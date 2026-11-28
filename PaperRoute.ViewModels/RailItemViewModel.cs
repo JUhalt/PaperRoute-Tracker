@@ -11,8 +11,9 @@ namespace PaperRoute.ViewModels;
 // page opens through the navigator, and so does Settings, at the rail's foot.
 public sealed partial class RailItemViewModel : ObservableObject
 {
-    // The tooltip of what the trial leaves out (d1 1.2), which the card menu's
-    // items and the welcome's Add still give; no rail item gives it any more.
+    // The tooltip of what the trial leaves out (d1 1.2), which the Board's and
+    // the welcome's Add and the card menu's items still give; no rail item
+    // gives it any more.
     public const string NotInTrial = "Not in the trial (read-only)";
 
     // A count beside the label, such as Deadlines' items due now; 0 shows none

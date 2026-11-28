@@ -6,8 +6,8 @@
   <!--
     A page being built (shell design 2.1 and 6; B6b): the page's title as its
     heading, then one sentence naming the issue that builds it. It has no Tab
-    stop, so a person meets the rail item that opened it and then the strip.
-    It takes the welcome's place, title and text (WelcomeView.axaml), with
+    stop: Tab goes from the rail's one page stop to Online, Settings and Help,
+    and past the page. It takes the welcome's place, title and text (WelcomeView.axaml), with
     the classes and tokens the Board already uses.
   -->
   <StackPanel Margin="44,56,22,22" HorizontalAlignment="Left">
