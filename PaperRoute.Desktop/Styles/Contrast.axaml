@@ -50,7 +50,7 @@
   <Style Selector=":is(TopLevel).contrast Border.card.interactive">
     <Setter Property="Transitions" Value="{x:Null}" />
   </Style>
-  <Style Selector=":is(TopLevel).contrast Button /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ToggleButton.chip /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector=":is(TopLevel).contrast Button /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ToggleButton /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Transitions" Value="{x:Null}" />
   </Style>
 
