@@ -77,6 +77,7 @@ M:ManuscriptPipeline.Services.WorkTypeService.SetColor(ManuscriptPipeline.Models
 T:ManuscriptPipeline.ISecretProtector;in memory only: an interface of three members (IsAvailable, Protect, Unprotect) with no code (Seams\ISecretProtector.vb); the interface's own key protectors implement it (KeyringSecretProtector, SessionKeyProtector), so naming it runs nothing in the core; ProtectedKeyStore, which writes key files, stays banned
 T:ManuscriptPipeline.Models.AffiliationRecord;in memory only: seven auto-properties with defaults, DisplayName and ToString, which join strings; no I/O (Models\AffiliationRecord.vb)
 T:ManuscriptPipeline.Models.AppSettings;in memory only: twelve auto-properties with defaults (thresholds, appearance, update channel, OnlineServices); no methods, no I/O (Models\AppSettings.vb)
+T:ManuscriptPipeline.Models.AppUpdateChannel;in memory only: an enum of two values, Stable and Preview, that ReleaseChannels maps to a Velopack channel name (Models\AppUpdateChannel.vb)
 T:ManuscriptPipeline.Models.AttentionFilter;in memory only: an enum of six values (Models\AttentionFilter.vb)
 T:ManuscriptPipeline.Models.AuthorLibraryData;in memory only: four list properties (authors, affiliations, journals, tag colors); no methods, no I/O (Models\AuthorLibraryData.vb)
 T:ManuscriptPipeline.Models.AuthorRecord;in memory only: ten auto-properties with defaults, DisplayName and ToString, which join strings; no I/O (Models\AuthorRecord.vb)
