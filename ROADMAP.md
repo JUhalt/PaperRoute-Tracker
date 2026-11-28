@@ -512,6 +512,8 @@ On November 14, 2026, the day 1.0 was released, the maintainer kept the order, v
 
 On November 14, 2026, the plan that #160 asks for was written: [Avalonia Migration Plan](docs/design/Avalonia-Migration-Plan.md), with its [inventory of Windows-only APIs](docs/design/Windows-Only-API-Inventory.md) in Models and Services, made by a checked-in script. It recommends a C# interface over the existing VB models and services, moved first into their own library; parity proved against the view catalog and #161's target map; per-platform release jobs and certification; and an estimate of about 51 to 92 weeks for Windows and Linux, to be rescaled by the December trial port. The maintainer signed it off as it stands on November 21, 2026 (recorded on [#160](https://github.com/JUhalt/PaperRoute-Tracker/issues/160)).
 
+On November 27, 2026, the maintainer opened the plan's build issues, and the full port began on `master`, beside the Windows Forms app. [#440](https://github.com/JUhalt/PaperRoute-Tracker/issues/440) tracks the builds ([#418](https://github.com/JUhalt/PaperRoute-Tracker/issues/418) to [#439](https://github.com/JUhalt/PaperRoute-Tracker/issues/439)). The trial port of the Board was built on `master`, not on a branch to throw away, and is merged ([report](docs/design/Board-Trial-Report.md)). The same day the maintainer made macOS part of v1.1 itself, for Intel and Apple-silicon Macs: the project pays no Apple fee, so the Mac build ships unsigned, as the Windows build does, with the steps for the first open in the guide ([decision](https://github.com/JUhalt/PaperRoute-Tracker/issues/439#issuecomment-7229707982)). On November 28, 2026, the maintainer decided that v1.1 ships unsigned on Windows too, as 1.0 did, and code signing moved to v1.2 ([decision](https://github.com/JUhalt/PaperRoute-Tracker/issues/216#issuecomment-7245041846)).
+
 Its issues are:
 - deciding and planning the Avalonia migration ([#160](https://github.com/JUhalt/PaperRoute-Tracker/issues/160));
 - composition-grade motion and effects ([#162](https://github.com/JUhalt/PaperRoute-Tracker/issues/162));
@@ -521,7 +523,7 @@ Its issues are:
 - what 1.0's certification noted and v1.0.1 leaves: the display polish ([#334](https://github.com/JUhalt/PaperRoute-Tracker/issues/334)) and the choice between the two text engines ([#333](https://github.com/JUhalt/PaperRoute-Tracker/issues/333));
 - two issues filed while v1.0.1 was prepared: a window open while Windows switches between light and dark is left half-switched ([#365](https://github.com/JUhalt/PaperRoute-Tracker/issues/365)), and the two cases on the manuscript page that #358's fix leaves as in v1.0.0 ([#368](https://github.com/JUhalt/PaperRoute-Tracker/issues/368));
 - a **Settings > Start Fresh...** command that sets the library aside and begins empty, with a backup and an undo ([#297](https://github.com/JUhalt/PaperRoute-Tracker/issues/297));
-- code signing after SignPath's decline: WinGet, whose manifest v1.0.1 prepares ([#343](https://github.com/JUhalt/PaperRoute-Tracker/issues/343)), a Microsoft Store (MSIX) build, or a new application once the project has external references ([#216](https://github.com/JUhalt/PaperRoute-Tracker/issues/216)).
+- a WinGet manifest, which v1.0.1 prepared ([#343](https://github.com/JUhalt/PaperRoute-Tracker/issues/343)). Code signing itself ([#216](https://github.com/JUhalt/PaperRoute-Tracker/issues/216)) moved to v1.2 on November 28, 2026: paid signing and a Microsoft Store build are not taken up for v1.1, and a new application to the SignPath Foundation follows when the project has outside backing to show.
 
 ---
 
@@ -576,6 +578,8 @@ Study
 - connectors without a draft-only path or an upload API: Figshare, Dryad and SWORD. ResearchBox, AsPredicted and PsychArchives are reached by export and a recorded link.
 
 Reference management stays with tools such as Zotero. v1.2 follows v1.1, so its interface is built on Avalonia.
+
+Code signing ([#216](https://github.com/JUhalt/PaperRoute-Tracker/issues/216)) moved to this milestone from v1.1 on November 28, 2026. It is looked at again here, or sooner if a new signing application becomes possible.
 
 ---
 
