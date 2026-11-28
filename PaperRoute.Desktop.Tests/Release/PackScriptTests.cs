@@ -51,43 +51,57 @@ public sealed partial class PackScriptTests
     public TestContext TestContext { get; set; } = null!;
 
     // Fails when the Desktop project does not set PaperRouteTracker under
-    // PaperRouteShipName (until SW1) or by default (after), or when the
-    // packing script does not publish with the property while the project
-    // needs it.
+    // PaperRouteShipName (until SW1) or by default (after), when anything
+    // else in the project or in a Directory.Build file on its path sets the
+    // name, or when the packing script does not publish with the property
+    // while the project needs it.
     [TestMethod]
     public void TheShippedNameIsPaperRouteTracker()
     {
         ReleaseMatrix matrix = ReleaseMatrix.Load();
         string project = ReleaseMatrix.ReadRepositoryFile(DesktopProject);
         string script = ReleaseMatrix.ReadRepositoryFile(PackScript);
-        List<string> problems = ShippedNameProblems(project, script, matrix.Program);
+        Dictionary<string, string> buildFiles = DirectoryBuildFiles();
+        List<string> problems = ShippedNameProblems(project, script, matrix.Program, buildFiles);
         Assert.IsEmpty(problems, $"Packs must ship the program as {matrix.Program}, the name every installed 1.0.x starts: " + string.Join(" ", problems));
+        TestContext.WriteLine($"Directory.Build files on the Desktop project's path: {(buildFiles.Count == 0 ? "none" : string.Join(", ", buildFiles.Keys))}.");
 
         // Teeth: a misspelt property, another name, no conditional name, the
-        // conditional name before the default (which then overrides it), and
-        // a script that does not pass the property are each reported.
+        // conditional name before the default (which then overrides it), a
+        // name set back in a conditional group or under another condition, a
+        // name set in a Directory.Build file, and a script that does not pass
+        // the property are each reported.
         const string Conditional = "<AssemblyName Condition=\"'$(PaperRouteShipName)' == 'true'\">PaperRouteTracker</AssemblyName>";
         const string Default = "<AssemblyName>PaperRoute.Desktop</AssemblyName>";
-        Assert.IsTrue(project.Contains(Conditional, StringComparison.Ordinal) && project.Contains(Default, StringComparison.Ordinal),
+        Assert.IsTrue(project.Contains(Conditional, StringComparison.Ordinal) && project.Contains(Default, StringComparison.Ordinal) && project.Contains("</Project>", StringComparison.Ordinal),
             "The Desktop project has no default and conditional AssemblyName to doctor.");
         string withoutConditional = project.Replace(Conditional, "", StringComparison.Ordinal);
-        (string What, string Project, string Script)[] faults =
+        string Appended(string text) => project.Replace("</Project>", text + "\n</Project>", StringComparison.Ordinal);
+        const string BuildProps = "<Project>\n  <PropertyGroup>\n    <AssemblyName>PaperRoute.Desktop</AssemblyName>\n  </PropertyGroup>\n</Project>\n";
+        (string What, string Project, string Script, Dictionary<string, string> BuildFiles)[] faults =
         [
-            ("a misspelt property", project.Replace("$(PaperRouteShipName)", "$(PaperRouteShippingName)", StringComparison.Ordinal), script),
-            ("another shipped name", project.Replace(">PaperRouteTracker</AssemblyName>", ">PaperRoute.Tracker</AssemblyName>", StringComparison.Ordinal), script),
-            ("no conditional name", withoutConditional, script),
-            ("the conditional name before the default", withoutConditional.Replace(Default, Conditional + "\n    " + Default, StringComparison.Ordinal), script),
-            ("a script that does not pass the property", project, script.Replace("'-p:PaperRouteShipName=true'", "'-p:PaperRouteShipName=false'", StringComparison.Ordinal)),
+            ("a misspelt property", project.Replace("$(PaperRouteShipName)", "$(PaperRouteShippingName)", StringComparison.Ordinal), script, buildFiles),
+            ("another shipped name", project.Replace(">PaperRouteTracker</AssemblyName>", ">PaperRoute.Tracker</AssemblyName>", StringComparison.Ordinal), script, buildFiles),
+            ("no conditional name", withoutConditional, script, buildFiles),
+            ("the conditional name before the default", withoutConditional.Replace(Default, Conditional + "\n    " + Default, StringComparison.Ordinal), script, buildFiles),
+            ("the development name set back in a conditional group", Appended("  <PropertyGroup Condition=\"'$(Configuration)' == 'Release'\"><AssemblyName>PaperRoute.Desktop</AssemblyName></PropertyGroup>"), script, buildFiles),
+            ("a name under another condition", Appended("  <PropertyGroup><AssemblyName Condition=\"'$(Configuration)' == 'Release'\">PaperRoute.Desktop</AssemblyName></PropertyGroup>"), script, buildFiles),
+            ("a name set in a target", Appended("  <Target Name=\"Rename\" BeforeTargets=\"Build\"><PropertyGroup><AssemblyName>PaperRoute.Desktop</AssemblyName></PropertyGroup></Target>"), script, buildFiles),
+            ("a name set in Directory.Build.props", project, script, new Dictionary<string, string>(buildFiles) { ["Directory.Build.props"] = BuildProps }),
+            ("a name set in PaperRoute.Desktop/Directory.Build.targets", project, script, new Dictionary<string, string>(buildFiles) { ["PaperRoute.Desktop/Directory.Build.targets"] = BuildProps }),
+            ("a script that does not pass the property", project, script.Replace("'-p:PaperRouteShipName=true'", "'-p:PaperRouteShipName=false'", StringComparison.Ordinal), buildFiles),
         ];
-        foreach ((string what, string doctoredProject, string doctoredScript) in faults)
+        foreach ((string what, string doctoredProject, string doctoredScript, Dictionary<string, string> doctoredBuildFiles) in faults)
         {
-            Assert.IsNotEmpty(ShippedNameProblems(doctoredProject, doctoredScript, matrix.Program), $"{what} is not reported.");
+            Assert.IsNotEmpty(ShippedNameProblems(doctoredProject, doctoredScript, matrix.Program, doctoredBuildFiles), $"{what} is not reported.");
         }
 
         // After the switch the name is the default, and no property is needed.
         string afterSwitch = withoutConditional.Replace(Default, "<AssemblyName>PaperRouteTracker</AssemblyName>", StringComparison.Ordinal);
-        Assert.IsEmpty(ShippedNameProblems(afterSwitch, script.Replace("'-p:PaperRouteShipName=true', ", "", StringComparison.Ordinal), matrix.Program),
+        Assert.IsEmpty(ShippedNameProblems(afterSwitch, script.Replace("'-p:PaperRouteShipName=true', ", "", StringComparison.Ordinal), matrix.Program, buildFiles),
             "The project of after the switch (the name by default, no property) is reported.");
+        Assert.IsNotEmpty(ShippedNameProblems(afterSwitch.Replace("</Project>", "  <PropertyGroup Condition=\"'$(Configuration)' == 'Debug'\"><AssemblyName>PaperRoute.Desktop</AssemblyName></PropertyGroup>\n</Project>", StringComparison.Ordinal),
+            script, matrix.Program, buildFiles), "A project of after the switch that sets the name back in a conditional group is not reported.");
     }
 
     // Fails when a vpk pack call appears outside Pack-PaperRoute.ps1 and the
@@ -199,12 +213,34 @@ public sealed partial class PackScriptTests
     // name: before the switch, one default AssemblyName PaperRoute.Desktop and
     // one AssemblyName under PaperRouteShipName after it, set to the
     // program, with the script publishing under the property; after the
-    // switch, the program by default and no conditional name.
-    private static List<string> ShippedNameProblems(string project, string script, string program)
+    // switch, the program by default and no conditional name. No other
+    // AssemblyName may stand anywhere in the project (a conditional group, a
+    // target) or in a Directory.Build file on its path, where it could set
+    // the name back.
+    private static List<string> ShippedNameProblems(string project, string script, string program, Dictionary<string, string> buildFiles)
     {
         List<string> problems = [];
+        foreach ((string file, string text) in buildFiles)
+        {
+            int count = XDocument.Parse(text).Descendants().Count(element => element.Name.LocalName == "AssemblyName");
+            if (count > 0)
+            {
+                problems.Add($"{file} sets AssemblyName {count} time(s); MSBuild reads it for the Desktop project, so only the project itself may name the program.");
+            }
+        }
+
+        // Every AssemblyName in the project, whatever its group or condition:
+        // only those in a property group without a condition, directly under
+        // the project, count as the default or the shipped name.
         XElement root = XDocument.Parse(project).Root!;
-        List<XElement> names = [.. root.Elements("PropertyGroup").Where(group => group.Attribute("Condition") is null).SelectMany(group => group.Elements("AssemblyName"))];
+        List<XElement> all = [.. root.Descendants().Where(element => element.Name.LocalName == "AssemblyName")];
+        List<XElement> names = [.. all.Where(name => name.Parent is { } group && group.Name.LocalName == "PropertyGroup" && group.Parent == root && group.Attribute("Condition") is null)];
+        foreach (XElement stray in all.Except(names))
+        {
+            string where = stray.Parent?.Attribute("Condition")?.Value is { } condition ? $"a {stray.Parent!.Name.LocalName} under {condition}" : $"a {stray.Parent?.Name.LocalName} inside {stray.Parent?.Parent?.Name.LocalName}";
+            problems.Add($"The Desktop project sets AssemblyName \"{stray.Value.Trim()}\" in {where}; only the default and the name under {ShipCondition} may set it.");
+        }
+
         List<XElement> defaults = [.. names.Where(name => name.Attribute("Condition") is null)];
         List<XElement> conditionals = [.. names.Where(name => name.Attribute("Condition") is not null)];
         if (defaults.Count != 1)
@@ -254,6 +290,28 @@ public sealed partial class PackScriptTests
         }
 
         return problems;
+    }
+
+    // The Directory.Build.props and .targets files MSBuild reads for the
+    // Desktop project inside the repository: in its own folder and at the
+    // root, by their path from the root with "/".
+    private static Dictionary<string, string> DirectoryBuildFiles()
+    {
+        Dictionary<string, string> files = new(StringComparer.Ordinal);
+        string folder = Path.GetDirectoryName(DesktopProject)!.Replace('\\', '/');
+        foreach (string place in new[] { folder + "/", "" })
+        {
+            foreach (string name in new[] { "Directory.Build.props", "Directory.Build.targets" })
+            {
+                string relative = place + name;
+                if (File.Exists(Path.Combine(ReleaseMatrix.RepositoryRoot(), relative)))
+                {
+                    files[relative] = ReleaseMatrix.ReadRepositoryFile(relative);
+                }
+            }
+        }
+
+        return files;
     }
 
     private sealed record VpkCall(string File, int Line, string Verb, string? Version);
