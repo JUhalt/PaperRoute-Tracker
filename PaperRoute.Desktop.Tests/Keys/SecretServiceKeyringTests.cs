@@ -391,9 +391,12 @@ public sealed class SecretServiceKeyringTests
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new LibsecretCalls.SchemaBlock("PaperRoute.Test", [.. Enumerable.Range(0, 32).Select(i => $"a{i}")]));
     }
 
+    // On a clock that never moves, so the probe's ten-second limit cannot fire
+    // here however busy the machine is: the fake answers at once, and each
+    // answer the tests read is the keyring's, never "did not answer".
     private static KeyringSecretProtector Protector(SecretServiceKeyring keyring)
     {
-        var protector = new KeyringSecretProtector(keyring, () => false, Account);
+        var protector = new KeyringSecretProtector(keyring, () => false, Account, new ManualClock());
         protector.AllowMasterKeyCreation();
         return protector;
     }
