@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
@@ -23,11 +22,10 @@ namespace PaperRoute.Desktop.Tests.Styles;
 // nothing moves the pointer in a headless window, so they stay, except that
 // a button sets :pressed from its IsPressed when its template is applied,
 // which clears it while nothing holds the button down, so a pressed specimen
-// sets it again each time its template has been applied, and takes its
-// face's transition away first (Pressed). Focus is real, from the keyboard,
-// and only one control can hold it: the button named "Focused". The text box
-// and drop-down shown "focused" carry the pseudo-classes their focus styles
-// select on.
+// sets it again each time its template has been applied (Pressed). Focus is
+// real, from the keyboard, and only one control can hold it: the button
+// named "Focused". The text box and drop-down shown "focused" carry the
+// pseudo-classes their focus styles select on.
 //
 // Every specimen has a name of its own, and so do the labels and captions
 // beside them, so the sweeps (Legibility/Sweep.cs) key each element by the
@@ -57,6 +55,8 @@ internal sealed class StyleGallery : UserControl
         left.Children.Add(new TextBlock { Name = "PageTitle", Classes = { "page-title" }, Text = "Style gallery" });
         AddButtons(left);
         AddCards(left);
+        AddNav(left);
+        AddChipSizes(left);
 
         AddPills(right);
         AddChips(right);
@@ -97,7 +97,7 @@ internal sealed class StyleGallery : UserControl
 
         (string Role, string Text, string[] Classes)[] roles =
         [
-            ("Secondary", "Clear", []),
+            ("Secondary", "Clear", ["secondary"]),
             ("Primary", "+ Add Manuscript", ["primary"]),
             ("Quiet", "More actions", ["quiet"]),
             ("Danger", "Delete…", ["danger"]),
@@ -125,6 +125,24 @@ internal sealed class StyleGallery : UserControl
         more.Children.Add(Spaced(With(MakeButton("LinkHovered", "Hovered link", ["link"]), ":pointerover")));
         more.Children.Add(Spaced(Pressed(MakeButton("LinkPressed", "Pressed link", ["link"]))));
         host.Children.Add(more);
+    }
+
+    // Nav (ToggleButton.nav, Button.axaml): a page of a navigation list, in
+    // its states. A section of its own at the foot of the left column, not a
+    // row of the buttons' grid, so nothing the gallery showed before moves.
+    private static void AddNav(StackPanel host)
+    {
+        host.Children.Add(Caption("CaptionNav", "NAV"));
+        var nav = new WrapPanel { Orientation = Orientation.Horizontal };
+        nav.Children.Add(Spaced(Toggle("NavAtRest", "Board", ["nav"])));
+        nav.Children.Add(Spaced(With(Toggle("NavHovered", "Hovered", ["nav"]), ":pointerover")));
+        nav.Children.Add(Spaced(Pressed(Toggle("NavPressed", "Pressed", ["nav"]))));
+        nav.Children.Add(Spaced(Toggle("NavChecked", "Checked", ["nav"], isChecked: true)));
+        nav.Children.Add(Spaced(With(Toggle("NavCheckedHovered", "Checked, hovered", ["nav"], isChecked: true), ":pointerover")));
+        ToggleButton off = Toggle("NavOff", "Off", ["nav"]);
+        off.IsEnabled = false;
+        nav.Children.Add(Spaced(off));
+        host.Children.Add(nav);
     }
 
     private static void AddCards(StackPanel host)
@@ -300,6 +318,28 @@ internal sealed class StyleGallery : UserControl
         host.Children.Add(others);
     }
 
+    // The chip sizes (Chip.axaml): compact, and the tag chip (a toggle), each
+    // at rest, hovered and off, the tag chip checked too. At the foot of the
+    // left column, as the nav row is, so nothing the gallery showed before
+    // moves.
+    private static void AddChipSizes(StackPanel host)
+    {
+        host.Children.Add(Caption("CaptionChipSizes", "CHIP SIZES (COMPACT, TAG)"));
+        var sizes = new WrapPanel();
+        sizes.Children.Add(Spaced(Chip("ChipCompact", "Compact", ["compact"])));
+        sizes.Children.Add(Spaced(With(Chip("ChipCompactHovered", "Hovered", ["compact"]), ":pointerover")));
+        Button compactOff = Chip("ChipCompactOff", "Off", ["compact"]);
+        compactOff.IsEnabled = false;
+        sizes.Children.Add(Spaced(compactOff));
+        sizes.Children.Add(Spaced(Toggle("TagChip", "Tag chip", ["chip", "tag"])));
+        sizes.Children.Add(Spaced(Toggle("TagChipChecked", "Checked", ["chip", "tag"], isChecked: true)));
+        sizes.Children.Add(Spaced(With(Toggle("TagChipHovered", "Hovered", ["chip", "tag"]), ":pointerover")));
+        ToggleButton tagOff = Toggle("TagChipOff", "Off", ["chip", "tag"]);
+        tagOff.IsEnabled = false;
+        sizes.Children.Add(Spaced(tagOff));
+        host.Children.Add(sizes);
+    }
+
     private static void AddTags(StackPanel host)
     {
         host.Children.Add(Caption("CaptionTags", "TAGS"));
@@ -404,6 +444,13 @@ internal sealed class StyleGallery : UserControl
         return button;
     }
 
+    private static ToggleButton Toggle(string name, string text, string[] classes, bool isChecked = false)
+    {
+        var toggle = new ToggleButton { Name = name, Content = text, IsChecked = isChecked };
+        toggle.Classes.AddRange(classes);
+        return toggle;
+    }
+
     private static Button Chip(string name, string text, string[] classes)
     {
         Button chip = MakeButton(name, text, ["chip"]);
@@ -483,26 +530,22 @@ internal sealed class StyleGallery : UserControl
     // hovered (#463). So :pressed is set again each time the template has been
     // applied.
     //
-    // The face's transitions are taken away first. A face that goes from
-    // hovered to pressed after it is shown eases its background
-    // (Button.axaml), and in a headless window nothing a picture does can be
-    // relied on to finish that: a picture or a sweep then reads a shade in
-    // between, or the hovered shade itself. Without the transition the face
-    // holds its pressed brush from the moment its template is applied
-    // (GalleryStateTests.EveryPressedSpecimenDrawsItsPressedBrush and
-    // NoStateSpecimenEasesIntoItsState).
+    // Nothing else is needed: a press shows at once, as the app's styles
+    // draw it (#472), so the face holds its pressed brush from the moment
+    // its template is applied, with its transition left on. Before that fix
+    // this helper took the face's transition away, because the press eased
+    // and nothing in a headless window can be relied on to finish an easing.
+    // If a pressed rule eases again, the gallery says so where the pressed
+    // brush differs from the hovered one (PrimaryPressed, LinkPressed:
+    // GalleryStateTests.NoStateSpecimenEasesIntoItsState and
+    // EveryPressedSpecimenDrawsItsPressedBrush); where the two are one
+    // brush, nothing in the gallery changes, and
+    // GalleryStateTests.EveryButtonClassShowsAPressAtOnce says so for every
+    // class.
     private static Button Pressed(Button button)
     {
         With(button, ":pointerover", ":pressed");
-        button.TemplateApplied += (_, e) =>
-        {
-            if (e.NameScope.Find<ContentPresenter>("PART_ContentPresenter") is { } face)
-            {
-                face.Transitions = null;
-            }
-
-            ((IPseudoClasses)button.Classes).Set(":pressed", true);
-        };
+        button.TemplateApplied += (_, _) => ((IPseudoClasses)button.Classes).Set(":pressed", true);
         return button;
     }
 }
