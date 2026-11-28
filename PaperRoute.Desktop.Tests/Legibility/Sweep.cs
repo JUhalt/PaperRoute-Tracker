@@ -103,8 +103,8 @@ internal static class Sweep
             {
                 Dispatcher.UIThread.RunJobs();
                 subject.Shown?.Invoke(view);
-                // The gallery's pressed buttons are pressed once they are shown,
-                // and a transition writes to each: the picture and the reads wait (#473).
+                // The gallery's specimens take their states once they are shown,
+                // and a transition may write to one: the picture and the reads wait (#473).
                 Easing.WaitUntilSteady(window);
                 Pictures.Save(window, picture, context);
                 FramePixels frame = FramePixels.Capture(window);
