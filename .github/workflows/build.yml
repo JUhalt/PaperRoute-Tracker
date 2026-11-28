@@ -74,6 +74,14 @@ jobs:
         shell: pwsh
         run: ./ManualCertification/Test-ReleaseAssetVerifier.ps1 -RunName ci
 
+      # What can be tested away from a Mac of the window evidence that the
+      # macOS jobs gather for the file dialog (#451): the decisions, the
+      # osascript scripts as text, the fallback, and that the macOS platform
+      # check's waits fit its step's limit. It prints each case and the count.
+      - name: Test the macOS window evidence helpers (#451)
+        shell: pwsh
+        run: ./ManualCertification/Test-MacWindowEvidence.ps1
+
       # The core must call no Windows-only API (core stage 2). The script prints
       # its report and, with -FailOnWindowsOnly, ends with exit code 1 on any
       # windows-only row; it throws if it scanned fewer than 160 files. Its exit
@@ -624,9 +632,9 @@ jobs:
   trial-macos:
     name: Avalonia Board trial (macOS, ${{ matrix.machine }})
     runs-on: ${{ matrix.runner }}
-    # More than the steps' limits added up (155 minutes), so that a step that
+    # More than the steps' limits added up (167 minutes), so that a step that
     # runs out of time is recorded and the job goes on to its summary.
-    timeout-minutes: 165
+    timeout-minutes: 175
     strategy:
       fail-fast: false
       matrix:
@@ -975,7 +983,7 @@ jobs:
         id: platform
         if: steps.publish.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 15
         shell: pwsh
         env:
           TZ: Etc/UTC
