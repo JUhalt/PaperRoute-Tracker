@@ -142,12 +142,27 @@ function Compare-WithTodaysPackLine([string] $Workflow, [object] $From) {
 
 # ---------------------------------------------------------------- the matrix
 
-Invoke-Case 'matrix shape: packaging/release-matrix.json has the four rows; a missing key is named' {
+Invoke-Case 'matrix shape: packaging/release-matrix.json has the four rows; each missing key and a row listed twice are named' {
     Assert-Same 'win-x64 | linux-x64 | osx-arm64 | osx-x64' @($matrix.rows | ForEach-Object rid) 'the rows'
-    $doctored = New-DoctoredMatrix { param($m) $m.PSObject.Properties.Remove('packAuthors') } | ConvertTo-Json -Depth 20
-    Assert-Throws 'matrix shape' 'packAuthors' { ConvertFrom-ReleaseMatrix -Json $doctored }
-    $doctored = New-DoctoredMatrix { param($m) (Get-Row $m 'osx-x64').PSObject.Properties.Remove('preview') } | ConvertTo-Json -Depth 20
-    Assert-Throws 'matrix shape' 'preview' { ConvertFrom-ReleaseMatrix -Json $doctored }
+    # Every key the rules read, taken away one at a time from a doctored copy.
+    foreach ($key in 'velopack', 'packAuthors', 'program', 'identities', 'rows') {
+        $doctored = New-DoctoredMatrix { param($m) $m.PSObject.Properties.Remove($key) } | ConvertTo-Json -Depth 20
+        Assert-Throws 'matrix shape' $key { ConvertFrom-ReleaseMatrix -Json $doctored }
+    }
+    foreach ($identity in 'release', 'rehearsal') {
+        $doctored = New-DoctoredMatrix { param($m) $m.identities.PSObject.Properties.Remove($identity) } | ConvertTo-Json -Depth 20
+        Assert-Throws 'matrix shape' $identity { ConvertFrom-ReleaseMatrix -Json $doctored }
+        foreach ($key in 'packId', 'title', 'bundleId') {
+            $doctored = New-DoctoredMatrix { param($m) $m.identities.$identity.PSObject.Properties.Remove($key) } | ConvertTo-Json -Depth 20
+            Assert-Throws 'matrix shape' "identity '$identity', has no text value '$key'" { ConvertFrom-ReleaseMatrix -Json $doctored }
+        }
+    }
+    foreach ($key in 'rid', 'runner', 'stable', 'preview', 'download', 'forbidden', 'packArgs') {
+        $doctored = New-DoctoredMatrix { param($m) (Get-Row $m 'osx-x64').PSObject.Properties.Remove($key) } | ConvertTo-Json -Depth 20
+        Assert-Throws 'matrix shape' "'$key'" { ConvertFrom-ReleaseMatrix -Json $doctored }
+    }
+    $twice = New-DoctoredMatrix { param($m) $m.rows = @($m.rows) + @($m.rows[0] | ConvertTo-Json -Depth 20 | ConvertFrom-Json -Depth 20) } | ConvertTo-Json -Depth 20
+    Assert-Throws 'matrix shape' "'win-x64' twice" { ConvertFrom-ReleaseMatrix -Json $twice }
 }
 
 Invoke-Case 'known runtime: an unknown runtime throws' {
