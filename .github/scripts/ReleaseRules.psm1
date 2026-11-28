@@ -7,18 +7,20 @@ The rules a release packs by, read from packaging/release-matrix.json: which
 rows and identities exist, the channel of a row and a track, the versions a
 track accepts, the files Velopack 1.2.161 names for a row, the native files a
 row's publish must hold, which host may pack a row, the arguments of a row's
-vpk pack, the delta-base rule and Mach-O detection.
+vpk pack, the delta-base rule and Mach-O detection; and (PK1b) the versions
+an assembly carries, what a row's publish must hold, and which published files
+a package must hold unchanged and which vpk leaves out.
 
-Every function reads only its arguments (Read-ReleaseMatrix also reads the one
-file it is given), changes nothing and starts nothing. A broken rule throws a
-message that starts with the rule's name, "Rule '<name>':", and names the input
-that broke it.
+Every function reads only its arguments (Read-ReleaseMatrix, Read-AssemblyVersions
+and Get-PayloadProblems also read the files they are given), changes nothing and
+starts nothing. A broken rule throws a message that starts with the rule's name,
+"Rule '<name>':", and names the input that broke it.
 
 ManualCertification/Test-PackRules.ps1 checks every function, with no network
-and no vpk. No other script imports this module yet: the packing script,
-.github/scripts/Pack-PaperRoute.ps1, comes with PK1b.
+and no vpk. The packing script, .github/scripts/Pack-PaperRoute.ps1, imports it.
 #>
 Set-StrictMode -Version Latest
+Add-Type -AssemblyName System.Reflection.Metadata
 
 # release.yml's tag expression without its "v": three numbers and an optional
 # pre-release label. A version with a label is a Preview; one without, Stable.
@@ -67,6 +69,10 @@ $script:NativeFiles = @{
 # signing step reads them. Java class files also start with CAFEBABE; a
 # published PaperRoute holds none.
 $script:MachOMagic = @('FEEDFACE', 'FEEDFACF', 'CEFAEDFE', 'CFFAEDFE', 'CAFEBABE', 'BEBAFECA', 'CAFEBABF', 'BFBAFECA')
+
+# The files vpk 1.2.161 leaves out when it copies a pack folder into a package,
+# as its PackageBuilder's pattern says (case ignored); see Test-VpkLeavesOut.
+$script:VpkLeavesOut = '.*[\\\/]createdump.*|.*\.vshost\..*|.*\.nupkg$'
 
 function New-RuleError([string] $Rule, [string] $Message) {
     return [InvalidOperationException]::new("Rule '$Rule': $Message")
@@ -509,6 +515,184 @@ function Test-MachOHeader {
     return ([BitConverter]::ToString($Header, 0, 4) -replace '-') -cin $script:MachOMagic
 }
 
+# The type name of a custom attribute's constructor: a reference to a type of
+# another assembly (the usual case), or a type of the assembly itself (as in
+# System.Private.CoreLib).
+function Get-AttributeTypeName([Reflection.Metadata.MetadataReader] $Reader, [Reflection.Metadata.EntityHandle] $Constructor) {
+    if ($Constructor.Kind -eq [Reflection.Metadata.HandleKind]::MemberReference) {
+        $parent = $Reader.GetMemberReference([Reflection.Metadata.MemberReferenceHandle] $Constructor).Parent
+        if ($parent.Kind -eq [Reflection.Metadata.HandleKind]::TypeReference) {
+            return $Reader.GetString($Reader.GetTypeReference([Reflection.Metadata.TypeReferenceHandle] $parent).Name)
+        }
+    } elseif ($Constructor.Kind -eq [Reflection.Metadata.HandleKind]::MethodDefinition) {
+        $type = $Reader.GetMethodDefinition([Reflection.Metadata.MethodDefinitionHandle] $Constructor).GetDeclaringType()
+        return $Reader.GetString($Reader.GetTypeDefinition($type).Name)
+    }
+    return ''
+}
+
+# The one string argument of an attribute's value blob (ECMA-335 II.23.3): the
+# prolog 01 00, then a compressed length and UTF-8 bytes, or FF for null.
+function Read-AttributeText([byte[]] $Blob) {
+    if ($Blob.Length -lt 3 -or $Blob[0] -ne 1 -or $Blob[1] -ne 0 -or $Blob[2] -eq 0xFF) { return $null }
+    $first = [int] $Blob[2]
+    if (($first -band 0x80) -eq 0) { $length = $first; $start = 3 }
+    elseif (($first -band 0xC0) -eq 0x80) { $length = (($first -band 0x3F) -shl 8) -bor $Blob[3]; $start = 4 }
+    else { $length = (($first -band 0x1F) -shl 24) -bor ([int] $Blob[3] -shl 16) -bor ([int] $Blob[4] -shl 8) -bor $Blob[5]; $start = 6 }
+    if ($start + $length -gt $Blob.Length) { return $null }
+    return [Text.Encoding]::UTF8.GetString($Blob, $start, $length)
+}
+
+<#
+.SYNOPSIS
+The assembly version, file version and informational version of a .NET
+assembly, read from its metadata.
+.DESCRIPTION
+FileVersionInfo reads a Windows version resource on Windows and the managed
+attributes elsewhere; this reads the attributes (AssemblyFileVersion,
+AssemblyInformationalVersion) on every system, so a payload check gives one
+answer on all three. A file with no .NET metadata throws.
+#>
+function Read-AssemblyVersions {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] [string] $Path)
+    $stream = [IO.File]::OpenRead($Path)
+    try {
+        $pe = [Reflection.PortableExecutable.PEReader]::new($stream)
+        try {
+            $hasMetadata = $false
+            try { $hasMetadata = $pe.HasMetadata } catch [BadImageFormatException] { $hasMetadata = $false }
+            if (-not $hasMetadata) { throw (New-RuleError 'managed assembly' "'$Path' is not a .NET assembly (it has no .NET metadata).") }
+            $reader = [Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($pe)
+            $definition = $reader.GetAssemblyDefinition()
+            $texts = @{}
+            foreach ($handle in $definition.GetCustomAttributes()) {
+                $attribute = $reader.GetCustomAttribute($handle)
+                $name = Get-AttributeTypeName $reader $attribute.Constructor
+                if ($name -cin 'AssemblyFileVersionAttribute', 'AssemblyInformationalVersionAttribute') {
+                    $texts[$name] = Read-AttributeText $reader.GetBlobBytes($attribute.Value)
+                }
+            }
+            return [pscustomobject] @{
+                AssemblyVersion      = $definition.Version.ToString()
+                FileVersion          = $texts['AssemblyFileVersionAttribute']
+                InformationalVersion = $texts['AssemblyInformationalVersionAttribute']
+            }
+        } finally { $pe.Dispose() }
+    } finally { $stream.Dispose() }
+}
+
+<#
+.SYNOPSIS
+What a row's publish lacks or carries wrong, as a list of sentences; an empty
+list when it holds what a pack needs (release design 2.4, step 3).
+.DESCRIPTION
+The main program under the matrix's name (PaperRouteTracker, with .exe on
+Windows); its assembly, PaperRoute.ViewModels.dll and PaperRoute.Core.dll with
+the assembly and file version A.B.C.0 of the version and an informational
+version that is the version (with Source Link's "+commit" allowed);
+PaperRoute.Platform.dll; no PaperRoute.Desktop.dll, the development name, which
+would mean the publish missed the shipped name; and the row's native files.
+The four documents and the runtime notices come with NT1.
+#>
+function Get-PayloadProblems {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $Matrix,
+        [Parameter(Mandatory)] [string] $Rid,
+        [Parameter(Mandatory)] [string] $Directory,
+        [Parameter(Mandatory)] [string] $Version
+    )
+    $system = Get-ReleaseSystem -Rid $Rid
+    $numeric = Get-NumericVersion -Version $Version
+    $program = [string] $Matrix.program
+    $problems = [Collections.Generic.List[string]]::new()
+    $mainExe = if ($system -ceq 'Windows') { "$program.exe" } else { $program }
+    if (-not (Test-Path -LiteralPath (Join-Path $Directory $mainExe) -PathType Leaf)) {
+        $problems.Add("The main program '$mainExe' is missing.")
+    }
+    foreach ($name in "$program.dll", 'PaperRoute.ViewModels.dll', 'PaperRoute.Core.dll') {
+        $path = Join-Path $Directory $name
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { $problems.Add("'$name' is missing."); continue }
+        try { $versions = Read-AssemblyVersions -Path $path } catch { $problems.Add("'$name' could not be read: $($_.Exception.Message)"); continue }
+        if ($versions.AssemblyVersion -cne $numeric) { $problems.Add("'$name' has the assembly version '$($versions.AssemblyVersion)', not '$numeric'.") }
+        if ($versions.FileVersion -cne $numeric) { $problems.Add("'$name' has the file version '$($versions.FileVersion)', not '$numeric'.") }
+        $informational = [string] $versions.InformationalVersion
+        if ($informational -cne $Version -and -not $informational.StartsWith("$Version+", [StringComparison]::Ordinal)) {
+            $problems.Add("'$name' has the informational version '$informational', not '$Version'.")
+        }
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $Directory 'PaperRoute.Platform.dll') -PathType Leaf)) {
+        $problems.Add("'PaperRoute.Platform.dll' is missing.")
+    }
+    if (Test-Path -LiteralPath (Join-Path $Directory 'PaperRoute.Desktop.dll')) {
+        $problems.Add("'PaperRoute.Desktop.dll', the development name, is in the publish: it was not published under the shipped name (-p:PaperRouteShipName=true).")
+    }
+    foreach ($native in Get-ExpectedNativeFiles -Rid $Rid) {
+        if (-not (Test-Path -LiteralPath (Join-Path $Directory $native) -PathType Leaf)) { $problems.Add("The native file '$native' is missing.") }
+    }
+    return $problems.ToArray()
+}
+
+<#
+.SYNOPSIS
+True when vpk 1.2.161 leaves this published file out of a package.
+.DESCRIPTION
+When vpk copies the pack folder into a package (the AppImage's usr/bin, a Mac
+bundle's Contents/MacOS), it skips every file whose path matches the pattern
+its PackageBuilder holds, ".*[\\\/]createdump.*|.*\.vshost\..*|.*\.nupkg$",
+compiled with RegexOptions.IgnoreCase | Compiled (read from Velopack.Packaging.dll
+1.2.161; LinuxPackCommandRunner copies with that filter on). A self-contained
+publish holds createdump, the runtime's crash dump tool, so an AppImage never
+does. The path is the file's path from the publish folder, with / or \; it is
+matched as a path below a folder, as vpk matches the full path.
+#>
+function Test-VpkLeavesOut {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] [string] $RelativePath)
+    return [regex]::IsMatch('/' + ($RelativePath -replace '\\', '/').TrimStart('/'), $script:VpkLeavesOut,
+        [Text.RegularExpressions.RegexOptions]::IgnoreCase)
+}
+
+<#
+.SYNOPSIS
+How a package's copy of the publish differs from the publish (release design
+2.4, step 8).
+.DESCRIPTION
+Takes two tables of a file's path from its folder (with / or \) to its SHA-256:
+the publish, and the folder of the package that holds it (usr/bin of an
+AppImage). Every published file that vpk keeps must be in the package with the
+same hash; every published file that vpk leaves out (Test-VpkLeavesOut) must be
+absent from it. Files only the package has (Velopack's own) are not judged
+here. Returns Problems, a list of short notes such as "createdump (missing)",
+and LeftOut, the published files vpk left out, in order.
+#>
+function Compare-PackedPayload {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [hashtable] $Published,
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [hashtable] $Packed
+    )
+    $publishedByPath = [Collections.Generic.SortedDictionary[string, string]]::new([StringComparer]::Ordinal)
+    foreach ($key in $Published.Keys) { $publishedByPath[(([string] $key) -replace '\\', '/')] = [string] $Published[$key] }
+    $packedByPath = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
+    foreach ($key in $Packed.Keys) { $packedByPath[(([string] $key) -replace '\\', '/')] = [string] $Packed[$key] }
+    $problems = [Collections.Generic.List[string]]::new()
+    $leftOut = [Collections.Generic.List[string]]::new()
+    foreach ($key in $publishedByPath.Keys) {
+        $hash = $publishedByPath[$key]
+        if (Test-VpkLeavesOut -RelativePath $key) {
+            $leftOut.Add($key)
+            if ($packedByPath.ContainsKey($key)) { $problems.Add("$key (vpk leaves it out, but the package holds it)") }
+        } elseif (-not $packedByPath.ContainsKey($key)) {
+            $problems.Add("$key (missing)")
+        } elseif ($packedByPath[$key] -ine $hash) {
+            $problems.Add("$key (changed)")
+        }
+    }
+    return [pscustomobject] @{ Problems = $problems.ToArray(); LeftOut = $leftOut.ToArray() }
+}
+
 Export-ModuleMember -Function @(
     'ConvertFrom-ReleaseMatrix', 'Read-ReleaseMatrix',
     'Get-ReleaseSystem', 'Get-HostSystem', 'Get-ReleaseRow', 'Get-ReleaseIdentity', 'Get-ReleaseChannel',
@@ -516,4 +700,6 @@ Export-ModuleMember -Function @(
     'Test-DeltaBase', 'Select-DeltaBase',
     'Get-ExpectedAssets', 'Get-ExpectedNativeFiles',
     'Confirm-PackHost', 'Get-PackArguments',
-    'Test-MachOHeader')
+    'Test-MachOHeader',
+    'Read-AssemblyVersions', 'Get-PayloadProblems',
+    'Test-VpkLeavesOut', 'Compare-PackedPayload')

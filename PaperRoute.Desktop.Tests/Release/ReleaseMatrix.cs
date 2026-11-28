@@ -16,6 +16,7 @@ internal sealed record ReleaseMatrix(
     ReleaseIdentity Rehearsal,
     string PackAuthors,
     string Program,
+    string Velopack,
     IReadOnlyList<ReleaseMatrixRow> Rows)
 {
     public const string RelativePath = "packaging/release-matrix.json";
@@ -32,6 +33,7 @@ internal sealed record ReleaseMatrix(
             Identity(identities.GetProperty("rehearsal")),
             Text(root, "packAuthors"),
             Text(root, "program"),
+            Text(root, "velopack"),
             [.. root.GetProperty("rows").EnumerateArray().Select(row => new ReleaseMatrixRow(
                 Text(row, "rid"), Text(row, "runner"), Text(row, "stable"), Text(row, "preview"), Text(row, "download")))]);
     }
