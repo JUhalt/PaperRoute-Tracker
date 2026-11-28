@@ -1,0 +1,591 @@
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+
+namespace PaperRoute.Desktop.Tests.Release;
+
+// The packing script and what every pack rests on (release design 2.4 and
+// 5.1, build 22 / PK1b): the shipped program name, one script that packs,
+// one Velopack version, and a packed program that is started with a window
+// before a pack counts. Each test reads repository files only, so it runs the
+// same on every system and is skipped on none, and each check is run once
+// more on a doctored copy held in memory that must report the fault (its
+// teeth). The script's own arguments are checked by its dry run in
+// ManualCertification/Test-PackRules.ps1.
+[TestClass]
+public sealed partial class PackScriptTests
+{
+    private const string PackScript = ".github/scripts/Pack-PaperRoute.ps1";
+    private const string DesktopProject = "PaperRoute.Desktop/PaperRoute.Desktop.csproj";
+    private const string DevelopmentName = "PaperRoute.Desktop";
+    private const string ShipCondition = "'$(PaperRouteShipName)'=='true'";
+    private const string WindowStep = "packed start with a window";
+
+    // Files that may still hold a pack call until the pull requests that move
+    // them onto the packing script (CS1: the candidate script; RW2: the
+    // release workflow). A file that no longer packs must leave the list.
+    private static readonly string[] ShrinkingAllowList =
+    [
+        ".github/workflows/release.yml",
+        "ManualCertification/Build-ReleaseCandidate.ps1",
+    ];
+
+    // The scripts v0.4 and v0.5 were certified with, kept as records
+    // (Build-ReleaseCandidate.ps1 says so). They pack with that time's vpk,
+    // and each accepts only its own release's version, so neither can pack a
+    // new release; the exemption holds only while that rule stands.
+    private static readonly (string Path, string VersionRule)[] HistoricalScripts =
+    [
+        ("ManualCertification/Build-V04ReleaseCandidate.ps1", @"[ValidatePattern('^0\.4\.0"),
+        ("ManualCertification/Build-V05ReleaseCandidate.ps1", @"[ValidatePattern('^0\.5\.0"),
+    ];
+
+    // The packing script's parameters as the release design names them, and
+    // the dry run and host stand-in its tests use: none can skip a step.
+    private static readonly string[] PackScriptParameters =
+        ["Rid", "Mode", "Identity", "Track", "Version", "OutputDirectory", "ReleaseNotes", "PublishDirectory", "DryRun", "HostSystem"];
+
+    private static readonly string[] ScriptExtensions = [".yml", ".yaml", ".ps1", ".psm1", ".sh", ".cmd", ".bat"];
+    private static readonly string[] ProjectExtensions = [".csproj", ".vbproj", ".fsproj", ".props", ".targets"];
+    private static readonly string[] SkippedFolders = ["bin", "obj", "TestResults", "artifacts", "node_modules"];
+
+    public TestContext TestContext { get; set; } = null!;
+
+    // Fails when the Desktop project does not set PaperRouteTracker under
+    // PaperRouteShipName (until SW1) or by default (after), or when the
+    // packing script does not publish with the property while the project
+    // needs it.
+    [TestMethod]
+    public void TheShippedNameIsPaperRouteTracker()
+    {
+        ReleaseMatrix matrix = ReleaseMatrix.Load();
+        string project = ReleaseMatrix.ReadRepositoryFile(DesktopProject);
+        string script = ReleaseMatrix.ReadRepositoryFile(PackScript);
+        List<string> problems = ShippedNameProblems(project, script, matrix.Program);
+        Assert.IsEmpty(problems, $"Packs must ship the program as {matrix.Program}, the name every installed 1.0.x starts: " + string.Join(" ", problems));
+
+        // Teeth: a misspelt property, another name, no conditional name, the
+        // conditional name before the default (which then overrides it), and
+        // a script that does not pass the property are each reported.
+        const string Conditional = "<AssemblyName Condition=\"'$(PaperRouteShipName)' == 'true'\">PaperRouteTracker</AssemblyName>";
+        const string Default = "<AssemblyName>PaperRoute.Desktop</AssemblyName>";
+        Assert.IsTrue(project.Contains(Conditional, StringComparison.Ordinal) && project.Contains(Default, StringComparison.Ordinal),
+            "The Desktop project has no default and conditional AssemblyName to doctor.");
+        string withoutConditional = project.Replace(Conditional, "", StringComparison.Ordinal);
+        (string What, string Project, string Script)[] faults =
+        [
+            ("a misspelt property", project.Replace("$(PaperRouteShipName)", "$(PaperRouteShippingName)", StringComparison.Ordinal), script),
+            ("another shipped name", project.Replace(">PaperRouteTracker</AssemblyName>", ">PaperRoute.Tracker</AssemblyName>", StringComparison.Ordinal), script),
+            ("no conditional name", withoutConditional, script),
+            ("the conditional name before the default", withoutConditional.Replace(Default, Conditional + "\n    " + Default, StringComparison.Ordinal), script),
+            ("a script that does not pass the property", project, script.Replace("'-p:PaperRouteShipName=true'", "'-p:PaperRouteShipName=false'", StringComparison.Ordinal)),
+        ];
+        foreach ((string what, string doctoredProject, string doctoredScript) in faults)
+        {
+            Assert.IsNotEmpty(ShippedNameProblems(doctoredProject, doctoredScript, matrix.Program), $"{what} is not reported.");
+        }
+
+        // After the switch the name is the default, and no property is needed.
+        string afterSwitch = withoutConditional.Replace(Default, "<AssemblyName>PaperRouteTracker</AssemblyName>", StringComparison.Ordinal);
+        Assert.IsEmpty(ShippedNameProblems(afterSwitch, script.Replace("'-p:PaperRouteShipName=true', ", "", StringComparison.Ordinal), matrix.Program),
+            "The project of after the switch (the name by default, no property) is reported.");
+    }
+
+    // Fails when a vpk pack call appears outside Pack-PaperRoute.ps1 and the
+    // shrinking allow list, when the packing script does not hold exactly one,
+    // or when a file on the allow list no longer packs.
+    [TestMethod]
+    public void OnlyThePackScriptPacks()
+    {
+        Dictionary<string, string> scripts = RepositoryFiles(ScriptExtensions);
+        List<string> problems = PackingProblems(scripts);
+        Assert.IsEmpty(problems, "Every pack goes through .github/scripts/Pack-PaperRoute.ps1, so a test package and a released one come from the same lines: " +
+            string.Join(" ", problems));
+        TestContext.WriteLine($"Read {scripts.Count} scripts and workflows. Files that pack: " + string.Join(", ", PackingFiles(scripts)));
+
+        // Teeth: a pack call added to build.yml, as a command or as an
+        // argument list in a new script, is reported, and a comment is not; a
+        // file that leaves the allow list's work, an empty packing script and
+        // a historical script that accepts any version are reported.
+        const string BuildYml = ".github/workflows/build.yml";
+        Assert.IsTrue(scripts.ContainsKey(BuildYml), "build.yml was not read.");
+        Assert.IsTrue(PackingProblems(With(scripts, BuildYml, scripts[BuildYml] + "\n          dnx vpk --version 1.2.161 pack --packId X\n"))
+            .Any(problem => problem.Contains(BuildYml, StringComparison.Ordinal)), "A pack command in build.yml is not reported.");
+        Assert.IsTrue(PackingProblems(With(scripts, "ManualCertification/New-Pack.ps1", "$call = @('dnx', 'vpk', '--version', '1.2.161', 'pack')\n"))
+            .Any(problem => problem.Contains("New-Pack.ps1", StringComparison.Ordinal)), "A pack argument list in a new script is not reported.");
+        Assert.IsEmpty(PackingProblems(With(scripts, BuildYml, scripts[BuildYml] + "\n      # dnx vpk --version 1.2.161 pack\n")),
+            "A comment that names a pack is reported as a pack.");
+        Assert.IsTrue(PackingProblems(With(scripts, ShrinkingAllowList[1], "Write-Host 'This script packs through Pack-PaperRoute.ps1 now.'\n"))
+            .Any(problem => problem.Contains(ShrinkingAllowList[1], StringComparison.Ordinal)), "A file on the allow list that no longer packs is not reported.");
+        Assert.IsNotEmpty(PackingProblems(With(scripts, PackScript, "Write-Host 'nothing'\n")), "A packing script that does not pack is not reported.");
+        Assert.IsNotEmpty(PackingProblems(With(scripts, HistoricalScripts[1].Path, scripts[HistoricalScripts[1].Path]
+            .Replace(HistoricalScripts[1].VersionRule, @"[ValidatePattern('^\d+\.\d+\.\d+", StringComparison.Ordinal))),
+            "A historical script that accepts any version is not reported.");
+    }
+
+    // Fails when a project references Velopack at another version than the
+    // matrix's, or a vpk call does not run the matrix's version.
+    [TestMethod]
+    public void EveryVelopackReferenceIsTheReleasePin()
+    {
+        ReleaseMatrix matrix = ReleaseMatrix.Load();
+        Dictionary<string, string> scripts = RepositoryFiles(ScriptExtensions);
+        Dictionary<string, string> projects = RepositoryFiles(ProjectExtensions);
+        List<string> found = [];
+        List<string> problems = PinProblems(scripts, projects, matrix.Velopack, found);
+        Assert.IsEmpty(problems, $"Velopack is {matrix.Velopack} everywhere, as {ReleaseMatrix.RelativePath} pins it, so the library in the app and the vpk that packs it are one version: " +
+            string.Join(" ", problems));
+        TestContext.WriteLine("Found: " + string.Join("; ", found));
+
+        // Teeth: another version in release.yml, a call with no version, a
+        // variable with another version, another version in the packing
+        // script and in the Desktop project are each reported.
+        const string ReleaseYml = ".github/workflows/release.yml";
+        const string Candidate = "ManualCertification/Build-ReleaseCandidate.ps1";
+        string pinned = "--version " + matrix.Velopack;
+        Assert.IsTrue(scripts[ReleaseYml].Contains(pinned, StringComparison.Ordinal), "release.yml has no pinned vpk call to doctor.");
+        Assert.IsTrue(scripts[Candidate].Contains($"$velopackVersion = '{matrix.Velopack}'", StringComparison.Ordinal), "The candidate script has no version variable to doctor.");
+        Assert.IsTrue(projects[DesktopProject].Contains($"Include=\"Velopack\" Version=\"{matrix.Velopack}\"", StringComparison.Ordinal), "The Desktop project has no Velopack reference to doctor.");
+        (string What, Dictionary<string, string> Scripts, Dictionary<string, string> Projects)[] faults =
+        [
+            ("another version in release.yml", With(scripts, ReleaseYml, scripts[ReleaseYml].Replace(pinned, "--version 1.2.160", StringComparison.Ordinal)), projects),
+            ("a vpk call with no version", With(scripts, ReleaseYml, scripts[ReleaseYml] + "\n          dnx vpk download github --channel x\n"), projects),
+            ("another version in a variable", With(scripts, Candidate, scripts[Candidate].Replace($"$velopackVersion = '{matrix.Velopack}'", "$velopackVersion = '1.2.160'", StringComparison.Ordinal)), projects),
+            ("a literal version in the packing script", With(scripts, PackScript, scripts[PackScript].Replace("'--version', $velopack,", "'--version', '1.2.160',", StringComparison.Ordinal)), projects),
+            ("another version in the Desktop project", scripts, With(projects, DesktopProject, projects[DesktopProject].Replace($"Include=\"Velopack\" Version=\"{matrix.Velopack}\"", "Include=\"Velopack\" Version=\"1.2.160\"", StringComparison.Ordinal))),
+        ];
+        foreach ((string what, Dictionary<string, string> doctoredScripts, Dictionary<string, string> doctoredProjects) in faults)
+        {
+            Assert.IsNotEmpty(PinProblems(doctoredScripts, doctoredProjects, matrix.Velopack, []), $"{what} is not reported.");
+        }
+    }
+
+    // Fails when the packing script can finish a pack without the window
+    // check on the packed program: the step is missing, comes before the pack
+    // or after the record, anything at the top level stands between the pack
+    // and it, it does not require the window, a parameter could skip it, the
+    // dry run comes after a step, or a failed step does not stop the script.
+    [TestMethod]
+    public void EveryPackIsStartedWithAWindow()
+    {
+        string script = ReleaseMatrix.ReadRepositoryFile(PackScript);
+        List<string> problems = WindowStartProblems(script);
+        Assert.IsEmpty(problems, "Every pack must be started with a window, so that the drawing libraries are seen to load from the packed files: " +
+            string.Join(" ", problems));
+        TestContext.WriteLine("Steps: " + string.Join(" | ", Steps(script.Split('\n')).Select(step => step.Name)));
+
+        string windowLine = $"Invoke-Step '{WindowStep}' {{";
+        string recordLine = "Invoke-Step 'row record' {";
+        Assert.IsTrue(script.Contains(windowLine, StringComparison.Ordinal) && script.Contains(recordLine, StringComparison.Ordinal),
+            "The packing script has no window step and record step to doctor.");
+        string windowBlock = Block(script, windowLine);
+        string recordBlock = Block(script, recordLine);
+        (string What, string Script)[] faults =
+        [
+            ("no window step", script.Replace(windowBlock, "", StringComparison.Ordinal)),
+            ("a way out between the pack and the window", script.Replace(windowLine, "if ($env:PAPERROUTE_NO_WINDOW) { return }\n" + windowLine, StringComparison.Ordinal)),
+            ("the window step after the record", script.Replace(windowBlock, "", StringComparison.Ordinal).Replace(recordBlock, recordBlock + windowBlock, StringComparison.Ordinal)),
+            ("a window step that does not require the window", script.Replace(windowBlock, windowBlock.Replace(" -RequireWindow", "", StringComparison.Ordinal), StringComparison.Ordinal)),
+            ("a parameter that could skip it", script.Replace("    [switch] $DryRun,", "    [switch] $DryRun,\n    [switch] $SkipWindow,", StringComparison.Ordinal)),
+            ("a dry run after a step", script.Replace("if ($DryRun) {", "Invoke-Step 'early' {\n}\nif ($DryRun) {", StringComparison.Ordinal)),
+        ];
+        foreach ((string what, string doctored) in faults)
+        {
+            Assert.AreNotEqual(script, doctored, $"The doctored copy with {what} is the script itself.");
+            Assert.IsNotEmpty(WindowStartProblems(doctored), $"A packing script with {what} is not reported.");
+        }
+    }
+
+    // Every way the Desktop project and the packing script miss the shipped
+    // name: before the switch, one default AssemblyName PaperRoute.Desktop and
+    // one AssemblyName under PaperRouteShipName after it, set to the
+    // program, with the script publishing under the property; after the
+    // switch, the program by default and no conditional name.
+    private static List<string> ShippedNameProblems(string project, string script, string program)
+    {
+        List<string> problems = [];
+        XElement root = XDocument.Parse(project).Root!;
+        List<XElement> names = [.. root.Elements("PropertyGroup").Where(group => group.Attribute("Condition") is null).SelectMany(group => group.Elements("AssemblyName"))];
+        List<XElement> defaults = [.. names.Where(name => name.Attribute("Condition") is null)];
+        List<XElement> conditionals = [.. names.Where(name => name.Attribute("Condition") is not null)];
+        if (defaults.Count != 1)
+        {
+            problems.Add($"The Desktop project has {defaults.Count} AssemblyName nodes without a condition, not one.");
+            return problems;
+        }
+
+        string defaultName = defaults[0].Value.Trim();
+        if (defaultName == program)
+        {
+            if (conditionals.Count > 0)
+            {
+                problems.Add($"The Desktop project names the program {program} by default and still has a conditional AssemblyName.");
+            }
+
+            return problems;
+        }
+
+        if (defaultName != DevelopmentName)
+        {
+            problems.Add($"The Desktop project's AssemblyName is \"{defaultName}\", neither {program} nor {DevelopmentName}.");
+        }
+
+        List<XElement> shipped = [.. conditionals.Where(name => Regex.Replace(name.Attribute("Condition")!.Value, @"\s+", "") == ShipCondition)];
+        if (shipped.Count != 1 || conditionals.Count != 1)
+        {
+            problems.Add($"The Desktop project must name the program in exactly one AssemblyName under {ShipCondition}; it has {conditionals.Count} conditional AssemblyName nodes: " +
+                string.Join(", ", conditionals.Select(name => $"{name.Attribute("Condition")!.Value} -> {name.Value}")) + ".");
+        }
+        else
+        {
+            if (shipped[0].Value.Trim() != program)
+            {
+                problems.Add($"Under PaperRouteShipName the Desktop project names the program \"{shipped[0].Value.Trim()}\", not {program}.");
+            }
+
+            if (names.IndexOf(shipped[0]) < names.IndexOf(defaults[0]))
+            {
+                problems.Add("The AssemblyName under PaperRouteShipName comes before the default one, which then overrides it.");
+            }
+        }
+
+        if (!script.Contains("'-p:PaperRouteShipName=true'", StringComparison.Ordinal))
+        {
+            problems.Add($"{PackScript} does not publish with -p:PaperRouteShipName=true, so its packs would carry {DevelopmentName}.");
+        }
+
+        return problems;
+    }
+
+    private sealed record VpkCall(string File, int Line, string Verb, string? Version);
+
+    // Every vpk call in a file's code, as a command ("dnx vpk --version <v>
+    // <verb>" at the start of a line) or as an argument list ('vpk',
+    // '--version', <v>, '<verb>'). Comments are left out.
+    private static List<VpkCall> VpkCalls(string file, string text)
+    {
+        List<VpkCall> calls = [];
+        string[] lines = CodeOnly(file, text).Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            Match command = VpkCommand().Match(lines[i]);
+            if (command.Success)
+            {
+                calls.Add(new VpkCall(file, i + 1, command.Groups["verb"].Value, command.Groups["version"].Success ? command.Groups["version"].Value : null));
+            }
+
+            foreach (Match list in VpkArgumentList().Matches(lines[i]))
+            {
+                calls.Add(new VpkCall(file, i + 1, list.Groups["verb"].Value, list.Groups["version"].Success ? list.Groups["version"].Value : null));
+            }
+        }
+
+        return calls;
+    }
+
+    // The file's text with its comments blanked and its lines kept: PowerShell
+    // help blocks and # lines, # lines in workflows and shell scripts, REM and
+    // :: lines in batch files.
+    private static string CodeOnly(string file, string text)
+    {
+        string extension = Path.GetExtension(file).ToLowerInvariant();
+        if (extension is ".ps1" or ".psm1")
+        {
+            text = Regex.Replace(text, @"<#[\s\S]*?#>", block => new string('\n', block.Value.Count(c => c == '\n')));
+        }
+
+        string[] comment = extension is ".cmd" or ".bat" ? ["REM ", "rem ", "::"] : ["#"];
+        return string.Join('\n', text.Split('\n').Select(line => comment.Any(start => line.TrimStart().StartsWith(start, StringComparison.Ordinal)) ? "" : line));
+    }
+
+    private static List<string> PackingFiles(Dictionary<string, string> scripts) =>
+        [.. scripts.Where(file => VpkCalls(file.Key, file.Value).Any(call => call.Verb == "pack")).Select(file => file.Key).Order(StringComparer.Ordinal)];
+
+    private static List<string> PackingProblems(Dictionary<string, string> scripts)
+    {
+        List<string> problems = [];
+        List<string> packing = PackingFiles(scripts);
+        int own = scripts.TryGetValue(PackScript, out string? script) ? VpkCalls(PackScript, script).Count(call => call.Verb == "pack") : 0;
+        if (own != 1)
+        {
+            problems.Add($"{PackScript} holds {own} pack calls, not one.");
+        }
+
+        foreach (string file in packing.Where(file => file != PackScript && !ShrinkingAllowList.Contains(file) && HistoricalScripts.All(old => old.Path != file)))
+        {
+            problems.Add($"{file} packs with vpk itself; it must call {PackScript}.");
+        }
+
+        foreach (string file in ShrinkingAllowList.Where(file => !packing.Contains(file)))
+        {
+            problems.Add($"{file} no longer packs, so it leaves the allow list in PackScriptTests.");
+        }
+
+        foreach ((string path, string rule) in HistoricalScripts)
+        {
+            if (!scripts.TryGetValue(path, out string? text))
+            {
+                problems.Add($"{path} is gone, so it leaves the historical list in PackScriptTests.");
+            }
+            else if (!text.Contains(rule, StringComparison.Ordinal))
+            {
+                problems.Add($"{path} no longer holds \"{rule}\", so it could pack a new release with an old vpk.");
+            }
+        }
+
+        return problems;
+    }
+
+    // Every vpk call that does not run the matrix's version (outside the
+    // historical scripts), and every Velopack package reference at another.
+    private static List<string> PinProblems(Dictionary<string, string> scripts, Dictionary<string, string> projects, string pin, List<string> found)
+    {
+        List<string> problems = [];
+        List<VpkCall> calls = [.. scripts.Where(file => HistoricalScripts.All(old => old.Path != file.Key)).SelectMany(file => VpkCalls(file.Key, file.Value))];
+        foreach (VpkCall call in calls)
+        {
+            if (call.Version is null)
+            {
+                problems.Add($"{call.File}:{call.Line} runs vpk {call.Verb} with no --version.");
+                continue;
+            }
+
+            string? version = ResolveVersion(scripts[call.File], call.Version);
+            found.Add($"{call.File}:{call.Line} vpk {call.Verb} {version ?? call.Version}");
+            if (version is null)
+            {
+                problems.Add($"{call.File}:{call.Line} runs vpk {call.Verb} with --version {call.Version}, and which version that is cannot be read.");
+            }
+            else if (version != pin && version != MatrixVersion)
+            {
+                problems.Add($"{call.File}:{call.Line} runs vpk {version} for {call.Verb}, not {pin}.");
+            }
+        }
+
+        if (!calls.Any(call => call.File == PackScript && call.Verb == "pack" && call.Version is not null && ResolveVersion(scripts[PackScript], call.Version) == MatrixVersion))
+        {
+            problems.Add($"{PackScript} does not run vpk at the version it reads from the matrix.");
+        }
+
+        int references = 0;
+        foreach ((string file, string text) in projects)
+        {
+            XDocument document;
+            try
+            {
+                document = XDocument.Parse(text);
+            }
+            catch (System.Xml.XmlException ex)
+            {
+                problems.Add($"{file} could not be read: {ex.Message}");
+                continue;
+            }
+
+            foreach (XElement reference in document.Descendants().Where(element => element.Name.LocalName == "PackageReference"))
+            {
+                string name = (string?)reference.Attribute("Include") ?? (string?)reference.Attribute("Update") ?? "";
+                if (!string.Equals(name, "Velopack", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                references++;
+                string version = (string?)reference.Attribute("Version") ?? reference.Elements().FirstOrDefault(element => element.Name.LocalName == "Version")?.Value ?? "(none)";
+                found.Add($"{file} references Velopack {version}");
+                if (version.Trim() != pin)
+                {
+                    problems.Add($"{file} references Velopack {version}, not {pin}.");
+                }
+            }
+        }
+
+        if (references == 0)
+        {
+            problems.Add("No project references Velopack, so the project files were not read.");
+        }
+
+        return problems;
+    }
+
+    private const string MatrixVersion = "(the matrix's version)";
+
+    // The version a call's --version value stands for: a literal; the
+    // matrix's own (a "$<name>.velopack" read); or a variable assigned one
+    // of those in the same file. Null when it cannot be read.
+    private static string? ResolveVersion(string text, string token)
+    {
+        token = token.Trim('\'', '"');
+        if (!token.StartsWith('$'))
+        {
+            return token;
+        }
+
+        if (MatrixRead().IsMatch(token))
+        {
+            return MatrixVersion;
+        }
+
+        string name = Regex.Escape(token);
+        List<string> values = [];
+        foreach (Match assignment in Regex.Matches(text, @"(?m)^\s*" + name + @"\s*=\s*(?<value>.+?)\s*$"))
+        {
+            string value = assignment.Groups["value"].Value;
+            Match literal = Regex.Match(value, @"^['""](?<v>[^'""]+)['""]$");
+            values.Add(literal.Success ? literal.Groups["v"].Value : MatrixRead().IsMatch(Regex.Replace(value, @"^\[string\]\s*", "")) ? MatrixVersion : "?");
+        }
+
+        return values.Count > 0 && values.All(value => value == values[0]) && values[0] != "?" ? values[0] : null;
+    }
+
+    // Every way the packing script could finish a pack without the window
+    // check (see EveryPackIsStartedWithAWindow). The steps are its calls of
+    // Invoke-Step at the start of a line, which is the script's top level.
+    private static List<string> WindowStartProblems(string script)
+    {
+        List<string> problems = [];
+        string[] lines = script.Split('\n');
+
+        int paramStart = Array.FindIndex(lines, line => line.StartsWith("param(", StringComparison.Ordinal));
+        int paramEnd = paramStart < 0 ? -1 : Array.FindIndex(lines, paramStart, line => line == ")");
+        if (paramEnd < 0)
+        {
+            problems.Add("The packing script has no param( ... ) block.");
+        }
+        else
+        {
+            string[] parameters = [.. lines[(paramStart + 1)..paramEnd].Select(line => Regex.Match(line, @"\$(\w+)\s*,?\s*$")).Where(match => match.Success).Select(match => match.Groups[1].Value)];
+            string[] extra = [.. parameters.Except(PackScriptParameters, StringComparer.OrdinalIgnoreCase)];
+            if (extra.Length > 0)
+            {
+                problems.Add($"The packing script has parameters the design does not name, which could skip a step: {string.Join(", ", extra)}.");
+            }
+        }
+
+        List<(string Name, int Line)> steps = Steps(lines);
+        int pack = steps.FindIndex(step => step.Name == "pack");
+        int window = steps.FindIndex(step => step.Name == WindowStep);
+        int record = steps.FindIndex(step => step.Name == "row record");
+        if (pack < 0 || window < 0 || record < 0)
+        {
+            problems.Add($"The packing script lacks one of the steps 'pack', '{WindowStep}' and 'row record': it has {string.Join(", ", steps.Select(step => step.Name))}.");
+            return problems;
+        }
+
+        if (!(pack < window && window < record))
+        {
+            problems.Add($"The packing script's steps are not in the order pack, {WindowStep}, row record: {string.Join(", ", steps.Select(step => step.Name))}.");
+        }
+        else
+        {
+            foreach (string line in lines[steps[pack].Line..steps[window].Line])
+            {
+                if (line.Length > 0 && !char.IsWhiteSpace(line[0]) && line != "}" && !line.StartsWith('#') && !StepLine().IsMatch(line))
+                {
+                    problems.Add($"Between the pack and the {WindowStep} the script's top level holds \"{line.Trim()}\", which could end it before the window.");
+                }
+            }
+        }
+
+        string block = Block(script, lines[steps[window].Line]);
+        if (!WindowScriptCall().IsMatch(block))
+        {
+            problems.Add($"The {WindowStep} step does not run $windowScript on the packed program with -RequireWindow.");
+        }
+
+        foreach (string needed in new[] { "$LASTEXITCODE", "throw " })
+        {
+            if (!block.Contains(needed, StringComparison.Ordinal))
+            {
+                problems.Add($"The {WindowStep} step does not use \"{needed}\": it must fail when the window does not open and close.");
+            }
+        }
+
+        if (!script.Contains("$windowScript = Join-Path $PSScriptRoot 'Show-TrialWindowOnLinux.ps1'", StringComparison.Ordinal))
+        {
+            problems.Add("The packing script's $windowScript is not the trial's Linux window script.");
+        }
+
+        int dryRun = Array.FindIndex(lines, line => line.StartsWith("if ($DryRun) {", StringComparison.Ordinal));
+        if (dryRun < 0 || dryRun > steps[0].Line)
+        {
+            problems.Add("The packing script's dry run does not come before its first step.");
+        }
+
+        if (!Block(script, "function Invoke-Step(").Contains("throw ", StringComparison.Ordinal))
+        {
+            problems.Add("Invoke-Step does not throw when a step fails, so a failed step would not stop the script.");
+        }
+
+        return problems;
+    }
+
+    private static List<(string Name, int Line)> Steps(string[] lines) =>
+        [.. lines.Select((line, index) => (Match: StepLine().Match(line), Index: index)).Where(step => step.Match.Success).Select(step => (step.Match.Groups["name"].Value, step.Index))];
+
+    // The text from the line that starts with the head to the next "}" at the
+    // start of a line, that line included; empty when there is no such line.
+    private static string Block(string script, string head)
+    {
+        int start = 0;
+        if (!script.StartsWith(head, StringComparison.Ordinal))
+        {
+            int at = script.IndexOf("\n" + head, StringComparison.Ordinal);
+            if (at < 0)
+            {
+                return "";
+            }
+
+            start = at + 1;
+        }
+
+        int end = script.IndexOf("\n}\n", start, StringComparison.Ordinal);
+        return end < 0 ? script[start..] : script[start..(end + 3)];
+    }
+
+    // The repository's files with these extensions, by their path from the
+    // root with "/", read with plain line endings; build output, test results,
+    // packed output and hidden folders other than .github are left out.
+    private static Dictionary<string, string> RepositoryFiles(string[] extensions)
+    {
+        string root = ReleaseMatrix.RepositoryRoot();
+        Dictionary<string, string> files = new(StringComparer.Ordinal);
+        Stack<string> folders = new();
+        folders.Push(root);
+        while (folders.Count > 0)
+        {
+            string folder = folders.Pop();
+            foreach (string child in Directory.EnumerateDirectories(folder))
+            {
+                string name = Path.GetFileName(child);
+                bool hidden = name.StartsWith('.') && name != ".github";
+                if (!hidden && !SkippedFolders.Contains(name, StringComparer.OrdinalIgnoreCase))
+                {
+                    folders.Push(child);
+                }
+            }
+
+            foreach (string file in Directory.EnumerateFiles(folder).Where(file => extensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase)))
+            {
+                files[Path.GetRelativePath(root, file).Replace('\\', '/')] = File.ReadAllText(file).Replace("\r\n", "\n", StringComparison.Ordinal);
+            }
+        }
+
+        return files;
+    }
+
+    private static Dictionary<string, string> With(Dictionary<string, string> files, string path, string text) => new(files, StringComparer.Ordinal) { [path] = text };
+
+    [GeneratedRegex(@"^\s*(?:-\s+)?(?:run:\s*)?(?:&\s*)?(?:(?:dnx|dotnet\s+dnx|dotnet\s+tool\s+exec)\s+)?vpk(?:\s+--version\s+(?<version>\S+))?\s+(?<verb>[A-Za-z][\w-]*)")]
+    private static partial Regex VpkCommand();
+
+    [GeneratedRegex(@"['""]vpk['""]\s*,\s*(?:['""]--version['""]\s*,\s*(?<version>[^,\s]+)\s*,\s*)?['""](?<verb>[A-Za-z][\w-]*)['""]")]
+    private static partial Regex VpkArgumentList();
+
+    [GeneratedRegex(@"^\$\w+\.velopack$")]
+    private static partial Regex MatrixRead();
+
+    [GeneratedRegex(@"^Invoke-Step '(?<name>[^']+)' \{\s*$")]
+    private static partial Regex StepLine();
+
+    [GeneratedRegex(@"(?m)^\s*&\s.*\$windowScript\b.*\s-Program\s+\$appImage\b.*\s-RequireWindow\b")]
+    private static partial Regex WindowScriptCall();
+}

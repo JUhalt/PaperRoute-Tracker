@@ -5,6 +5,8 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>PaperRoute.Desktop</AssemblyName>
+    <!-- Packs ship the program under the name every installed 1.0.x starts, PaperRouteTracker (release design 2.4; Pack-PaperRoute.ps1 passes -p:PaperRouteShipName=true). Builds and tests keep PaperRoute.Desktop until the switch (SW1), because the core still grants its internals to PaperRouteTracker for the Windows Forms app; a command-line -p:AssemblyName would rename every project. TheShippedNameIsPaperRouteTracker checks it. -->
+    <AssemblyName Condition="'$(PaperRouteShipName)' == 'true'">PaperRouteTracker</AssemblyName>
     <RootNamespace>PaperRoute.Desktop</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

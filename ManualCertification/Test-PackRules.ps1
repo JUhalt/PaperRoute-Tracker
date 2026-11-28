@@ -1,15 +1,18 @@
 #requires -Version 7.2
 <#
 .SYNOPSIS
-Check the release's packing rules (.github/scripts/ReleaseRules.psm1) without packing anything.
+Check the release's packing rules (.github/scripts/ReleaseRules.psm1) and the packing script's
+dry run (.github/scripts/Pack-PaperRoute.ps1) without packing anything.
 .EXAMPLE
 pwsh -NoProfile -File .\ManualCertification\Test-PackRules.ps1
 .NOTES
-Release design 5.2, build 22 / PK1a. No network, no vpk, no files written:
-every case calls the module's pure functions on packaging/release-matrix.json,
-today's release.yml and the WinGet manifests, or on doctored copies held in
-memory. A case that could pass by reading nothing is run again on a doctored
-copy and must report the fault.
+Release design 5.2, build 22 / PK1a, with PK1b's cases for the packing script.
+No network, no vpk, no files written: every case calls the module's functions
+on packaging/release-matrix.json, today's release.yml, the WinGet manifests and
+this PowerShell's own assemblies, or on doctored copies held in memory, or runs
+the packing script with -DryRun, which runs and writes nothing. A case that
+could pass by reading nothing is run again on a doctored copy and must report
+the fault.
 
 The first line names the PowerShell that ran the cases and the last line counts
 them. A failed case prints the rule and the input that broke it, and the script
@@ -27,7 +30,7 @@ Write-Host ('Pack rules self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTab
 
 # The number of Invoke-Case calls below. A run that counts fewer has skipped
 # cases, and fails.
-$definedCases = 23
+$definedCases = 27
 $results = [Collections.Generic.List[object]]::new()
 
 # A case's body may return text, which its PASS line shows in brackets.
@@ -431,6 +434,111 @@ Invoke-Case 'delta base: no base gives a full package only' {
         Assert-Same 1 @($names | Where-Object { $_ -clike '*-full.nupkg' }).Count "the full packages of $($row.rid) with no base"
         Assert-Same 0 @($names | Where-Object { $_ -clike '*-delta.nupkg' }).Count "the delta packages of $($row.rid) with no base"
     }
+}
+
+# ------------------------------------------- what a publish must hold (PK1b)
+
+Invoke-Case 'assembly versions: read from the metadata, as AssemblyName and FileVersionInfo read them' {
+    # System.Private.CoreLib defines its own version attributes; PowerShell's
+    # assembly refers to them in another assembly: both kinds are read.
+    foreach ($path in [object].Assembly.Location, [Management.Automation.PSObject].Assembly.Location) {
+        $versions = Read-AssemblyVersions -Path $path
+        $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($path)
+        $name = Split-Path -Leaf $path
+        Assert-Same ([Reflection.AssemblyName]::GetAssemblyName($path).Version.ToString()) $versions.AssemblyVersion "$name's assembly version"
+        Assert-Same $info.FileVersion $versions.FileVersion "$name's file version"
+        Assert-Same $info.ProductVersion $versions.InformationalVersion "$name's informational version"
+    }
+    Assert-Throws 'managed assembly' 'release-matrix.json' { Read-AssemblyVersions -Path (Join-Path $repoRoot 'packaging/release-matrix.json') }
+}
+
+Invoke-Case "payload: a folder without the app's files is reported, and a wrong version is named" {
+    $hostRid = switch (Get-HostSystem) { 'Windows' { 'win-x64' } 'Linux' { 'linux-x64' } 'macOS' { 'osx-arm64' } }
+    $problems = @(Get-PayloadProblems -Matrix $matrix -Rid $hostRid -Directory $PSHOME -Version '1.1.0')
+    foreach ($text in "The main program 'PaperRouteTracker", "'PaperRouteTracker.dll' is missing", "'PaperRoute.ViewModels.dll' is missing",
+        "'PaperRoute.Core.dll' is missing", "'PaperRoute.Platform.dll' is missing", "The native file '$((Get-ExpectedNativeFiles -Rid $hostRid)[2])' is missing") {
+        Assert-True (@($problems | Where-Object { $_.Contains($text, [StringComparison]::Ordinal) }).Count -eq 1) "PowerShell's folder as a publish: '$text' is not reported once ($($problems -join ' '))."
+    }
+    # A doctored matrix whose program is PowerShell's own: its program and
+    # assembly are there, and their versions are not 1.1.0's.
+    $pwshMatrix = New-DoctoredMatrix { param($m) $m.program = 'pwsh' }
+    $problems = @(Get-PayloadProblems -Matrix $pwshMatrix -Rid $hostRid -Directory $PSHOME -Version '1.1.0')
+    Assert-True (@($problems | Where-Object { $_ -clike "The main program*" }).Count -eq 0) "PowerShell's own program is reported missing: $($problems -join ' ')"
+    foreach ($text in "'pwsh.dll' has the assembly version", "'pwsh.dll' has the file version", "'pwsh.dll' has the informational version") {
+        Assert-True (@($problems | Where-Object { $_.StartsWith($text, [StringComparison]::Ordinal) }).Count -eq 1) "A wrong version is not reported: '$text' ($($problems -join ' '))."
+    }
+}
+
+# ----------------------------------------- the packing script's dry run (PK1b)
+
+$packScript = Join-Path $repoRoot '.github/scripts/Pack-PaperRoute.ps1'
+# An output folder that no case creates: a dry run writes nothing.
+$dryOut = Join-Path ([IO.Path]::GetTempPath()) ('PaperRoute-dry-run-' + [guid]::NewGuid().ToString('N'))
+$dryBase = @{ Rid = 'linux-x64'; Mode = 'ci'; Identity = 'rehearsal'; Track = 'preview'; Version = '1.1.0-ci.42'; OutputDirectory = $dryOut }
+function Invoke-DryRun([hashtable] $Changes = @{}, [string] $HostName = 'Linux') {
+    $parameters = $dryBase.Clone()
+    foreach ($key in $Changes.Keys) { $parameters[$key] = $Changes[$key] }
+    if ($HostName) { $parameters['HostSystem'] = $HostName }
+    return @(& $packScript @parameters -DryRun)
+}
+# A word as the script prints it: in double quotes when it holds a space or a quote.
+function Format-Word([string] $Word) { if ($Word -match '[\s"'']') { '"' + ($Word -replace '"', '\"') + '"' } else { $Word } }
+
+Invoke-Case 'pack script: the dry run prints the exact publish and vpk lines for the rehearsal and the release identity' {
+    $publish = Join-Path $dryOut 'publish' 'linux-x64'
+    $releases = Join-Path $dryOut 'releases'
+    $project = Join-Path $repoRoot 'PaperRoute.Desktop' 'PaperRoute.Desktop.csproj'
+    $icon = Join-Path $repoRoot 'ManuscriptPipeline' 'Assets' 'PaperRoute.png'
+    $windowScript = Join-Path $repoRoot '.github' 'scripts' 'Show-TrialWindowOnLinux.ps1'
+    $readme = Join-Path $repoRoot 'README.md'
+    $cases = @(
+        @{ Changes = @{}; Id = 'JUhalt.PaperRouteTracker.Rehearsal'; Title = 'PaperRoute Tracker Rehearsal'; Notes = (Join-Path $dryOut 'ci-release-notes.md') }
+        @{ Changes = @{ Identity = 'release'; ReleaseNotes = $readme }; Id = 'JUhalt.PaperRouteTracker'; Title = 'PaperRoute Tracker'; Notes = $readme }
+    )
+    foreach ($case in $cases) {
+        $identity = if ($case.Changes.ContainsKey('Identity')) { $case.Changes.Identity } else { 'rehearsal' }
+        $appImage = Join-Path $releases "$($case.Id)-linux-x64-preview.AppImage"
+        $expected = @(
+            "row: linux-x64 (Linux); mode: ci; identity: $identity ($($case.Id)); track: preview; channel: linux-x64-preview; version: 1.1.0-ci.42 (1.1.0.0)"
+            "publish: dotnet publish $(Format-Word $project) --configuration Release --runtime linux-x64 --self-contained true -p:PaperRouteShipName=true -p:Version=1.1.0-ci.42 -p:ContinuousIntegrationBuild=true -p:PublishSingleFile=false -p:DebugType=None $(Format-Word "-p:PublishDir=$publish/")"
+            "pack: dnx vpk --version 1.2.161 pack --packId $($case.Id) --packVersion 1.1.0-ci.42 --packDir $(Format-Word $publish) --mainExe PaperRouteTracker --packTitle $(Format-Word $case.Title) --packAuthors ""Joshua Uhalt"" --icon $(Format-Word $icon) --releaseNotes $(Format-Word $case.Notes) --channel linux-x64-preview --outputDir $(Format-Word $releases) --runtime linux-x64 --categories Office"
+            "start: $(Format-Word $appImage) --self-check"
+            "window: pwsh -NoProfile -File $(Format-Word $windowScript) -Program $(Format-Word $appImage) -Out $(Format-Word (Join-Path $dryOut 'window')) -RequireWindow"
+            "record: $(Join-Path $dryOut 'row-linux-x64.json')"
+        )
+        $actual = Invoke-DryRun $case.Changes
+        Assert-Same $expected.Count $actual.Count "the number of lines of the $identity dry run ($($actual -join ' / '))"
+        for ($i = 0; $i -lt $expected.Count; $i++) { Assert-Same $expected[$i] $actual[$i] "line $($i + 1) of the $identity dry run" }
+    }
+    Assert-True (-not (Test-Path -LiteralPath $dryOut)) "The dry run made its output folder '$dryOut'."
+    'rehearsal and release lines as written here; nothing written'
+}
+
+Invoke-Case 'pack script: every rule it applies refuses before anything runs' {
+    Assert-Throws 'known mode' 'nightly' { Invoke-DryRun @{ Mode = 'nightly' } }
+    Assert-Throws 'known mode' "'CI'" { Invoke-DryRun @{ Mode = 'CI' } }
+    foreach ($mode in 'candidate', 'rehearsal', 'release') { Assert-Throws 'not built yet' "Mode '$mode'" { Invoke-DryRun @{ Mode = $mode } } }
+    Assert-Throws 'known runtime' 'linux-arm64' { Invoke-DryRun @{ Rid = 'linux-arm64' } }
+    foreach ($rid in 'win-x64', 'osx-arm64', 'osx-x64') { Assert-Throws 'not built yet' "'$rid'" { Invoke-DryRun @{ Rid = $rid } } }
+    Assert-Throws 'not built yet' 'earlier-publish' { Invoke-DryRun @{ PublishDirectory = 'earlier-publish' } }
+    Assert-Throws 'known identity' 'test' { Invoke-DryRun @{ Identity = 'test' } }
+    Assert-Throws 'known track' 'beta' { Invoke-DryRun @{ Track = 'beta' } }
+    Assert-Throws 'version and track' '1.1.0' { Invoke-DryRun @{ Version = '1.1.0' } }
+    Assert-Throws 'version and track' '1.1.0-ci.42' { Invoke-DryRun @{ Track = 'stable' } }
+    Assert-Throws 'version format' '1.1.0-ci.042' { Invoke-DryRun @{ Version = '1.1.0-ci.042' } }
+    Assert-Throws 'known host' 'FreeBSD' { Invoke-DryRun -HostName 'FreeBSD' }
+    foreach ($other in 'Windows', 'macOS') { Assert-Throws 'runs on its own system' "this host is $other" { Invoke-DryRun -HostName $other } }
+    Assert-Throws 'fresh output' 'packaging' { Invoke-DryRun @{ OutputDirectory = (Join-Path $repoRoot 'packaging') } }
+    Assert-Throws 'fresh output' 'release-matrix.json' { Invoke-DryRun @{ OutputDirectory = (Join-Path $repoRoot 'packaging/release-matrix.json') } }
+    Assert-Throws 'release notes' 'no-such-notes.md' { Invoke-DryRun @{ ReleaseNotes = (Join-Path $repoRoot 'no-such-notes.md') } }
+    # The real host, with no stand-in: only Linux packs the Linux row.
+    if ((Get-HostSystem) -ceq 'Linux') {
+        Assert-Same 6 (Invoke-DryRun -HostName '').Count 'the lines of a dry run on this Linux host'
+    } else {
+        Assert-Throws 'runs on its own system' "this host is $(Get-HostSystem)" { Invoke-DryRun -HostName '' }
+    }
+    Assert-True (-not (Test-Path -LiteralPath $dryOut)) "A refused run made its output folder '$dryOut'."
+    "this host is $(Get-HostSystem); " + $(if ((Get-HostSystem) -ceq 'Linux') { 'it packs the Linux row' } else { 'it refuses the Linux row' })
 }
 
 # ------------------------------------------------------------------- result
