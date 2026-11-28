@@ -1,0 +1,495 @@
+#requires -Version 7.2
+<#
+.SYNOPSIS
+The release's packing rules as pure functions (release design 2.1, build 22 / PK1a).
+.DESCRIPTION
+The rules a release packs by, read from packaging/release-matrix.json: which
+rows and identities exist, the channel of a row and a track, the versions a
+track accepts, the files Velopack 1.2.161 names for a row, the native files a
+row's publish must hold, which host may pack a row, the arguments of a row's
+vpk pack, the delta-base rule and Mach-O detection.
+
+Every function reads only its arguments (Read-ReleaseMatrix also reads the one
+file it is given), changes nothing and starts nothing. A broken rule throws a
+message that starts with the rule's name, "Rule '<name>':", and names the input
+that broke it.
+
+ManualCertification/Test-PackRules.ps1 checks every function, with no network
+and no vpk. No other script imports this module yet: the packing script,
+.github/scripts/Pack-PaperRoute.ps1, comes with PK1b.
+#>
+Set-StrictMode -Version Latest
+
+# release.yml's tag expression without its "v": three numbers and an optional
+# pre-release label. A version with a label is a Preview; one without, Stable.
+$script:VersionPattern = '^(?<numeric>\d+\.\d+\.\d+)(?:-(?<label>[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*))?$'
+
+# No delta from a base below 1.1.0-0, the lowest pre-release of 1.1.0: every
+# 1.0.x and WinForms package is refused as a base, every 1.1.0 Preview is not
+# (release design 2.6, the critic's S3).
+$script:LowestDeltaBase = '1.1.0-0'
+
+$script:Tracks = @('stable', 'preview')
+$script:Identities = @('release', 'rehearsal')
+$script:Systems = @('Windows', 'Linux', 'macOS')
+
+# Velopack 1.2.161 leaves the channel out of a file's name when the channel is
+# the system's default (DefaultName.GetDefaultChannel), so no row may use one.
+$script:DefaultChannels = @{ Windows = 'win'; Linux = 'linux'; macOS = 'osx' }
+
+# The icon each system's pack takes (release design 2.4, step 7).
+$script:IconExtensions = @{ Windows = '.ico'; Linux = '.png'; macOS = '.icns' }
+
+# The native files a row's publish must hold (release design 2.5): the runtime
+# host and the two drawing libraries everywhere, and Avalonia's native part on
+# macOS.
+$script:NativeFiles = @{
+    Windows = @('coreclr.dll', 'hostfxr.dll', 'libSkiaSharp.dll', 'libHarfBuzzSharp.dll')
+    Linux   = @('libcoreclr.so', 'libhostfxr.so', 'libSkiaSharp.so', 'libHarfBuzzSharp.so')
+    macOS   = @('libcoreclr.dylib', 'libhostfxr.dylib', 'libSkiaSharp.dylib', 'libHarfBuzzSharp.dylib', 'libAvaloniaNative.dylib')
+}
+
+# A Mach-O file's first four bytes: thin (32-bit or 64-bit, either byte order)
+# or universal (32-bit or 64-bit offsets, either byte order), as build.yml's
+# signing step reads them. Java class files also start with CAFEBABE; a
+# published PaperRoute holds none.
+$script:MachOMagic = @('FEEDFACE', 'FEEDFACF', 'CEFAEDFE', 'CFFAEDFE', 'CAFEBABE', 'BEBAFECA', 'CAFEBABF', 'BFBAFECA')
+
+function New-RuleError([string] $Rule, [string] $Message) {
+    return [InvalidOperationException]::new("Rule '$Rule': $Message")
+}
+
+function Get-MatrixText([object] $Object, [string] $Key, [string] $Where) {
+    $property = if ($Object -is [Management.Automation.PSCustomObject]) { $Object.PSObject.Properties[$Key] } else { $null }
+    if ($null -eq $property -or $property.Value -isnot [string] -or [string]::IsNullOrWhiteSpace($property.Value)) {
+        throw (New-RuleError 'matrix shape' "$Where has no text value '$Key'.")
+    }
+    return $property.Value
+}
+
+function Get-MatrixList([object] $Object, [string] $Key, [string] $Where) {
+    $property = if ($Object -is [Management.Automation.PSCustomObject]) { $Object.PSObject.Properties[$Key] } else { $null }
+    if ($null -eq $property -or $property.Value -isnot [array]) {
+        throw (New-RuleError 'matrix shape' "$Where has no list '$Key'.")
+    }
+    foreach ($item in $property.Value) {
+        if ($item -isnot [string] -or [string]::IsNullOrWhiteSpace($item)) {
+            throw (New-RuleError 'matrix shape' "$Where has a value in '$Key' that is not text.")
+        }
+    }
+    return $property.Value
+}
+
+function Split-ReleaseVersion([string] $Version) {
+    if ($Version -cnotmatch $script:VersionPattern) {
+        throw (New-RuleError 'version format' "'$Version' is not a version release.yml accepts (three numbers and an optional pre-release label, no 'v').")
+    }
+    return [pscustomobject] @{
+        Numbers = @($Matches.numeric -split '\.' | ForEach-Object { [bigint]::Parse($_) })
+        Label   = if ($Matches.ContainsKey('label')) { [string] $Matches.label } else { '' }
+        Numeric = [string] $Matches.numeric
+    }
+}
+
+function Confirm-Choice([string] $Rule, [string] $Name, [string] $Value, [string[]] $Allowed) {
+    if ($Value -cnotin $Allowed) {
+        throw (New-RuleError $Rule "'$Value' is not a known $Name; known: $($Allowed -join ', ').")
+    }
+}
+
+<#
+.SYNOPSIS
+Reads release matrix JSON text and checks that every key the rules read is there.
+#>
+function ConvertFrom-ReleaseMatrix {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [string] $Json,
+        [string] $Source = 'The release matrix'
+    )
+    try { $matrix = $Json | ConvertFrom-Json -Depth 20 }
+    catch { throw (New-RuleError 'matrix shape' "$Source is not JSON: $($_.Exception.Message)") }
+
+    foreach ($key in 'velopack', 'packAuthors', 'program') { [void] (Get-MatrixText $matrix $key $Source) }
+    $identities = if ($matrix -is [Management.Automation.PSCustomObject]) { $matrix.PSObject.Properties['identities'] } else { $null }
+    if ($null -eq $identities) { throw (New-RuleError 'matrix shape' "$Source has no 'identities'.") }
+    foreach ($name in $script:Identities) {
+        $identity = $identities.Value.PSObject.Properties[$name]
+        if ($null -eq $identity) { throw (New-RuleError 'matrix shape' "$Source has no identity '$name'.") }
+        foreach ($key in 'packId', 'title', 'bundleId') { [void] (Get-MatrixText $identity.Value $key "$Source, identity '$name',") }
+    }
+    $rowsProperty = $matrix.PSObject.Properties['rows']
+    if ($null -eq $rowsProperty -or $rowsProperty.Value -isnot [array] -or $rowsProperty.Value.Count -eq 0) {
+        throw (New-RuleError 'matrix shape' "$Source has no list 'rows'.")
+    }
+    $seen = @{}
+    foreach ($row in $rowsProperty.Value) {
+        $rid = Get-MatrixText $row 'rid' "$Source, a row,"
+        foreach ($key in 'runner', 'stable', 'preview', 'download') { [void] (Get-MatrixText $row $key "$Source, row '$rid',") }
+        foreach ($key in 'forbidden', 'packArgs') { [void] (Get-MatrixList $row $key "$Source, row '$rid',") }
+        if ($seen.ContainsKey($rid)) { throw (New-RuleError 'matrix shape' "$Source lists the row '$rid' twice.") }
+        $seen[$rid] = $true
+    }
+    return $matrix
+}
+
+<#
+.SYNOPSIS
+Reads packaging/release-matrix.json, or the matrix file given, and checks its keys.
+#>
+function Read-ReleaseMatrix {
+    [CmdletBinding()]
+    param([string] $Path = (Join-Path $PSScriptRoot '../../packaging/release-matrix.json'))
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        throw (New-RuleError 'matrix shape' "There is no matrix file at '$Path'.")
+    }
+    return ConvertFrom-ReleaseMatrix -Json ([IO.File]::ReadAllText($Path)) -Source $Path
+}
+
+<#
+.SYNOPSIS
+The system a runtime identifier builds for: Windows, Linux or macOS.
+#>
+function Get-ReleaseSystem {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] [string] $Rid)
+    if ($Rid -cmatch '^win-') { return 'Windows' }
+    if ($Rid -cmatch '^linux-') { return 'Linux' }
+    if ($Rid -cmatch '^osx-') { return 'macOS' }
+    throw (New-RuleError 'known runtime' "'$Rid' is not a Windows, Linux or macOS runtime identifier.")
+}
+
+<#
+.SYNOPSIS
+The system this PowerShell runs on: Windows, Linux or macOS.
+#>
+function Get-HostSystem {
+    [CmdletBinding()]
+    param()
+    if ($IsWindows) { return 'Windows' }
+    if ($IsMacOS) { return 'macOS' }
+    if ($IsLinux) { return 'Linux' }
+    throw (New-RuleError 'known host' "This host is not Windows, Linux or macOS ($([Runtime.InteropServices.RuntimeInformation]::OSDescription)).")
+}
+
+<#
+.SYNOPSIS
+The matrix's row for a runtime identifier; an unknown runtime throws.
+#>
+function Get-ReleaseRow {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $Matrix,
+        [Parameter(Mandatory)] [string] $Rid
+    )
+    $row = @($Matrix.rows | Where-Object { $_.rid -ceq $Rid })
+    if ($row.Count -ne 1) {
+        throw (New-RuleError 'known runtime' "The matrix has no row for '$Rid'; its rows are $(@($Matrix.rows | ForEach-Object rid) -join ', ').")
+    }
+    return $row[0]
+}
+
+<#
+.SYNOPSIS
+The identity a pack uses: release (the real one) or rehearsal (test packs).
+#>
+function Get-ReleaseIdentity {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $Matrix,
+        [Parameter(Mandatory)] [string] $Identity
+    )
+    Confirm-Choice 'known identity' 'identity' $Identity $script:Identities
+    return $Matrix.identities.PSObject.Properties[$Identity].Value
+}
+
+<#
+.SYNOPSIS
+The Velopack channel of a row and a track (stable or preview).
+#>
+function Get-ReleaseChannel {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $Matrix,
+        [Parameter(Mandatory)] [string] $Rid,
+        [Parameter(Mandatory)] [string] $Track
+    )
+    Confirm-Choice 'known track' 'track' $Track $script:Tracks
+    $row = Get-ReleaseRow -Matrix $Matrix -Rid $Rid
+    return [string] $row.$Track
+}
+
+<#
+.SYNOPSIS
+The track a version belongs to: preview with a pre-release label, stable without.
+#>
+function Get-ReleaseTrack {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] [string] $Version)
+    $parts = Split-ReleaseVersion $Version
+    if ($parts.Label) { return 'preview' }
+    return 'stable'
+}
+
+<#
+.SYNOPSIS
+Throws unless the version has release.yml's form and belongs to the track:
+a Stable version has no hyphen, a Preview version has a pre-release label.
+#>
+function Confirm-ReleaseVersion {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [string] $Version,
+        [Parameter(Mandatory)] [string] $Track
+    )
+    Confirm-Choice 'known track' 'track' $Track $script:Tracks
+    $actual = Get-ReleaseTrack -Version $Version
+    if ($Track -ceq 'stable' -and $actual -cne 'stable') {
+        throw (New-RuleError 'version and track' "A Stable version has no pre-release label (no hyphen), but the stable track got '$Version'.")
+    }
+    if ($Track -ceq 'preview' -and $actual -cne 'preview') {
+        throw (New-RuleError 'version and track' "A Preview version has a pre-release label, but the preview track got '$Version'.")
+    }
+}
+
+<#
+.SYNOPSIS
+The four-part numeric version of a version, A.B.C.0, as release.yml's metadata step makes it.
+#>
+function Get-NumericVersion {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] [string] $Version)
+    return "$((Split-ReleaseVersion $Version).Numeric).0"
+}
+
+<#
+.SYNOPSIS
+Compares two versions in Semantic Versioning 2.0 order: -1, 0 or 1.
+.DESCRIPTION
+The three numbers first; then a version with a pre-release label is lower than
+the same numbers without one; labels compare identifier by identifier (split at
+dots): numbers as numbers, below any identifier with letters, which compare in
+ASCII order; a label that runs out first is lower.
+#>
+function Compare-ReleaseVersion {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [string] $Left,
+        [Parameter(Mandatory)] [string] $Right
+    )
+    $a = Split-ReleaseVersion $Left
+    $b = Split-ReleaseVersion $Right
+    for ($i = 0; $i -lt 3; $i++) {
+        if ($a.Numbers[$i] -ne $b.Numbers[$i]) { return $(if ($a.Numbers[$i] -lt $b.Numbers[$i]) { -1 } else { 1 }) }
+    }
+    if ($a.Label -ceq $b.Label) { return 0 }
+    if (-not $a.Label) { return 1 }
+    if (-not $b.Label) { return -1 }
+    $x = $a.Label -split '\.'
+    $y = $b.Label -split '\.'
+    for ($i = 0; $i -lt [Math]::Min($x.Count, $y.Count); $i++) {
+        $xNumber = $x[$i] -cmatch '^\d+$'
+        $yNumber = $y[$i] -cmatch '^\d+$'
+        if ($xNumber -and $yNumber) {
+            $order = [bigint]::Compare([bigint]::Parse($x[$i]), [bigint]::Parse($y[$i]))
+        } elseif ($xNumber) {
+            $order = -1
+        } elseif ($yNumber) {
+            $order = 1
+        } else {
+            $order = [string]::CompareOrdinal($x[$i], $y[$i])
+        }
+        if ($order -ne 0) { return $(if ($order -lt 0) { -1 } else { 1 }) }
+    }
+    return $(if ($x.Count -lt $y.Count) { -1 } elseif ($x.Count -gt $y.Count) { 1 } else { 0 })
+}
+
+<#
+.SYNOPSIS
+True when a package of this version may be the base of a delta: never below 1.1.0-0.
+#>
+function Test-DeltaBase {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] [string] $BaseVersion)
+    return (Compare-ReleaseVersion -Left $BaseVersion -Right $script:LowestDeltaBase) -ge 0
+}
+
+<#
+.SYNOPSIS
+The base a new version's delta starts from: the highest of the given versions
+that the delta-base rule allows and that is lower than the new version, or
+nothing, in which case the pack makes a full package only.
+#>
+function Select-DeltaBase {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [string] $Version,
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [string[]] $BaseVersion
+    )
+    [void] (Split-ReleaseVersion $Version)
+    $best = $null
+    foreach ($candidate in $BaseVersion) {
+        if (-not (Test-DeltaBase -BaseVersion $candidate)) { continue }
+        if ((Compare-ReleaseVersion -Left $candidate -Right $Version) -ge 0) { continue }
+        if ($null -eq $best -or (Compare-ReleaseVersion -Left $candidate -Right $best) -gt 0) { $best = $candidate }
+    }
+    return $best
+}
+
+<#
+.SYNOPSIS
+The files Velopack 1.2.161 makes for one row, identity, track and version:
+the row's one download, the full package, the delta package when there is a
+base, and the channel's feed. Throws when the matrix's download or forbidden
+patterns contradict those names.
+#>
+function Get-ExpectedAssets {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $Matrix,
+        [Parameter(Mandatory)] [string] $Rid,
+        [Parameter(Mandatory)] [string] $Identity,
+        [Parameter(Mandatory)] [string] $Track,
+        [Parameter(Mandatory)] [string] $Version,
+        [string] $DeltaBase
+    )
+    Confirm-ReleaseVersion -Version $Version -Track $Track
+    $row = Get-ReleaseRow -Matrix $Matrix -Rid $Rid
+    $system = Get-ReleaseSystem -Rid $Rid
+    $id = (Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity).packId
+    $channel = Get-ReleaseChannel -Matrix $Matrix -Rid $Rid -Track $Track
+    if ($channel -ceq $script:DefaultChannels[$system]) {
+        throw (New-RuleError 'channel suffix' "Row '$Rid' uses '$channel', Velopack's default channel on $system, whose file names carry no channel; every row needs a channel of its own.")
+    }
+    if ($DeltaBase) {
+        if (-not (Test-DeltaBase -BaseVersion $DeltaBase)) {
+            throw (New-RuleError 'delta base' "'$DeltaBase' is below $($script:LowestDeltaBase), so it cannot be the base of the delta of '$Version'.")
+        }
+        if ((Compare-ReleaseVersion -Left $DeltaBase -Right $Version) -ge 0) {
+            throw (New-RuleError 'delta base' "'$DeltaBase' is not lower than '$Version', so it cannot be the base of its delta.")
+        }
+    }
+
+    # Velopack 1.2.161, DefaultName: GetSuggestedSetupName (Windows),
+    # GetSuggestedPortableName (an AppImage on Linux, a zip of the .app on
+    # macOS) and GetSuggestedReleaseName for the packages.
+    $download = switch ($system) {
+        'Windows' { "$id-$channel-Setup.exe" }
+        'Linux' { "$id-$channel.AppImage" }
+        'macOS' { "$id-$channel-Portable.zip" }
+    }
+    $names = [Collections.Generic.List[string]]::new()
+    $names.Add($download)
+    $names.Add("$id-$Version-$channel-full.nupkg")
+    if ($DeltaBase) { $names.Add("$id-$Version-$channel-delta.nupkg") }
+    $names.Add("releases.$channel.json")
+
+    if ($download -cnotlike $row.download) {
+        throw (New-RuleError 'download name' "Row '$Rid' says its download is '$($row.download)', but Velopack names it '$download'.")
+    }
+    foreach ($pattern in @($row.forbidden)) {
+        foreach ($name in $names) {
+            if ($name -clike $pattern) {
+                throw (New-RuleError 'forbidden name' "Row '$Rid' forbids '$pattern', which matches its own file '$name'.")
+            }
+        }
+    }
+    return $names.ToArray()
+}
+
+<#
+.SYNOPSIS
+The native files a row's publish must hold (release design 2.5).
+#>
+function Get-ExpectedNativeFiles {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] [string] $Rid)
+    return [string[]] $script:NativeFiles[(Get-ReleaseSystem -Rid $Rid)]
+}
+
+<#
+.SYNOPSIS
+Throws when the host cannot pack the row: macOS packages are packed only on a Mac.
+#>
+function Confirm-PackHost {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [string] $Rid,
+        [string] $HostSystem = (Get-HostSystem)
+    )
+    Confirm-Choice 'known host' 'host system' $HostSystem $script:Systems
+    if ((Get-ReleaseSystem -Rid $Rid) -ceq 'macOS' -and $HostSystem -cne 'macOS') {
+        throw (New-RuleError 'Mac rows pack on a Mac' "Row '$Rid' is a macOS row, and this host is $HostSystem; vpk packs macOS packages only on a Mac.")
+    }
+}
+
+<#
+.SYNOPSIS
+The arguments that follow "vpk pack" for one row, identity, track and version.
+.DESCRIPTION
+The options of today's release.yml pack line, in its order, with --runtime
+added so that no pack guesses its architecture, then the row's own options,
+then the identity's bundle id on macOS. The signing and Info.plist options of
+the Mac rows come with PK2.
+#>
+function Get-PackArguments {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $Matrix,
+        [Parameter(Mandatory)] [string] $Rid,
+        [Parameter(Mandatory)] [string] $Identity,
+        [Parameter(Mandatory)] [string] $Track,
+        [Parameter(Mandatory)] [string] $Version,
+        [Parameter(Mandatory)] [string] $PackDirectory,
+        [Parameter(Mandatory)] [string] $OutputDirectory,
+        [Parameter(Mandatory)] [string] $ReleaseNotes,
+        [Parameter(Mandatory)] [string] $Icon
+    )
+    Confirm-ReleaseVersion -Version $Version -Track $Track
+    $row = Get-ReleaseRow -Matrix $Matrix -Rid $Rid
+    $system = Get-ReleaseSystem -Rid $Rid
+    $identityValues = Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity
+    $channel = Get-ReleaseChannel -Matrix $Matrix -Rid $Rid -Track $Track
+    $iconExtension = [IO.Path]::GetExtension($Icon)
+    if ($iconExtension -cne $script:IconExtensions[$system]) {
+        throw (New-RuleError 'icon kind' "A $system pack takes a '$($script:IconExtensions[$system])' icon, not '$Icon'.")
+    }
+    $mainExe = if ($system -ceq 'Windows') { "$($Matrix.program).exe" } else { [string] $Matrix.program }
+
+    $arguments = [Collections.Generic.List[string]]::new()
+    $arguments.AddRange([string[]] @(
+            '--packId', $identityValues.packId,
+            '--packVersion', $Version,
+            '--packDir', $PackDirectory,
+            '--mainExe', $mainExe,
+            '--packTitle', $identityValues.title,
+            '--packAuthors', $Matrix.packAuthors,
+            '--icon', $Icon,
+            '--releaseNotes', $ReleaseNotes,
+            '--channel', $channel,
+            '--outputDir', $OutputDirectory,
+            '--runtime', $Rid))
+    $arguments.AddRange([string[]] @($row.packArgs))
+    if ($system -ceq 'macOS') { $arguments.AddRange([string[]] @('--bundleId', $identityValues.bundleId)) }
+    return $arguments.ToArray()
+}
+
+<#
+.SYNOPSIS
+True when the first four bytes are a Mach-O file's: thin or universal, either byte order.
+#>
+function Test-MachOHeader {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] [AllowEmptyCollection()] [byte[]] $Header)
+    if ($Header.Length -lt 4) { return $false }
+    return ([BitConverter]::ToString($Header, 0, 4) -replace '-') -cin $script:MachOMagic
+}
+
+Export-ModuleMember -Function @(
+    'ConvertFrom-ReleaseMatrix', 'Read-ReleaseMatrix',
+    'Get-ReleaseSystem', 'Get-HostSystem', 'Get-ReleaseRow', 'Get-ReleaseIdentity', 'Get-ReleaseChannel',
+    'Get-ReleaseTrack', 'Confirm-ReleaseVersion', 'Get-NumericVersion', 'Compare-ReleaseVersion',
+    'Test-DeltaBase', 'Select-DeltaBase',
+    'Get-ExpectedAssets', 'Get-ExpectedNativeFiles',
+    'Confirm-PackHost', 'Get-PackArguments',
+    'Test-MachOHeader')
