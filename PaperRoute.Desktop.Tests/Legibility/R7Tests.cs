@@ -156,6 +156,29 @@ public sealed class R7Tests : StorageCheckedTests
             "R1 has no margin: the same colours as a token pair fail at 4.5:1.");
     }
 
+    // R7's line itself, judged with no bitmap: the maintainer's rule passes a
+    // text whose strongest pixel is at least 4.40:1, so a text at exactly
+    // Thresholds.R7Text passes, and one a single step of the double below it
+    // fails. The colours above stand 0.00002 either side of the line, so they
+    // cannot tell "at least" from "above"; this test can.
+    [TestMethod]
+    public void R7_PassesATextAtItsLineExactly()
+    {
+        Color white = Color.FromRgb(0xFF, 0xFF, 0xFF);
+        Color ink = Color.FromRgb(0x7A, 0x77, 0x7F);
+        DrawnText At(double strongest) =>
+            new("Light", "Code/MarginEdge", "TextBlock#Edge", "Edge", ink, "-", white, "-", null, strongest, 1, new PixelRect(2, 2, 12, 8));
+
+        IReadOnlyList<Finding> atTheLine = Rules.R7([At(Thresholds.R7Text)]);
+        Assert.IsEmpty(atTheLine, $"A text at R7's line, {Thresholds.R7Text}:1, passes:" + Environment.NewLine + string.Join(Environment.NewLine, atTheLine));
+
+        double below = Math.BitDecrement(Thresholds.R7Text);
+        Assert.IsLessThan(Thresholds.R7Text, below, "The next double down lies under the line.");
+        IReadOnlyList<Finding> underTheLine = Rules.R7([At(below)]);
+        Assert.HasCount(1, underTheLine, $"A text a step under R7's line fails ({below:R}:1).");
+        StringAssert.Contains(underTheLine[0].Line, "under 4.40:1");
+    }
+
     // What R7 reports today in the six theme cases, listed failures included
     // (KnownFailuresTests.KnownFailuresAreCurrent): on every subject the
     // sweep shows, or on the subjects given, with no measurement file written
