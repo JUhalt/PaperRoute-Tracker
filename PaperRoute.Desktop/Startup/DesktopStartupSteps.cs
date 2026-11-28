@@ -26,7 +26,10 @@ namespace PaperRoute.Desktop.Startup;
 // went, ends the session and exits 0 or 1.
 // "--measure <file>.json" (d1 7.3) opens a real window, times the rows of d1
 // 6.3 on the library, writes them as JSON and exits 0, or 1 if a row could
-// not be measured.
+// not be measured. With "--after-idle <side>" the run is one side of a
+// with-and-without comparison of idle preparation (IdleSides): it drives the
+// preparation, waits, and times the first switch as
+// first-switch-published-after-idle.
 // "--platform-check <file>.json" (step 15) opens a real window on the example,
 // tries the system's file dialog, its launcher and a restart once each,
 // writes each outcome as JSON and exits 0, or 1 if the check itself broke.
@@ -201,7 +204,7 @@ public sealed class DesktopStartupSteps : IStartupSteps
         if (options.MeasureFile is { } file)
         {
             string daySource = options.Today is null ? "the computer's date" : TrialOptions.TodayArgument;
-            return Program.Configure(AppBuilder.Configure(() => new App(session, file, daySource))).StartWithClassicDesktopLifetime(_args);
+            return Program.Configure(AppBuilder.Configure(() => new App(session, file, daySource, options.AfterIdle))).StartWithClassicDesktopLifetime(_args);
         }
 
         if (options.PlatformCheckFile is { } platformFile)
