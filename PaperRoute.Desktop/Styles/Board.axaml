@@ -12,7 +12,7 @@
     meta           12 px SecondaryText (the route text, Form1.vb:3314-3325)
     empty          an empty shelf's message, SecondaryText, 12 px inset
                    (Form1.vb:3552-3566)
-    link          a link button: AccentBrush, AccentSecondary while pressed,
+    link           a link button: AccentBrush, AccentSecondary while pressed,
                    underlined while hovered (LinkLabel, Form1.vb:495-503);
                    with card-title, a card's title: 14 px bold PrimaryText,
                    AccentBrush while pressed (Form1.vb:3239-3255)
