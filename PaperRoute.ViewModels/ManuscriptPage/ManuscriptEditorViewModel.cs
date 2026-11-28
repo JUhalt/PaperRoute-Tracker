@@ -356,8 +356,11 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     // asked only when something is unsaved, pending input included; a
     // failed library save alone does not ask. It names the saved title, or
     // "this manuscript" when the library no longer holds the record. Yes
-    // saves and goes on only if the save went through; No drops the working
-    // copy and goes on; Cancel stays. One question at a time: a second leave
+    // saves and goes on only if the save went through; No to a leave drops
+    // the working copy and goes on; No to a backup goes on and keeps the
+    // page as it is, edits included, because the backup takes the last saved
+    // version and the page is not left (Form1.vb:4134-4136); Cancel stays.
+    // One question at a time: a second leave
     // while it shows, or while its Yes saves, stays at once. While a save
     // writes, the page is not left and nothing is asked.
     public async Task<bool> ConfirmLeaveAsync(LeaveKind kind)
@@ -382,7 +385,11 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
                     return await SaveAsync();
 
                 case SaveChoice.No:
-                    Abandon();
+                    if (kind == LeaveKind.Leave)
+                    {
+                        Abandon();
+                    }
+
                     return true;
 
                 default:
@@ -395,10 +402,10 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         }
     }
 
-    // After No, or a Delete: the working copy and pending input go, nothing
-    // is written, and the page shows no record until it is opened again.
-    // The library's failed-save flag is left as it is. Refused while a save
-    // writes, when the copy is frozen.
+    // After No to a leave, or a Delete: the working copy and pending input
+    // go, nothing is written, and the page shows no record until it is
+    // opened again. The library's failed-save flag is left as it is.
+    // Refused while a save writes, when the copy is frozen.
     public void Abandon()
     {
         if (IsSaving)

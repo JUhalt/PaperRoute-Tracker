@@ -214,6 +214,26 @@ public sealed class LeaveQuestionTests : StorageCheckedTests
         Assert.AreEqual("Choose No to back up the last saved version.", page.Questions.Questions.Single().Hint);
     }
 
+    // A backup's No goes on to back up the last saved version, and the page
+    // is not left, so it stays as it was, the unsaved edit and pending input
+    // included (Form1.vb:4134-4136, Form1.ManuscriptPage.vb:1287-1288).
+    [TestMethod]
+    public async Task BackupNoGoesOnAndKeepsTheEdits()
+    {
+        var section = new StandInSection();
+        Page page = Page.Open(Paper(), section);
+        page.Title.Text = Edited;
+        section.TypedTag = "meth";
+        page.Questions.Answers.Enqueue(SaveChoice.No);
+
+        Assert.IsTrue(await page.Frame.ConfirmLeaveAsync(LeaveKind.Backup), "No to a backup stayed.");
+
+        Assert.AreEqual(0, page.Store.Writes, "No to a backup wrote.");
+        Assert.AreEqual("A Study of Tests", page.Saved.Title);
+        AssertStayedWithTheEdit(page);
+        Assert.AreEqual("meth", section.TypedTag, "No to a backup dropped the pending input.");
+    }
+
     // F-17 (D1, the maintainer's answer to question 2): after a failed save
     // the edits are still unsaved here, so leaving asks. It replaces today's
     // TheFailedSaveHintShowsOnTheNextManuscriptToo, where the failed edits

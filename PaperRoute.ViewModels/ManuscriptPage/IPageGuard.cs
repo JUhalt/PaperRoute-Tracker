@@ -13,13 +13,14 @@ public interface IPageGuard
     bool HasUnsavedWork { get; }
 
     // The save question, when something is unsaved: true to go on (nothing
-    // unsaved, Yes and the save went through, or No), false to stay.
+    // unsaved, Yes and the save went through, or No), false to stay. No to
+    // a leave drops the unsaved work; No to a backup keeps it on the page.
     Task<bool> ConfirmLeaveAsync(LeaveKind kind);
 
     // Ctrl+S and the question's Yes: true when nothing is left to save.
     Task<bool> SaveAsync();
 
-    // Drops the working copy and pending input, writing nothing: after No,
-    // or a Delete. The page shows no record until it is opened again.
+    // Drops the working copy and pending input, writing nothing: after No
+    // to a leave, or a Delete. The page shows no record until it is opened again.
     void Abandon();
 }
