@@ -106,7 +106,20 @@ public sealed class DesktopStartupSteps : IStartupSteps
 
         _args = [.. args];
         _options = options;
-        return options.StartCheckFile is null ? StartupMode.Person : StartupMode.Check;
+        return ModeOf(options);
+    }
+
+    // A check mode runs a fixed task with no person and exits with a code
+    // (StartupMode): the trial's three, which stay (the design's defaults,
+    // section 1), and the start check. So a second copy in any of them exits 3, never 0,
+    // which a caller such as the platform check would read as a pass.
+    // A plain start, "--example" and "--snapshot-from" are a person's.
+    public static StartupMode ModeOf(TrialOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return options.SelfCheck || options.MeasureFile is not null || options.PlatformCheckFile is not null || options.StartCheckFile is not null
+            ? StartupMode.Check
+            : StartupMode.Person;
     }
 
     // 2 "platform".

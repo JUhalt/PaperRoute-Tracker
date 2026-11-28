@@ -4,6 +4,7 @@ using PaperRoute.Desktop.Startup;
 using PaperRoute.Desktop.Tests.Keys;
 using PaperRoute.Desktop.Tests.Platform;
 using PaperRoute.ViewModels.Platform;
+using PaperRoute.ViewModels.Startup;
 
 namespace PaperRoute.Desktop.Tests.Startup;
 
@@ -66,6 +67,31 @@ public sealed class DesktopStartupStepsTests
         Assert.ThrowsExactly<InvalidOperationException>(() => protector.Protect([1, 2, 3]),
             "A copy whose hold failed let the keyring make a master key.");
         Assert.AreEqual(0, keyring.SetCalls, "A copy whose hold failed stored a master key.");
+    }
+
+    // Step 1 names the kind of start, which decides a second copy's exit: 0
+    // for a person's, 3 for a check mode (design section 1). Every mode that
+    // runs a fixed task with no person is a check, the trial's three as well
+    // as the start check, so a second copy started by the platform check's
+    // "--self-check" never exits 0, which the platform check reads as a pass.
+    // Reading the command line calls nothing in the core and opens nothing;
+    // the JSON file named is new and never written.
+    [TestMethod]
+    [DataRow("", StartupMode.Person, DisplayName = "a plain start")]
+    [DataRow("--example", StartupMode.Person, DisplayName = "--example")]
+    [DataRow("--self-check", StartupMode.Check, DisplayName = "--self-check")]
+    [DataRow("--example --self-check", StartupMode.Check, DisplayName = "--example --self-check")]
+    [DataRow("--measure {json}", StartupMode.Check, DisplayName = "--measure")]
+    [DataRow("--platform-check {json}", StartupMode.Check, DisplayName = "--platform-check")]
+    [DataRow("--start-check {json} --example --action hold", StartupMode.Check, DisplayName = "--start-check")]
+    public void EveryCheckModeIsACheckAndEveryOtherStartAPersons(string commandLine, StartupMode expected)
+    {
+        string json = Path.Combine(Path.GetTempPath(), $"PaperRoute-ReadOptions-{Guid.NewGuid():N}.json");
+        string[] args = [.. commandLine.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(argument => argument == "{json}" ? json : argument)];
+        var steps = new DesktopStartupSteps(new FakeSingleInstance(), () => throw new InvalidOperationException("Step 1 asked for the protector."), NoMessage);
+
+        Assert.AreEqual(expected, steps.ReadOptions(args), $"\"{commandLine}\" is the wrong kind of start, which gives a second copy the wrong exit code.");
+        Assert.IsFalse(File.Exists(json), "Step 1 wrote the JSON file it was given.");
     }
 
     // The no-window message (design 2.4 step 4, section 7): the system box on
