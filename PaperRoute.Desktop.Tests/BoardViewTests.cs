@@ -898,6 +898,8 @@ public sealed class BoardViewTests : StorageCheckedTests
             Dispatcher.UIThread.RunJobs();
             Assert.IsTrue(first.IsActive, "The chip is on.");
             string tabs = string.Join(" | ", board.Board.Shelves.Select(shelf => shelf.TabText));
+            // The chip's face eases into its on shade (Chip.axaml): the picture waits for the end (#473).
+            Easing.WaitUntilSteady(board.Window);
             string path = Pictures.Save(board.Window, "board-500-chip-light", TestContext);
 
             // The Published shelf under the same chip, which hides all of it: the
