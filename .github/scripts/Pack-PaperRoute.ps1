@@ -41,7 +41,10 @@ UpdateMac and seals the finished bundle. Its checks: the zip holds one
 "<title>.app" with that Info.plist, that icon, the publish and Velopack's own
 files; the zip's bundle passes codesign --verify --deep --strict and is signed
 ad hoc under the identity's bundle id; every Mach-O file of the zip's bundle
-and of the bundle inside the full package passes codesign --verify. The start:
+and of the bundle inside the full package passes codesign --verify. A failed
+signature check is held, not thrown, so that the start below still shows
+whether such a bundle starts; the step 'signature verdict' after the start
+then fails the run with every held failure. The start:
 the packed program's --self-check, then the bundle opened with open -n through
 Show-TrialWindowOnMac.ps1, once for its example window (-Part Window) and once
 for --platform-check (-Part PlatformCheck), and Velopack's log shows that the
@@ -204,6 +207,9 @@ $record = [ordered] @{
 # A failed step is an error where the job judges (Linux), and a warning in the
 # report-only macOS job, whose problems are written as warnings.
 $annotation = if ($system -ceq 'macOS') { 'warning' } else { 'error' }
+# The judged signature checks that failed on macOS, held until the packed
+# start has run (the step 'signature verdict' then fails the run with them).
+$signingFailures = [Collections.Generic.List[string]]::new()
 
 function Save-Record {
     $record | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $recordPath -Encoding utf8NoBOM
@@ -593,23 +599,41 @@ Invoke-Step 'packed signature checks' {
         if ($codesignPath.Count -eq 0) { throw 'codesign was not found on PATH.' }
         Write-Host "codesign: $($codesignPath[0]); macOS $(& sw_vers -productVersion) on $(& uname -m)"
 
-        # 1. The strict check of the bundle a person unpacks from the zip.
-        Write-Host '--- strict check of the zip''s bundle (judged)'
-        $strict = Invoke-Recorded @('codesign', '--verify', '--deep', '--strict', '--verbose=2', $bundle)
-        $record.signing.zipBundleStrict = "exit code $($strict.ExitCode): $($strict.Lines -join ' / ')"
-        if ($strict.ExitCode -ne 0) { throw "codesign --verify --deep --strict refuses the zip's bundle (exit code $($strict.ExitCode)): $($strict.Lines -join ' / ')" }
-        foreach ($text in 'valid on disk', 'satisfies its Designated Requirement') {
-            if (-not $strict.Text.Contains($text, [StringComparison]::Ordinal)) { throw "codesign --verify --deep --strict passed the zip's bundle without saying '$text'." }
+        # A judged check that fails is held, not thrown, so that the packed
+        # start still runs: only it shows whether such a bundle starts, on
+        # Apple silicon above all (release design 2.5.1, fallback (a)). Each
+        # part below runs in a try whose catch holds its failure; the step
+        # 'signature verdict', after the packed start, fails the run with
+        # every failure held here.
+        $hold = {
+            param([string] $Part, [Management.Automation.ErrorRecord] $Failure)
+            $message = "${Part}: $($Failure.Exception.Message)"
+            $signingFailures.Add($message)
+            $record.signing.failures = $signingFailures.ToArray()
+            Write-Host "::warning title=Packing $Rid::A judged signature check failed and is held until the packed start has run: $message"
         }
 
+        # 1. The strict check of the bundle a person unpacks from the zip.
+        try {
+            Write-Host '--- strict check of the zip''s bundle (judged)'
+            $strict = Invoke-Recorded @('codesign', '--verify', '--deep', '--strict', '--verbose=2', $bundle)
+            $record.signing.zipBundleStrict = "exit code $($strict.ExitCode): $($strict.Lines -join ' / ')"
+            if ($strict.ExitCode -ne 0) { throw "codesign --verify --deep --strict refuses the zip's bundle (exit code $($strict.ExitCode)): $($strict.Lines -join ' / ')" }
+            foreach ($text in 'valid on disk', 'satisfies its Designated Requirement') {
+                if (-not $strict.Text.Contains($text, [StringComparison]::Ordinal)) { throw "codesign --verify --deep --strict passed the zip's bundle without saying '$text'." }
+            }
+        } catch { & $hold 'strict check of the zip''s bundle' $_ }
+
         # 2. The bundle's own signature: ad hoc, under the identity's bundle id.
-        Write-Host '--- the bundle''s signature (judged: ad hoc, under the bundle id)'
-        $display = Invoke-Recorded @('codesign', '--display', '--verbose=4', $bundle)
-        if ($display.ExitCode -ne 0) { throw "codesign --display could not read the bundle's signature (exit code $($display.ExitCode))." }
-        if (-not $display.Text.Contains('Signature=adhoc', [StringComparison]::Ordinal)) { throw "The bundle's signature is not ad hoc: codesign --display says no 'Signature=adhoc'." }
-        if (-not ($display.Lines -ccontains "Identifier=$($identityValues.bundleId)")) { throw "The bundle is not signed under its bundle id: codesign --display says no 'Identifier=$($identityValues.bundleId)'." }
-        $flags = @($display.Lines | Where-Object { $_ -match 'flags=' }) | Select-Object -First 1
-        $record.signing.zipBundleSignature = "Signature=adhoc, Identifier=$($identityValues.bundleId), $flags"
+        try {
+            Write-Host '--- the bundle''s signature (judged: ad hoc, under the bundle id)'
+            $display = Invoke-Recorded @('codesign', '--display', '--verbose=4', $bundle)
+            if ($display.ExitCode -ne 0) { throw "codesign --display could not read the bundle's signature (exit code $($display.ExitCode))." }
+            if (-not $display.Text.Contains('Signature=adhoc', [StringComparison]::Ordinal)) { throw "The bundle's signature is not ad hoc: codesign --display says no 'Signature=adhoc'." }
+            if (-not ($display.Lines -ccontains "Identifier=$($identityValues.bundleId)")) { throw "The bundle is not signed under its bundle id: codesign --display says no 'Identifier=$($identityValues.bundleId)'." }
+            $flags = @($display.Lines | Where-Object { $_ -match 'flags=' }) | Select-Object -First 1
+            $record.signing.zipBundleSignature = "Signature=adhoc, Identifier=$($identityValues.bundleId), $flags"
+        } catch { & $hold 'the zip''s bundle''s own signature' $_ }
 
         # 3. Recorded, not judged: the main program's entitlements, UpdateMac's
         # signature, and Gatekeeper's verdict (a runner's bundle carries no
@@ -623,36 +647,44 @@ Invoke-Step 'packed signature checks' {
         $record.signing.gatekeeper = "exit code $($gatekeeper.ExitCode): $($gatekeeper.Lines -join ' / ')"
 
         # 4. Each Mach-O file of the zip's bundle, one by one (judged).
-        Write-Host '--- each Mach-O file of the zip''s bundle (judged)'
-        $zipFiles = Test-EachSignature $contents 'the zip''s bundle'
-        $record.signing.zipBundleFiles = "$($zipFiles.Files.Count) Mach-O files, $($zipFiles.Failed.Count) invalid"
-        if ($zipFiles.Failed.Count -gt 0) { throw "$($zipFiles.Failed.Count) Mach-O file(s) of the zip's bundle fail codesign --verify: $($zipFiles.Failed -join ', ')." }
+        try {
+            Write-Host '--- each Mach-O file of the zip''s bundle (judged)'
+            $zipFiles = Test-EachSignature $contents 'the zip''s bundle'
+            $record.signing.zipBundleFiles = "$($zipFiles.Files.Count) Mach-O files, $($zipFiles.Failed.Count) invalid"
+            if ($zipFiles.Failed.Count -gt 0) { throw "$($zipFiles.Failed.Count) Mach-O file(s) of the zip's bundle fail codesign --verify: $($zipFiles.Failed -join ', ')." }
+        } catch { & $hold 'each Mach-O file of the zip''s bundle' $_ }
 
         # 5. The bundle inside the full package, which an update unpacks:
         # each Mach-O file judged; the strict check only recorded, because vpk
         # does not keep extended attributes in a package (the release design
         # expects it to fail there).
-        Write-Host '--- the bundle inside the full package'
         $packageFolder = Join-Path $out 'package'
-        New-Item -ItemType Directory -Force -Path $packageFolder | Out-Null
-        Invoke-Native @('ditto', '-x', '-k', (Join-Path $releaseDirectory $assets[1]), $packageFolder)
-        $plists = @(Get-ChildItem -LiteralPath $packageFolder -Recurse -File -Filter 'Info.plist' | Where-Object { (Split-Path -Leaf (Split-Path -Parent $_.FullName)) -ceq 'Contents' })
-        if ($plists.Count -ne 1) { throw "The full package holds $($plists.Count) bundles (Contents/Info.plist), not one." }
-        $packageContents = Split-Path -Parent $plists[0].FullName
-        Write-Host "The full package's bundle: $([IO.Path]::GetRelativePath($packageFolder, (Split-Path -Parent $packageContents)))"
-        if ((Get-Sha256 $plists[0].FullName) -cne (Get-Sha256 $infoPlist)) { throw "The full package's Contents/Info.plist differs from the one made for the bundle." }
-        $packageFiles = Test-EachSignature $packageContents 'the package''s bundle'
-        $record.signing.packageBundleFiles = "$($packageFiles.Files.Count) Mach-O files, $($packageFiles.Failed.Count) invalid"
-        foreach ($name in "MacOS/$program", 'MacOS/UpdateMac') {
-            if ($packageFiles.Files -cnotcontains $name) { throw "The full package's bundle has no Mach-O file Contents/$name." }
-        }
-        if ($packageFiles.Failed.Count -gt 0) { throw "$($packageFiles.Failed.Count) Mach-O file(s) of the full package's bundle fail codesign --verify: $($packageFiles.Failed -join ', ')." }
-        Write-Host '--- strict check of the package''s bundle (recorded, not judged)'
-        $packageStrict = Invoke-Recorded @('codesign', '--verify', '--deep', '--strict', '--verbose=2', (Split-Path -Parent $packageContents))
-        $record.signing.packageBundleStrict = "recorded, not judged: exit code $($packageStrict.ExitCode): $($packageStrict.Lines -join ' / ')"
-        Remove-Item -LiteralPath $packageFolder -Recurse -Force
+        try {
+            Write-Host '--- the bundle inside the full package'
+            New-Item -ItemType Directory -Force -Path $packageFolder | Out-Null
+            Invoke-Native @('ditto', '-x', '-k', (Join-Path $releaseDirectory $assets[1]), $packageFolder)
+            $plists = @(Get-ChildItem -LiteralPath $packageFolder -Recurse -File -Filter 'Info.plist' | Where-Object { (Split-Path -Leaf (Split-Path -Parent $_.FullName)) -ceq 'Contents' })
+            if ($plists.Count -ne 1) { throw "The full package holds $($plists.Count) bundles (Contents/Info.plist), not one." }
+            $packageContents = Split-Path -Parent $plists[0].FullName
+            Write-Host "The full package's bundle: $([IO.Path]::GetRelativePath($packageFolder, (Split-Path -Parent $packageContents)))"
+            if ((Get-Sha256 $plists[0].FullName) -cne (Get-Sha256 $infoPlist)) { throw "The full package's Contents/Info.plist differs from the one made for the bundle." }
+            $packageFiles = Test-EachSignature $packageContents 'the package''s bundle'
+            $record.signing.packageBundleFiles = "$($packageFiles.Files.Count) Mach-O files, $($packageFiles.Failed.Count) invalid"
+            Write-Host '--- strict check of the package''s bundle (recorded, not judged)'
+            $packageStrict = Invoke-Recorded @('codesign', '--verify', '--deep', '--strict', '--verbose=2', (Split-Path -Parent $packageContents))
+            $record.signing.packageBundleStrict = "recorded, not judged: exit code $($packageStrict.ExitCode): $($packageStrict.Lines -join ' / ')"
+            foreach ($name in "MacOS/$program", 'MacOS/UpdateMac') {
+                if ($packageFiles.Files -cnotcontains $name) { throw "The full package's bundle has no Mach-O file Contents/$name." }
+            }
+            if ($packageFiles.Failed.Count -gt 0) { throw "$($packageFiles.Failed.Count) Mach-O file(s) of the full package's bundle fail codesign --verify: $($packageFiles.Failed -join ', ')." }
+        } catch { & $hold 'the bundle inside the full package' $_ }
+        finally { Remove-Item -LiteralPath $packageFolder -Recurse -Force -ErrorAction SilentlyContinue }
 
-        "the zip's bundle passes codesign --verify --deep --strict and is signed ad hoc as $($identityValues.bundleId) ($flags); all $($zipFiles.Files.Count) Mach-O files of the zip's bundle and all $($packageFiles.Files.Count) of the package's bundle pass codesign --verify; the package's bundle under the strict check: exit code $($packageStrict.ExitCode) (recorded)"
+        if ($signingFailures.Count -gt 0) {
+            "$($signingFailures.Count) judged check(s) FAILED, held so that the packed start still runs; the step 'signature verdict' fails the run after it: $($signingFailures -join ' | ')"
+        } else {
+            "the zip's bundle passes codesign --verify --deep --strict and is signed ad hoc as $($identityValues.bundleId) ($flags); all $($zipFiles.Files.Count) Mach-O files of the zip's bundle and all $($packageFiles.Files.Count) of the package's bundle pass codesign --verify; the package's bundle under the strict check: exit code $($packageStrict.ExitCode) (recorded)"
+        }
     }
 }
 
@@ -743,6 +775,12 @@ Invoke-Step 'packed start with a window' {
         $record.packedStart.thumbnail = "$thumbnail $(if (Test-Path -LiteralPath $thumbnail) { 'exists' } else { 'does not exist' })"
         "$($record.packedStart.appImageRun); --self-check passed; the window opened and closed with exit code 0; the platform check ran to its end; Velopack located the package ($logName)"
     }
+}
+# The judged signature checks held by 'packed signature checks' fail the run
+# here, after the packed start has said whether the bundle starts.
+Invoke-Step 'signature verdict' {
+    if ($signingFailures.Count -gt 0) { throw "$($signingFailures.Count) judged signature check(s) failed before the packed start, which ran anyway: $($signingFailures -join ' | ')" }
+    if ($system -ceq 'macOS') { 'every judged signature check passed' } else { "none: a $system package carries no signature" }
 }
 Invoke-Step 'row record' {
     $record.files = @(foreach ($name in $assets) {

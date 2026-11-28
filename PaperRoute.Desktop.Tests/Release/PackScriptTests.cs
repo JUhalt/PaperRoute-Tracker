@@ -19,6 +19,8 @@ public sealed partial class PackScriptTests
     private const string DevelopmentName = "PaperRoute.Desktop";
     private const string ShipCondition = "'$(PaperRouteShipName)'=='true'";
     private const string WindowStep = "packed start with a window";
+    private const string SignatureLine = "Invoke-Step 'packed signature checks' {";
+    private const string VerdictLine = "Invoke-Step 'signature verdict' {";
 
     // Files that may still hold a pack call until the pull requests that move
     // them onto the packing script (CS1: the candidate script; RW2: the
@@ -231,6 +233,47 @@ public sealed partial class PackScriptTests
         {
             Assert.AreNotEqual(script, doctored, $"The doctored copy with {what} is the script itself.");
             Assert.IsNotEmpty(WindowStartProblems(doctored), $"A packing script with {what} is not reported.");
+        }
+    }
+
+    // Fails when a judged signature check on macOS can stop the script before
+    // the packed start, whose answer the first Apple-silicon run needs
+    // whatever codesign said (release design 2.5.1, fallback (a)): every throw
+    // of the signature step, but the one for a missing codesign, stands in a
+    // try whose catch holds the failure; the hold keeps it and never throws;
+    // nothing clears the held failures; and the step 'signature verdict',
+    // between the packed start and the row record, throws when any is held.
+    [TestMethod]
+    public void ASignatureFailureNeverHidesThePackedStart()
+    {
+        string script = ReleaseMatrix.ReadRepositoryFile(PackScript);
+        List<string> problems = SignatureHoldProblems(script);
+        Assert.IsEmpty(problems, "A failed signature check must not stop the pack before its packed start: " + string.Join(" ", problems));
+
+        string windowBlock = Block(script, $"Invoke-Step '{WindowStep}' {{");
+        string verdictBlock = Block(script, VerdictLine);
+        const string FourthPart = "        # 4. Each Mach-O file of the zip's bundle, one by one (judged).\n";
+        const string FirstCatch = "        } catch { & $hold 'strict check of the zip''s bundle' $_ }";
+        const string Keep = "            $signingFailures.Add($message)\n";
+        const string Verdict = "    if ($signingFailures.Count -gt 0) { throw ";
+        Assert.IsTrue(windowBlock.Length > 0 && verdictBlock.Length > 0 && script.Contains(FourthPart, StringComparison.Ordinal) &&
+            script.Contains(FirstCatch, StringComparison.Ordinal) && script.Contains(Keep, StringComparison.Ordinal) && verdictBlock.Contains(Verdict, StringComparison.Ordinal),
+            "The packing script has no window step, verdict step, signature parts and hold to doctor.");
+        (string What, string Script)[] faults =
+        [
+            ("a judged check that throws outside a try", script.Replace(FourthPart, "        if ($env:PAPERROUTE_X) { throw 'refused' }\n" + FourthPart, StringComparison.Ordinal)),
+            ("a catch that throws again", script.Replace(FirstCatch, "        } catch { throw }", StringComparison.Ordinal)),
+            ("a hold that does not keep the failure", script.Replace(Keep, "", StringComparison.Ordinal)),
+            ("a hold that throws", script.Replace(Keep, Keep + "            throw $message\n", StringComparison.Ordinal)),
+            ("the held failures cleared", script.Replace(windowBlock, windowBlock.Replace("\n}\n", "\n    $signingFailures.Clear()\n}\n", StringComparison.Ordinal), StringComparison.Ordinal)),
+            ("no verdict step", script.Replace(verdictBlock, "", StringComparison.Ordinal)),
+            ("the verdict before the packed start", script.Replace(verdictBlock, "", StringComparison.Ordinal).Replace(windowBlock, verdictBlock + windowBlock, StringComparison.Ordinal)),
+            ("a verdict that only warns", script.Replace(Verdict, "    if ($signingFailures.Count -gt 0) { Write-Warning ", StringComparison.Ordinal)),
+        ];
+        foreach ((string what, string doctored) in faults)
+        {
+            Assert.AreNotEqual(script, doctored, $"The doctored copy with {what} is the script itself.");
+            Assert.IsNotEmpty(SignatureHoldProblems(doctored), $"A packing script with {what} is not reported.");
         }
     }
 
@@ -646,6 +689,91 @@ public sealed partial class PackScriptTests
         return problems;
     }
 
+    // Every way a judged signature check could stop the packing script before
+    // the packed start (see ASignatureFailureNeverHidesThePackedStart). The
+    // signature step's parts are its tries at eight spaces, each closed by a
+    // catch that hands the failure to $hold.
+    private static List<string> SignatureHoldProblems(string script)
+    {
+        List<string> problems = [];
+        List<(string Name, int Line)> steps = Steps(script.Split('\n'));
+        int signature = steps.FindIndex(step => step.Name == "packed signature checks");
+        int window = steps.FindIndex(step => step.Name == WindowStep);
+        int verdict = steps.FindIndex(step => step.Name == "signature verdict");
+        int record = steps.FindIndex(step => step.Name == "row record");
+        if (signature < 0 || window < 0 || verdict < 0 || record < 0)
+        {
+            problems.Add($"The packing script lacks one of the steps 'packed signature checks', '{WindowStep}', 'signature verdict' and 'row record': it has {string.Join(", ", steps.Select(step => step.Name))}.");
+            return problems;
+        }
+
+        if (!(signature < window && window < verdict && verdict < record))
+        {
+            problems.Add($"The packing script's steps are not in the order packed signature checks, {WindowStep}, signature verdict, row record: {string.Join(", ", steps.Select(step => step.Name))}.");
+        }
+
+        string[] signatureLines = CodeOnly(PackScript, Block(script, SignatureLine)).Split('\n');
+        bool inTry = false;
+        int tries = 0;
+        foreach (string line in signatureLines)
+        {
+            if (line.TrimEnd() == "        try {")
+            {
+                inTry = true;
+                tries++;
+            }
+            else if (line.StartsWith("        } catch", StringComparison.Ordinal))
+            {
+                if (!line.StartsWith("        } catch { & $hold '", StringComparison.Ordinal))
+                {
+                    problems.Add($"A part of the signature step ends in a catch that does not hold its failure: \"{line.Trim()}\".");
+                }
+
+                inTry = false;
+            }
+            else if (!inTry && ThrowWord().IsMatch(line) && !line.Contains("throw 'codesign was not found on PATH.'", StringComparison.Ordinal))
+            {
+                problems.Add($"The signature step throws outside a part whose catch holds the failure, which would stop the pack before its packed start: \"{line.Trim()}\".");
+            }
+        }
+
+        if (tries == 0)
+        {
+            problems.Add("The signature step has no part in a try whose catch holds its failure.");
+        }
+
+        string signatureBlock = Block(script, SignatureLine);
+        int holdStart = signatureBlock.IndexOf("\n        $hold = {\n", StringComparison.Ordinal);
+        int holdEnd = holdStart < 0 ? -1 : signatureBlock.IndexOf("\n        }\n", holdStart + 1, StringComparison.Ordinal);
+        string hold = holdEnd < 0 ? "" : signatureBlock[holdStart..holdEnd];
+        if (!hold.Contains("\n            $signingFailures.Add($message)\n", StringComparison.Ordinal))
+        {
+            problems.Add("The signature step's $hold does not keep the failure with \"$signingFailures.Add($message)\".");
+        }
+
+        if (ThrowWord().IsMatch(hold))
+        {
+            problems.Add("The signature step's $hold throws, so a held failure would stop the pack before its packed start.");
+        }
+
+        foreach (string line in script.Split('\n').Where(line => line.Contains("$signingFailures", StringComparison.Ordinal) && !line.TrimStart().StartsWith('#')))
+        {
+            string trimmed = line.Trim();
+            bool changes = Regex.IsMatch(trimmed, @"\$signingFailures\s*=|\$signingFailures\.(?:Clear|Remove\w*|Insert)\(");
+            if (changes && trimmed != "$signingFailures = [Collections.Generic.List[string]]::new()")
+            {
+                problems.Add($"The packing script changes the held signature failures with \"{trimmed}\"; only their one list and its Add may.");
+            }
+        }
+
+        if (!Block(script, VerdictLine).Split('\n').Any(line => line.StartsWith("    if ($signingFailures.Count -gt 0) { throw ", StringComparison.Ordinal)))
+        {
+            problems.Add("The step 'signature verdict' does not throw with \"if ($signingFailures.Count -gt 0) { throw \" when a signature check failed, so a held failure would pass the pack.");
+        }
+
+        return problems;
+    }
+
     private static List<(string Name, int Line)> Steps(string[] lines) =>
         [.. lines.Select((line, index) => (Match: StepLine().Match(line), Index: index)).Where(step => step.Match.Success).Select(step => (step.Match.Groups["name"].Value, step.Index))];
 
@@ -710,6 +838,9 @@ public sealed partial class PackScriptTests
 
     [GeneratedRegex(@"^\$\w+\.velopack$")]
     private static partial Regex MatrixRead();
+
+    [GeneratedRegex(@"\bthrow\b")]
+    private static partial Regex ThrowWord();
 
     [GeneratedRegex(@"^Invoke-Step '(?<name>[^']+)' \{\s*$")]
     private static partial Regex StepLine();
