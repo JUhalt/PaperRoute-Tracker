@@ -436,11 +436,30 @@ jobs:
               -Version "1.1.0-ci.$env:GITHUB_RUN_NUMBER" -OutputDirectory "$env:GITHUB_WORKSPACE/artifacts/packed-linux-x64"
 
       # The AppImage, the update packages, the feed and the record in a tar
-      # file, which keeps the mark that makes the AppImage runnable.
+      # file, which keeps the mark that makes the AppImage runnable. Also
+      # when a check failed, with whatever the pack made, so that a failed
+      # packed start can be tried by hand from the download; after a pass
+      # both must be there.
       - name: Keep the packed Linux row as a download
+        if: always() && steps.pack_linux.outcome != 'skipped'
+        env:
+          PACK_OUTCOME: ${{ steps.pack_linux.outcome }}
         run: |
           mkdir -p artifacts/packed-linux-x64-download
-          tar -czf artifacts/packed-linux-x64-download/paperroute-packed-linux-x64.tar.gz -C artifacts/packed-linux-x64 releases row-linux-x64.json
+          kept=()
+          for item in releases row-linux-x64.json; do
+            if [ -e "artifacts/packed-linux-x64/$item" ]; then kept+=("$item"); else echo "Not kept, because the pack did not make it: $item"; fi
+          done
+          if [ "${#kept[@]}" -lt 2 ] && [ "$PACK_OUTCOME" = "success" ]; then
+            echo "::error title=Packed Linux row::The pack passed but releases/ or row-linux-x64.json is missing."
+            exit 1
+          fi
+          if [ "${#kept[@]}" -eq 0 ]; then
+            echo "::warning title=Packed Linux row::The pack ($PACK_OUTCOME) made neither releases/ nor the record; there is no package to keep."
+            exit 0
+          fi
+          echo "Keeping (pack $PACK_OUTCOME): ${kept[*]}"
+          tar -czf artifacts/packed-linux-x64-download/paperroute-packed-linux-x64.tar.gz -C artifacts/packed-linux-x64 "${kept[@]}"
           tar -tzvf artifacts/packed-linux-x64-download/paperroute-packed-linux-x64.tar.gz
 
       # Also when a check failed: the record names the failed step, and the
