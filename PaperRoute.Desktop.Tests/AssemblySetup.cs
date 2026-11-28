@@ -40,6 +40,9 @@ public sealed class AssemblySetup
         s_storageRoot = root;
         StorageEnvironment.RootOverride = root;
 
+        // The transitions' watch, before any window is made (Easing; #473).
+        Easing.Start();
+
         Task<HeadlessUnitTestSession> start = Task.Run(
             () => HeadlessUnitTestSession.StartNew(typeof(TestApp), AvaloniaTestIsolationLevel.PerTest));
         if (!start.Wait(s_sessionTimeout))
