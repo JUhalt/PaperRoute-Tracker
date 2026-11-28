@@ -14,17 +14,11 @@
     of N cards in a virtualizing stack panel, so only the rows on screen and
     a margin of half a screen above and below are made (RealizedRows,
     CardRowView).
-    Cards is an empty list left from the every-card layout, which was
-    removed: it draws nothing, but a screen reader meets it as an empty list
-    before Rows, and the checked-in accessibility trees hold it
-    (Expected/board-tree-*.txt). Taking it out changes those trees, so it
-    is for a change of its own that replaces them.
     The empty message, one full-width line, shows when the shelf is empty or
     the filters hide everything (Form1.vb:2806-2878, 3552-3566).
   -->
   <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel x:Name="ShelfPanel" Margin="4">
-      <ItemsControl x:Name="Cards" />
       <local:CardRowList x:Name="Rows" ItemsSource="{Binding RealizedRows}">
         <local:CardRowList.ItemsPanel>
           <ItemsPanelTemplate>

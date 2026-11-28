@@ -381,12 +381,14 @@ public sealed class PlatformCheckTests : StorageCheckedTests
         Assert.IsFalse(failing.Stopped, "A program that exited is not stopped.");
     }
 
-    // Only 1 means a failed self-check: 2 is a refused command line, and any
+    // Only 1 means a failed self-check: 2 is a refused command line, 3 a
+    // second copy in a check mode (another copy holds the library), and any
     // other code came from elsewhere (an AppImage runtime that cannot mount,
     // a missing loader, a crash), so the detail does not claim a self-check.
     [TestMethod]
     [DataRow(2, "exited with code 2: the trial refused its command line or folder, so its self-check did not run.")]
-    [DataRow(127, "exited with code 127: the trial's self-check exits only 0 or 1 (and 2 for a refused command line), so this code came from somewhere else, for example the AppImage runtime or the .NET runtime, before the self-check finished.")]
+    [DataRow(3, "exited with code 3: another copy holds the library it would open, so it stopped before its self-check ran.")]
+    [DataRow(127, "exited with code 127: the trial's self-check exits only 0 or 1 (2 for a refused command line, 3 when another copy holds its library), so this code came from somewhere else, for example the AppImage runtime or the .NET runtime, before the self-check finished.")]
     [DataRow(134, "exited with code 134: the trial's self-check exits only 0 or 1")]
     [DataRow(-1, "exited with code -1: the trial's self-check exits only 0 or 1")]
     public void AnExitCodeOtherThan0Or1IsNotCalledAFailedSelfCheck(int code, string expected)
@@ -628,6 +630,20 @@ public sealed class PlatformCheckTests : StorageCheckedTests
         {
             Assert.DoesNotContain(Environment.UserName, scrubbed, StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    // Where one name holds the other, the longer one is replaced whole, so
+    // that no part of it is left beside the shorter one's stand-in. GitHub's
+    // Ubuntu runner is such a system: the user "runner" on a computer whose
+    // name starts with "runner".
+    [TestMethod]
+    [DataRow("pat", "pat-laptop", "pat on pat-laptop", "<user> on <computer>")]
+    [DataRow("pat-laptop-admin", "pat-laptop", "pat-laptop-admin on pat-laptop", "<user> on <computer>")]
+    [DataRow("runner", "runnervm7x", "runner on RUNNERVM7X", "<user> on <computer>")]
+    public void TheScrubberReplacesANameThatHoldsTheOtherWhole(string user, string computer, string text, string expected)
+    {
+        var scrubber = new PrivacyScrubber(null, null, null, user, computer);
+        Assert.AreEqual(expected, scrubber.Scrub(text));
     }
 
     // ---- In the trial's own window (headless) ----

@@ -70,17 +70,21 @@ internal static class TokenPairs
 
     // The success and info tones (Appendix C.1, the harness design's part 3.1):
     // each ink on the board, on a card and on a header, as today's pair list
-    // has them, and on its own muted fill, as a pill or a callout will draw it.
-    // No view draws them yet.
+    // has them, and on its own muted fill, as the success and info pills draw
+    // it (Pill.axaml). The info and warning callouts (Card.axaml) put the
+    // page's ink on their muted fills. No view draws any of them yet; the
+    // style gallery does.
     private static IEnumerable<TokenPair> TonePairs()
     {
         yield return new("success text on a page (no view yet)", "SuccessBrush", "BoardBackgroundBrush");
         yield return new("success text on a card (no view yet)", "SuccessBrush", "CardBackgroundBrush");
         yield return new("success text on a header (no view yet)", "SuccessBrush", "HeaderBackgroundBrush");
-        yield return new("a success pill or callout (no view yet)", "SuccessBrush", "SuccessMutedBackgroundBrush");
+        yield return new("a success pill (no view yet)", "SuccessBrush", "SuccessMutedBackgroundBrush");
         yield return new("info text on a page (no view yet)", "InfoBrush", "BoardBackgroundBrush");
         yield return new("info text on a card (no view yet)", "InfoBrush", "CardBackgroundBrush");
         yield return new("info text on a header (no view yet)", "InfoBrush", "HeaderBackgroundBrush");
-        yield return new("an info pill or callout (no view yet)", "InfoBrush", "InfoMutedBackgroundBrush");
+        yield return new("an info pill (no view yet)", "InfoBrush", "InfoMutedBackgroundBrush");
+        yield return new("an info callout (no view yet)", "PrimaryTextBrush", "InfoMutedBackgroundBrush");
+        yield return new("a warning callout (no view yet)", "PrimaryTextBrush", "WarningMutedBackgroundBrush");
     }
 }

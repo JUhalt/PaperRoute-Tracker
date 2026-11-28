@@ -15,6 +15,8 @@ public sealed partial class ProgramSourceTests
 {
     private const string VelopackFirst = "VelopackApp.Build().Run();";
 
+    private const string SequenceReturn = "returnStartupSequence.Run(args,newDesktopStartupSteps());";
+
     [TestMethod]
     public void MainCallsVelopackFirst()
     {
@@ -42,9 +44,99 @@ public sealed partial class ProgramSourceTests
         Assert.IsEmpty(initializers,
             $"A module initializer runs before Velopack: {string.Join(", ", initializers)}.");
 
-        // The design's second clause, that nothing stands between this call
-        // and "return StartupSequence.Run(...)", waits for I3, which brings
-        // that call; until then the trial's start-up follows it.
+        // The design's second clause (build 6, I3): nothing stands between
+        // this call and the return of the sequence over the real steps, and
+        // nothing follows it.
+        Assert.IsNull(MainBodyProblem(source), MainBodyProblem(source));
+    }
+
+    // The second clause's teeth: Main bodies it must refuse, and the one it
+    // must accept.
+    [TestMethod]
+    [DataRow("VelopackApp.Build().Run(); return StartupSequence.Run(args, new DesktopStartupSteps());", true,
+        DisplayName = "Velopack, then the sequence")]
+    [DataRow("VelopackApp.Build().Run(); DesktopPlatform.Register(); return StartupSequence.Run(args, new DesktopStartupSteps());", false,
+        DisplayName = "a statement between them")]
+    [DataRow("VelopackApp.Build().Run(); if (args.Length > 9) { return 2; } return StartupSequence.Run(args, new DesktopStartupSteps());", false,
+        DisplayName = "a block between them")]
+    [DataRow("VelopackApp.Build().Run(); return StartupSequence.Run(args, new FakeSteps());", false,
+        DisplayName = "the sequence over other steps")]
+    [DataRow("VelopackApp.Build().Run(); return 0;", false,
+        DisplayName = "no sequence")]
+    public void TheSecondClauseRefusesAnythingButTheSequenceAfterVelopack(string body, bool accepted)
+    {
+        string source = "internal static class Program\n{\n    public static int Main(string[] args)\n    {\n        // A comment.\n        " +
+            body + "\n    }\n\n    private static int Other() { return 1; }\n}\n";
+
+        string? problem = MainBodyProblem(source);
+
+        if (accepted)
+        {
+            Assert.IsNull(problem, $"The body was refused: {problem}");
+        }
+        else
+        {
+            Assert.IsNotNull(problem, $"The body was accepted: {body}");
+        }
+    }
+
+    // Why Main's body is not Velopack's call and then the return of the
+    // sequence over the real steps, or null when it is. Comments are skipped;
+    // the statements are compared with their white space taken out.
+    private static string? MainBodyProblem(string source)
+    {
+        string[] statements = StatementsOfMain(source);
+        string[] expected = [VelopackFirst, SequenceReturn];
+        return statements.SequenceEqual(expected, StringComparer.Ordinal)
+            ? null
+            : $"Main must hold exactly two statements, {VelopackFirst} and then {SequenceReturn}, with nothing between them " +
+              "(start-up design 2.4, step 0: nothing may run before Velopack, and start-up's order is StartupSequence's alone). " +
+              $"Its statements are: {string.Join(" | ", statements)}";
+    }
+
+    // Main's body between its braces, without comments, cut at each semicolon
+    // and each brace, each piece with its white space taken out; empty
+    // pieces are dropped. A block inside the body shows as its own pieces.
+    private static string[] StatementsOfMain(string source)
+    {
+        Match main = MainDeclaration().Match(source);
+        Assert.IsTrue(main.Success, "Program.cs declares no static Main(string[] args).");
+        int open = source.IndexOf('{', main.Index + main.Length);
+        Assert.IsGreaterThanOrEqualTo(0, open, "Main has no body.");
+
+        var text = new System.Text.StringBuilder();
+        int depth = 0;
+        for (int at = open; at < source.Length; at++)
+        {
+            if (string.CompareOrdinal(source, at, "//", 0, 2) == 0)
+            {
+                int end = source.IndexOf('\n', at);
+                at = end < 0 ? source.Length : end;
+                continue;
+            }
+
+            if (string.CompareOrdinal(source, at, "/*", 0, 2) == 0)
+            {
+                int end = source.IndexOf("*/", at + 2, StringComparison.Ordinal);
+                at = end < 0 ? source.Length : end + 1;
+                continue;
+            }
+
+            char c = source[at];
+            depth += c == '{' ? 1 : c == '}' ? -1 : 0;
+            if (depth == 0)
+            {
+                break;
+            }
+
+            text.Append(c);
+        }
+
+        return [.. text.ToString()[1..]
+            .Split([';', '{', '}'], StringSplitOptions.None)
+            .Select(piece => string.Concat(piece.Where(c => !char.IsWhiteSpace(c))))
+            .Where(piece => piece.Length > 0)
+            .Select(piece => piece + ";")];
     }
 
     // Main's first statement, with its white space taken out, up to and
