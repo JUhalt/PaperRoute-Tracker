@@ -5,6 +5,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -178,30 +180,50 @@ public sealed class StyleFamilyTests
 
     // A page's tab looks like a shelf's tab (Tabs.axaml names both in every
     // selector; question 7: the trial's look, one look for shelf and page
-    // tabs). A TabStrip and a TabControl with the same four tabs (selected,
-    // hovered, at rest, off) are shown in each of the six theme cases, and
-    // every value the family sets is read from each tab and its parts: the
-    // tab's ink, weight, size, padding, margin and height, its layout root's
-    // fill and ink, its text's margin, its underline, its two texts' ink,
-    // size and margin, and the space under it to its strip's foot, where the
-    // hairline is drawn. The teeth: a style that draws a selected TabItem
-    // Normal must be reported.
+    // tabs). A TabStrip and a TabControl with the same five tabs (selected,
+    // hovered, pressed, at rest, off) are shown in each of the six theme
+    // cases, and the values listed in TabLook are read from each tab and its
+    // parts and compared. The teeth: a TabItem whose selected tab is drawn
+    // Normal, whose underline is inset 8 px at each end or rounded, whose
+    // cursor is the arrow, whose fill is not transparent, whose layout root
+    // is filled when pressed, or whose focus ring has no margin must each be
+    // reported.
     [TestMethod]
     public void TabItemLooksLikeTabStripItem()
     {
-        var normal = new Style(selector => selector.OfType<TabItem>().Class(":selected"))
-        {
-            Setters = { new Setter(TemplatedControl.FontWeightProperty, FontWeight.Normal) },
-        };
-        (List<string> differences, List<string> teeth) = Headless.Run(() =>
+        Selector selectedPipe(Selector? selector) => selector.OfType<TabItem>().Class(":selected").Template().OfType<Border>().Name("PART_SelectedPipe");
+        // Built in the headless application, as a cursor needs its platform.
+        (IStyle Style, string Expected)[] Teeth() =>
+        [
+            (new Style(selector => selector.OfType<TabItem>().Class(":selected")) { Setters = { new Setter(TemplatedControl.FontWeightProperty, FontWeight.Normal) } },
+             "Light: Pipeline (selected): FontWeight: TabStripItem Bold, TabItem Normal"),
+            (new Style(selectedPipe) { Setters = { new Setter(Layoutable.MarginProperty, new Thickness(8, 0, 8, 0)) } },
+             "Light: Pipeline (selected): underline place: TabStripItem 0, "),
+            (new Style(selectedPipe) { Setters = { new Setter(Layoutable.MarginProperty, new Thickness(8, 0, 8, 0)) } },
+             "Light: Pipeline (selected): underline Size: TabStripItem "),
+            (new Style(selectedPipe) { Setters = { new Setter(Border.CornerRadiusProperty, new CornerRadius(2)) } },
+             "Light: Pipeline (selected): underline CornerRadius: TabStripItem 0,0,0,0, TabItem 2,2,2,2"),
+            (new Style(selector => selector.OfType<TabItem>()) { Setters = { new Setter(InputElement.CursorProperty, new Cursor(StandardCursorType.Arrow)) } },
+             "Light: File Drawer (at rest): Cursor: TabStripItem Hand, TabItem Arrow"),
+            (new Style(selector => selector.OfType<TabItem>()) { Setters = { new Setter(TemplatedControl.BackgroundProperty, Brushes.Red) } },
+             "Light: File Drawer (at rest): Background: TabStripItem Transparent, TabItem Red"),
+            (new Style(selector => selector.OfType<TabItem>().Class(":pressed").Template().OfType<Border>().Name("PART_LayoutRoot")) { Setters = { new Setter(Border.BackgroundProperty, Brushes.Red) } },
+             "Light: Submitted (pressed): layout root Background: TabStripItem Transparent, TabItem Red"),
+            (new Style(selector => selector.OfType<TabItem>()) { Setters = { new Setter(Control.FocusAdornerProperty, new FuncTemplate<Control>(() => new Border { BorderThickness = new Thickness(2) })) } },
+             "Light: File Drawer (at rest): focus ring Margin: TabStripItem 0,1,0,4, TabItem 0,0,0,0"),
+            // The same ring has no border brush, so this line shows that the built rings' brushes resolve.
+            (new Style(selector => selector.OfType<TabItem>()) { Setters = { new Setter(Control.FocusAdornerProperty, new FuncTemplate<Control>(() => new Border { BorderThickness = new Thickness(2) })) } },
+             "Light: File Drawer (at rest): focus ring ink: TabStripItem #"),
+        ];
+        (List<string> differences, List<string> unreported) = Headless.Run(() =>
             (ThemeCase.All.SelectMany(themeCase => TabLookDifferences(themeCase, null)).ToList(),
-             TabLookDifferences(ThemeCase.Light, normal)));
+             Teeth().Select(tooth => (tooth.Expected, Found: TabLookDifferences(ThemeCase.Light, tooth.Style)))
+                 .Where(tooth => !tooth.Found.Any(line => line.StartsWith(tooth.Expected, StringComparison.Ordinal)))
+                 .Select(tooth => tooth.Expected + "... not among:" + Environment.NewLine + "  " + string.Join(Environment.NewLine + "  ", tooth.Found))
+                 .ToList()));
 
         Assert.IsEmpty(differences, "Where a TabItem looks unlike a TabStripItem:" + Environment.NewLine + string.Join(Environment.NewLine, differences));
-        Assert.Contains(
-            "Light: Pipeline (selected): FontWeight: TabStripItem Bold, TabItem Normal",
-            teeth,
-            "The check reports a TabItem drawn Normal when selected:" + Environment.NewLine + string.Join(Environment.NewLine, teeth));
+        Assert.IsEmpty(unreported, "Teeth the check did not report:" + Environment.NewLine + string.Join(Environment.NewLine, unreported));
     }
 
     // The values of the shelf's and the page's tabs that differ, in one theme
@@ -211,11 +233,13 @@ public sealed class StyleFamilyTests
     {
         (string Label, string Count, string State)[] tabs =
         [
-            ("Pipeline", "3 of 167", "selected"), ("Published", "272", "hovered"), ("File Drawer", "61", "at rest"), ("Off", "0", "off"),
+            ("Pipeline", "3 of 167", "selected"), ("Published", "272", "hovered"), ("Submitted", "9", "pressed"), ("File Drawer", "61", "at rest"), ("Off", "0", "off"),
         ];
         themeCase.Apply(Application.Current!);
         var strip = new TabStrip();
         var control = new TabControl { Padding = default };
+        // The focus rings are built here, out of sight, so that their brushes resolve in this theme case.
+        var rings = new StackPanel { IsVisible = false };
         foreach ((string label, string count, string state) in tabs)
         {
             var stripItem = new TabStripItem { Content = TabHeader(label, count) };
@@ -223,6 +247,7 @@ public sealed class StyleFamilyTests
             foreach (TemplatedControl item in new TemplatedControl[] { stripItem, pageItem })
             {
                 ((IPseudoClasses)item.Classes).Set(":pointerover", state == "hovered");
+                ((IPseudoClasses)item.Classes).Set(":pressed", state == "pressed");
                 item.IsEnabled = state != "off";
             }
 
@@ -232,7 +257,7 @@ public sealed class StyleFamilyTests
 
         strip.SelectedIndex = 0;
         control.SelectedIndex = 0;
-        var window = new Window { Width = 1000, Height = 300, Content = new StackPanel { Children = { strip, control } } };
+        var window = new Window { Width = 1000, Height = 300, Content = new StackPanel { Children = { strip, control, rings } } };
         if (extra is not null)
         {
             window.Styles.Add(extra);
@@ -247,8 +272,8 @@ public sealed class StyleFamilyTests
             var differences = new List<string>();
             for (int index = 0; index < tabs.Length; index++)
             {
-                IReadOnlyList<(string Name, string Value)> shelf = TabLook(stripItems[index], strip);
-                IReadOnlyList<(string Name, string Value)> page = TabLook(pageItems[index], control);
+                IReadOnlyList<(string Name, string Value)> shelf = TabLook(stripItems[index], strip, rings);
+                IReadOnlyList<(string Name, string Value)> page = TabLook(pageItems[index], control, rings);
                 for (int value = 0; value < shelf.Count; value++)
                 {
                     if (shelf[value].Value != page[value].Value)
@@ -277,28 +302,53 @@ public sealed class StyleFamilyTests
         },
     };
 
-    // Every value Tabs.axaml sets on a tab and its parts, as it is drawn.
-    private static IReadOnlyList<(string Name, string Value)> TabLook(TemplatedControl item, Control strip)
+    // What a tab looks like, as it is drawn: the tab's ink, fill, weight,
+    // font size, padding, margin, least height, size and cursor; its layout
+    // root's fill and ink; its text's margin; whether its underline shows,
+    // the underline's place and size inside the tab (which its margin and
+    // alignments give), its corners and its fill; its two texts' ink, the
+    // label's size and the count's margin; the space under it to its strip's
+    // foot, where the hairline is drawn; and its focus ring, built from the
+    // tab's template into the hidden panel "rings" (a ring is drawn only on
+    // a focused tab, one tab at a time): the ring's type, margin, border
+    // thickness, corners and border ink.
+    private static IReadOnlyList<(string Name, string Value)> TabLook(TemplatedControl item, Control strip, Panel rings)
     {
         Border root = item.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_LayoutRoot" && border.TemplatedParent == item);
         Border pipe = item.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_SelectedPipe" && border.TemplatedParent == item);
         ContentPresenter presenter = item.GetVisualDescendants().OfType<ContentPresenter>().Single(face => face.Name == "PART_ContentPresenter" && face.TemplatedParent == item);
         TextBlock[] texts = [.. item.GetVisualDescendants().OfType<TextBlock>()];
+        Control? ring = item.FocusAdorner?.Build();
+        if (ring is not null)
+        {
+            rings.Children.Add(ring);
+        }
+
+        Border? ringBorder = ring as Border;
         return
         [
             ("Foreground", Ink(item.Foreground)),
+            ("Background", Ink(item.Background)),
             ("FontWeight", item.FontWeight.ToString()),
             ("FontSize", item.FontSize.ToString(CultureInfo.InvariantCulture)),
             ("Padding", item.Padding.ToString()),
             ("Margin", item.Margin.ToString()),
             ("MinHeight", item.MinHeight.ToString(CultureInfo.InvariantCulture)),
             ("Size", item.Bounds.Size.ToString()),
+            ("Cursor", item.Cursor?.ToString() ?? "none"),
             ("layout root Background", Ink(root.Background)),
             ("layout root ink", Ink(root.GetValue(TextElement.ForegroundProperty))),
             ("text Margin", presenter.Margin.ToString()),
             ("underline shown", pipe.IsEffectivelyVisible.ToString()),
-            ("underline Height", pipe.Bounds.Height.ToString(CultureInfo.InvariantCulture)),
+            ("underline place", pipe.TranslatePoint(default, item)?.ToString() ?? "none"),
+            ("underline Size", pipe.Bounds.Size.ToString()),
+            ("underline CornerRadius", pipe.CornerRadius.ToString()),
             ("underline Background", Ink(pipe.Background)),
+            ("focus ring", ring?.GetType().Name ?? "none"),
+            ("focus ring Margin", ring?.Margin.ToString() ?? "none"),
+            ("focus ring BorderThickness", ringBorder?.BorderThickness.ToString() ?? "none"),
+            ("focus ring CornerRadius", ringBorder?.CornerRadius.ToString() ?? "none"),
+            ("focus ring ink", Ink(ringBorder?.BorderBrush)),
             ("label ink", Ink(texts[0].Foreground)),
             ("label Size", texts[0].Bounds.Size.ToString()),
             ("count ink", Ink(texts[1].Foreground)),
