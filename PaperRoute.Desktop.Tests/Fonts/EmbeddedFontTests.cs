@@ -293,6 +293,31 @@ public sealed class EmbeddedFontTests : StorageCheckedTests
         Assert.IsEmpty(problems, $"The probe differs from {ProbeFile} on this runner (what it drew: {actualPath}):" + Environment.NewLine + string.Join(Environment.NewLine, problems));
     }
 
+    // The file's own check holds a fail line to R7's line, 4.40:1
+    // (Thresholds.R7Text), not to 4.5:1, since R7 passes a text from 4.40: a
+    // fail line at 4.45:1 or at the line itself could pass on a runner and is
+    // reported, naming 4.40; a fail line a step under the line or at the real
+    // file's 1.84:1 is not, nor a pass line whose tolerance reaches down to
+    // 4.5:1 exactly. The lines are built in code.
+    [TestMethod]
+    public void R7_TheProbeFileHoldsEachFailLineUnderR7sLine()
+    {
+        var file = new ProbeExpectation("a probe built in code", "each line's tolerance chosen for this test",
+        [
+            new ProbeLine("Light", "near", 12, "Regular", "#727881", "#FFFFFF", 4.45, "fail", 0),
+            new ProbeLine("Light", "edge", 12, "Regular", "#7A777F", "#FFFFFF", Thresholds.R7Text, "fail", 0),
+            new ProbeLine("Light", "under", 12, "Regular", "#6D7A85", "#FFFFFF", Math.BitDecrement(Thresholds.R7Text), "fail", 0),
+            new ProbeLine("Light", "faint", 12, "Regular", "#B8C0C8", "#FFFFFF", 1.84, "fail", 0),
+            new ProbeLine("Light", "body", 12, "Regular", "SecondaryTextBrush", "CardBackgroundBrush", 5.0, "pass", 0.5),
+        ]);
+
+        Assert.AreEqual(
+            "Light near: fails, but its ratio 4.45:1 is not below R7's line, 4.40:1, so a runner could pass it." + Environment.NewLine +
+            "Light edge: fails, but its ratio 4.40:1 is not below R7's line, 4.40:1, so a runner could pass it.",
+            string.Join(Environment.NewLine, FileProblems(file)),
+            "Only the fail lines at or above R7's line are reported.");
+    }
+
     // What differs between one line as the file gives it and as drawn here.
     private static IEnumerable<string> Compare(ProbeLine expected, double pair, double strongest, bool fullInk, string verdict)
     {
@@ -350,13 +375,16 @@ public sealed class EmbeddedFontTests : StorageCheckedTests
                 problems.Add($"{where}: a tolerance below 0.");
             }
 
+            // A pass line keeps its whole tolerance above 4.5:1, wider than R7
+            // needs; a fail line lies below R7's line, 4.40:1
+            // (Thresholds.R7Margin), where R7 begins to pass a text.
             switch (line.Verdict)
             {
                 case "pass" when line.Ratio - line.Tolerance < Thresholds.Text:
                     problems.Add($"{where}: passes at {Measurements.Number(line.Ratio)}:1, but its tolerance reaches below {Thresholds.Text}:1, so a runner could fail it.");
                     break;
-                case "fail" when line.Ratio >= Thresholds.Text:
-                    problems.Add($"{where}: fails, but its ratio {Measurements.Number(line.Ratio)}:1 is not below {Thresholds.Text}:1, so a runner could pass it.");
+                case "fail" when line.Ratio >= Thresholds.R7Text:
+                    problems.Add($"{where}: fails, but its ratio {Measurements.Number(line.Ratio)}:1 is not below R7's line, {Measurements.Number(Thresholds.R7Text)}:1, so a runner could pass it.");
                     break;
                 case "pass" or "fail":
                     break;
