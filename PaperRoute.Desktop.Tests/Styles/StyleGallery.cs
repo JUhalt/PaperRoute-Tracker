@@ -35,9 +35,10 @@ namespace PaperRoute.Desktop.Tests.Styles;
 // (SweepTests.EveryGalleryElementIsKeyedByItsSpecimensName). Only the page
 // itself is not named, because a named page would prefix every key.
 //
-// Every test that shows the gallery shows it at ShownWidth by ShownHeight,
-// the size that holds the whole page, so no specimen is cut off a picture
-// or a sweep.
+// Every picture and sweep of the gallery shows it at ShownWidth by
+// ShownHeight, the size that holds the whole page, so no specimen is cut
+// off (StyleGalleryTests.EverySpecimenFitsTheShownSize fails a named
+// control past it).
 internal sealed class StyleGallery : UserControl
 {
     public const int ShownWidth = 1280;
