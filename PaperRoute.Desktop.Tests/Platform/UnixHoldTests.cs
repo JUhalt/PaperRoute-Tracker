@@ -244,11 +244,27 @@ public sealed class UnixHoldTests
         File.Move(elsewhere, socketPath);
     }
 
+    // Sends one line and returns once the holder has served that connection.
+    // The holder serves one connection at a time and closes each, and only a
+    // few connections can wait for it (its backlog). When that queue is full,
+    // macOS refuses a new connection where Linux makes it wait, so the next
+    // line is sent only after this one was taken. The receive ends when the
+    // holder closes its end; its time limit only bounds a failure.
     private static void Send(string socketPath, string text)
     {
         using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        socket.ReceiveTimeout = (int)InstanceHoldTests.Wait.TotalMilliseconds;
         socket.Connect(new UnixDomainSocketEndPoint(socketPath));
         socket.Send(Encoding.ASCII.GetBytes(text));
         socket.Shutdown(SocketShutdown.Send);
+        try
+        {
+            Assert.AreEqual(0, socket.Receive(new byte[1]), "The holder wrote to a connection that sent it a line.");
+        }
+        catch (SocketException ex) when (ex.SocketErrorCode == SocketError.ConnectionReset)
+        {
+            // The holder closed a connection whose line it had not read to
+            // the end (the line longer than it accepts): served all the same.
+        }
     }
 }
