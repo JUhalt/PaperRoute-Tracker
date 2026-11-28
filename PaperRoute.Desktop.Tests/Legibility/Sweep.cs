@@ -44,9 +44,9 @@ internal sealed record SweepFrame(string Subject, string ThemeCase, IReadOnlyLis
 // window, in a theme case, saves its picture (sweep-<subject>-<case>.png),
 // reads the frame and walks the window's visual tree, handing each rule its
 // inputs. Saving the picture draws frames, which cannot be relied on to
-// finish a transition (Pictures.Save), so nothing a sweep shows may be
-// easing. The rules (Rules.R5, Rules.R7, Rules.R8, Rules.R9) judge; the sweep
-// only reads.
+// finish a transition (Pictures.Save), so the sweep first waits until nothing
+// in the window eases (Easing.WaitUntilSteady). The rules (Rules.R5,
+// Rules.R7, Rules.R8, Rules.R9) judge; the sweep only reads.
 //
 // The subjects are every built target surface (TargetSurfaceCatalog, today
 // the Board on the example library) and the style gallery (part 2.4).
@@ -103,6 +103,9 @@ internal static class Sweep
             {
                 Dispatcher.UIThread.RunJobs();
                 subject.Shown?.Invoke(view);
+                // The gallery's pressed buttons are pressed once they are shown,
+                // and a transition writes to each: the picture and the reads wait (#473).
+                Easing.WaitUntilSteady(window);
                 Pictures.Save(window, picture, context);
                 FramePixels frame = FramePixels.Capture(window);
                 IReadOnlyList<PaintedPart> parts = Parts(window, frame, subject.Name, themeCase.Name);

@@ -684,39 +684,84 @@ public sealed class BoardViewTests : StorageCheckedTests
         using DiskLibrarySession session = OpenExample();
         var gap = TimeSpan.FromMilliseconds(120);
 
-        (string text, int beforeLastKey, long lastKeyAt, int afterWait, long waited, string tab) = Headless.Run(() =>
+        (string text, int beforeLastKey, long lastKeyAt, int afterWait, long waited, string tab, string keys, long longest) = Headless.Run(() =>
         {
             using BoardWindow board = BoardWindow.Show(session);
             board.Find<TextBox>("SearchBox").Focus(NavigationMethod.Tab);
             int start = board.Board.RenderCount;
             var clock = Stopwatch.StartNew();
-            board.Window.KeyTextInput("m");
-            Dispatcher.UIThread.RunJobs();
-            BoardWindow.WaitFor(() => false, gap);
-            board.Window.KeyTextInput("e");
-            Dispatcher.UIThread.RunJobs();
-            BoardWindow.WaitFor(() => false, gap);
+            var began = new List<long>();
+            var ended = new List<long>();
 
-            // At least 240 ms after the first key: a wait that did not restart would have rendered by now.
+            // Each key comes the gap after the one before it began, so the
+            // time a key itself takes (its text input and the jobs it starts;
+            // the first key's can be long on a busy runner) counts within the
+            // gap, not on top of it. Until #474 the gap was waited after those
+            // jobs, and once a key took more than 80 ms the app's 200 ms wait
+            // ended before the next key: "No render 366 ms after the first
+            // key" on the Intel Mac runner.
+            void Type(string key)
+            {
+                if (began.Count > 0)
+                {
+                    long left = began[^1] + (long)gap.TotalMilliseconds - clock.ElapsedMilliseconds;
+                    if (left > 0)
+                    {
+                        BoardWindow.WaitFor(() => false, TimeSpan.FromMilliseconds(left));
+                    }
+                }
+
+                began.Add(clock.ElapsedMilliseconds);
+                board.Window.KeyTextInput(key);
+                Dispatcher.UIThread.RunJobs();
+                ended.Add(clock.ElapsedMilliseconds);
+            }
+
+            Type("m");
+            Type("e");
+            long nextAt = began[^1] + (long)gap.TotalMilliseconds;
+            BoardWindow.WaitFor(() => false, TimeSpan.FromMilliseconds(Math.Max(0, nextAt - clock.ElapsedMilliseconds)));
+
+            // At least 240 ms after the first key began, and at least the gap
+            // after the second key began, which was not before the first key
+            // ended. A wait that no key restarted started within the first
+            // key, so it is due at most 80 ms from now: it has rendered by now
+            // if the first key took under 40 ms, and otherwise the check that
+            // the render waited the app's full wait after the last key fails it.
             int beforeLastKey = board.Board.RenderCount - start;
             long lastKeyAt = clock.ElapsedMilliseconds;
             var sinceLastKey = Stopwatch.StartNew();
+            began.Add(lastKeyAt);
             board.Window.KeyTextInput("m");
             Dispatcher.UIThread.RunJobs();
+            ended.Add(clock.ElapsedMilliseconds);
+
+            // The longest time from one key's start to the end of the next:
+            // more than the app's wait only if the runner stalled for it.
+            long longest = Enumerable.Range(1, began.Count - 1).Max(i => ended[i] - began[i - 1]);
+            string keys = string.Join("; ", began.Select((at, i) => $"key {i + 1} at {at} ms, took {ended[i] - at} ms"));
             BoardWindow.WaitFor(() => board.Board.RenderCount > start, TimeSpan.FromSeconds(10));
             long waited = sinceLastKey.ElapsedMilliseconds;
 
             // A while longer, so a second render would be seen.
             int after = board.Board.RenderCount;
             BoardWindow.WaitFor(() => board.Board.RenderCount > after, TimeSpan.FromMilliseconds(400));
-            return (board.Board.SearchText, beforeLastKey, lastKeyAt, board.Board.RenderCount - start, waited, board.Board.Shelves[0].TabText);
+            return (board.Board.SearchText, beforeLastKey, lastKeyAt, board.Board.RenderCount - start, waited, board.Board.Shelves[0].TabText, keys, longest);
         });
 
+        TestContext.WriteLine($"{keys}. Longest from one key's start to the next key's end: {longest} ms.");
         TestContext.WriteLine($"Last key {lastKeyAt} ms after the first; the render came {waited} ms after the last key.");
         Assert.AreEqual("mem", text, "The typed text reached the view model.");
         Assert.IsGreaterThanOrEqualTo(2 * (long)gap.TotalMilliseconds, lastKeyAt);
+        Assert.IsLessThan(
+            (long)BoardViewModel.SearchDelay.TotalMilliseconds,
+            longest,
+            $"The runner stalled: {longest} ms passed from one key's start to the next key's end, more than the app's wait, so this run cannot show that a key restarts it ({keys}).");
         Assert.AreEqual(0, beforeLastKey, $"No render {lastKeyAt} ms after the first key: each key restarts the wait.");
         Assert.AreEqual(1, afterWait, "One render after the wait, for three keys.");
+
+        // However long the keys took, this fails a wait that no key
+        // restarted: it was due at most 80 ms after the last key.
         Assert.IsGreaterThanOrEqualTo(190L, waited, $"The render waited {waited} ms after the last key; the wait is {BoardViewModel.SearchDelay.TotalMilliseconds} ms.");
         Assert.AreEqual("Pipeline (1 of 5)", tab, "\"mem\" matches the sleep and memory manuscript only.");
     }
@@ -898,6 +943,8 @@ public sealed class BoardViewTests : StorageCheckedTests
             Dispatcher.UIThread.RunJobs();
             Assert.IsTrue(first.IsActive, "The chip is on.");
             string tabs = string.Join(" | ", board.Board.Shelves.Select(shelf => shelf.TabText));
+            // The chip's face eases into its on shade (Chip.axaml): the picture waits for the end (#473).
+            Easing.WaitUntilSteady(board.Window);
             string path = Pictures.Save(board.Window, "board-500-chip-light", TestContext);
 
             // The Published shelf under the same chip, which hides all of it: the
