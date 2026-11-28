@@ -20,16 +20,26 @@ public sealed class EasingTests
 
     public TestContext TestContext { get; set; } = null!;
 
-    // Taken at once, while the face eases: refused, naming the face.
+    // Taken at once, while the face eases: refused, naming the face. The
+    // running easing is read the moment after the hover, before any frame is
+    // drawn: the frames Pictures.Save forces move a transition's clock by real
+    // time, so on a slow runner the easing can end inside Save, and only the
+    // written value is sure to be in its message.
     [TestMethod]
     public void APictureTakenWhileAValueEasesFails()
     {
-        (string outcome, bool easing) = Headless.Run(() =>
-            HoverAndSave((_, presenter) => presenter.IsAnimating(ContentPresenter.BackgroundProperty), "easing-teeth-at-once"));
+        IReadOnlyList<string> atOnce = [];
+        (string outcome, bool easing) = Headless.Run(() => HoverAndSave(
+            (window, presenter) =>
+            {
+                atOnce = Easing.Unsteady(window);
+                return presenter.IsAnimating(ContentPresenter.BackgroundProperty);
+            },
+            "easing-teeth-at-once"));
 
         Assert.IsTrue(easing, "The hover did not start an easing, so this run tests nothing.");
+        Assert.Contains($"{Face}.Background: a transition is running", string.Join(Environment.NewLine, atOnce));
         Assert.Contains($"{Face}.Background: a transition wrote to it after the window was last waited steady", outcome);
-        Assert.Contains($"{Face}.Background: a transition is running", outcome);
     }
 
     // Taken after the easing has ended but with no wait for it: still
