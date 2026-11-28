@@ -244,7 +244,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
             ShellViewModel shell = App.CreateShell(
                 session,
                 new PageCatalog(PageCatalog.Standard.Rows.Select(row => row.Key == PageKey.Library ? row with { Make = _ => page } : row)));
-            MainWindow window = ShowShell(shell);
+            MainWindow window = ShowShell(shell, session);
             try
             {
                 IReadOnlyList<RadioButton> items = RailPages(window);
@@ -423,7 +423,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
             themeCase.Apply(Application.Current!);
             ShellViewModel shell = App.CreateShell(session);
             Assert.IsTrue(shell.Navigator.GoAsync(new PageRequest(PageKey.Library)).GetAwaiter().GetResult(), "The navigator did not show Library.");
-            MainWindow window = ShowShell(shell);
+            MainWindow window = ShowShell(shell, session);
             try
             {
                 return Pictures.Save(window, name, TestContext);
@@ -484,9 +484,13 @@ public sealed class ShellWindowTests : StorageCheckedTests
         }
     }
 
-    private static MainWindow ShowShell(ShellViewModel shell)
+    // The window over a shell whose library is loaded already, as
+    // BoardWindow.Show makes it: the Board rendered once and the load's
+    // notice in the strip.
+    private static MainWindow ShowShell(ShellViewModel shell, ILibrarySession session)
     {
         shell.Board.Render();
+        ((IInteractions)shell).Notice(session.StartupNotice);
         var window = new MainWindow { DataContext = shell, Width = 1280, Height = 800 };
         window.Show();
         Dispatcher.UIThread.RunJobs();
