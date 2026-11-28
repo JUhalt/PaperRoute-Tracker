@@ -396,10 +396,15 @@ if ($system -ceq 'macOS') {
     # Every Mach-O file of the publish whose signature is not valid, signed ad
     # hoc, so that vpk (--signDisableDeep) needs to sign only what it adds.
     Invoke-Step 'ad hoc signing' {
-        Write-Host "codesign: $(@(Get-Command 'codesign' -CommandType Application -ErrorAction SilentlyContinue | ForEach-Object Source)[0])"
+        $codesignPath = @(Get-Command 'codesign' -CommandType Application -ErrorAction SilentlyContinue | ForEach-Object Source)
+        if ($codesignPath.Count -eq 0) { throw 'codesign was not found on PATH; a macOS runner has it in /usr/bin, and the publish is signed ad hoc with it.' }
+        Write-Host "codesign: $($codesignPath[0])"
         $codesign = {
             param([string[]] $Arguments)
             $ErrorActionPreference = 'Continue'
+            # A call that cannot run must not read the exit code of the tool
+            # before it.
+            $global:LASTEXITCODE = -1
             $said = @(& codesign @Arguments 2>&1 | ForEach-Object { "$_" }) -join ' / '
             [pscustomobject] @{ ExitCode = $LASTEXITCODE; Output = $said }
         }

@@ -278,6 +278,38 @@ public sealed partial class PackScriptTests
         }
     }
 
+    // Fails when a step of the packing script that runs codesign can pass
+    // without it: each refuses at its start when codesign is not on PATH, and
+    // the signing step's call resets the exit code first, so that a call that
+    // cannot run never reads the exit code of the tool before it as a valid
+    // signature.
+    [TestMethod]
+    public void EveryCodesignStepRefusesAMissingCodesign()
+    {
+        string script = ReleaseMatrix.ReadRepositoryFile(PackScript);
+        List<string> problems = CodesignStepProblems(script);
+        Assert.IsEmpty(problems, "A step that signs or checks signatures must not pass without codesign: " + string.Join(" ", problems));
+
+        const string Refusal = "        if ($codesignPath.Count -eq 0) { throw 'codesign was not found on PATH; a macOS runner";
+        const string Reset = "            $global:LASTEXITCODE = -1\n";
+        const string Call = "            $said = @(& codesign @Arguments 2>&1";
+        const string Result = "            [pscustomobject] @{ ExitCode = $LASTEXITCODE; Output = $said }";
+        Assert.IsTrue(script.Contains(Refusal, StringComparison.Ordinal) && script.Contains(Reset + Call, StringComparison.Ordinal) && script.Contains(Result, StringComparison.Ordinal),
+            "The packing script has no codesign refusal, reset and call to doctor.");
+        (string What, string Script)[] faults =
+        [
+            ("a signing step that only prints codesign's path", script.Replace(Refusal, "        if ($false) { throw 'codesign was not found on PATH; a macOS runner", StringComparison.Ordinal)),
+            ("no reset of the exit code", script.Replace(Reset, "", StringComparison.Ordinal)),
+            ("the reset after the call", script.Replace(Reset, "", StringComparison.Ordinal).Replace(Result, Reset + Result, StringComparison.Ordinal)),
+            ("a signature check without the refusal", script.Replace("        if ($codesignPath.Count -eq 0) { throw 'codesign was not found on PATH.' }\n", "", StringComparison.Ordinal)),
+        ];
+        foreach ((string what, string doctored) in faults)
+        {
+            Assert.AreNotEqual(script, doctored, $"The doctored copy with {what} is the script itself.");
+            Assert.IsNotEmpty(CodesignStepProblems(doctored), $"A packing script with {what} is not reported.");
+        }
+    }
+
     // Fails when a judged signature check on macOS can stop the script before
     // the packed start, whose answer the first Apple-silicon run needs
     // whatever codesign said (release design 2.5.1, fallback (a)): every throw
@@ -726,6 +758,46 @@ public sealed partial class PackScriptTests
         if (!Block(script, "function Invoke-Step(").Contains("throw ", StringComparison.Ordinal))
         {
             problems.Add("Invoke-Step does not throw when a step fails, so a failed step would not stop the script.");
+        }
+
+        return problems;
+    }
+
+    // Every way a codesign step could pass without codesign (see
+    // EveryCodesignStepRefusesAMissingCodesign).
+    private static List<string> CodesignStepProblems(string script)
+    {
+        List<string> problems = [];
+        (string Head, string End, string FirstUse)[] steps =
+        [
+            ("    Invoke-Step 'ad hoc signing' {", "\n    }\n", "& codesign"),
+            (SignatureLine, "\n}\n", "Invoke-Recorded @('codesign'"),
+        ];
+        foreach ((string head, string end, string firstUse) in steps)
+        {
+            int start = script.IndexOf("\n" + head + "\n", StringComparison.Ordinal);
+            if (start < 0)
+            {
+                problems.Add($"The packing script has no step \"{head.Trim()}\".");
+                continue;
+            }
+
+            int stop = script.IndexOf(end, start + 1, StringComparison.Ordinal);
+            string block = stop < 0 ? script[start..] : script[start..stop];
+            int refusal = block.IndexOf("if ($codesignPath.Count -eq 0) { throw ", StringComparison.Ordinal);
+            int use = block.IndexOf(firstUse, StringComparison.Ordinal);
+            if (refusal < 0 || use < 0 || refusal > use)
+            {
+                problems.Add($"The step \"{head.Trim()}\" does not refuse with \"if ($codesignPath.Count -eq 0) {{ throw \" before it runs codesign, so it could pass without it.");
+            }
+        }
+
+        int call = script.IndexOf("$said = @(& codesign @Arguments", StringComparison.Ordinal);
+        int callBlock = call < 0 ? -1 : script.LastIndexOf("$codesign = {", call, StringComparison.Ordinal);
+        int reset = callBlock < 0 ? -1 : script.IndexOf("$global:LASTEXITCODE = -1", callBlock, StringComparison.Ordinal);
+        if (reset < 0 || reset > call)
+        {
+            problems.Add("The signing step's codesign call does not set $global:LASTEXITCODE = -1 before it runs, so a call that cannot run would read the exit code of the tool before it.");
         }
 
         return problems;
