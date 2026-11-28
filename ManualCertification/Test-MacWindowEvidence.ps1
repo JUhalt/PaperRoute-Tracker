@@ -188,6 +188,56 @@ Test-Case 'System Events: a process, its window and the sheet on it are read and
     if (($text -join "`n") -cne ($want -join "`n")) { "got:`n$($text -join "`n")" }
 }
 
+# --- the osascript scripts, as text: only a Mac runs them, and each of these
+# pieces is what lets the evidence show a dialog where the check does not look
+function Test-ScriptLines([string] $Script, [string[]] $Lines) {
+    $have = @($Script -split '\r?\n' | ForEach-Object { $_.Trim() })
+    @(foreach ($line in $Lines) { if ($have -cnotcontains $line) { "no line: $line" } }) -join '; '
+}
+Test-Case 'window server script: every window, on screen or not, of the trial on any layer, and of every service' {
+    $wrong = @()
+    $missing = Test-ScriptLines $WindowServerScript @(
+        'var names = argv.slice(1).map(function (n) { return n.toLowerCase(); });',
+        'var screens = $.NSScreen.screens;',
+        'var list = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(0, 0))) || [];',
+        'if (w.kCGWindowOwnerPID !== pid && !service) continue;'
+    )
+    if ($missing) { $wrong += $missing }
+    # The one filter above is the only one: no window is left out for its
+    # layer, its place, its alpha or being off screen.
+    if (@([regex]::Matches($WindowServerScript, '\bcontinue\b')).Count -ne 1) { $wrong += 'a second filter (continue) in the window loop' }
+    if ($WindowServerScript -match 'kCGWindow(Layer|IsOnscreen|Alpha|Bounds)\s*(===?|!==?|<|>)') { $wrong += 'a window is judged by its layer, on screen, alpha or bounds' }
+    $wrong -join '; '
+}
+Test-Case 'System Events script: the trial''s process and each service''s, every window and every sheet on it' {
+    Test-ScriptLines $SystemEventsScript @(
+        'tell application "System Events" to set procs to (every process whose unix id is thePid)',
+        'repeat with i from 2 to (count of argv)',
+        'set theName to (item i of argv) as text',
+        'tell application "System Events" to set procs to procs & (every process whose name contains theName)',
+        'tell application "System Events" to set wins to every window of theProcess',
+        'tell application "System Events" to set theSheets to every sheet of theWindow',
+        'set end of out to my describeElement("sheet", theProcess, contents of s)'
+    )
+}
+Test-Case 'picture files: one for each display, and the main one when no display is known' {
+    $wrong = @()
+    $root = [IO.Path]::Combine('out', 'dir')
+    foreach ($case in @(@(0, 'gave-up.png'), @(1, 'gave-up.png'), @(3, 'gave-up.png|gave-up-display2.png|gave-up-display3.png'))) {
+        $got = @(Get-EvidencePictureFiles -Out $root -Name 'gave-up' -DisplayCount $case[0])
+        $want = @($case[1] -split '\|' | ForEach-Object { Join-Path $root $_ })
+        if (($got -join '|') -cne ($want -join '|')) { $wrong += "$($case[0]) displays: $($got -join ', ')" }
+    }
+    # Save-MacWindowEvidence gives screencapture a file for each display the
+    # window server named.
+    $missing = Test-ScriptLines (Get-Content -LiteralPath (Join-Path $repoRoot '.github/scripts/MacWindowEvidence.ps1') -Raw) @(
+        '$files = @(Get-EvidencePictureFiles -Out $Out -Name $Name -DisplayCount $displays.Count)',
+        "`$shot = Invoke-EvidenceTool 'screencapture' (@('-x') + `$files)"
+    )
+    if ($missing) { $wrong += $missing }
+    $wrong -join '; '
+}
+
 # --- the fallback: tools that cannot run are reported, never skipped in silence
 Test-Case 'fallback: away from macOS the evidence says, in its file and in Missing, that no tool could run' {
     if ($IsMacOS) { return 'this case is for a machine without osascript; on a Mac the CI run shows the real tools' }

@@ -266,12 +266,11 @@ $SystemEventsScript = @'
 on run argv
     set thePid to (item 1 of argv) as integer
     set out to {}
-    tell application "System Events"
-        set procs to (every process whose unix id is thePid)
-        repeat with i from 2 to (count of argv)
-            set procs to procs & (every process whose name contains (item i of argv))
-        end repeat
-    end tell
+    tell application "System Events" to set procs to (every process whose unix id is thePid)
+    repeat with i from 2 to (count of argv)
+        set theName to (item i of argv) as text
+        tell application "System Events" to set procs to procs & (every process whose name contains theName)
+    end repeat
     repeat with p in procs
         set theProcess to contents of p
         set end of out to my describeProcess(theProcess)
@@ -358,6 +357,14 @@ on describeElement(theKind, theProcess, theElement)
 end describeElement
 '@
 
+# The picture files for screencapture, one for each display it is given:
+# <Name>.png, then <Name>-display2.png and so on. One file when no display is
+# known, so that the main display is always taken.
+function Get-EvidencePictureFiles([string] $Out, [string] $Name, [int] $DisplayCount) {
+    $count = [Math]::Max(1, $DisplayCount)
+    for ($i = 1; $i -le $count; $i++) { Join-Path $Out $(if ($i -eq 1) { "$Name.png" } else { "$Name-display$i.png" }) }
+}
+
 # Writes <Out>/<Name>-windows.txt with both lists (and, with -Picture, takes
 # <Name>.png of the whole screen, one more file for each further display),
 # prints the lines, and gives a one-line Summary and what is Missing (empty
@@ -403,8 +410,7 @@ function Save-MacWindowEvidence {
         }
 
         if ($Picture) {
-            $count = [Math]::Max(1, $displays.Count)
-            $files = @(for ($i = 1; $i -le $count; $i++) { Join-Path $Out $(if ($i -eq 1) { "$Name.png" } else { "$Name-display$i.png" }) })
+            $files = @(Get-EvidencePictureFiles -Out $Out -Name $Name -DisplayCount $displays.Count)
             $files | ForEach-Object { Remove-Item -LiteralPath $_ -ErrorAction SilentlyContinue }
             $shot = Invoke-EvidenceTool 'screencapture' (@('-x') + $files)
             $taken = @($files | Where-Object { (Test-Path -LiteralPath $_) -and (Get-Item -LiteralPath $_).Length -gt 0 } | ForEach-Object { Split-Path -Leaf $_ })
