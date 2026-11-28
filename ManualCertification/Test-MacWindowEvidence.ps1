@@ -293,6 +293,14 @@ Test-Case 'fallback: away from macOS the evidence says, in its file and in Missi
     finally { Remove-Item -LiteralPath $out -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
+# --- the program's title for its file dialog, which the evidence marks
+Test-Case 'dialog title: the program''s file dialog title starts with the prefix the evidence marks' {
+    $source = Join-Path $repoRoot 'PaperRoute.Desktop/Platform/AvaloniaPlatformActions.cs'
+    $titles = @([regex]::Matches((Get-Content -LiteralPath $source -Raw), '(?m)^\s*Title = "([^"]*)",?\s*$') | ForEach-Object { $_.Groups[1].Value })
+    if ($titles.Count -ne 1) { return "AvaloniaPlatformActions.cs gives $($titles.Count) titles, not one" }
+    if (-not $titles[0].StartsWith($DialogTitlePrefix, [StringComparison]::Ordinal)) { "the title '$($titles[0])' does not start with '$DialogTitlePrefix'" }
+}
+
 # --- the CI script and the workflow, as text
 $show = Get-Content -LiteralPath $ShowScript -Raw
 function Get-Number([string] $Name) {

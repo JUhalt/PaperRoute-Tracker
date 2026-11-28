@@ -18,6 +18,11 @@
 #     Board, and no list holds a window beside the trial's main window. The
 #     longer wait (600 s) is much longer than the 240 s in which the failed
 #     runs saw no dialog, but a dialog later than that is not ruled out.
+# One combination reads differently: when the wait gives up and the check
+# then ends by itself with fileDialog cancelled, the dialog came when the
+# Escape script made the trial frontmost, and the key cancelled it. Then the
+# dialog waits for the program to be activated, which a runner with nobody at
+# its screen never does by itself.
 # Save-MacWindowEvidence also runs when the dialog is seen, so that every run
 # records where a dialog that works lives, to compare with.
 #
