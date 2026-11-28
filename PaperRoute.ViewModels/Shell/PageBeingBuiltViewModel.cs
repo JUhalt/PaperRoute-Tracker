@@ -17,4 +17,7 @@ public sealed class PageBeingBuiltViewModel : IPage
 
     // The GitHub issue that builds the page: "#430".
     public string Issue { get; }
+
+    // The one sentence the page shows under its title, naming that issue.
+    public string Sentence => "This page is being built in issue " + Issue + ".";
 }

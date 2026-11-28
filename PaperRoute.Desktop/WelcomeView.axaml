@@ -2,13 +2,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PaperRoute.ViewModels"
              xmlns:board="using:PaperRoute.ViewModels.Board"
+             xmlns:shell="using:PaperRoute.ViewModels.Shell"
              x:Class="PaperRoute.Desktop.WelcomeView"
              x:DataType="board:BoardViewModel">
   <!--
     The empty library's welcome (d1 4.1), ported from BuildWelcome
     (Form1.Welcome.vb:37-221): it replaces the whole Board, header included,
-    while the library has no manuscripts. Its texts are today's. In the trial
-    Add is disabled and every other button and link gives a notice (d1 1.2);
+    while the library has no manuscripts. Its texts are today's. Import
+    Existing Work opens Import & Export and ORCID works the Library, as today
+    (shell design B6b); Add is disabled and every other button and link gives
+    the trial's notice (d1 1.2);
     the example link is left out of the example window (:215), so the trial
     never shows it.
   -->
@@ -32,7 +35,7 @@
                 AutomationProperties.HelpText="{x:Static vm:RailItemViewModel.NotInTrial}"
                 AutomationProperties.AutomationId="WelcomeAddManuscript" />
         <Button x:Name="WelcomeImport" MinHeight="36" Content="Import Existing Work"
-                Command="{Binding NotInTrialCommand}" CommandParameter="Import &amp; Export"
+                Command="{Binding OpenPageCommand}" CommandParameter="{x:Static shell:PageKey.ImportExport}"
                 AutomationProperties.HelpText="Opens Import &amp; Export"
                 AutomationProperties.AutomationId="WelcomeImport" />
       </WrapPanel>
@@ -44,7 +47,7 @@
                 Command="{Binding NotInTrialCommand}" CommandParameter="Adding a manuscript"
                 AutomationProperties.HelpText="Start by importing: Paste a title page" />
         <Button Classes="quiet compact" Margin="0,0,8,6" Content="ORCID works"
-                Command="{Binding NotInTrialCommand}" CommandParameter="The Library"
+                Command="{Binding OpenPageCommand}" CommandParameter="{x:Static shell:PageKey.Library}"
                 AutomationProperties.HelpText="Start by importing: ORCID works" />
         <Button Classes="quiet compact" Margin="0,0,8,6" Content="BibTeX or RIS"
                 Command="{Binding NotInTrialCommand}" CommandParameter="Import &amp; Export"

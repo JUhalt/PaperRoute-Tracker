@@ -48,7 +48,7 @@ public sealed class PageCatalog
     public static PageCatalog Standard { get; } = new(
     [
         new(PageKey.Board, "Board", "Board", 1, RailPlace.Pages, Kept: true,
-            services => new BoardViewModel(services.Session, services.Debouncer, services.Dispatcher) { Interactions = services.Interactions }),
+            services => new BoardViewModel(services.Session, services.Debouncer, services.Dispatcher) { Interactions = services.Interactions, Navigator = services.Navigator }),
         BeingBuilt(PageKey.Library, "Library", 2, RailPlace.Pages, "#430"),
         BeingBuilt(PageKey.Journals, "Journals", 3, RailPlace.Pages, "#431"),
         BeingBuilt(PageKey.Deadlines, "Deadlines", 4, RailPlace.Pages, "#432"),

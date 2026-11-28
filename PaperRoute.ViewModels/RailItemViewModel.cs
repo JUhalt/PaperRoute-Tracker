@@ -1,16 +1,18 @@
 using System.Globalization;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
+using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.ViewModels;
 
-// One item of the rail (d1 3.3): a page (Board, Library, ...) or a command
-// (Online, Settings, Help). Today each is a RailButton or RailCommandButton
-// (Controls\RailItems.vb:233-344). In the trial only the Board has a command;
-// every other item is disabled (d1 1.2), so a press on it does nothing.
+// One item of the rail (d1 3.3; shell design B6b): a page (Board, Library,
+// ...) or a command (Online, Settings, Help). Today each is a RailButton or
+// RailCommandButton (Controls\RailItems.vb:233-344). Every item is live: a
+// page opens through the navigator, and so does Settings, at the rail's foot.
 public sealed partial class RailItemViewModel : ObservableObject
 {
-    // The tooltip of what the trial leaves out (d1 1.2).
+    // The tooltip of what the trial leaves out (d1 1.2), which the card menu's
+    // items and the welcome's Add still give; no rail item gives it any more.
     public const string NotInTrial = "Not in the trial (read-only)";
 
     // A count beside the label, such as Deadlines' items due now; 0 shows none
@@ -22,10 +24,16 @@ public sealed partial class RailItemViewModel : ObservableObject
     [ObservableProperty]
     private bool _isSelected;
 
-    public RailItemViewModel(string label, string glyph, string? shortcut, ICommand? command)
+    // The rail's pages are one Tab stop (shell design 6): only the checked
+    // page is one, or the Board while none of them is checked.
+    [ObservableProperty]
+    private bool _isTabStop = true;
+
+    public RailItemViewModel(string label, string glyph, string? shortcut, ICommand command)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(label);
         ArgumentException.ThrowIfNullOrWhiteSpace(glyph);
+        ArgumentNullException.ThrowIfNull(command);
         Label = label;
         Glyph = glyph;
         Shortcut = shortcut;
@@ -40,9 +48,10 @@ public sealed partial class RailItemViewModel : ObservableObject
     // "Ctrl+1" and so on, as today's tooltips give them (Form1.Shell.vb:249, 293).
     public string? Shortcut { get; }
 
-    public ICommand? Command { get; }
+    public ICommand Command { get; }
 
-    public bool IsEnabled => Command is not null;
+    // The page the item opens and is checked for; none for Online and Help.
+    public PageKey? Page { get; init; }
 
     public string AccessibleName => Label;
 
@@ -52,31 +61,17 @@ public sealed partial class RailItemViewModel : ObservableObject
 
     public string CountText => Count.ToString(CultureInfo.CurrentCulture);
 
-    // "Board (Ctrl+1)" as today; a disabled item says it is not in the trial.
-    public string ToolTip => !IsEnabled
-        ? NotInTrial
-        : Shortcut is null ? Label : Label + " (" + Shortcut + ")";
+    // "Board (Ctrl+1)" as today.
+    public string ToolTip => Shortcut is null ? Label : Label + " (" + Shortcut + ")";
 
-    // Today's description of a count ("3 due", RailItems.vb:265), and for a
-    // disabled item why it is off. Empty when there is neither.
-    public string HelpText
-    {
-        get
-        {
-            var parts = new List<string>(2);
-            if (HasCount)
-            {
-                parts.Add(CountText + " due");
-            }
+    // Today's description of a count ("3 due", RailItems.vb:265); empty
+    // without one.
+    public string HelpText => HasCount ? CountText + " due" : string.Empty;
 
-            if (!IsEnabled)
-            {
-                parts.Add(NotInTrial);
-            }
-
-            return string.Join(". ", parts);
-        }
-    }
+    // Says IsSelected again, unchanged: after a refused leave, a clicked radio
+    // button has checked itself, and the rail must show the page still shown
+    // (shell design 3.1 row 18).
+    public void RepeatIsSelected() => OnPropertyChanged(nameof(IsSelected));
 
     public override string ToString() => Label;
 }

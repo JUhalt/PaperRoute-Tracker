@@ -650,14 +650,16 @@ public sealed class BoardViewTests : StorageCheckedTests
         Expect("Tab2.Shown", "File Drawer 1");
     }
 
-    // d1 1.2: View in Deadlines gives a notice in the trial; Add is disabled
+    // Was ViewInDeadlinesGivesANoticeAndAddDoesNothing (d1 1.2), the trial's
+    // notice. View in Deadlines, pressed with Enter, opens the Deadlines page
+    // (Form1.vb:507; shell design B6b) and gives no notice; Add is disabled
     // and a press on it does nothing.
     [TestMethod]
-    public void ViewInDeadlinesGivesANoticeAndAddDoesNothing()
+    public void ViewInDeadlinesOpensDeadlinesAndAddDoesNothing()
     {
         using DiskLibrarySession session = OpenExample();
 
-        (string beforeAdd, string afterAdd, string afterDeadlines, string shown) = Headless.Run(() =>
+        (string beforeAdd, string afterAdd, string page, string afterDeadlines) = Headless.Run(() =>
         {
             using BoardWindow board = BoardWindow.Show(session);
             string beforeAdd = board.Shell.Notice;
@@ -665,13 +667,13 @@ public sealed class BoardViewTests : StorageCheckedTests
             string afterAdd = board.Shell.Notice;
             board.Find<Button>("ViewDeadlines").Focus(NavigationMethod.Tab);
             board.Press(Key.Enter);
-            return (beforeAdd, afterAdd, board.Shell.Notice, board.Window.FindControl<TextBlock>("NoticeText")?.Text ?? string.Empty);
+            return (beforeAdd, afterAdd, board.Shell.Navigator.Current?.Page.Name ?? "nothing", board.Shell.Notice);
         });
 
         Assert.AreEqual("Loaded 7 manuscripts from local storage.", beforeAdd);
         Assert.AreEqual(beforeAdd, afterAdd, "A press on the disabled Add gives no notice.");
-        Assert.AreEqual(BoardViewModel.DeadlinesNotice, afterDeadlines);
-        Assert.AreEqual(BoardViewModel.DeadlinesNotice, shown, "The notice strip shows it.");
+        Assert.AreEqual("Deadlines", page, "View in Deadlines did not open the Deadlines page.");
+        Assert.AreEqual(beforeAdd, afterDeadlines, "View in Deadlines gave a notice.");
     }
 
     // The search box (r1 2.4) through the real TextBox: typing reaches the
@@ -761,7 +763,8 @@ public sealed class BoardViewTests : StorageCheckedTests
     // H1. Ports ManuscriptPageTests.vb:1020 and :1075: an empty library opens
     // on the welcome, not on the Board, until the first manuscript; the
     // welcome links to the Quick Start; the example link is left out of the
-    // example window (Form1.Welcome.vb:215). In the trial the welcome's
+    // example window (Form1.Welcome.vb:215). Import Existing Work opens
+    // Import & Export (shell design B6b); in the trial the welcome's other
     // buttons give notices and Add is disabled (d1 1.2).
     [TestMethod]
     public void H1_AnEmptyLibraryShowsTheWelcomeUntilTheFirstManuscript()
@@ -795,7 +798,10 @@ public sealed class BoardViewTests : StorageCheckedTests
             board.Press(Key.Enter);
             facts["QuickStartNotice"] = board.Shell.Notice;
             board.Click(welcome.FindControl<Button>("WelcomeImport")!);
+            facts["ImportPage"] = board.Shell.Navigator.Current?.Page.Name ?? "nothing";
             facts["ImportNotice"] = board.Shell.Notice;
+            Assert.IsTrue(board.Shell.Navigator.GoBackAsync().GetAwaiter().GetResult(), "Back did not return to the Board.");
+            Dispatcher.UIThread.RunJobs();
 
             // The first manuscript: the Board replaces the welcome.
             session.Library.Add(Papers.Paper("First paper"));
@@ -820,7 +826,11 @@ public sealed class BoardViewTests : StorageCheckedTests
         Expect("WayHelp", "Start by importing: Paste a title page | Start by importing: ORCID works | Start by importing: BibTeX or RIS | Start by importing: Spreadsheet");
         Expect("Privacy", "True");
         Expect("QuickStartNotice", "The User Guide" + BoardViewModel.NotInTrialSuffix);
-        Expect("ImportNotice", "Import & Export" + BoardViewModel.NotInTrialSuffix);
+
+        // Import Existing Work opens Import & Export (Form1.Welcome.vb:104-107;
+        // shell design B6b) and gives no notice of its own.
+        Expect("ImportPage", "ImportExport");
+        Expect("ImportNotice", "The User Guide" + BoardViewModel.NotInTrialSuffix);
         Expect("WelcomeAfter", "False");
         Expect("BoardAfter", "True");
     }

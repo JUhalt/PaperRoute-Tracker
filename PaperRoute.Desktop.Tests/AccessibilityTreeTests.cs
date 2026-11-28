@@ -34,7 +34,9 @@ namespace PaperRoute.Desktop.Tests;
 public sealed class AccessibilityTreeTests : StorageCheckedTests
 {
     private const int ExampleTabLimit = 120;
-    private const int FiveHundredTabLimit = 40;
+    // The rail's four stops (its one page stop, then Online, Settings and
+    // Help, live since the shell's B6b) and the same 39 stops of the page.
+    private const int FiveHundredTabLimit = 43;
 
     private static readonly Regex s_cardKey = new("Card\\.[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\.[0-9]+", RegexOptions.CultureInvariant);
 

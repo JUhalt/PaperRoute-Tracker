@@ -46,7 +46,7 @@
                      Text="{Binding RailSummary}" IsVisible="{Binding RailSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </Grid>
 
-        <!-- Pages: one radio group, as today's RailButtons are (Controls\RailItems.vb:231-234). -->
+        <!-- Pages: one radio group, as today's RailButtons are (Controls\RailItems.vb:231-234), and one Tab stop, the checked page's (shell design 6). -->
         <ItemsControl x:Name="RailPages" Grid.Row="1" ItemsSource="{Binding RailPages}"
                       AutomationProperties.Name="Pages"
                       AutomationProperties.LandmarkType="Navigation">
@@ -54,8 +54,8 @@
             <DataTemplate x:DataType="vm:RailItemViewModel">
               <RadioButton Classes="rail" GroupName="RailPages"
                            Command="{Binding Command}"
-                           IsEnabled="{Binding IsEnabled}"
                            IsChecked="{Binding IsSelected, Mode=OneWay}"
+                           IsTabStop="{Binding IsTabStop}"
                            ToolTip.Tip="{Binding ToolTip}"
                            AutomationProperties.AutomationId="{Binding AutomationId}"
                            AutomationProperties.Name="{Binding AccessibleName}"
@@ -80,7 +80,6 @@
               <DataTemplate x:DataType="vm:RailItemViewModel">
                 <Button Classes="rail"
                         Command="{Binding Command}"
-                        IsEnabled="{Binding IsEnabled}"
                         ToolTip.Tip="{Binding ToolTip}"
                         AutomationProperties.AutomationId="{Binding AutomationId}"
                         AutomationProperties.Name="{Binding AccessibleName}"
@@ -98,7 +97,7 @@
       </Grid>
     </Border>
 
-    <!-- The page host (shell design B6a): the Main landmark, named by the page shown; the Board is the only page so far. -->
+    <!-- The page host (shell design B6a, B6b): the Main landmark, named by the page shown; the Board's view is declared here, every other page's is made by the host. -->
     <shell:PageHost x:Name="PageHost" Grid.Row="1" Grid.Column="1"
                     AutomationProperties.AutomationId="PageHost"
                     Page="{Binding CurrentPage}">
