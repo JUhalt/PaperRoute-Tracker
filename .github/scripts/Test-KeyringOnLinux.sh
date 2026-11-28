@@ -45,8 +45,13 @@ run_one() {
   local trx="keys-$job_phase.trx"
   local code=0
   echo "Running $class.$test with PAPERROUTE_KEYRING_JOB=$job_phase"
+  # Each keyring call in the test has a limit of two minutes, after which the
+  # test fails by name with what it printed. The blame limit is the last
+  # resort for anything else that hangs: it stops the test host (no dump),
+  # dotnet test still writes the results file, and the next test runs.
   PAPERROUTE_KEYRING_JOB="$job_phase" dotnet test "$project" --configuration Release --no-build \
     --filter "FullyQualifiedName=$class.$test" \
+    --blame-hang-timeout 4m --blame-hang-dump-type none \
     --logger "trx;LogFileName=$trx" --logger "console;verbosity=detailed" \
     --results-directory "$out" || code=$?
   local file="$out/$trx"
@@ -58,6 +63,10 @@ run_one() {
   local results count outcome
   results="$(grep -o '<UnitTestResult [^>]*>' "$file" || true)"
   count="$(printf '%s\n' "$results" | grep -c 'testName=' || true)"
+  if [ "$count" = "0" ] && [ "$code" != "0" ]; then
+    problem "$test: the results file holds no result (dotnet test exit code $code): the test host was stopped, probably by the blame limit of 4 minutes after a hang that the test's own limits did not catch; dotnet test's blame lines above name the test that was running."
+    return 1
+  fi
   if [ "$count" != "1" ]; then
     problem "$test: the results file holds $count results, not 1 (exit code $code). Was the test renamed?"
     return 1
