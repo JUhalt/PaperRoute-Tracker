@@ -65,6 +65,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
         }
     }
 
+    // Was APressOnAnotherRailItemDoesNothing (d1 1.2), the trial's stub.
     // A click on each of the six rail pages shows that page in the page host,
     // and only it, and checks it in the rail, and only it (3.1 rows 6 and
     // 16): the Board's declared view, or a page being built showing its title

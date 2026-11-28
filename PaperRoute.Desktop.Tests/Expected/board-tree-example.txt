@@ -78,7 +78,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                 None | name="" | help="" | id="" | tabstop=no | tab=-
                                 Text | name="Settings" | help="" | id="" | tabstop=no | tab=-
                         None | name="" | help="" | id="" | tabstop=no | tab=-
-                          Button | name="Help" | help="Help (F1)" | id="Rail.Help" | tabstop=yes | tab=4
+                          Button | name="Help" | help="User Guide (F1)" | id="Rail.Help" | tabstop=yes | tab=4
                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                 None | name="" | help="" | id="" | tabstop=no | tab=-

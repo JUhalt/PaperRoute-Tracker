@@ -68,8 +68,12 @@ public sealed partial class RailItemViewModel : ObservableObject
 
     public string CountText => Count.ToString(CultureInfo.CurrentCulture);
 
+    // The tooltip's words where today's differ from the label: Help's "User
+    // Guide" (Form1.Shell.vb:293, shell design 6); else the label.
+    public string? ToolTipLabel { get; init; }
+
     // "Board (Ctrl+1)" as today.
-    public string ToolTip => Shortcut is null ? Label : Label + " (" + Shortcut + ")";
+    public string ToolTip => (ToolTipLabel ?? Label) + (Shortcut is null ? string.Empty : " (" + Shortcut + ")");
 
     // "Current page" while the item's page shows, for an item that is not a
     // page of the rail (shell design 6, the Settings row).

@@ -84,7 +84,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         [
             new RailItemViewModel("Online", "Online", shortcut: null, OpenCommand(new PageRequest(PageKey.Settings, Section: OnlineSection))),
             .. pages.Rows.Where(row => row.Place == RailPlace.Foot).Select(PageItem),
-            new RailItemViewModel("Help", "Help", "F1", ShowHelpCommand),
+            new RailItemViewModel("Help", "Help", "F1", ShowHelpCommand) { ToolTipLabel = "User Guide" },
         ];
 
         _navigator.CurrentChanged += (_, _) =>
