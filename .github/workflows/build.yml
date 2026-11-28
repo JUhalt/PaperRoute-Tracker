@@ -715,9 +715,10 @@ jobs:
   trial-macos:
     name: Avalonia Board trial (macOS, ${{ matrix.machine }})
     runs-on: ${{ matrix.runner }}
-    # More than the steps' limits added up (155 minutes), so that a step that
-    # runs out of time is recorded and the job goes on to its summary.
-    timeout-minutes: 165
+    # More than the steps' limits added up (203 minutes with build 22 / PK2's
+    # pack and uploads), so that a step that runs out of time is recorded and
+    # the job goes on to its summary.
+    timeout-minutes: 215
     strategy:
       fail-fast: false
       matrix:
@@ -1091,6 +1092,73 @@ jobs:
           TZ: Etc/UTC
           LANG: en_US.UTF-8
         run: ./.github/scripts/Show-TrialWindowOnMac.ps1 -Part PlatformCheck -Program "$env:RUNNER_TEMP/board-trial/PaperRoute.Desktop" -Out "$env:OUT"
+
+      # Build 22 / PK2: this Mac row of the new app, packed and started as a
+      # release will pack it (release design 2.4 and 2.5.1). Pack-PaperRoute.ps1
+      # publishes PaperRoute.Desktop for this runtime under the shipped name
+      # PaperRouteTracker, checks the publish, makes the bundle's .icns from
+      # ManuscriptPipeline/Assets/PaperRoute.png with sips and iconutil, signs
+      # ad hoc every Mach-O file whose signature is not valid, fills
+      # packaging/macos/Info.plist.template, and packs with vpk 1.2.161 under
+      # the rehearsal identity (so it never meets a real install) as version
+      # 1.1.0-ci.<run number>, with vpk signing ad hoc (--signAppIdentity -,
+      # --signDisableDeep): no Apple certificate, no notarisation. It then
+      # checks the package and the signatures (codesign --verify --deep
+      # --strict on the zip's bundle; codesign --verify on each Mach-O file of
+      # the zip's bundle and of the bundle inside the full package), runs the
+      # packed program's --self-check, opens the bundle with open -n through
+      # Show-TrialWindowOnMac.ps1 (its example window, then the platform
+      # check), and reads Velopack's log. Every line of codesign's answers is
+      # in this step's log, and row-<rid>.json records each check. Like every
+      # step here it only reports: a failed check fails this step (a warning)
+      # and never the job. The Portable zip is kept 14 days as a download of
+      # its own (a test build, never a release), the rest beside it.
+      - name: Pack the Mac row and start it in a window
+        id: pack_mac
+        if: steps.dotnet.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 25
+        shell: pwsh
+        env:
+          TZ: Etc/UTC
+          LANG: en_US.UTF-8
+        run: |
+          ./.github/scripts/Pack-PaperRoute.ps1 -Rid ${{ matrix.rid }} -Mode ci -Identity rehearsal -Track preview `
+              -Version "1.1.0-ci.$env:GITHUB_RUN_NUMBER" -OutputDirectory "$env:GITHUB_WORKSPACE/artifacts/packed-${{ matrix.rid }}"
+
+      # The zip a person downloads, alone, so that a Mac can try this very
+      # build. After a pass it must be there; after a failure it is kept when
+      # the pack made it.
+      - name: Upload the packed Mac row's zip
+        if: always() && steps.pack_mac.outcome != 'skipped'
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PaperRoute-packed-${{ matrix.rid }}-zip
+          path: artifacts/packed-${{ matrix.rid }}/releases/*-Portable.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      # The record, the Info.plist, the update packages and feed, the
+      # window's pictures and results, and the programs' logs. Also when a
+      # check failed: the record names the failed step.
+      - name: Upload the packed Mac row
+        if: always() && steps.pack_mac.outcome != 'skipped'
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PaperRoute-packed-${{ matrix.rid }}
+          path: |
+            artifacts/packed-${{ matrix.rid }}/row-${{ matrix.rid }}.json
+            artifacts/packed-${{ matrix.rid }}/Info.plist
+            artifacts/packed-${{ matrix.rid }}/releases/
+            !artifacts/packed-${{ matrix.rid }}/releases/*-Portable.zip
+            artifacts/packed-${{ matrix.rid }}/window/
+            artifacts/packed-${{ matrix.rid }}/logs/
+          if-no-files-found: error
+          retention-days: 14
 
       # Until start-up G1's read is done: the end of Velopack's own log, which
       # every start above writes outside the results, printed here and copied
