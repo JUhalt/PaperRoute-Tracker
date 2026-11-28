@@ -91,7 +91,8 @@ public sealed partial class LiftedBanTests
         }
 
         // A member line is named by its own lifted ban, or by the lifted ban on
-        // its whole type (StartupRecoveryService's members, start-up design 2.8).
+        // its whole type (RecoveryDraftStore; StartupRecoveryService's members,
+        // start-up design 2.8).
         string[] lifts = [.. lifted.Select(ban => ban.Id)];
         foreach ((string id, string reason) in ReadAllowed())
         {
@@ -278,21 +279,6 @@ public sealed partial class LiftedBanTests
         return banned;
     }
 
-    // "M:Ns.Type.Member(args)" to "T:Ns.Type"; a type's own ID is returned as it is.
-    private static string TypeOf(string id)
-    {
-        if (!id.StartsWith("M:", StringComparison.Ordinal) && !id.StartsWith("F:", StringComparison.Ordinal))
-        {
-            return id;
-        }
-
-        string head = id[2..];
-        int open = head.IndexOf('(', StringComparison.Ordinal);
-        head = open < 0 ? head : head[..open];
-        int dot = head.LastIndexOf('.');
-        return dot < 0 ? id : "T:" + head[..dot];
-    }
-
     private static string CalledName(string id)
     {
         string head = id[2..];
@@ -427,6 +413,21 @@ public sealed partial class LiftedBanTests
         }
 
         return regions;
+    }
+
+    // "M:Ns.Type.Member(args)" or "F:Ns.Type.Field" to "T:Ns.Type"; a type's
+    // own ID is returned as it is.
+    private static string TypeOf(string id)
+    {
+        if (id.StartsWith("T:", StringComparison.Ordinal))
+        {
+            return id;
+        }
+
+        int open = id.IndexOf('(', StringComparison.Ordinal);
+        string head = open < 0 ? id : id[..open];
+        int dot = head.LastIndexOf('.');
+        return dot < 2 ? id : "T:" + head[2..dot];
     }
 
     private static bool Names(string text, string name) =>
