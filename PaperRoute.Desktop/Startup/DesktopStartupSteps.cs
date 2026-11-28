@@ -1,0 +1,264 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
+using Avalonia;
+using ManuscriptPipeline;
+using ManuscriptPipeline.Services;
+using PaperRoute.Desktop.Platform;
+using PaperRoute.ViewModels.Measurement;
+using PaperRoute.ViewModels.Platform;
+using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Startup;
+
+namespace PaperRoute.Desktop.Startup;
+
+// Start-up's real steps 1 to 7 (start-up design 2.4, build 6 I3), which
+// StartupSequence calls in today's order after Velopack in Program.Main. It
+// names no Friend item of the core: what needs the core's friend grant is in
+// the view models (SessionStart). W1a adds the steps the app runs inside its
+// window (8 to 13).
+//
+// The trial's modes run as before (d1 1.3 Modes). With none, the app opens a
+// real window on the example ("--example" says so by name), or with
+// "--snapshot-from <folder>" a read-only copy of the library in that folder
+// (step 11b), refused before anything is read when the folder is, or lies
+// inside, one of the real profile's storage folders.
+// "--self-check" opens no window: it loads the session, checks where storage
+// went, ends the session and exits 0 or 1.
+// "--measure <file>.json" (d1 7.3) opens a real window, times the rows of d1
+// 6.3 on the library, writes them as JSON and exits 0, or 1 if a row could
+// not be measured.
+// "--platform-check <file>.json" (step 15) opens a real window on the example,
+// tries the system's file dialog, its launcher and a restart once each,
+// writes each outcome as JSON and exits 0, or 1 if the check itself broke.
+// "--start-check <file>.json" with "--test-root <folder>" or "--example" and
+// "--action hold" is the start-up design's check mode (2.4b): no window, the
+// steps to the hold, then StartCheck.Hold. A file named after any of the
+// three is refused before anything is opened unless its path is full, ends
+// in .json and lies in an existing folder outside the real profile's storage
+// folders.
+public sealed class DesktopStartupSteps : IStartupSteps
+{
+    private readonly ISingleInstance _instances;
+    private readonly Func<ISecretProtector> _secrets;
+    private readonly Action<string> _noWindowMessage;
+
+    private string[] _args = [];
+    private TrialOptions? _options;
+    private ILibrarySession? _session;
+    private IInstanceHold? _hold;
+
+    // The real forms: this system's single instance, the protector
+    // DesktopPlatform registered, and this system's no-window message.
+    public DesktopStartupSteps()
+        : this(SingleInstanceForms.ForThisSystem(), () => PlatformServices.Secrets, NoWindowMessages.ForThisSystem())
+    {
+    }
+
+    // For tests: the single instance, the registered protector and the
+    // no-window message given.
+    public DesktopStartupSteps(ISingleInstance instances, Func<ISecretProtector> secrets, Action<string> noWindowMessage)
+    {
+        _instances = instances ?? throw new ArgumentNullException(nameof(instances));
+        _secrets = secrets ?? throw new ArgumentNullException(nameof(secrets));
+        _noWindowMessage = noWindowMessage ?? throw new ArgumentNullException(nameof(noWindowMessage));
+    }
+
+    // Step 6 makes a SIGTERM end the start check's hold on Linux and macOS;
+    // Windows sends programs no SIGTERM, and the check holds as before there.
+    public static bool StopsTheHoldOnSigterm => !OperatingSystem.IsWindows();
+
+    // 1 "options": the command line, then the files and folders it names,
+    // each refused with exit code 2 before anything is opened. Reading the
+    // command line calls nothing in the core; the refusals read folder names
+    // only, and resolve no storage root.
+    public StartupMode? ReadOptions(IReadOnlyList<string> args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        if (!TrialOptions.TryParse(args, out TrialOptions? options, out string? error))
+        {
+            return Refuse(error);
+        }
+
+        if (options.MeasureFile is { } measureFile && BoardMeasurementReport.RefusalFor(measureFile) is { } measureRefusal)
+        {
+            return Refuse(measureRefusal);
+        }
+
+        if (options.PlatformCheckFile is { } checkFile && PlatformCheckReport.RefusalFor(checkFile) is { } checkRefusal)
+        {
+            return Refuse(checkRefusal);
+        }
+
+        if (options.StartCheckFile is { } recordFile && StartCheck.RefusalFor(recordFile) is { } recordRefusal)
+        {
+            return Refuse(recordRefusal);
+        }
+
+        if (options.TestRoot is { } testRoot && TestRoot.RefusalFor(testRoot) is { } rootRefusal)
+        {
+            return Refuse(rootRefusal);
+        }
+
+        if (options.SnapshotFrom is { } folder && ReadOnlySnapshot.RefusalFor(folder) is { } snapshotRefusal)
+        {
+            return Refuse(snapshotRefusal);
+        }
+
+        _args = [.. args];
+        _options = options;
+        return ModeOf(options);
+    }
+
+    // A check mode runs a fixed task with no person and exits with a code
+    // (StartupMode): the trial's three, which stay (the design's defaults,
+    // section 1), and the start check. So a second copy in any of them exits 3, never 0,
+    // which a caller such as the platform check would read as a pass.
+    // A plain start, "--example" and "--snapshot-from" are a person's.
+    public static StartupMode ModeOf(TrialOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return options.SelfCheck || options.MeasureFile is not null || options.PlatformCheckFile is not null || options.StartCheckFile is not null
+            ? StartupMode.Check
+            : StartupMode.Person;
+    }
+
+    // 2 "platform".
+    public void RegisterPlatform() => DesktopPlatform.Register();
+
+    // 3 "session".
+    public void BeginSession() => _session = SessionStart.Begin(Options);
+
+    // 4 "data-root". The start check's no-home action fails here as the core
+    // does when the system names no home folder (StorageEnvironment.UserFolder),
+    // before asking the core, so a test sees the no-window message.
+    public string FindDataRoot() => Options.Action == StartCheckAction.NoHome
+        ? throw new InvalidOperationException("The user's LocalApplicationData folder could not be located.")
+        : StorageMigrationService.CurrentDataRoot();
+
+    // 5 "error-reports": a report in the data root's logs folder for a crash
+    // anywhere in the process and for a faulted task nobody awaited
+    // (Program.vb:56-62). In this build the root is the example's session or
+    // a test root, inside the temporary folder.
+    public void HookErrorReports()
+    {
+        var reports = new ErrorReportService(VersionText);
+        AppDomain.CurrentDomain.UnhandledException += reports.OnUnhandledException;
+        TaskScheduler.UnobservedTaskException += reports.OnUnobservedTaskException;
+    }
+
+    // 6 "single-instance". Null when another copy holds the library. An
+    // exception while the hold is taken goes on to the sequence, which
+    // treats it as any failed step: its catch ends the session and throws
+    // the error on, and Main, which may not catch it, leaves it unhandled,
+    // so the report hooked at step 5 records it and the runtime ends the
+    // process (StartupSequence.Run says where E1's handling goes). It is
+    // never read as another copy holding the library, so a start never
+    // exits as a second copy without a word. Only after a hold is taken may
+    // the keyring's protector make a master key (design 2.7).
+    public IDisposable? TryHold(string dataRoot)
+    {
+        IInstanceHold? hold = _instances.TryHold(dataRoot);
+        if (hold is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            if (_secrets() is KeyringSecretProtector keyring)
+            {
+                keyring.AllowMasterKeyCreation();
+            }
+        }
+        catch
+        {
+            hold.Dispose();
+            throw;
+        }
+
+        _hold = hold;
+        return hold;
+    }
+
+    // 6 "ask-to-come-forward".
+    public bool AskToComeForward(string dataRoot, TimeSpan limit) => _instances.AskToComeForward(dataRoot, limit);
+
+    // 7 "avalonia": the trial's mode, or the start check's hold.
+    public int RunApp()
+    {
+        TrialOptions options = Options;
+        if (options.StartCheckFile is { } record)
+        {
+            return HoldForTheStartCheck(record);
+        }
+
+        ILibrarySession session = _session ?? throw new InvalidOperationException("Start-up began no library session.");
+        if (options.SelfCheck)
+        {
+            return TrialStartup.RunSelfCheck(session, Console.Out);
+        }
+
+        if (options.MeasureFile is { } file)
+        {
+            string daySource = options.Today is null ? "the computer's date" : TrialOptions.TodayArgument;
+            return Program.Configure(AppBuilder.Configure(() => new App(session, file, daySource))).StartWithClassicDesktopLifetime(_args);
+        }
+
+        if (options.PlatformCheckFile is { } platformFile)
+        {
+            return Program.Configure(AppBuilder.Configure(() => new App(session, platformFile, platformCheck: true))).StartWithClassicDesktopLifetime(_args);
+        }
+
+        return Program.Configure(AppBuilder.Configure(() => new App(session))).StartWithClassicDesktopLifetime(_args);
+    }
+
+    // The end, "end-session".
+    public void EndSession() => SessionStart.End(_session);
+
+    // "no-window-message".
+    public void NoWindowMessage(string text) => _noWindowMessage(text);
+
+    private TrialOptions Options => _options ?? throw new InvalidOperationException("The options step has not run.");
+
+    private int HoldForTheStartCheck(string record)
+    {
+        IInstanceHold hold = _hold ?? throw new InvalidOperationException("The start check holds no library.");
+        using var stop = new CancellationTokenSource();
+        using PosixSignalRegistration? sigterm = StopsTheHoldOnSigterm
+            ? PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
+            {
+                // Handled: the check ends its hold and writes its record.
+                context.Cancel = true;
+                try
+                {
+                    stop.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                    // The check has already ended.
+                }
+            })
+            : null;
+        return StartCheck.Hold(hold, record, StartCheck.HoldLimit, stop.Token, Console.Out, PrivacyScrubber.ForThisProcess(programFile: null));
+    }
+
+    private static StartupMode? Refuse(string message)
+    {
+        Console.Error.WriteLine(message);
+        return null;
+    }
+
+    // The app's version for the reports' "Version:" line, without the
+    // "+commit" metadata, as UpdateService.CurrentVersionText gives it.
+    private static string VersionText()
+    {
+        string? version = typeof(DesktopStartupSteps).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            return "unknown";
+        }
+
+        int plus = version.IndexOf('+', StringComparison.Ordinal);
+        return plus < 0 ? version : version[..plus];
+    }
+}
