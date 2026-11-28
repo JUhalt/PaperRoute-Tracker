@@ -350,6 +350,59 @@ public sealed class ShellWindowTests : StorageCheckedTests
         Assert.IsFalse(onBoard.Contains(Sentence, StringComparison.Ordinal), "The hidden stand-in is in the tree.");
     }
 
+    // A contrast theme stops motion (Contrast.axaml; UiMotion.vb:49), the
+    // rail's pages included: under each of Windows' four contrast themes no
+    // rail item's face has a transition, and a click on Library eases
+    // nothing on the rail (no brush written at animation priority, which an
+    // easing writes the moment its state changes), so the checked brush is
+    // drawn at once. In Light the same click eases (the tooth: the watch and
+    // the faces are the right ones).
+    [TestMethod]
+    public void TheRailHasNoMotionUnderAContrastTheme()
+    {
+        using DiskLibrarySession session = OpenSession();
+        var results = new List<(string Case, int Faces, int Moving, List<string> Eased, string Drawn)>();
+        foreach (ThemeCase themeCase in ThemeCase.ContrastCases.Prepend(ThemeCase.Light))
+        {
+            results.Add(Headless.Run(() =>
+            {
+                themeCase.Apply(Application.Current!);
+                using BoardWindow board = BoardWindow.Show(session);
+                List<ContentPresenter> faces = [.. RailFaces(board.Window)];
+                int moving = faces.Count(face => face.Transitions is { Count: > 0 });
+                var eased = new List<string>();
+                using IDisposable watch = ContentPresenter.BackgroundProperty.Changed.Subscribe(new Watch(change =>
+                {
+                    if (change.Priority == BindingPriority.Animation && change.Sender is ContentPresenter face && faces.Contains(face))
+                    {
+                        eased.Add(AutomationProperties.GetName((Control)face.TemplatedParent!) ?? "?");
+                    }
+                }));
+
+                RadioButton library = RailPages(board.Window)[1];
+                board.Click(library);
+                ContentPresenter libraryFace = Face(library);
+                string drawn = BoardWindow.TokenOf(libraryFace, libraryFace.Background, "AccentMutedBackgroundBrush");
+                return (themeCase.Name, faces.Count, moving, eased.Distinct().ToList(), drawn);
+            }));
+        }
+
+        foreach ((string name, int faces, int moving, List<string> eased, string drawn) in results)
+        {
+            TestContext.WriteLine($"{name}: {faces} faces, {moving} with motion, eased [{string.Join(", ", eased)}], Library drawn {drawn}");
+            Assert.AreEqual(9, faces, $"{name}: the rail's faces.");
+        }
+
+        (_, _, int lightMoving, List<string> lightEased, _) = results[0];
+        Assert.AreEqual(9, lightMoving, "In Light every rail face eases its background (the tooth).");
+        CollectionAssert.Contains(lightEased, "Library", "In Light the click on Library eased nothing: the watch does not see the rail (the tooth).");
+        foreach ((string name, _, int moving, List<string> eased, string drawn) in results.Skip(1))
+        {
+            Assert.AreEqual(0, moving, $"{name}: rail faces keep their motion under a contrast theme.");
+            Assert.IsEmpty(eased, $"{name}: the click on Library eased {string.Join(", ", eased)}.");
+            Assert.AreEqual("AccentMutedBackgroundBrush", drawn, $"{name}: Library is not drawn checked at once.");
+        }
+    }
     // Pictures of the rail with Library open, for people to look at: Light,
     // Dark and Night sky (hc2). The page is opened before the window is
     // shown, so nothing eases when the picture is taken.
@@ -450,6 +503,13 @@ public sealed class ShellWindowTests : StorageCheckedTests
     private static IReadOnlyList<Button> RailCommands(Window window) =>
         Find<ItemsControl>(window, "RailCommands").GetVisualDescendants().OfType<Button>().ToList();
 
+    // Every rail item's face, the template part its background is drawn on.
+    private static IEnumerable<ContentPresenter> RailFaces(Window window) =>
+        RailPages(window).Cast<Control>().Concat(RailCommands(window)).Select(Face);
+
+    private static ContentPresenter Face(Control item) =>
+        item.GetVisualDescendants().OfType<ContentPresenter>().First(part => part.Name == "PART_ContentPresenter");
+
     private static void Click(Window window, Control control)
     {
         Point centre = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)
@@ -481,4 +541,18 @@ public sealed class ShellWindowTests : StorageCheckedTests
     }
 
     private sealed record RailFacts(string Name, string AutomationId, string HelpText, string ToolTip, bool Enabled, bool Checked);
+
+    // An observer of property changes that hands each to an action.
+    private sealed class Watch(Action<AvaloniaPropertyChangedEventArgs> onChange) : IObserver<AvaloniaPropertyChangedEventArgs>
+    {
+        public void OnNext(AvaloniaPropertyChangedEventArgs value) => onChange(value);
+
+        public void OnCompleted()
+        {
+        }
+
+        public void OnError(Exception error)
+        {
+        }
+    }
 }
