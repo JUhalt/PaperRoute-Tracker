@@ -20,6 +20,8 @@ mono_crash.*
 [Dd]ebug/
 [Dd]ebugPublic/
 [Rr]elease/
+# The release tests' sources (build 22), not a build's output.
+!/PaperRoute.Desktop.Tests/Release/
 /[Rr]eleases/
 x64/
 x86/
