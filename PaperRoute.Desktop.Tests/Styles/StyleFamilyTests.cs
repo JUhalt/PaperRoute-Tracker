@@ -4,6 +4,7 @@ using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -16,6 +17,50 @@ namespace PaperRoute.Desktop.Tests.Styles;
 [TestClass]
 public sealed class StyleFamilyTests
 {
+    // Appendix C's classes of the families built so far (C.2 buttons, C.5
+    // chips; the harness design, part 3.2), each as the control it styles and
+    // the classes one specimen carries together. A Button entry is met by a
+    // toggle too, as the chip family styles both; a ToggleButton entry only
+    // by a toggle. The pull requests of the card, pill and tab families add
+    // theirs.
+    private static readonly (Type Control, string[] Classes)[] s_appendixCClasses =
+    [
+        (typeof(Button), ["secondary"]),
+        (typeof(Button), ["primary"]),
+        (typeof(Button), ["quiet"]),
+        (typeof(Button), ["danger"]),
+        (typeof(Button), ["compact"]),
+        (typeof(Button), ["quiet", "icon"]),
+        (typeof(ToggleButton), ["nav"]),
+        (typeof(ToggleButton), ["chip"]),
+        (typeof(Button), ["chip", "warning"]),
+        (typeof(Button), ["chip", "danger"]),
+        (typeof(Button), ["chip", "compact"]),
+        (typeof(ToggleButton), ["chip", "tag"]),
+    ];
+
+    // Every class Appendix C adds has a specimen in the style gallery the day
+    // it lands, so the sweeps (R5, R7, R8, R9) judge it. The check's own
+    // teeth: a made-up class is reported, and nothing else.
+    [TestMethod]
+    public void EveryAppendixCClassHasAGallerySpecimen()
+    {
+        (List<string> missing, List<string> madeUp) = Headless.Run(() =>
+        {
+            List<Control> specimens = [.. new StyleGallery().GetLogicalDescendants().OfType<Control>()];
+            return (MissingSpecimens(specimens, s_appendixCClasses), MissingSpecimens(specimens, [.. s_appendixCClasses, (typeof(Button), ["no-such-class"])]));
+        });
+
+        Assert.IsEmpty(missing, "Appendix C classes with no specimen in the style gallery: " + string.Join(", ", missing));
+        CollectionAssert.AreEqual(new[] { "Button.no-such-class" }, madeUp, "The check reports a class no specimen carries.");
+    }
+
+    // The entries no control of the list meets, as selectors ("ToggleButton.chip.tag").
+    private static List<string> MissingSpecimens(IReadOnlyList<Control> controls, IEnumerable<(Type Control, string[] Classes)> entries) =>
+        [.. entries
+            .Where(entry => !controls.Any(control => entry.Control.IsInstanceOfType(control) && entry.Classes.All(control.Classes.Contains)))
+            .Select(entry => entry.Control.Name + "." + string.Join(".", entry.Classes))];
+
     // Tabs.axaml selects Fluent's TabStripItem parts by name and type
     // (inventory :1258 asks for this check against the pinned version). The
     // check is on the built control: a TabStrip is shown and the template

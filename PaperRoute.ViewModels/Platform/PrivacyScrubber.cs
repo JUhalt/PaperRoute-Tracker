@@ -35,17 +35,22 @@ public sealed class PrivacyScrubber
         // Longest first, so a folder inside another is replaced whole.
         var ordered = replacements.OrderByDescending(item => item.Item1.Length).ToList();
 
-        // Names last, and only whole enough to mean something.
+        // Names last, and only whole enough to mean something. The longer
+        // name first, as with the folders: where one name holds the other (the
+        // user "pat" on the computer "pat-laptop"), the shorter one would
+        // otherwise be replaced inside the longer and leave the rest of it.
+        var names = new List<(string, string)>();
         if (!string.IsNullOrWhiteSpace(userName) && userName.Trim().Length >= 2)
         {
-            ordered.Add((userName.Trim(), UserName));
+            names.Add((userName.Trim(), UserName));
         }
 
         if (!string.IsNullOrWhiteSpace(computerName) && computerName.Trim().Length >= 2)
         {
-            ordered.Add((computerName.Trim(), ComputerName));
+            names.Add((computerName.Trim(), ComputerName));
         }
 
+        ordered.AddRange(names.OrderByDescending(item => item.Item1.Length));
         _replacements = [.. ordered];
     }
 
