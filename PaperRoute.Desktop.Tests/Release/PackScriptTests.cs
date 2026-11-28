@@ -15,6 +15,7 @@ namespace PaperRoute.Desktop.Tests.Release;
 public sealed partial class PackScriptTests
 {
     private const string PackScript = ".github/scripts/Pack-PaperRoute.ps1";
+    private const string RulesFile = ".github/scripts/ReleaseRules.psm1";
     private const string DesktopProject = "PaperRoute.Desktop/PaperRoute.Desktop.csproj";
     private const string DevelopmentName = "PaperRoute.Desktop";
     private const string ShipCondition = "'$(PaperRouteShipName)'=='true'";
@@ -275,6 +276,41 @@ public sealed partial class PackScriptTests
         foreach ((string what, Dictionary<string, string> files) in faults)
         {
             Assert.IsNotEmpty(HandSigningProblems(files), $"A repository with {what} is not reported.");
+        }
+    }
+
+    // Fails when a Mac row asks vpk to seal the bundle without --deep again.
+    // vpk 1.2.161 seals with "codesign ... --deep" unless it is given
+    // --signDisableDeep (OsxPackCommandRunner.cs, lines 92 to 133). CI run
+    // 46199767202 gave it, and codesign refused the seal on Apple silicon:
+    // "code object is not signed at all", in subcomponent
+    // Contents/MacOS/System.Diagnostics.Contracts.dll, because the publish's
+    // files that are not Mach-O sit unsigned in Contents/MacOS, and only
+    // --deep signs them (in their extended attributes). The rules must give
+    // vpk the ad hoc identity, and neither they nor any file that packs may
+    // name that option in its code.
+    [TestMethod]
+    public void EveryMacRowLetsVpkSealWithDeep()
+    {
+        Dictionary<string, string> scripts = RepositoryFiles(ScriptExtensions);
+        List<string> problems = MacSealProblems(scripts);
+        Assert.IsEmpty(problems, "vpk must seal a Mac bundle with codesign --deep: " + string.Join(" ", problems));
+
+        const string Arguments = "$script:MacSigningArguments = @('--signAppIdentity', '-')";
+        const string AddArguments = "$arguments.AddRange([string[]] $script:MacSigningArguments)";
+        const string VpkCall = "$vpkCall = @('dnx', 'vpk', '--version', $velopack, 'pack') + $packArguments";
+        Assert.IsTrue(scripts[RulesFile].Contains(Arguments, StringComparison.Ordinal) && scripts[RulesFile].Contains(AddArguments, StringComparison.Ordinal) && scripts[PackScript].Contains(VpkCall, StringComparison.Ordinal),
+            "The release rules and the packing script hold no Mac signing arguments to doctor.");
+        (string What, Dictionary<string, string> Files)[] faults =
+        [
+            ("the rules' arguments of run 46199767202", With(scripts, RulesFile, scripts[RulesFile].Replace(Arguments, "$script:MacSigningArguments = @('--signAppIdentity', '-', '--signDisableDeep', 'true')", StringComparison.Ordinal))),
+            ("the option added where the arguments are put together", With(scripts, RulesFile, scripts[RulesFile].Replace(AddArguments, AddArguments + "\n        $arguments.Add('--signDisableDeep')", StringComparison.Ordinal))),
+            ("the option added to the packing script's vpk call", With(scripts, PackScript, scripts[PackScript].Replace(VpkCall, VpkCall + " + @('--signDisableDeep', 'true')", StringComparison.Ordinal))),
+            ("no ad hoc identity, so vpk signs nothing", With(scripts, RulesFile, scripts[RulesFile].Replace(Arguments, "$script:MacSigningArguments = @()", StringComparison.Ordinal))),
+        ];
+        foreach ((string what, Dictionary<string, string> files) in faults)
+        {
+            Assert.IsNotEmpty(MacSealProblems(files), $"A repository with {what} is not reported.");
         }
     }
 
@@ -824,6 +860,33 @@ public sealed partial class PackScriptTests
         if (!scripts.TryGetValue(Home, out string? rules) || !Block(rules, "function Invoke-AdHocSigning {").Contains("@('--force', '--sign', '-',", StringComparison.Ordinal))
         {
             problems.Add($"Invoke-AdHocSigning in {Home} does not sign with --force --sign -, so ad hoc signing has no home.");
+        }
+
+        return problems;
+    }
+
+    // Every way a Mac row could ask vpk to seal the bundle without --deep, or
+    // not to sign it at all (see EveryMacRowLetsVpkSealWithDeep): the option
+    // named in the code of the release rules or of a file that packs, or Mac
+    // signing arguments without the ad hoc identity.
+    private static List<string> MacSealProblems(Dictionary<string, string> scripts)
+    {
+        List<string> problems = [];
+        const string Refusal = "codesign then refuses the seal with \"code object is not signed at all\", in subcomponent Contents/MacOS/<a published file that is not Mach-O> (CI run 46199767202).";
+        foreach (string file in PackingFiles(scripts).Append(RulesFile).Distinct(StringComparer.Ordinal).Where(scripts.ContainsKey))
+        {
+            if (CodeOnly(file, scripts[file]).Contains("signDisableDeep", StringComparison.OrdinalIgnoreCase))
+            {
+                problems.Add($"{file} passes vpk --signDisableDeep, so vpk seals the bundle without --deep; {Refusal}");
+            }
+        }
+
+        string arguments = scripts.TryGetValue(RulesFile, out string? rules)
+            ? CodeOnly(RulesFile, rules).Split('\n').FirstOrDefault(line => line.StartsWith("$script:MacSigningArguments = ", StringComparison.Ordinal)) ?? ""
+            : "";
+        if (!arguments.Contains("'--signAppIdentity', '-'", StringComparison.Ordinal))
+        {
+            problems.Add($"{RulesFile} gives vpk no ad hoc identity (\"'--signAppIdentity', '-'\" in $script:MacSigningArguments), so vpk would not sign the bundle at all: \"{arguments.Trim()}\".");
         }
 
         return problems;

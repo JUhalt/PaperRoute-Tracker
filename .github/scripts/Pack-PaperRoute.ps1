@@ -36,12 +36,15 @@ For the two Mac rows, osx-arm64 and osx-x64 (build 22 / PK2, release design
 iconutil, from ManuscriptPipeline/Assets/PaperRoute.png), signs ad hoc every
 Mach-O file of the publish whose signature is not valid, fills the bundle's
 Info.plist from packaging/macos/Info.plist.template, and packs with vpk
-signing ad hoc (--signAppIdentity -, --signDisableDeep), so that vpk signs
-UpdateMac and seals the finished bundle. Its checks: the zip holds one
+signing ad hoc (--signAppIdentity -), so that vpk seals the finished bundle
+with codesign --deep, which signs every file in Contents/MacOS again (a file
+that is not Mach-O in its extended attributes). Its checks: the zip holds one
 "<title>.app" with that Info.plist, that icon, the publish and Velopack's own
-files; the zip's bundle passes codesign --verify --deep --strict and is signed
-ad hoc under the identity's bundle id; every Mach-O file of the zip's bundle
-and of the bundle inside the full package passes codesign --verify. A failed
+files (each published file that is not Mach-O unchanged; each Mach-O file
+still Mach-O, since the seal re-signs it); the zip's bundle passes codesign
+--verify --deep --strict and is signed ad hoc under the identity's bundle id;
+every Mach-O file of the zip's bundle and of the bundle inside the full
+package passes codesign --verify. A failed
 signature check is held, not thrown, so that the start below still shows
 whether such a bundle starts; the step 'signature verdict' after the start
 then fails the run with every held failure. The start:
@@ -394,7 +397,9 @@ if ($system -ceq 'macOS') {
     }
 
     # Every Mach-O file of the publish whose signature is not valid, signed ad
-    # hoc, so that vpk (--signDisableDeep) needs to sign only what it adds.
+    # hoc. vpk's seal (codesign --deep -f) signs every file again, so the pack
+    # does not rest on this; it shows before the pack that each Mach-O file
+    # can be signed and verified, and records which came unsigned.
     Invoke-Step 'ad hoc signing' {
         $codesignPath = @(Get-Command 'codesign' -CommandType Application -ErrorAction SilentlyContinue | ForEach-Object Source)
         if ($codesignPath.Count -eq 0) { throw 'codesign was not found on PATH; a macOS runner has it in /usr/bin, and the publish is signed ad hoc with it.' }
@@ -413,7 +418,7 @@ if ($system -ceq 'macOS') {
             Write-Host ("{0,-14} {1}{2}" -f "$($result.Result):", $result.Path, $(if ($result.Said) { " ($($result.Said))" } else { '' }))
         }
         $signed = @($results | Where-Object Result -ceq 'signed ad hoc')
-        $record.signing.publish = "$($results.Count) Mach-O files: $($results.Count - $signed.Count) already valid, $($signed.Count) signed ad hoc here"
+        $record.signing.publish = "$($results.Count) Mach-O files: $($results.Count - $signed.Count) already valid, $($signed.Count) signed ad hoc here (vpk's seal with --deep signs them all again)"
         $record.signing.publish
     }
 
@@ -440,11 +445,11 @@ Invoke-Step 'pack' {
         Write-Host "mksquashfs: $(@(& $mksquashfs[0].Source -version 2>&1)[0])"
     }
     if ($system -ceq 'macOS') {
-        # vpk calls codesign by name for UpdateMac and the bundle, with
+        # vpk calls codesign by name once, on the bundle, with --deep,
         # --timestamp, --options runtime and its own entitlements; its lines
         # below say whether codesign took them with the ad hoc identity.
         $at = [Array]::IndexOf($packArguments, '--signAppIdentity')
-        Write-Host "Signing: $(Format-CommandLine $packArguments[$at..($at + 3)]) (ad hoc: vpk signs UpdateMac, then seals the bundle); codesign: $(@(Get-Command 'codesign' -CommandType Application -ErrorAction SilentlyContinue | ForEach-Object Source)[0])"
+        Write-Host "Signing: $(Format-CommandLine $packArguments[$at..($at + 1)]) (ad hoc: vpk seals the bundle with codesign --deep -f, which signs UpdateMac and every published file in Contents/MacOS again); codesign: $(@(Get-Command 'codesign' -CommandType Application -ErrorAction SilentlyContinue | ForEach-Object Source)[0])"
     }
     Write-Host ('Running: ' + (Format-CommandLine $vpkCall))
     Invoke-Native $vpkCall
@@ -569,18 +574,26 @@ Invoke-Step 'packed checks' {
         $link = Get-Item -LiteralPath (Join-Path $macos 'sq.version') -Force -ErrorAction SilentlyContinue
         if ($null -eq $link -or $link.LinkType -cne 'SymbolicLink') { throw "The bundle's Contents/MacOS/sq.version is not the symbolic link to Resources/sq.version that vpk makes." }
 
-        # The publish, unchanged but for the main program, which codesign
-        # changes when it seals the bundle (its signature is checked in the
-        # next step); none of the files vpk leaves out.
+        # The publish, as vpk packs it; none of the files vpk leaves out. Each
+        # file that is not Mach-O is unchanged (codesign --deep keeps its
+        # signature in extended attributes, not in the file). Each Mach-O file,
+        # the main program among them, is only required to be there and still
+        # Mach-O: the seal with codesign --deep -f signs it again, so its bytes
+        # change (its signature is checked in the next step).
         if (-not (Test-Path -LiteralPath $packedProgram -PathType Leaf)) { throw "The bundle has no Contents/MacOS/$program." }
+        $machOMark = 'Mach-O, signed again by the seal'
+        $publishedMachO = [Collections.Generic.HashSet[string]]::new([string[]] @(Get-MachOFiles $publishDirectory), [StringComparer]::Ordinal)
+        $packedMachO = [Collections.Generic.HashSet[string]]::new([string[]] @(Get-MachOFiles $macos), [StringComparer]::Ordinal)
         $published = [hashtable]::new([StringComparer]::Ordinal)
         foreach ($file in Get-ChildItem -LiteralPath $publishDirectory -Recurse -File) {
-            $relative = [IO.Path]::GetRelativePath($publishDirectory, $file.FullName)
-            if ($relative -cne $program) { $published[$relative] = Get-Sha256 $file.FullName }
+            $relative = [IO.Path]::GetRelativePath($publishDirectory, $file.FullName) -replace '\\', '/'
+            $published[$relative] = if ($publishedMachO.Contains($relative)) { $machOMark } else { Get-Sha256 $file.FullName }
         }
         $packed = [hashtable]::new([StringComparer]::Ordinal)
         foreach ($file in Get-ChildItem -LiteralPath $macos -Recurse -File) {
-            if (-not $file.LinkType) { $packed[[IO.Path]::GetRelativePath($macos, $file.FullName)] = Get-Sha256 $file.FullName }
+            if ($file.LinkType) { continue }
+            $relative = [IO.Path]::GetRelativePath($macos, $file.FullName) -replace '\\', '/'
+            $packed[$relative] = if ($packedMachO.Contains($relative)) { $machOMark } else { Get-Sha256 $file.FullName }
         }
         $comparison = Compare-PackedPayload -Published $published -Packed $packed
         $different = @($comparison.Problems)
@@ -589,7 +602,7 @@ Invoke-Step 'packed checks' {
         Write-Host "Left out by vpk, as its pattern says: $($record.checks['left out by vpk'])."
         if ($different.Count -gt 0) { throw "The bundle does not hold the publish as vpk packs it: $(@($different | Select-Object -First 10) -join ', ')$(if ($different.Count -gt 10) { ", and $($different.Count - 10) more" })." }
         $keptCount = $published.Count - $leftOut.Count
-        "assets as expected; the feed names $($identityValues.packId) $Version; the zip holds '$(Split-Path -Leaf $bundle)' with the Info.plist and $iconName made for it, UpdateMac, sq.version, $program and the $keptCount other published files vpk keeps unchanged, and not the $($leftOut.Count) it leaves out ($($record.checks['left out by vpk']))"
+        "assets as expected; the feed names $($identityValues.packId) $Version; the zip holds '$(Split-Path -Leaf $bundle)' with the Info.plist and $iconName made for it, UpdateMac, sq.version and the $keptCount published files vpk keeps ($(@($publishedMachO | Where-Object { -not (Test-VpkLeavesOut -RelativePath $_) }).Count) Mach-O files signed again by the seal, every other one unchanged), and not the $($leftOut.Count) it leaves out ($($record.checks['left out by vpk']))"
     }
 }
 
@@ -660,9 +673,13 @@ Invoke-Step 'packed signature checks' {
         } catch { & $hold 'each Mach-O file of the zip''s bundle' $_ }
 
         # 5. The bundle inside the full package, which an update unpacks:
-        # each Mach-O file judged; the strict check only recorded, because vpk
-        # does not keep extended attributes in a package (the release design
-        # expects it to fail there).
+        # each Mach-O file judged, since a Mach-O file carries its signature
+        # inside it and so keeps it in the package; the strict check only
+        # recorded, because vpk's package (EasyZip) keeps no extended
+        # attributes, where the seal put the signatures of the files that are
+        # not Mach-O, so codesign is expected to call them "not signed at all"
+        # there (vpk 1.2.161 says so itself, OsxPackCommandRunner.cs, lines 58
+        # and 59).
         $packageFolder = Join-Path $out 'package'
         try {
             Write-Host '--- the bundle inside the full package'

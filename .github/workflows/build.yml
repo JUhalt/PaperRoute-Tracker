@@ -1127,8 +1127,9 @@ jobs:
       # ad hoc every Mach-O file whose signature is not valid, fills
       # packaging/macos/Info.plist.template, and packs with vpk 1.2.161 under
       # the rehearsal identity (so it never meets a real install) as version
-      # 1.1.0-ci.<run number>, with vpk signing ad hoc (--signAppIdentity -,
-      # --signDisableDeep): no Apple certificate, no notarisation. It then
+      # 1.1.0-ci.<run number>, with vpk signing ad hoc (--signAppIdentity -;
+      # vpk seals the bundle with codesign --deep, which signs every file in
+      # Contents/MacOS): no Apple certificate, no notarisation. It then
       # checks the package and the signatures (codesign --verify --deep
       # --strict on the zip's bundle; codesign --verify on each Mach-O file of
       # the zip's bundle and of the bundle inside the full package), runs the

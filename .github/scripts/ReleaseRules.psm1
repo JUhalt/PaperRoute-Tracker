@@ -78,11 +78,19 @@ $script:MachOMagic = @('FEEDFACE', 'FEEDFACF', 'CEFAEDFE', 'CFFAEDFE', 'CAFEBABE
 $script:VpkLeavesOut = '.*[\\\/]createdump.*|.*\.vshost\..*|.*\.nupkg$'
 
 # How a Mac row is signed (release design 2.5.1): ad hoc (identity "-", no
-# certificate), with vpk signing only what it adds (UpdateMac) and then
-# sealing the finished bundle; every other Mach-O file is signed before the
-# pack by Invoke-AdHocSigning. vpk passes --timestamp and --options runtime
-# to codesign with its own entitlements.
-$script:MacSigningArguments = @('--signAppIdentity', '-', '--signDisableDeep', 'true')
+# certificate), with vpk sealing the finished bundle the way it does by
+# default, with codesign --deep: "codesign -s - -f -v --timestamp --options
+# runtime --entitlements <vpk's Velopack.entitlements> --deep <bundle>"
+# (vpk 1.2.161, OsxPackCommandRunner.cs, lines 127 to 133, and
+# OsxBuildTools.cs, lines 19 to 47). --deep signs every file in
+# Contents/MacOS again, UpdateMac and every published file, and a file that
+# is not Mach-O carries its signature in extended attributes. Never pass vpk
+# its option that turns --deep off: CI run 46199767202 did, and codesign
+# refused the seal ("code object is not signed at all", in subcomponent
+# Contents/MacOS/System.Diagnostics.Contracts.dll), because the publish's
+# managed and data files sat unsigned in Contents/MacOS. The test
+# EveryMacRowLetsVpkSealWithDeep and the pack rules' Mac case guard this.
+$script:MacSigningArguments = @('--signAppIdentity', '-')
 
 # The keys a Mac bundle's Info.plist must hold (release design 4, PK2):
 # vpk's own writer's keys (PlistWriter), Apple's CFBundleInfoDictionaryVersion,
@@ -681,6 +689,10 @@ folder, with /), Result ('valid' when it already was, 'signed ad hoc' when it
 is now) and Said (codesign's words when it signed). Throws, after trying
 every file, when one could not be signed so that it verifies, and when the
 folder holds no Mach-O file at all (a publish for a Mac always does).
+The pack does not rest on it: vpk's seal with codesign --deep -f signs every
+file of the bundle again, these ones included. It is kept because it shows,
+before the pack, that each Mach-O file of the publish can be signed ad hoc
+and verified, and because its count records which files came unsigned.
 #>
 function Invoke-AdHocSigning {
     [CmdletBinding()]

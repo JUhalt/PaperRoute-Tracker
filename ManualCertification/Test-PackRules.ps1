@@ -297,11 +297,17 @@ Invoke-Case 'pack arguments: each Mac row has --noInst true, an .icns, its Info.
         Assert-Same 'PaperRouteTracker' (Get-Option $arguments 'mainExe') "the $rid --mainExe"
         Assert-Same $rid (Get-Option $arguments 'runtime') "the $rid --runtime"
         Assert-Same $null (Get-Option $arguments 'categories') "the $rid --categories"
-        # Release design 2.5.1: ad hoc, vpk signing UpdateMac and the bundle
-        # only, with its own entitlements; no certificate, no notarisation.
+        # Release design 2.5.1: ad hoc, vpk sealing the bundle with codesign
+        # --deep and its own entitlements; no certificate, no notarisation.
+        # vpk seals without --deep only when asked to (OsxPackCommandRunner.cs,
+        # lines 92 to 107), and then codesign refuses the bundle: CI run
+        # 46199767202 said "code object is not signed at all", in subcomponent
+        # Contents/MacOS/System.Diagnostics.Contracts.dll, because the files
+        # of the publish that are not Mach-O were left unsigned.
         Assert-Same 'Info.plist' (Get-Option $arguments 'plist') "the $rid --plist"
         Assert-Same '-' (Get-Option $arguments 'signAppIdentity') "the $rid --signAppIdentity"
-        Assert-Same 'true' (Get-Option $arguments 'signDisableDeep') "the $rid --signDisableDeep"
+        $noDeep = @(ConvertTo-OptionPairs $arguments | Where-Object { $_.Name -ieq 'signDisableDeep' })
+        Assert-True ($noDeep.Count -eq 0) "The $rid pack asks vpk to seal the bundle without --deep (--signDisableDeep $(@($noDeep | ForEach-Object Value) -join ' ')): codesign then refuses the seal with 'code object is not signed at all', in subcomponent Contents/MacOS/<a published file that is not Mach-O> (CI run 46199767202). Let vpk seal with --deep."
         $others = @(ConvertTo-OptionPairs $arguments | Where-Object { $_.Name -cin @('signEntitlements', 'signInstallIdentity', 'notaryProfile', 'keychain', 'noPortable') })
         Assert-True ($others.Count -eq 0) "A $rid pack has options release design 2.5.1 leaves out: $(@($others | ForEach-Object Name) -join ', ')."
     }
@@ -759,7 +765,7 @@ Invoke-Case 'pack script: the Mac dry run prints the icon, signing, Info.plist, 
             "icon: sips -z <size> <size> $(Format-Word $png) --out <iconset>; iconutil -c icns <iconset> -o $(Format-Word $icns)"
             "sign: codesign --force --sign - on each Mach-O file of $(Format-Word $publish) whose signature is not valid"
             "plist: $(Format-Word $template) filled for io.github.juhalt.PaperRouteTracker.Rehearsal into $(Format-Word $plist)"
-            "pack: dnx vpk --version 1.2.161 pack --packId JUhalt.PaperRouteTracker.Rehearsal --packVersion 1.1.0-ci.42 --packDir $(Format-Word $publish) --mainExe PaperRouteTracker --packTitle ""PaperRoute Tracker Rehearsal"" --packAuthors ""Joshua Uhalt"" --icon $(Format-Word $icns) --releaseNotes $(Format-Word (Join-Path $dryOut 'ci-release-notes.md')) --channel $rid-preview --outputDir $(Format-Word $releases) --runtime $rid --noInst true --plist $(Format-Word $plist) --signAppIdentity - --signDisableDeep true"
+            "pack: dnx vpk --version 1.2.161 pack --packId JUhalt.PaperRouteTracker.Rehearsal --packVersion 1.1.0-ci.42 --packDir $(Format-Word $publish) --mainExe PaperRouteTracker --packTitle ""PaperRoute Tracker Rehearsal"" --packAuthors ""Joshua Uhalt"" --icon $(Format-Word $icns) --releaseNotes $(Format-Word (Join-Path $dryOut 'ci-release-notes.md')) --channel $rid-preview --outputDir $(Format-Word $releases) --runtime $rid --noInst true --plist $(Format-Word $plist) --signAppIdentity -"
             "start: $(Format-Word (Join-Path $bundle 'Contents' 'MacOS' 'PaperRouteTracker')) --self-check"
             "window: pwsh -NoProfile -File $(Format-Word $macScript) -Part Window -Program $(Format-Word $bundle) -Out $(Format-Word (Join-Path $dryOut 'window'))"
             "window: pwsh -NoProfile -File $(Format-Word $macScript) -Part PlatformCheck -Program $(Format-Word $bundle) -Out $(Format-Word (Join-Path $dryOut 'window'))"
