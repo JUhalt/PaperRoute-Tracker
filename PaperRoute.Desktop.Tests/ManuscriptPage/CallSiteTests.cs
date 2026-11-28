@@ -12,9 +12,10 @@ namespace PaperRoute.Desktop.Tests.ManuscriptPage;
 // save question must be asked is a row of PageGuardSites, and a site the
 // shell has must have the test that proves it asks. The shell does not list
 // its commands yet, so the check reads the commands its view model and its
-// navigator declare. A site needs its test once the shell's manuscript page
-// is the page's guard: before that (until V1a) no command of the shell can
-// leave unsaved work on the page, because the page is not there.
+// navigator declare. A site needs its test once the shell has a manuscript
+// page, whatever its shape (the frame itself or a page that holds it):
+// before that (until V1a) no command of the shell can leave unsaved work on
+// the page, because the page is not there.
 [TestClass]
 public sealed class CallSiteTests : StorageCheckedTests
 {
@@ -44,7 +45,7 @@ public sealed class CallSiteTests : StorageCheckedTests
             }
         }
 
-        if (!TheShellsManuscriptPageIsTheGuard())
+        if (!TheShellHasAManuscriptPage())
         {
             return;
         }
@@ -75,13 +76,26 @@ public sealed class CallSiteTests : StorageCheckedTests
         Assert.Contains("INavigator.GoAsync", ShellCommands(), "The reader of the shell's commands is broken.");
     }
 
-    // The catalog's manuscript page, as the shell would make it, is the
-    // page's guard.
-    private static bool TheShellsManuscriptPageIsTheGuard()
+    // The gate's tooth: it stays shut on today's stand-in and opens on any
+    // other manuscript page, the frame itself or a page that holds it and is
+    // not the guard (as LeaveQuestionTests' stand-in does), so a V1a page of
+    // either shape makes the check read real commands.
+    [TestMethod]
+    public void TheGateOpensOnAnyRealManuscriptPage()
+    {
+        Assert.IsFalse(IsAManuscriptPage(new PageBeingBuiltViewModel("Manuscript", "#424")), "The gate opened on the page being built.");
+        Assert.IsTrue(IsAManuscriptPage(new FakePage(PageKey.Manuscript)), "The gate stays shut on a manuscript page that is not itself the guard.");
+    }
+
+    // The catalog's manuscript page, as the shell would make it, is a page
+    // and no longer the stand-in for a page being built.
+    private static bool TheShellHasAManuscriptPage()
     {
         var navigator = new Navigator(PageCatalog.Standard, new MemorySession([], Papers.Today), new NoticeLog(), new QueuedUiDispatcher(), new ManualDebouncer());
-        return PageCatalog.Standard.Find(PageKey.Manuscript).Make(navigator.Services) is IPageGuard;
+        return IsAManuscriptPage(PageCatalog.Standard.Find(PageKey.Manuscript).Make(navigator.Services));
     }
+
+    private static bool IsAManuscriptPage(IPage page) => page is not PageBeingBuiltViewModel;
 
     // The commands the shell declares: its view model's commands and public
     // methods, and its navigator's methods, as "Type.Member".

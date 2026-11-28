@@ -15,7 +15,7 @@ public sealed record PageGuardSite(string Site, LeaveKind? Kind, string Issue, I
 // A command is named as "Type.Member" on the shell's view model or its
 // navigator, the commands the check can read until the shell lists its
 // commands; the issue that builds a site writes its command's real name here
-// when it builds it. Once the shell's manuscript page is the guard, the
+// when it builds it. Once the shell has a manuscript page, the
 // check fails when a site's command exists and its test does not.
 public static class PageGuardSites
 {
