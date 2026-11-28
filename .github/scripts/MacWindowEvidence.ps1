@@ -15,9 +15,10 @@
 #     trial (another layer, off every display, not on screen, or owned by an
 #     open-panel service);
 #   - it does not open: the longer wait runs out, the picture shows only the
-#     Board, and no list holds a window beside the trial's main window. The
-#     longer wait (600 s) is much longer than the 240 s in which the failed
-#     runs saw no dialog, but a dialog later than that is not ruled out.
+#     Board, and no list holds a window beside the trial's main window. A
+#     longer wait of 600 s (run 46174446883) listed no dialog either, so the
+#     panel does not come late on that runner; the longer wait is now 180 s,
+#     and a dialog later than that is not ruled out.
 # One combination reads differently: when the wait gives up and the check
 # then ends by itself with fileDialog cancelled, the dialog came when the
 # Escape script made the trial frontmost, and the key cancelled it. Then the

@@ -352,9 +352,10 @@ Test-Case 'CI script: the waits fit inside the workflow step''s time limit' {
     if (-not $minutes.Success) { return 'the step "Run the platform check" has no timeout-minutes' }
     $stepSeconds = 60 * [int] $minutes.Groups[1].Value
     $wrong = @()
-    if ($longest -lt 3 * $usual) { $wrong += "the longer wait ($longest s) is not much longer than the usual one ($usual s)" }
-    # The failed runs of #451 saw no dialog by 240 s; the longer wait must add much more than that.
-    if ($longest -lt 2 * 240) { $wrong += "the longer wait ($longest s) is not much longer than the 240 s the failed runs already saw" }
+    if ($longest -lt 2 * $usual) { $wrong += "the longer wait ($longest s) is not at least twice the usual one ($usual s)" }
+    # A wait of 600 s showed that the panel does not come late on the Intel
+    # runner (#451, run 46174446883); a wait that long again only costs time.
+    if ($longest -ge 600) { $wrong += "the longer wait ($longest s) is back to the 600 s that already showed the panel does not come late" }
     # After the give-up: the evidence (three tools at their limit), the pause,
     # Escape, and the check's link and restart.
     $afterGiveUp = 3 * $EvidenceToolTimeout + 30
