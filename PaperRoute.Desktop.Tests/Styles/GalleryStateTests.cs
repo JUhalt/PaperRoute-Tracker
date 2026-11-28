@@ -50,6 +50,7 @@ public sealed partial class GalleryStateTests
         new("QuietPressed", ":pressed", Presenter, ContentPresenter.BackgroundProperty, "HoverBackgroundBrush"),
         new("DangerPressed", ":pressed", Presenter, ContentPresenter.BackgroundProperty, "HoverBackgroundBrush"),
         new("LinkPressed", ":pressed", Presenter, ContentPresenter.ForegroundProperty, "AccentSecondaryBrush"),
+        new("NavPressed", ":pressed", Presenter, ContentPresenter.BackgroundProperty, "HoverBackgroundBrush"),
     ];
 
     private static readonly StateSpecimen[] s_others =
@@ -64,6 +65,10 @@ public sealed partial class GalleryStateTests
         new("ChipRevisionsDueHovered", ":pointerover", Presenter, ContentPresenter.BackgroundProperty, ThemeTokens.WarningChipHoverBrush),
         new("ChipRejectedHovered", ":pointerover", Presenter, ContentPresenter.BackgroundProperty, ThemeTokens.DangerChipHoverBrush),
         new("ChipWaitingHovered", ":pointerover", Presenter, ContentPresenter.BackgroundProperty, ThemeTokens.AccentChipHoverBrush),
+        new("NavHovered", ":pointerover", Presenter, ContentPresenter.BackgroundProperty, "HoverBackgroundBrush"),
+        new("NavCheckedHovered", ":pointerover", Presenter, ContentPresenter.BackgroundProperty, "AccentMutedBackgroundBrush"),
+        new("ChipCompactHovered", ":pointerover", Presenter, ContentPresenter.BackgroundProperty, "HoverBackgroundBrush"),
+        new("TagChipHovered", ":pointerover", Presenter, ContentPresenter.BackgroundProperty, "HoverBackgroundBrush"),
         new("TabPublishedHovered", ":pointerover", "PART_LayoutRoot", TextElement.ForegroundProperty, "SecondaryTextBrush"),
         new("CardHovered", ":pointerover", Itself, Border.BorderBrushProperty, "AccentBrush"),
         new("Focused", ":focus-visible", FocusRing, Border.BorderBrushProperty, "AccentSecondaryBrush"),
@@ -74,6 +79,9 @@ public sealed partial class GalleryStateTests
         new("QuietOff", ":disabled", Presenter, ContentPresenter.ForegroundProperty, "MutedTextBrush"),
         new("DangerOff", ":disabled", Presenter, ContentPresenter.BackgroundProperty, "BoardBackgroundBrush"),
         new("ChipOff", ":disabled", Presenter, ContentPresenter.BackgroundProperty, "CardBackgroundBrush"),
+        new("NavOff", ":disabled", Presenter, ContentPresenter.ForegroundProperty, "MutedTextBrush"),
+        new("ChipCompactOff", ":disabled", Presenter, ContentPresenter.BackgroundProperty, "CardBackgroundBrush"),
+        new("TagChipOff", ":disabled", Presenter, ContentPresenter.BackgroundProperty, "CardBackgroundBrush"),
         new("TextBoxOff", ":disabled", "PART_BorderElement", Border.BackgroundProperty, "BoardBackgroundBrush"),
         new("ComboOff", ":disabled", "Background", Border.BackgroundProperty, "BoardBackgroundBrush"),
         new("TabOff", ":disabled", "PART_LayoutRoot", TextElement.ForegroundProperty, "MutedTextBrush"),

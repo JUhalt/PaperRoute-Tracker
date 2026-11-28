@@ -132,6 +132,14 @@
     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
   </Style>
 
+  <!--
+    Sizes (C.5): compact, and the tag chip, a toggle padded as a tag is; its
+    colour pair from the tag palette is set on each chip, not here.
+  -->
+  <Style Selector="Button.chip.compact, ToggleButton.chip.compact, ToggleButton.chip.tag">
+    <Setter Property="Padding" Value="7,2" />
+  </Style>
+
   <!-- Off: no chip is disabled on today's Board; kept for the family (C.5). -->
   <Style Selector="Button.chip:disabled /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />

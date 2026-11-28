@@ -8,6 +8,17 @@
     quiet      - / - / Accent               Hover fill            - / CardBorder / Muted
     danger     Card / CardBorder / Danger    Hover fill            Board / CardBorder / Muted
 
+  The secondary role is every button that names no other; the class
+  "secondary" names it where a view wants to say so (C.2), with no rule of
+  its own.
+
+  ToggleButton.nav (C.2) is a page in a navigation list, as the rail's items
+  draw one (Rail.axaml, which keeps its own classes until the shell takes
+  this one): the button's size and focus ring, no fill or outline, the label
+  at the left; hovered or held HoverBackground; checked AccentMutedBackground
+  with Accent ink in Bold (the trial's rail; Appendix C writes SemiBold);
+  off no fill, Muted ink.
+
   A hovered face eases over 100 ms; a press shows at once (no transition),
   and so does its release; the button does not shrink, as today. Fluent's
   states set the content presenter's background, border and text, so each
@@ -35,8 +46,8 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-  <!-- Secondary: every Button that names no other role. -->
-  <Style Selector="Button">
+  <!-- Secondary: every Button that names no other role; nav starts from it. -->
+  <Style Selector="Button, ToggleButton.nav">
     <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
     <Setter Property="Padding" Value="14,5" />
     <Setter Property="MinHeight" Value="{DynamicResource ControlMinHeight}" />
@@ -136,6 +147,42 @@
   </Style>
   <Style Selector="Button.quiet:disabled /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <!--
+    Nav: a page in a navigation list. Checked after held, so a checked page
+    keeps its face while held and a press changes nothing there; off last.
+  -->
+  <Style Selector="ToggleButton.nav">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+  </Style>
+  <Style Selector="ToggleButton.nav:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.nav:pressed">
+    <Setter Property="Transitions" Value="{x:Null}" />
+    <Setter Property="RenderTransform" Value="{x:Null}" />
+  </Style>
+  <Style Selector="ToggleButton.nav:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Transitions" Value="{x:Null}" />
+    <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.nav:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="ToggleButton.nav:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
   </Style>
 
   <!-- Sizes: compact for row actions, icon for the "⋯" buttons (values proposed by inventory C.2; today's ⋯ is at least 26 px tall, Form1.vb:3150). -->

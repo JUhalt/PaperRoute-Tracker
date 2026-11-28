@@ -56,6 +56,8 @@ internal sealed class StyleGallery : UserControl
         left.Children.Add(new TextBlock { Name = "PageTitle", Classes = { "page-title" }, Text = "Style gallery" });
         AddButtons(left);
         AddCards(left);
+        AddNav(left);
+        AddChipSizes(left);
 
         AddPills(right);
         AddChips(right);
@@ -96,7 +98,7 @@ internal sealed class StyleGallery : UserControl
 
         (string Role, string Text, string[] Classes)[] roles =
         [
-            ("Secondary", "Clear", []),
+            ("Secondary", "Clear", ["secondary"]),
             ("Primary", "+ Add Manuscript", ["primary"]),
             ("Quiet", "More actions", ["quiet"]),
             ("Danger", "Delete…", ["danger"]),
@@ -124,6 +126,24 @@ internal sealed class StyleGallery : UserControl
         more.Children.Add(Spaced(With(MakeButton("LinkHovered", "Hovered link", ["link"]), ":pointerover")));
         more.Children.Add(Spaced(Pressed(MakeButton("LinkPressed", "Pressed link", ["link"]))));
         host.Children.Add(more);
+    }
+
+    // Nav (ToggleButton.nav, Button.axaml): a page of a navigation list, in
+    // its states. A section of its own at the foot of the left column, not a
+    // row of the buttons' grid, so nothing the gallery showed before moves.
+    private static void AddNav(StackPanel host)
+    {
+        host.Children.Add(Caption("CaptionNav", "NAV"));
+        var nav = new WrapPanel { Orientation = Orientation.Horizontal };
+        nav.Children.Add(Spaced(Toggle("NavAtRest", "Board", ["nav"])));
+        nav.Children.Add(Spaced(With(Toggle("NavHovered", "Hovered", ["nav"]), ":pointerover")));
+        nav.Children.Add(Spaced(Pressed(Toggle("NavPressed", "Pressed", ["nav"]))));
+        nav.Children.Add(Spaced(Toggle("NavChecked", "Checked", ["nav"], isChecked: true)));
+        nav.Children.Add(Spaced(With(Toggle("NavCheckedHovered", "Checked, hovered", ["nav"], isChecked: true), ":pointerover")));
+        ToggleButton off = Toggle("NavOff", "Off", ["nav"]);
+        off.IsEnabled = false;
+        nav.Children.Add(Spaced(off));
+        host.Children.Add(nav);
     }
 
     private static void AddCards(StackPanel host)
@@ -299,6 +319,28 @@ internal sealed class StyleGallery : UserControl
         host.Children.Add(others);
     }
 
+    // The chip sizes (Chip.axaml): compact, and the tag chip (a toggle), each
+    // at rest, hovered and off, the tag chip checked too. At the foot of the
+    // left column, as the nav row is, so nothing the gallery showed before
+    // moves.
+    private static void AddChipSizes(StackPanel host)
+    {
+        host.Children.Add(Caption("CaptionChipSizes", "CHIP SIZES (COMPACT, TAG)"));
+        var sizes = new WrapPanel();
+        sizes.Children.Add(Spaced(Chip("ChipCompact", "Compact", ["compact"])));
+        sizes.Children.Add(Spaced(With(Chip("ChipCompactHovered", "Hovered", ["compact"]), ":pointerover")));
+        Button compactOff = Chip("ChipCompactOff", "Off", ["compact"]);
+        compactOff.IsEnabled = false;
+        sizes.Children.Add(Spaced(compactOff));
+        sizes.Children.Add(Spaced(Toggle("TagChip", "Tag chip", ["chip", "tag"])));
+        sizes.Children.Add(Spaced(Toggle("TagChipChecked", "Checked", ["chip", "tag"], isChecked: true)));
+        sizes.Children.Add(Spaced(With(Toggle("TagChipHovered", "Hovered", ["chip", "tag"]), ":pointerover")));
+        ToggleButton tagOff = Toggle("TagChipOff", "Off", ["chip", "tag"]);
+        tagOff.IsEnabled = false;
+        sizes.Children.Add(Spaced(tagOff));
+        host.Children.Add(sizes);
+    }
+
     private static void AddTags(StackPanel host)
     {
         host.Children.Add(Caption("CaptionTags", "TAGS"));
@@ -401,6 +443,13 @@ internal sealed class StyleGallery : UserControl
         var button = new Button { Name = name, Content = text };
         button.Classes.AddRange(classes);
         return button;
+    }
+
+    private static ToggleButton Toggle(string name, string text, string[] classes, bool isChecked = false)
+    {
+        var toggle = new ToggleButton { Name = name, Content = text, IsChecked = isChecked };
+        toggle.Classes.AddRange(classes);
+        return toggle;
     }
 
     private static Button Chip(string name, string text, string[] classes)

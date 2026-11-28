@@ -40,11 +40,14 @@ public sealed partial class GalleryStateTests
     private static readonly PressSpecimen[] s_pressable =
     [
         new("Secondary", [], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush"),
+        new("SecondaryNamed", ["secondary"], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush"),
         new("Primary", ["primary"], ContentPresenter.BackgroundProperty, ThemeTokens.AccentHoverBrush, ThemeTokens.AccentPressedBrush),
         new("Quiet", ["quiet"], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush"),
         new("Danger", ["danger"], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush"),
         new("Compact", ["compact"], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush"),
         new("QuietIcon", ["quiet", "icon"], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush"),
+        new("Nav", ["nav"], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush", Toggle: true, CheckedHovered: "AccentMutedBackgroundBrush", CheckedPressed: "AccentMutedBackgroundBrush"),
+        new("NavChecked", ["nav"], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush", Toggle: true, Checked: true, CheckedHovered: "AccentMutedBackgroundBrush", CheckedPressed: "AccentMutedBackgroundBrush"),
         new("Link", ["link"], ContentPresenter.ForegroundProperty, "AccentBrush", "AccentSecondaryBrush"),
         new("Chip", ["chip"], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush", ContrastPressed: "AccentBrush"),
         new("ChipWarning", ["chip", "warning"], ContentPresenter.BackgroundProperty, ThemeTokens.WarningChipHoverBrush, ThemeTokens.WarningChipHoverBrush, ContrastPressed: "AccentBrush"),
@@ -52,6 +55,8 @@ public sealed partial class GalleryStateTests
         new("ChipActive", ["chip", "active"], ContentPresenter.BackgroundProperty, ThemeTokens.AccentChipHoverBrush, ThemeTokens.AccentChipHoverBrush, ContrastPressed: "AccentBrush"),
         new("ToggleChip", ["chip"], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush", Toggle: true, CheckedHovered: ThemeTokens.AccentChipHoverBrush, CheckedPressed: ThemeTokens.AccentChipHoverBrush, ContrastPressed: "AccentBrush"),
         new("ToggleChipChecked", ["chip"], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush", Toggle: true, Checked: true, CheckedHovered: ThemeTokens.AccentChipHoverBrush, CheckedPressed: ThemeTokens.AccentChipHoverBrush, ContrastPressed: "AccentBrush"),
+        new("ChipCompact", ["chip", "compact"], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush", ContrastPressed: "AccentBrush"),
+        new("TagChip", ["chip", "tag"], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush", Toggle: true, CheckedHovered: ThemeTokens.AccentChipHoverBrush, CheckedPressed: ThemeTokens.AccentChipHoverBrush, ContrastPressed: "AccentBrush"),
     ];
 
     // The guard of #472. Before the fix, in Light and Dark, the primary and
