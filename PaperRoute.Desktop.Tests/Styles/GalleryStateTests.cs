@@ -385,10 +385,12 @@ public sealed partial class GalleryStateTests
         private readonly List<IDisposable> _subscriptions;
         private readonly List<string> _eased = [];
 
-        public EasingWatch(IEnumerable<string> names)
+        // also: properties watched besides the brushes (the press check
+        // watches a button's RenderTransform too, which Fluent eases).
+        public EasingWatch(IEnumerable<string> names, params AvaloniaProperty[] also)
         {
             _names = [.. names];
-            _subscriptions = [.. s_brushes.Select(property => property.Changed.Subscribe(this))];
+            _subscriptions = [.. s_brushes.Concat(also).Distinct().Select(property => property.Changed.Subscribe(this))];
         }
 
         // What eased, one line per specimen part and property.

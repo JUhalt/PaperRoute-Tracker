@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Input;
@@ -23,8 +22,8 @@ namespace PaperRoute.Desktop.Tests.Styles;
 // nothing moves the pointer in a headless window, so they stay, except that
 // a button sets :pressed from its IsPressed when its template is applied,
 // which clears it while nothing holds the button down, so a pressed specimen
-// sets it again each time its template has been applied, and takes its
-// face's transition away first (Pressed). Focus is real, from the keyboard,
+// sets it again each time its template has been applied (Pressed). Focus is
+// real, from the keyboard,
 // and only one control can hold it: the button named "Focused". The text box
 // and drop-down shown "focused" carry the pseudo-classes their focus styles
 // select on.
@@ -483,26 +482,19 @@ internal sealed class StyleGallery : UserControl
     // hovered (#463). So :pressed is set again each time the template has been
     // applied.
     //
-    // The face's transitions are taken away first. A face that goes from
-    // hovered to pressed after it is shown eases its background
-    // (Button.axaml), and in a headless window nothing a picture does can be
-    // relied on to finish that: a picture or a sweep then reads a shade in
-    // between, or the hovered shade itself. Without the transition the face
-    // holds its pressed brush from the moment its template is applied
-    // (GalleryStateTests.EveryPressedSpecimenDrawsItsPressedBrush and
-    // NoStateSpecimenEasesIntoItsState).
+    // Nothing else is needed: a press shows at once, as the app's styles
+    // draw it (#472), so the face holds its pressed brush from the moment
+    // its template is applied, with its transition left on. Before that fix
+    // this helper took the face's transition away, because the press eased
+    // and nothing in a headless window can be relied on to finish an easing.
+    // If a pressed rule eases again, the gallery says so
+    // (GalleryStateTests.NoStateSpecimenEasesIntoItsState and
+    // EveryPressedSpecimenDrawsItsPressedBrush), as does
+    // EveryButtonClassShowsAPressAtOnce.
     private static Button Pressed(Button button)
     {
         With(button, ":pointerover", ":pressed");
-        button.TemplateApplied += (_, e) =>
-        {
-            if (e.NameScope.Find<ContentPresenter>("PART_ContentPresenter") is { } face)
-            {
-                face.Transitions = null;
-            }
-
-            ((IPseudoClasses)button.Classes).Set(":pressed", true);
-        };
+        button.TemplateApplied += (_, _) => ((IPseudoClasses)button.Classes).Set(":pressed", true);
         return button;
     }
 }
