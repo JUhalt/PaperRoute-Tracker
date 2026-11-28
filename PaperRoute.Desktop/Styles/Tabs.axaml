@@ -1,24 +1,34 @@
 <!--
-  Shelf tabs (inventory C.6, retargeted from TabItem to TabStripItem), as
-  today's ShelfTabButton draws them (ManuscriptPipeline\Controls\ShelfTabButton.vb):
-  every tab in bold body text, so a tab never changes width when it is
-  selected; the name in PrimaryText when selected, SecondaryText otherwise;
-  the count in MutedText (TextBlock.tab-count); a 3 px accent underline under
-  the selected tab, on the strip's 1 px CardBorder hairline (Border.hairline,
-  drawn under the whole strip); no change on hover. Padding 2,6,2,8 and 22 px
-  between tabs.
+  Tabs (inventory C.6): the shelf's TabStripItem and a page's TabItem take one
+  look, every selector here naming both, as today's ShelfTabButton draws them
+  (ManuscriptPipeline\Controls\ShelfTabButton.vb): every tab in bold body
+  text, so a tab never changes width when it is selected; the name in
+  PrimaryText when selected, SecondaryText otherwise; the count in MutedText
+  (TextBlock.tab-count); a 3 px accent underline under the selected tab, on
+  the strip's 1 px CardBorder hairline (Border.hairline, drawn under the whole
+  strip); no change on hover. Padding 2,6,2,8 and 22 px between tabs.
 
-  The template parts are Fluent's for TabStripItem in Avalonia 12.1.6:
+  Where Appendix C.6 and the trial differ, the trial's values stay (the
+  maintainer's answer to question 7, 2026-11-28), and C.6's are noted here:
+  C.6 pads a tab 12,6 (here 0,6,0,0 on the tab and 2,0,2,8 on its text),
+  leaves 24 px between tabs (here 22), draws an unselected tab Normal and the
+  selected one SemiBold (here every tab Bold), turns a hovered tab's text
+  PrimaryText (here no change on hover), and draws the focus ring flush with
+  the tab (here 1 px in at the top and 4 px at the bottom, clear of the
+  underline).
+
+  The template parts are Fluent's in Avalonia 12.1.6, the same in both:
   Border#PART_LayoutRoot > Panel > ContentPresenter#PART_ContentPresenter and
-  Border#PART_SelectedPipe (checked on the built control by
-  StyleFamilyTests.TabStripItemHasTheFluentPartsTabsAxamlTargets). Fluent
-  colours the layout root on hover, press and selection, so those states are
-  set here too.
+  Border#PART_SelectedPipe (checked on the built controls by
+  StyleFamilyTests.TabStripItemHasTheFluentPartsTabsAxamlTargets and
+  TabItemHasTheFluentPartsTabsAxamlTargets; TabItemLooksLikeTabStripItem
+  compares the two looks state by state). Fluent colours the layout root on
+  hover, press and selection, so those states are set here too.
 -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-  <Style Selector="TabStripItem">
+  <Style Selector="TabStripItem, TabItem">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Padding" Value="0,6,0,0" />
     <Setter Property="Margin" Value="0,0,22,0" />
@@ -35,26 +45,26 @@
     </Setter>
   </Style>
   <!-- The text sits 8 px above the bottom; the underline takes the lowest 3 of them. -->
-  <Style Selector="TabStripItem /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="TabStripItem /template/ ContentPresenter#PART_ContentPresenter, TabItem /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Margin" Value="2,0,2,8" />
   </Style>
-  <Style Selector="TabStripItem /template/ Border#PART_LayoutRoot">
+  <Style Selector="TabStripItem /template/ Border#PART_LayoutRoot, TabItem /template/ Border#PART_LayoutRoot">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="TextElement.Foreground" Value="{DynamicResource SecondaryTextBrush}" />
   </Style>
-  <Style Selector="TabStripItem:pointerover /template/ Border#PART_LayoutRoot, TabStripItem:pressed /template/ Border#PART_LayoutRoot">
+  <Style Selector="TabStripItem:pointerover /template/ Border#PART_LayoutRoot, TabStripItem:pressed /template/ Border#PART_LayoutRoot, TabItem:pointerover /template/ Border#PART_LayoutRoot, TabItem:pressed /template/ Border#PART_LayoutRoot">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="TextElement.Foreground" Value="{DynamicResource SecondaryTextBrush}" />
   </Style>
-  <Style Selector="TabStripItem:selected">
+  <Style Selector="TabStripItem:selected, TabItem:selected">
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
   </Style>
-  <Style Selector="TabStripItem:selected /template/ Border#PART_LayoutRoot, TabStripItem:selected:pointerover /template/ Border#PART_LayoutRoot, TabStripItem:selected:pressed /template/ Border#PART_LayoutRoot">
+  <Style Selector="TabStripItem:selected /template/ Border#PART_LayoutRoot, TabStripItem:selected:pointerover /template/ Border#PART_LayoutRoot, TabStripItem:selected:pressed /template/ Border#PART_LayoutRoot, TabItem:selected /template/ Border#PART_LayoutRoot, TabItem:selected:pointerover /template/ Border#PART_LayoutRoot, TabItem:selected:pressed /template/ Border#PART_LayoutRoot">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="TextElement.Foreground" Value="{DynamicResource PrimaryTextBrush}" />
   </Style>
   <!-- On :selected, not on every item: the template's own Height="2" outranks a style without a pseudo-class. -->
-  <Style Selector="TabStripItem:selected /template/ Border#PART_SelectedPipe">
+  <Style Selector="TabStripItem:selected /template/ Border#PART_SelectedPipe, TabItem:selected /template/ Border#PART_SelectedPipe">
     <Setter Property="Height" Value="3" />
     <Setter Property="Margin" Value="0" />
     <Setter Property="CornerRadius" Value="0" />
@@ -62,13 +72,18 @@
     <Setter Property="VerticalAlignment" Value="Bottom" />
     <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
   </Style>
-  <Style Selector="TabStripItem:disabled /template/ Border#PART_LayoutRoot">
+  <Style Selector="TabStripItem:disabled /template/ Border#PART_LayoutRoot, TabItem:disabled /template/ Border#PART_LayoutRoot">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="TextElement.Foreground" Value="{DynamicResource MutedTextBrush}" />
   </Style>
 
+  <!-- A page's tabs sit on the hairline as the shelf's do: as C.6 writes, the 2 px Fluent leaves under a TabControl's tabs is taken away. The selector names the placement (tabs on top, Fluent's default), because Fluent's margin outranks a selector without one; with "TabControl /template/" alone, TabItemLooksLikeTabStripItem finds 2 px under every page tab. -->
+  <Style Selector="TabControl[TabStripPlacement=Top] /template/ ItemsPresenter#PART_ItemsPresenter">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+
   <!-- "Pipeline (10)" paints as "Pipeline 10": the bare count after the name, quieter (ShelfTabButton.vb:35-56); the accessible name keeps the parentheses. -->
-  <Style Selector="TabStripItem TextBlock.tab-count">
+  <Style Selector="TabStripItem TextBlock.tab-count, TabItem TextBlock.tab-count">
     <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
     <Setter Property="Margin" Value="5,0,0,0" />
   </Style>
