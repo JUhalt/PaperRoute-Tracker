@@ -1,0 +1,32 @@
+<!--
+  The shell's classes (shell design 2.1; B6a), around the pages rather than on
+  any one of them, moved out of Board.axaml unchanged, each with today's font
+  and colour:
+
+    banner         the example banner: AccentMutedBackground, 16,8 inset,
+                   PrimaryText (Form1.Example.vb:36-60)
+    notice-strip   the status line under the page: MutedText on the board,
+                   inset 22,4,0,6 (Form1.vb:646-652)
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Style Selector="Border.banner">
+    <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
+    <Setter Property="Padding" Value="16,8" />
+  </Style>
+  <Style Selector="Border.banner TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <Style Selector="Border.notice-strip">
+    <Setter Property="Background" Value="{DynamicResource BoardBackgroundBrush}" />
+    <Setter Property="Padding" Value="22,4,0,6" />
+  </Style>
+  <Style Selector="Border.notice-strip TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+
+</Styles>

@@ -8,6 +8,7 @@ using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Board;
 using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop.Tests;
 
@@ -495,8 +496,11 @@ public sealed class LibrarySessionTests
     }
 
     // The shell as the app makes it, with the waits the tests use.
-    internal static ShellViewModel ShellOver(ILibrarySession session) =>
-        new(session, new BoardViewModel(session, new ImmediateDebouncer(), new QueuedUiDispatcher()));
+    internal static ShellViewModel ShellOver(ILibrarySession session)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        return new(session, new BoardViewModel(session, new ImmediateDebouncer(), dispatcher), PageCatalog.Standard, dispatcher, new ImmediateDebouncer());
+    }
 
     private DiskLibrarySession OpenSession() => new(
         Path.Combine(_root, "data"),

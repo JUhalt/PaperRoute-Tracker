@@ -44,21 +44,40 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
     private readonly ILibrarySession _session;
 
+    private readonly Navigator _navigator;
+
     // "7 manuscripts" under the brand once the Board has rendered; empty
     // before (Form1.Shell.vb:187-194, 420-426).
     [ObservableProperty]
     private string _railSummary = string.Empty;
 
-    public ShellViewModel(ILibrarySession session, BoardViewModel board)
+    // The pages come from the catalog (shell design 2.3), shown through the
+    // navigator, the one way to switch pages, which starts on the Board. The
+    // catalog's Board row is made to give this Board, the one the window's
+    // BoardView shows, so the app never holds a second Board. The dispatcher
+    // and the debouncer go to the pages the navigator makes; the Board has
+    // its own.
+    public ShellViewModel(ILibrarySession session, BoardViewModel board, PageCatalog catalog, IUiDispatcher dispatcher, IDebouncer debouncer)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(board);
+        ArgumentNullException.ThrowIfNull(catalog);
         _session = session;
         NoticeStrip.Notice(LoadingText);
         NoticeStrip.PropertyChanged += OnNoticeStripPropertyChanged;
         Board = board;
         Board.Interactions = this;
-        CurrentPage = board;
+
+        var pages = new PageCatalog(catalog.Rows.Select(row => row.Key == PageKey.Board ? row with { Make = _ => board } : row));
+        _navigator = new Navigator(pages, session, this, dispatcher, debouncer);
+        _navigator.CurrentChanged += (_, _) => OnPropertyChanged(nameof(CurrentPage));
+
+        // Nothing is shown yet, so no leave is asked and the move ends here.
+        Task<bool> first = _navigator.GoAsync(new PageRequest(PageKey.Board));
+        if (!first.IsCompletedSuccessfully || !first.GetAwaiter().GetResult())
+        {
+            throw new InvalidOperationException("The navigator did not show the Board first.");
+        }
 
         // Today's order and names (Form1.Shell.vb:230-237); only the Board has a command.
         RailPages =
@@ -131,10 +150,15 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
     public BoardViewModel Board { get; }
 
-    // The page shown, whose leave guard the window's close asks (shell design
-    // 3.1 row 5): the Board, the trial's one page, until the page host (B6a)
-    // shows others. Tests put a page of their own here.
-    public IPage CurrentPage { get; internal set; }
+    // The one way to switch pages (shell design 2.3). The rail, the keys and
+    // the Board's links reach it from B6b on; tests reach it now.
+    public INavigator Navigator => _navigator;
+
+    // The page shown, the navigator's, whose leave guard the window's close
+    // asks (shell design 3.1 row 5) and whose title names the page host
+    // (B6a). It changes, and says so, whenever the navigator moves. Never
+    // null: the navigator shows the Board from the start.
+    public IPage CurrentPage => _navigator.CurrentPage ?? Board;
 
     // Board, Library, Journals, Deadlines, Insights, Import & Export.
     public IReadOnlyList<RailItemViewModel> RailPages { get; }

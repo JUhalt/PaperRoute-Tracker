@@ -12,10 +12,6 @@
     meta           12 px SecondaryText (the route text, Form1.vb:3314-3325)
     empty          an empty shelf's message, SecondaryText, 12 px inset
                    (Form1.vb:3552-3566)
-    banner         the example banner: AccentMutedBackground, 16,8 inset,
-                   PrimaryText (Form1.Example.vb:36-60)
-    notice-strip   the status line under the page: MutedText on the board,
-                   inset 22,4,0,6 (Form1.vb:646-652)
     link           a link button: AccentBrush, AccentSecondary while pressed,
                    underlined while hovered (LinkLabel, Form1.vb:495-503);
                    with card-title, a card's title: 14 px bold PrimaryText,
@@ -82,24 +78,6 @@
     <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
     <Setter Property="Padding" Value="12" />
     <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
-
-  <Style Selector="Border.banner">
-    <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
-    <Setter Property="Padding" Value="16,8" />
-  </Style>
-  <Style Selector="Border.banner TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
-
-  <Style Selector="Border.notice-strip">
-    <Setter Property="Background" Value="{DynamicResource BoardBackgroundBrush}" />
-    <Setter Property="Padding" Value="22,4,0,6" />
-  </Style>
-  <Style Selector="Border.notice-strip TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
-    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
   </Style>
 
   <!--

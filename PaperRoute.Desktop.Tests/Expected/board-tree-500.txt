@@ -17,30 +17,6 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                 Text | name="PaperRoute" | help="" | id="" | tabstop=no | tab=-
                 Text | name="Track • Submit • Publish" | help="" | id="" | tabstop=no | tab=-
                 Text | name="500 manuscripts" | help="" | id="RailSummary" | tabstop=no | tab=-
-              None | name="" | help="" | id="" | tabstop=no | tab=-
-                None | name="" | help="" | id="" | tabstop=no | tab=-
-                List | name="" | help="" | id="RailCommands" | tabstop=no | tab=-
-                  None | name="" | help="" | id="" | tabstop=no | tab=-
-                    None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                      None | name="" | help="" | id="" | tabstop=no | tab=-
-                        None | name="" | help="" | id="" | tabstop=no | tab=-
-                          Button | name="Online" | help="Not in the trial (read-only)" | id="Rail.Online" | tabstop=yes | tab=-
-                            None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                              None | name="" | help="" | id="" | tabstop=no | tab=-
-                                None | name="" | help="" | id="" | tabstop=no | tab=-
-                                Text | name="Online" | help="" | id="" | tabstop=no | tab=-
-                        None | name="" | help="" | id="" | tabstop=no | tab=-
-                          Button | name="Settings" | help="Not in the trial (read-only)" | id="Rail.Settings" | tabstop=yes | tab=-
-                            None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                              None | name="" | help="" | id="" | tabstop=no | tab=-
-                                None | name="" | help="" | id="" | tabstop=no | tab=-
-                                Text | name="Settings" | help="" | id="" | tabstop=no | tab=-
-                        None | name="" | help="" | id="" | tabstop=no | tab=-
-                          Button | name="Help" | help="Not in the trial (read-only)" | id="Rail.Help" | tabstop=yes | tab=-
-                            None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                              None | name="" | help="" | id="" | tabstop=no | tab=-
-                                None | name="" | help="" | id="" | tabstop=no | tab=-
-                                Text | name="Help" | help="" | id="" | tabstop=no | tab=-
               List | name="Pages" | help="" | id="RailPages" | tabstop=no | tab=-
                 None | name="" | help="" | id="" | tabstop=no | tab=-
                   None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
@@ -83,9 +59,31 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                             None | name="" | help="" | id="" | tabstop=no | tab=-
                               None | name="" | help="" | id="" | tabstop=no | tab=-
                               Text | name="Import & Export" | help="" | id="" | tabstop=no | tab=-
-          None | name="" | help="" | id="NoticeStrip" | tabstop=no | tab=-
-            Text | name="Loaded 500 manuscripts from local storage." | help="" | id="Notice" | tabstop=no | tab=-
-          None | name="" | help="" | id="BoardHost" | tabstop=no | tab=-
+              None | name="" | help="" | id="" | tabstop=no | tab=-
+                None | name="" | help="" | id="" | tabstop=no | tab=-
+                List | name="" | help="" | id="RailCommands" | tabstop=no | tab=-
+                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                    None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
+                      None | name="" | help="" | id="" | tabstop=no | tab=-
+                        None | name="" | help="" | id="" | tabstop=no | tab=-
+                          Button | name="Online" | help="Not in the trial (read-only)" | id="Rail.Online" | tabstop=yes | tab=-
+                            None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
+                              None | name="" | help="" | id="" | tabstop=no | tab=-
+                                None | name="" | help="" | id="" | tabstop=no | tab=-
+                                Text | name="Online" | help="" | id="" | tabstop=no | tab=-
+                        None | name="" | help="" | id="" | tabstop=no | tab=-
+                          Button | name="Settings" | help="Not in the trial (read-only)" | id="Rail.Settings" | tabstop=yes | tab=-
+                            None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
+                              None | name="" | help="" | id="" | tabstop=no | tab=-
+                                None | name="" | help="" | id="" | tabstop=no | tab=-
+                                Text | name="Settings" | help="" | id="" | tabstop=no | tab=-
+                        None | name="" | help="" | id="" | tabstop=no | tab=-
+                          Button | name="Help" | help="Not in the trial (read-only)" | id="Rail.Help" | tabstop=yes | tab=-
+                            None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
+                              None | name="" | help="" | id="" | tabstop=no | tab=-
+                                None | name="" | help="" | id="" | tabstop=no | tab=-
+                                Text | name="Help" | help="" | id="" | tabstop=no | tab=-
+          None | name="Board" | help="" | id="PageHost" | tabstop=no | tab=-
             Custom | name="" | help="" | id="BoardView" | tabstop=no | tab=-
               None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                 None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -995,6 +993,8 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="" | tabstop=no | tab=-
                                 None | name="" | help="" | id="PART_ScrollBarsSeparator" | tabstop=no | tab=-
+          None | name="" | help="" | id="NoticeStrip" | tabstop=no | tab=-
+            Text | name="Loaded 500 manuscripts from local storage." | help="" | id="Notice" | tabstop=no | tab=-
 # tab order (up to 40 stops)
 1 | RadioButton | RadioButton | name="Board" | id="Rail.Board"
 2 | TextBox | Edit | name="Search the board (Ctrl+F)" | id="BoardSearch"
