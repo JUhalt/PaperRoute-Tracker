@@ -19,6 +19,19 @@
 #
 # -Judge checks a results file and a record that already exist and changes
 # nothing, so the verdict can be tried anywhere.
+#
+# Run by hand only on a test Mac, never on a Mac someone uses. While it runs,
+# the step's keychain is the account's default and only keychain: quit every
+# other program first, since an item any program adds meanwhile lands in the
+# step's keychain and is deleted with it. If a run is cut off before it ends
+# (the terminal closed, the process killed), the login keychain stays off the
+# search list; the script prints the two commands that put it back before it
+# switches, and on a usual Mac they are:
+#   security list-keychains -d user -s ~/Library/Keychains/login.keychain-db
+#   security default-keychain -d user -s ~/Library/Keychains/login.keychain-db
+# Pass folders under the home folder, for example
+#   -Out "$HOME/k3-out" -KeychainFolder "$HOME/k3-keychain"
+# (relative paths and a leading ~ are made full here before any tool sees them).
 param(
     [Parameter(Mandatory)] [string] $Out,
     # Where the step's keychain file is made: inside the workspace, outside
@@ -31,6 +44,20 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
+
+# Each folder or file as a full path, once, before any is used: PowerShell
+# resolves a relative path or a leading ~ itself, but the security tool,
+# dotnet test and the tests (through the two environment variables) would
+# take it as it was typed.
+function Resolve-FullPath([string] $Path) {
+    if (-not $Path) { return $Path }
+    return $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
+}
+$Out = Resolve-FullPath $Out
+$KeychainFolder = Resolve-FullPath $KeychainFolder
+$Trx = Resolve-FullPath $Trx
+$Record = Resolve-FullPath $Record
+
 $expectedTests = 'TheKeychainKeepsAndReturnsTheMasterKey', 'AMissingItemIsNotFound', 'ADuplicateAddReadsBackTheStoredKey'
 $expectedCalls = [ordered]@{
     'store'     = ': store: SecItemAdd status 0 \(errSecSuccess\)'
@@ -111,6 +138,7 @@ $problems = [System.Collections.Generic.List[string]]::new()
 $before = @(Get-Paths (& security default-keychain -d user 2>&1)) | Select-Object -First 1
 $beforeList = @(Get-Paths (& security list-keychains -d user 2>&1))
 Write-Host "Before the step: the default keychain is '$before'; the search list is: $($beforeList -join ', ')."
+Write-Host "If this run is cut off before it ends, these two commands put them back: security list-keychains -d user -s $(($beforeList | ForEach-Object { "'$_'" }) -join ' ') and security default-keychain -d user -s '$before'"
 
 $password = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(24))
 Write-Host "::add-mask::$password"
