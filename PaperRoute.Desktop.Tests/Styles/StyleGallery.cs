@@ -119,8 +119,8 @@ internal sealed class StyleGallery : UserControl
         var more = new WrapPanel { Orientation = Orientation.Horizontal };
         more.Children.Add(Spaced(_focused));
         more.Children.Add(Spaced(MakeButton("Compact", "Compact", ["compact"])));
-        more.Children.Add(Spaced(MakeButton("QuietIcon", "⋯", ["quiet", "icon"])));
-        more.Children.Add(Spaced(With(MakeButton("QuietIconHovered", "⋯", ["quiet", "icon"]), ":pointerover")));
+        more.Children.Add(Spaced(MakeButton("QuietIcon", "···", ["quiet", "icon"])));
+        more.Children.Add(Spaced(With(MakeButton("QuietIconHovered", "···", ["quiet", "icon"]), ":pointerover")));
         more.Children.Add(Spaced(MakeButton("Link", "View in Deadlines →", ["link"])));
         more.Children.Add(Spaced(With(MakeButton("LinkHovered", "Hovered link", ["link"]), ":pointerover")));
         more.Children.Add(Spaced(Pressed(MakeButton("LinkPressed", "Pressed link", ["link"]))));
@@ -190,7 +190,7 @@ internal sealed class StyleGallery : UserControl
         };
         Grid.SetColumn(statusText, 1);
         top.Children.Add(statusText);
-        Button more = MakeButton(name + "More", "⋯", ["quiet", "icon"]);
+        Button more = MakeButton(name + "More", "···", ["quiet", "icon"]);
         Grid.SetColumn(more, 2);
         top.Children.Add(more);
 

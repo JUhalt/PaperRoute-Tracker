@@ -10,7 +10,9 @@ namespace PaperRoute.Desktop.Tests.Legibility;
 // of the 2 px frame around its bounds) and the surface token; the token
 // ratio, ink token against surface token, where both exist; the contrast of
 // its strongest pixel against the surface; how many of its pixels are full
-// ink, exactly the ink's colour; and its bounds.
+// ink, exactly the ink's colour; and its bounds. As a diagnostic, how many of
+// its pixels stand out from the surface by more than 1.5:1 (the R7 probe,
+// part 2.6, records it; no rule judges it).
 internal sealed record DrawnText(
     string ThemeCase,
     string Subject,
@@ -25,8 +27,14 @@ internal sealed record DrawnText(
     int FullInk,
     PixelRect Bounds)
 {
+    // The contrast against the surface above which a pixel counts in PixelsOver.
+    public const double DiagnosticLine = 1.5;
+
     // How far the strongest pixel sits above R7's line.
     public double Margin => Strongest - Thresholds.Text;
+
+    // How many of its pixels stand out from the surface by more than DiagnosticLine.
+    public int PixelsOver { get; init; }
 }
 
 internal static partial class Rules
