@@ -38,6 +38,10 @@ internal sealed class StandInSection(string key = "Overview") : IManuscriptSecti
     // An editor is open on an existing row whose fields are complete.
     public bool EditorOpen { get; set; }
 
+    // Pending input begins and ends without PendingChanged, as a section
+    // that missed telling the frame would, so the bar is not recomputed.
+    public bool Quiet { get; set; }
+
     // The tag box's text: pending input until it joins the copy.
     public string TypedTag
     {
@@ -126,7 +130,7 @@ internal sealed class StandInSection(string key = "Overview") : IManuscriptSecti
 
     private void Notify(bool before)
     {
-        if (before != HasPendingInput())
+        if (!Quiet && before != HasPendingInput())
         {
             PendingChanged?.Invoke(this, EventArgs.Empty);
         }

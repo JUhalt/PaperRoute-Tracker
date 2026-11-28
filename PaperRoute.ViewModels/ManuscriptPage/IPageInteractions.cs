@@ -1,0 +1,44 @@
+namespace PaperRoute.ViewModels.ManuscriptPage;
+
+// The answers to the save question.
+public enum SaveChoice
+{
+    Yes,
+    No,
+    Cancel,
+}
+
+// The manuscript page's questions to the person (build 9's design, 2.2,
+// critique S9). The page owns it, so no file of the shell's is edited; its
+// window implementation comes with the page's view (V1a), and tests answer
+// through a scripted stand-in. Notices still go through the shell's
+// IInteractions. Later pull requests add the Delete confirmation (X1) and
+// opening a link (J1).
+public interface IPageInteractions
+{
+    // The save question on leaving, worded as LeaveQuestion says, for the
+    // saved title and the hint of the leave's kind. Cancel also stands for
+    // Esc and for the question's window closed.
+    Task<SaveChoice> AskToSaveAsync(string title, string hint);
+}
+
+// The save question as today's message box asks it
+// (Form1.ManuscriptPage.vb:1269-1282): its words, caption, buttons and
+// default. The window that shows it reads them here.
+public static class LeaveQuestion
+{
+    public const string Caption = "Unsaved Changes";
+
+    // The title named when the library no longer holds the record
+    // (Form1.ManuscriptPage.vb:1269).
+    public const string UnnamedTitle = "this manuscript";
+
+    // The buttons, in order, and the one Enter presses.
+    public static IReadOnlyList<SaveChoice> Choices { get; } = [SaveChoice.Yes, SaveChoice.No, SaveChoice.Cancel];
+
+    public static SaveChoice DefaultChoice => SaveChoice.Yes;
+
+    // The question, a blank line, and the hint.
+    public static string Text(string title, string hint) =>
+        "Save your changes to '" + title + "'?" + Environment.NewLine + Environment.NewLine + hint;
+}
