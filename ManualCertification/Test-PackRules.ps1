@@ -291,6 +291,10 @@ Invoke-Case 'identity: the rehearsal identity changes id, title and bundle id an
         $values = { param($pairs, $names) foreach ($name in $names) { @($pairs | Where-Object { $_.Name -ceq $name })[0].Value } }
         Assert-Same "$($rehearsal.packId) | $($rehearsal.title)" (& $values $test 'packId', 'packTitle') "the $($row.rid) rehearsal id and title"
         Assert-Same "$($release.packId) | $($release.title)" (& $values $real 'packId', 'packTitle') "the $($row.rid) release id and title"
+        if ((Get-ReleaseSystem -Rid $row.rid) -ceq 'macOS') {
+            Assert-Same $rehearsal.bundleId (& $values $test 'bundleId') "the $($row.rid) rehearsal bundle id"
+            Assert-Same $release.bundleId (& $values $real 'bundleId') "the $($row.rid) release bundle id"
+        }
     }
     Assert-Throws 'known identity' 'test' { Get-SampleArguments -Rid 'win-x64' -Identity 'test' }
 }
