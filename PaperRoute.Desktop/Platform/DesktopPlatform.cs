@@ -8,9 +8,9 @@ namespace PaperRoute.Desktop.Platform;
 // before anything could read a stored key (start-up design 2.4, step 2), as
 // Program.vb:44 registers WindowsPlatform today. On Windows that is today's
 // WindowsPlatform, unchanged, so the new app and PaperRoute 1.0.x read each
-// other's DPAPI keys. On macOS the key protector is registered (K3); the
-// launcher and file identity keep the core's defaults there, and Linux keeps
-// all three until its keyring pull request (K2 of build 6).
+// other's DPAPI keys. On macOS the key protector is registered (K3) and on
+// Linux it comes with K2 of build 6; off Windows the launcher and file
+// identity keep the core's defaults.
 public static class DesktopPlatform
 {
     public static void Register()
