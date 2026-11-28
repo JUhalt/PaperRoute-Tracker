@@ -27,7 +27,7 @@ Write-Host ('Pack rules self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTab
 
 # The number of Invoke-Case calls below. A run that counts fewer has skipped
 # cases, and fails.
-$definedCases = 22
+$definedCases = 23
 $results = [Collections.Generic.List[object]]::new()
 
 function Invoke-Case([string] $Name, [scriptblock] $Body) {
@@ -163,6 +163,17 @@ Invoke-Case 'matrix shape: packaging/release-matrix.json has the four rows; each
     }
     $twice = New-DoctoredMatrix { param($m) $m.rows = @($m.rows) + @($m.rows[0] | ConvertTo-Json -Depth 20 | ConvertFrom-Json -Depth 20) } | ConvertTo-Json -Depth 20
     Assert-Throws 'matrix shape' "'win-x64' twice" { ConvertFrom-ReleaseMatrix -Json $twice }
+}
+
+Invoke-Case 'matrix shape: Read-ReleaseMatrix reads packaging/release-matrix.json by default and refuses a missing file' {
+    # The call the packing script makes: no path, so the module finds the file
+    # from its own folder (the path's case matters on Linux and macOS).
+    $read = Read-ReleaseMatrix
+    foreach ($key in 'velopack', 'packAuthors', 'program', 'identities', 'rows') {
+        Assert-Same ($matrix.$key | ConvertTo-Json -Depth 20 -Compress) ($read.$key | ConvertTo-Json -Depth 20 -Compress) "the default matrix file's $key"
+    }
+    Assert-Same 'win-x64 | linux-x64 | osx-arm64 | osx-x64' @($read.rows | ForEach-Object rid) "the default matrix file's rows"
+    Assert-Throws 'matrix shape' 'no-such.json' { Read-ReleaseMatrix -Path (Join-Path $repoRoot 'packaging/no-such.json') }
 }
 
 Invoke-Case 'known runtime: an unknown runtime throws' {
