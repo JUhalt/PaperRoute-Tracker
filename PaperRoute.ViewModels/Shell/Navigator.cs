@@ -35,6 +35,13 @@ public sealed class Navigator : INavigator
         Moved,
     }
 
+    // Raised once a move has changed the page shown or its request (a new
+    // section of the manuscript shown included), with both history stacks
+    // already updated; never for a refusal or for the request already shown.
+    // It is raised while the move is still under way, so a handler cannot
+    // switch pages: the shell only reports the change to the page host.
+    public event EventHandler? CurrentChanged;
+
     // What each page's factory is given.
     public ShellServices Services { get; }
 
@@ -67,6 +74,11 @@ public sealed class Navigator : INavigator
             {
                 _back.Push(left);
                 _forward.Clear();
+            }
+
+            if (!Equals(left, Current))
+            {
+                CurrentChanged?.Invoke(this, EventArgs.Empty);
             }
 
             return move != Move.Refused;
@@ -127,6 +139,11 @@ public sealed class Navigator : INavigator
             if (left is not null)
             {
                 to.Push(left);
+            }
+
+            if (!Equals(left, Current))
+            {
+                CurrentChanged?.Invoke(this, EventArgs.Empty);
             }
 
             return true;
