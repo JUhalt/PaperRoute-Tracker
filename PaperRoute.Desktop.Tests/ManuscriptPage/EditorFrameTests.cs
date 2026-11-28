@@ -935,7 +935,7 @@ public sealed class EditorFrameTests : StorageCheckedTests
         {
             Store = store;
             Saved = saved;
-            Frame = new ManuscriptEditorViewModel(store, Notices, Timer, sections);
+            Frame = new ManuscriptEditorViewModel(store, Notices, new ScriptedInteractions(), Timer, sections);
             Title = new TypedText(Frame.Copy, TypedField.Title);
         }
 
