@@ -27,7 +27,7 @@ Write-Host ('Pack rules self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTab
 
 # The number of Invoke-Case calls below. A run that counts fewer has skipped
 # cases, and fails.
-$definedCases = 21
+$definedCases = 22
 $results = [Collections.Generic.List[object]]::new()
 
 function Invoke-Case([string] $Name, [scriptblock] $Body) {
@@ -356,6 +356,14 @@ Invoke-Case 'delta base: 1.1.0-0 is accepted' {
     Assert-True (Test-DeltaBase -BaseVersion '1.1.0-0') '1.1.0-0 is refused as a delta base.'
     Assert-Same '1.1.0-0' (Select-DeltaBase -Version '1.1.0-preview.1' -BaseVersion @('1.0.9', '1.1.0-0')) 'the base 1.1.0-preview.1 takes'
     Assert-True (Test-DeltaBase -BaseVersion '1.1.0') '1.1.0 is refused as a delta base.'
+}
+
+Invoke-Case 'delta base: the highest allowed base below the new version is chosen, in any order' {
+    # Two or three allowed lower bases each time, with the answer first, last
+    # and in the middle, so that neither the lowest nor a fixed position wins.
+    Assert-Same '1.1.0-preview.3' (Select-DeltaBase -Version '1.1.0-preview.4' -BaseVersion @('1.1.0-preview.3', '1.0.1', '1.1.0-preview.1', '1.1.0-preview.10')) 'the base 1.1.0-preview.4 takes (answer first)'
+    Assert-Same '1.1.0-preview.3' (Select-DeltaBase -Version '1.1.0-preview.4' -BaseVersion @('1.1.0-preview.10', '1.1.0-preview.1', '1.0.1', '1.1.0-preview.3')) 'the base 1.1.0-preview.4 takes (answer last)'
+    Assert-Same '1.1.0-preview.10' (Select-DeltaBase -Version '1.1.0-rc.1' -BaseVersion @('1.1.0-preview.2', '1.1.0-preview.10', '1.1.0-0', '1.1.0', '1.0.9')) 'the base 1.1.0-rc.1 takes (answer in the middle)'
 }
 
 Invoke-Case 'delta base: no base gives a full package only' {
