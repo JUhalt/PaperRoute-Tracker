@@ -348,8 +348,14 @@ public sealed class ShellWindowTests : StorageCheckedTests
                 string before = board.Shell.Notice;
                 board.Click(link);
                 pages.Add(board.Shell.Navigator.Current?.Page.Name + (board.Shell.Notice == before ? string.Empty : $" (notice \"{board.Shell.Notice}\")"));
-                Assert.IsTrue(board.Shell.Navigator.GoBackAsync().GetAwaiter().GetResult(), "Back did not return to the Board.");
-                Dispatcher.UIThread.RunJobs();
+
+                // A link that opened nothing leaves the Board shown and no
+                // history; the list then names it, and Back is not asked.
+                if (board.Shell.Navigator.Current?.Page != PageKey.Board)
+                {
+                    Assert.IsTrue(board.Shell.Navigator.GoBackAsync().GetAwaiter().GetResult(), "Back did not return to the Board.");
+                    Dispatcher.UIThread.RunJobs();
+                }
             }
 
             using (BoardWindow board = BoardWindow.Show(example))
