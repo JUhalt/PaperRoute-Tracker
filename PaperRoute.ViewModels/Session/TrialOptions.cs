@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using PaperRoute.ViewModels.Startup;
 
 namespace PaperRoute.ViewModels.Session;
 
@@ -17,12 +18,34 @@ namespace PaperRoute.ViewModels.Session;
 //   --platform-check <file>.json  a real window on the example: try the file
 //                              dialog, the launcher and a restart once each,
 //                              write the outcomes as JSON, exit (step 15)
+// and the start-up design's first arguments (2.1, 2.4a, 2.4b; build 6, I3):
+//   --example                  the example, as a plain start opens it until
+//                              W1a makes a plain start open the person's own
+//                              library
+//   --test-root <folder>       every storage root inside <folder>, an existing
+//                              direct child of the temporary folder named
+//                              PaperRoute-Test- and 8 hex digits (TestRoot)
+//   --start-check <file>.json --action hold
+//                              a check mode with no window: start-up's steps
+//                              to the hold, then hold until another copy asks
+//                              it to come forward, a SIGTERM (Linux, macOS) or
+//                              60 s, and write what came (StartCheck); with
+//                              --test-root, or with --example
+//   --action no-home           the same check mode, whose data-root step
+//                              fails as it does when the system names no home
+//                              folder, so a test sees the no-window message
+//                              off Windows (exit 1, the sentence on standard
+//                              error)
 // "--snapshot" (the real profile, d1 step 14) is not built, and says so.
 // "--measure" and "--self-check" do not go together: one opens a window, the
 // other none. "--platform-check" goes with none of "--self-check", "--measure"
-// and "--snapshot-from". Whether the file named may be written is checked after parsing
+// and "--snapshot-from". "--start-check" goes with none of the trial's modes
+// and needs "--action"; "--test-root" is accepted only with "--start-check";
+// "--example" chooses the library as "--test-root" and "--snapshot-from" do,
+// so it goes with neither. Whether the file named may be written is checked after parsing
 // (BoardMeasurementReport.RefusalFor for "--measure", PlatformCheckReport.RefusalFor
-// for "--platform-check"), before any session starts.
+// for "--platform-check", StartCheck.RefusalFor for "--start-check"), and the
+// test root by TestRoot.RefusalFor, before any session starts.
 // Arguments the trial does not know are left to Avalonia, as before.
 // Parsing reads no file and calls nothing in the core.
 public sealed class TrialOptions
@@ -33,6 +56,12 @@ public sealed class TrialOptions
     public const string MeasureArgument = "--measure";
     public const string PlatformCheckArgument = "--platform-check";
     public const string AfterIdleArgument = "--after-idle";
+    // The core's own word, which today's app opens the example with; a
+    // constant, so naming it calls nothing in the core.
+    public const string ExampleArgument = ExampleLibraryService.Argument;
+    public const string TestRootArgument = "--test-root";
+    public const string StartCheckArgument = "--start-check";
+    public const string ActionArgument = "--action";
     public const string TodayFormat = "yyyy-MM-dd";
 
     private TrialOptions()
@@ -55,6 +84,18 @@ public sealed class TrialOptions
 
     // The JSON file named after --platform-check, or null.
     public string? PlatformCheckFile { get; private set; }
+
+    // --example: the example library, by name.
+    public bool Example { get; private set; }
+
+    // The folder named after --test-root, or null.
+    public string? TestRoot { get; private set; }
+
+    // The JSON record named after --start-check, or null when not a check.
+    public string? StartCheckFile { get; private set; }
+
+    // What --action names; set only with --start-check.
+    public StartCheckAction? Action { get; private set; }
 
     // True with the options, or false with a plain message.
     public static bool TryParse(
@@ -168,6 +209,60 @@ public sealed class TrialOptions
 
                 parsed.PlatformCheckFile = args[++index];
             }
+            else if (Is(argument, ExampleArgument))
+            {
+                parsed.Example = true;
+            }
+            else if (Is(argument, TestRootArgument))
+            {
+                if (parsed.TestRoot is not null)
+                {
+                    error = "\"--test-root\" is given twice.";
+                    return false;
+                }
+
+                if (!HasValue(args, index))
+                {
+                    error = "\"--test-root\" needs the full path of a folder made for the test after it.";
+                    return false;
+                }
+
+                parsed.TestRoot = args[++index];
+            }
+            else if (Is(argument, StartCheckArgument))
+            {
+                if (parsed.StartCheckFile is not null)
+                {
+                    error = "\"--start-check\" is given twice.";
+                    return false;
+                }
+
+                if (!HasValue(args, index))
+                {
+                    error = "\"--start-check\" needs the full path of the JSON file to write after it.";
+                    return false;
+                }
+
+                parsed.StartCheckFile = args[++index];
+            }
+            else if (Is(argument, ActionArgument))
+            {
+                if (parsed.Action is not null)
+                {
+                    error = "\"--action\" is given twice.";
+                    return false;
+                }
+
+                StartCheckAction? action = index + 1 < args.Count ? StartCheckActions.Parse(args[index + 1]) : null;
+                if (action is null)
+                {
+                    error = "\"--action\" needs one of: " + string.Join(", ", StartCheckActions.Names) + ".";
+                    return false;
+                }
+
+                parsed.Action = action;
+                index++;
+            }
         }
 
         if (parsed.Today is not null && parsed.SnapshotFrom is null)
@@ -206,10 +301,56 @@ public sealed class TrialOptions
             return false;
         }
 
+        if (parsed.StartCheckFile is null)
+        {
+            if (parsed.Action is not null)
+            {
+                error = "\"--action\" is accepted only with \"--start-check\".";
+                return false;
+            }
+
+            if (parsed.TestRoot is not null)
+            {
+                error = "\"--test-root\" is accepted only with \"--start-check\" in this build.";
+                return false;
+            }
+        }
+        else
+        {
+            if (parsed.Action is null)
+            {
+                error = "\"--start-check\" needs \"--action\" and one of: " + string.Join(", ", StartCheckActions.Names) + ".";
+                return false;
+            }
+
+            if (parsed.SelfCheck || parsed.MeasureFile is not null || parsed.PlatformCheckFile is not null || parsed.SnapshotFrom is not null)
+            {
+                error = "\"--start-check\" runs its own check with no window: leave out \"--self-check\", \"--measure\", " +
+                    "\"--platform-check\" and \"--snapshot-from\".";
+                return false;
+            }
+
+            if (parsed.TestRoot is null && !parsed.Example)
+            {
+                error = "\"--start-check\" needs \"--test-root <folder>\" or \"--example\": it never opens your own library.";
+                return false;
+            }
+        }
+
+        if (parsed.Example && (parsed.TestRoot is not null || parsed.SnapshotFrom is not null))
+        {
+            error = "\"--example\" opens the example library: leave out \"--test-root\" and \"--snapshot-from\".";
+            return false;
+        }
+
         options = parsed;
         error = null;
         return true;
     }
+
+    // True when a value follows args[index]: not blank, and not another argument.
+    private static bool HasValue(IReadOnlyList<string> args, int index) =>
+        index + 1 < args.Count && !string.IsNullOrWhiteSpace(args[index + 1]) && !args[index + 1].StartsWith("--", StringComparison.Ordinal);
 
     private static bool Is(string argument, string name) => string.Equals(argument, name, StringComparison.OrdinalIgnoreCase);
 }

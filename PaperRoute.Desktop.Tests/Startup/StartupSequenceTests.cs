@@ -131,6 +131,29 @@ public sealed class StartupSequenceTests
             [.. s_toTheHold, "ask-to-come-forward", "end-session"]);
     }
 
+    // A hold that throws (a lock file a read-only or full disk will not open)
+    // is a failed step: its error goes on to Main, and the session that began
+    // is ended. It is never read as another copy holding the library, so a
+    // start never exits 0, or 3 in a check mode, as a second copy without a
+    // word, and never asks another copy to come forward.
+    [TestMethod]
+    [DataRow(StartupMode.Person, DisplayName = "a person's start")]
+    [DataRow(StartupMode.Check, DisplayName = "a check mode")]
+    public void AHoldThatThrowsIsAStartupFailureNeverASecondCopy(StartupMode mode)
+    {
+        var refused = new IOException("The lock file could not be opened: the disk is read-only.");
+        var steps = new FakeStartupSteps { Mode = mode, HoldError = refused };
+
+        IOException error = Assert.ThrowsExactly<IOException>(() => StartupSequence.Run([], steps),
+            "A hold that throws must end start-up with its error, not with a second copy's exit code.");
+
+        Assert.AreSame(refused, error, "The hold's own error goes on to the caller.");
+        CallsAre(steps, "A hold that throws must stop start-up before the app and before any request to come forward, " +
+            "and still end the session that began.",
+            [.. s_toTheHold, "end-session"]);
+        Assert.IsNull(steps.AskedRoot, "No copy was asked to come forward.");
+    }
+
     [TestMethod]
     public void TheHoldIsReleasedAndTheExampleEndedEvenWhenTheAppThrows()
     {
@@ -145,6 +168,47 @@ public sealed class StartupSequenceTests
         Assert.AreEqual(Environment.CurrentManagedThreadId, steps.HoldThread, "The hold is taken on the thread that runs start-up.");
         Assert.AreEqual(steps.HoldThread, steps.ReleaseThread,
             "The hold is released on the thread that took it, as the Windows mutex requires.");
+    }
+
+    // Main catches nothing (ProgramSourceTests), so in a real process a step's
+    // error is unhandled, and the runtime ends the process once its search
+    // finds no handler, before any finally block has run. The cleanup must
+    // therefore be done before the error leaves Run, not by a finally that
+    // only a caller's catch would let run. An exception filter shows it here
+    // without ending this process: a filter runs during that search, before
+    // the finally blocks below it, and one that answers false is what a frame
+    // with no handler is. So what the filter sees is what the runtime sees
+    // when it declares the error unhandled.
+    [TestMethod]
+    [DataRow("single-instance", "options platform session data-root error-reports single-instance end-session")]
+    [DataRow("avalonia", "options platform session data-root error-reports single-instance avalonia release-hold end-session")]
+    public void TheHoldIsReleasedAndTheSessionEndedBeforeTheErrorLeavesStartUp(string failAt, string expected)
+    {
+        var steps = new FakeStartupSteps { FailAt = failAt };
+        string? seenAsItLeft = null;
+
+        StepFailedException error = Assert.ThrowsExactly<StepFailedException>(() =>
+        {
+            try
+            {
+                _ = StartupSequence.Run(["--example"], steps);
+            }
+            catch (StepFailedException) when (SeenAsItLeft())
+            {
+                throw;
+            }
+        }, "The step's error goes on to the caller.");
+
+        Assert.AreEqual(failAt, error.Step);
+        Assert.AreEqual(string.Join(", ", Arguments(expected)), seenAsItLeft,
+            $"When \"{failAt}\" throws, the hold must be released and the session ended before the error leaves start-up, " +
+            "because a real process with nothing around Run never runs a finally block.");
+
+        bool SeenAsItLeft()
+        {
+            seenAsItLeft = string.Join(", ", steps.Calls);
+            return false;
+        }
     }
 
     // Not named in the design: its rule that the example's folder is deleted

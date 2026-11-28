@@ -787,15 +787,18 @@ public sealed class BoardMeasurementReport
         RefusalFor(path, TrialOptions.MeasureArgument, "measurement", alsoRefuse);
 
     // The same rule for another mode that writes a JSON file
-    // ("--platform-check"): argument names the mode, what the file holds.
-    // For "--measure" the messages are the ones above, word for word.
+    // ("--platform-check", "--start-check"): argument names the mode, what the
+    // file holds. For "--measure" the messages are the ones above, word for
+    // word; another mode's example file is named after the mode
+    // (platform-check.json, start-check.json).
     public static string? RefusalFor(string path, string argument, string what, IEnumerable<string>? alsoRefuse)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(argument);
         ArgumentException.ThrowIfNullOrWhiteSpace(what);
         bool measure = string.Equals(argument, TrialOptions.MeasureArgument, StringComparison.Ordinal);
+        string exampleFile = argument.TrimStart('-') + ".json";
         string example = measure ? @"C:\Measurements\board.json"
-            : System.OperatingSystem.IsWindows() ? @"C:\Checks\platform-check.json" : "/tmp/platform-check.json";
+            : System.OperatingSystem.IsWindows() ? @"C:\Checks\" + exampleFile : "/tmp/" + exampleFile;
         string localFile = measure ? LocalFileMessage : $"\"{argument}\" needs a local file path such as {example}.";
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
         {
