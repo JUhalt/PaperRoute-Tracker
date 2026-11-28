@@ -86,6 +86,15 @@ public sealed class StartCheckTests
         Assert.IsNotNull(StartCheck.RefusalFor(Path.Combine(_folder, "missing", "hold.json")), "A record in a folder that does not exist was accepted.");
     }
 
+    // A refused path is answered in this mode's words, with an example file
+    // named after this mode, not the platform check's.
+    [TestMethod]
+    public void ARefusedRecordPathNamesTheStartChecksOwnExample()
+    {
+        string example = OperatingSystem.IsWindows() ? @"C:\Checks\start-check.json" : "/tmp/start-check.json";
+        Assert.AreEqual($"\"--start-check\" needs the full path of the JSON file to write, such as {example}.", StartCheck.RefusalFor("hold.json"));
+    }
+
     // The data root is written with the home folder taken out.
     private static void AssertRecord(string json, string state, string? endedBy, string what)
     {
