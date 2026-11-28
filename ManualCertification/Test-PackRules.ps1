@@ -211,12 +211,16 @@ Invoke-Case 'Mac rows pack on a Mac: a Mac row on another host throws, and this 
 
 # ------------------------------------------------------- versions and tracks
 
-Invoke-Case 'version and track: a Stable version has no hyphen' {
+Invoke-Case 'version and track: a Stable version has no hyphen; a malformed version or a leading zero is refused' {
     Assert-Throws 'version and track' '1.1.0-preview.1' { Confirm-ReleaseVersion -Version '1.1.0-preview.1' -Track stable }
     Assert-Throws 'version and track' '1.1.0' { Confirm-ReleaseVersion -Version '1.1.0' -Track preview }
     Assert-Throws 'version and track' '1.1.0-rc.1' { Get-SampleArguments -Rid 'linux-x64' -Track stable -Version '1.1.0-rc.1' }
     Assert-Throws 'version format' 'v1.1.0' { Confirm-ReleaseVersion -Version 'v1.1.0' -Track stable }
     Assert-Throws 'version format' '1.1' { Get-ReleaseTrack -Version '1.1' }
+    # No number with a leading zero, which Velopack would normalize away.
+    foreach ($zero in '01.1.0', '1.01.0', '1.1.00', '1.1.0-rc.01') { Assert-Throws 'version format' "'$zero'" { Get-ReleaseTrack -Version $zero } }
+    Assert-Throws 'version format' '1.1.0-ci.007' { Get-ExpectedAssets -Matrix $matrix -Rid 'linux-x64' -Identity release -Track preview -Version '1.1.0-ci.007' }
+    foreach ($fine in '1.1.0-0', '1.1.0-rc.0', '1.1.0-0a.1', '1.1.0-rc.1-02', '10.0.0') { [void] (Get-ReleaseTrack -Version $fine) }
     Assert-Throws 'known track' 'Stable' { Confirm-ReleaseVersion -Version '1.1.0' -Track 'Stable' }
     Confirm-ReleaseVersion -Version '1.1.0' -Track stable
     Confirm-ReleaseVersion -Version '1.1.0-preview.1' -Track preview

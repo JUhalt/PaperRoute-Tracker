@@ -22,6 +22,10 @@ Set-StrictMode -Version Latest
 
 # release.yml's tag expression without its "v": three numbers and an optional
 # pre-release label. A version with a label is a Preview; one without, Stable.
+# Split-ReleaseVersion also refuses a number with a leading zero (01.1.0,
+# 1.1.0-rc.01), which release.yml lets through: Semantic Versioning forbids
+# it, and Velopack writes the version normalized into its package names, so
+# the names the rules give would differ from Velopack's.
 $script:VersionPattern = '^(?<numeric>\d+\.\d+\.\d+)(?:-(?<label>[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*))?$'
 
 # No delta from a base below 1.1.0-0, the lowest pre-release of 1.1.0: every
@@ -93,10 +97,17 @@ function Split-ReleaseVersion([string] $Version) {
     if ($Version -cnotmatch $script:VersionPattern) {
         throw (New-RuleError 'version format' "'$Version' is not a version release.yml accepts (three numbers and an optional pre-release label, no 'v').")
     }
+    $numeric = [string] $Matches.numeric
+    $label = if ($Matches.ContainsKey('label')) { [string] $Matches.label } else { '' }
+    foreach ($part in @($numeric -split '\.') + @($label -split '\.')) {
+        if ($part -cmatch '^0\d+$') {
+            throw (New-RuleError 'version format' "'$Version' has the number '$part' with a leading zero, which Semantic Versioning forbids and Velopack would rewrite.")
+        }
+    }
     return [pscustomobject] @{
-        Numbers = @($Matches.numeric -split '\.' | ForEach-Object { [bigint]::Parse($_) })
-        Label   = if ($Matches.ContainsKey('label')) { [string] $Matches.label } else { '' }
-        Numeric = [string] $Matches.numeric
+        Numbers = @($numeric -split '\.' | ForEach-Object { [bigint]::Parse($_) })
+        Label   = $label
+        Numeric = $numeric
     }
 }
 
