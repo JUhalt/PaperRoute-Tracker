@@ -218,14 +218,21 @@ public partial class MainWindow : Window
 
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.D1, KeyModifiers.Control), Command = shell.ShowBoardCommand });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.NumPad1, KeyModifiers.Control), Command = shell.ShowBoardCommand });
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F, KeyModifiers.Control), Command = new RelayCommand(() => SearchBoard(shell)) });
+        KeyBindings.Add(new KeyBinding
+        {
+            Gesture = new KeyGesture(Key.F, KeyModifiers.Control),
+            Command = new AsyncRelayCommand(() => SearchBoardAsync(shell), AsyncRelayCommandOptions.AllowConcurrentExecutions),
+        });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F1), Command = shell.ShowHelpCommand });
     }
 
     // Ctrl+F (Form1.vb ProcessCmdKey, :2553-2560): the Board first, then its
-    // search, unless the page shown would not be left. Async void as an event
-    // handler is: the move ends at once unless the page shown asks first.
-    private async void SearchBoard(ShellViewModel shell)
+    // search, unless the page shown would not be left. A command like the
+    // rail's and Ctrl+1's: always executable, so the key is always consumed as
+    // today, and a fault in the move (a page's leave guard that throws) is
+    // thrown again on the interface thread, as theirs are. The move ends at
+    // once unless the page shown asks first.
+    private async Task SearchBoardAsync(ShellViewModel shell)
     {
         await shell.ShowBoardCommand.ExecuteAsync(null);
         if (ReferenceEquals(shell.CurrentPage, shell.Board))

@@ -280,6 +280,56 @@ public sealed class ShellWindowTests : StorageCheckedTests
         Assert.AreEqual("Library", tabStops, "The rail's page Tab stops after the refusal.");
     }
 
+    // Ctrl+1, Ctrl+NumPad1 and Ctrl+F show the Board from any page
+    // (Form1.vb:2553-2565), now that the rail reaches other pages: from
+    // Library, a kept page of the rail, and from Settings, made afresh at its
+    // foot, each key shows the Board and checks its rail item, and Ctrl+F then
+    // puts the keyboard in the search box, though the Board's view was hidden
+    // when the key was pressed.
+    [TestMethod]
+    public void Ctrl1AndCtrlFReturnToTheBoardFromAnyPage()
+    {
+        using DiskLibrarySession session = OpenSession();
+
+        List<string> problems = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            using BoardWindow board = BoardWindow.Show(session);
+            IReadOnlyList<RadioButton> items = RailPages(board.Window);
+            TextBox search = board.Find<TextBox>("SearchBox");
+            var starts = new (string Name, Control Item)[] { ("Library", items[1]), ("Settings", RailCommands(board.Window)[1]) };
+            var keys = new (string Name, Key Key)[] { ("Ctrl+1", Key.D1), ("Ctrl+NumPad1", Key.NumPad1), ("Ctrl+F", Key.F) };
+            foreach ((string from, Control item) in starts)
+            {
+                foreach ((string name, Key key) in keys)
+                {
+                    board.Click(item);
+                    if (board.Shell.Navigator.Current?.Page.Name != from)
+                    {
+                        found.Add($"{name} from {from}: the click showed {board.Shell.Navigator.Current}, not {from}");
+                        continue;
+                    }
+
+                    board.Press(key, RawInputModifiers.Control);
+                    string checkedNow = string.Join(", ", items.Where(radio => radio.IsChecked == true).Select(AutomationProperties.GetName));
+                    if (!ReferenceEquals(board.Shell.CurrentPage, board.Shell.Board) || checkedNow != "Board")
+                    {
+                        found.Add($"{name} from {from}: the page shown is {board.Shell.Navigator.Current} and the rail checks \"{checkedNow}\"");
+                    }
+
+                    if (key == Key.F && !ReferenceEquals(board.Focused(), search))
+                    {
+                        found.Add($"{name} from {from}: the keyboard is on {board.Focused()}, not in the search box");
+                    }
+                }
+            }
+
+            return found;
+        });
+
+        Assert.IsEmpty(problems, string.Join(Environment.NewLine, problems));
+    }
+
     // The Board's links open their pages (Form1.vb:507; Form1.Welcome.vb:104-107,
     // 241-243): View in Deadlines opens Deadlines; on the empty library's
     // welcome, Import Existing Work opens Import & Export and ORCID works the
