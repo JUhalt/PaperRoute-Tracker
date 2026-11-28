@@ -33,7 +33,7 @@ Write-Host ('Pack rules self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTab
 
 # The number of Invoke-Case calls below. A run that counts fewer has skipped
 # cases, and fails.
-$definedCases = 32
+$definedCases = 33
 $results = [Collections.Generic.List[object]]::new()
 
 # A case's body may return text, which its PASS line shows in brackets.
@@ -286,11 +286,13 @@ Invoke-Case 'pack arguments: Linux has --categories Office and no signing' {
     Assert-True ($signing.Count -eq 0) "A Linux pack has signing or another system's options: $(@($signing | ForEach-Object Name) -join ', ')."
 }
 
-Invoke-Case 'pack arguments: each Mac row has --noInst true, its bundle id, an .icns, its Info.plist and the ad hoc signing options' {
+Invoke-Case 'pack arguments: each Mac row has --noInst true, an .icns, its Info.plist with no --bundleId and the ad hoc signing options' {
     foreach ($rid in 'osx-arm64', 'osx-x64') {
         $arguments = Get-SampleArguments -Rid $rid
         Assert-Same 'true' (Get-Option $arguments 'noInst') "the $rid --noInst"
-        Assert-Same $matrix.identities.release.bundleId (Get-Option $arguments 'bundleId') "the $rid --bundleId"
+        # The bundle id goes to vpk inside the Info.plist only (vpk 1.2.161
+        # refuses --bundleId beside --plist; see the next case).
+        Assert-Same $null (Get-Option $arguments 'bundleId') "the $rid --bundleId"
         Assert-Same 'icon.icns' (Get-Option $arguments 'icon') "the $rid --icon"
         Assert-Same 'PaperRouteTracker' (Get-Option $arguments 'mainExe') "the $rid --mainExe"
         Assert-Same $rid (Get-Option $arguments 'runtime') "the $rid --runtime"
@@ -308,6 +310,45 @@ Invoke-Case 'pack arguments: each Mac row has --noInst true, its bundle id, an .
     Assert-Throws 'Info.plist on macOS only' 'Info.plist' { Get-PackArguments @common -Rid 'linux-x64' -Icon 'icon.png' -InfoPlist 'Info.plist' }
 }
 
+# The options vpk 1.2.161 refuses together, in its own words: --bundleId with
+# --plist (OsxBundleOptionsValidator.cs, lines 15 to 17) and --noPortable with
+# --noInst (OsxPackOptionsValidator.cs, lines 14 to 16; PackOptionsValidator.cs
+# for the other systems). vpk checks them on the Mac before it packs anything,
+# so only a Mac runner would show the fault: both Mac rows of CI run
+# 46192094052 passed --bundleId with --plist and stopped there.
+$vpkExclusiveOptions = @(
+    @{ Pair = @('bundleId', 'plist'); Words = "Cannot use 'bundleId' and 'plist' options together, please choose one." }
+    @{ Pair = @('noPortable', 'noInst'); Words = "Cannot use 'noPortable' and 'noInst' options together, please choose one." }
+)
+function Get-VpkRefusals([string[]] $Arguments) {
+    $names = @(ConvertTo-OptionPairs $Arguments | ForEach-Object Name)
+    foreach ($rule in $vpkExclusiveOptions) {
+        if ($names -ccontains $rule.Pair[0] -and $names -ccontains $rule.Pair[1]) {
+            "--$($rule.Pair[0]) with --$($rule.Pair[1]), which vpk 1.2.161 refuses: ""$($rule.Words)"" (both Mac packs of CI run 46192094052 stopped so)"
+        }
+    }
+}
+
+Invoke-Case 'pack arguments: no row passes two options vpk refuses together, such as --bundleId with --plist (CI run 46192094052)' {
+    $checked = 0
+    foreach ($row in $matrix.rows) {
+        foreach ($take in @(@{ Identity = 'release'; Track = 'stable'; Version = '1.1.0' }, @{ Identity = 'rehearsal'; Track = 'preview'; Version = '1.1.0-ci.7' })) {
+            $arguments = Get-SampleArguments -Rid $row.rid -Identity $take.Identity -Track $take.Track -Version $take.Version
+            $refusals = @(Get-VpkRefusals $arguments)
+            Assert-True ($refusals.Count -eq 0) "The $($row.rid) $($take.Identity) pack passes $($refusals -join '; ')."
+            $checked++
+        }
+    }
+    # Teeth: a Mac row's arguments with --bundleId put back, and with
+    # --noPortable added, are each refused in vpk's words.
+    $mac = Get-SampleArguments -Rid 'osx-arm64' -Identity rehearsal -Track preview -Version '1.1.0-ci.7'
+    $both = @(Get-VpkRefusals ($mac + @('--bundleId', $matrix.identities.rehearsal.bundleId)))
+    Assert-True ($both.Count -eq 1 -and $both[0].Contains($vpkExclusiveOptions[0].Words, [StringComparison]::Ordinal) -and $both[0].Contains('46192094052', [StringComparison]::Ordinal)) "A Mac pack with --bundleId and --plist is not refused in vpk's words: '$($both -join '; ')'."
+    $neither = @(Get-VpkRefusals ($mac + @('--noPortable', 'true')))
+    Assert-True ($neither.Count -eq 1 -and $neither[0].Contains($vpkExclusiveOptions[1].Words, [StringComparison]::Ordinal)) "A Mac pack with --noPortable and --noInst is not refused in vpk's words: '$($neither -join '; ')'."
+    "$checked packs, both identities of each row"
+}
+
 Invoke-Case 'icon kind: each system takes its own icon' {
     $common = @{ Matrix = $matrix; Identity = 'release'; Track = 'stable'; Version = '1.1.0'; PackDirectory = 'P'; OutputDirectory = 'O'; ReleaseNotes = 'N' }
     Assert-Throws 'icon kind' 'PaperRoute.png' { Get-PackArguments @common -Rid 'win-x64' -Icon 'PaperRoute.png' }
@@ -323,14 +364,19 @@ Invoke-Case 'identity: the rehearsal identity changes id, title and bundle id an
         $test = @(ConvertTo-OptionPairs (Get-SampleArguments -Rid $row.rid -Identity rehearsal))
         Assert-Same @($real | ForEach-Object Name) @($test | ForEach-Object Name) "the $($row.rid) option names of both identities"
         $changed = @(for ($i = 0; $i -lt $real.Count; $i++) { if ($real[$i].Value -cne $test[$i].Value) { $real[$i].Name } })
-        $expected = if ((Get-ReleaseSystem -Rid $row.rid) -ceq 'macOS') { 'packId | packTitle | bundleId' } else { 'packId | packTitle' }
-        Assert-Same $expected $changed "the $($row.rid) options the rehearsal identity changes"
+        Assert-Same 'packId | packTitle' $changed "the $($row.rid) options the rehearsal identity changes"
         $values = { param($pairs, $names) foreach ($name in $names) { @($pairs | Where-Object { $_.Name -ceq $name })[0].Value } }
         Assert-Same "$($rehearsal.packId) | $($rehearsal.title)" (& $values $test 'packId', 'packTitle') "the $($row.rid) rehearsal id and title"
         Assert-Same "$($release.packId) | $($release.title)" (& $values $real 'packId', 'packTitle') "the $($row.rid) release id and title"
         if ((Get-ReleaseSystem -Rid $row.rid) -ceq 'macOS') {
-            Assert-Same $rehearsal.bundleId (& $values $test 'bundleId') "the $($row.rid) rehearsal bundle id"
-            Assert-Same $release.bundleId (& $values $real 'bundleId') "the $($row.rid) release bundle id"
+            # On a Mac the bundle id changes too, inside the Info.plist, the
+            # one place vpk takes it from.
+            $template = Read-RepositoryText 'packaging/macos/Info.plist.template'
+            $bundleIds = foreach ($identity in 'rehearsal', 'release') {
+                (Read-InfoPlist -Text (ConvertTo-InfoPlist -Template $template -Matrix $matrix -Rid $row.rid -Identity $identity -Version '1.1.0' -IconFile 'PaperRoute.icns'))['CFBundleIdentifier']
+            }
+            Assert-Same "$($rehearsal.bundleId) | $($release.bundleId)" $bundleIds "the $($row.rid) rehearsal and release bundle ids in the Info.plist"
+            Assert-True ($bundleIds[0] -cne $release.bundleId) "The $($row.rid) rehearsal Info.plist carries the release's bundle id."
         }
     }
     Assert-Throws 'known identity' 'test' { Get-SampleArguments -Rid 'win-x64' -Identity 'test' }
@@ -515,7 +561,7 @@ Invoke-Case "packed payload: vpk's left-out files must be absent, every other pu
 
 $plistTemplate = Read-RepositoryText 'packaging/macos/Info.plist.template'
 
-Invoke-Case "Info.plist: the template fills to every key a bundle needs, for both Mac rows and identities, with --bundleId's bundle id" {
+Invoke-Case "Info.plist: the template fills to every key a bundle needs, for both Mac rows and identities, with the matrix's bundle id" {
     # The copyright the core carries, so that the bundle says the same.
     $coreProject = Read-RepositoryText 'PaperRoute.Core/PaperRoute.Core.vbproj'
     Assert-True ($coreProject -cmatch '<Copyright>(?<text>[^<]+)</Copyright>') 'PaperRoute.Core.vbproj has no <Copyright>.'
@@ -531,7 +577,7 @@ Invoke-Case "Info.plist: the template fills to every key a bundle needs, for bot
                 CFBundleName                  = $title
                 CFBundleDisplayName           = $title
                 CFBundleExecutable            = Get-Option $arguments 'mainExe'
-                CFBundleIdentifier            = Get-Option $arguments 'bundleId'
+                CFBundleIdentifier            = $matrix.identities.$identity.bundleId
                 CFBundlePackageType           = 'APPL'
                 CFBundleSignature             = '????'
                 CFBundleShortVersionString    = '1.1.0'
@@ -546,7 +592,8 @@ Invoke-Case "Info.plist: the template fills to every key a bundle needs, for bot
             }
             Assert-Same (@($expected.Keys) -join ' ') (@($keys.Keys) -join ' ') "the keys of the $rid $identity Info.plist"
             foreach ($key in $expected.Keys) { Assert-Same $expected[$key] $keys[$key] "$key of the $rid $identity Info.plist" }
-            Assert-Same $matrix.identities.$identity.bundleId $keys['CFBundleIdentifier'] "the $rid $identity bundle id against the matrix"
+            # vpk copies this list into the bundle as it is and gets no --bundleId.
+            Assert-Same $null (Get-Option $arguments 'bundleId') "the $rid $identity --bundleId"
             Assert-True (-not $text.Contains('<!--') -and -not $text.Contains('{{')) "The $rid $identity Info.plist keeps a comment or a placeholder of the template."
         }
     }
@@ -712,7 +759,7 @@ Invoke-Case 'pack script: the Mac dry run prints the icon, signing, Info.plist, 
             "icon: sips -z <size> <size> $(Format-Word $png) --out <iconset>; iconutil -c icns <iconset> -o $(Format-Word $icns)"
             "sign: codesign --force --sign - on each Mach-O file of $(Format-Word $publish) whose signature is not valid"
             "plist: $(Format-Word $template) filled for io.github.juhalt.PaperRouteTracker.Rehearsal into $(Format-Word $plist)"
-            "pack: dnx vpk --version 1.2.161 pack --packId JUhalt.PaperRouteTracker.Rehearsal --packVersion 1.1.0-ci.42 --packDir $(Format-Word $publish) --mainExe PaperRouteTracker --packTitle ""PaperRoute Tracker Rehearsal"" --packAuthors ""Joshua Uhalt"" --icon $(Format-Word $icns) --releaseNotes $(Format-Word (Join-Path $dryOut 'ci-release-notes.md')) --channel $rid-preview --outputDir $(Format-Word $releases) --runtime $rid --noInst true --bundleId io.github.juhalt.PaperRouteTracker.Rehearsal --plist $(Format-Word $plist) --signAppIdentity - --signDisableDeep true"
+            "pack: dnx vpk --version 1.2.161 pack --packId JUhalt.PaperRouteTracker.Rehearsal --packVersion 1.1.0-ci.42 --packDir $(Format-Word $publish) --mainExe PaperRouteTracker --packTitle ""PaperRoute Tracker Rehearsal"" --packAuthors ""Joshua Uhalt"" --icon $(Format-Word $icns) --releaseNotes $(Format-Word (Join-Path $dryOut 'ci-release-notes.md')) --channel $rid-preview --outputDir $(Format-Word $releases) --runtime $rid --noInst true --plist $(Format-Word $plist) --signAppIdentity - --signDisableDeep true"
             "start: $(Format-Word (Join-Path $bundle 'Contents' 'MacOS' 'PaperRouteTracker')) --self-check"
             "window: pwsh -NoProfile -File $(Format-Word $macScript) -Part Window -Program $(Format-Word $bundle) -Out $(Format-Word (Join-Path $dryOut 'window'))"
             "window: pwsh -NoProfile -File $(Format-Word $macScript) -Part PlatformCheck -Program $(Format-Word $bundle) -Out $(Format-Word (Join-Path $dryOut 'window'))"

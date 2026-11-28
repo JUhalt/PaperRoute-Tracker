@@ -480,9 +480,15 @@ The arguments that follow "vpk pack" for one row, identity, track and version.
 .DESCRIPTION
 The options of today's release.yml pack line, in its order, with --runtime
 added so that no pack guesses its architecture, then the row's own options,
-then on macOS the identity's bundle id, the Info.plist (made by
-ConvertTo-InfoPlist) and the ad hoc signing options. A Mac row needs
--InfoPlist; any other row refuses one.
+then on macOS the Info.plist (made by ConvertTo-InfoPlist) and the ad hoc
+signing options. A Mac row needs -InfoPlist; any other row refuses one.
+The bundle id reaches vpk only inside that Info.plist, never as --bundleId:
+vpk 1.2.161 refuses the two together ("Cannot use 'bundleId' and 'plist'
+options together, please choose one.", OsxBundleOptionsValidator.cs, lines
+15 to 17; both Mac runners of CI run 46192094052 stopped there), and given
+--plist it copies the file into the bundle as it is (OsxBundleCommandRunner.cs,
+lines 75 to 77), so CFBundleIdentifier is the matrix's value filled in by
+ConvertTo-InfoPlist.
 #>
 function Get-PackArguments {
     [CmdletBinding()]
@@ -530,7 +536,7 @@ function Get-PackArguments {
             '--runtime', $Rid))
     $arguments.AddRange([string[]] @($row.packArgs))
     if ($system -ceq 'macOS') {
-        $arguments.AddRange([string[]] @('--bundleId', $identityValues.bundleId, '--plist', $InfoPlist))
+        $arguments.AddRange([string[]] @('--plist', $InfoPlist))
         $arguments.AddRange([string[]] $script:MacSigningArguments)
     }
     return $arguments.ToArray()
@@ -543,7 +549,7 @@ A Mac row's Info.plist: the template with its placeholders filled in.
 The template (packaging/macos/Info.plist.template) holds every key of the
 bundle's Info.plist; the values that differ by identity or version are
 placeholders, filled here: {{title}} (the identity's title), {{bundleId}} (the
-identity's bundle id, the value Get-PackArguments passes as --bundleId),
+identity's bundle id, which vpk takes from this list alone; it gets no --bundleId),
 {{program}} (the matrix's program, vpk's --mainExe), {{version}} (the full
 version), {{shortVersion}} (its three numbers) and {{iconFile}} (the icon's
 file name, which vpk copies into Contents/Resources). Each value is escaped

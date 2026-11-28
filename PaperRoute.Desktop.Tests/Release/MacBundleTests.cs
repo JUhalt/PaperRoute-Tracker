@@ -34,10 +34,16 @@ public sealed partial class MacBundleTests
 
     // Fails when the template's CFBundleIdentifier is not the bundle id
     // placeholder, when ConvertTo-InfoPlist does not fill that placeholder
-    // with the identity's bundle id, or when Get-PackArguments does not pass
-    // the identity's bundle id as --bundleId: then the Info.plist and
-    // --bundleId would differ, and a rehearsal bundle could carry the
-    // release's id, which keychain items and privacy permissions hang on.
+    // with the identity's bundle id, when Get-PackArguments does not pass the
+    // filled list as --plist, or when it passes a --bundleId at all. The
+    // Info.plist is the one place vpk takes the bundle id from: vpk 1.2.161
+    // copies a --plist into the bundle as it is (OsxBundleCommandRunner.cs,
+    // lines 75 to 77) and refuses --bundleId beside it ("Cannot use
+    // 'bundleId' and 'plist' options together, please choose one.",
+    // OsxBundleOptionsValidator.cs, lines 15 to 17), which stopped both Mac
+    // packs of CI run 46192094052. A wrong fill would let a rehearsal bundle
+    // carry the release's id, which keychain items and privacy permissions
+    // hang on.
     [TestMethod]
     public void TheBundleIdIsTheSameInThePlistAndTheMatrix()
     {
@@ -45,7 +51,7 @@ public sealed partial class MacBundleTests
         string template = ReleaseMatrix.ReadRepositoryFile(Template);
         string rules = ReleaseMatrix.ReadRepositoryFile(Rules);
         List<string> problems = BundleIdProblems(template, rules);
-        Assert.IsEmpty(problems, "The bundle's Info.plist and vpk's --bundleId take one value, the identity's bundle id from " + ReleaseMatrix.RelativePath + ": " +
+        Assert.IsEmpty(problems, "The bundle's Info.plist is the one place vpk takes the bundle id from, the identity's bundle id in " + ReleaseMatrix.RelativePath + ": " +
             string.Join(" ", problems));
 
         // The placeholder filled for each identity gives the matrix's bundle
@@ -60,10 +66,11 @@ public sealed partial class MacBundleTests
         TestContext.WriteLine($"CFBundleIdentifier is {BundleIdPlaceholder}: {matrix.Release.BundleId} (release), {matrix.Rehearsal.BundleId} (rehearsal).");
 
         // Teeth: the release id written into the template, another
-        // placeholder, a fill from another value and a --bundleId from another
-        // value are each reported.
+        // placeholder, a fill from another value, no --plist and a --bundleId
+        // put back beside --plist (the arguments of run 46192094052) are each
+        // reported.
         const string Fill = "bundleId     = [string] $identityValues.bundleId";
-        const string Argument = "'--bundleId', $identityValues.bundleId";
+        const string Argument = "'--plist', $InfoPlist";
         Assert.IsTrue(template.Contains($"<string>{BundleIdPlaceholder}</string>", StringComparison.Ordinal) &&
             rules.Contains(Fill, StringComparison.Ordinal) && rules.Contains(Argument, StringComparison.Ordinal),
             "The template and the rules have no bundle id placeholder, fill and argument to doctor.");
@@ -72,7 +79,8 @@ public sealed partial class MacBundleTests
             ("the release's bundle id written into the template", template.Replace(BundleIdPlaceholder, matrix.Release.BundleId, StringComparison.Ordinal), rules),
             ("the package id's placeholder in its place", template.Replace(BundleIdPlaceholder, "{{packId}}", StringComparison.Ordinal), rules),
             ("a fill from the package id", template, rules.Replace(Fill, "bundleId     = [string] $identityValues.packId", StringComparison.Ordinal)),
-            ("a --bundleId of the release identity", template, rules.Replace(Argument, "'--bundleId', $Matrix.identities.release.bundleId", StringComparison.Ordinal)),
+            ("no --plist", template, rules.Replace(Argument, "'--plistMissing', $InfoPlist", StringComparison.Ordinal)),
+            ("a --bundleId beside --plist, as in run 46192094052", template, rules.Replace(Argument, "'--bundleId', $identityValues.bundleId, '--plist', $InfoPlist", StringComparison.Ordinal)),
         ];
         foreach ((string what, string doctoredTemplate, string doctoredRules) in faults)
         {
@@ -137,9 +145,14 @@ public sealed partial class MacBundleTests
             problems.Add($"ConvertTo-InfoPlist in {Rules} does not fill {BundleIdPlaceholder} with the identity's bundle id ($identityValues.bundleId).");
         }
 
-        if (!BundleIdArgument().IsMatch(rules))
+        if (!PlistArgument().IsMatch(rules))
         {
-            problems.Add($"Get-PackArguments in {Rules} does not pass the identity's bundle id ($identityValues.bundleId) as --bundleId.");
+            problems.Add($"Get-PackArguments in {Rules} does not pass the filled Info.plist ($InfoPlist) as --plist.");
+        }
+
+        if (BundleIdArgument().IsMatch(rules))
+        {
+            problems.Add($"{Rules} passes vpk a --bundleId, which vpk 1.2.161 refuses beside --plist: \"Cannot use 'bundleId' and 'plist' options together, please choose one.\" (both Mac packs of CI run 46192094052 stopped so).");
         }
 
         return problems;
@@ -204,6 +217,10 @@ public sealed partial class MacBundleTests
     [GeneratedRegex(@"(?m)^\s*bundleId\s*=\s*\[string\]\s*\$identityValues\.bundleId\s*$")]
     private static partial Regex BundleIdFill();
 
-    [GeneratedRegex(@"'--bundleId',\s*\$identityValues\.bundleId\b")]
+    [GeneratedRegex(@"'--plist',\s*\$InfoPlist\b")]
+    private static partial Regex PlistArgument();
+
+    // Any --bundleId option written into the rules' code, whatever its value.
+    [GeneratedRegex(@"['""]--bundleId['""]")]
     private static partial Regex BundleIdArgument();
 }

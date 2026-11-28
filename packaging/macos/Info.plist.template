@@ -5,8 +5,9 @@
   .github/scripts/Pack-PaperRoute.ps1 fills the placeholders (a name in double
   braces) through ConvertTo-InfoPlist in .github/scripts/ReleaseRules.psm1, which
   also drops this comment, and passes the result to vpk pack as its plist. The
-  bundle id placeholder takes the identity's bundle id, the same value the script
-  passes to vpk as bundleId (packaging/release-matrix.json).
+  bundle id placeholder takes the identity's bundle id (packaging/release-matrix.json).
+  This file is the only place vpk gets it: vpk 1.2.161 copies a given plist into
+  the bundle as it is and refuses a bundleId option beside it.
 
   LSMinimumSystemVersion is the oldest macOS that both .NET 10 and Avalonia 12.1.6
   support, taking the higher of the two (the maintainer's answer R6 (b)): .NET 10's
