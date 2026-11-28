@@ -14,8 +14,10 @@
 #     window that System Events did not give as a window or a sheet of the
 #     trial (another layer, off every display, not on screen, or owned by an
 #     open-panel service);
-#   - it never opens: the longer wait runs out, the picture shows only the
-#     Board, and no list holds a window beside the trial's main window.
+#   - it does not open: the longer wait runs out, the picture shows only the
+#     Board, and no list holds a window beside the trial's main window. The
+#     longer wait (600 s) is much longer than the 240 s in which the failed
+#     runs saw no dialog, but a dialog later than that is not ruled out.
 # Save-MacWindowEvidence also runs when the dialog is seen, so that every run
 # records where a dialog that works lives, to compare with.
 #
@@ -91,8 +93,8 @@ function Get-DialogWaitAction {
         $notes.Add([pscustomobject]@{ Key = 'file dialog listed after'; Value = "$at s since the start$(if ($Longer) { ', in the longer wait' })" })
     }
     elseif ($gaveUp) {
-        $notes.Add([pscustomobject]@{ Key = 'file dialog seen'; Value = "no window or sheet after $Longest s; Escape sent anyway" })
-        $notes.Add([pscustomobject]@{ Key = 'file dialog listed after'; Value = "never: the longer wait ran out at $at s" })
+        $notes.Add([pscustomobject]@{ Key = 'file dialog seen'; Value = "no window or sheet within $at s; Escape sent anyway" })
+        $notes.Add([pscustomobject]@{ Key = 'file dialog listed after'; Value = "not within $at s: the longer wait ran out (a later dialog is not ruled out)" })
     }
     [pscustomobject]@{
         Notes         = @($notes)

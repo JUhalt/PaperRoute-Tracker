@@ -366,9 +366,11 @@ try {
             # where the wait ends the windows are listed (#451, MacWindowEvidence.ps1).
             . (Join-Path $PSScriptRoot 'MacWindowEvidence.ps1')
             $DialogUsualWait = 90
-            $DialogLongestWait = 300
-            # Inside the step's 8 minutes, with the close and its 40 s after it.
-            $PlatformCheckLimit = 360
+            # Much longer than the 240 s in which the failed runs saw no dialog.
+            $DialogLongestWait = 600
+            # Room after the give-up for the evidence and the check's last steps;
+            # inside the step's 15 minutes, with the close and its 40 s after it.
+            $PlatformCheckLimit = 720
             $longer = $false
             $platformFile = Join-Path $Out 'platform-check-macos.json'
             Remove-Item -LiteralPath $platformFile -ErrorAction SilentlyContinue

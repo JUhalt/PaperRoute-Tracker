@@ -91,8 +91,9 @@ Test-Case 'action: a dialog seen in the longer wait says so' {
     if ($got -cne $want) { "got: $got" }
 }
 Test-Case 'action: when the longer wait runs out, the dialog is answered anyway, with the whole screen and its own evidence name' {
-    $got = Format-Action (Get-DialogWaitAction -Step 'gave up' -Longer $true -Elapsed 300.46 -Longest 300)
-    $want = "answer True; longer True; dialog picture False; whole screen True; name 'platform-check-gave-up'; note 'windows when the wait gave up'; notes: file dialog seen=no window or sheet after 300 s; Escape sent anyway | file dialog listed after=never: the longer wait ran out at 300.5 s"
+    # It says how long it looked, never that the dialog never opens.
+    $got = Format-Action (Get-DialogWaitAction -Step 'gave up' -Longer $true -Elapsed 600.46 -Longest 600)
+    $want = "answer True; longer True; dialog picture False; whole screen True; name 'platform-check-gave-up'; note 'windows when the wait gave up'; notes: file dialog seen=no window or sheet within 600.5 s; Escape sent anyway | file dialog listed after=not within 600.5 s: the longer wait ran out (a later dialog is not ruled out)"
     if ($got -cne $want) { "got: $got" }
 }
 
@@ -338,11 +339,29 @@ Test-Case 'CI script: the waits fit inside the workflow step''s time limit' {
     $minutes = [regex]::Match($step, '(?m)^\s+timeout-minutes: (\d+)\s*$')
     if (-not $minutes.Success) { return 'the step "Run the platform check" has no timeout-minutes' }
     $stepSeconds = 60 * [int] $minutes.Groups[1].Value
-    # After the loop: the picture, the close and its 40 s, and the JSON; a minute in all.
     $wrong = @()
     if ($longest -lt 3 * $usual) { $wrong += "the longer wait ($longest s) is not much longer than the usual one ($usual s)" }
-    if ($limit -lt $longest + 45) { $wrong += "the loop's $limit s leave less than 45 s after the longer wait ($longest s) for the evidence and the dialog's answer" }
-    if ($limit + 60 -gt $stepSeconds) { $wrong += "the loop's $limit s and a minute for the close do not fit in the step's $stepSeconds s" }
+    # The failed runs of #451 saw no dialog by 240 s; the longer wait must add much more than that.
+    if ($longest -lt 2 * 240) { $wrong += "the longer wait ($longest s) is not much longer than the 240 s the failed runs already saw" }
+    # After the give-up: the evidence (three tools at their limit), the pause,
+    # Escape, and the check's link and restart.
+    $afterGiveUp = 3 * $EvidenceToolTimeout + 30
+    if ($limit -lt $longest + $afterGiveUp) { $wrong += "the loop's $limit s leave less than $afterGiveUp s after the longer wait ($longest s) for the evidence and the check's last steps" }
+    # After the loop: the picture, the close and its 40 s, and the JSON, a
+    # minute; and a minute for the last look for the dialog.
+    if ($limit + 120 -gt $stepSeconds) { $wrong += "the loop's $limit s and two minutes for the last look and the close do not fit in the step's $stepSeconds s" }
+    # The macOS job's limit is above its steps' limits added up, so a step
+    # that runs out of time still leaves the summary and the upload to run.
+    $job = [regex]::Match($yaml, "(?ms)^  trial-macos:\r?\n(.*?)(?=^  [a-z][a-z-]*:\r?\n|\z)").Groups[1].Value
+    $jobLimit = [regex]::Match($job, '(?m)^    timeout-minutes: (\d+)\s*$')
+    if (-not $jobLimit.Success) { $wrong += 'the job trial-macos has no timeout-minutes' }
+    else {
+        $steps = @([regex]::Matches($job, '(?m)^        timeout-minutes: (\d+)\s*$') | ForEach-Object { [int] $_.Groups[1].Value })
+        $sum = ($steps | Measure-Object -Sum).Sum
+        if ($steps.Count -lt 10 -or $sum -ge [int] $jobLimit.Groups[1].Value) { $wrong += "the job trial-macos's $($jobLimit.Groups[1].Value) minutes are not more than its $($steps.Count) steps' limits added up ($sum)" }
+        $stated = [regex]::Match($job, "the steps' limits added up \((\d+) minutes\)")
+        if (-not $stated.Success -or [int] $stated.Groups[1].Value -ne $sum) { $wrong += "the job's comment does not give the steps' limits added up ($sum minutes)" }
+    }
     $wrong -join '; '
 }
 
