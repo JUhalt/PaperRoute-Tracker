@@ -20,15 +20,20 @@
   off no fill, Muted ink.
 
   A hovered face eases over 100 ms; a press shows at once (no transition),
-  and so does its release; the button does not shrink, as today. Fluent's
+  and so does its release; the button does not shrink, as today. A toggle
+  (nav, a toggle chip, a tag chip) that a mouse release or Enter checks or
+  unchecks eases into its new face as a hover does, as the trial's rail
+  does; under a contrast theme nothing eases (Contrast.axaml). Fluent's
   states set the content presenter's background, border and text, so each
   state here sets all three. The focus ring is a 2 px AccentSecondary ring
   2 px inside the edge (OnAccent on a primary button).
 
-  Why every pressed rule takes the transition away itself, as its first
-  setter (#472): when a state comes or goes, Avalonia 12.1.6 sets the face's
-  values rule by rule, the rule applied last first (of rules of one kind,
-  the one written last), and each rule's setters in their order
+  Why every rule that sets a face's background, or the button's transform,
+  on a press takes the transition away itself, as its first setter (#472;
+  the danger role's pressed rule sets only the text, which nothing eases):
+  when a state comes or goes, Avalonia 12.1.6 sets the face's values rule
+  by rule, the rule applied last first (of rules of one kind, the one
+  written last), and each rule's setters in their order
   (ValueStore.ReevaluateEffectiveValues and BinarySearchFrame); a transition
   starts the moment the property it eases changes, if the face has the
   transition at that moment (Animatable.OnPropertyChangedCore). So a pressed

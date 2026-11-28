@@ -52,7 +52,9 @@
   <!--
     Neutral, hovered; then held. A held chip looks as a hovered one but shows
     at once: each pressed rule takes the transition away as its first setter
-    (Button.axaml's head says why, #472), and its release snaps back.
+    (Button.axaml's head says why, #472), and its release snaps back. A
+    toggle chip that a mouse release or Enter checks or unchecks eases into
+    its new face as a hover does, except under a contrast theme.
   -->
   <Style Selector="Button.chip:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />

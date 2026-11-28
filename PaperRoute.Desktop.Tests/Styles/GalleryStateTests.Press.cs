@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Transformation;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -66,15 +67,18 @@ public sealed partial class GalleryStateTests
     // (Button.axaml's head says why). And every press, in every theme case,
     // started Fluent's transition of the button's RenderTransform. The
     // release is checked too: it snaps back. A toggle's release under the
-    // mouse also changes its checked state, which eases as a hover does;
-    // that is written out, not judged.
+    // mouse, and Enter, also change its checked state, and in Light and Dark
+    // the face's background eases into its new look as a hover does
+    // (Button.axaml's head): that one easing is allowed and written out;
+    // everything else about the release and Enter is judged, as for any
+    // button.
     [TestMethod]
     public void EveryButtonClassShowsAPressAtOnce()
     {
         var faults = new List<string>();
         foreach (ThemeCase themeCase in ThemeCase.All)
         {
-            (List<string> found, List<string> notes) = Headless.Run(() => PressEach(themeCase, s_pressable, null), s_pressLimit);
+            (List<string> found, List<string> notes) = Headless.Run(() => PressEach(themeCase, s_pressable, []), s_pressLimit);
             faults.AddRange(found);
             foreach (string note in notes)
             {
@@ -103,7 +107,7 @@ public sealed partial class GalleryStateTests
             {
                 Setters = { new Setter(ContentPresenter.BackgroundProperty, pressed) },
             };
-            return PressEach(ThemeCase.Light, [.. s_pressable.Where(specimen => specimen.Name == "Primary")], old).Faults;
+            return PressEach(ThemeCase.Light, [.. s_pressable.Where(specimen => specimen.Name == "Primary")], [old]).Faults;
         }, s_pressLimit);
 
         string all = string.Join(Environment.NewLine, faults);
@@ -111,18 +115,36 @@ public sealed partial class GalleryStateTests
         CollectionAssert.Contains(faults, "Light: Primary, Space press: a transition wrote to Primary's ContentPresenter.Background.", "The check names the Space press's easing:" + Environment.NewLine + all);
     }
 
-    // Shows each specimen in a window in the theme case (with the extra style
-    // on the page, if any), presses each one with the mouse, Space and
+    // The check's teeth for a toggle's release: a checked rule on the page
+    // that sets the nav toggle's RenderTransform eases it when the mouse
+    // release checks the toggle, as Fluent's transition of the transform is
+    // back by then. Only the face's background may ease on a check change.
+    [TestMethod]
+    public void ThePressCheckFailsAToggleReleaseThatEasesMoreThanItsFace()
+    {
+        List<string> faults = Headless.Run(() =>
+        {
+            var tilt = new Style(selector => selector.OfType<ToggleButton>().Class("nav").Class(":checked"))
+            {
+                Setters = { new Setter(Visual.RenderTransformProperty, TransformOperations.Parse("scale(0.9)")) },
+            };
+            return PressEach(ThemeCase.Light, [.. s_pressable.Where(specimen => specimen.Name == "Nav")], [tilt]).Faults;
+        }, s_pressLimit);
+
+        string all = string.Join(Environment.NewLine, faults);
+        CollectionAssert.Contains(faults, "Light: Nav, mouse release: a transition wrote to Nav's ToggleButton.RenderTransform.", "The check names the toggle's eased transform on the mouse release:" + Environment.NewLine + all);
+        Assert.IsFalse(faults.Any(fault => fault.EndsWith("Nav's ContentPresenter.Background.", StringComparison.Ordinal)), "The face's own easing on a check change is allowed:" + Environment.NewLine + all);
+    }
+
+    // Shows each specimen in a window in the theme case (with the extra
+    // styles on the page), presses each one with the mouse, Space and
     // Enter, and returns what fails and what a toggle's release does.
     // Call inside Headless.Run.
-    private static (List<string> Faults, List<string> Notes) PressEach(ThemeCase themeCase, IReadOnlyList<PressSpecimen> specimens, Style? extra)
+    private static (List<string> Faults, List<string> Notes) PressEach(ThemeCase themeCase, IReadOnlyList<PressSpecimen> specimens, IReadOnlyList<Style> extras)
     {
         themeCase.Apply(Application.Current!);
         var page = new WrapPanel { Margin = new Thickness(20), VerticalAlignment = VerticalAlignment.Top };
-        if (extra is not null)
-        {
-            page.Styles.Add(extra);
-        }
+        page.Styles.AddRange(extras);
 
         foreach (PressSpecimen specimen in specimens)
         {
@@ -195,10 +217,10 @@ public sealed partial class GalleryStateTests
                 {
                     notes.Add($"{who}, mouse release (checked now {IsChecked(button)}): " + (watch.Eased.Count == 0 ? "nothing eased." : "eased " + string.Join(", ", watch.Eased) + "."));
                 }
-                else
-                {
-                    CheckReleased(button, face, specimen, specimen.HoveredKey(button), who + ", mouse release", watch, faults);
-                }
+
+                // A toggle's face eases into its new checked look, so it is
+                // not read at once.
+                CheckReleased(button, face, specimen, specimen.Toggle ? null : specimen.HoveredKey(button), who + ", mouse release", watch, faults, CheckChange(specimen, contrast));
             }
         }
 
@@ -240,10 +262,9 @@ public sealed partial class GalleryStateTests
             {
                 notes.Add($"{who}, Enter (checked now {IsChecked(button)}): " + (watch.Eased.Count == 0 ? "nothing eased." : "eased " + string.Join(", ", watch.Eased) + "."));
             }
-            else if (watch.Eased.Count > 0)
-            {
-                faults.AddRange(watch.Eased.Select(line => $"{who}, Enter: a transition wrote to {line}."));
-            }
+
+            string? allowed = CheckChange(specimen, contrast);
+            faults.AddRange(watch.Eased.Where(line => line != allowed).Select(line => $"{who}, Enter: a transition wrote to {line}."));
         }
 
         Wait(face, () => true, who + ", after Enter", faults);
@@ -270,8 +291,9 @@ public sealed partial class GalleryStateTests
     }
 
     // At once after a release: :pressed is gone, the face holds the given
-    // token's brush (if one is given), and no transition wrote anything.
-    private static void CheckReleased(Button button, ContentPresenter face, PressSpecimen specimen, string? key, string where, EasingWatch watch, List<string> faults)
+    // token's brush (if one is given), and no transition wrote anything
+    // (but the allowed line, if one is given).
+    private static void CheckReleased(Button button, ContentPresenter face, PressSpecimen specimen, string? key, string where, EasingWatch watch, List<string> faults, string? allowed = null)
     {
         if (button.Classes.Contains(":pressed"))
         {
@@ -288,8 +310,14 @@ public sealed partial class GalleryStateTests
             }
         }
 
-        faults.AddRange(watch.Eased.Select(line => $"{where}: a transition wrote to {line}."));
+        faults.AddRange(watch.Eased.Where(line => line != allowed).Select(line => $"{where}: a transition wrote to {line}."));
     }
+
+    // The one easing a toggle's change of checked state may start: its
+    // face's background, as a hover's, in Light and Dark. None for a button
+    // that is no toggle, and none under a contrast theme.
+    private static string? CheckChange(PressSpecimen specimen, bool contrast) =>
+        specimen.Toggle && !contrast ? $"{specimen.Name}'s {nameof(ContentPresenter)}.{ContentPresenter.BackgroundProperty.Name}" : null;
 
     // Runs the interface thread until the condition holds and no easing
     // holds the face's background; a fault if it does not within the limit.
