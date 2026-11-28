@@ -91,7 +91,8 @@ public sealed class SecretServiceKeyring : IKeyring
                 // NO_SERVER, DISCONNECTED: the bus went away.
                 2 or 3 or 4 or 11 or 15 => KeyringAnswer.Unreachable,
 
-                // TIMEOUT, TIMED_OUT: no answer in D-Bus's own time.
+                // TIMEOUT, TIMED_OUT: a time-out the bus itself reports. GDBus
+                // reports its own wait for a reply as G_IO_ERROR_TIMED_OUT.
                 12 or 20 => KeyringAnswer.Unreachable,
 
                 // SPAWN_EXEC_FAILED to SPAWN_NO_MEMORY: the provider could not be started.
@@ -102,7 +103,10 @@ public sealed class SecretServiceKeyring : IKeyring
             {
                 19 => KeyringAnswer.Refused, // G_IO_ERROR_CANCELLED: the person dismissed the prompt
                 36 => KeyringAnswer.Refused, // G_IO_ERROR_DBUS_ERROR: the keyring answered with its own error
-                _ => KeyringAnswer.Unreachable, // the bus could not be reached
+
+                // G_IO_ERROR_TIMED_OUT (24): GDBus waited for a reply in vain;
+                // the others: the bus could not be reached.
+                _ => KeyringAnswer.Unreachable,
             },
             _ => KeyringAnswer.Refused,
         };
@@ -119,6 +123,9 @@ public sealed class SecretServiceKeyring : IKeyring
 
         return error switch
         {
+            // G_IO_ERROR_TIMED_OUT: the bus answered, and the provider that
+            // holds the name kept silent past GDBus's own time.
+            { Domain: IoErrors, Code: 24 } => NoAnswer,
             { Domain: IoErrors } => NoSessionBus,
 
             // NO_REPLY, TIMEOUT, TIMED_OUT: a provider is there and kept silent.

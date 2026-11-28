@@ -71,6 +71,7 @@ public sealed class SecretServiceKeyringTests
     [DataRow(SecretServiceKeyring.DbusErrors, 3, SecretServiceKeyring.NoProvider, DisplayName = "No provider owns the name (G_DBUS_ERROR_NAME_HAS_NO_OWNER)")]
     [DataRow(SecretServiceKeyring.DbusErrors, 31, SecretServiceKeyring.NoProvider, DisplayName = "The provider's service file is missing (G_DBUS_ERROR_SPAWN_SERVICE_NOT_FOUND)")]
     [DataRow(SecretServiceKeyring.DbusErrors, 4, SecretServiceKeyring.NoAnswer, DisplayName = "The provider did not reply (G_DBUS_ERROR_NO_REPLY)")]
+    [DataRow(SecretServiceKeyring.IoErrors, 24, SecretServiceKeyring.NoAnswer, DisplayName = "GDBus's own time-out (G_IO_ERROR_TIMED_OUT) gives \"did not answer\"")]
     [DataRow(SecretServiceKeyring.DbusErrors, 9, SecretServiceKeyring.RefusedRequest, DisplayName = "The bus denied access (G_DBUS_ERROR_ACCESS_DENIED)")]
     [DataRow(SecretServiceKeyring.SecretErrors, 1, SecretServiceKeyring.RefusedRequest, DisplayName = "The provider broke the protocol (SECRET_ERROR_PROTOCOL)")]
     [DataRow("none", 0, SecretServiceKeyring.RefusedRequest, DisplayName = "No service and no error")]
@@ -115,6 +116,7 @@ public sealed class SecretServiceKeyringTests
     [DataRow(SecretServiceKeyring.IoErrors, 19, KeyringAnswer.Refused, DisplayName = "A dismissed prompt (G_IO_ERROR_CANCELLED): Refused")]
     [DataRow(SecretServiceKeyring.IoErrors, 36, KeyringAnswer.Refused, DisplayName = "The keyring's own error (G_IO_ERROR_DBUS_ERROR): Refused")]
     [DataRow(SecretServiceKeyring.IoErrors, 1, KeyringAnswer.Unreachable, DisplayName = "No bus socket: Unreachable")]
+    [DataRow(SecretServiceKeyring.IoErrors, 24, KeyringAnswer.Unreachable, DisplayName = "GDBus's own time-out (G_IO_ERROR_TIMED_OUT): Unreachable")]
     [DataRow("none", 0, KeyringAnswer.Refused, DisplayName = "A failure with no error: Refused")]
     public void EachNamedErrorMapsToItsAnswer(string domain, int code, KeyringAnswer expected)
     {
