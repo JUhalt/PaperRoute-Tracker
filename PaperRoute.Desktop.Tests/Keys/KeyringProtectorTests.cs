@@ -424,7 +424,8 @@ public sealed class KeyringProtectorTests
 
         // Each call on a thread of its own, not the thread pool's, whose late
         // start counted against the limit (#474). The keyring's gates stay
-        // shut until the end, so a call that waited for the keyring would not
+        // shut until the end, and the probe's own limit runs on a clock that
+        // does not move, so a call that waited for the keyring would not
         // return at all: the limit only ends such a run.
         var read = new OwnThread<Exception?>(() => Catch(() => protector.Unprotect(file)), "Unprotect");
         Assert.IsTrue(read.Returned(s_wait), "Unprotect on the interface thread waited for the keyring.");
@@ -437,7 +438,7 @@ public sealed class KeyringProtectorTests
         Assert.AreEqual(KeyringSecretProtector.AskingTheKeyring, save.Result!.Message, "Protect did not say the keyring is being asked.");
 
         var probing = new FakeKeyring { ProbeGate = Gate() };
-        KeyringSecretProtector probed = Protector(probing, onInterfaceThread: true);
+        KeyringSecretProtector probed = Protector(probing, onInterfaceThread: true, clock: new ManualClock());
         var why = new OwnThread<string?>(() => probed.WhyNotAvailable, "WhyNotAvailable");
         Assert.IsTrue(why.Returned(s_wait), "WhyNotAvailable on the interface thread waited for the probe.");
         Assert.AreEqual(KeyringSecretProtector.AskingTheKeyring, why.Result, "An unanswered probe did not read as the keyring being asked.");
