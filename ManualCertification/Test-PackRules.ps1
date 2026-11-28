@@ -30,11 +30,12 @@ Write-Host ('Pack rules self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTab
 $definedCases = 23
 $results = [Collections.Generic.List[object]]::new()
 
+# A case's body may return text, which its PASS line shows in brackets.
 function Invoke-Case([string] $Name, [scriptblock] $Body) {
     try {
-        & $Body
-        $results.Add([pscustomobject] @{ Case = $Name; Passed = $true; Detail = '' })
-        Write-Host "PASS  $Name"
+        $detail = @(& $Body) -join ' '
+        $results.Add([pscustomobject] @{ Case = $Name; Passed = $true; Detail = $detail })
+        Write-Host $(if ($detail) { "PASS  $Name ($detail)" } else { "PASS  $Name" })
     } catch {
         $results.Add([pscustomobject] @{ Case = $Name; Passed = $false; Detail = $_.Exception.Message })
         Write-Host "FAIL  $Name ($($_.Exception.Message))"
@@ -183,14 +184,29 @@ Invoke-Case 'known runtime: an unknown runtime throws' {
     Assert-Throws 'known runtime' 'freebsd-x64' { Get-ReleaseSystem -Rid 'freebsd-x64' }
 }
 
-Invoke-Case 'Mac rows pack on a Mac: a Mac row on another host throws' {
+Invoke-Case 'Mac rows pack on a Mac: a Mac row on another host throws, and this host is named right' {
     Assert-Throws 'Mac rows pack on a Mac' 'osx-arm64' { Confirm-PackHost -Rid 'osx-arm64' -HostSystem 'Windows' }
     Assert-Throws 'Mac rows pack on a Mac' 'osx-x64' { Confirm-PackHost -Rid 'osx-x64' -HostSystem 'Linux' }
     Assert-Throws 'known host' 'FreeBSD' { Confirm-PackHost -Rid 'linux-x64' -HostSystem 'FreeBSD' }
     foreach ($pair in @(@('osx-arm64', 'macOS'), @('osx-x64', 'macOS'), @('linux-x64', 'Linux'), @('win-x64', 'Windows'))) {
         Confirm-PackHost -Rid $pair[0] -HostSystem $pair[1]
     }
-    Assert-True ((Get-HostSystem) -cin @('Windows', 'Linux', 'macOS')) 'This host is not named Windows, Linux or macOS.'
+    # The real host, as the packing script will meet it: no -HostSystem. The
+    # expected name comes from the runtime, not from $IsWindows and its kin,
+    # which Get-HostSystem reads. Only a Mac may pack the Mac rows.
+    $platform = [Runtime.InteropServices.RuntimeInformation]
+    $thisHost = if ($platform::IsOSPlatform([Runtime.InteropServices.OSPlatform]::Windows)) { 'Windows' }
+    elseif ($platform::IsOSPlatform([Runtime.InteropServices.OSPlatform]::OSX)) { 'macOS' }
+    elseif ($platform::IsOSPlatform([Runtime.InteropServices.OSPlatform]::Linux)) { 'Linux' }
+    else { "none of the three ($($platform::OSDescription))" }
+    Assert-Same $thisHost (Get-HostSystem) 'the name of this host'
+    if ($thisHost -ceq 'macOS') {
+        foreach ($rid in 'osx-arm64', 'osx-x64') { Confirm-PackHost -Rid $rid }
+    } else {
+        foreach ($rid in 'osx-arm64', 'osx-x64') { Assert-Throws 'Mac rows pack on a Mac' $rid { Confirm-PackHost -Rid $rid } }
+    }
+    Confirm-PackHost -Rid 'linux-x64'
+    "this host is $thisHost; " + $(if ($thisHost -ceq 'macOS') { 'it packs the Mac rows' } else { 'it refuses the Mac rows' })
 }
 
 # ------------------------------------------------------- versions and tracks
