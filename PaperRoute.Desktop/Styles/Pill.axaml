@@ -8,9 +8,9 @@
   Dark; under high contrast (step 11) the pill is outlined in its ink, as
   PillLabel.vb:31-46 does today.
 
-  Appendix C.4's other classes, which nothing on the Board uses: the
-  neutral, success and info tones and the icon pill. Each has a row in the
-  style gallery.
+  The classes nothing on the Board uses: Appendix C.4's success, info and
+  icon classes, and the neutral tone of the inventory's section 7.3 (C.4
+  has none). Each has a row in the style gallery.
 -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">

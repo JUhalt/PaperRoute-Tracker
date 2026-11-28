@@ -24,7 +24,9 @@ public sealed class StyleFamilyTests
     // ToggleButton entry only by a toggle. The tab family's pull request adds
     // its own. A card's stripe is an element of its own (Card.axaml), so its
     // tones are entries of Border.card-stripe, where Appendix C.3 writes the
-    // card classes stripe-danger and stripe-warning.
+    // card classes stripe-danger and stripe-warning. The pill's neutral tone
+    // is not one of Appendix C.4's classes but the inventory's (section
+    // 7.3), held here with them.
     private static readonly (Type Control, string[] Classes)[] s_appendixCClasses =
     [
         (typeof(Button), ["secondary"]),

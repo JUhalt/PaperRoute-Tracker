@@ -21,8 +21,9 @@ public sealed class R9Tests : StorageCheckedTests
     private static readonly string[] s_focusColumns = ["theme case", "subject", "control", "window", "changed", "strongest ratio", "margin", "area", "not judged"];
 
     // The gallery's bordered specimens (part 2.4): a card of each class with
-    // an outline, each button role, a chip in each size, a pill of each kind,
-    // a tag, the text box, the drop-down and the ⋯ button.
+    // an outline, each button role, a chip in each size, a stage pill and a
+    // pill of each kind S5b added, a tag, the text box, the drop-down and the
+    // ⋯ button.
     private static readonly string[] s_borderedSpecimens =
     [
         "Border#CardAtRest", "Border#CardCompact", "Border#CardTitled", "Border#CardSelected", "Border#CardStripeDanger", "Border#CardStripeWarning",

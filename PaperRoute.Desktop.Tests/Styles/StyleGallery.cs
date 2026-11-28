@@ -478,9 +478,10 @@ internal sealed class StyleGallery : UserControl
         });
     }
 
-    // The pill classes of Appendix C.4 the Board does not use (Pill.axaml):
-    // the neutral, success and info tones, and the icon pill. At the foot of
-    // the right column, so nothing the gallery showed before moves.
+    // The pill classes the Board does not use (Pill.axaml): Appendix C.4's
+    // success, info and icon classes, and the inventory's neutral tone
+    // (section 7.3). At the foot of the right column, so nothing the gallery
+    // showed before moves.
     private static void AddPillClasses(StackPanel host)
     {
         host.Children.Add(Caption("CaptionPillClasses", "PILL CLASSES (NEUTRAL, SUCCESS, INFO, ICON)"));
