@@ -630,6 +630,20 @@ public sealed class PlatformCheckTests : StorageCheckedTests
         }
     }
 
+    // Where one name holds the other, the longer one is replaced whole, so
+    // that no part of it is left beside the shorter one's stand-in. GitHub's
+    // Ubuntu runner is such a system: the user "runner" on a computer whose
+    // name starts with "runner".
+    [TestMethod]
+    [DataRow("pat", "pat-laptop", "pat on pat-laptop", "<user> on <computer>")]
+    [DataRow("pat-laptop-admin", "pat-laptop", "pat-laptop-admin on pat-laptop", "<user> on <computer>")]
+    [DataRow("runner", "runnervm7x", "runner on RUNNERVM7X", "<user> on <computer>")]
+    public void TheScrubberReplacesANameThatHoldsTheOtherWhole(string user, string computer, string text, string expected)
+    {
+        var scrubber = new PrivacyScrubber(null, null, null, user, computer);
+        Assert.AreEqual(expected, scrubber.Scrub(text));
+    }
+
     // ---- In the trial's own window (headless) ----
 
     // PlatformCheckWindow in the app's window over a library in memory, with
