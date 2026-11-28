@@ -18,7 +18,9 @@ In ci mode, for the Linux row (build 22 / PK1b), it:
   5. packs the publish with vpk at the matrix's pin;
   6. checks the package: exactly the expected assets, a feed that names this
      build, the AppImage inside the full package, and the files inside the
-     AppImage (the publish unchanged, Velopack's own files, the desktop entry);
+     AppImage (every published file vpk keeps, unchanged, and none of those
+     it leaves out, such as createdump; Velopack's own files; the desktop
+     entry);
   7. starts the packed AppImage: --self-check, then a real window through
      Show-TrialWindowOnLinux.ps1 under its own virtual display, and checks that
      Velopack found the package the program runs from;
@@ -337,15 +339,20 @@ Invoke-Step 'packed checks' {
     if (-not $run.Ended -or $run.ExitCode -ne 0) { throw "--appimage-extract did not end with exit code 0 ($($run.Logs))." }
     $root = Join-Path $extractDirectory 'squashfs-root'
     $bin = Join-Path $root 'usr' 'bin'
-    $published = @(Get-ChildItem -LiteralPath $publishDirectory -Recurse -File)
-    $different = [Collections.Generic.List[string]]::new()
-    foreach ($file in $published) {
-        $relative = [IO.Path]::GetRelativePath($publishDirectory, $file.FullName)
-        $copy = Join-Path $bin $relative
-        if (-not (Test-Path -LiteralPath $copy -PathType Leaf)) { $different.Add("$relative (missing)") }
-        elseif ((Get-Sha256 $copy) -cne (Get-Sha256 $file.FullName)) { $different.Add("$relative (changed)") }
-    }
-    if ($different.Count -gt 0) { throw "The AppImage does not hold the publish unchanged: $(@($different | Select-Object -First 10) -join ', ')$(if ($different.Count -gt 10) { ", and $($different.Count - 10) more" })." }
+    # vpk leaves a few published files out of every package (createdump, the
+    # runtime's crash dump tool, in a self-contained publish): those must be
+    # absent, and every other published file there unchanged.
+    $published = [hashtable]::new([StringComparer]::Ordinal)
+    foreach ($file in Get-ChildItem -LiteralPath $publishDirectory -Recurse -File) { $published[[IO.Path]::GetRelativePath($publishDirectory, $file.FullName)] = Get-Sha256 $file.FullName }
+    $packed = [hashtable]::new([StringComparer]::Ordinal)
+    foreach ($file in Get-ChildItem -LiteralPath $bin -Recurse -File) { $packed[[IO.Path]::GetRelativePath($bin, $file.FullName)] = Get-Sha256 $file.FullName }
+    $comparison = Compare-PackedPayload -Published $published -Packed $packed
+    $different = @($comparison.Problems)
+    $leftOut = @($comparison.LeftOut)
+    $record.checks['left out by vpk'] = if ($leftOut.Count -gt 0) { $leftOut -join ', ' } else { 'nothing' }
+    Write-Host "Left out by vpk, as its pattern says: $($record.checks['left out by vpk'])."
+    if ($different.Count -gt 0) { throw "The AppImage does not hold the publish as vpk packs it: $(@($different | Select-Object -First 10) -join ', ')$(if ($different.Count -gt 10) { ", and $($different.Count - 10) more" })." }
+    $keptCount = $published.Count - $leftOut.Count
     foreach ($name in 'UpdateNix', 'sq.version') {
         if (-not (Test-Path -LiteralPath (Join-Path $bin $name) -PathType Leaf)) { throw "The AppImage has no usr/bin/$name, which Velopack needs to update it." }
     }
@@ -362,7 +369,7 @@ Invoke-Step 'packed checks' {
         if ($desktopLines -cnotcontains $line) { throw "The AppImage's desktop entry lacks the line '$line'." }
     }
     Remove-Item -LiteralPath $extractDirectory -Recurse -Force
-    "assets as expected; the feed names $($identityValues.packId) $Version; the full package holds the AppImage; the AppImage holds the $($published.Count) published files unchanged, UpdateNix, sq.version and the desktop entry (Exec=$program, StartupWMClass=$($identityValues.packId), Categories=$categories;)"
+    "assets as expected; the feed names $($identityValues.packId) $Version; the full package holds the AppImage; the AppImage holds the $keptCount published files vpk keeps unchanged and not the $($leftOut.Count) it leaves out ($($record.checks['left out by vpk'])), UpdateNix, sq.version and the desktop entry (Exec=$program, StartupWMClass=$($identityValues.packId), Categories=$categories;)"
 }
 
 Invoke-Step 'packed start with a window' {

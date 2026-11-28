@@ -8,7 +8,8 @@ rows and identities exist, the channel of a row and a track, the versions a
 track accepts, the files Velopack 1.2.161 names for a row, the native files a
 row's publish must hold, which host may pack a row, the arguments of a row's
 vpk pack, the delta-base rule and Mach-O detection; and (PK1b) the versions
-an assembly carries and what a row's publish must hold.
+an assembly carries, what a row's publish must hold, and which published files
+a package must hold unchanged and which vpk leaves out.
 
 Every function reads only its arguments (Read-ReleaseMatrix, Read-AssemblyVersions
 and Get-PayloadProblems also read the files they are given), changes nothing and
@@ -68,6 +69,10 @@ $script:NativeFiles = @{
 # signing step reads them. Java class files also start with CAFEBABE; a
 # published PaperRoute holds none.
 $script:MachOMagic = @('FEEDFACE', 'FEEDFACF', 'CEFAEDFE', 'CFFAEDFE', 'CAFEBABE', 'BEBAFECA', 'CAFEBABF', 'BFBAFECA')
+
+# The files vpk 1.2.161 leaves out when it copies a pack folder into a package,
+# as its PackageBuilder's pattern says (case ignored); see Test-VpkLeavesOut.
+$script:VpkLeavesOut = '.*[\\\/]createdump.*|.*\.vshost\..*|.*\.nupkg$'
 
 function New-RuleError([string] $Rule, [string] $Message) {
     return [InvalidOperationException]::new("Rule '$Rule': $Message")
@@ -629,6 +634,65 @@ function Get-PayloadProblems {
     return $problems.ToArray()
 }
 
+<#
+.SYNOPSIS
+True when vpk 1.2.161 leaves this published file out of a package.
+.DESCRIPTION
+When vpk copies the pack folder into a package (the AppImage's usr/bin, a Mac
+bundle's Contents/MacOS), it skips every file whose path matches the pattern
+its PackageBuilder holds, ".*[\\\/]createdump.*|.*\.vshost\..*|.*\.nupkg$",
+compiled with RegexOptions.IgnoreCase | Compiled (read from Velopack.Packaging.dll
+1.2.161; LinuxPackCommandRunner copies with that filter on). A self-contained
+publish holds createdump, the runtime's crash dump tool, so an AppImage never
+does. The path is the file's path from the publish folder, with / or \; it is
+matched as a path below a folder, as vpk matches the full path.
+#>
+function Test-VpkLeavesOut {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] [string] $RelativePath)
+    return [regex]::IsMatch('/' + ($RelativePath -replace '\\', '/').TrimStart('/'), $script:VpkLeavesOut,
+        [Text.RegularExpressions.RegexOptions]::IgnoreCase)
+}
+
+<#
+.SYNOPSIS
+How a package's copy of the publish differs from the publish (release design
+2.4, step 8).
+.DESCRIPTION
+Takes two tables of a file's path from its folder (with / or \) to its SHA-256:
+the publish, and the folder of the package that holds it (usr/bin of an
+AppImage). Every published file that vpk keeps must be in the package with the
+same hash; every published file that vpk leaves out (Test-VpkLeavesOut) must be
+absent from it. Files only the package has (Velopack's own) are not judged
+here. Returns Problems, a list of short notes such as "createdump (missing)",
+and LeftOut, the published files vpk left out, in order.
+#>
+function Compare-PackedPayload {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [hashtable] $Published,
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [hashtable] $Packed
+    )
+    $publishedByPath = [Collections.Generic.SortedDictionary[string, string]]::new([StringComparer]::Ordinal)
+    foreach ($key in $Published.Keys) { $publishedByPath[(([string] $key) -replace '\\', '/')] = [string] $Published[$key] }
+    $packedByPath = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
+    foreach ($key in $Packed.Keys) { $packedByPath[(([string] $key) -replace '\\', '/')] = [string] $Packed[$key] }
+    $problems = [Collections.Generic.List[string]]::new()
+    $leftOut = [Collections.Generic.List[string]]::new()
+    foreach ($key in $publishedByPath.Keys) {
+        $hash = $publishedByPath[$key]
+        if (Test-VpkLeavesOut -RelativePath $key) {
+            $leftOut.Add($key)
+            if ($packedByPath.ContainsKey($key)) { $problems.Add("$key (vpk leaves it out, but the package holds it)") }
+        } elseif (-not $packedByPath.ContainsKey($key)) {
+            $problems.Add("$key (missing)")
+        } elseif ($packedByPath[$key] -ine $hash) {
+            $problems.Add("$key (changed)")
+        }
+    }
+    return [pscustomobject] @{ Problems = $problems.ToArray(); LeftOut = $leftOut.ToArray() }
+}
+
 Export-ModuleMember -Function @(
     'ConvertFrom-ReleaseMatrix', 'Read-ReleaseMatrix',
     'Get-ReleaseSystem', 'Get-HostSystem', 'Get-ReleaseRow', 'Get-ReleaseIdentity', 'Get-ReleaseChannel',
@@ -637,4 +701,5 @@ Export-ModuleMember -Function @(
     'Get-ExpectedAssets', 'Get-ExpectedNativeFiles',
     'Confirm-PackHost', 'Get-PackArguments',
     'Test-MachOHeader',
-    'Read-AssemblyVersions', 'Get-PayloadProblems')
+    'Read-AssemblyVersions', 'Get-PayloadProblems',
+    'Test-VpkLeavesOut', 'Compare-PackedPayload')

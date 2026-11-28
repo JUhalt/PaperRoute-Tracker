@@ -30,7 +30,7 @@ Write-Host ('Pack rules self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTab
 
 # The number of Invoke-Case calls below. A run that counts fewer has skipped
 # cases, and fails.
-$definedCases = 27
+$definedCases = 28
 $results = [Collections.Generic.List[object]]::new()
 
 # A case's body may return text, which its PASS line shows in brackets.
@@ -467,6 +467,34 @@ Invoke-Case "payload: a folder without the app's files is reported, and a wrong 
     foreach ($text in "'pwsh.dll' has the assembly version", "'pwsh.dll' has the file version", "'pwsh.dll' has the informational version") {
         Assert-True (@($problems | Where-Object { $_.StartsWith($text, [StringComparison]::Ordinal) }).Count -eq 1) "A wrong version is not reported: '$text' ($($problems -join ' '))."
     }
+}
+
+Invoke-Case "packed payload: vpk's left-out files must be absent, every other published file present and unchanged" {
+    # vpk 1.2.161's own pattern, case ignored: createdump anywhere below the
+    # folder, *.vshost.*, *.nupkg; an ordinary file is kept.
+    foreach ($name in 'createdump', 'CreateDump', 'runtimes/linux-x64/native/createdump', 'PaperRouteTracker.vshost.exe', 'old.nupkg', 'sub\Old.NuPkg') {
+        Assert-True (Test-VpkLeavesOut -RelativePath $name) "vpk leaves '$name' out, but the rules say it keeps it."
+    }
+    foreach ($name in 'PaperRouteTracker', 'PaperRouteTracker.dll', 'libcoreclr.so', 'dump.txt', 'nupkg.txt', 'my.nupkg.json', 'vshost.dll') {
+        Assert-True (-not (Test-VpkLeavesOut -RelativePath $name)) "vpk keeps '$name', but the rules say it leaves it out."
+    }
+    $published = @{ 'PaperRouteTracker' = 'aa'; 'createdump' = 'bb'; 'PaperRouteTracker.dll' = 'cc'; 'runtimes/linux-x64/native/libSkiaSharp.so' = 'dd' }
+    $kept = @{ 'PaperRouteTracker' = 'aa'; 'PaperRouteTracker.dll' = 'cc'; 'runtimes/linux-x64/native/libSkiaSharp.so' = 'dd'; 'UpdateNix' = 'ee'; 'sq.version' = 'ff' }
+    $result = Compare-PackedPayload -Published $published -Packed $kept
+    Assert-Same '' ($result.Problems -join ', ') 'the problems of a package that holds what vpk keeps'
+    Assert-Same 'createdump' ($result.LeftOut -join ', ') 'the files vpk left out'
+    $withDump = $kept.Clone(); $withDump['createdump'] = 'bb'
+    Assert-Same 'createdump (vpk leaves it out, but the package holds it)' ((Compare-PackedPayload -Published $published -Packed $withDump).Problems -join ', ') 'a package that holds createdump'
+    $missing = $kept.Clone(); $missing.Remove('PaperRouteTracker.dll')
+    Assert-Same 'PaperRouteTracker.dll (missing)' ((Compare-PackedPayload -Published $published -Packed $missing).Problems -join ', ') 'a package without an ordinary file'
+    $changed = $kept.Clone(); $changed['runtimes/linux-x64/native/libSkiaSharp.so'] = '00'
+    Assert-Same 'runtimes/linux-x64/native/libSkiaSharp.so (changed)' ((Compare-PackedPayload -Published $published -Packed $changed).Problems -join ', ') 'a package with a changed file'
+    # A name that differs only in case is another file on Linux.
+    $cased = $kept.Clone(); $cased.Remove('PaperRouteTracker.dll'); $cased['paperroutetracker.dll'] = 'cc'
+    Assert-Same 'PaperRouteTracker.dll (missing)' ((Compare-PackedPayload -Published $published -Packed $cased).Problems -join ', ') 'a package whose file differs only in case'
+    # Windows paths from the publish match the package's / paths.
+    Assert-Same '' ((Compare-PackedPayload -Published @{ 'runtimes\linux-x64\native\libSkiaSharp.so' = 'dd' } -Packed $kept).Problems -join ', ') 'a publish listed with \ separators'
+    'createdump, *.vshost.*, *.nupkg left out; missing, changed and a kept createdump reported'
 }
 
 # ----------------------------------------- the packing script's dry run (PK1b)
