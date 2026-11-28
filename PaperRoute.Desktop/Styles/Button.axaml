@@ -118,7 +118,7 @@
     <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
   </Style>
 
-  <!-- Quiet: link-like actions inside content, such as a card's "⋯". -->
+  <!-- Quiet: link-like actions inside content, such as a card's "···" (More). -->
   <Style Selector="Button.quiet">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
@@ -200,6 +200,9 @@
     <Setter Property="MinHeight" Value="{DynamicResource CompactMinHeight}" />
     <Setter Property="Width" Value="32" />
     <Setter Property="Height" Value="26" />
+    <!-- The sign's dots: bold and at IconGlyphFontSize, so each reaches the ink's full colour on every system (Tokens.axaml). -->
+    <Setter Property="FontSize" Value="{DynamicResource IconGlyphFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
   </Style>
 
 </Styles>

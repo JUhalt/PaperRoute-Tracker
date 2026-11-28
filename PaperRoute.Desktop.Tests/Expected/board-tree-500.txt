@@ -209,10 +209,6 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                 None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                   None | name="" | help="" | id="ShelfPanel" | tabstop=no | tab=-
-                                    List | name="" | help="" | id="Cards" | tabstop=no | tab=-
-                                      None | name="" | help="" | id="" | tabstop=no | tab=-
-                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                          None | name="" | help="" | id="" | tabstop=no | tab=-
                                     List | name="" | help="" | id="Rows" | tabstop=no | tab=-
                                       None | name="" | help="" | id="" | tabstop=no | tab=-
                                         None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
