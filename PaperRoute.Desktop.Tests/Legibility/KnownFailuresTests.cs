@@ -22,17 +22,21 @@ public sealed partial class KnownFailuresTests : StorageCheckedTests
     // listed failures included, and which entries that re-run can judge on
     // this system; an entry for another rule cannot be judged yet. Each
     // rule's pull request adds its name. A re-run is given the test's
-    // context, which the sweeps of R5, R8 and R9 take. A rule is re-run here
-    // only when an entry names it (the teeth below re-run R1, R2, R3, R5, R8
-    // and R9 on every run, R2, R3, R5, R8 and R9 on spoiled inputs too).
+    // context, which the sweeps of R5, R7, R8 and R9 take, and the subjects
+    // a sweep shows (none given: every subject it shows; the other rules
+    // take none). A rule is re-run here only when an entry names it (the
+    // teeth below re-run R1, R2, R3, R5, R7, R8 and R9 on every run, R2, R3,
+    // R5, R7, R8 and R9 on spoiled inputs too; R1's, R5's and R7's go
+    // through this table).
     private static readonly Dictionary<string, RuleCheck> s_rulesWithACheck = new(StringComparer.Ordinal)
     {
-        ["R1"] = new(_ => R1Tests.Variants.SelectMany(variant => Rules.R1(variant, TokenFile.Colors(variant), TokenPairs.All)).ToList(), _ => true),
-        ["R2"] = new(_ => R2Tests.CurrentFindings(R2Tests.Inputs.Real), entry => R2Tests.Judges(R2Tests.RealThemeFolder, entry)),
-        ["R3"] = new(_ => R3Tests.CurrentFindings(RouteKinds.All), _ => true),
-        ["R5"] = new(context => R5Tests.CurrentFindings(context), _ => true),
-        ["R8"] = new(context => R8Tests.CurrentFindings(context), _ => true),
-        ["R9"] = new(context => R9Tests.CurrentFindings(context), _ => true),
+        ["R1"] = new((_, _) => R1Tests.Variants.SelectMany(variant => Rules.R1(variant, TokenFile.Colors(variant), TokenPairs.All)).ToList(), _ => true),
+        ["R2"] = new((_, _) => R2Tests.CurrentFindings(R2Tests.Inputs.Real), entry => R2Tests.Judges(R2Tests.RealThemeFolder, entry)),
+        ["R3"] = new((_, _) => R3Tests.CurrentFindings(RouteKinds.All), _ => true),
+        ["R5"] = new((context, subjects) => R5Tests.CurrentFindings(context, subjects), _ => true),
+        ["R7"] = new((context, subjects) => R7Tests.CurrentFindings(context, subjects), _ => true),
+        ["R8"] = new((context, subjects) => R8Tests.CurrentFindings(context, subjects), _ => true),
+        ["R9"] = new((context, subjects) => R9Tests.CurrentFindings(context, subjects), _ => true),
     };
 
     public TestContext TestContext { get; set; } = null!;
@@ -158,6 +162,28 @@ public sealed partial class KnownFailuresTests : StorageCheckedTests
         List<string> r5Problems = Problems([r5Current], 1, r5Findings);
         Assert.IsEmpty(r5Problems, "R5 reports its entry on the light panel:" + Environment.NewLine + string.Join(Environment.NewLine, r5Problems));
 
+        // R7 is judged by re-running its sweep, in all six theme cases, through
+        // its entry in s_rulesWithACheck (over the real surfaces when the
+        // list names R7). Here that same entry is given the teeth gallery's
+        // faint text (R7_FindsFaintText's input: 12 px in valid tokens at
+        // Opacity 0.35), so it must report that text in the theme cases that
+        // begin and end its loop; an entry for the steady text beside it is
+        // stale. An entry that re-ran another rule, or a re-run that dropped
+        // its first or last theme case, would leave an entry stale here.
+        IReadOnlyList<Finding> r7Findings = s_rulesWithACheck["R7"].Rerun(TestContext, [TeethGallery.FaintText]);
+        KnownFailure[] r7Current =
+        [
+            Entry("R7\tTeeth/FaintText: Border#Card/TextBlock#Faint \"Faint text at Opacity 0.35\"\tLight\t#1\ta text made faint by opacity"),
+            Entry("R7\tTeeth/FaintText: Border#Card/TextBlock#Faint \"Faint text at Opacity 0.35\"\thcwhite\t#1\ta text made faint by opacity"),
+        ];
+        List<string> r7Problems = Problems(r7Current, r7Current.Length, r7Findings);
+        Assert.IsEmpty(r7Problems, "R7 reports its entry on the faint text, in the first and the last theme case:" + Environment.NewLine + string.Join(Environment.NewLine, r7Problems));
+        KnownFailure r7Stale = Entry("R7\tTeeth/FaintText: Border#Card/TextBlock#Steady \"Steady text at full strength\"\thcwhite\t#1\ta text too faint");
+        Assert.AreEqual(
+            "Line 10: R7, Teeth/FaintText: Border#Card/TextBlock#Steady \"Steady text at full strength\", hcwhite is stale: R7 no longer reports it.",
+            string.Join(Environment.NewLine, Problems([r7Stale], 1, r7Findings)),
+            "An R7 entry for the steady text, which passes.");
+
         // R8 and R9 are judged by re-running their sweeps over the real
         // surfaces, in all their theme cases. Here the re-runs are given the
         // teeth gallery's pages (R8_FindsAnOpacityDisabledLook's,
@@ -259,12 +285,13 @@ public sealed partial class KnownFailuresTests : StorageCheckedTests
     private static IReadOnlyList<Finding> CurrentFindings(IReadOnlyList<KnownFailure> entries, TestContext context) =>
         entries.Select(entry => entry.Rule).Distinct(StringComparer.Ordinal)
             .Where(s_rulesWithACheck.ContainsKey)
-            .SelectMany(rule => s_rulesWithACheck[rule].Rerun(context))
+            .SelectMany(rule => s_rulesWithACheck[rule].Rerun(context, null))
             .ToList();
 
-    // One rule's check: what re-runs it, given the test's context, and which
-    // entries that re-run can judge on this system.
-    private sealed record RuleCheck(Func<TestContext, IReadOnlyList<Finding>> Rerun, Func<KnownFailure, bool> JudgedHere);
+    // One rule's check: what re-runs it, given the test's context and, for
+    // a sweep, the subjects to show (null: every subject the sweep shows),
+    // and which entries that re-run can judge on this system.
+    private sealed record RuleCheck(Func<TestContext, IReadOnlyList<SweepSubject>?, IReadOnlyList<Finding>> Rerun, Func<KnownFailure, bool> JudgedHere);
 
     // One data line, read as the tenth line of a file with the real header.
     private static KnownFailure Entry(string line)

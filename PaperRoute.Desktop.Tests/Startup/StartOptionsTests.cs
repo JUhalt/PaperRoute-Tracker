@@ -1,0 +1,124 @@
+using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Startup;
+
+namespace PaperRoute.Desktop.Tests.Startup;
+
+// The start-up design's first arguments (2.1, 2.4a, 2.4b; build 6 I3) and the
+// test root's rule (risk 18: "--test-root" ships, and can only point into the
+// temporary folder). Parsing reads no file; the test root's rule reads the
+// folder's name and whether it exists, and nothing inside it.
+[TestClass]
+public sealed class StartOptionsTests
+{
+    private readonly List<string> _made = [];
+
+    [TestCleanup]
+    public void DeleteTheFoldersMade()
+    {
+        foreach (string folder in _made.Where(Directory.Exists))
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void AMadeTestRootIsAccepted()
+    {
+        string root = MakeTestRoot(TestRootName());
+
+        Assert.IsNull(TestRoot.RefusalFor(root), "A folder made as the rule says was refused.");
+        Assert.IsNull(TestRoot.RefusalFor(root + Path.DirectorySeparatorChar), "A trailing separator made the folder another.");
+    }
+
+    [TestMethod]
+    public void ATestRootOutsideTheTemporaryFolderIsRefused()
+    {
+        string parent = MakeTestRoot(TestRootName());
+        string nested = Path.Combine(parent, TestRootName());
+        Directory.CreateDirectory(nested);
+
+        string? refusal = TestRoot.RefusalFor(nested);
+
+        Assert.IsNotNull(refusal, "A folder one level further down than the temporary folder's children was accepted.");
+        StringAssert.Contains(refusal, "directly inside the temporary folder");
+        Assert.IsNotNull(TestRoot.RefusalFor(Path.GetTempPath()), "The temporary folder itself was accepted.");
+        Assert.IsNotNull(TestRoot.RefusalFor("PaperRoute-Test-0123abcd"), "A relative path was accepted.");
+    }
+
+    [TestMethod]
+    [DataRow("PaperRoute-Example-0123abcd", DisplayName = "the example's prefix")]
+    [DataRow("PaperRoute-Test-0123abc", DisplayName = "seven hex digits")]
+    [DataRow("PaperRoute-Test-0123abcde", DisplayName = "nine hex digits")]
+    [DataRow("PaperRoute-Test-0123abcg", DisplayName = "a letter that is not hex")]
+    [DataRow("paperroute-test-0123abcd", DisplayName = "the prefix in lower case")]
+    public void ATestRootWithAnotherNameIsRefused(string name)
+    {
+        // The name is read before the folder is looked for, so none is made.
+        string named = Path.Combine(Path.GetTempPath(), name);
+
+        string? refusal = TestRoot.RefusalFor(named);
+
+        Assert.IsNotNull(refusal, $"The name {name} was accepted.");
+        StringAssert.Contains(refusal, "named PaperRoute-Test- and 8 hex digits");
+    }
+
+    [TestMethod]
+    public void AMissingTestRootIsRefused()
+    {
+        string missing = Path.Combine(Path.GetTempPath(), TestRootName());
+
+        string? refusal = TestRoot.RefusalFor(missing);
+
+        Assert.IsNotNull(refusal, "A folder that does not exist was accepted.");
+        StringAssert.Contains(refusal, "found no folder");
+        Assert.IsFalse(Directory.Exists(missing), "The rule made the folder.");
+    }
+
+    [TestMethod]
+    [DataRow("--start-check|C:/r.json|--test-root|T", "\"--start-check\" needs \"--action\"", DisplayName = "a check without an action")]
+    [DataRow("--start-check|C:/r.json|--action|hold", "needs \"--test-root <folder>\" or \"--example\"", DisplayName = "a check without a library")]
+    [DataRow("--start-check|C:/r.json|--action|restart|--test-root|T", "\"--action\" needs one of: hold, no-home.", DisplayName = "an action of a later build")]
+    [DataRow("--action|hold", "\"--action\" is accepted only with \"--start-check\".", DisplayName = "an action without a check")]
+    [DataRow("--test-root|T", "\"--test-root\" is accepted only with \"--start-check\"", DisplayName = "a test root without a check")]
+    [DataRow("--start-check|C:/r.json|--action|hold|--test-root|T|--self-check", "leave out \"--self-check\"", DisplayName = "a check with the self-check")]
+    [DataRow("--start-check|C:/r.json|--action|hold|--example|--test-root|T", "leave out \"--test-root\"", DisplayName = "the example on a test root")]
+    [DataRow("--example|--snapshot-from|C:/library", "leave out \"--test-root\" and \"--snapshot-from\"", DisplayName = "the example and a snapshot")]
+    [DataRow("--test-root", "\"--test-root\" needs the full path", DisplayName = "a test root with no folder")]
+    public void TheStartArgumentsAreRefusedWhenTheyDoNotGoTogether(string commandLine, string expected)
+    {
+        bool parsed = TrialOptions.TryParse(commandLine.Split('|'), out TrialOptions? options, out string? error);
+
+        Assert.IsFalse(parsed, $"The command line {commandLine} was accepted.");
+        Assert.IsNull(options);
+        StringAssert.Contains(error, expected);
+    }
+
+    [TestMethod]
+    public void TheStartCheckAndTheExampleAreRead()
+    {
+        Assert.IsTrue(TrialOptions.TryParse(["--start-check", "C:/r.json", "--test-root", "T", "--action", "hold"], out TrialOptions? check, out string? error), error);
+        Assert.AreEqual("C:/r.json", check.StartCheckFile);
+        Assert.AreEqual("T", check.TestRoot);
+        Assert.AreEqual(StartCheckAction.Hold, check.Action);
+        Assert.IsFalse(check.Example);
+
+        Assert.IsTrue(TrialOptions.TryParse(["--example", "--start-check", "C:/r.json", "--action", "NO-HOME"], out TrialOptions? example, out error), error);
+        Assert.IsTrue(example.Example);
+        Assert.IsNull(example.TestRoot);
+        Assert.AreEqual(StartCheckAction.NoHome, example.Action);
+
+        Assert.IsTrue(TrialOptions.TryParse(["--example"], out TrialOptions? plain, out error), error);
+        Assert.IsTrue(plain.Example);
+        Assert.IsNull(plain.StartCheckFile);
+    }
+
+    private static string TestRootName() => TestRoot.Prefix + Guid.NewGuid().ToString("N")[..8];
+
+    private string MakeTestRoot(string name)
+    {
+        string root = Path.Combine(Path.GetTempPath(), name);
+        Directory.CreateDirectory(root);
+        _made.Add(root);
+        return root;
+    }
+}
