@@ -238,6 +238,40 @@ Test-Case 'picture files: one for each display, and the main one when no display
     $wrong -join '; '
 }
 
+# --- running a tool: its output, its exit code, and a time limit
+# The tool here is this PowerShell itself, as a child process.
+$self = (Get-Process -Id $PID).Path
+Test-Case 'tool: its lines, its exit code and its error stream are given back' {
+    $got = Invoke-EvidenceTool $self @('-NoProfile', '-NonInteractive', '-Command', "'first line'; 'second line'; [Console]::Error.WriteLine('went  wrong'); exit 3") -TimeoutSeconds 300
+    $wrong = @()
+    if (($got.Lines -join '|') -cne 'first line|second line') { $wrong += "lines: $($got.Lines -join '|')" }
+    if ($got.ExitCode -ne 3) { $wrong += "exit code $($got.ExitCode)" }
+    if ($got.Errors -cne 'went wrong') { $wrong += "errors: $($got.Errors)" }
+    $wrong -join '; '
+}
+Test-Case 'tool: one that runs past its limit is stopped and said to be, and its process is gone' {
+    # The child would wait a minute; the limit of 2 s stops it. The result
+    # is judged, never the time it took.
+    $marker = "evidence-tool-limit-$([Guid]::NewGuid().ToString('N'))"
+    $got = Invoke-EvidenceTool $self @('-NoProfile', '-NonInteractive', '-Command', "Start-Sleep -Seconds 60 # $marker") -TimeoutSeconds 2
+    $wrong = @()
+    if ($got.ExitCode -ne -2) { $wrong += "exit code $($got.ExitCode)" }
+    if ($got.Errors -cne 'ran out of its 2 s and was stopped') { $wrong += "errors: $($got.Errors)" }
+    if ($IsWindows) {
+        $left = @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*$marker*" })
+        if ($left.Count -gt 0) { $wrong += 'the child still runs' }
+    }
+    else {
+        $left = @(Get-Process | Where-Object { $_.CommandLine -like "*$marker*" })
+        if ($left.Count -gt 0) { $wrong += 'the child still runs' }
+    }
+    $wrong -join '; '
+}
+Test-Case 'tool: one that cannot be started is said to be, with exit code -1' {
+    $got = Invoke-EvidenceTool "no-such-tool-$([Guid]::NewGuid().ToString('N'))" @('x')
+    if ($got.ExitCode -ne -1 -or -not $got.Errors -or $got.Lines.Count -ne 0) { "got: $($got | ConvertTo-Json -Compress)" }
+}
+
 # --- the fallback: tools that cannot run are reported, never skipped in silence
 Test-Case 'fallback: away from macOS the evidence says, in its file and in Missing, that no tool could run' {
     if ($IsMacOS) { return 'this case is for a machine without osascript; on a Mac the CI run shows the real tools' }

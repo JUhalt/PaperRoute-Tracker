@@ -215,19 +215,40 @@ function Format-EvidenceRecord($Record, [object[]] $Displays) {
     }
 }
 
+# How long one evidence tool may run. A System Events command that hangs
+# would otherwise wait for AppleScript's own 120 s for each event, and could
+# use up the workflow step's time before its last files are written; the
+# check of the waits in Test-MacWindowEvidence.ps1 counts three tools at this.
+$EvidenceToolTimeout = 30
+
 # Runs a tool; never throws. Gives its output lines, its exit code (-1 when it
-# could not be started) and what it wrote to its error stream.
-function Invoke-EvidenceTool([string] $Name, [string[]] $Arguments) {
+# could not be started, -2 when it ran out of time and was stopped) and what
+# it wrote to its error stream.
+function Invoke-EvidenceTool([string] $Name, [string[]] $Arguments, [int] $TimeoutSeconds = $EvidenceToolTimeout) {
+    $process = $null
     try {
-        $all = @(& $Name @Arguments 2>&1)
-        $code = $LASTEXITCODE
+        $info = [Diagnostics.ProcessStartInfo]::new($Name)
+        foreach ($argument in $Arguments) { $info.ArgumentList.Add($argument) }
+        $info.UseShellExecute = $false
+        $info.RedirectStandardOutput = $true
+        $info.RedirectStandardError = $true
+        $process = [Diagnostics.Process]::Start($info)
+        $output = $process.StandardOutput.ReadToEndAsync()
+        $errors = $process.StandardError.ReadToEndAsync()
+        if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
+            try { $process.Kill($true); $process.WaitForExit(10000) | Out-Null } catch { }
+            return [pscustomobject]@{ Lines = @(); ExitCode = -2; Errors = "ran out of its $TimeoutSeconds s and was stopped" }
+        }
+        # The streams end with the process; the limit only bounds a child that keeps them open.
+        [Threading.Tasks.Task]::WaitAll(@($output, $errors), 10000) | Out-Null
         [pscustomobject]@{
-            Lines    = @($all | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
-            ExitCode = if ($null -eq $code) { 0 } else { $code }
-            Errors   = ((@($all | Where-Object { $_ -is [Management.Automation.ErrorRecord] } | ForEach-Object { "$_" }) -join ' ') -replace '\s+', ' ').Trim()
+            Lines    = @(if ($output.IsCompleted) { $output.Result -split '\r?\n' | Where-Object { $_ } })
+            ExitCode = $process.ExitCode
+            Errors   = if ($errors.IsCompleted) { ($errors.Result -replace '\s+', ' ').Trim() } else { '' }
         }
     }
     catch { [pscustomobject]@{ Lines = @(); ExitCode = -1; Errors = ($_.Exception.Message -replace '\s+', ' ').Trim() } }
+    finally { if ($process) { $process.Dispose() } }
 }
 
 # The window server's list: every display, then every window (on screen or
