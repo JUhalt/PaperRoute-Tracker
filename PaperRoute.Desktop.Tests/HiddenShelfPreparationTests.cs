@@ -690,6 +690,9 @@ public sealed class HiddenShelfPreparationTests : StorageCheckedTests
                 Switch(twin, 1);
                 if (change == "theme")
                 {
+                    // The theme change eases the cards' borders and the buttons'
+                    // backgrounds to the dark brushes: the picture waits (#473).
+                    Easing.WaitUntilSteady(twin.Window);
                     twinPixels = Frame(twin).Pixels;
                 }
 
@@ -745,6 +748,8 @@ public sealed class HiddenShelfPreparationTests : StorageCheckedTests
 
                 if (twinPixels is not null && first == FirstPreparationSteps)
                 {
+                    // The twin's picture was taken steady, and so is this one (#473).
+                    Easing.WaitUntilSteady(board.Window);
                     int differ = DifferingPixels(twinPixels, Frame(board).Pixels);
                     if (differ != 0)
                     {

@@ -34,6 +34,8 @@ public sealed class StyleGalleryTests
             try
             {
                 gallery.FocusTheFocusedButton();
+                // The pressed buttons are pressed once shown, and a transition writes to each (#473).
+                Easing.WaitUntilSteady(window);
                 return Pictures.Save(window, name, TestContext);
             }
             finally
