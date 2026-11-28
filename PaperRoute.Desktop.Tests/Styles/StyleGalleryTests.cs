@@ -24,8 +24,8 @@ public sealed class StyleGalleryTests
             var gallery = new StyleGallery();
             var window = new Window
             {
-                Width = 1280,
-                Height = 900,
+                Width = StyleGallery.ShownWidth,
+                Height = StyleGallery.ShownHeight,
                 RequestedThemeVariant = variant,
                 Content = gallery,
             };

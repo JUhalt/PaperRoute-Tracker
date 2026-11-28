@@ -3,11 +3,14 @@
   The card's stage pill is today's PillLabel (Controls\PillLabel.vb;
   Form1.vb:3138, 3152-3153, 3193-3194): the stage in upper case, badge font
   (8 pt bold, 11 px), 16 x 6 px of inset in all (8,3), in the stage's own pair.
-  OutlineThickness is 0 in Light and Dark; under high contrast (step 11) the
-  pill is outlined in its ink, as PillLabel.vb:31-46 does today.
+  Appendix C.4 writes 7,2 and SemiBold; the trial's 8,3 and Bold are kept
+  (question 7 of the harness design). OutlineThickness is 0 in Light and
+  Dark; under high contrast (step 11) the pill is outlined in its ink, as
+  PillLabel.vb:31-46 does today.
 
-  Left out of C.4 until S5b: success and info (their tokens exist; nothing on
-  the Board draws them yet) and the icon pill.
+  Appendix C.4's other classes, which nothing on the Board uses: the
+  neutral, success and info tones and the icon pill. Each has a row in the
+  style gallery.
 -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -53,6 +56,44 @@
   </Style>
   <Style Selector="Border.pill.danger > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <!-- Neutral (inventory 7.3): the plain pill's own pair, named, so a tone can be chosen by name. -->
+  <Style Selector="Border.pill.neutral">
+    <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="Border.pill.neutral > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="Border.pill.success">
+    <Setter Property="Background" Value="{DynamicResource SuccessMutedBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
+  </Style>
+  <Style Selector="Border.pill.success > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+  </Style>
+  <Style Selector="Border.pill.info">
+    <Setter Property="Background" Value="{DynamicResource InfoMutedBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource InfoBrush}" />
+  </Style>
+  <Style Selector="Border.pill.info > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource InfoBrush}" />
+  </Style>
+
+  <!--
+    The icon pill (Appendix C.4; today's Deadlines kind badge,
+    DeadlineRow.vb:365-379): a 28 px rounded square with a glyph in the
+    tone's ink, centred both ways (Appendix C.4 leaves the glyph at the top;
+    a badge centres it).
+  -->
+  <Style Selector="Border.pill.icon">
+    <Setter Property="CornerRadius" Value="{DynamicResource PillIconRadius}" />
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="Border.pill.icon > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <!-- The eight stages (UiTheme.StageBackground / StageForeground, UiTheme.vb:476-623); class names as CardViewModel.StageClass gives them. -->

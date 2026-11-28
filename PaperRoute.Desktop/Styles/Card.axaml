@@ -1,10 +1,16 @@
 <!--
   Cards (inventory C.3) as today's CardPanel draws them
   (ManuscriptPipeline\Controls\CardPanel.vb, Form1.vb:3131-3483): radius 10,
-  a 1 px CardBorder outline on CardBackground, 14 px inside. A hovered card's
-  border eases to the accent over 100 ms (UiMotion.HoverMilliseconds); focus
-  on its title turns it at once (Border.card-focus). The stripe classes are left out: the Board has
-  none.
+  a 1 px CardBorder outline on CardBackground, 14 px inside (Appendix C.3
+  writes SpaceLgPad, 16; the trial's 14 is kept, question 7 of the harness
+  design). A hovered card's border eases to the accent over 100 ms
+  (UiMotion.HoverMilliseconds); focus on its title turns it at once
+  (Border.card-focus).
+
+  Appendix C.3's other classes, which nothing on the Board uses: compact (a
+  tile), titled (a card with a heading), selected, the danger and warning
+  stripes, and the info and warning callouts. Each has a row in the style
+  gallery.
 -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -15,6 +21,57 @@
     <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="{DynamicResource CardPadding}" />
+  </Style>
+
+  <!-- A tile, such as an Insights stat tile (Form1.Insights.vb:418-445): 12 by 8 inside, Appendix C.3's value. -->
+  <Style Selector="Border.card.compact">
+    <Setter Property="Padding" Value="12,8" />
+  </Style>
+
+  <!-- A card's heading (today's SectionCard): SemiBold primary text, 8 px above what follows. -->
+  <Style Selector="Border.card.titled > StackPanel > TextBlock.card-title">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+
+  <!-- The chosen card of a list: the accent's muted fill inside a 2 px accent border (Appendix C.3). -->
+  <Style Selector="Border.card.selected">
+    <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+
+  <!--
+    A stripe: a 3 px band in the danger or warning ink down a card's left
+    edge, the other three edges left in CardBorder, as today's Deadlines rows
+    draw an overdue or a due-today item (DeadlineRow.vb, Paint). A Border has
+    one brush, so the stripe is an element of its own (inventory :1118,
+    where Appendix C.3 sets the card's BorderThickness 3,1,1,1 in the
+    stripe's brush instead): a Border.card-stripe in a Panel that is the
+    card's child, beside the card's content. Its margin undoes the card's
+    padding, so it reaches the card's edges, and the card (striped) clips it
+    to its rounded corners, as DeadlineRow.vb clips its stripe to the card's
+    path.
+  -->
+  <Style Selector="Border.card.striped">
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.card-stripe">
+    <Setter Property="Width" Value="3" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="Margin" Value="-14,-14,0,-14" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+  <Style Selector="Border.card.compact Border.card-stripe">
+    <Setter Property="Margin" Value="-12,-8,0,-8" />
+  </Style>
+  <Style Selector="Border.card-stripe.danger">
+    <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="Border.card-stripe.warning">
+    <Setter Property="Background" Value="{DynamicResource WarningBrush}" />
   </Style>
 
   <Style Selector="Border.card.interactive">
@@ -48,6 +105,13 @@
   <Style Selector="Border.card.callout">
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
+  </Style>
+  <!-- A callout by tone (inventory 7.2): the info or the warning muted fill, its text left in the page's ink. -->
+  <Style Selector="Border.card.callout.info">
+    <Setter Property="Background" Value="{DynamicResource InfoMutedBackgroundBrush}" />
+  </Style>
+  <Style Selector="Border.card.callout.warning">
+    <Setter Property="Background" Value="{DynamicResource WarningMutedBackgroundBrush}" />
   </Style>
 
   <!-- The 1 px line between a card's journal line and its route footer (Form1.vb:3296-3301). -->

@@ -33,7 +33,21 @@ public sealed partial class R1Tests
         ["MutedTextBrush"] = "the route dots' fill (Board.axaml, Ellipse.route-dot and .closed): a dot, with no text on it",
         ["CardBorderBrush"] = "1 px hairlines: the rail's rule (Rail.axaml, Border.rail-rule) and the shelf bar's baseline (Tabs.axaml, Border.hairline)",
         ["SubtleBorderBrush"] = "the 1 px line inside a card (Card.axaml, Border.divider)",
+        ["DangerBrush"] = "a card's 3 px danger stripe (Card.axaml, Border.card-stripe.danger), beside the card's text, not under it",
+        ["WarningBrush"] = "a card's 3 px warning stripe (Card.axaml, Border.card-stripe.warning), beside the card's text, not under it",
     };
+
+    // The brushes the card and pill classes of Appendix C (S5b) brought under
+    // the completeness guard, which sees only what a style draws: S1 added
+    // the success and info tones before any style drew them, and the stripes
+    // are the first style to draw the danger and warning inks as a background.
+    // Each must now be found by the guard's scan, as an ink or as a surface.
+    private static readonly (string Key, bool AsInk)[] s_broughtUnderTheGuard =
+    [
+        ("SuccessBrush", true), ("InfoBrush", true),
+        ("SuccessMutedBackgroundBrush", false), ("InfoMutedBackgroundBrush", false),
+        ("DangerBrush", false), ("WarningBrush", false),
+    ];
 
     // The columns of legibility-r1-<case>.txt.
     private static readonly string[] s_ratioColumns = ["theme case", "pair", "ratio", "where"];
@@ -195,6 +209,8 @@ public sealed partial class R1Tests
         Assert.IsEmpty(unread, "A DynamicResource the guard cannot read (write a Setter as Property, then Value):" + Environment.NewLine + string.Join(Environment.NewLine, unread));
         Assert.IsGreaterThanOrEqualTo(10, inks.Count, "Too few inks were found; the scan of the .axaml files is broken.");
         Assert.IsGreaterThanOrEqualTo(10, surfaces.Count, "Too few backgrounds were found; the scan of the .axaml files is broken.");
+        List<string> unseen = [.. s_broughtUnderTheGuard.Where(brush => !(brush.AsInk ? inks : surfaces).ContainsKey(brush.Key)).Select(brush => brush.Key)];
+        Assert.IsEmpty(unseen, "Brushes the card and pill classes draw that the guard's scan does not find: " + string.Join(", ", unseen));
 
         var pairInks = TokenPairs.All.Select(pair => pair.Ink).ToHashSet(StringComparer.Ordinal);
         var pairSurfaces = TokenPairs.All.Select(pair => pair.Surface).ToHashSet(StringComparer.Ordinal);

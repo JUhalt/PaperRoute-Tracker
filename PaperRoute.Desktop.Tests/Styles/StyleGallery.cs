@@ -34,8 +34,18 @@ namespace PaperRoute.Desktop.Tests.Styles;
 // listed known failure goes stale by it
 // (SweepTests.EveryGalleryElementIsKeyedByItsSpecimensName). Only the page
 // itself is not named, because a named page would prefix every key.
+//
+// Every test that shows the gallery shows it at ShownWidth by ShownHeight,
+// the size that holds the whole page, so no specimen is cut off a picture
+// or a sweep.
 internal sealed class StyleGallery : UserControl
 {
+    public const int ShownWidth = 1280;
+
+    // 960 since the card and pill classes of Appendix C (S5b) were added at
+    // the foot of both columns; 900 before.
+    public const int ShownHeight = 960;
+
     private readonly Button _focused;
 
     public StyleGallery()
@@ -57,6 +67,7 @@ internal sealed class StyleGallery : UserControl
         AddCards(left);
         AddNav(left);
         AddChipSizes(left);
+        AddCardClasses(left);
 
         AddPills(right);
         AddChips(right);
@@ -64,6 +75,7 @@ internal sealed class StyleGallery : UserControl
         AddTabs(right);
         AddInputs(right);
         AddBoardText(right);
+        AddPillClasses(right);
 
         var root = new Border
         {
@@ -340,6 +352,37 @@ internal sealed class StyleGallery : UserControl
         host.Children.Add(sizes);
     }
 
+    // The card classes of Appendix C.3 the Board does not use (Card.axaml):
+    // compact, titled, selected, the two stripes, and the info and warning
+    // callouts. At the foot of the left column, so nothing the gallery showed
+    // before moves.
+    private static void AddCardClasses(StackPanel host)
+    {
+        host.Children.Add(Caption("CaptionCardClasses", "CARD CLASSES"));
+        var cards = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        cards.Children.Add(TopAligned(Card("CardCompact", ["compact"], new TextBlock { Text = "Compact tile" })));
+        cards.Children.Add(TopAligned(Card(
+            "CardTitled",
+            ["titled"],
+            new StackPanel
+            {
+                Children =
+                {
+                    new TextBlock { Name = "CardTitledTitle", Classes = { "card-title" }, Text = "Titled card" },
+                    new TextBlock { Name = "CardTitledBody", Text = "A SemiBold heading" },
+                },
+            })));
+        cards.Children.Add(TopAligned(Card("CardSelected", ["selected"], new TextBlock { Text = "Selected card" })));
+        cards.Children.Add(TopAligned(StripedCard("CardStripeDanger", "danger", "Danger stripe")));
+        cards.Children.Add(TopAligned(StripedCard("CardStripeWarning", "warning", "Warning stripe")));
+        host.Children.Add(cards);
+
+        var callouts = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        callouts.Children.Add(Card("CalloutInfo", ["callout", "info"], new TextBlock { Text = "Info callout: a note about this page." }));
+        callouts.Children.Add(Card("CalloutWarning", ["callout", "warning"], new TextBlock { Text = "Warning callout: check this first." }));
+        host.Children.Add(callouts);
+    }
+
     private static void AddTags(StackPanel host)
     {
         host.Children.Add(Caption("CaptionTags", "TAGS"));
@@ -434,6 +477,20 @@ internal sealed class StyleGallery : UserControl
         });
     }
 
+    // The pill classes of Appendix C.4 the Board does not use (Pill.axaml):
+    // the neutral, success and info tones, and the icon pill. At the foot of
+    // the right column, so nothing the gallery showed before moves.
+    private static void AddPillClasses(StackPanel host)
+    {
+        host.Children.Add(Caption("CaptionPillClasses", "PILL CLASSES (NEUTRAL, SUCCESS, INFO, ICON)"));
+        var row = new WrapPanel();
+        row.Children.Add(Spaced(Pill("PillNeutral", "NEUTRAL", "neutral")));
+        row.Children.Add(Spaced(Pill("PillSuccess", "SUCCESS", "success")));
+        row.Children.Add(Spaced(Pill("PillInfo", "INFO", "info")));
+        row.Children.Add(Spaced(Pill("PillIcon", "R", "icon")));
+        host.Children.Add(row);
+    }
+
     private static TextBlock Caption(string name, string text) =>
         new() { Name = name, Classes = { "caption" }, Text = text, Margin = new Thickness(0, 8, 0, 2) };
 
@@ -464,6 +521,33 @@ internal sealed class StyleGallery : UserControl
         pill.Classes.Add("pill");
         pill.Classes.AddRange(classes);
         return pill;
+    }
+
+    private static Border Card(string name, string[] classes, Control child)
+    {
+        var card = new Border { Name = name, Child = child };
+        card.Classes.Add("card");
+        card.Classes.AddRange(classes);
+        return card;
+    }
+
+    // A card with a stripe in the tone (Card.axaml): the stripe and the
+    // text side by side in a Panel, the card's child.
+    private static Border StripedCard(string name, string tone, string text) =>
+        Card(name, ["striped"], new Panel
+        {
+            Children =
+            {
+                new Border { Name = name + "Stripe", Classes = { "card-stripe", tone } },
+                new TextBlock { Text = text },
+            },
+        });
+
+    private static T TopAligned<T>(T control)
+        where T : Control
+    {
+        control.VerticalAlignment = VerticalAlignment.Top;
+        return control;
     }
 
     private static Border TagChip(string name, string text, string palette) =>
