@@ -7,14 +7,17 @@ The rules a release packs by, read from packaging/release-matrix.json: which
 rows and identities exist, the channel of a row and a track, the versions a
 track accepts, the files Velopack 1.2.161 names for a row, the native files a
 row's publish must hold, which host may pack a row, the arguments of a row's
-vpk pack, the delta-base rule and Mach-O detection; and (PK1b) the versions
+vpk pack, the delta-base rule and Mach-O detection; (PK1b) the versions
 an assembly carries, what a row's publish must hold, and which published files
-a package must hold unchanged and which vpk leaves out.
+a package must hold unchanged and which vpk leaves out; and (PK2) a Mac
+bundle's Info.plist and the ad hoc signing of a Mac publish.
 
 Every function reads only its arguments (Read-ReleaseMatrix, Read-AssemblyVersions
 and Get-PayloadProblems also read the files they are given), changes nothing and
-starts nothing. A broken rule throws a message that starts with the rule's name,
-"Rule '<name>':", and names the input that broke it.
+starts nothing. The one exception is Invoke-AdHocSigning, which signs files,
+and only through the codesign the caller passes in. A broken rule throws a
+message that starts with the rule's name, "Rule '<name>':", and names the input
+that broke it.
 
 ManualCertification/Test-PackRules.ps1 checks every function, with no network
 and no vpk. The packing script, .github/scripts/Pack-PaperRoute.ps1, imports it.
@@ -73,6 +76,24 @@ $script:MachOMagic = @('FEEDFACE', 'FEEDFACF', 'CEFAEDFE', 'CFFAEDFE', 'CAFEBABE
 # The files vpk 1.2.161 leaves out when it copies a pack folder into a package,
 # as its PackageBuilder's pattern says (case ignored); see Test-VpkLeavesOut.
 $script:VpkLeavesOut = '.*[\\\/]createdump.*|.*\.vshost\..*|.*\.nupkg$'
+
+# How a Mac row is signed (release design 2.5.1): ad hoc (identity "-", no
+# certificate), with vpk signing only what it adds (UpdateMac) and then
+# sealing the finished bundle; every other Mach-O file is signed before the
+# pack by Invoke-AdHocSigning. vpk passes --timestamp and --options runtime
+# to codesign with its own entitlements.
+$script:MacSigningArguments = @('--signAppIdentity', '-', '--signDisableDeep', 'true')
+
+# The keys a Mac bundle's Info.plist must hold (release design 4, PK2):
+# vpk's own writer's keys (PlistWriter), Apple's CFBundleInfoDictionaryVersion,
+# and LSMinimumSystemVersion and NSAppleEventsUsageDescription, which vpk's
+# writer leaves out.
+$script:InfoPlistKeys = @(
+    'CFBundleInfoDictionaryVersion', 'CFBundleName', 'CFBundleDisplayName',
+    'CFBundleExecutable', 'CFBundleIdentifier', 'CFBundlePackageType', 'CFBundleSignature',
+    'CFBundleShortVersionString', 'CFBundleVersion', 'CFBundleIconFile', 'NSPrincipalClass',
+    'NSHighResolutionCapable', 'LSApplicationCategoryType', 'NSHumanReadableCopyright',
+    'LSMinimumSystemVersion', 'NSAppleEventsUsageDescription')
 
 function New-RuleError([string] $Rule, [string] $Message) {
     return [InvalidOperationException]::new("Rule '$Rule': $Message")
@@ -459,8 +480,9 @@ The arguments that follow "vpk pack" for one row, identity, track and version.
 .DESCRIPTION
 The options of today's release.yml pack line, in its order, with --runtime
 added so that no pack guesses its architecture, then the row's own options,
-then the identity's bundle id on macOS. The signing and Info.plist options of
-the Mac rows come with PK2.
+then on macOS the identity's bundle id, the Info.plist (made by
+ConvertTo-InfoPlist) and the ad hoc signing options. A Mac row needs
+-InfoPlist; any other row refuses one.
 #>
 function Get-PackArguments {
     [CmdletBinding()]
@@ -473,7 +495,8 @@ function Get-PackArguments {
         [Parameter(Mandatory)] [string] $PackDirectory,
         [Parameter(Mandatory)] [string] $OutputDirectory,
         [Parameter(Mandatory)] [string] $ReleaseNotes,
-        [Parameter(Mandatory)] [string] $Icon
+        [Parameter(Mandatory)] [string] $Icon,
+        [string] $InfoPlist
     )
     Confirm-ReleaseVersion -Version $Version -Track $Track
     $row = Get-ReleaseRow -Matrix $Matrix -Rid $Rid
@@ -483,6 +506,12 @@ function Get-PackArguments {
     $iconExtension = [IO.Path]::GetExtension($Icon)
     if ($iconExtension -cne $script:IconExtensions[$system]) {
         throw (New-RuleError 'icon kind' "A $system pack takes a '$($script:IconExtensions[$system])' icon, not '$Icon'.")
+    }
+    if ($system -ceq 'macOS' -and -not $InfoPlist) {
+        throw (New-RuleError 'Info.plist on macOS only' "Row '$Rid' is a macOS row and needs -InfoPlist: vpk's own Info.plist lacks LSMinimumSystemVersion and NSAppleEventsUsageDescription.")
+    }
+    if ($system -cne 'macOS' -and $InfoPlist) {
+        throw (New-RuleError 'Info.plist on macOS only' "Row '$Rid' is a $system row, which has no bundle, but -InfoPlist '$InfoPlist' was given.")
     }
     $mainExe = if ($system -ceq 'Windows') { "$($Matrix.program).exe" } else { [string] $Matrix.program }
 
@@ -500,8 +529,191 @@ function Get-PackArguments {
             '--outputDir', $OutputDirectory,
             '--runtime', $Rid))
     $arguments.AddRange([string[]] @($row.packArgs))
-    if ($system -ceq 'macOS') { $arguments.AddRange([string[]] @('--bundleId', $identityValues.bundleId)) }
+    if ($system -ceq 'macOS') {
+        $arguments.AddRange([string[]] @('--bundleId', $identityValues.bundleId, '--plist', $InfoPlist))
+        $arguments.AddRange([string[]] $script:MacSigningArguments)
+    }
     return $arguments.ToArray()
+}
+
+<#
+.SYNOPSIS
+A Mac row's Info.plist: the template with its placeholders filled in.
+.DESCRIPTION
+The template (packaging/macos/Info.plist.template) holds every key of the
+bundle's Info.plist; the values that differ by identity or version are
+placeholders, filled here: {{title}} (the identity's title), {{bundleId}} (the
+identity's bundle id, the value Get-PackArguments passes as --bundleId),
+{{program}} (the matrix's program, vpk's --mainExe), {{version}} (the full
+version), {{shortVersion}} (its three numbers) and {{iconFile}} (the icon's
+file name, which vpk copies into Contents/Resources). Each value is escaped
+for XML, and the template's comments are dropped. Throws when the row is not a Mac row, when the template holds a
+placeholder this function does not fill or leaves one of its placeholders out,
+or when the result is not a property list holding every key a bundle needs,
+with CFBundleIdentifier the identity's bundle id and CFBundleExecutable the
+program.
+#>
+function ConvertTo-InfoPlist {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [string] $Template,
+        [Parameter(Mandatory)] [object] $Matrix,
+        [Parameter(Mandatory)] [string] $Rid,
+        [Parameter(Mandatory)] [string] $Identity,
+        [Parameter(Mandatory)] [string] $Version,
+        [Parameter(Mandatory)] [string] $IconFile
+    )
+    [void] (Get-ReleaseRow -Matrix $Matrix -Rid $Rid)
+    $system = Get-ReleaseSystem -Rid $Rid
+    if ($system -cne 'macOS') {
+        throw (New-RuleError 'Info.plist on macOS only' "Row '$Rid' is a $system row, which has no bundle and no Info.plist.")
+    }
+    $iconName = [IO.Path]::GetFileName($IconFile)
+    if ([IO.Path]::GetExtension($iconName) -cne $script:IconExtensions['macOS']) {
+        throw (New-RuleError 'icon kind' "A macOS bundle's CFBundleIconFile is an '.icns' file, not '$IconFile'.")
+    }
+    $identityValues = Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity
+    $values = [ordered] @{
+        title        = [string] $identityValues.title
+        bundleId     = [string] $identityValues.bundleId
+        program      = [string] $Matrix.program
+        version      = $Version
+        shortVersion = (Split-ReleaseVersion $Version).Numeric
+        iconFile     = $iconName
+    }
+
+    # The template's comments explain it; the bundle does not carry them.
+    $Template = [regex]::Replace($Template, '[ \t]*<!--.*?-->[ \t]*\r?\n?', '', [Text.RegularExpressions.RegexOptions]::Singleline)
+    $used = @([regex]::Matches($Template,'\{\{(?<name>[^{}]*)\}\}') | ForEach-Object { $_.Groups['name'].Value } | Select-Object -Unique)
+    $unknown = @($used | Where-Object { -not $values.Contains($_) })
+    if ($unknown.Count -gt 0) {
+        throw (New-RuleError 'Info.plist placeholders' "The template holds {{$($unknown -join '}}, {{')}}, which this function does not fill; it fills {{$(@($values.Keys) -join '}}, {{')}}.")
+    }
+    $unused = @($values.Keys | Where-Object { $_ -cnotin $used })
+    if ($unused.Count -gt 0) {
+        throw (New-RuleError 'Info.plist placeholders' "The template leaves out {{$($unused -join '}}, {{')}}, so the bundle would not carry the identity's or the version's value.")
+    }
+    $text = $Template
+    foreach ($name in $values.Keys) {
+        $text = $text.Replace("{{$name}}", [Security.SecurityElement]::Escape($values[$name]), [StringComparison]::Ordinal)
+    }
+
+    $keys = Read-InfoPlist -Text $text -Source "The Info.plist of row '$Rid'"
+    $missing = @($script:InfoPlistKeys | Where-Object { -not $keys.Contains($_) })
+    if ($missing.Count -gt 0) {
+        throw (New-RuleError 'Info.plist keys' "The Info.plist of row '$Rid' lacks $($missing -join ', ').")
+    }
+    foreach ($pair in @(@('CFBundleIdentifier', $values.bundleId), @('CFBundleExecutable', $values.program), @('CFBundleIconFile', $iconName))) {
+        if ([string] $keys[$pair[0]] -cne $pair[1]) {
+            throw (New-RuleError 'Info.plist keys' "The Info.plist of row '$Rid' has $($pair[0]) '$($keys[$pair[0]])', not '$($pair[1])'.")
+        }
+    }
+    return $text
+}
+
+<#
+.SYNOPSIS
+The keys of a property list's top dictionary and their values: text for
+<string>, $true or $false for <true/> and <false/>, and the element's name in
+angle brackets for any other kind.
+.DESCRIPTION
+Throws when the text is not XML, its root is not <plist> holding one <dict>, a
+key has no value or a key is given twice. The DOCTYPE is read but never
+fetched.
+#>
+function Read-InfoPlist {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [string] $Text,
+        [string] $Source = 'The property list'
+    )
+    $settings = [Xml.XmlReaderSettings]::new()
+    $settings.DtdProcessing = [Xml.DtdProcessing]::Ignore
+    $settings.XmlResolver = $null
+    $document = [Xml.XmlDocument]::new()
+    $document.XmlResolver = $null
+    $reader = [Xml.XmlReader]::Create([IO.StringReader]::new($Text), $settings)
+    try { $document.Load($reader) }
+    catch { throw (New-RuleError 'property list' "$Source is not XML: $($_.Exception.Message)") }
+    finally { $reader.Dispose() }
+    $root = $document.DocumentElement
+    $dicts = @(if ($null -ne $root -and $root.Name -ceq 'plist') { $root.ChildNodes | Where-Object { $_ -is [Xml.XmlElement] } })
+    if ($dicts.Count -ne 1 -or $dicts[0].Name -cne 'dict') {
+        throw (New-RuleError 'property list' "$Source is not a <plist> holding one <dict>.")
+    }
+    $children = @($dicts[0].ChildNodes | Where-Object { $_ -is [Xml.XmlElement] })
+    $keys = [ordered] @{}
+    for ($i = 0; $i -lt $children.Count; $i += 2) {
+        $key = $children[$i]
+        if ($key.Name -cne 'key') { throw (New-RuleError 'property list' "$Source has <$($key.Name)> where a <key> belongs.") }
+        $name = $key.InnerText
+        if ($i + 1 -ge $children.Count -or $children[$i + 1].Name -ceq 'key') { throw (New-RuleError 'property list' "$Source has no value for the key '$name'.") }
+        if ($keys.Contains($name)) { throw (New-RuleError 'property list' "$Source gives the key '$name' twice.") }
+        $value = $children[$i + 1]
+        $keys[$name] = switch ($value.Name) {
+            'string' { $value.InnerText }
+            'true' { $true }
+            'false' { $false }
+            default { "<$($value.Name)>" }
+        }
+    }
+    return $keys
+}
+
+<#
+.SYNOPSIS
+Signs ad hoc every Mach-O file of a folder whose signature is not valid, and
+returns what it found and did, file by file (release design 2.5.1, step 1).
+.DESCRIPTION
+A file is Mach-O by its first four bytes (Test-MachOHeader). For each one, the
+codesign the caller passes in is asked "--verify <file>"; a file that fails is
+signed with "--force --sign - <file>" and verified again. -Codesign is a
+script block that takes the arguments as one string array and returns an
+object with ExitCode and Output; the packing script passes the real codesign,
+the self-test a stand-in. Returns one object per Mach-O file: Path (from the
+folder, with /), Result ('valid' when it already was, 'signed ad hoc' when it
+is now) and Said (codesign's words when it signed). Throws, after trying
+every file, when one could not be signed so that it verifies, and when the
+folder holds no Mach-O file at all (a publish for a Mac always does).
+#>
+function Invoke-AdHocSigning {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [string] $Directory,
+        [Parameter(Mandatory)] [scriptblock] $Codesign
+    )
+    if (-not (Test-Path -LiteralPath $Directory -PathType Container)) {
+        throw (New-RuleError 'ad hoc signing' "There is no folder '$Directory' to sign.")
+    }
+    $results = [Collections.Generic.List[object]]::new()
+    $failed = [Collections.Generic.List[string]]::new()
+    foreach ($file in Get-ChildItem -LiteralPath $Directory -Recurse -File | Sort-Object FullName) {
+        if ($file.LinkType) { continue }
+        $header = [byte[]]::new(4)
+        $stream = [IO.File]::OpenRead($file.FullName)
+        try { $count = $stream.Read($header, 0, 4) } finally { $stream.Dispose() }
+        if ($count -lt 4 -or -not (Test-MachOHeader -Header $header)) { continue }
+        $relative = [IO.Path]::GetRelativePath($Directory, $file.FullName) -replace '\\', '/'
+        $before = & $Codesign ([string[]] @('--verify', $file.FullName))
+        if ($before.ExitCode -eq 0) {
+            $results.Add([pscustomobject] @{ Path = $relative; Result = 'valid'; Said = '' })
+            continue
+        }
+        $signed = & $Codesign ([string[]] @('--force', '--sign', '-', $file.FullName))
+        $after = & $Codesign ([string[]] @('--verify', $file.FullName))
+        if ($signed.ExitCode -eq 0 -and $after.ExitCode -eq 0) {
+            $results.Add([pscustomobject] @{ Path = $relative; Result = 'signed ad hoc'; Said = [string] $signed.Output })
+        } else {
+            $failed.Add("$relative (codesign --force --sign - ended with $($signed.ExitCode): $($signed.Output); --verify then ended with $($after.ExitCode): $($after.Output))")
+        }
+    }
+    if ($failed.Count -gt 0) {
+        throw (New-RuleError 'ad hoc signing' "$($failed.Count) Mach-O file(s) of '$Directory' could not be signed so that they verify: $($failed -join '; ').")
+    }
+    if ($results.Count -eq 0) {
+        throw (New-RuleError 'ad hoc signing' "'$Directory' holds no Mach-O file, so there is nothing a Mac could run.")
+    }
+    return $results.ToArray()
 }
 
 <#
@@ -702,4 +914,5 @@ Export-ModuleMember -Function @(
     'Confirm-PackHost', 'Get-PackArguments',
     'Test-MachOHeader',
     'Read-AssemblyVersions', 'Get-PayloadProblems',
-    'Test-VpkLeavesOut', 'Compare-PackedPayload')
+    'Test-VpkLeavesOut', 'Compare-PackedPayload',
+    'ConvertTo-InfoPlist', 'Read-InfoPlist', 'Invoke-AdHocSigning')

@@ -6,13 +6,16 @@ dry run (.github/scripts/Pack-PaperRoute.ps1) without packing anything.
 .EXAMPLE
 pwsh -NoProfile -File .\ManualCertification\Test-PackRules.ps1
 .NOTES
-Release design 5.2, build 22 / PK1a, with PK1b's cases for the packing script.
-No network, no vpk, no files written: every case calls the module's functions
-on packaging/release-matrix.json, today's release.yml, the WinGet manifests and
-this PowerShell's own assemblies, or on doctored copies held in memory, or runs
-the packing script with -DryRun, which runs and writes nothing. A case that
-could pass by reading nothing is run again on a doctored copy and must report
-the fault.
+Release design 5.2, build 22 / PK1a, with PK1b's cases for the packing script
+and PK2's for the Mac rows (Info.plist, ad hoc signing).
+No network, no vpk, no codesign: every case calls the module's functions on
+packaging/release-matrix.json, packaging/macos/Info.plist.template, today's
+release.yml, the WinGet manifests and this PowerShell's own assemblies, or on
+doctored copies held in memory, or runs the packing script with -DryRun, which
+runs and writes nothing. The one case that writes is the ad hoc signing case:
+four small files in a new folder under the temporary folder, removed at its
+end, signed by a stand-in for codesign. A case that could pass by reading
+nothing is run again on a doctored copy and must report the fault.
 
 The first line names the PowerShell that ran the cases and the last line counts
 them. A failed case prints the rule and the input that broke it, and the script
@@ -30,7 +33,7 @@ Write-Host ('Pack rules self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTab
 
 # The number of Invoke-Case calls below. A run that counts fewer has skipped
 # cases, and fails.
-$definedCases = 28
+$definedCases = 31
 $results = [Collections.Generic.List[object]]::new()
 
 # A case's body may return text, which its PASS line shows in brackets.
@@ -88,8 +91,9 @@ function Get-Row([object] $Matrix, [string] $Rid) { @($Matrix.rows | Where-Objec
 # The arguments for a row, with placeholders where release.yml has expressions.
 function Get-SampleArguments([string] $Rid, [string] $Identity = 'release', [string] $Track = 'stable', [string] $Version = '1.1.0', [object] $From = $matrix) {
     $icon = switch (Get-ReleaseSystem -Rid $Rid) { 'Windows' { 'icon.ico' } 'Linux' { 'icon.png' } 'macOS' { 'icon.icns' } }
+    $plist = if ((Get-ReleaseSystem -Rid $Rid) -ceq 'macOS') { 'Info.plist' } else { '' }
     return Get-PackArguments -Matrix $From -Rid $Rid -Identity $Identity -Track $Track -Version $Version `
-        -PackDirectory 'PACKDIR' -OutputDirectory 'OUTDIR' -ReleaseNotes 'NOTES' -Icon $icon
+        -PackDirectory 'PACKDIR' -OutputDirectory 'OUTDIR' -ReleaseNotes 'NOTES' -Icon $icon -InfoPlist $plist
 }
 # "--name value" pairs, in order. Every option the rules give has a value.
 function ConvertTo-OptionPairs([string[]] $Arguments) {
@@ -282,7 +286,7 @@ Invoke-Case 'pack arguments: Linux has --categories Office and no signing' {
     Assert-True ($signing.Count -eq 0) "A Linux pack has signing or another system's options: $(@($signing | ForEach-Object Name) -join ', ')."
 }
 
-Invoke-Case 'pack arguments: each Mac row has --noInst true, its bundle id and an .icns' {
+Invoke-Case 'pack arguments: each Mac row has --noInst true, its bundle id, an .icns, its Info.plist and the ad hoc signing options' {
     foreach ($rid in 'osx-arm64', 'osx-x64') {
         $arguments = Get-SampleArguments -Rid $rid
         Assert-Same 'true' (Get-Option $arguments 'noInst') "the $rid --noInst"
@@ -291,7 +295,17 @@ Invoke-Case 'pack arguments: each Mac row has --noInst true, its bundle id and a
         Assert-Same 'PaperRouteTracker' (Get-Option $arguments 'mainExe') "the $rid --mainExe"
         Assert-Same $rid (Get-Option $arguments 'runtime') "the $rid --runtime"
         Assert-Same $null (Get-Option $arguments 'categories') "the $rid --categories"
+        # Release design 2.5.1: ad hoc, vpk signing UpdateMac and the bundle
+        # only, with its own entitlements; no certificate, no notarisation.
+        Assert-Same 'Info.plist' (Get-Option $arguments 'plist') "the $rid --plist"
+        Assert-Same '-' (Get-Option $arguments 'signAppIdentity') "the $rid --signAppIdentity"
+        Assert-Same 'true' (Get-Option $arguments 'signDisableDeep') "the $rid --signDisableDeep"
+        $others = @(ConvertTo-OptionPairs $arguments | Where-Object { $_.Name -cin @('signEntitlements', 'signInstallIdentity', 'notaryProfile', 'keychain', 'noPortable') })
+        Assert-True ($others.Count -eq 0) "A $rid pack has options release design 2.5.1 leaves out: $(@($others | ForEach-Object Name) -join ', ')."
     }
+    $common = @{ Matrix = $matrix; Identity = 'release'; Track = 'stable'; Version = '1.1.0'; PackDirectory = 'P'; OutputDirectory = 'O'; ReleaseNotes = 'N' }
+    Assert-Throws 'Info.plist on macOS only' "'osx-x64'" { Get-PackArguments @common -Rid 'osx-x64' -Icon 'icon.icns' }
+    Assert-Throws 'Info.plist on macOS only' 'Info.plist' { Get-PackArguments @common -Rid 'linux-x64' -Icon 'icon.png' -InfoPlist 'Info.plist' }
 }
 
 Invoke-Case 'icon kind: each system takes its own icon' {
@@ -497,6 +511,104 @@ Invoke-Case "packed payload: vpk's left-out files must be absent, every other pu
     'createdump, *.vshost.*, *.nupkg left out; missing, changed and a kept createdump reported'
 }
 
+# ------------------------------------------------- the Mac bundle (PK2)
+
+$plistTemplate = Read-RepositoryText 'packaging/macos/Info.plist.template'
+
+Invoke-Case "Info.plist: the template fills to every key a bundle needs, for both Mac rows and identities, with --bundleId's bundle id" {
+    # The copyright the core carries, so that the bundle says the same.
+    $coreProject = Read-RepositoryText 'PaperRoute.Core/PaperRoute.Core.vbproj'
+    Assert-True ($coreProject -cmatch '<Copyright>(?<text>[^<]+)</Copyright>') 'PaperRoute.Core.vbproj has no <Copyright>.'
+    $copyright = $Matches.text
+    foreach ($rid in 'osx-arm64', 'osx-x64') {
+        foreach ($identity in 'release', 'rehearsal') {
+            $text = ConvertTo-InfoPlist -Template $plistTemplate -Matrix $matrix -Rid $rid -Identity $identity -Version '1.1.0-preview.2' -IconFile 'icon/PaperRoute.icns'
+            $keys = Read-InfoPlist -Text $text
+            $arguments = Get-SampleArguments -Rid $rid -Identity $identity -Track preview -Version '1.1.0-preview.2'
+            $title = $matrix.identities.$identity.title
+            $expected = [ordered] @{
+                CFBundleInfoDictionaryVersion = '6.0'
+                CFBundleName                  = $title
+                CFBundleDisplayName           = $title
+                CFBundleExecutable            = Get-Option $arguments 'mainExe'
+                CFBundleIdentifier            = Get-Option $arguments 'bundleId'
+                CFBundlePackageType           = 'APPL'
+                CFBundleSignature             = '????'
+                CFBundleShortVersionString    = '1.1.0'
+                CFBundleVersion               = '1.1.0-preview.2'
+                CFBundleIconFile              = 'PaperRoute.icns'
+                NSPrincipalClass              = 'NSApplication'
+                NSHighResolutionCapable       = $true
+                LSApplicationCategoryType     = 'public.app-category.productivity'
+                NSHumanReadableCopyright      = $copyright
+                LSMinimumSystemVersion        = '15.0'
+                NSAppleEventsUsageDescription = 'PaperRoute Tracker uses this only to ask for your password when an update needs it.'
+            }
+            Assert-Same (@($expected.Keys) -join ' ') (@($keys.Keys) -join ' ') "the keys of the $rid $identity Info.plist"
+            foreach ($key in $expected.Keys) { Assert-Same $expected[$key] $keys[$key] "$key of the $rid $identity Info.plist" }
+            Assert-Same $matrix.identities.$identity.bundleId $keys['CFBundleIdentifier'] "the $rid $identity bundle id against the matrix"
+            Assert-True (-not $text.Contains('<!--') -and -not $text.Contains('{{')) "The $rid $identity Info.plist keeps a comment or a placeholder of the template."
+        }
+    }
+    'LSMinimumSystemVersion 15.0: .NET 10 supports macOS 15 and later, Avalonia 12.1.6 macOS 14 and later'
+}
+
+Invoke-Case 'Info.plist: a placeholder it does not fill, one left out, a missing key, a broken list, a non-Mac row and a .png icon throw' {
+    $fill = { param([string] $Template, [string] $Rid = 'osx-arm64', [string] $Icon = 'PaperRoute.icns')
+        ConvertTo-InfoPlist -Template $Template -Matrix $matrix -Rid $Rid -Identity rehearsal -Version '1.1.0-ci.7' -IconFile $Icon }
+    Assert-True ($plistTemplate.Contains('<string>{{bundleId}}</string>')) 'The template has no bundle id placeholder to doctor.'
+    Assert-Throws 'Info.plist placeholders' '{{packId}}' { & $fill $plistTemplate.Replace('{{bundleId}}', '{{packId}}') }
+    # The release id written in: a rehearsal bundle would carry the real id.
+    Assert-Throws 'Info.plist placeholders' '{{bundleId}}' { & $fill $plistTemplate.Replace('{{bundleId}}', $matrix.identities.release.bundleId) }
+    foreach ($key in 'LSMinimumSystemVersion', 'NSAppleEventsUsageDescription', 'CFBundleSignature') {
+        $without = [regex]::Replace($plistTemplate, "\s*<key>$key</key>\s*<string>[^<]*</string>", '')
+        Assert-True ($without -cne $plistTemplate) "The template has no $key to remove."
+        Assert-Throws 'Info.plist keys' $key { & $fill $without }
+    }
+    Assert-Throws 'property list' "'CFBundleName' twice" { & $fill $plistTemplate.Replace('</dict>', "<key>CFBundleName</key><string>x</string></dict>") }
+    Assert-Throws 'property list' 'not XML' { & $fill $plistTemplate.Replace('</dict>', '') }
+    Assert-Throws 'property list' "no value for the key 'Extra'" { & $fill $plistTemplate.Replace('</dict>', '<key>Extra</key></dict>') }
+    Assert-Throws 'Info.plist on macOS only' "'linux-x64'" { & $fill $plistTemplate 'linux-x64' }
+    Assert-Throws 'icon kind' 'PaperRoute.png' { & $fill $plistTemplate 'osx-arm64' 'PaperRoute.png' }
+}
+
+Invoke-Case 'ad hoc signing: each Mach-O file without a valid signature is signed and verified; one that cannot be signed and a folder without Mach-O throw' {
+    $folder = Join-Path ([IO.Path]::GetTempPath()) ('PaperRoute-signing-test-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force -Path (Join-Path $folder 'sub'), (Join-Path $folder 'empty') | Out-Null
+    try {
+        $machO = [byte[]] @(0xCF, 0xFA, 0xED, 0xFE, 7, 0, 0, 1)
+        [IO.File]::WriteAllBytes((Join-Path $folder 'valid.dylib'), $machO)
+        [IO.File]::WriteAllBytes((Join-Path $folder 'sub' 'unsigned.dylib'), $machO)
+        [IO.File]::WriteAllBytes((Join-Path $folder 'PaperRouteTracker.dll'), [byte[]] @(0x4D, 0x5A, 0x90, 0x00))
+        [IO.File]::WriteAllText((Join-Path $folder 'empty' 'PaperRouteTracker.deps.json'), '{}')
+        # A stand-in for codesign: valid.dylib verifies; a file it has signed
+        # verifies afterwards; broken.dylib cannot be signed.
+        $calls = [Collections.Generic.List[string]]::new()
+        $signedHere = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+        $standIn = {
+            param([string[]] $Arguments)
+            $file = Split-Path -Leaf $Arguments[-1]
+            $calls.Add((@($Arguments | Select-Object -SkipLast 1) + $file) -join ' ')
+            if ($Arguments[0] -ceq '--verify') {
+                return [pscustomobject] @{ ExitCode = $(if ($file -ceq 'valid.dylib' -or $signedHere.Contains($file)) { 0 } else { 1 }); Output = "$file`: invalid signature" }
+            }
+            if ($file -ceq 'broken.dylib') { return [pscustomobject] @{ ExitCode = 1; Output = "$file`: the stand-in refuses it" } }
+            [void] $signedHere.Add($file)
+            return [pscustomobject] @{ ExitCode = 0; Output = "$file`: replacing existing signature" }
+        }.GetNewClosure()
+        $results = @(Invoke-AdHocSigning -Directory $folder -Codesign $standIn)
+        Assert-Same 'sub/unsigned.dylib: signed ad hoc | valid.dylib: valid' @($results | ForEach-Object { "$($_.Path): $($_.Result)" }) 'what the signing found and did'
+        Assert-Same '--verify unsigned.dylib | --force --sign - unsigned.dylib | --verify unsigned.dylib | --verify valid.dylib' $calls 'the codesign calls (none for the .dll or the .json)'
+        [IO.File]::WriteAllBytes((Join-Path $folder 'broken.dylib'), $machO)
+        Assert-Throws 'ad hoc signing' 'broken.dylib' { Invoke-AdHocSigning -Directory $folder -Codesign $standIn }
+        Assert-Throws 'ad hoc signing' 'holds no Mach-O file' { Invoke-AdHocSigning -Directory (Join-Path $folder 'empty') -Codesign $standIn }
+        Assert-Throws 'ad hoc signing' 'no-such-folder' { Invoke-AdHocSigning -Directory (Join-Path $folder 'no-such-folder') -Codesign $standIn }
+    } finally {
+        Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Assert-True (-not (Test-Path -LiteralPath $folder)) "The signing case left its folder '$folder'."
+}
+
 # ----------------------------------------- the packing script's dry run (PK1b)
 
 $packScript = Join-Path $repoRoot '.github/scripts/Pack-PaperRoute.ps1'
@@ -573,7 +685,6 @@ Invoke-Case 'pack script: every rule it applies refuses before anything runs' {
     Assert-True (-not (Test-Path -LiteralPath $dryOut)) "A refused run made its output folder '$dryOut'."
     "this host is $(Get-HostSystem); " + $(if ((Get-HostSystem) -ceq 'Linux') { 'it packs the Linux row' } else { 'it refuses the Linux row' })
 }
-
 # ------------------------------------------------------------------- result
 
 $failed = @($results | Where-Object { -not $_.Passed })
