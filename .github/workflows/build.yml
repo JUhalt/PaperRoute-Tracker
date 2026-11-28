@@ -624,9 +624,9 @@ jobs:
   trial-macos:
     name: Avalonia Board trial (macOS, ${{ matrix.machine }})
     runs-on: ${{ matrix.runner }}
-    # More than the steps' limits added up (155 minutes), so that a step that
+    # More than the steps' limits added up (165 minutes), so that a step that
     # runs out of time is recorded and the job goes on to its summary.
-    timeout-minutes: 165
+    timeout-minutes: 170
     strategy:
       fail-fast: false
       matrix:
@@ -796,6 +796,25 @@ jobs:
               exit 1
           }
           exit 0
+
+      # The macOS key store on a real keychain (start-up K3, #421), report-only
+      # as every step here. The script makes a keychain for this step with a
+      # generated password, the default and only keychain while it runs (never
+      # the runner's login keychain), runs the three keychain tests in it,
+      # prints each Security framework call with its status code (store, read
+      # back, overwrite, delete, not found; keychain-calls.txt and keychain.md)
+      # and deletes the keychain. It fails, never skips, when a call did not
+      # happen. Five minutes at most, so a keychain dialog cannot hold the runner.
+      - name: Keep and read back a key in a keychain made for this step
+        id: keychain
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: pwsh
+        env:
+          TZ: Etc/UTC
+          LANG: en_US.UTF-8
+        run: ./.github/scripts/Test-MacKeychain.ps1 -Out "$env:OUT" -KeychainFolder "$env:GITHUB_WORKSPACE/TestResults/keychain-step"
 
       - name: Publish the trial for this Mac
         id: publish
