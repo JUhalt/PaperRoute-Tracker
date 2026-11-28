@@ -2,8 +2,8 @@ namespace PaperRoute.ViewModels.Startup;
 
 // The order of start-up as one class (start-up design 2.4, build 6 Q1): the
 // order of today's Program.vb:31-90, kept and tested. Program.Main runs
-// Velopack first and then returns Run(args, steps) (build 6, G1 and I3);
-// until I3 only the tests call it.
+// Velopack first and then returns Run(args, steps) over the real steps,
+// DesktopStartupSteps (build 6, G1 and I3).
 //
 // The order, by record name (IStartupSteps):
 //   options, platform, session, data-root, error-reports, single-instance,
@@ -70,6 +70,10 @@ public static class StartupSequence
             }
 
             steps.HookErrorReports();
+
+            // A hold that throws is a failed step, not a second copy: its
+            // error goes on to the caller below, with no request to come
+            // forward and no exit as a second copy.
             IDisposable? hold = steps.TryHold(dataRoot);
             if (hold is null)
             {

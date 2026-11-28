@@ -4,8 +4,8 @@ namespace PaperRoute.ViewModels.Startup;
 // StartupSequence calls in today's order (Program.vb:31-90). The name in each
 // comment is the step's record name: the tests' FakeStartupSteps records it
 // when the step is called, so the tests read the order from the calls
-// themselves, never from source text. The real steps come with the real
-// start (build 6, I3); until then nothing outside the tests runs a sequence.
+// themselves, never from source text. The real steps are
+// DesktopStartupSteps (build 6, I3), which Program.Main runs.
 //
 // A step keeps what it finds for the steps after it (the command line, the
 // session, the hold). The sequence is given only what it decides with: the
@@ -38,6 +38,8 @@ public interface IStartupSteps
 
     // 6 "single-instance": takes this copy's hold on the library at the data
     // root. Null when another copy holds it. Disposing the hold releases it.
+    // A failure to take or test the hold throws: it is never read as another
+    // copy holding the library.
     IDisposable? TryHold(string dataRoot);
 
     // 6 "ask-to-come-forward": asks the copy that holds the library to bring
@@ -57,13 +59,12 @@ public interface IStartupSteps
     // "no-window-message": tells the person, before any window can exist,
     // why PaperRoute stops (map:377): the system's message box (user32
     // MessageBoxW) on Windows, the same words on standard error on Linux and
-    // macOS. The sequence calls it only from step 4, so it is one of the
-    // real steps 1 to 6 that I3 builds: I3's DesktopStartupSteps owns this
-    // split and its test, which shows the form each system gets without
-    // opening a box (for example, a child process on Ubuntu and macOS whose
-    // data-root step fails, with exit code 1 and the exact sentence on
-    // standard error, and a test that the Windows form is the box). The
-    // sequence's own tests show only that the step is called with the text.
+    // macOS (NoWindowMessages, in DesktopStartupSteps). Its tests show the
+    // form each system gets without opening a box: a child process on Linux
+    // and macOS whose data-root step fails, with exit code 1 and the exact
+    // sentence on standard error, and a test that the Windows form is the
+    // box. The sequence's own tests show only that the step is called with
+    // the text.
     void NoWindowMessage(string text);
 }
 

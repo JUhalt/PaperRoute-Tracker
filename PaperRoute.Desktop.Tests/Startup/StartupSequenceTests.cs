@@ -131,6 +131,29 @@ public sealed class StartupSequenceTests
             [.. s_toTheHold, "ask-to-come-forward", "end-session"]);
     }
 
+    // A hold that throws (a lock file a read-only or full disk will not open)
+    // is a failed step: its error goes on to Main, and the session that began
+    // is ended. It is never read as another copy holding the library, so a
+    // start never exits 0, or 3 in a check mode, as a second copy without a
+    // word, and never asks another copy to come forward.
+    [TestMethod]
+    [DataRow(StartupMode.Person, DisplayName = "a person's start")]
+    [DataRow(StartupMode.Check, DisplayName = "a check mode")]
+    public void AHoldThatThrowsIsAStartupFailureNeverASecondCopy(StartupMode mode)
+    {
+        var refused = new IOException("The lock file could not be opened: the disk is read-only.");
+        var steps = new FakeStartupSteps { Mode = mode, HoldError = refused };
+
+        IOException error = Assert.ThrowsExactly<IOException>(() => StartupSequence.Run([], steps),
+            "A hold that throws must end start-up with its error, not with a second copy's exit code.");
+
+        Assert.AreSame(refused, error, "The hold's own error goes on to the caller.");
+        CallsAre(steps, "A hold that throws must stop start-up before the app and before any request to come forward, " +
+            "and still end the session that began.",
+            [.. s_toTheHold, "end-session"]);
+        Assert.IsNull(steps.AskedRoot, "No copy was asked to come forward.");
+    }
+
     [TestMethod]
     public void TheHoldIsReleasedAndTheExampleEndedEvenWhenTheAppThrows()
     {

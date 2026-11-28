@@ -24,6 +24,10 @@ internal sealed class FakeStartupSteps : IStartupSteps
     // Step 6 finds the library held by another copy.
     public bool HeldByAnotherCopy { get; set; }
 
+    // What step 6 throws while the hold is taken, after it is recorded (a
+    // lock file the system will not open, say); null for none.
+    public Exception? HoldError { get; set; }
+
     // What the request to the other copy answers.
     public bool OtherCopyAnswers { get; set; } = true;
 
@@ -72,6 +76,11 @@ internal sealed class FakeStartupSteps : IStartupSteps
     {
         Record("single-instance");
         HeldRoot = dataRoot;
+        if (HoldError is not null)
+        {
+            throw HoldError;
+        }
+
         if (HeldByAnotherCopy)
         {
             return null;
