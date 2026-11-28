@@ -10,9 +10,9 @@ using Avalonia.Media;
 namespace PaperRoute.Desktop.Tests.Styles;
 
 // The style gallery (d1 8, step 6): one page that shows each family of the
-// trial's styles (buttons in each state, cards, pills, chips, tags, tabs,
-// inputs and the Board's text classes) for the maintainer's eye, saved as a
-// picture in Light and in Dark by StyleGalleryTests.
+// trial's styles (buttons in each state, cards, pills, chips, tags, shelf
+// and page tabs, inputs and the Board's text classes) for the maintainer's
+// eye, saved as a picture in Light and in Dark by StyleGalleryTests.
 //
 // It lives in the test project, not in PaperRoute.Desktop: the CI build
 // (Release) compiles and renders it like any other test, and a published
@@ -34,8 +34,20 @@ namespace PaperRoute.Desktop.Tests.Styles;
 // listed known failure goes stale by it
 // (SweepTests.EveryGalleryElementIsKeyedByItsSpecimensName). Only the page
 // itself is not named, because a named page would prefix every key.
+//
+// Every picture and sweep of the gallery shows it at ShownWidth by
+// ShownHeight, the size that holds the whole page, so no specimen is cut
+// off (StyleGalleryTests.EverySpecimenFitsTheShownSize fails a named
+// control past it).
 internal sealed class StyleGallery : UserControl
 {
+    public const int ShownWidth = 1280;
+
+    // 1020 since the page tabs (S5c) were added at the foot of the right
+    // column; 960 since the card and pill classes of Appendix C (S5b) were
+    // added at the foot of both columns; 900 before.
+    public const int ShownHeight = 1020;
+
     private readonly Button _focused;
 
     public StyleGallery()
@@ -57,6 +69,7 @@ internal sealed class StyleGallery : UserControl
         AddCards(left);
         AddNav(left);
         AddChipSizes(left);
+        AddCardClasses(left);
 
         AddPills(right);
         AddChips(right);
@@ -64,6 +77,8 @@ internal sealed class StyleGallery : UserControl
         AddTabs(right);
         AddInputs(right);
         AddBoardText(right);
+        AddPillClasses(right);
+        AddTabItems(right);
 
         var root = new Border
         {
@@ -119,8 +134,8 @@ internal sealed class StyleGallery : UserControl
         var more = new WrapPanel { Orientation = Orientation.Horizontal };
         more.Children.Add(Spaced(_focused));
         more.Children.Add(Spaced(MakeButton("Compact", "Compact", ["compact"])));
-        more.Children.Add(Spaced(MakeButton("QuietIcon", "⋯", ["quiet", "icon"])));
-        more.Children.Add(Spaced(With(MakeButton("QuietIconHovered", "⋯", ["quiet", "icon"]), ":pointerover")));
+        more.Children.Add(Spaced(MakeButton("QuietIcon", "···", ["quiet", "icon"])));
+        more.Children.Add(Spaced(With(MakeButton("QuietIconHovered", "···", ["quiet", "icon"]), ":pointerover")));
         more.Children.Add(Spaced(MakeButton("Link", "View in Deadlines →", ["link"])));
         more.Children.Add(Spaced(With(MakeButton("LinkHovered", "Hovered link", ["link"]), ":pointerover")));
         more.Children.Add(Spaced(Pressed(MakeButton("LinkPressed", "Pressed link", ["link"]))));
@@ -208,7 +223,7 @@ internal sealed class StyleGallery : UserControl
         };
         Grid.SetColumn(statusText, 1);
         top.Children.Add(statusText);
-        Button more = MakeButton(name + "More", "⋯", ["quiet", "icon"]);
+        Button more = MakeButton(name + "More", "···", ["quiet", "icon"]);
         Grid.SetColumn(more, 2);
         top.Children.Add(more);
 
@@ -340,6 +355,37 @@ internal sealed class StyleGallery : UserControl
         host.Children.Add(sizes);
     }
 
+    // The card classes of Appendix C.3 the Board does not use (Card.axaml):
+    // compact, titled, selected, the two stripes, and the info and warning
+    // callouts. At the foot of the left column, so nothing the gallery showed
+    // before moves.
+    private static void AddCardClasses(StackPanel host)
+    {
+        host.Children.Add(Caption("CaptionCardClasses", "CARD CLASSES"));
+        var cards = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        cards.Children.Add(TopAligned(Card("CardCompact", ["compact"], new TextBlock { Text = "Compact tile" })));
+        cards.Children.Add(TopAligned(Card(
+            "CardTitled",
+            ["titled"],
+            new StackPanel
+            {
+                Children =
+                {
+                    new TextBlock { Name = "CardTitledTitle", Classes = { "card-title" }, Text = "Titled card" },
+                    new TextBlock { Name = "CardTitledBody", Text = "A SemiBold heading" },
+                },
+            })));
+        cards.Children.Add(TopAligned(Card("CardSelected", ["selected"], new TextBlock { Text = "Selected card" })));
+        cards.Children.Add(TopAligned(StripedCard("CardStripeDanger", "danger", "Danger stripe")));
+        cards.Children.Add(TopAligned(StripedCard("CardStripeWarning", "warning", "Warning stripe")));
+        host.Children.Add(cards);
+
+        var callouts = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        callouts.Children.Add(Card("CalloutInfo", ["callout", "info"], new TextBlock { Text = "Info callout: a note about this page." }));
+        callouts.Children.Add(Card("CalloutWarning", ["callout", "warning"], new TextBlock { Text = "Warning callout: check this first." }));
+        host.Children.Add(callouts);
+    }
+
     private static void AddTags(StackPanel host)
     {
         host.Children.Add(Caption("CaptionTags", "TAGS"));
@@ -434,6 +480,43 @@ internal sealed class StyleGallery : UserControl
         });
     }
 
+    // The pill classes the Board does not use (Pill.axaml): Appendix C.4's
+    // success, info and icon classes, and the inventory's neutral tone
+    // (section 7.3). At the foot of the right column, so nothing the gallery
+    // showed before moves.
+    private static void AddPillClasses(StackPanel host)
+    {
+        host.Children.Add(Caption("CaptionPillClasses", "PILL CLASSES (NEUTRAL, SUCCESS, INFO, ICON)"));
+        var row = new WrapPanel();
+        row.Children.Add(Spaced(Pill("PillNeutral", "NEUTRAL", "neutral")));
+        row.Children.Add(Spaced(Pill("PillSuccess", "SUCCESS", "success")));
+        row.Children.Add(Spaced(Pill("PillInfo", "INFO", "info")));
+        row.Children.Add(Spaced(Pill("PillIcon", "R", "icon")));
+        host.Children.Add(row);
+    }
+
+    // A page's tabs (TabItem in a TabControl), which take the shelf tabs'
+    // look (Tabs.axaml), in the same states as the shelf's row: selected,
+    // hovered, at rest and off. At the foot of the right column, so nothing
+    // the gallery showed before moves. No tab has a page, so the control
+    // draws its tabs alone, on the hairline as the shelf's do.
+    private static void AddTabItems(StackPanel host)
+    {
+        host.Children.Add(Caption("CaptionTabItems", "PAGE TABS (PUBLISHED HOVERED, THE LAST OFF)"));
+        var tabs = new TabControl { Name = "TabItems", Padding = default };
+        tabs.Items.Add(PageTab("TabItemPipeline", "Pipeline", "3 of 167"));
+        tabs.Items.Add(With(PageTab("TabItemPublishedHovered", "Published", "272"), ":pointerover"));
+        tabs.Items.Add(PageTab("TabItemFileDrawer", "File Drawer", "61"));
+        TabItem off = PageTab("TabItemOff", "Off", "0");
+        off.IsEnabled = false;
+        tabs.Items.Add(off);
+        tabs.SelectedIndex = 0;
+        var bar = new Grid();
+        bar.Children.Add(new Border { Name = "TabItemsHairline", Classes = { "hairline" } });
+        bar.Children.Add(tabs);
+        host.Children.Add(bar);
+    }
+
     private static TextBlock Caption(string name, string text) =>
         new() { Name = name, Classes = { "caption" }, Text = text, Margin = new Thickness(0, 8, 0, 2) };
 
@@ -466,6 +549,33 @@ internal sealed class StyleGallery : UserControl
         return pill;
     }
 
+    private static Border Card(string name, string[] classes, Control child)
+    {
+        var card = new Border { Name = name, Child = child };
+        card.Classes.Add("card");
+        card.Classes.AddRange(classes);
+        return card;
+    }
+
+    // A card with a stripe in the tone (Card.axaml): the stripe and the
+    // text side by side in a Panel, the card's child.
+    private static Border StripedCard(string name, string tone, string text) =>
+        Card(name, ["striped"], new Panel
+        {
+            Children =
+            {
+                new Border { Name = name + "Stripe", Classes = { "card-stripe", tone } },
+                new TextBlock { Text = text },
+            },
+        });
+
+    private static T TopAligned<T>(T control)
+        where T : Control
+    {
+        control.VerticalAlignment = VerticalAlignment.Top;
+        return control;
+    }
+
     private static Border TagChip(string name, string text, string palette) =>
         new() { Name = name, Classes = { "tag", palette }, Child = new TextBlock { Text = text }, VerticalAlignment = VerticalAlignment.Center };
 
@@ -473,6 +583,21 @@ internal sealed class StyleGallery : UserControl
     {
         Name = name,
         Content = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Children =
+            {
+                new TextBlock { Name = name + "Label", Text = label },
+                new TextBlock { Name = name + "Count", Classes = { "tab-count" }, Text = count },
+            },
+        },
+    };
+
+    // A page's tab, its header as the shelf tab's content (Tab).
+    private static TabItem PageTab(string name, string label, string count) => new()
+    {
+        Name = name,
+        Header = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Children =

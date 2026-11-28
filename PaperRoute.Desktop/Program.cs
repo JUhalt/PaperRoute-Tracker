@@ -33,6 +33,6 @@ internal static class Program
 
     internal static AppBuilder Configure(AppBuilder builder) => builder
         .UsePlatformDetect()
-        .WithInterFont()
+        .UsePaperRouteFonts()
         .LogToTrace();
 }

@@ -84,7 +84,7 @@ public sealed class WholeWindowThemeTests
 
             using BoardWindow board = BoardWindow.Show(session);
             var gallery = new StyleGallery();
-            var galleryWindow = new Window { Width = 1280, Height = 900, Content = gallery };
+            var galleryWindow = new Window { Width = StyleGallery.ShownWidth, Height = StyleGallery.ShownHeight, Content = gallery };
             galleryWindow.Bind(Window.BackgroundProperty, galleryWindow.GetResourceObservable("BoardBackgroundBrush"));
             galleryWindow.Show();
             try

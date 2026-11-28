@@ -397,7 +397,7 @@ public sealed class ContrastTests
         {
             AppTheme.Of(Application.Current!).Follow(new ContrastPreference(true, colors));
             var gallery = new StyleGallery();
-            var window = new Window { Width = 1280, Height = 900, Content = gallery };
+            var window = new Window { Width = StyleGallery.ShownWidth, Height = StyleGallery.ShownHeight, Content = gallery };
             window.Bind(Window.BackgroundProperty, window.GetResourceObservable("BoardBackgroundBrush"));
             window.Show();
             try
@@ -468,7 +468,7 @@ public sealed class ContrastTests
     private static (Window Window, List<Border> Pills, List<Border> Tags, List<Button> Chips) ShowFamilies()
     {
         var pills = new List<Border>();
-        foreach (string cls in new[] { "stage-idea", "stage-draft", "stage-submitted", "stage-under-review", "stage-revision", "stage-accepted", "stage-in-press", "stage-published", "accent", "warning", "danger" })
+        foreach (string cls in new[] { "stage-idea", "stage-draft", "stage-submitted", "stage-under-review", "stage-revision", "stage-accepted", "stage-in-press", "stage-published", "accent", "warning", "danger", "neutral", "success", "info", "icon" })
         {
             var pill = new Border { Child = new TextBlock { Text = cls } };
             pill.Classes.Add("pill");
