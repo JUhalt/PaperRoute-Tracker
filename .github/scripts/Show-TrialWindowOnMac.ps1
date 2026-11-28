@@ -361,12 +361,20 @@ try {
             # The file dialog, the launcher, a second copy. The outcomes are
             # recorded, never judged; the step fails only when the check does not
             # end by itself with its file.
+            # A dialog not listed in the usual time gets one longer wait, and
+            # where the wait ends the windows are listed (#451, MacWindowEvidence.ps1).
+            . (Join-Path $PSScriptRoot 'MacWindowEvidence.ps1')
+            $DialogUsualWait = 90
+            $DialogLongestWait = 300
+            # Inside the step's 8 minutes, with the close and its 40 s after it.
+            $PlatformCheckLimit = 360
+            $longer = $false
             $platformFile = Join-Path $Out 'platform-check-macos.json'
             Remove-Item -LiteralPath $platformFile -ErrorAction SilentlyContinue
             $trial = Start-Trial 'platform' @('--platform-check', $platformFile)
             $watch = [Diagnostics.Stopwatch]::StartNew()
             $answered = $false
-            while ($watch.Elapsed.TotalSeconds -lt 240 -and -not $trial.HasExited) {
+            while ($watch.Elapsed.TotalSeconds -lt $PlatformCheckLimit -and -not $trial.HasExited) {
                 if (-not $answered) {
                     # The dialog is a second window of the process, or a sheet on its
                     # window. The window server gives no subroles or sheets, and maybe
@@ -375,12 +383,21 @@ try {
                     $dialog = if ($script:WindowSource -eq 'System Events') { @($all | Where-Object { $_.Name -notmatch $MainTitle -or $_.Sheets -gt 0 }) }
                     elseif ($all.Count -gt 1) { @($all | Select-Object -Skip 1) }
                     else { @() }
-                    $late = $watch.Elapsed.TotalSeconds -ge 90
-                    if ($dialog.Count -gt 0 -or $late) {
+                    $wait = Get-DialogWaitStep -Elapsed $watch.Elapsed.TotalSeconds -Seen ($dialog.Count -gt 0) -Usual $DialogUsualWait -Longest $DialogLongestWait
+                    if ($wait -eq 'waiting longer' -and -not $longer) {
+                        $longer = $true
+                        Note 'file dialog in the usual time' "not listed after $([Math]::Round($watch.Elapsed.TotalSeconds, 1)) s; waiting up to $DialogLongestWait s in all"
+                    }
+                    if ($wait -eq 'seen' -or $wait -eq 'gave up') {
+                        $at = [Math]::Round($watch.Elapsed.TotalSeconds, 1)
                         # The dialog waits for a person. Its picture is taken, then Escape answers it as "cancel".
                         Start-Sleep -Seconds 1
-                        Note 'file dialog seen' $(if ($dialog.Count -gt 0) { "yes ($(@($dialog | ForEach-Object { if ($_.Sheets -gt 0) { 'a sheet' } else { "a window, subrole $($_.Subrole)" } }) -join '; '))" } else { 'no window or sheet after 90 s; Escape sent anyway' })
-                        Note 'picture of the file dialog' $(if (Save-Screen 'platform-check-dialog.png') { 'platform-check-dialog.png' } else { 'not taken' })
+                        Note 'file dialog seen' $(if ($dialog.Count -gt 0) { "yes ($(@($dialog | ForEach-Object { if ($_.Sheets -gt 0) { 'a sheet' } else { "a window, subrole $($_.Subrole)" } }) -join '; '))" } else { "no window or sheet after $DialogLongestWait s; Escape sent anyway" })
+                        Note 'file dialog listed after' $(if ($wait -eq 'seen') { "$at s since the start$(if ($longer) { ', in the longer wait' })" } else { "never: the longer wait ran out at $at s" })
+                        if ($wait -eq 'seen') { Note 'picture of the file dialog' $(if (Save-Screen 'platform-check-dialog.png') { 'platform-check-dialog.png' } else { 'not taken' }) }
+                        $evidence = Save-MacWindowEvidence -ProcessId $trial.Id -Out $Out -Name $(if ($wait -eq 'seen') { 'platform-check-dialog' } else { 'platform-check-gave-up' }) -Picture:($wait -eq 'gave up')
+                        Note $(if ($wait -eq 'seen') { 'windows when the dialog was seen' } else { 'windows when the wait gave up' }) $evidence.Summary
+                        if ($evidence.Missing) { $failures.Add("the window evidence (#451) is missing: $($evidence.Missing)") }
                         $sent = @(Invoke-Tool 'osascript' @($KeyScript, "$($trial.Id)", 'escape'))
                         Note 'Escape sent' $(if ($script:ToolExitCode -eq 0 -and $sent -contains 'sent') { 'yes' } else { 'no (see the tools log)' })
                         $answered = $true
@@ -392,7 +409,7 @@ try {
                 Save-Screen 'platform-check-stuck.png' | Out-Null
                 Close-MainWindow $trial | Out-Null      # the trial then writes what it learnt so far
                 Wait-Exit $trial 40 | Out-Null
-                $failures.Add('the platform check did not end by itself within 240 s')
+                $failures.Add("the platform check did not end by itself within $PlatformCheckLimit s")
             }
             Note 'platform check' $(if ($trial.HasExited) { "ended after $([Math]::Round($watch.Elapsed.TotalSeconds, 1)) s with exit code $($trial.ExitCode)" } else { 'did not end, stopped' })
             Stop-Hard $trial
