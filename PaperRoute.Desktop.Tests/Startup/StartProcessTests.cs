@@ -43,16 +43,25 @@ public sealed class StartProcessTests
         }
     }
 
+    // What the second copy wrote is read from the whole test root, not only
+    // the data root: in this build no step before the hold writes inside the
+    // data root (the Unix lock and id files lie beside it), so a listing of
+    // the data root alone would be empty before and after and could not
+    // fail. The whole root also shows a record or a half-written ".part"
+    // file the second copy left. Only the first copy's record and its part
+    // file are left out, since the first copy writes them again once it is
+    // asked to come forward. The data-root half gains its force when W1a
+    // adds the storage step to the hold.
     [TestMethod]
     public void ASecondCopyStopsBeforeStorage_RealProcesses()
     {
         string testRoot = NewTestRoot();
-        string dataRoot = Path.Combine(testRoot, "current-data");
         string firstRecord = Path.Combine(testRoot, "first.json");
         string secondRecord = Path.Combine(testRoot, "second.json");
+        string[] firstCopysOwn = [firstRecord, firstRecord + ".part"];
         StartedCopy first = Start("--start-check", firstRecord, "--test-root", testRoot, "--action", "hold");
         first.WaitUntilHolding(s_limit);
-        string[] before = Listing(dataRoot);
+        string[] before = [.. Listing(testRoot).Except(firstCopysOwn, StringComparer.Ordinal)];
 
         StartedCopy second = Start("--start-check", secondRecord, "--test-root", testRoot, "--action", "hold");
         second.WaitForExit(s_limit);
@@ -60,7 +69,8 @@ public sealed class StartProcessTests
         Assert.AreEqual(3, second.ExitCode, "A second copy in a check mode exits 3 (design 2.4, step 6).\n" + second.Describe());
         Assert.IsFalse(second.Output.Contains(StartCheck.HoldingLine, StringComparison.Ordinal), "The second copy held the library.\n" + second.Describe());
         Assert.IsFalse(File.Exists(secondRecord), "The second copy wrote a record: it ran past step 6.");
-        CollectionAssert.AreEqual(before, Listing(dataRoot), "The second copy wrote inside the data root: it reached storage.");
+        CollectionAssert.AreEqual(before, Listing(testRoot).Except(firstCopysOwn, StringComparer.Ordinal).ToArray(),
+            "The second copy wrote inside the test root: it ran past step 6, or reached storage.");
 
         first.WaitForExit(s_limit);
         Assert.AreEqual(0, first.ExitCode, first.Describe());
