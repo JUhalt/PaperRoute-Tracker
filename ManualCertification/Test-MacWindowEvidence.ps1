@@ -62,6 +62,40 @@ Test-Case 'wait: a longest wait not longer than the usual one is refused' {
     catch { if ($_.Exception.Message -notlike '*must be longer than the usual one*') { "another error: $($_.Exception.Message)" } }
 }
 
+# --- what the CI script does at each look (Get-DialogWaitAction)
+function Format-Action($Action) {
+    $notes = @($Action.Notes | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ' | '
+    "answer $($Action.Answer); longer $($Action.Longer); dialog picture $($Action.DialogPicture); whole screen $($Action.WholeScreen); name '$($Action.EvidenceName)'; note '$($Action.EvidenceNote)'; notes: $notes"
+}
+Test-Case 'action: within the usual time nothing is written and nothing is answered' {
+    $got = Format-Action (Get-DialogWaitAction -Step 'waiting' -Longer $false -Elapsed 12.34 -Longest 300)
+    $want = "answer False; longer False; dialog picture False; whole screen False; name ''; note ''; notes: "
+    if ($got -cne $want) { "got: $got" }
+}
+Test-Case 'action: the first look past the usual time starts the longer wait and says so, once' {
+    $first = Format-Action (Get-DialogWaitAction -Step 'waiting longer' -Longer $false -Elapsed 90.27 -Longest 300)
+    $next = Format-Action (Get-DialogWaitAction -Step 'waiting longer' -Longer $true -Elapsed 120 -Longest 300)
+    $wrong = @()
+    if ($first -cne "answer False; longer True; dialog picture False; whole screen False; name ''; note ''; notes: file dialog in the usual time=not listed after 90.3 s; waiting up to 300 s in all") { $wrong += "first: $first" }
+    if ($next -cne "answer False; longer True; dialog picture False; whole screen False; name ''; note ''; notes: ") { $wrong += "next: $next" }
+    $wrong -join '; '
+}
+Test-Case 'action: a dialog seen in the usual time is answered, with its picture and its evidence' {
+    $got = Format-Action (Get-DialogWaitAction -Step 'seen' -Longer $false -Elapsed 4.04 -Longest 300 -Dialog 'a sheet')
+    $want = "answer True; longer False; dialog picture True; whole screen False; name 'platform-check-dialog'; note 'windows when the dialog was seen'; notes: file dialog seen=yes (a sheet) | file dialog listed after=4 s since the start"
+    if ($got -cne $want) { "got: $got" }
+}
+Test-Case 'action: a dialog seen in the longer wait says so' {
+    $got = Format-Action (Get-DialogWaitAction -Step 'seen' -Longer $true -Elapsed 151.25 -Longest 300 -Dialog 'a window, subrole AXDialog')
+    $want = "answer True; longer True; dialog picture True; whole screen False; name 'platform-check-dialog'; note 'windows when the dialog was seen'; notes: file dialog seen=yes (a window, subrole AXDialog) | file dialog listed after=151.2 s since the start, in the longer wait"
+    if ($got -cne $want) { "got: $got" }
+}
+Test-Case 'action: when the longer wait runs out, the dialog is answered anyway, with the whole screen and its own evidence name' {
+    $got = Format-Action (Get-DialogWaitAction -Step 'gave up' -Longer $true -Elapsed 300.46 -Longest 300)
+    $want = "answer True; longer True; dialog picture False; whole screen True; name 'platform-check-gave-up'; note 'windows when the wait gave up'; notes: file dialog seen=no window or sheet after 300 s; Escape sent anyway | file dialog listed after=never: the longer wait ran out at 300.5 s"
+    if ($got -cne $want) { "got: $got" }
+}
+
 # --- the osascript arguments
 Test-Case 'arguments: the window server gets JavaScript, the script, the process id and every service name' {
     $got = @(Get-WindowServerArguments '/tmp/w.js' 4242)
@@ -181,15 +215,34 @@ function Get-Number([string] $Name) {
     if (-not $match.Success) { throw "Show-TrialWindowOnMac.ps1 sets no `$$Name" }
     [int] $match.Groups[1].Value
 }
-Test-Case 'CI script: the platform check part reads the evidence functions and uses them where the wait ends' {
-    $part = [regex]::Match($show, "(?s)'PlatformCheck' \{.*").Value
-    $wrong = @()
-    if ($part -notmatch "\. \(Join-Path \`$PSScriptRoot 'MacWindowEvidence\.ps1'\)") { $wrong += 'it does not dot-source MacWindowEvidence.ps1' }
-    if ($part -notmatch 'Get-DialogWaitStep -Elapsed \$watch\.Elapsed\.TotalSeconds -Seen \(\$dialog\.Count -gt 0\) -Usual \$DialogUsualWait -Longest \$DialogLongestWait') { $wrong += 'it does not ask Get-DialogWaitStep with its two waits' }
-    if ($part -notmatch "Save-MacWindowEvidence [^\r\n]*'platform-check-dialog'[^\r\n]*'platform-check-gave-up'[^\r\n]*-Picture:\(\`$wait -eq 'gave up'\)") { $wrong += 'it does not gather the evidence when the dialog is seen and, with a picture, when the wait gives up' }
-    if ($part -notmatch "\`$failures\.Add\([^\r\n]*\`$evidence\.Missing") { $wrong += 'missing evidence is not recorded as a failure' }
-    if ($part -notmatch '-lt \$PlatformCheckLimit -and') { $wrong += 'the loop does not run to $PlatformCheckLimit' }
-    $wrong -join '; '
+Test-Case 'CI script: the platform check part follows Get-DialogWaitAction, line for line and in order' {
+    # Each line must stand, exactly (ignoring its indent), after the one before
+    # it, inside the platform check part. The decision itself is tested above.
+    $part = @([regex]::Match($show, "(?s)'PlatformCheck' \{.*").Value -split '\r?\n' | ForEach-Object { $_.Trim() })
+    $want = @(
+        ". (Join-Path `$PSScriptRoot 'MacWindowEvidence.ps1')",
+        'while ($watch.Elapsed.TotalSeconds -lt $PlatformCheckLimit -and -not $trial.HasExited) {',
+        'if (-not $answered) {',
+        '$elapsed = $watch.Elapsed.TotalSeconds',
+        '$wait = Get-DialogWaitStep -Elapsed $elapsed -Seen ($dialog.Count -gt 0) -Usual $DialogUsualWait -Longest $DialogLongestWait',
+        '$action = Get-DialogWaitAction -Step $wait -Longer $longer -Elapsed $elapsed -Longest $DialogLongestWait -Dialog $listed',
+        '$longer = $action.Longer',
+        'foreach ($note in $action.Notes) { Note $note.Key $note.Value }',
+        'if ($action.Answer) {',
+        "if (`$action.DialogPicture) { Note 'picture of the file dialog' `$(if (Save-Screen 'platform-check-dialog.png') { 'platform-check-dialog.png' } else { 'not taken' }) }",
+        '$evidence = Save-MacWindowEvidence -ProcessId $trial.Id -Out $Out -Name $action.EvidenceName -Picture:$action.WholeScreen',
+        'Note $action.EvidenceNote $evidence.Summary',
+        'if ($evidence.Missing) { $failures.Add("the window evidence (#451) is missing: $($evidence.Missing)") }',
+        "`$sent = @(Invoke-Tool 'osascript' @(`$KeyScript, `"`$(`$trial.Id)`", 'escape'))",
+        '$answered = $true'
+    )
+    $from = 0
+    foreach ($line in $want) {
+        $found = -1
+        for ($i = $from; $i -lt $part.Count; $i++) { if ($part[$i] -ceq $line) { $found = $i; break } }
+        if ($found -lt 0) { return "not found (in this order): $line" }
+        $from = $found + 1
+    }
 }
 Test-Case 'CI script: the waits fit inside the workflow step''s time limit' {
     $usual = Get-Number 'DialogUsualWait'

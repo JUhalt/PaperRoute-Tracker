@@ -360,7 +360,8 @@ try {
         'PlatformCheck' {
             # The file dialog, the launcher, a second copy. The outcomes are
             # recorded, never judged; the step fails only when the check does not
-            # end by itself with its file.
+            # end by itself with its file, or when the window evidence (#451)
+            # could not be gathered.
             # A dialog not listed in the usual time gets one longer wait, and
             # where the wait ends the windows are listed (#451, MacWindowEvidence.ps1).
             . (Join-Path $PSScriptRoot 'MacWindowEvidence.ps1')
@@ -383,20 +384,18 @@ try {
                     $dialog = if ($script:WindowSource -eq 'System Events') { @($all | Where-Object { $_.Name -notmatch $MainTitle -or $_.Sheets -gt 0 }) }
                     elseif ($all.Count -gt 1) { @($all | Select-Object -Skip 1) }
                     else { @() }
-                    $wait = Get-DialogWaitStep -Elapsed $watch.Elapsed.TotalSeconds -Seen ($dialog.Count -gt 0) -Usual $DialogUsualWait -Longest $DialogLongestWait
-                    if ($wait -eq 'waiting longer' -and -not $longer) {
-                        $longer = $true
-                        Note 'file dialog in the usual time' "not listed after $([Math]::Round($watch.Elapsed.TotalSeconds, 1)) s; waiting up to $DialogLongestWait s in all"
-                    }
-                    if ($wait -eq 'seen' -or $wait -eq 'gave up') {
-                        $at = [Math]::Round($watch.Elapsed.TotalSeconds, 1)
+                    $listed = @($dialog | ForEach-Object { if ($_.Sheets -gt 0) { 'a sheet' } else { "a window, subrole $($_.Subrole)" } }) -join '; '
+                    $elapsed = $watch.Elapsed.TotalSeconds
+                    $wait = Get-DialogWaitStep -Elapsed $elapsed -Seen ($dialog.Count -gt 0) -Usual $DialogUsualWait -Longest $DialogLongestWait
+                    $action = Get-DialogWaitAction -Step $wait -Longer $longer -Elapsed $elapsed -Longest $DialogLongestWait -Dialog $listed
+                    $longer = $action.Longer
+                    foreach ($note in $action.Notes) { Note $note.Key $note.Value }
+                    if ($action.Answer) {
                         # The dialog waits for a person. Its picture is taken, then Escape answers it as "cancel".
                         Start-Sleep -Seconds 1
-                        Note 'file dialog seen' $(if ($dialog.Count -gt 0) { "yes ($(@($dialog | ForEach-Object { if ($_.Sheets -gt 0) { 'a sheet' } else { "a window, subrole $($_.Subrole)" } }) -join '; '))" } else { "no window or sheet after $DialogLongestWait s; Escape sent anyway" })
-                        Note 'file dialog listed after' $(if ($wait -eq 'seen') { "$at s since the start$(if ($longer) { ', in the longer wait' })" } else { "never: the longer wait ran out at $at s" })
-                        if ($wait -eq 'seen') { Note 'picture of the file dialog' $(if (Save-Screen 'platform-check-dialog.png') { 'platform-check-dialog.png' } else { 'not taken' }) }
-                        $evidence = Save-MacWindowEvidence -ProcessId $trial.Id -Out $Out -Name $(if ($wait -eq 'seen') { 'platform-check-dialog' } else { 'platform-check-gave-up' }) -Picture:($wait -eq 'gave up')
-                        Note $(if ($wait -eq 'seen') { 'windows when the dialog was seen' } else { 'windows when the wait gave up' }) $evidence.Summary
+                        if ($action.DialogPicture) { Note 'picture of the file dialog' $(if (Save-Screen 'platform-check-dialog.png') { 'platform-check-dialog.png' } else { 'not taken' }) }
+                        $evidence = Save-MacWindowEvidence -ProcessId $trial.Id -Out $Out -Name $action.EvidenceName -Picture:$action.WholeScreen
+                        Note $action.EvidenceNote $evidence.Summary
                         if ($evidence.Missing) { $failures.Add("the window evidence (#451) is missing: $($evidence.Missing)") }
                         $sent = @(Invoke-Tool 'osascript' @($KeyScript, "$($trial.Id)", 'escape'))
                         Note 'Escape sent' $(if ($script:ToolExitCode -eq 0 -and $sent -contains 'sent') { 'yes' } else { 'no (see the tools log)' })

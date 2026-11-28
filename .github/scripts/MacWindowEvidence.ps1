@@ -60,6 +60,51 @@ function Get-DialogWaitStep {
     return 'waiting'
 }
 
+# What the platform check part of Show-TrialWindowOnMac.ps1 does at one look
+# for the dialog, from where the wait stands (Get-DialogWaitStep), whether the
+# longer wait had begun before, the seconds since the trial started and what
+# was listed (-Dialog, when seen). The CI script only follows it:
+#   Notes          the facts to write now, in order (Key, Value);
+#   Longer         whether the longer wait has begun, for the next look;
+#   Answer         whether to answer the dialog now (gather the evidence, then
+#                  press Escape): when it is seen, and when the wait gives up;
+#   DialogPicture  whether to take platform-check-dialog.png (seen only);
+#   WholeScreen    whether the evidence takes a picture of every display
+#                  (gave up only);
+#   EvidenceName   the evidence files' name; EvidenceNote the fact's key.
+function Get-DialogWaitAction {
+    param(
+        [Parameter(Mandatory)] [ValidateSet('seen', 'waiting', 'waiting longer', 'gave up')] [string] $Step,
+        [Parameter(Mandatory)] [bool] $Longer,
+        [Parameter(Mandatory)] [double] $Elapsed,
+        [Parameter(Mandatory)] [int] $Longest,
+        [string] $Dialog
+    )
+    $at = [Math]::Round($Elapsed, 1)
+    $notes = [System.Collections.Generic.List[object]]::new()
+    $startsLonger = $Step -eq 'waiting longer' -and -not $Longer
+    if ($startsLonger) { $notes.Add([pscustomobject]@{ Key = 'file dialog in the usual time'; Value = "not listed after $at s; waiting up to $Longest s in all" }) }
+    $seen = $Step -eq 'seen'
+    $gaveUp = $Step -eq 'gave up'
+    if ($seen) {
+        $notes.Add([pscustomobject]@{ Key = 'file dialog seen'; Value = "yes ($Dialog)" })
+        $notes.Add([pscustomobject]@{ Key = 'file dialog listed after'; Value = "$at s since the start$(if ($Longer) { ', in the longer wait' })" })
+    }
+    elseif ($gaveUp) {
+        $notes.Add([pscustomobject]@{ Key = 'file dialog seen'; Value = "no window or sheet after $Longest s; Escape sent anyway" })
+        $notes.Add([pscustomobject]@{ Key = 'file dialog listed after'; Value = "never: the longer wait ran out at $at s" })
+    }
+    [pscustomobject]@{
+        Notes         = @($notes)
+        Longer        = $Longer -or $startsLonger
+        Answer        = $seen -or $gaveUp
+        DialogPicture = $seen
+        WholeScreen   = $gaveUp
+        EvidenceName  = if ($seen) { 'platform-check-dialog' } elseif ($gaveUp) { 'platform-check-gave-up' } else { '' }
+        EvidenceNote  = if ($seen) { 'windows when the dialog was seen' } elseif ($gaveUp) { 'windows when the wait gave up' } else { '' }
+    }
+}
+
 # osascript's arguments for each list: the script, the trial's process id,
 # then the service names.
 function Get-WindowServerArguments([string] $ScriptPath, [int] $ProcessId) {
