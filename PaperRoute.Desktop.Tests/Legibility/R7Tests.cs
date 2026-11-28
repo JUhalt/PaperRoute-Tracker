@@ -32,10 +32,13 @@ public sealed class R7Tests : StorageCheckedTests
     public TestContext TestContext { get; set; } = null!;
 
     // P_R7_CardTitlesHaveTheirContrastOnScreenInLight and ...InDark still
-    // judge the Board's titles, at 4.5:1: the Board subject is shown as it
-    // opens, on the Pipeline shelf, while P-R7 checks the seven titles of all
-    // three shelves, so this sweep does not absorb them until the sweep also
-    // shows the Published and File Drawer shelves.
+    // judge the Board's titles, at 4.5:1 with no margin: the Board subject is
+    // shown as it opens, on the Pipeline shelf, while P-R7 checks the seven
+    // titles of all three shelves. The harness design has this sweep absorb
+    // them as its Board rows; that is a follow-up listed on #418: add
+    // Page/Board subjects whose Shown sets SelectedShelfIndex to 1 and to 2,
+    // measure them on the runners, then fold P-R7 in and rename it as the
+    // design's naming rule says (P_R7_ becomes R7_).
     [TestMethod]
     public void R7_EveryTextHasItsContrastByItsStrongestPixel()
     {
