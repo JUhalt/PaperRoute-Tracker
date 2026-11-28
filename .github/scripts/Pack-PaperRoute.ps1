@@ -771,6 +771,8 @@ Invoke-Step 'packed start with a window' {
         $cacheFolder = Join-Path $HOME 'Library' 'Caches' 'velopack' $identityValues.packId
         $record.packedStart.velopackCacheFolder = "$cacheFolder $(if (Test-Path -LiteralPath $cacheFolder) { 'exists' } else { 'does not exist' })"
         $record.packedStart.menuBarName = 'read it from window/example-window.png (the bundle''s name, or "Avalonia Application" until #439)'
+        # open -n hands the bundle launchd's environment, not this step's.
+        $record.packedStart.environment = "the --self-check ran with this step's TZ '$env:TZ' and LANG '$env:LANG'; the two starts through open -n ran in launchd's environment, without them (recorded, not judged)"
         "the packed program's --self-check passed; the bundle opened with open -n showed its example window and closed, and ran the platform check to its end; Velopack located the package ($logName)"
     } else {
         $cacheFolder = "/var/tmp/velopack/$($identityValues.packId)"
