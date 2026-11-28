@@ -34,11 +34,12 @@ public sealed class R9Tests : StorageCheckedTests
 
     // The gallery's focusable specimens: a button of each kind, the nav
     // toggle, a chip, a toggle chip, a tag chip, the text box, the
-    // drop-down, a tab, and a card's ⋯, title and route link.
+    // drop-down, a shelf's tab, a page's tab, and a card's ⋯, title and route
+    // link.
     private static readonly string[] s_focusSpecimens =
     [
         "Button#Focused", "Button#PrimaryAtRest", "Button#QuietAtRest", "Button#Link", "ToggleButton#NavAtRest", "Button#ChipNoTarget", "ToggleButton#ToggleChip", "ToggleButton#TagChip",
-        "TextBox#TextBoxAtRest", "ComboBox#ComboAtRest", "TabStripItem#TabPipeline", "Button#CardAtRestMore", "Button#CardAtRestTitle", "Button#CardAtRestViewRoute",
+        "TextBox#TextBoxAtRest", "ComboBox#ComboAtRest", "TabStripItem#TabPipeline", "TabItem#TabItemPipeline", "Button#CardAtRestMore", "Button#CardAtRestTitle", "Button#CardAtRestViewRoute",
     ];
 
     // R9's cases: Windows' four contrast sets and the fallback set.

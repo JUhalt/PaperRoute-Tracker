@@ -10,9 +10,9 @@ using Avalonia.Media;
 namespace PaperRoute.Desktop.Tests.Styles;
 
 // The style gallery (d1 8, step 6): one page that shows each family of the
-// trial's styles (buttons in each state, cards, pills, chips, tags, tabs,
-// inputs and the Board's text classes) for the maintainer's eye, saved as a
-// picture in Light and in Dark by StyleGalleryTests.
+// trial's styles (buttons in each state, cards, pills, chips, tags, shelf
+// and page tabs, inputs and the Board's text classes) for the maintainer's
+// eye, saved as a picture in Light and in Dark by StyleGalleryTests.
 //
 // It lives in the test project, not in PaperRoute.Desktop: the CI build
 // (Release) compiles and renders it like any other test, and a published
@@ -43,9 +43,10 @@ internal sealed class StyleGallery : UserControl
 {
     public const int ShownWidth = 1280;
 
-    // 960 since the card and pill classes of Appendix C (S5b) were added at
-    // the foot of both columns; 900 before.
-    public const int ShownHeight = 960;
+    // 1020 since the page tabs (S5c) were added at the foot of the right
+    // column; 960 since the card and pill classes of Appendix C (S5b) were
+    // added at the foot of both columns; 900 before.
+    public const int ShownHeight = 1020;
 
     private readonly Button _focused;
 
@@ -77,6 +78,7 @@ internal sealed class StyleGallery : UserControl
         AddInputs(right);
         AddBoardText(right);
         AddPillClasses(right);
+        AddTabItems(right);
 
         var root = new Border
         {
@@ -493,6 +495,28 @@ internal sealed class StyleGallery : UserControl
         host.Children.Add(row);
     }
 
+    // A page's tabs (TabItem in a TabControl), which take the shelf tabs'
+    // look (Tabs.axaml), in the same states as the shelf's row: selected,
+    // hovered, at rest and off. At the foot of the right column, so nothing
+    // the gallery showed before moves. No tab has a page, so the control
+    // draws its tabs alone, on the hairline as the shelf's do.
+    private static void AddTabItems(StackPanel host)
+    {
+        host.Children.Add(Caption("CaptionTabItems", "PAGE TABS (PUBLISHED HOVERED, THE LAST OFF)"));
+        var tabs = new TabControl { Name = "TabItems", Padding = default };
+        tabs.Items.Add(PageTab("TabItemPipeline", "Pipeline", "3 of 167"));
+        tabs.Items.Add(With(PageTab("TabItemPublishedHovered", "Published", "272"), ":pointerover"));
+        tabs.Items.Add(PageTab("TabItemFileDrawer", "File Drawer", "61"));
+        TabItem off = PageTab("TabItemOff", "Off", "0");
+        off.IsEnabled = false;
+        tabs.Items.Add(off);
+        tabs.SelectedIndex = 0;
+        var bar = new Grid();
+        bar.Children.Add(new Border { Name = "TabItemsHairline", Classes = { "hairline" } });
+        bar.Children.Add(tabs);
+        host.Children.Add(bar);
+    }
+
     private static TextBlock Caption(string name, string text) =>
         new() { Name = name, Classes = { "caption" }, Text = text, Margin = new Thickness(0, 8, 0, 2) };
 
@@ -559,6 +583,21 @@ internal sealed class StyleGallery : UserControl
     {
         Name = name,
         Content = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Children =
+            {
+                new TextBlock { Name = name + "Label", Text = label },
+                new TextBlock { Name = name + "Count", Classes = { "tab-count" }, Text = count },
+            },
+        },
+    };
+
+    // A page's tab, its header as the shelf tab's content (Tab).
+    private static TabItem PageTab(string name, string label, string count) => new()
+    {
+        Name = name,
+        Header = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Children =

@@ -18,13 +18,13 @@ namespace PaperRoute.Desktop.Tests.Legibility;
 public sealed class R8Tests : StorageCheckedTests
 {
     // The gallery's off column (StyleGallery): every button role, the nav
-    // toggle, the chip in each size, the text box, the drop-down and the tab,
-    // each shown disabled.
+    // toggle, the chip in each size, the text box, the drop-down, the shelf's
+    // tab and the page's tab, each shown disabled.
     private static readonly string[] s_offSpecimens =
     [
         "Button#SecondaryOff", "Button#PrimaryOff", "Button#QuietOff", "Button#DangerOff",
         "ToggleButton#NavOff", "Button#ChipOff", "Button#ChipCompactOff", "ToggleButton#TagChipOff",
-        "TextBox#TextBoxOff", "ComboBox#ComboOff", "TabStripItem#TabOff",
+        "TextBox#TextBoxOff", "ComboBox#ComboOff", "TabStripItem#TabOff", "TabItem#TabItemOff",
     ];
 
     public TestContext TestContext { get; set; } = null!;

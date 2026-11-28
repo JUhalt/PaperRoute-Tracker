@@ -70,6 +70,7 @@ public sealed partial class GalleryStateTests
         new("ChipCompactHovered", ":pointerover", Presenter, ContentPresenter.BackgroundProperty, "HoverBackgroundBrush"),
         new("TagChipHovered", ":pointerover", Presenter, ContentPresenter.BackgroundProperty, "HoverBackgroundBrush"),
         new("TabPublishedHovered", ":pointerover", "PART_LayoutRoot", TextElement.ForegroundProperty, "SecondaryTextBrush"),
+        new("TabItemPublishedHovered", ":pointerover", "PART_LayoutRoot", TextElement.ForegroundProperty, "SecondaryTextBrush"),
         new("CardHovered", ":pointerover", Itself, Border.BorderBrushProperty, "AccentBrush"),
         new("Focused", ":focus-visible", FocusRing, Border.BorderBrushProperty, "AccentSecondaryBrush"),
         new("TextBoxFocused", ":focus", "PART_BorderElement", Border.BorderBrushProperty, "AccentBrush"),
@@ -85,6 +86,7 @@ public sealed partial class GalleryStateTests
         new("TextBoxOff", ":disabled", "PART_BorderElement", Border.BackgroundProperty, "BoardBackgroundBrush"),
         new("ComboOff", ":disabled", "Background", Border.BackgroundProperty, "BoardBackgroundBrush"),
         new("TabOff", ":disabled", "PART_LayoutRoot", TextElement.ForegroundProperty, "MutedTextBrush"),
+        new("TabItemOff", ":disabled", "PART_LayoutRoot", TextElement.ForegroundProperty, "MutedTextBrush"),
     ];
 
     // The token brushes a part may hold, to name the one it holds instead.
