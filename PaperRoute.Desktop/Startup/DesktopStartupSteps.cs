@@ -134,12 +134,14 @@ public sealed class DesktopStartupSteps : IStartupSteps
     }
 
     // 6 "single-instance". Null when another copy holds the library. An
-    // exception while the hold is taken goes on to the sequence, which shows
-    // it as any failed step (the session ended, the error passed on to Main,
-    // where the report hooked at step 5 records it); it is never read as
-    // another copy holding the library, so a start never exits as a second
-    // copy without a word. Only after a hold is taken may the keyring's
-    // protector make a master key (design 2.7).
+    // exception while the hold is taken goes on to the sequence, which
+    // treats it as any failed step: its catch ends the session and throws
+    // the error on, and Main, which may not catch it, leaves it unhandled,
+    // so the report hooked at step 5 records it and the runtime ends the
+    // process (StartupSequence.Run says where E1's handling goes). It is
+    // never read as another copy holding the library, so a start never
+    // exits as a second copy without a word. Only after a hold is taken may
+    // the keyring's protector make a master key (design 2.7).
     public IDisposable? TryHold(string dataRoot)
     {
         IInstanceHold? hold = _instances.TryHold(dataRoot);

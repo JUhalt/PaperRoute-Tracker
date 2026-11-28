@@ -170,6 +170,47 @@ public sealed class StartupSequenceTests
             "The hold is released on the thread that took it, as the Windows mutex requires.");
     }
 
+    // Main catches nothing (ProgramSourceTests), so in a real process a step's
+    // error is unhandled, and the runtime ends the process once its search
+    // finds no handler, before any finally block has run. The cleanup must
+    // therefore be done before the error leaves Run, not by a finally that
+    // only a caller's catch would let run. An exception filter shows it here
+    // without ending this process: a filter runs during that search, before
+    // the finally blocks below it, and one that answers false is what a frame
+    // with no handler is. So what the filter sees is what the runtime sees
+    // when it declares the error unhandled.
+    [TestMethod]
+    [DataRow("single-instance", "options platform session data-root error-reports single-instance end-session")]
+    [DataRow("avalonia", "options platform session data-root error-reports single-instance avalonia release-hold end-session")]
+    public void TheHoldIsReleasedAndTheSessionEndedBeforeTheErrorLeavesStartUp(string failAt, string expected)
+    {
+        var steps = new FakeStartupSteps { FailAt = failAt };
+        string? seenAsItLeft = null;
+
+        StepFailedException error = Assert.ThrowsExactly<StepFailedException>(() =>
+        {
+            try
+            {
+                _ = StartupSequence.Run(["--example"], steps);
+            }
+            catch (StepFailedException) when (SeenAsItLeft())
+            {
+                throw;
+            }
+        }, "The step's error goes on to the caller.");
+
+        Assert.AreEqual(failAt, error.Step);
+        Assert.AreEqual(string.Join(", ", Arguments(expected)), seenAsItLeft,
+            $"When \"{failAt}\" throws, the hold must be released and the session ended before the error leaves start-up, " +
+            "because a real process with nothing around Run never runs a finally block.");
+
+        bool SeenAsItLeft()
+        {
+            seenAsItLeft = string.Join(", ", steps.Calls);
+            return false;
+        }
+    }
+
     // Not named in the design: its rule that the example's folder is deleted
     // at the end "whatever happened" (2.4, the end), step by step. A step
     // before the session ends nothing, since no session began.
