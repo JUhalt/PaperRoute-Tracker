@@ -20,21 +20,26 @@ public sealed class R9Tests : StorageCheckedTests
 
     private static readonly string[] s_focusColumns = ["theme case", "subject", "control", "window", "changed", "strongest ratio", "margin", "area", "not judged"];
 
-    // The gallery's bordered specimens (part 2.4): a card, each button role,
-    // a chip, a pill, a tag, the text box, the drop-down and the ⋯ button.
+    // The gallery's bordered specimens (part 2.4): a card of each class with
+    // an outline, each button role, a chip in each size, a stage pill and a
+    // pill of each kind S5b added, a tag, the text box, the drop-down and the
+    // ⋯ button.
     private static readonly string[] s_borderedSpecimens =
     [
-        "Border#CardAtRest", "Button#SecondaryAtRest", "Button#PrimaryAtRest", "Button#QuietAtRest", "Button#DangerAtRest",
-        "Button#ChipNoTarget", "Border#PillStageIdea", "Border#TagTeal", "TextBox#TextBoxAtRest", "ComboBox#ComboAtRest", "Button#CardAtRestMore",
+        "Border#CardAtRest", "Border#CardCompact", "Border#CardTitled", "Border#CardSelected", "Border#CardStripeDanger", "Border#CardStripeWarning",
+        "Button#SecondaryAtRest", "Button#PrimaryAtRest", "Button#QuietAtRest", "Button#DangerAtRest",
+        "Button#ChipNoTarget", "Button#ChipCompact", "ToggleButton#TagChip", "Border#PillStageIdea", "Border#PillNeutral", "Border#PillSuccess", "Border#PillInfo", "Border#PillIcon",
+        "Border#TagTeal", "TextBox#TextBoxAtRest", "ComboBox#ComboAtRest", "Button#CardAtRestMore",
     ];
 
-    // The gallery's focusable specimens: a button of each kind, a chip, a
-    // toggle chip, the text box, the drop-down, a tab, and a card's ⋯,
-    // title and route link.
+    // The gallery's focusable specimens: a button of each kind, the nav
+    // toggle, a chip, a toggle chip, a tag chip, the text box, the
+    // drop-down, a shelf's tab, a page's tab, and a card's ⋯, title and route
+    // link.
     private static readonly string[] s_focusSpecimens =
     [
-        "Button#Focused", "Button#PrimaryAtRest", "Button#QuietAtRest", "Button#Link", "Button#ChipNoTarget", "ToggleButton#ToggleChip",
-        "TextBox#TextBoxAtRest", "ComboBox#ComboAtRest", "TabStripItem#TabPipeline", "Button#CardAtRestMore", "Button#CardAtRestTitle", "Button#CardAtRestViewRoute",
+        "Button#Focused", "Button#PrimaryAtRest", "Button#QuietAtRest", "Button#Link", "ToggleButton#NavAtRest", "Button#ChipNoTarget", "ToggleButton#ToggleChip", "ToggleButton#TagChip",
+        "TextBox#TextBoxAtRest", "ComboBox#ComboAtRest", "TabStripItem#TabPipeline", "TabItem#TabItemPipeline", "Button#CardAtRestMore", "Button#CardAtRestTitle", "Button#CardAtRestViewRoute",
     ];
 
     // R9's cases: Windows' four contrast sets and the fallback set.
