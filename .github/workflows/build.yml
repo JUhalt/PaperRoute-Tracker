@@ -1097,3 +1097,153 @@ jobs:
           path: TestResults/macos/
           if-no-files-found: ignore
           retention-days: 14
+
+  # REPORT-ONLY until it has passed three runs in a row; then it is proposed
+  # to the maintainer as a required check (start-up design K2, build 6, #421).
+  # The Linux key store against a real Secret Service: libsecret's calls, the
+  # availability probe's answers with no session bus and with a bus that has
+  # no keyring, and a throwaway GNOME Keyring in which a secret is stored,
+  # read back, overwritten, deleted and then not found, the keyring
+  # protector's master key is kept and read by a second run, and a locked
+  # collection answers Locked, not NotFound. Each check runs in its own
+  # session (.github/scripts/Test-KeyringOnLinux.sh) and prints what the probe
+  # answered and each answer of the keyring; no secret is printed. Apart from
+  # the NuGet restore and the pinned actions, Ubuntu's own packages from the
+  # runner image's archive are the only downloads.
+  #
+  # It never fails a pull request, as the macOS jobs do not: every step has
+  # continue-on-error: true and its own time limit, a failure is written as a
+  # warning and as "did not work" in the summary, and the job ends green. No
+  # other job needs it, and it is not a required check.
+  keys-linux:
+    name: Keys on Linux (Secret Service, report-only)
+    runs-on: ubuntu-latest
+    # More than the steps' limits added up (78 minutes), so a step that runs
+    # out of time is recorded and the job goes on to its summary.
+    timeout-minutes: 85
+    env:
+      # Avalonia.BuildServices reports build telemetry unless this is set.
+      AVALONIA_TELEMETRY_OPTOUT: "1"
+      # Everything this job keeps; the upload carries this folder only.
+      OUT: ${{ github.workspace }}/TestResults/keys-linux
+      TZ: Etc/UTC
+      LANG: en_US.UTF-8
+
+    steps:
+      - name: Check out repository
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET 10
+        id: dotnet
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
+      # libsecret (the library PaperRoute calls), GNOME Keyring (a Secret
+      # Service provider), the session bus and gdbus (to see who owns the
+      # keyring's name and to lock its collection).
+      - name: Install libsecret, GNOME Keyring and the session bus
+        id: packages
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsecret-1-0 gnome-keyring dbus libglib2.0-bin
+          dpkg-query -W -f='${Package} ${Version}\n' libsecret-1-0 gnome-keyring dbus libglib2.0-bin
+          gnome-keyring-daemon --version
+          dbus-daemon --version | head -n 1
+          ls -l /usr/lib/*-linux-gnu/libsecret-1.so.0
+
+      - name: Restore dependencies
+        id: restore
+        continue-on-error: true
+        timeout-minutes: 10
+        run: dotnet restore PaperRoute.Desktop.slnx
+
+      - name: Build Release
+        id: build
+        continue-on-error: true
+        timeout-minutes: 10
+        run: dotnet build PaperRoute.Desktop.slnx --configuration Release --no-restore
+
+      - name: "No session bus: the probe says why"
+        id: no_bus
+        continue-on-error: true
+        timeout-minutes: 5
+        run: bash ./.github/scripts/Test-KeyringOnLinux.sh no-bus "$OUT"
+
+      - name: "A session bus without a keyring: the probe says why"
+        id: no_provider
+        continue-on-error: true
+        timeout-minutes: 5
+        run: bash ./.github/scripts/Test-KeyringOnLinux.sh no-provider "$OUT"
+
+      - name: "A throwaway keyring: store, read back, overwrite, delete, not found, locked"
+        id: keyring
+        continue-on-error: true
+        timeout-minutes: 12
+        run: bash ./.github/scripts/Test-KeyringOnLinux.sh keyring "$OUT"
+
+      - name: Write the summary file
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 3
+        shell: pwsh
+        env:
+          STEP_OUTCOMES: |
+            Check out repository|${{ steps.checkout.outcome }}
+            Set up .NET 10|${{ steps.dotnet.outcome }}
+            Install libsecret, GNOME Keyring and the session bus|${{ steps.packages.outcome }}
+            Restore dependencies|${{ steps.restore.outcome }}
+            Build Release|${{ steps.build.outcome }}
+            No session bus: the probe says why|${{ steps.no_bus.outcome }}
+            A session bus without a keyring: the probe says why|${{ steps.no_provider.outcome }}
+            A throwaway keyring: store, read back, overwrite, delete, not found, locked|${{ steps.keyring.outcome }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          New-Item -ItemType Directory -Force -Path $env:OUT | Out-Null
+          $words = @{ success = 'worked'; failure = 'did not work'; skipped = 'skipped: a step it needs did not work'; cancelled = 'cancelled' }
+          $lines = [System.Collections.Generic.List[string]]::new()
+          $lines.Add('## Keys on Linux: the Secret Service')
+          $lines.Add('')
+          $lines.Add('Report-only: no step here fails the job or a pull request.')
+          $lines.Add('')
+          $lines.Add('| Step | Result |')
+          $lines.Add('|---|---|')
+          foreach ($row in @($env:STEP_OUTCOMES -split "`n" | Where-Object { $_.Trim() })) {
+              $name, $outcome = $row.Trim() -split '\|', 2
+              $result = if ($outcome -and $words.ContainsKey($outcome)) { $words[$outcome] } else { 'not reached' }
+              $lines.Add("| $name | $result |")
+          }
+          $tests = Join-Path $env:OUT 'summary-lines.md'
+          if (Test-Path -LiteralPath $tests) {
+              $lines.Add('')
+              $lines.Add('Tests:')
+              $lines.Add('')
+              Get-Content -LiteralPath $tests | ForEach-Object { $lines.Add($_) }
+          }
+          $lines.Add('')
+          $lines.Add('Details: each step''s log (the probe''s answer and each answer of the keyring), and keys-*.trx in the artifact.')
+          $lines | Set-Content -LiteralPath (Join-Path $env:OUT 'summary.md') -Encoding utf8
+          $lines | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          exit 0
+
+      # The results files, the summary and the bus configuration; the
+      # throwaway keyring's folders are left out (they end with the job).
+      - name: Upload the keyring results
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PaperRoute-keys-linux
+          path: |
+            TestResults/keys-linux/
+            !TestResults/keys-linux/keyring/
+          if-no-files-found: ignore
+          retention-days: 14
