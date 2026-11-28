@@ -179,6 +179,44 @@ public sealed class MacKeychainTests
         Assert.AreEqual(StorageEnvironment.DataFolderName(), ((KeyringSecretProtector)own).Account, "The master key is not kept under the profile's account.");
     }
 
+    // What DesktopPlatform.Register gives the core on a Mac, tested on every
+    // runner: until the own library opens (W1a), every start is an isolated
+    // session (the maintainer's question 4), so it gets the session-only
+    // protector and the keychain is never asked. The macOS branch of Register
+    // is read as text (Source\, the app's sources copied to the test output),
+    // since it runs only on a Mac: it must hand the core MacSecrets, and the
+    // keychain's protector may be chosen nowhere else.
+    [TestMethod]
+    public void TheMacRegistrationGivesEveryStartTheSessionOnlyProtector()
+    {
+        bool asked = false;
+        ISecretProtector registered = DesktopPlatform.MacSecrets(() =>
+        {
+            asked = true;
+            return false;
+        });
+        Assert.IsInstanceOfType<SessionKeyProtector>(registered,
+            "On a Mac, Register gives the core a protector over the keychain, though every start opens an isolated session until W1a opens the own library.");
+
+        var store = new ProtectedKeyStore(NewFolder(), registered);
+        string key = NewKey();
+        store.Save(Name, key);
+        Assert.IsTrue(store.Load(Name) == key, "The key 'openalex' did not round trip through the protector Register gives the core on a Mac.");
+        Assert.IsFalse(asked, "The protector Register gives the core on a Mac asked whether it runs on the interface thread, which only the keyring protector does.");
+
+        string source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Source", "Platform", "DesktopPlatform.cs"));
+        int mac = source.IndexOf("OperatingSystem.IsMacOS()", StringComparison.Ordinal);
+        Assert.IsGreaterThanOrEqualTo(0, mac, "DesktopPlatform.cs has no macOS branch.");
+        int end = source.IndexOf('}', mac);
+        string branch = source[mac..end];
+        Assert.Contains("PlatformServices.Secrets = MacSecrets(", branch, $"The macOS branch of Register does not give the core MacSecrets: {branch}");
+
+        string[] choices = [.. Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Source"), "*.cs", SearchOption.AllDirectories)
+            .SelectMany(file => File.ReadAllLines(file).Where(line => line.Contains("MacKeychain.SecretsFor(", StringComparison.Ordinal)).Select(line => Path.GetFileName(file) + ": " + line.Trim()))];
+        CollectionAssert.AreEqual(new[] { "DesktopPlatform.cs: MacKeychain.SecretsFor(isolatedSession: true, isInterfaceThread);" }, choices,
+            $"The keychain's protector is chosen somewhere other than DesktopPlatform.MacSecrets, or for a session that is not isolated: {string.Join(" | ", choices)}");
+    }
+
     // No exception the keychain or its protector raises carries a secret: not
     // as text, not in hexadecimal, not in Base64. Every failing path runs, and
     // every secret the calls were offered (the master keys the protector made)
