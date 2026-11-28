@@ -4,9 +4,9 @@ namespace PaperRoute.Desktop.Tests.Release;
 
 // packaging/release-matrix.json as the tests read it (release design 2.2,
 // build 22 / MT1): the rows a release builds and the two identities. Every
-// value is read with GetProperty and GetString, so a missing key or a value
-// of another kind fails the reading test with its name, never a quiet
-// default.
+// value is read with GetProperty and GetString, so a missing or empty key
+// fails the reading test with its name and a value of another kind fails it
+// too, never a quiet default.
 internal sealed record ReleaseIdentity(string PackId, string Title, string BundleId);
 
 internal sealed record ReleaseMatrixRow(string Rid, string Runner, string Stable, string Preview, string Download);
