@@ -74,6 +74,14 @@ jobs:
         shell: pwsh
         run: ./ManualCertification/Test-ReleaseAssetVerifier.ps1 -RunName ci
 
+      # Build 22 / PK1a: the release's packing rules (ReleaseRules.psm1), pure
+      # functions checked with no network and no vpk. The script prints the
+      # PowerShell that ran it and the number of cases, and fails on a failed
+      # case or on fewer cases than it defines. Core on Linux runs it too.
+      - name: Test the pack rules
+        shell: pwsh
+        run: ./ManualCertification/Test-PackRules.ps1
+
       # The core must call no Windows-only API (core stage 2). The script prints
       # its report and, with -FailOnWindowsOnly, ends with exit code 1 on any
       # windows-only row; it throws if it scanned fewer than 160 files. Its exit
@@ -538,6 +546,12 @@ jobs:
         shell: pwsh
         run: ./.github/scripts/Get-WindowsOnlyApiInventory.ps1 -Root . -AsMarkdown -FailOnWindowsOnly
 
+      # Build 22 / PK1a: the packing rules' self-test on Ubuntu, as in the
+      # Windows Build job; a failed case fails this job.
+      - name: Test the pack rules
+        shell: pwsh
+        run: ./ManualCertification/Test-PackRules.ps1
+
       - name: Restore the core tests
         run: dotnet restore PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj
 
@@ -652,6 +666,25 @@ jobs:
         continue-on-error: true
         timeout-minutes: 5
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Build 22 / PK1a: the packing rules' self-test on macOS, where the Mac
+      # rows will be packed. It needs only the checkout and pwsh. Its output is
+      # kept as pack-rules.txt; like every step here it only reports.
+      - name: Test the pack rules
+        id: pack_rules
+        if: steps.checkout.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:OUT | Out-Null
+          $global:LASTEXITCODE = 0
+          pwsh -NoProfile -File ./ManualCertification/Test-PackRules.ps1 *>&1 | Tee-Object -FilePath (Join-Path $env:OUT 'pack-rules.txt')
+          $exitCode = $LASTEXITCODE
+          if ($exitCode -ne 0) {
+              "::warning title=Board trial on macOS (report-only)::The pack rules' self-test failed (exit code $exitCode); see pack-rules.txt."
+              exit 1
+          }
 
       - name: Set up .NET 10
         id: dotnet
