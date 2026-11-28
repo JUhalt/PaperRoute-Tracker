@@ -543,6 +543,11 @@ Invoke-Case 'pack script: the dry run prints the exact publish and vpk lines for
 }
 
 Invoke-Case 'pack script: every rule it applies refuses before anything runs' {
+    # The host stand-in works in a dry run only; a real run with it is
+    # refused before anything else. The output is a file, so that a script
+    # without the rule is still refused (by 'fresh output') and runs nothing.
+    $real = $dryBase.Clone(); $real['HostSystem'] = 'Linux'; $real['OutputDirectory'] = Join-Path $repoRoot 'packaging/release-matrix.json'
+    Assert-Throws 'stand-in host only in a dry run' "-HostSystem 'Linux'" { & $packScript @real }
     Assert-Throws 'known mode' 'nightly' { Invoke-DryRun @{ Mode = 'nightly' } }
     Assert-Throws 'known mode' "'CI'" { Invoke-DryRun @{ Mode = 'CI' } }
     foreach ($mode in 'candidate', 'rehearsal', 'release') { Assert-Throws 'not built yet' "Mode '$mode'" { Invoke-DryRun @{ Mode = $mode } } }

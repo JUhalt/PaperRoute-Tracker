@@ -32,7 +32,8 @@ the script with an error that names the step and the cause, and the record then
 names the failed step.
 
 -DryRun prints the commands it would run and runs nothing: no publish, no pack,
-no file written. -HostSystem stands in for this host's system, for tests.
+no file written. -HostSystem stands in for this host's system, for tests, and
+only with -DryRun: a real run always packs for the host it runs on.
 
 The modes candidate, rehearsal and release, the Windows and Mac rows and
 -PublishDirectory belong to later pull requests (CS1, RW2, PK2, PK3, U1) and are
@@ -70,6 +71,9 @@ function Format-CommandLine([string[]] $Words) {
 
 # ------------------------------------------------------------ what this run may do
 
+if ($HostSystem -and -not $DryRun) {
+    throw (New-PackError 'stand-in host only in a dry run' "-HostSystem '$HostSystem' stands in for this host in a dry run only; a real run packs for the host it runs on, so leave it out or add -DryRun.")
+}
 $modes = @('ci', 'candidate', 'rehearsal', 'release')
 if ($Mode -cnotin $modes) { throw (New-PackError 'known mode' "'$Mode' is not a mode of this script; its modes are $($modes -join ', ').") }
 if ($Mode -cne 'ci') { throw (New-PackError 'not built yet' "Mode '$Mode' is not built yet; this script packs in ci mode only.") }
