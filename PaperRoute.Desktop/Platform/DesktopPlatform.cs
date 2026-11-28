@@ -9,9 +9,10 @@ namespace PaperRoute.Desktop.Platform;
 // Program.vb:44 registers WindowsPlatform today. On Windows that is today's
 // WindowsPlatform, unchanged, so the new app and PaperRoute 1.0.x read each
 // other's DPAPI keys. On Linux it is the key protector for the session
-// (SecretServiceKeyring.ProtectorForSession, pull request K2 of build 6).
-// macOS keeps the core's defaults until its keychain pull request (K3).
-internal static class DesktopPlatform
+// (SecretServiceKeyring.ProtectorForSession, pull request K2 of build 6),
+// and on macOS the keychain's form of it (MacSecrets, pull request K3);
+// off Windows the launcher and file identity keep the core's defaults.
+public static class DesktopPlatform
 {
     // Every session this program starts today is isolated: the example, or a
     // read-only snapshot (until W1a, nothing opens the person's own library).
@@ -29,5 +30,18 @@ internal static class DesktopPlatform
         {
             PlatformServices.Secrets = SecretServiceKeyring.ProtectorForSession(isolatedSession, () => Dispatcher.UIThread.CheckAccess());
         }
+        else if (OperatingSystem.IsMacOS())
+        {
+            PlatformServices.Secrets = MacSecrets(Dispatcher.UIThread.CheckAccess);
+        }
     }
+
+    // The macOS form of stored keys (pull request K3), as Register gives it to
+    // the core; public so that every runner tests it, not only a Mac
+    // (MacKeychainTests). Every start opens an isolated session (the example,
+    // a snapshot, a check mode) until the own library opens (W1a), so the
+    // session-only protector is used and the keychain is never asked. W1a
+    // changes this, and its test, when the own library opens.
+    public static ISecretProtector MacSecrets(Func<bool> isInterfaceThread) =>
+        MacKeychain.SecretsFor(isolatedSession: true, isInterfaceThread);
 }

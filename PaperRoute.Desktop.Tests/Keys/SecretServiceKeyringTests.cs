@@ -348,15 +348,17 @@ public sealed class SecretServiceKeyringTests
     }
 
     // DesktopPlatform's registration itself, which Program calls at start-up:
-    // reached by reflection, because the class is internal to the program.
+    // reached by reflection, as the program calls it.
     // Each system asserts its own form and none skips (start-up design 5).
     // Windows: today's WindowsPlatform (DPAPI, its launcher and file
     // identity), whatever the session. Linux: Register(), every session this
     // program starts today, gives the session-only protector, so the keyring
     // is never asked (the answer to question 4); the person's own library
     // (W1a passes false) gets the keyring protector; nothing else is set.
-    // macOS: nothing is set until its keychain pull request (K3), so the
-    // core keeps what it had. Every service is put back afterwards.
+    // macOS: the keychain pull request's form (DesktopPlatform.MacSecrets,
+    // K3), the session-only protector for every session until W1a opens the
+    // own library (TheMacRegistrationGivesEveryStartTheSessionOnlyProtector);
+    // nothing else is set. Every service is put back afterwards.
     [TestMethod]
     public void EachSystemRegistersItsOwnKeyProtector()
     {
@@ -387,7 +389,7 @@ public sealed class SecretServiceKeyringTests
             else
             {
                 Assert.IsTrue(OperatingSystem.IsMacOS(), "This test knows Windows, Linux and macOS only.");
-                Assert.AreSame(secrets, PlatformServices.Secrets, "macOS registered a key protector before its keychain pull request (K3).");
+                Assert.IsInstanceOfType<SessionKeyProtector>(PlatformServices.Secrets, "Today's session on macOS did not get the session-only protector, so the example could reach the keychain.");
                 Assert.AreSame(launcher, PlatformServices.Launcher, "macOS registered a launcher.");
                 Assert.AreSame(fileIdentity, PlatformServices.FileIdentity, "macOS registered a file identity.");
             }
@@ -405,7 +407,7 @@ public sealed class SecretServiceKeyringTests
             }
             else
             {
-                Assert.AreSame(secrets, PlatformServices.Secrets, "macOS registered a key protector for the own library before K3.");
+                Assert.IsInstanceOfType<SessionKeyProtector>(PlatformServices.Secrets, "macOS did not keep the session-only protector for the own library, which the keychain serves only from W1a (DesktopPlatform.MacSecrets).");
             }
         }
         finally
