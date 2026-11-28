@@ -176,8 +176,11 @@ public sealed partial class PackScriptTests
     // Fails when the packing script can finish a pack without the window
     // check on the packed program: the step is missing, comes before the pack
     // or after the record, anything at the top level stands between the pack
-    // and it, it does not require the window, a parameter could skip it, the
-    // dry run comes after a step, or a failed step does not stop the script.
+    // and it, it does not require the window, it does not judge the window
+    // script's exit code at once and without a further condition, the pack or
+    // window step can return, exit or break out, a parameter could skip it,
+    // the dry run comes after a step, or a failed step does not stop the
+    // script.
     [TestMethod]
     public void EveryPackIsStartedWithAWindow()
     {
@@ -193,9 +196,21 @@ public sealed partial class PackScriptTests
             "The packing script has no window step and record step to doctor.");
         string windowBlock = Block(script, windowLine);
         string recordBlock = Block(script, recordLine);
+        const string Judge = "    if ($windowExit -ne 0) {";
+        const string ReadExit = "    $windowExit = $LASTEXITCODE";
+        const string PackLine = "Invoke-Step 'pack' {";
+        Assert.IsTrue(windowBlock.Contains("\n" + Judge + "\n", StringComparison.Ordinal) && windowBlock.Contains("\n" + ReadExit + "\n", StringComparison.Ordinal) &&
+            script.Contains("\n" + PackLine + "\n", StringComparison.Ordinal), "The packing script has no window judgement and pack step to doctor.");
         (string What, string Script)[] faults =
         [
             ("no window step", script.Replace(windowBlock, "", StringComparison.Ordinal)),
+            ("a window failure that only counts under a condition", script.Replace(Judge, "    if ($windowExit -ne 0 -and $env:PAPERROUTE_STRICT) {", StringComparison.Ordinal)),
+            ("a window step that returns before it starts anything", script.Replace(windowLine, windowLine + "\n    if ($env:PAPERROUTE_NO_WINDOW) { return 'skipped' }", StringComparison.Ordinal)),
+            ("a window step that ends the script", script.Replace(windowLine, windowLine + "\n    if ($env:PAPERROUTE_NO_WINDOW) { exit 0 }", StringComparison.Ordinal)),
+            ("a pack step that returns before the window", script.Replace(PackLine, PackLine + "\n    if ($env:PAPERROUTE_NO_WINDOW) { Return }", StringComparison.Ordinal)),
+            ("a pack step that breaks out", script.Replace(PackLine, PackLine + "\n    if ($env:PAPERROUTE_NO_WINDOW) { break }", StringComparison.Ordinal)),
+            ("an exit code read late", script.Replace(ReadExit, "    Write-Host 'window script done'\n" + ReadExit, StringComparison.Ordinal)),
+            ("a window failure that does not throw", script.Replace(windowBlock, windowBlock.Replace(Judge + "\n        throw ", Judge + "\n        Write-Warning ", StringComparison.Ordinal), StringComparison.Ordinal)),
             ("a way out between the pack and the window", script.Replace(windowLine, "if ($env:PAPERROUTE_NO_WINDOW) { return }\n" + windowLine, StringComparison.Ordinal)),
             ("the window step after the record", script.Replace(windowBlock, "", StringComparison.Ordinal).Replace(recordBlock, recordBlock + windowBlock, StringComparison.Ordinal)),
             ("a window step that does not require the window", script.Replace(windowBlock, windowBlock.Replace(" -RequireWindow", "", StringComparison.Ordinal), StringComparison.Ordinal)),
@@ -549,11 +564,34 @@ public sealed partial class PackScriptTests
             problems.Add($"The {WindowStep} step does not run $windowScript on the packed program with -RequireWindow.");
         }
 
-        foreach (string needed in new[] { "$LASTEXITCODE", "throw " })
+        // The window script's exit code is read on the line after its call
+        // and judged in one form only: a non-zero code throws, whatever else
+        // holds.
+        string[] blockLines = block.Split('\n');
+        int call = Array.FindIndex(blockLines, line => WindowScriptCall().IsMatch(line));
+        if (call < 0 || call + 1 >= blockLines.Length || blockLines[call + 1].Trim() != "$windowExit = $LASTEXITCODE")
         {
-            if (!block.Contains(needed, StringComparison.Ordinal))
+            problems.Add($"The {WindowStep} step does not read the window script's exit code on the next line, as \"$windowExit = $LASTEXITCODE\".");
+        }
+
+        int judge = Array.FindIndex(blockLines, line => line.Trim() == "if ($windowExit -ne 0) {");
+        if (judge < 0 || judge < call || judge + 1 >= blockLines.Length || !blockLines[judge + 1].TrimStart().StartsWith("throw ", StringComparison.Ordinal))
+        {
+            problems.Add($"The {WindowStep} step does not judge the window after its call with \"if ($windowExit -ne 0) {{\" followed by a throw: it must fail whenever the window does not open and close.");
+        }
+
+        foreach (string line in blockLines.Where((line, index) => index != judge && Regex.IsMatch(line, @"^\s*(?:if|elseif)\b.*\$windowExit\b", RegexOptions.IgnoreCase)))
+        {
+            problems.Add($"The {WindowStep} step judges the window's exit code a second way, \"{line.Trim()}\"; only \"if ($windowExit -ne 0) {{\" may.");
+        }
+
+        // Neither the pack nor the window step may leave early: a return
+        // there passes the step, and an exit or a break ends the script.
+        foreach ((string name, int line) in new[] { steps[pack], steps[window] })
+        {
+            foreach (Match wayOut in WayOut().Matches(CodeOnly(PackScript, Block(script, lines[line]))))
             {
-                problems.Add($"The {WindowStep} step does not use \"{needed}\": it must fail when the window does not open and close.");
+                problems.Add($"The '{name}' step can leave early with \"{wayOut.Groups["word"].Value}\", so a pack could end without the window judging it.");
             }
         }
 
@@ -646,4 +684,9 @@ public sealed partial class PackScriptTests
 
     [GeneratedRegex(@"(?m)^\s*&\s.*\$windowScript\b.*\s-Program\s+\$appImage\b.*\s-RequireWindow\b")]
     private static partial Regex WindowScriptCall();
+
+    // A PowerShell keyword that leaves a script block or the script, where a
+    // statement starts: at the start of a line or after "{" or ";".
+    [GeneratedRegex(@"(?im)(?:^|[{;])\s*(?<word>return|exit|break|continue)(?![\w-])")]
+    private static partial Regex WayOut();
 }
