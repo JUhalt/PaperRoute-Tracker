@@ -362,7 +362,8 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     // version and the page is not left (Form1.vb:4134-4136); Cancel stays.
     // One question at a time: a second leave
     // while it shows, or while its Yes saves, stays at once. While a save
-    // writes, the page is not left and nothing is asked.
+    // writes, the page is not left and nothing is asked; a save started
+    // while the question shows (Ctrl+S reaches the page) makes its No stay.
     public async Task<bool> ConfirmLeaveAsync(LeaveKind kind)
     {
         if (IsSaving || _asking)
@@ -385,6 +386,11 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
                     return await SaveAsync();
 
                 case SaveChoice.No:
+                    if (IsSaving)
+                    {
+                        return false;
+                    }
+
                     if (kind == LeaveKind.Leave)
                     {
                         Abandon();

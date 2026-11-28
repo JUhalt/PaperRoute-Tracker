@@ -295,6 +295,31 @@ public sealed class LeaveQuestionTests : StorageCheckedTests
         Assert.AreEqual(Edited, page.Saved.Title);
     }
 
+    // A save started while the question shows (Ctrl+S reaches the page,
+    // whose owner a headless window does not disable) is still writing when
+    // the answer comes: No stays, because the page is not left while its
+    // save writes (2.5, step 1).
+    [TestMethod]
+    public async Task NoWhileASaveStartedDuringTheQuestionWritesStays()
+    {
+        Page page = Page.Open(Paper());
+        page.Title.Text = Edited;
+        var answer = new TaskCompletionSource<SaveChoice>();
+        page.Questions.Held = answer;
+        Task<bool> leave = page.Frame.ConfirmLeaveAsync(LeaveKind.Leave);
+        page.Store.HoldNextSave = true;
+        Task<bool> save = page.Frame.SaveAsync();
+
+        answer.SetResult(SaveChoice.No);
+
+        Assert.IsFalse(await leave, "No went on while a save wrote.");
+        Assert.IsTrue(page.Frame.IsLoaded, "No dropped the record while its save wrote.");
+        page.Store.Release();
+        Assert.IsTrue(await save);
+        Assert.AreEqual(Edited, page.Saved.Title);
+        Assert.IsTrue(page.Frame.IsLoaded);
+    }
+
     // F-21 (Form1.ManuscriptPage.vb:106-119): the navigator shows the same
     // manuscript at another section with no leave guard, and the frame keeps
     // the record it holds.
