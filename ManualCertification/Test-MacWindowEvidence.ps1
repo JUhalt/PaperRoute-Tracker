@@ -7,12 +7,15 @@ CI jobs gather for the platform check's file dialog (#451).
 pwsh -NoProfile -File .\ManualCertification\Test-MacWindowEvidence.ps1
 .NOTES
 Builds nothing and opens no window. It dot-sources
-.github/scripts/MacWindowEvidence.ps1 and checks the wait for the dialog, the
-osascript arguments, the reading and the wording of both window lists, and,
-away from macOS, the way Save-MacWindowEvidence reports tools it cannot run.
-It also reads Show-TrialWindowOnMac.ps1 and build.yml as text: the part that
-runs the platform check uses the evidence where the wait ends, and its waits
-fit inside the workflow step's time limit. Only a CI run on a Mac shows the
+.github/scripts/MacWindowEvidence.ps1 and checks the wait for the dialog and
+what the CI script does at each look, the osascript arguments and the
+load-bearing lines of both scripts, the reading and the wording of both
+window lists, the time limit on each tool, and, away from macOS, the way
+Save-MacWindowEvidence reports tools it cannot run. It also reads
+Show-TrialWindowOnMac.ps1, build.yml and the program's dialog title as text:
+the part that runs the platform check follows the decision line for line,
+its waits fit inside the workflow step's and the job's time limits, and the
+Windows Build job runs this script. Only a CI run on a Mac shows the
 osascript scripts themselves at work. -ShowScript and -Workflow take other
 files, to show that the text checks fail on a bad copy.
 #>
@@ -28,6 +31,7 @@ if (-not $ShowScript) { $ShowScript = Join-Path $repoRoot '.github/scripts/Show-
 if (-not $Workflow) { $Workflow = Join-Path $repoRoot '.github/workflows/build.yml' }
 . (Join-Path $repoRoot '.github/scripts/MacWindowEvidence.ps1')
 $results = [Collections.Generic.List[object]]::new()
+Write-Host "PowerShell $($PSVersionTable.PSVersion) on $([Runtime.InteropServices.RuntimeInformation]::OSDescription); the CI script: $ShowScript; the workflow: $Workflow"
 
 function Add-Result([string] $Name, [bool] $Passed, [string] $Detail) {
     $results.Add([pscustomobject] @{ Case = $Name; Passed = $Passed; Detail = $Detail })
@@ -371,6 +375,15 @@ Test-Case 'CI script: the waits fit inside the workflow step''s time limit' {
         if (-not $stated.Success -or [int] $stated.Groups[1].Value -ne $sum) { $wrong += "the job's comment does not give the steps' limits added up ($sum minutes)" }
     }
     $wrong -join '; '
+}
+
+Test-Case 'workflow: the Windows Build job runs these tests' {
+    $yaml = Get-Content -LiteralPath $Workflow -Raw
+    $job = [regex]::Match($yaml, "(?ms)^  build:\r?\n(.*?)(?=^  [a-z][a-z-]*:\r?\n|\z)").Groups[1].Value
+    if ($job -notmatch '(?m)^    name: Windows Build\s*$') { return 'build.yml has no job build named Windows Build' }
+    $step = [regex]::Match($job, "(?ms)^      - name: Test the macOS window evidence helpers \(#451\)\r?\n(.*?)(?=^      - name: |\z)").Groups[1].Value
+    if ($step -notmatch '(?m)^        shell: pwsh\s*$' -or $step -notmatch '(?m)^        run: \./ManualCertification/Test-MacWindowEvidence\.ps1\s*$') { return 'the Windows Build job has no step "Test the macOS window evidence helpers (#451)" that runs this script with pwsh' }
+    if ($step -match 'continue-on-error') { 'the step may fail without failing the job' }
 }
 
 $failed = @($results | Where-Object { -not $_.Passed }).Count
