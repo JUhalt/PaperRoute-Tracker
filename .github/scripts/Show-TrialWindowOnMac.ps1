@@ -34,7 +34,8 @@
 # on a person's own Mac.
 [CmdletBinding()]
 param(
-    # The published trial's program file: <folder>/PaperRoute.Desktop
+    # The published trial's program file: <folder>/PaperRoute.Desktop; or a
+    # packed app bundle, <name>.app, which is opened with open -n (below).
     [Parameter(Mandatory)] [string] $Program,
     # A folder for the pictures, the results and the logs. It is created.
     [Parameter(Mandatory)] [string] $Out,
@@ -55,6 +56,13 @@ $toolLog = Join-Path $Out "$tag-tools-stderr.txt"
 $facts = [ordered]@{}
 $failures = [System.Collections.Generic.List[string]]::new()
 $script:ToolExitCode = 0
+# A packed app bundle (release design 2.4 step 9, build 22 / PK2) is opened
+# as Finder opens it, through LaunchServices with open -n; its process is the
+# bundle's own program file, found by its path. launchd is then its parent, so
+# its exit code cannot be known: a crash report from macOS counts instead.
+$Bundle = $Program.TrimEnd('/').EndsWith('.app', [StringComparison]::OrdinalIgnoreCase)
+$script:BundleProgram = $null
+$started = Get-Date
 
 function Note([string] $key, $value) {
     $facts[$key] = $value
@@ -211,8 +219,44 @@ function Save-Screen([string] $name) {
     return (Test-Path -LiteralPath $file) -and (Get-Item -LiteralPath $file).Length -gt 0
 }
 
-# Starts the trial with its terminal lines kept in two files.
+# The processes whose program file is the bundle's own: ps lists each process's
+# program file with its full path, which ends with "<name>.app/Contents/MacOS/
+# <program>" (the start of the path is compared too, unless LaunchServices
+# wrote it another way, such as through a symbolic link).
+function Get-BundleProcessIds([string] $executable) {
+    $ending = '/' + (Split-Path -Leaf (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $executable)))) + '/Contents/MacOS/' + (Split-Path -Leaf $executable)
+    @(Invoke-Tool 'ps' @('-axo', 'pid=,comm=') | ForEach-Object {
+            if ("$_" -match '^\s*(\d+)\s+(.+)$') {
+                $path = $Matches[2].Trim()
+                if ($path -ceq $executable -or $path.EndsWith($ending, [StringComparison]::Ordinal)) { [int] $Matches[1] }
+            }
+        })
+}
+
+# Starts the trial with its terminal lines kept in two files. A bundle is
+# opened with open -n, and its new process is looked for for up to 30 s.
 function Start-Trial([string] $name, [string[]] $arguments) {
+    if ($Bundle) {
+        $plist = Join-Path $Program 'Contents/Info.plist'
+        $executableName = (@(Invoke-Tool 'plutil' @('-extract', 'CFBundleExecutable', 'raw', '-o', '-', $plist)) -join '').Trim()
+        if ($script:ToolExitCode -ne 0 -or -not $executableName) { throw "the bundle's Info.plist names no CFBundleExecutable" }
+        $script:BundleProgram = Join-Path (Resolve-Path -LiteralPath $Program).Path "Contents/MacOS/$executableName"
+        $before = @(Get-BundleProcessIds $script:BundleProgram)
+        $openArguments = @('-n', $Program, '--stdout', (Join-Path $Out "$name-stdout.txt"), '--stderr', (Join-Path $Out "$name-stderr.txt"))
+        if ($arguments.Count -gt 0) { $openArguments += @('--args') + $arguments }
+        Invoke-Tool 'open' $openArguments | Out-Null
+        if ($script:ToolExitCode -ne 0) { throw "open -n could not open the bundle (exit code $script:ToolExitCode; see the tools log)" }
+        $watch = [Diagnostics.Stopwatch]::StartNew()
+        while ($watch.Elapsed.TotalSeconds -lt 30) {
+            $new = @(Get-BundleProcessIds $script:BundleProgram | Where-Object { $_ -notin $before })
+            if ($new.Count -gt 0) {
+                Note "$name started" "with open -n; process $($new[0]) runs $script:BundleProgram"
+                return Get-Process -Id $new[0]
+            }
+            Start-Sleep -Milliseconds 250
+        }
+        throw "open -n started no process of $script:BundleProgram within 30 s"
+    }
     $parameters = @{
         FilePath               = $Program
         PassThru               = $true
@@ -222,6 +266,14 @@ function Start-Trial([string] $name, [string[]] $arguments) {
     if ($arguments.Count -gt 0) { $parameters.ArgumentList = $arguments }
     Start-Process @parameters
 }
+
+# How a trial ended, and whether its exit code says it failed; a bundle opened
+# with open -n has no exit code this script can read.
+function Get-ExitText($process) {
+    if ($Bundle) { return 'an exit code not known (opened with open -n)' }
+    return "exit code $($process.ExitCode)"
+}
+function Test-ExitFailed($process) { return (-not $Bundle) -and $process.ExitCode -ne 0 }
 
 function Wait-Exit($process, [int] $seconds) {
     if ($null -eq $process) { return $true }
@@ -263,8 +315,8 @@ function Close-AndRecord($process, [string] $what) {
         return
     }
     if (Wait-Exit $process 30) {
-        Note "$what closed" "yes, by $how, exit code $($process.ExitCode)"
-        if ($process.ExitCode -ne 0) { $failures.Add("the $what ended with exit code $($process.ExitCode) after $how") }
+        Note "$what closed" "yes, by $how, $(Get-ExitText $process)"
+        if (Test-ExitFailed $process) { $failures.Add("the $what ended with exit code $($process.ExitCode) after $how") }
     }
     else {
         Note "$what closed" "no: asked by $how, still running after 30 s, stopped"
@@ -279,7 +331,7 @@ try {
         Note 'program' 'not found at the path given'
         throw 'the program was not found'
     }
-    Invoke-Tool 'chmod' @('+x', $Program) | Out-Null
+    if (-not $Bundle) { Invoke-Tool 'chmod' @('+x', $Program) | Out-Null }
     Note 'program' (Split-Path -Leaf $Program)
 
     switch ($Part) {
@@ -290,7 +342,7 @@ try {
             Note 'this shell runs under Rosetta' $(if ($translated -eq '1') { 'yes' } else { 'no' })
             $display = @(Invoke-Tool 'system_profiler' @('SPDisplaysDataType') | Where-Object { $_ -match 'Resolution|UI Looks like' } | ForEach-Object { $_.Trim() })
             Note 'display' $(if ($display.Count -gt 0) { $display -join '; ' } else { 'not reported' })
-            Invoke-Tool 'codesign' @('--verify', '--verbose=1', $Program) | Out-Null
+            Invoke-Tool 'codesign' $(if ($Bundle) { @('--verify', '--deep', '--strict', '--verbose=1', $Program) } else { @('--verify', '--verbose=1', $Program) }) | Out-Null
             Note 'program signature' $(if ($script:ToolExitCode -eq 0) { 'valid' } else { "not valid (codesign exit code $script:ToolExitCode; see the tools log)" })
 
             $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -298,7 +350,7 @@ try {
             $windows = @(Wait-MainWindow $trial 90)
             $opened = $windows.Count -gt 0
             Note 'windows listed by' $(if ($script:WindowSource) { $script:WindowSource } else { 'nothing: neither System Events nor the window server answered' })
-            Note 'example window opened' $(if ($opened) { "yes, after $([Math]::Round($watch.Elapsed.TotalSeconds, 1)) s" } elseif ($trial.HasExited) { "no: the trial ended with exit code $($trial.ExitCode)" } else { 'no: no window after 90 s' })
+            Note 'example window opened' $(if ($opened) { "yes, after $([Math]::Round($watch.Elapsed.TotalSeconds, 1)) s" } elseif ($trial.HasExited) { "no: the trial ended with $(Get-ExitText $trial)" } else { 'no: no window after 90 s' })
             if ($opened) {
                 Start-Sleep -Seconds 5      # the library loads and the first frames are drawn
                 $windows = @(Get-MainWindows $trial)
@@ -338,9 +390,9 @@ try {
             }
             $ended = $trial.HasExited
             Note 'picture of the timed run' $(if ($pictured) { 'measure-window.png' } else { 'not taken' })
-            Note 'timed run' $(if ($ended) { "ended after $([Math]::Round($watch.Elapsed.TotalSeconds, 1)) s with exit code $($trial.ExitCode)" } else { 'did not end within 240 s, stopped' })
+            Note 'timed run' $(if ($ended) { "ended after $([Math]::Round($watch.Elapsed.TotalSeconds, 1)) s with $(Get-ExitText $trial)" } else { 'did not end within 240 s, stopped' })
             if (-not $ended) { $failures.Add('the timed run in the window did not end within 240 s') }
-            elseif ($trial.ExitCode -ne 0) { $failures.Add("the timed run in the window ended with exit code $($trial.ExitCode)") }
+            elseif (Test-ExitFailed $trial) { $failures.Add("the timed run in the window ended with exit code $($trial.ExitCode)") }
             Stop-Hard $trial
             $rows = @()
             if (Test-Path -LiteralPath $measureFile) {
@@ -394,7 +446,7 @@ try {
                 Wait-Exit $trial 40 | Out-Null
                 $failures.Add('the platform check did not end by itself within 240 s')
             }
-            Note 'platform check' $(if ($trial.HasExited) { "ended after $([Math]::Round($watch.Elapsed.TotalSeconds, 1)) s with exit code $($trial.ExitCode)" } else { 'did not end, stopped' })
+            Note 'platform check' $(if ($trial.HasExited) { "ended after $([Math]::Round($watch.Elapsed.TotalSeconds, 1)) s with $(Get-ExitText $trial)" } else { 'did not end, stopped' })
             Stop-Hard $trial
             if (Test-Path -LiteralPath $platformFile) {
                 try {
@@ -425,6 +477,15 @@ finally {
     # Safari, which the launcher may have opened on a runner.
     if ($env:GITHUB_ACTIONS) { Invoke-Tool 'pkill' @('-x', 'Safari') | Out-Null }
     Remove-Item -LiteralPath $scripts -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+# A bundle's exit code is not known, so a crash shows as macOS's crash report.
+if ($Bundle -and $script:BundleProgram) {
+    $programName = Split-Path -Leaf $script:BundleProgram
+    $reports = @(Get-ChildItem -LiteralPath (Join-Path $HOME 'Library/Logs/DiagnosticReports') -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name.StartsWith("$programName-", [StringComparison]::Ordinal) -and $_.LastWriteTime -ge $started })
+    Note 'crash reports' $(if ($reports.Count -gt 0) { ($reports | ForEach-Object Name) -join ', ' } else { "none from $programName" })
+    if ($reports.Count -gt 0) { $failures.Add("macOS wrote a crash report for $programName") }
 }
 
 # --- the facts of this part

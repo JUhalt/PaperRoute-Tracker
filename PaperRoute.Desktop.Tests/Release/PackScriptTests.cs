@@ -176,11 +176,13 @@ public sealed partial class PackScriptTests
     // Fails when the packing script can finish a pack without the window
     // check on the packed program: the step is missing, comes before the pack
     // or after the record, anything at the top level stands between the pack
-    // and it, it does not require the window, it does not judge the window
-    // script's exit code at once and without a further condition, the pack or
-    // window step can return, exit or break out, a parameter could skip it,
-    // the dry run comes after a step, or a failed step does not stop the
-    // script.
+    // and it, it does not run every window call of $windowCalls, the Linux
+    // call does not require the window or the Mac calls do not open the
+    // packed bundle for its example window and its platform check (PK2),
+    // anything else changes the list, it does not judge each window script's
+    // exit code at once and without a further condition, the pack or window
+    // step can return, exit or break out, a parameter could skip it, the dry
+    // run comes after a step, or a failed step does not stop the script.
     [TestMethod]
     public void EveryPackIsStartedWithAWindow()
     {
@@ -196,11 +198,15 @@ public sealed partial class PackScriptTests
             "The packing script has no window step and record step to doctor.");
         string windowBlock = Block(script, windowLine);
         string recordBlock = Block(script, recordLine);
-        const string Judge = "    if ($windowExit -ne 0) {";
-        const string ReadExit = "    $windowExit = $LASTEXITCODE";
+        const string Judge = "        if ($windowExit -ne 0) {";
+        const string ReadExit = "        $windowExit = $LASTEXITCODE";
+        const string Loop = "    foreach ($windowCall in $windowCalls) {";
+        const string MacParts = "    foreach ($part in 'Window', 'PlatformCheck') {";
         const string PackLine = "Invoke-Step 'pack' {";
         Assert.IsTrue(windowBlock.Contains("\n" + Judge + "\n", StringComparison.Ordinal) && windowBlock.Contains("\n" + ReadExit + "\n", StringComparison.Ordinal) &&
-            script.Contains("\n" + PackLine + "\n", StringComparison.Ordinal), "The packing script has no window judgement and pack step to doctor.");
+            script.Contains("\n" + PackLine + "\n", StringComparison.Ordinal) && windowBlock.Contains("\n" + Loop + "\n", StringComparison.Ordinal) &&
+            script.Contains("\n" + MacParts + "\n", StringComparison.Ordinal) && script.Contains(", '-RequireWindow'))", StringComparison.Ordinal) &&
+            script.Contains("'-Program', $bundle,", StringComparison.Ordinal), "The packing script has no window judgement, window loop, window calls and pack step to doctor.");
         (string What, string Script)[] faults =
         [
             ("no window step", script.Replace(windowBlock, "", StringComparison.Ordinal)),
@@ -210,10 +216,14 @@ public sealed partial class PackScriptTests
             ("a pack step that returns before the window", script.Replace(PackLine, PackLine + "\n    if ($env:PAPERROUTE_NO_WINDOW) { Return }", StringComparison.Ordinal)),
             ("a pack step that breaks out", script.Replace(PackLine, PackLine + "\n    if ($env:PAPERROUTE_NO_WINDOW) { break }", StringComparison.Ordinal)),
             ("an exit code read late", script.Replace(ReadExit, "    Write-Host 'window script done'\n" + ReadExit, StringComparison.Ordinal)),
-            ("a window failure that does not throw", script.Replace(windowBlock, windowBlock.Replace(Judge + "\n        throw ", Judge + "\n        Write-Warning ", StringComparison.Ordinal), StringComparison.Ordinal)),
+            ("a window failure that does not throw", script.Replace(windowBlock, windowBlock.Replace(Judge + "\n            throw ", Judge + "\n            Write-Warning ", StringComparison.Ordinal), StringComparison.Ordinal)),
             ("a way out between the pack and the window", script.Replace(windowLine, "if ($env:PAPERROUTE_NO_WINDOW) { return }\n" + windowLine, StringComparison.Ordinal)),
             ("the window step after the record", script.Replace(windowBlock, "", StringComparison.Ordinal).Replace(recordBlock, recordBlock + windowBlock, StringComparison.Ordinal)),
-            ("a window step that does not require the window", script.Replace(windowBlock, windowBlock.Replace(" -RequireWindow", "", StringComparison.Ordinal), StringComparison.Ordinal)),
+            ("a Linux window call that does not require the window", script.Replace(", '-RequireWindow'))", "))", StringComparison.Ordinal)),
+            ("Mac window calls without the example window", script.Replace(MacParts, "    foreach ($part in 'PlatformCheck') {", StringComparison.Ordinal)),
+            ("Mac window calls on the publish instead of the packed bundle", script.Replace("'-Program', $bundle,", "'-Program', $publishDirectory,", StringComparison.Ordinal)),
+            ("a window loop over nothing", script.Replace(windowBlock, windowBlock.Replace(Loop, "    foreach ($windowCall in @()) {", StringComparison.Ordinal), StringComparison.Ordinal)),
+            ("window calls cleared before the steps", script.Replace("\nif ($DryRun) {", "\n$windowCalls.Clear()\nif ($DryRun) {", StringComparison.Ordinal)),
             ("a parameter that could skip it", script.Replace("    [switch] $DryRun,", "    [switch] $DryRun,\n    [switch] $SkipWindow,", StringComparison.Ordinal)),
             ("a dry run after a step", script.Replace("if ($DryRun) {", "Invoke-Step 'early' {\n}\nif ($DryRun) {", StringComparison.Ordinal)),
         ];
@@ -558,10 +568,36 @@ public sealed partial class PackScriptTests
             }
         }
 
-        string block = Block(script, lines[steps[window].Line]);
-        if (!WindowScriptCall().IsMatch(block))
+        // The window calls: one list, made at the top level, holding the
+        // Linux window script on the AppImage with -RequireWindow and the Mac
+        // window script on the packed bundle for its example window and its
+        // platform check; nothing else touches it but the dry run's and the
+        // window step's loops (a comment may name it).
+        foreach (string line in lines.Where(line => line.Contains("$windowCalls", StringComparison.Ordinal) && !line.TrimStart().StartsWith('#')))
         {
-            problems.Add($"The {WindowStep} step does not run $windowScript on the packed program with -RequireWindow.");
+            string trimmed = line.Trim();
+            bool allowed = trimmed == "$windowCalls = [Collections.Generic.List[string[]]]::new()" || trimmed.StartsWith("$windowCalls.Add(", StringComparison.Ordinal) ||
+                trimmed.StartsWith("foreach ($windowCall in $windowCalls) {", StringComparison.Ordinal);
+            if (!allowed)
+            {
+                problems.Add($"The packing script changes the window calls with \"{trimmed}\"; only their one list, its Add lines and the loops over it may name them.");
+            }
+        }
+
+        if (!LinuxWindowCall().IsMatch(script))
+        {
+            problems.Add("The packing script has no window call of Show-TrialWindowOnLinux.ps1 on the packed AppImage ($download) with -RequireWindow.");
+        }
+
+        if (!MacWindowCall().IsMatch(script) || !script.Contains("\n    foreach ($part in 'Window', 'PlatformCheck') {\n", StringComparison.Ordinal))
+        {
+            problems.Add("The packing script has no window calls of Show-TrialWindowOnMac.ps1 on the packed bundle ($bundle) for both its example window and its platform check.");
+        }
+
+        string block = Block(script, lines[steps[window].Line]);
+        if (!block.Contains("\n    foreach ($windowCall in $windowCalls) {\n", StringComparison.Ordinal) || !WindowScriptCall().IsMatch(block))
+        {
+            problems.Add($"The {WindowStep} step does not run every window call of $windowCalls on the packed program.");
         }
 
         // The window script's exit code is read on the line after its call
@@ -595,10 +631,6 @@ public sealed partial class PackScriptTests
             }
         }
 
-        if (!script.Contains("$windowScript = Join-Path $PSScriptRoot 'Show-TrialWindowOnLinux.ps1'", StringComparison.Ordinal))
-        {
-            problems.Add("The packing script's $windowScript is not the trial's Linux window script.");
-        }
 
         int dryRun = Array.FindIndex(lines, line => line.StartsWith("if ($DryRun) {", StringComparison.Ordinal));
         if (dryRun < 0 || dryRun > steps[0].Line)
@@ -682,8 +714,14 @@ public sealed partial class PackScriptTests
     [GeneratedRegex(@"^Invoke-Step '(?<name>[^']+)' \{\s*$")]
     private static partial Regex StepLine();
 
-    [GeneratedRegex(@"(?m)^\s*&\s.*\$windowScript\b.*\s-Program\s+\$appImage\b.*\s-RequireWindow\b")]
+    [GeneratedRegex(@"(?m)^\s*&\s+\$pwsh\s+@windowCall\s*(?:\|\s*Out-Host\s*)?$")]
     private static partial Regex WindowScriptCall();
+
+    [GeneratedRegex(@"(?m)^\s*\$windowCalls\.Add\(\[string\[\]\] @\('-NoProfile', '-File', \(Join-Path \$PSScriptRoot 'Show-TrialWindowOnLinux\.ps1'\), '-Program', \$download, '-Out', \$windowDirectory, '-RequireWindow'\)\)\s*$")]
+    private static partial Regex LinuxWindowCall();
+
+    [GeneratedRegex(@"(?m)^\s*\$windowCalls\.Add\(\[string\[\]\] @\('-NoProfile', '-File', \(Join-Path \$PSScriptRoot 'Show-TrialWindowOnMac\.ps1'\), '-Part', \$part, '-Program', \$bundle, '-Out', \$windowDirectory\)\)\s*$")]
+    private static partial Regex MacWindowCall();
 
     // A PowerShell keyword that leaves a script block or the script, where a
     // statement starts: at the start of a line or after "{" or ";".

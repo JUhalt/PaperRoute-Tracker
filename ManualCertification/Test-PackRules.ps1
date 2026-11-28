@@ -7,7 +7,7 @@ dry run (.github/scripts/Pack-PaperRoute.ps1) without packing anything.
 pwsh -NoProfile -File .\ManualCertification\Test-PackRules.ps1
 .NOTES
 Release design 5.2, build 22 / PK1a, with PK1b's cases for the packing script
-and PK2's for the Mac rows (Info.plist, ad hoc signing).
+and PK2's for the Mac rows (Info.plist, ad hoc signing, the Mac dry run).
 No network, no vpk, no codesign: every case calls the module's functions on
 packaging/release-matrix.json, packaging/macos/Info.plist.template, today's
 release.yml, the WinGet manifests and this PowerShell's own assemblies, or on
@@ -33,7 +33,7 @@ Write-Host ('Pack rules self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTab
 
 # The number of Invoke-Case calls below. A run that counts fewer has skipped
 # cases, and fails.
-$definedCases = 31
+$definedCases = 32
 $results = [Collections.Generic.List[object]]::new()
 
 # A case's body may return text, which its PASS line shows in brackets.
@@ -664,7 +664,10 @@ Invoke-Case 'pack script: every rule it applies refuses before anything runs' {
     Assert-Throws 'known mode' "'CI'" { Invoke-DryRun @{ Mode = 'CI' } }
     foreach ($mode in 'candidate', 'rehearsal', 'release') { Assert-Throws 'not built yet' "Mode '$mode'" { Invoke-DryRun @{ Mode = $mode } } }
     Assert-Throws 'known runtime' 'linux-arm64' { Invoke-DryRun @{ Rid = 'linux-arm64' } }
-    foreach ($rid in 'win-x64', 'osx-arm64', 'osx-x64') { Assert-Throws 'not built yet' "'$rid'" { Invoke-DryRun @{ Rid = $rid } } }
+    Assert-Throws 'not built yet' "'win-x64'" { Invoke-DryRun @{ Rid = 'win-x64' } }
+    foreach ($rid in 'osx-arm64', 'osx-x64') {
+        foreach ($other in 'Linux', 'Windows') { Assert-Throws 'Mac rows pack on a Mac' "'$rid'" { Invoke-DryRun @{ Rid = $rid } -HostName $other } }
+    }
     Assert-Throws 'not built yet' 'earlier-publish' { Invoke-DryRun @{ PublishDirectory = 'earlier-publish' } }
     Assert-Throws 'known identity' 'test' { Invoke-DryRun @{ Identity = 'test' } }
     Assert-Throws 'known track' 'beta' { Invoke-DryRun @{ Track = 'beta' } }
@@ -676,15 +679,53 @@ Invoke-Case 'pack script: every rule it applies refuses before anything runs' {
     Assert-Throws 'fresh output' 'packaging' { Invoke-DryRun @{ OutputDirectory = (Join-Path $repoRoot 'packaging') } }
     Assert-Throws 'fresh output' 'release-matrix.json' { Invoke-DryRun @{ OutputDirectory = (Join-Path $repoRoot 'packaging/release-matrix.json') } }
     Assert-Throws 'release notes' 'no-such-notes.md' { Invoke-DryRun @{ ReleaseNotes = (Join-Path $repoRoot 'no-such-notes.md') } }
-    # The real host, with no stand-in: only Linux packs the Linux row.
+    # The real host, with no stand-in: only Linux packs the Linux row, and
+    # only a Mac the Mac rows.
     if ((Get-HostSystem) -ceq 'Linux') {
         Assert-Same 6 (Invoke-DryRun -HostName '').Count 'the lines of a dry run on this Linux host'
     } else {
         Assert-Throws 'runs on its own system' "this host is $(Get-HostSystem)" { Invoke-DryRun -HostName '' }
     }
+    if ((Get-HostSystem) -ceq 'macOS') {
+        Assert-Same 10 (Invoke-DryRun @{ Rid = 'osx-arm64' } -HostName '').Count 'the lines of a Mac dry run on this Mac'
+    } else {
+        Assert-Throws 'Mac rows pack on a Mac' "this host is $(Get-HostSystem)" { Invoke-DryRun @{ Rid = 'osx-arm64' } -HostName '' }
+    }
     Assert-True (-not (Test-Path -LiteralPath $dryOut)) "A refused run made its output folder '$dryOut'."
-    "this host is $(Get-HostSystem); " + $(if ((Get-HostSystem) -ceq 'Linux') { 'it packs the Linux row' } else { 'it refuses the Linux row' })
+    "this host is $(Get-HostSystem); " + $(switch (Get-HostSystem) { 'Linux' { 'it packs the Linux row and refuses the Mac rows' } 'macOS' { 'it packs the Mac rows and refuses the Linux row' } default { 'it refuses the Linux and the Mac rows' } })
 }
+
+Invoke-Case 'pack script: the Mac dry run prints the icon, signing, Info.plist, vpk, start and two window lines' {
+    $png = Join-Path $repoRoot 'ManuscriptPipeline' 'Assets' 'PaperRoute.png'
+    $template = Join-Path $repoRoot 'packaging' 'macos' 'Info.plist.template'
+    $macScript = Join-Path $repoRoot '.github' 'scripts' 'Show-TrialWindowOnMac.ps1'
+    $project = Join-Path $repoRoot 'PaperRoute.Desktop' 'PaperRoute.Desktop.csproj'
+    $icns = Join-Path $dryOut 'icon' 'PaperRoute.icns'
+    $plist = Join-Path $dryOut 'Info.plist'
+    $bundle = Join-Path $dryOut 'bundle' 'PaperRoute Tracker Rehearsal.app'
+    $releases = Join-Path $dryOut 'releases'
+    foreach ($rid in 'osx-arm64', 'osx-x64') {
+        $publish = Join-Path $dryOut 'publish' $rid
+        $expected = @(
+            "row: $rid (macOS); mode: ci; identity: rehearsal (JUhalt.PaperRouteTracker.Rehearsal); track: preview; channel: $rid-preview; version: 1.1.0-ci.42 (1.1.0.0)"
+            "publish: dotnet publish $(Format-Word $project) --configuration Release --runtime $rid --self-contained true -p:PaperRouteShipName=true -p:Version=1.1.0-ci.42 -p:ContinuousIntegrationBuild=true -p:PublishSingleFile=false -p:DebugType=None $(Format-Word "-p:PublishDir=$publish/")"
+            "icon: sips -z <size> <size> $(Format-Word $png) --out <iconset>; iconutil -c icns <iconset> -o $(Format-Word $icns)"
+            "sign: codesign --force --sign - on each Mach-O file of $(Format-Word $publish) whose signature is not valid"
+            "plist: $(Format-Word $template) filled for io.github.juhalt.PaperRouteTracker.Rehearsal into $(Format-Word $plist)"
+            "pack: dnx vpk --version 1.2.161 pack --packId JUhalt.PaperRouteTracker.Rehearsal --packVersion 1.1.0-ci.42 --packDir $(Format-Word $publish) --mainExe PaperRouteTracker --packTitle ""PaperRoute Tracker Rehearsal"" --packAuthors ""Joshua Uhalt"" --icon $(Format-Word $icns) --releaseNotes $(Format-Word (Join-Path $dryOut 'ci-release-notes.md')) --channel $rid-preview --outputDir $(Format-Word $releases) --runtime $rid --noInst true --bundleId io.github.juhalt.PaperRouteTracker.Rehearsal --plist $(Format-Word $plist) --signAppIdentity - --signDisableDeep true"
+            "start: $(Format-Word (Join-Path $bundle 'Contents' 'MacOS' 'PaperRouteTracker')) --self-check"
+            "window: pwsh -NoProfile -File $(Format-Word $macScript) -Part Window -Program $(Format-Word $bundle) -Out $(Format-Word (Join-Path $dryOut 'window'))"
+            "window: pwsh -NoProfile -File $(Format-Word $macScript) -Part PlatformCheck -Program $(Format-Word $bundle) -Out $(Format-Word (Join-Path $dryOut 'window'))"
+            "record: $(Join-Path $dryOut "row-$rid.json")"
+        )
+        $actual = Invoke-DryRun @{ Rid = $rid } -HostName 'macOS'
+        Assert-Same $expected.Count $actual.Count "the number of lines of the $rid dry run ($($actual -join ' / '))"
+        for ($i = 0; $i -lt $expected.Count; $i++) { Assert-Same $expected[$i] $actual[$i] "line $($i + 1) of the $rid dry run" }
+    }
+    Assert-True (-not (Test-Path -LiteralPath $dryOut)) "The Mac dry run made its output folder '$dryOut'."
+    'both Mac rows as written here; nothing written'
+}
+
 # ------------------------------------------------------------------- result
 
 $failed = @($results | Where-Object { -not $_.Passed })
