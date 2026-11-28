@@ -227,8 +227,9 @@ public sealed class PrimitiveTests
         Assert.AreEqual(same, FramePixels.SamePattern(one, s_swatch, other, s_swatch), $"The same pattern, {what}.");
     }
 
-    // A bitmap made in code, opaque, in the byte order FramePixels.FromBgra reads.
-    private sealed class CodeBitmap
+    // A bitmap made in code, opaque, in the byte order FramePixels.FromBgra
+    // reads (R7Tests' margin test builds its texts with it too).
+    internal sealed class CodeBitmap
     {
         private readonly int _width;
         private readonly int _height;

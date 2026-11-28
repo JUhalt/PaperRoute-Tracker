@@ -1,4 +1,6 @@
 using System.Globalization;
+using Avalonia;
+using Avalonia.Media;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Styles;
 
@@ -6,18 +8,17 @@ namespace PaperRoute.Desktop.Tests.Legibility;
 
 // R7, drawn text at 4.5:1 by its strongest pixel (the harness design, part
 // 2.4), as a sweep over every subject the harness can build
-// (Sweep.Subjects), in the six theme cases.
+// (Sweep.Subjects), in the six theme cases, judging.
 //
-// MEASURE-ONLY for now (the maintainer's answer to question 2 of
-// 2026-11-27): a result within a small margin of 4.5:1 will count as a pass,
-// and the margin's size is set only after both CI runners have measured. So
-// the sweep judges nothing yet: for every text element of every subject and
-// case it writes the token ratio where one exists, the strongest-pixel
-// ratio, the full-ink pixel count and the margin over 4.5, the thinnest
-// margin first, to legibility-r7-<case>.txt beside the pictures, the same
-// form on every system, so the two runners' files can be laid side by side.
-// R7's judging function (Rules.R7) is built and proved by R7_FindsFaintText;
-// the commit that turns the sweep's verdict on comes later.
+// A text passes when its strongest pixel reaches 4.40:1: 4.5 less the
+// margin the maintainer allowed on 2026-11-28 (Thresholds.R7Margin), so
+// that the systems' different grey edges on small text do not fail it.
+// Listed known failures are left out. For every text element of every
+// subject and case the sweep writes the token ratio where one exists, the
+// strongest-pixel ratio, the full-ink pixel count and the margin over 4.5
+// (not over R7's line), the thinnest margin first, to
+// legibility-r7-<case>.txt beside the pictures, the same form on every
+// system, so the runners' files can be laid side by side.
 // Limits of headless: HeadlessLimits.md
 [TestClass]
 public sealed class R7Tests : StorageCheckedTests
@@ -30,13 +31,11 @@ public sealed class R7Tests : StorageCheckedTests
 
     public TestContext TestContext { get; set; } = null!;
 
-    // P_R7_CardTitlesHaveTheirContrastOnScreenInLight and ...InDark judge the
-    // Board's titles as before. This sweep absorbs them only once it judges
-    // and the Board subject also shows the Published and File Drawer shelves:
-    // the subject is shown as it opens, on the Pipeline shelf, while P-R7
-    // checks the seven titles of all three shelves. The verdict commit adds
-    // two subjects for Page/Board whose Shown sets SelectedShelfIndex to 1
-    // and to 2.
+    // P_R7_CardTitlesHaveTheirContrastOnScreenInLight and ...InDark still
+    // judge the Board's titles, at 4.5:1: the Board subject is shown as it
+    // opens, on the Pipeline shelf, while P-R7 checks the seven titles of all
+    // three shelves, so this sweep does not absorb them until the sweep also
+    // shows the Published and File Drawer shelves.
     [TestMethod]
     public void R7_EveryTextHasItsContrastByItsStrongestPixel()
     {
@@ -45,6 +44,8 @@ public sealed class R7Tests : StorageCheckedTests
             Sweep.Subjects.Select(subject => subject.Name).ToList(),
             "The sweep shows every built target surface.");
 
+        IReadOnlyList<KnownFailure> known = KnownFailures.Load();
+        var findings = new List<Finding>();
         foreach (ThemeCase themeCase in ThemeCase.All)
         {
             var texts = new List<DrawnText>();
@@ -60,12 +61,17 @@ public sealed class R7Tests : StorageCheckedTests
             string[] lines = File.ReadAllLines(path);
             Assert.AreEqual(string.Join('\t', Columns), lines[0], "The first line names the columns.");
             Assert.HasCount(texts.Count + 1, lines, $"{themeCase}: one line per text.");
-            TestContext.WriteLine($"Measured values saved: {path}; {texts.Count(text => text.Margin < 0)} texts under {Thresholds.Text}:1 by their strongest pixel, not judged until the margin is set.");
+            TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"Measured values saved: {path}; {texts.Count(text => text.Margin < 0)} texts under {Thresholds.Text}:1 by their strongest pixel, {texts.Count(text => text.Strongest < Thresholds.R7Text)} under R7's line, {Thresholds.R7Text:F2}:1."));
             foreach (string line in lines.Skip(1).Take(5))
             {
                 TestContext.WriteLine("  " + line);
             }
+
+            findings.AddRange(Rules.R7(texts).Where(finding => !KnownFailures.Lists(known, finding)));
         }
+
+        Assert.IsEmpty(findings, $"R7, drawn text under {Thresholds.R7Text.ToString("F2", CultureInfo.InvariantCulture)}:1 by its strongest pixel:" + Environment.NewLine + string.Join(Environment.NewLine, findings));
     }
 
     // The rule's teeth: on a card, a 12 px Regular text in valid tokens
@@ -105,6 +111,59 @@ public sealed class R7Tests : StorageCheckedTests
         StringAssert.StartsWith(findings[0].Line, "Light: Teeth/FaintText: ");
         StringAssert.Contains(findings[0].Line, "by its strongest pixel");
     }
+
+    // R7's margin at its edge (Thresholds.R7Margin), on bitmaps made in code:
+    // a text's rectangle on white holds paler pixels and one in the colour
+    // given, its strongest. #6D7A85 is 4.39998:1, just under 4.40 though it
+    // shows as 4.40 to two decimals, so a rule that rounded before judging
+    // would pass it: R7 must fail it. #7A777F (4.40002:1) and #727881
+    // (4.45003:1) must pass. Judged at 4.5:1 with no margin, all three fail,
+    // so the margin and nothing else passes them; and R1, which has no
+    // margin, fails each as a token pair.
+    [TestMethod]
+    [DataRow(0x6D, 0x7A, 0x85, false)]
+    [DataRow(0x7A, 0x77, 0x7F, true)]
+    [DataRow(0x72, 0x78, 0x81, true)]
+    public void R7_PassesFromItsMarginAndNotBelow(int red, int green, int blue, bool passes)
+    {
+        Color white = Color.FromRgb(0xFF, 0xFF, 0xFF);
+        Color ink = Color.FromRgb((byte)red, (byte)green, (byte)blue);
+        var bounds = new PixelRect(2, 2, 12, 8);
+        FramePixels frame = new PrimitiveTests.CodeBitmap(16, 12, white)
+            .Fill(new PixelRect(3, 4, 9, 4), Color.FromRgb(0xA0, 0xA0, 0xA0))
+            .Set(5, 5, Color.FromRgb(0x90, 0x90, 0x90))
+            .Set(8, 6, ink)
+            .Frame();
+        double strongest = frame.StrongestContrast(bounds, white);
+        Assert.AreEqual(Contrast.ContrastRatio(ink, white), strongest, "The chosen colour is the text's strongest pixel.");
+        Assert.AreEqual(passes, strongest >= Thresholds.R7Text, $"The colour sits on its side of {Thresholds.R7Text}:1 ({strongest:F5}:1).");
+        Assert.IsLessThan(Thresholds.Text, strongest, "Every colour here is under 4.5:1.");
+
+        var text = new DrawnText(
+            "Light", "Code/MarginEdge", "TextBlock#Edge", "Edge", ink, "-", white, "-", null, strongest, 1, bounds);
+        IReadOnlyList<Finding> withMargin = Rules.R7([text]);
+        IReadOnlyList<Finding> withoutMargin = Rules.R7([text], Thresholds.Text);
+        foreach (Finding finding in withMargin.Concat(withoutMargin))
+        {
+            TestContext.WriteLine(finding.Line);
+        }
+
+        Assert.HasCount(passes ? 0 : 1, withMargin, $"R7 at {Thresholds.R7Text}:1, {strongest:F5}:1 by the strongest pixel.");
+        Assert.HasCount(1, withoutMargin, $"At {Thresholds.Text}:1 with no margin, {strongest:F5}:1 fails.");
+        Assert.HasCount(
+            1,
+            Rules.R1("Light", new Dictionary<string, Color> { ["EdgeInk"] = ink, ["EdgeSurface"] = white }, [new TokenPair("the margin's edge", "EdgeInk", "EdgeSurface")]),
+            "R1 has no margin: the same colours as a token pair fail at 4.5:1.");
+    }
+
+    // What R7 reports today in the six theme cases, listed failures included
+    // (KnownFailuresTests.KnownFailuresAreCurrent): on every subject the
+    // sweep shows, or on the subjects given, with no measurement file written
+    // (the sweep's pictures are saved again).
+    internal static IReadOnlyList<Finding> CurrentFindings(TestContext context, IReadOnlyList<SweepSubject>? subjects = null) =>
+        Rules.R7(ThemeCase.All
+            .SelectMany(themeCase => (subjects ?? Sweep.Subjects).SelectMany(subject => Sweep.Read(subject, themeCase, context).Texts))
+            .ToList());
 
     // Writes every text's measurements, the thinnest margin first (then by
     // subject and element, so the order is the same wherever the margins

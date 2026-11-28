@@ -350,13 +350,16 @@ public sealed class EmbeddedFontTests : StorageCheckedTests
                 problems.Add($"{where}: a tolerance below 0.");
             }
 
+            // A pass line keeps its whole tolerance above 4.5:1, wider than R7
+            // needs; a fail line lies below R7's line, 4.40:1
+            // (Thresholds.R7Margin), where R7 begins to pass a text.
             switch (line.Verdict)
             {
                 case "pass" when line.Ratio - line.Tolerance < Thresholds.Text:
                     problems.Add($"{where}: passes at {Measurements.Number(line.Ratio)}:1, but its tolerance reaches below {Thresholds.Text}:1, so a runner could fail it.");
                     break;
-                case "fail" when line.Ratio >= Thresholds.Text:
-                    problems.Add($"{where}: fails, but its ratio {Measurements.Number(line.Ratio)}:1 is not below {Thresholds.Text}:1, so a runner could pass it.");
+                case "fail" when line.Ratio >= Thresholds.R7Text:
+                    problems.Add($"{where}: fails, but its ratio {Measurements.Number(line.Ratio)}:1 is not below R7's line, {Measurements.Number(Thresholds.R7Text)}:1, so a runner could pass it.");
                     break;
                 case "pass" or "fail":
                     break;
