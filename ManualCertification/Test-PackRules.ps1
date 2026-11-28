@@ -1,0 +1,446 @@
+#requires -Version 7.2
+<#
+.SYNOPSIS
+Check the release's packing rules (.github/scripts/ReleaseRules.psm1) without packing anything.
+.EXAMPLE
+pwsh -NoProfile -File .\ManualCertification\Test-PackRules.ps1
+.NOTES
+Release design 5.2, build 22 / PK1a. No network, no vpk, no files written:
+every case calls the module's pure functions on packaging/release-matrix.json,
+today's release.yml and the WinGet manifests, or on doctored copies held in
+memory. A case that could pass by reading nothing is run again on a doctored
+copy and must report the fault.
+
+The first line names the PowerShell that ran the cases and the last line counts
+them. A failed case prints the rule and the input that broke it, and the script
+then throws; so does a run of fewer cases than this file defines.
+#>
+[CmdletBinding()]
+param()
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+Import-Module (Join-Path $repoRoot '.github/scripts/ReleaseRules.psm1') -Force
+
+Write-Host ('Pack rules self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTable.PSVersion, $PSVersionTable.PSEdition,
+    [Runtime.InteropServices.RuntimeInformation]::OSDescription)
+
+# The number of Invoke-Case calls below. A run that counts fewer has skipped
+# cases, and fails.
+$definedCases = 23
+$results = [Collections.Generic.List[object]]::new()
+
+# A case's body may return text, which its PASS line shows in brackets.
+function Invoke-Case([string] $Name, [scriptblock] $Body) {
+    try {
+        $detail = @(& $Body) -join ' '
+        $results.Add([pscustomobject] @{ Case = $Name; Passed = $true; Detail = $detail })
+        Write-Host $(if ($detail) { "PASS  $Name ($detail)" } else { "PASS  $Name" })
+    } catch {
+        $results.Add([pscustomobject] @{ Case = $Name; Passed = $false; Detail = $_.Exception.Message })
+        Write-Host "FAIL  $Name ($($_.Exception.Message))"
+    }
+}
+
+function Assert-Same([object] $Expected, [object] $Actual, [string] $What) {
+    $e = @($Expected) -join ' | '
+    $a = @($Actual) -join ' | '
+    if ($e -cne $a) { throw "$What`: expected '$e', got '$a'." }
+}
+
+function Assert-True([bool] $Condition, [string] $What) {
+    if (-not $Condition) { throw $What }
+}
+
+# Runs the block, which must throw a message that starts with the rule's name
+# and names the input.
+function Assert-Throws([string] $Rule, [string] $InputText, [scriptblock] $Body) {
+    $message = $null
+    try { & $Body } catch { $message = $_.Exception.Message }
+    if ($null -eq $message) { throw "Rule '$Rule' did not refuse '$InputText'." }
+    if (-not $message.StartsWith("Rule '$Rule':", [StringComparison]::Ordinal)) {
+        throw "Refusing '$InputText' should cite rule '$Rule', but said: $message"
+    }
+    if (-not $message.Contains($InputText, [StringComparison]::Ordinal)) {
+        throw "Rule '$Rule' refused without naming the input '$InputText': $message"
+    }
+}
+
+function Read-RepositoryText([string] $RelativePath) {
+    $path = Join-Path $repoRoot $RelativePath
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "The repository has no '$RelativePath'." }
+    return [IO.File]::ReadAllText($path)
+}
+
+$matrixJson = Read-RepositoryText 'packaging/release-matrix.json'
+$matrix = ConvertFrom-ReleaseMatrix -Json $matrixJson -Source 'packaging/release-matrix.json'
+# A doctored copy: the matrix's own JSON with one change made by the block.
+function New-DoctoredMatrix([scriptblock] $Change) {
+    $copy = $matrixJson | ConvertFrom-Json -Depth 20
+    & $Change $copy
+    return $copy
+}
+function Get-Row([object] $Matrix, [string] $Rid) { @($Matrix.rows | Where-Object { $_.rid -ceq $Rid })[0] }
+
+# The arguments for a row, with placeholders where release.yml has expressions.
+function Get-SampleArguments([string] $Rid, [string] $Identity = 'release', [string] $Track = 'stable', [string] $Version = '1.1.0', [object] $From = $matrix) {
+    $icon = switch (Get-ReleaseSystem -Rid $Rid) { 'Windows' { 'icon.ico' } 'Linux' { 'icon.png' } 'macOS' { 'icon.icns' } }
+    return Get-PackArguments -Matrix $From -Rid $Rid -Identity $Identity -Track $Track -Version $Version `
+        -PackDirectory 'PACKDIR' -OutputDirectory 'OUTDIR' -ReleaseNotes 'NOTES' -Icon $icon
+}
+# "--name value" pairs, in order. Every option the rules give has a value.
+function ConvertTo-OptionPairs([string[]] $Arguments) {
+    if ($Arguments.Count % 2 -ne 0) { throw "The arguments are not name and value pairs: $($Arguments -join ' ')" }
+    for ($i = 0; $i -lt $Arguments.Count; $i += 2) {
+        if (-not $Arguments[$i].StartsWith('--', [StringComparison]::Ordinal)) { throw "'$($Arguments[$i])' is not an option name." }
+        [pscustomobject] @{ Name = $Arguments[$i].Substring(2); Value = $Arguments[$i + 1] }
+    }
+}
+function Get-Option([string[]] $Arguments, [string] $Name) {
+    $found = @(ConvertTo-OptionPairs $Arguments | Where-Object { $_.Name -ceq $Name })
+    if ($found.Count -eq 0) { return $null }
+    if ($found.Count -gt 1) { throw "--$Name is given $($found.Count) times." }
+    return $found[0].Value
+}
+
+# release.yml's one "dnx vpk --version <v> pack" line and the options under it.
+function Read-TodaysPackLine([string] $Workflow) {
+    $lines = $Workflow -split '\r?\n'
+    $starts = @(for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -cmatch '^\s*dnx vpk --version (?<v>\S+) pack\s*$') { $i } })
+    if ($starts.Count -ne 1) { throw "release.yml has $($starts.Count) 'dnx vpk --version <v> pack' lines; the rules compare with exactly one." }
+    [void] ($lines[$starts[0]] -cmatch '--version (?<v>\S+) pack')
+    $velopack = $Matches.v
+    $options = [Collections.Generic.List[object]]::new()
+    for ($i = $starts[0] + 1; $i -lt $lines.Count; $i++) {
+        $text = $lines[$i].Trim()
+        if (-not $text.StartsWith('--', [StringComparison]::Ordinal)) { break }
+        if ($text -cnotmatch '^--(?<name>[A-Za-z]+)\s+(?:"(?<value>[^"]*)"|(?<value>\S+))$') { throw "release.yml's pack option '$text' is not '--name value'." }
+        $options.Add([pscustomobject] @{ Name = $Matches.name; Value = $Matches.value })
+    }
+    return [pscustomobject] @{ Velopack = $velopack; Options = $options.ToArray() }
+}
+# Every difference between today's pack line and the rules' Windows arguments
+# for the release identity, other than --packDir's value and --runtime. Values
+# that are expressions in release.yml are the placeholders passed in.
+function Compare-WithTodaysPackLine([string] $Workflow, [object] $From) {
+    $today = Read-TodaysPackLine $Workflow
+    $ours = @(ConvertTo-OptionPairs (Get-SampleArguments -Rid 'win-x64' -From $From))
+    $differences = [Collections.Generic.List[string]]::new()
+    if ($today.Velopack -cne $From.velopack) { $differences.Add("release.yml packs with vpk $($today.Velopack), the matrix pins $($From.velopack)") }
+    $ourNames = @($ours | Where-Object { $_.Name -cne 'runtime' } | ForEach-Object Name) -join ' '
+    $todayNames = @($today.Options | ForEach-Object Name) -join ' '
+    if ($ourNames -cne $todayNames) { $differences.Add("release.yml gives the options '$todayNames', the rules '$ourNames'") }
+    foreach ($option in $today.Options) {
+        if ($option.Value.Contains('${{', [StringComparison]::Ordinal)) { continue }
+        $mine = @($ours | Where-Object { $_.Name -ceq $option.Name })
+        $value = if ($mine.Count -eq 1) { $mine[0].Value } else { '(none)' }
+        if ($value -cne $option.Value) { $differences.Add("--$($option.Name): release.yml says '$($option.Value)', the rules '$value'") }
+    }
+    $runtime = @($ours | Where-Object { $_.Name -ceq 'runtime' })
+    if ($runtime.Count -ne 1 -or $runtime[0].Value -cne 'win-x64') { $differences.Add('the rules do not name the runtime win-x64 once') }
+    return $differences.ToArray()
+}
+
+# ---------------------------------------------------------------- the matrix
+
+Invoke-Case 'matrix shape: packaging/release-matrix.json has the four rows; each missing key and a row listed twice are named' {
+    Assert-Same 'win-x64 | linux-x64 | osx-arm64 | osx-x64' @($matrix.rows | ForEach-Object rid) 'the rows'
+    # Every key the rules read, taken away one at a time from a doctored copy.
+    foreach ($key in 'velopack', 'packAuthors', 'program', 'identities', 'rows') {
+        $doctored = New-DoctoredMatrix { param($m) $m.PSObject.Properties.Remove($key) } | ConvertTo-Json -Depth 20
+        Assert-Throws 'matrix shape' $key { ConvertFrom-ReleaseMatrix -Json $doctored }
+    }
+    foreach ($identity in 'release', 'rehearsal') {
+        $doctored = New-DoctoredMatrix { param($m) $m.identities.PSObject.Properties.Remove($identity) } | ConvertTo-Json -Depth 20
+        Assert-Throws 'matrix shape' $identity { ConvertFrom-ReleaseMatrix -Json $doctored }
+        foreach ($key in 'packId', 'title', 'bundleId') {
+            $doctored = New-DoctoredMatrix { param($m) $m.identities.$identity.PSObject.Properties.Remove($key) } | ConvertTo-Json -Depth 20
+            Assert-Throws 'matrix shape' "identity '$identity', has no text value '$key'" { ConvertFrom-ReleaseMatrix -Json $doctored }
+        }
+    }
+    foreach ($key in 'rid', 'runner', 'stable', 'preview', 'download', 'forbidden', 'packArgs') {
+        $doctored = New-DoctoredMatrix { param($m) (Get-Row $m 'osx-x64').PSObject.Properties.Remove($key) } | ConvertTo-Json -Depth 20
+        Assert-Throws 'matrix shape' "'$key'" { ConvertFrom-ReleaseMatrix -Json $doctored }
+    }
+    $twice = New-DoctoredMatrix { param($m) $m.rows = @($m.rows) + @($m.rows[0] | ConvertTo-Json -Depth 20 | ConvertFrom-Json -Depth 20) } | ConvertTo-Json -Depth 20
+    Assert-Throws 'matrix shape' "'win-x64' twice" { ConvertFrom-ReleaseMatrix -Json $twice }
+}
+
+Invoke-Case 'matrix shape: Read-ReleaseMatrix reads packaging/release-matrix.json by default and refuses a missing file' {
+    # The call the packing script makes: no path, so the module finds the file
+    # from its own folder (the path's case matters on Linux and macOS).
+    $read = Read-ReleaseMatrix
+    foreach ($key in 'velopack', 'packAuthors', 'program', 'identities', 'rows') {
+        Assert-Same ($matrix.$key | ConvertTo-Json -Depth 20 -Compress) ($read.$key | ConvertTo-Json -Depth 20 -Compress) "the default matrix file's $key"
+    }
+    Assert-Same 'win-x64 | linux-x64 | osx-arm64 | osx-x64' @($read.rows | ForEach-Object rid) "the default matrix file's rows"
+    Assert-Throws 'matrix shape' 'no-such.json' { Read-ReleaseMatrix -Path (Join-Path $repoRoot 'packaging/no-such.json') }
+}
+
+Invoke-Case 'known runtime: an unknown runtime throws' {
+    Assert-Throws 'known runtime' 'linux-arm64' { Get-ReleaseRow -Matrix $matrix -Rid 'linux-arm64' }
+    Assert-Throws 'known runtime' 'win-arm64' { Get-SampleArguments -Rid 'win-arm64' }
+    Assert-Throws 'known runtime' 'win-arm64' { Get-ExpectedAssets -Matrix $matrix -Rid 'win-arm64' -Identity release -Track stable -Version '1.1.0' }
+    Assert-Throws 'known runtime' 'freebsd-x64' { Get-ReleaseSystem -Rid 'freebsd-x64' }
+}
+
+Invoke-Case 'Mac rows pack on a Mac: a Mac row on another host throws, and this host is named right' {
+    Assert-Throws 'Mac rows pack on a Mac' 'osx-arm64' { Confirm-PackHost -Rid 'osx-arm64' -HostSystem 'Windows' }
+    Assert-Throws 'Mac rows pack on a Mac' 'osx-x64' { Confirm-PackHost -Rid 'osx-x64' -HostSystem 'Linux' }
+    Assert-Throws 'known host' 'FreeBSD' { Confirm-PackHost -Rid 'linux-x64' -HostSystem 'FreeBSD' }
+    foreach ($pair in @(@('osx-arm64', 'macOS'), @('osx-x64', 'macOS'), @('linux-x64', 'Linux'), @('win-x64', 'Windows'))) {
+        Confirm-PackHost -Rid $pair[0] -HostSystem $pair[1]
+    }
+    # The real host, as the packing script will meet it: no -HostSystem. The
+    # expected name comes from the runtime, not from $IsWindows and its kin,
+    # which Get-HostSystem reads. Only a Mac may pack the Mac rows.
+    $platform = [Runtime.InteropServices.RuntimeInformation]
+    $thisHost = if ($platform::IsOSPlatform([Runtime.InteropServices.OSPlatform]::Windows)) { 'Windows' }
+    elseif ($platform::IsOSPlatform([Runtime.InteropServices.OSPlatform]::OSX)) { 'macOS' }
+    elseif ($platform::IsOSPlatform([Runtime.InteropServices.OSPlatform]::Linux)) { 'Linux' }
+    else { "none of the three ($($platform::OSDescription))" }
+    Assert-Same $thisHost (Get-HostSystem) 'the name of this host'
+    if ($thisHost -ceq 'macOS') {
+        foreach ($rid in 'osx-arm64', 'osx-x64') { Confirm-PackHost -Rid $rid }
+    } else {
+        foreach ($rid in 'osx-arm64', 'osx-x64') { Assert-Throws 'Mac rows pack on a Mac' $rid { Confirm-PackHost -Rid $rid } }
+    }
+    Confirm-PackHost -Rid 'linux-x64'
+    "this host is $thisHost; " + $(if ($thisHost -ceq 'macOS') { 'it packs the Mac rows' } else { 'it refuses the Mac rows' })
+}
+
+# ------------------------------------------------------- versions and tracks
+
+Invoke-Case 'version and track: a Stable version has no hyphen; a malformed version or a leading zero is refused' {
+    Assert-Throws 'version and track' '1.1.0-preview.1' { Confirm-ReleaseVersion -Version '1.1.0-preview.1' -Track stable }
+    Assert-Throws 'version and track' '1.1.0' { Confirm-ReleaseVersion -Version '1.1.0' -Track preview }
+    Assert-Throws 'version and track' '1.1.0-rc.1' { Get-SampleArguments -Rid 'linux-x64' -Track stable -Version '1.1.0-rc.1' }
+    Assert-Throws 'version format' 'v1.1.0' { Confirm-ReleaseVersion -Version 'v1.1.0' -Track stable }
+    Assert-Throws 'version format' '1.1' { Get-ReleaseTrack -Version '1.1' }
+    # No number with a leading zero, which Velopack would normalize away.
+    foreach ($zero in '01.1.0', '1.01.0', '1.1.00', '1.1.0-rc.01') { Assert-Throws 'version format' "'$zero'" { Get-ReleaseTrack -Version $zero } }
+    Assert-Throws 'version format' '1.1.0-ci.007' { Get-ExpectedAssets -Matrix $matrix -Rid 'linux-x64' -Identity release -Track preview -Version '1.1.0-ci.007' }
+    foreach ($fine in '1.1.0-0', '1.1.0-rc.0', '1.1.0-0a.1', '1.1.0-rc.1-02', '10.0.0') { [void] (Get-ReleaseTrack -Version $fine) }
+    Assert-Throws 'known track' 'Stable' { Confirm-ReleaseVersion -Version '1.1.0' -Track 'Stable' }
+    Confirm-ReleaseVersion -Version '1.1.0' -Track stable
+    Confirm-ReleaseVersion -Version '1.1.0-preview.1' -Track preview
+    Confirm-ReleaseVersion -Version '1.1.0-ci.42.1' -Track preview
+    Assert-Same 'stable | preview' @((Get-ReleaseTrack -Version '1.0.1'), (Get-ReleaseTrack -Version '1.1.0-preview.1')) 'the tracks of 1.0.1 and 1.1.0-preview.1'
+}
+
+Invoke-Case 'numeric version: A.B.C.0, as release.yml makes it' {
+    Assert-Same '1.1.0.0 | 1.0.1.0 | 2.10.3.0' @((Get-NumericVersion '1.1.0-preview.2'), (Get-NumericVersion '1.0.1'), (Get-NumericVersion '2.10.3-rc.1')) 'the numeric versions'
+}
+
+Invoke-Case 'version order: Semantic Versioning 2.0 precedence' {
+    $ascending = @('0.9.2', '1.0.1', '1.0.2-rc.1', '1.0.2', '1.1.0-0', '1.1.0-alpha', '1.1.0-alpha.1', '1.1.0-preview.1', '1.1.0-preview.2',
+        '1.1.0-preview.10', '1.1.0-rc.1', '1.1.0', '1.1.1', '1.10.0')
+    for ($i = 0; $i -lt $ascending.Count - 1; $i++) {
+        Assert-Same '-1 | 1' @((Compare-ReleaseVersion $ascending[$i] $ascending[$i + 1]), (Compare-ReleaseVersion $ascending[$i + 1] $ascending[$i])) "the order of $($ascending[$i]) and $($ascending[$i + 1])"
+    }
+    Assert-Same 0 (Compare-ReleaseVersion '1.1.0-preview.1' '1.1.0-preview.1') 'the order of 1.1.0-preview.1 and itself'
+}
+
+# ----------------------------------------------------------------- channels
+
+Invoke-Case 'channel: each row and track gives the matrix channel; Windows keeps stable and preview' {
+    Assert-Same 'stable | preview' @((Get-ReleaseChannel -Matrix $matrix -Rid 'win-x64' -Track stable), (Get-ReleaseChannel -Matrix $matrix -Rid 'win-x64' -Track preview)) 'the Windows channels'
+    foreach ($rid in 'linux-x64', 'osx-arm64', 'osx-x64') {
+        Assert-Same "$rid-stable | $rid-preview" @((Get-ReleaseChannel -Matrix $matrix -Rid $rid -Track stable), (Get-ReleaseChannel -Matrix $matrix -Rid $rid -Track preview)) "the $rid channels"
+        Assert-Same "$rid-preview" (Get-Option (Get-SampleArguments -Rid $rid -Track preview -Version '1.1.0-preview.1') 'channel') "the --channel of a $rid Preview pack"
+    }
+    Assert-Throws 'known track' 'beta' { Get-ReleaseChannel -Matrix $matrix -Rid 'win-x64' -Track 'beta' }
+}
+
+# ---------------------------------------------------------- pack arguments
+
+Invoke-Case "pack arguments: Windows equals today's release.yml line apart from --packDir, --runtime and the identity" {
+    $workflow = Read-RepositoryText '.github/workflows/release.yml'
+    $differences = @(Compare-WithTodaysPackLine $workflow $matrix)
+    Assert-True ($differences.Count -eq 0) ("The Windows arguments differ from release.yml's pack line: " + ($differences -join '; '))
+    # Teeth: a doctored pack line, and a doctored matrix, are reported.
+    $noPortable = $workflow -creplace '(?m)^\s*--noPortable true\s*\r?\n', ''
+    Assert-True ($noPortable -cne $workflow) "release.yml has no '--noPortable true' line to doctor."
+    Assert-True (@(Compare-WithTodaysPackLine $noPortable $matrix).Count -gt 0) 'A pack line without --noPortable is not reported.'
+    $otherAuthors = $workflow -creplace '--packAuthors "[^"]*"', '--packAuthors "Someone Else"'
+    Assert-True ($otherAuthors -cne $workflow) "release.yml has no '--packAuthors' to doctor."
+    Assert-True (@(Compare-WithTodaysPackLine $otherAuthors $matrix | Where-Object { $_ -clike '--packAuthors*' }).Count -eq 1) 'Other authors in the pack line are not reported.'
+    $otherVelopack = New-DoctoredMatrix { param($m) $m.velopack = '1.2.160' }
+    Assert-True (@(Compare-WithTodaysPackLine $workflow $otherVelopack | Where-Object { $_ -clike '*vpk*' }).Count -eq 1) 'A matrix that pins another Velopack is not reported.'
+}
+
+Invoke-Case 'pack arguments: Linux has --categories Office and no signing' {
+    $arguments = Get-SampleArguments -Rid 'linux-x64'
+    Assert-Same 'Office' (Get-Option $arguments 'categories') 'the Linux --categories'
+    Assert-Same 'linux-x64' (Get-Option $arguments 'runtime') 'the Linux --runtime'
+    Assert-Same 'PaperRouteTracker' (Get-Option $arguments 'mainExe') 'the Linux --mainExe'
+    Assert-Same 'icon.png' (Get-Option $arguments 'icon') 'the Linux --icon'
+    $signing = @(ConvertTo-OptionPairs $arguments | Where-Object { $_.Name -clike 'sign*' -or $_.Name -cin @('bundleId', 'plist', 'noInst', 'noPortable') })
+    Assert-True ($signing.Count -eq 0) "A Linux pack has signing or another system's options: $(@($signing | ForEach-Object Name) -join ', ')."
+}
+
+Invoke-Case 'pack arguments: each Mac row has --noInst true, its bundle id and an .icns' {
+    foreach ($rid in 'osx-arm64', 'osx-x64') {
+        $arguments = Get-SampleArguments -Rid $rid
+        Assert-Same 'true' (Get-Option $arguments 'noInst') "the $rid --noInst"
+        Assert-Same $matrix.identities.release.bundleId (Get-Option $arguments 'bundleId') "the $rid --bundleId"
+        Assert-Same 'icon.icns' (Get-Option $arguments 'icon') "the $rid --icon"
+        Assert-Same 'PaperRouteTracker' (Get-Option $arguments 'mainExe') "the $rid --mainExe"
+        Assert-Same $rid (Get-Option $arguments 'runtime') "the $rid --runtime"
+        Assert-Same $null (Get-Option $arguments 'categories') "the $rid --categories"
+    }
+}
+
+Invoke-Case 'icon kind: each system takes its own icon' {
+    $common = @{ Matrix = $matrix; Identity = 'release'; Track = 'stable'; Version = '1.1.0'; PackDirectory = 'P'; OutputDirectory = 'O'; ReleaseNotes = 'N' }
+    Assert-Throws 'icon kind' 'PaperRoute.png' { Get-PackArguments @common -Rid 'win-x64' -Icon 'PaperRoute.png' }
+    Assert-Throws 'icon kind' 'PaperRoute.ico' { Get-PackArguments @common -Rid 'linux-x64' -Icon 'PaperRoute.ico' }
+    Assert-Throws 'icon kind' 'PaperRoute.png' { Get-PackArguments @common -Rid 'osx-arm64' -Icon 'PaperRoute.png' }
+}
+
+Invoke-Case 'identity: the rehearsal identity changes id, title and bundle id and nothing else' {
+    $release = $matrix.identities.release
+    $rehearsal = $matrix.identities.rehearsal
+    foreach ($row in $matrix.rows) {
+        $real = @(ConvertTo-OptionPairs (Get-SampleArguments -Rid $row.rid -Identity release))
+        $test = @(ConvertTo-OptionPairs (Get-SampleArguments -Rid $row.rid -Identity rehearsal))
+        Assert-Same @($real | ForEach-Object Name) @($test | ForEach-Object Name) "the $($row.rid) option names of both identities"
+        $changed = @(for ($i = 0; $i -lt $real.Count; $i++) { if ($real[$i].Value -cne $test[$i].Value) { $real[$i].Name } })
+        $expected = if ((Get-ReleaseSystem -Rid $row.rid) -ceq 'macOS') { 'packId | packTitle | bundleId' } else { 'packId | packTitle' }
+        Assert-Same $expected $changed "the $($row.rid) options the rehearsal identity changes"
+        $values = { param($pairs, $names) foreach ($name in $names) { @($pairs | Where-Object { $_.Name -ceq $name })[0].Value } }
+        Assert-Same "$($rehearsal.packId) | $($rehearsal.title)" (& $values $test 'packId', 'packTitle') "the $($row.rid) rehearsal id and title"
+        Assert-Same "$($release.packId) | $($release.title)" (& $values $real 'packId', 'packTitle') "the $($row.rid) release id and title"
+        if ((Get-ReleaseSystem -Rid $row.rid) -ceq 'macOS') {
+            Assert-Same $rehearsal.bundleId (& $values $test 'bundleId') "the $($row.rid) rehearsal bundle id"
+            Assert-Same $release.bundleId (& $values $real 'bundleId') "the $($row.rid) release bundle id"
+        }
+    }
+    Assert-Throws 'known identity' 'test' { Get-SampleArguments -Rid 'win-x64' -Identity 'test' }
+}
+
+# --------------------------------------------------------------- file names
+
+Invoke-Case 'file names: the expected assets of each system' {
+    $cases = @(
+        @{ Rid = 'win-x64'; Identity = 'release'; Track = 'stable'; Version = '1.1.0'; Base = ''
+            Expect = 'JUhalt.PaperRouteTracker-stable-Setup.exe | JUhalt.PaperRouteTracker-1.1.0-stable-full.nupkg | releases.stable.json' }
+        @{ Rid = 'linux-x64'; Identity = 'rehearsal'; Track = 'preview'; Version = '1.1.0-ci.7'; Base = '1.1.0-ci.6'
+            Expect = 'JUhalt.PaperRouteTracker.Rehearsal-linux-x64-preview.AppImage | JUhalt.PaperRouteTracker.Rehearsal-1.1.0-ci.7-linux-x64-preview-full.nupkg | JUhalt.PaperRouteTracker.Rehearsal-1.1.0-ci.7-linux-x64-preview-delta.nupkg | releases.linux-x64-preview.json' }
+        @{ Rid = 'osx-arm64'; Identity = 'release'; Track = 'stable'; Version = '1.1.0'; Base = ''
+            Expect = 'JUhalt.PaperRouteTracker-osx-arm64-stable-Portable.zip | JUhalt.PaperRouteTracker-1.1.0-osx-arm64-stable-full.nupkg | releases.osx-arm64-stable.json' }
+        @{ Rid = 'osx-x64'; Identity = 'release'; Track = 'preview'; Version = '1.1.0-preview.1'; Base = ''
+            Expect = 'JUhalt.PaperRouteTracker-osx-x64-preview-Portable.zip | JUhalt.PaperRouteTracker-1.1.0-preview.1-osx-x64-preview-full.nupkg | releases.osx-x64-preview.json' }
+    )
+    foreach ($case in $cases) {
+        $actual = Get-ExpectedAssets -Matrix $matrix -Rid $case.Rid -Identity $case.Identity -Track $case.Track -Version $case.Version -DeltaBase $case.Base
+        Assert-Same $case.Expect $actual "the $($case.Rid) files of $($case.Identity) $($case.Version)"
+    }
+}
+
+Invoke-Case "file names: the Windows Stable Setup is the WinGet manifests' download" {
+    $setup = @(Get-ExpectedAssets -Matrix $matrix -Rid 'win-x64' -Identity release -Track stable -Version '1.1.0')[0]
+    $manifests = @(Get-ChildItem -LiteralPath (Join-Path $repoRoot 'packaging/winget/manifests') -Recurse -File -Filter '*.installer.yaml')
+    Assert-True ($manifests.Count -gt 0) 'packaging/winget/manifests holds no installer manifest.'
+    foreach ($manifest in $manifests) {
+        $urls = @([IO.File]::ReadAllLines($manifest.FullName) | ForEach-Object { $_.TrimStart(' ', '-') } |
+                Where-Object { $_.StartsWith('InstallerUrl:', [StringComparison]::Ordinal) } |
+                ForEach-Object { $_.Substring('InstallerUrl:'.Length).Trim().Trim("'", '"') })
+        Assert-True ($urls.Count -gt 0) "$($manifest.Name) has no InstallerUrl."
+        foreach ($url in $urls) { Assert-Same $setup $url.Substring($url.LastIndexOf('/') + 1) "the file $($manifest.Name) downloads" }
+    }
+}
+
+Invoke-Case "file names: a matrix that contradicts Velopack's names throws" {
+    $deb = New-DoctoredMatrix { param($m) (Get-Row $m 'linux-x64').download = '*.deb' }
+    Assert-Throws 'download name' '*.deb' { Get-ExpectedAssets -Matrix $deb -Rid 'linux-x64' -Identity release -Track stable -Version '1.1.0' }
+    $zipForbidden = New-DoctoredMatrix { param($m) (Get-Row $m 'osx-x64').forbidden = @('*Setup.pkg', '*-Portable.zip') }
+    Assert-Throws 'forbidden name' '*-Portable.zip' { Get-ExpectedAssets -Matrix $zipForbidden -Rid 'osx-x64' -Identity release -Track stable -Version '1.1.0' }
+    $defaultChannel = New-DoctoredMatrix { param($m) (Get-Row $m 'linux-x64').stable = 'linux' }
+    Assert-Throws 'channel suffix' 'linux' { Get-ExpectedAssets -Matrix $defaultChannel -Rid 'linux-x64' -Identity release -Track stable -Version '1.1.0' }
+    # The refusal says what Velopack does on each system's default channel.
+    Assert-Throws 'channel suffix' "'linux', Velopack's default channel on Linux, where Velopack 1.2.161 leaves the channel out of the AppImage's name" { Get-ExpectedAssets -Matrix $defaultChannel -Rid 'linux-x64' -Identity release -Track stable -Version '1.1.0' }
+    $winChannel = New-DoctoredMatrix { param($m) (Get-Row $m 'win-x64').preview = 'win' }
+    Assert-Throws 'channel suffix' "'win', Velopack's default channel on Windows, where Velopack 1.2.161 leaves the channel out of the packages' names" { Get-ExpectedAssets -Matrix $winChannel -Rid 'win-x64' -Identity release -Track preview -Version '1.1.0-preview.1' }
+    $osxChannel = New-DoctoredMatrix { param($m) (Get-Row $m 'osx-arm64').stable = 'osx' }
+    Assert-Throws 'channel suffix' "'osx', Velopack's default channel on macOS, where Velopack 1.2.161 keeps the channel in every name" { Get-ExpectedAssets -Matrix $osxChannel -Rid 'osx-arm64' -Identity release -Track stable -Version '1.1.0' }
+}
+
+Invoke-Case 'native files: each system lists its runtime and drawing libraries' {
+    Assert-Same 'coreclr.dll | hostfxr.dll | libSkiaSharp.dll | libHarfBuzzSharp.dll' (Get-ExpectedNativeFiles -Rid 'win-x64') 'the Windows native files'
+    Assert-Same 'libcoreclr.so | libhostfxr.so | libSkiaSharp.so | libHarfBuzzSharp.so' (Get-ExpectedNativeFiles -Rid 'linux-x64') 'the Linux native files'
+    foreach ($rid in 'osx-arm64', 'osx-x64') {
+        Assert-Same 'libcoreclr.dylib | libhostfxr.dylib | libSkiaSharp.dylib | libHarfBuzzSharp.dylib | libAvaloniaNative.dylib' (Get-ExpectedNativeFiles -Rid $rid) "the $rid native files"
+    }
+    Assert-Throws 'known runtime' 'freebsd-x64' { Get-ExpectedNativeFiles -Rid 'freebsd-x64' }
+}
+
+Invoke-Case 'Mach-O detection: synthetic headers' {
+    foreach ($magic in 'FEEDFACE', 'FEEDFACF', 'CEFAEDFE', 'CFFAEDFE', 'CAFEBABE', 'BEBAFECA', 'CAFEBABF', 'BFBAFECA') {
+        $bytes = [byte[]] @(for ($i = 0; $i -lt 8; $i += 2) { [Convert]::ToByte($magic.Substring($i, 2), 16) }) + [byte[]] @(7, 0, 0, 1)
+        Assert-True (Test-MachOHeader -Header $bytes) "The header $magic is not seen as Mach-O."
+    }
+    $others = [ordered] @{
+        'a Windows program (MZ)' = [byte[]] @(0x4D, 0x5A, 0x90, 0x00)
+        'an ELF file'            = [byte[]] @(0x7F, 0x45, 0x4C, 0x46)
+        'a shell script'         = [Text.Encoding]::ASCII.GetBytes('#!/bin/sh')
+        'a JSON file'            = [Text.Encoding]::ASCII.GetBytes('{ "a": 1 }')
+        'zeros'                  = [byte[]] @(0, 0, 0, 0)
+        'three Mach-O bytes'     = [byte[]] @(0xCF, 0xFA, 0xED)
+        'nothing'                = [byte[]] @()
+    }
+    foreach ($name in $others.Keys) { Assert-True (-not (Test-MachOHeader -Header $others[$name])) "$name is seen as Mach-O." }
+}
+
+# --------------------------------------------------------- the delta base
+
+Invoke-Case 'delta base: a 1.0.1 base is dropped' {
+    Assert-True (-not (Test-DeltaBase -BaseVersion '1.0.1')) '1.0.1 is accepted as a delta base.'
+    foreach ($old in '0.9.2', '1.0.2-rc.1', '1.0.9') { Assert-True (-not (Test-DeltaBase -BaseVersion $old)) "$old is accepted as a delta base." }
+    Assert-Same '' ([string] (Select-DeltaBase -Version '1.1.0-preview.1' -BaseVersion @('1.0.1'))) 'the base 1.1.0-preview.1 takes from 1.0.1'
+    Assert-Throws 'delta base' '1.0.1' { Get-ExpectedAssets -Matrix $matrix -Rid 'win-x64' -Identity release -Track preview -Version '1.1.0-preview.1' -DeltaBase '1.0.1' }
+}
+
+Invoke-Case 'delta base: 1.1.0-preview.1 is a valid base for 1.1.0-preview.2' {
+    Assert-True (Test-DeltaBase -BaseVersion '1.1.0-preview.1') '1.1.0-preview.1 is refused as a delta base.'
+    Assert-Same '1.1.0-preview.1' (Select-DeltaBase -Version '1.1.0-preview.2' -BaseVersion @('1.0.1', '1.1.0-preview.1')) 'the base 1.1.0-preview.2 takes'
+    $names = Get-ExpectedAssets -Matrix $matrix -Rid 'win-x64' -Identity release -Track preview -Version '1.1.0-preview.2' -DeltaBase '1.1.0-preview.1'
+    Assert-True ($names -ccontains 'JUhalt.PaperRouteTracker-1.1.0-preview.2-preview-delta.nupkg') "1.1.0-preview.2's files have no delta package: $($names -join ', ')."
+}
+
+Invoke-Case 'delta base: 1.1.0-0 is accepted' {
+    Assert-True (Test-DeltaBase -BaseVersion '1.1.0-0') '1.1.0-0 is refused as a delta base.'
+    Assert-Same '1.1.0-0' (Select-DeltaBase -Version '1.1.0-preview.1' -BaseVersion @('1.0.9', '1.1.0-0')) 'the base 1.1.0-preview.1 takes'
+    Assert-True (Test-DeltaBase -BaseVersion '1.1.0') '1.1.0 is refused as a delta base.'
+}
+
+Invoke-Case 'delta base: the highest allowed base below the new version is chosen, in any order' {
+    # Two or three allowed lower bases each time, with the answer first, last
+    # and in the middle, so that neither the lowest nor a fixed position wins.
+    Assert-Same '1.1.0-preview.3' (Select-DeltaBase -Version '1.1.0-preview.4' -BaseVersion @('1.1.0-preview.3', '1.0.1', '1.1.0-preview.1', '1.1.0-preview.10')) 'the base 1.1.0-preview.4 takes (answer first)'
+    Assert-Same '1.1.0-preview.3' (Select-DeltaBase -Version '1.1.0-preview.4' -BaseVersion @('1.1.0-preview.10', '1.1.0-preview.1', '1.0.1', '1.1.0-preview.3')) 'the base 1.1.0-preview.4 takes (answer last)'
+    Assert-Same '1.1.0-preview.10' (Select-DeltaBase -Version '1.1.0-rc.1' -BaseVersion @('1.1.0-preview.2', '1.1.0-preview.10', '1.1.0-0', '1.1.0', '1.0.9')) 'the base 1.1.0-rc.1 takes (answer in the middle)'
+}
+
+Invoke-Case 'delta base: no base gives a full package only' {
+    Assert-Same '' ([string] (Select-DeltaBase -Version '1.1.0-preview.1' -BaseVersion @())) 'the base 1.1.0-preview.1 takes from nothing'
+    Assert-Same '' ([string] (Select-DeltaBase -Version '1.1.0-preview.2' -BaseVersion @('1.1.0-preview.2', '1.1.0-preview.3'))) 'the base 1.1.0-preview.2 takes from itself and a newer version'
+    Assert-Throws 'delta base' '1.1.0-preview.3' { Get-ExpectedAssets -Matrix $matrix -Rid 'linux-x64' -Identity release -Track preview -Version '1.1.0-preview.2' -DeltaBase '1.1.0-preview.3' }
+    foreach ($row in $matrix.rows) {
+        $names = @(Get-ExpectedAssets -Matrix $matrix -Rid $row.rid -Identity release -Track preview -Version '1.1.0-preview.1')
+        Assert-Same 1 @($names | Where-Object { $_ -clike '*-full.nupkg' }).Count "the full packages of $($row.rid) with no base"
+        Assert-Same 0 @($names | Where-Object { $_ -clike '*-delta.nupkg' }).Count "the delta packages of $($row.rid) with no base"
+    }
+}
+
+# ------------------------------------------------------------------- result
+
+$failed = @($results | Where-Object { -not $_.Passed })
+# The summary names both counts, so a run that skipped cases says so on the
+# job page as well as in its error.
+$summary = "Pack rules: $($results.Count - $failed.Count) passed, $($failed.Count) failed, of $($results.Count) run, $definedCases defined (PowerShell $($PSVersionTable.PSVersion))."
+if ($results.Count -lt $definedCases) { $summary += ' Some cases did not run.' }
+Write-Host $summary
+if ($env:GITHUB_STEP_SUMMARY) { $summary >> $env:GITHUB_STEP_SUMMARY }
+if ($failed.Count -gt 0) { throw ("$summary Failed: " + (@($failed | ForEach-Object { "$($_.Case) ($($_.Detail))" }) -join '; ')) }
+if ($results.Count -lt $definedCases) { throw "$summary This file defines $definedCases cases, so some did not run." }
