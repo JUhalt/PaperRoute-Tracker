@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -113,6 +114,53 @@ public sealed partial class GalleryStateTests
         string all = string.Join(Environment.NewLine, faults);
         CollectionAssert.Contains(faults, "Light: Primary, mouse press: a transition wrote to Primary's ContentPresenter.Background.", "The check names the mouse press's easing:" + Environment.NewLine + all);
         CollectionAssert.Contains(faults, "Light: Primary, Space press: a transition wrote to Primary's ContentPresenter.Background.", "The check names the Space press's easing:" + Environment.NewLine + all);
+    }
+
+    // The check's teeth for the button's own transform: a pressed rule on
+    // the page that sets the primary button's RenderTransform with no
+    // Transitions setter is reached before Button:pressed takes Fluent's
+    // transition away, so the transform eases from the mouse and from Space.
+    [TestMethod]
+    public void ThePressCheckFailsAPressedTransformThatEases()
+    {
+        List<string> faults = Headless.Run(() =>
+        {
+            var shrink = new Style(selector => selector.OfType<Button>().Class("primary").Class(":pressed"))
+            {
+                Setters = { new Setter(Visual.RenderTransformProperty, null) },
+            };
+            return PressEach(ThemeCase.Light, [.. s_pressable.Where(specimen => specimen.Name == "Primary")], [shrink]).Faults;
+        }, s_pressLimit);
+
+        string all = string.Join(Environment.NewLine, faults);
+        CollectionAssert.Contains(faults, "Light: Primary, mouse press: a transition wrote to Primary's Button.RenderTransform.", "The check names the mouse press's easing of the transform:" + Environment.NewLine + all);
+        CollectionAssert.Contains(faults, "Light: Primary, Space press: a transition wrote to Primary's Button.RenderTransform.", "The check names the Space press's easing of the transform:" + Environment.NewLine + all);
+    }
+
+    // The check's teeth for the release: a face transition rule on the page
+    // with a class, as the chips' own rule was before the fix, comes back
+    // before the face is set when :pressed goes, so the release from Space
+    // eases (Button.axaml's head says why).
+    [TestMethod]
+    public void ThePressCheckFailsAReleaseThatEases()
+    {
+        List<string> faults = Headless.Run(() =>
+        {
+            var family = new Style(selector => selector.OfType<Button>().Class("primary").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"))
+            {
+                Setters =
+                {
+                    new Setter(Animatable.TransitionsProperty, new Transitions
+                    {
+                        new BrushTransition { Property = ContentPresenter.BackgroundProperty, Duration = TimeSpan.FromMilliseconds(100) },
+                    }),
+                },
+            };
+            return PressEach(ThemeCase.Light, [.. s_pressable.Where(specimen => specimen.Name == "Primary")], [family]).Faults;
+        }, s_pressLimit);
+
+        string all = string.Join(Environment.NewLine, faults);
+        CollectionAssert.Contains(faults, "Light: Primary, Space release: a transition wrote to Primary's ContentPresenter.Background.", "The check names the Space release's easing:" + Environment.NewLine + all);
     }
 
     // The check's teeth for a toggle's release: a checked rule on the page
