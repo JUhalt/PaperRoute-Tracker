@@ -90,8 +90,9 @@ public sealed partial class LiftedBanTests
             }
         }
 
-        // A member is lifted by its own line, or by its type's when the whole
-        // type is banned (RecoveryDraftStore).
+        // A member line is named by its own lifted ban, or by the lifted ban on
+        // its whole type (RecoveryDraftStore; StartupRecoveryService's members,
+        // start-up design 2.8).
         string[] lifts = [.. lifted.Select(ban => ban.Id)];
         foreach ((string id, string reason) in ReadAllowed())
         {
@@ -137,6 +138,18 @@ public sealed partial class LiftedBanTests
     {
         string[] what = [.. BuildFileLinesTurningTheBanOff(name, text)];
         Assert.AreEqual(found, what.Length > 0, $"The scan read {name} wrongly: {string.Join("; ", what)}");
+    }
+
+    // The check's own check: a member line of the allowed list is named by the
+    // lifted ban on its type, whatever its parameters; a type is its own.
+    [TestMethod]
+    [DataRow("M:ManuscriptPipeline.Services.StartupRecoveryService.UsePreviousSave", "T:ManuscriptPipeline.Services.StartupRecoveryService")]
+    [DataRow("M:ManuscriptPipeline.Services.StartupRecoveryService.RestoreFromBackup(System.String)", "T:ManuscriptPipeline.Services.StartupRecoveryService")]
+    [DataRow("F:ManuscriptPipeline.Services.StorageEnvironment.DefaultRootUses", "T:ManuscriptPipeline.Services.StorageEnvironment")]
+    [DataRow("T:ManuscriptPipeline.Services.StartupRecoveryService", "T:ManuscriptPipeline.Services.StartupRecoveryService")]
+    public void AMemberLineIsNamedByTheBanOnItsType(string id, string type)
+    {
+        Assert.AreEqual(type, TypeOf(id), $"The check read {id} wrongly.");
     }
 
     // Every line of the two projects' sources that names the rule outside a
