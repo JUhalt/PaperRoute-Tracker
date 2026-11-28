@@ -71,6 +71,9 @@ public sealed class EmbeddedFontTests : StorageCheckedTests
     // shelves) and the style gallery names Inter first in its resolved
     // family. First, the check's own teeth: a text that names another family
     // is reported, and a text beside it that inherits the window's is not.
+    // This judges the declared name only; that Inter's face really loads and
+    // draws is proved by EveryCharacterTheAppShowsHasAGlyphInInter and
+    // TheEmbeddedFamilyDrawsTheText.
     [TestMethod]
     public void EveryTextOnTheBoardAndGalleryResolvesToInter()
     {
