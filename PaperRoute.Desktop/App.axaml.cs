@@ -10,6 +10,7 @@ using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Board;
 using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop;
 
@@ -62,15 +63,21 @@ public partial class App : Application
 
     // The shell over a session, made on the interface thread: the Board's
     // search wait is a DispatcherTimer on that thread (d1 3.4). The Board is
-    // made before the load, so the load's LibraryChanged renders it.
-    public static ShellViewModel CreateShell(ILibrarySession session)
+    // made before the load, so the load's LibraryChanged renders it. The
+    // pages are build 5's catalog (shell design 2.1), shown through the
+    // shell's navigator, starting on the Board.
+    public static ShellViewModel CreateShell(ILibrarySession session) =>
+        CreateShell(session, PageCatalog.Standard);
+
+    // The same over another catalog: tests hand in pages of their own, as the
+    // navigator's tests do. Its Board row gives the shell's Board.
+    public static ShellViewModel CreateShell(ILibrarySession session, PageCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(session);
-        var board = new BoardViewModel(
-            session,
-            new UiThreadDebouncer(Dispatcher.UIThread),
-            new UiThreadDispatcher(Dispatcher.UIThread));
-        return new ShellViewModel(session, board);
+        ArgumentNullException.ThrowIfNull(catalog);
+        var dispatcher = new UiThreadDispatcher(Dispatcher.UIThread);
+        var board = new BoardViewModel(session, new UiThreadDebouncer(Dispatcher.UIThread), dispatcher);
+        return new ShellViewModel(session, board, catalog, dispatcher, new UiThreadDebouncer(Dispatcher.UIThread));
     }
 
     // The computed brushes (ThemeTokens) join Tokens.axaml's Light and Dark

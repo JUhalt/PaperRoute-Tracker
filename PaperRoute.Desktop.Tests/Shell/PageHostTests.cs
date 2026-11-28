@@ -10,6 +10,7 @@ using PaperRoute.Desktop.Shell;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.TestFixtures;
+using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
 
@@ -92,12 +93,13 @@ public sealed class PageHostTests : StorageCheckedTests
     // The page host is the Main landmark (section 6), the window's only one,
     // on the element and on its automation peer, with the automation id
     // PageHost, and its name is the shown page's title: the Board's, and
-    // another page's when that page is the one shown.
+    // another page's when the navigator shows that page (here the Library's
+    // stand-in). The host shows no view of its own for the stand-in until the
+    // live rail (B6b), which rewrites this test to check that view too.
     [TestMethod]
     public void ThePageHostIsTheMainLandmarkNamedByThePage()
     {
         using DiskLibrarySession session = OpenSession();
-        var library = new FakePage(PageKey.Library);
 
         (AutomationLandmarkType? landmark, AutomationLandmarkType? peerLandmark, int mains, string id, string board, string other) = Headless.Run(() =>
         {
@@ -108,11 +110,9 @@ public sealed class PageHostTests : StorageCheckedTests
                 .Count(control => AutomationProperties.GetLandmarkType(control) == AutomationLandmarkType.Main);
             string boardName = peer.GetName() ?? string.Empty;
 
-            window.Shell.CurrentPage = library;
-            Dispatcher.UIThread.RunJobs();
+            Go(window.Shell, PageKey.Library);
             string otherName = peer.GetName() ?? string.Empty;
-            window.Shell.CurrentPage = window.Board;
-            Dispatcher.UIThread.RunJobs();
+            Go(window.Shell, PageKey.Board);
             return (AutomationProperties.GetLandmarkType(host), peer.GetLandmarkType(), count, peer.GetAutomationId() ?? string.Empty, boardName, otherName);
         });
 
@@ -122,6 +122,66 @@ public sealed class PageHostTests : StorageCheckedTests
         Assert.AreEqual("PageHost", id);
         Assert.AreEqual("Board", board, "The host is named by the Board's title while the Board is shown.");
         Assert.AreEqual("Library", other, "The host is named by the page shown.");
+    }
+
+    // The window's pages come from the catalog through the shell's navigator,
+    // which starts on the Board (shell design 2.3; section 4, CreateShell):
+    // the Board shown is the shell's one Board, the one the window's
+    // BoardView binds, at the start and after a switch and Back; the page
+    // shown is the navigator's, the shell says so each time it changes, and
+    // the page host follows it.
+    [TestMethod]
+    public void TheShellShowsItsOneBoardThroughTheNavigator()
+    {
+        using DiskLibrarySession session = OpenSession();
+
+        (bool boardFirst, string start, string away, bool hostAway, bool boardAgain, string changes) = Headless.Run(() =>
+        {
+            using BoardWindow window = BoardWindow.Show(session, ThemeVariant.Light);
+            ShellViewModel shell = window.Shell;
+            PageHost host = Find<PageHost>(window.Window, "PageHost");
+            var changed = new List<string>();
+            shell.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ShellViewModel.CurrentPage))
+                {
+                    changed.Add(shell.CurrentPage.Title);
+                }
+            };
+
+            bool first = OneBoard(window, host);
+            string startedOn = shell.Navigator.Current?.ToString() ?? "nothing";
+            Go(shell, PageKey.Library);
+            string awayTitle = shell.CurrentPage.Title + (ReferenceEquals(shell.CurrentPage, shell.Navigator.CurrentPage) ? string.Empty : " (not the navigator's page)");
+            bool hostFollows = ReferenceEquals(shell.CurrentPage, host.Page);
+            Assert.IsTrue(shell.Navigator.GoBackAsync().GetAwaiter().GetResult(), "Back did not return to the Board.");
+            Dispatcher.UIThread.RunJobs();
+            return (first, startedOn, awayTitle, hostFollows, OneBoard(window, host), string.Join(", ", changed));
+        });
+
+        Assert.IsTrue(boardFirst, "At the start, the page shown, the navigator's page and the host's page are not all the shell's one Board.");
+        Assert.AreEqual(new PageRequest(PageKey.Board).ToString(), start, "The navigator starts on the Board.");
+        Assert.AreEqual("Library", away, "The page shown after the switch.");
+        Assert.IsTrue(hostAway, "The page host does not follow the page shown.");
+        Assert.IsTrue(boardAgain, "After Back, the Board shown is not the shell's one Board.");
+        Assert.AreEqual("Library, Board", changes, "The shell reports each change of the page shown, once.");
+    }
+
+    // The navigator's page, the shell's and the host's are the shell's one
+    // Board, which the window's BoardView shows.
+    private static bool OneBoard(BoardWindow window, PageHost host) =>
+        ReferenceEquals(window.Shell.Board, window.Shell.Navigator.CurrentPage)
+        && ReferenceEquals(window.Shell.Board, window.Shell.CurrentPage)
+        && ReferenceEquals(window.Shell.Board, host.Page)
+        && ReferenceEquals(window.Shell.Board, window.View.DataContext);
+
+    // A switch through the navigator, the one way pages are switched; it
+    // ends at once, since no page here asks anything before it is left.
+    private static void Go(ShellViewModel shell, PageKey page)
+    {
+        Task<bool> move = shell.Navigator.GoAsync(new PageRequest(page));
+        Assert.IsTrue(move.IsCompleted && move.GetAwaiter().GetResult(), $"The navigator did not show {page}.");
+        Dispatcher.UIThread.RunJobs();
     }
 
     // Tab from the window's start goes through the rail's stops, then the
