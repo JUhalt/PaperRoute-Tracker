@@ -44,6 +44,8 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
     private readonly ILibrarySession _session;
 
+    private IPage _currentPage;
+
     // "7 manuscripts" under the brand once the Board has rendered; empty
     // before (Form1.Shell.vb:187-194, 420-426).
     [ObservableProperty]
@@ -58,7 +60,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         NoticeStrip.PropertyChanged += OnNoticeStripPropertyChanged;
         Board = board;
         Board.Interactions = this;
-        CurrentPage = board;
+        _currentPage = board;
 
         // Today's order and names (Form1.Shell.vb:230-237); only the Board has a command.
         RailPages =
@@ -132,9 +134,14 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     public BoardViewModel Board { get; }
 
     // The page shown, whose leave guard the window's close asks (shell design
-    // 3.1 row 5): the Board, the trial's one page, until the page host (B6a)
-    // shows others. Tests put a page of their own here.
-    public IPage CurrentPage { get; internal set; }
+    // 3.1 row 5) and whose title names the page host (B6a): the Board, the
+    // trial's one page, until the live rail (B6b) shows others. Tests put a
+    // page of their own here.
+    public IPage CurrentPage
+    {
+        get => _currentPage;
+        internal set => SetProperty(ref _currentPage, value);
+    }
 
     // Board, Library, Journals, Deadlines, Insights, Import & Export.
     public IReadOnlyList<RailItemViewModel> RailPages { get; }
