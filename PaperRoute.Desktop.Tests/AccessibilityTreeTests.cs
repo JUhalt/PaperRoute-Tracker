@@ -33,8 +33,13 @@ namespace PaperRoute.Desktop.Tests;
 [TestClass]
 public sealed class AccessibilityTreeTests : StorageCheckedTests
 {
-    private const int ExampleTabLimit = 120;
-    private const int FiveHundredTabLimit = 40;
+    // Both limits are also the preparation tests' (HiddenShelfPreparationTests
+    // compares its trees with the same checked-in files), so they are read
+    // from here and cannot drift apart.
+    internal const int ExampleTabLimit = 120;
+    // The rail's four stops (its one page stop, then Online, Settings and
+    // Help, live since the shell's B6b) and the same 39 stops of the page.
+    internal const int FiveHundredTabLimit = 43;
 
     private static readonly Regex s_cardKey = new("Card\\.[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\.[0-9]+", RegexOptions.CultureInvariant);
 
@@ -92,7 +97,9 @@ public sealed class AccessibilityTreeTests : StorageCheckedTests
         Compare("board-tree-500", text);
     }
 
-    private void Compare(string name, string actual)
+    // Also used by HiddenShelfPreparationTests, which repeat these walks with
+    // the hidden Published shelf prepared.
+    internal static void Compare(string name, string actual)
     {
         string expectedPath = Path.Combine(AppContext.BaseDirectory, "Expected", name + ".txt");
         string expected = File.Exists(expectedPath) ? File.ReadAllText(expectedPath).Replace("\r\n", "\n", StringComparison.Ordinal) : string.Empty;

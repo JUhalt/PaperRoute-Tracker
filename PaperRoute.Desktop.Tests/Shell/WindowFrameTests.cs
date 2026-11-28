@@ -177,8 +177,7 @@ public sealed class WindowFrameTests : StorageCheckedTests
 
         (bool closedOnRefusal, bool shownOnRefusal, int askedOnRefusal, bool closedOnAllow, int askedOnAllow) = Headless.Run(() =>
         {
-            ShellViewModel shell = App.CreateShell(session);
-            shell.CurrentPage = page;
+            ShellViewModel shell = ShellShowing(session, page);
             var window = new MainWindow { DataContext = shell };
             bool closed = false;
             window.Closed += (_, _) => closed = true;
@@ -222,8 +221,7 @@ public sealed class WindowFrameTests : StorageCheckedTests
 
         (bool closedWhileAsked, int askedWhileAsked, bool closed, int asked) = Headless.Run(() =>
         {
-            ShellViewModel shell = App.CreateShell(session);
-            shell.CurrentPage = page;
+            ShellViewModel shell = ShellShowing(session, page);
             var window = new MainWindow { DataContext = shell };
             bool isClosed = false;
             window.Closed += (_, _) => isClosed = true;
@@ -325,8 +323,7 @@ public sealed class WindowFrameTests : StorageCheckedTests
 
         (bool finished, bool allowed, bool workerRunningAfter, bool released, int asked, bool saveDoneAtClose, bool writtenAtClose, string noticeAtClose, bool saveLater, bool writtenLater) = Headless.Run(() =>
         {
-            ShellViewModel shell = App.CreateShell(held.Session);
-            shell.CurrentPage = page;
+            ShellViewModel shell = ShellShowing(held.Session, page);
             held.StartLoad(shell);
             Task<bool> save = held.Session.SaveSettingsAsync();
 
@@ -382,6 +379,19 @@ public sealed class WindowFrameTests : StorageCheckedTests
         {
             Assert.AreEqual(CloseKind.Ordinary, MainWindow.KindOf(reason), $"{reason} is an ordinary close.");
         }
+    }
+
+    // The app's shell, its catalog's row for the page's key giving that page,
+    // with the navigator moved there from the Board: the page is the one
+    // shown, reached the one way pages are switched (shell design 2.3).
+    private static ShellViewModel ShellShowing(ILibrarySession session, FakePage page)
+    {
+        ShellViewModel shell = App.CreateShell(
+            session,
+            new PageCatalog(PageCatalog.Standard.Rows.Select(row => row.Key == page.Key ? row with { Make = _ => page } : row)));
+        Assert.IsTrue(shell.Navigator.GoAsync(new PageRequest(page.Key)).GetAwaiter().GetResult(), "The navigator did not leave the Board for the test's page.");
+        Assert.AreSame(page, shell.CurrentPage, "The test's page is not the one shown.");
+        return shell;
     }
 
     // The sizes for a working area, and, as today's rule holds (#93), the

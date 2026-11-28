@@ -10,6 +10,7 @@ using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Board;
 using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop;
 
@@ -21,6 +22,7 @@ public partial class App : Application
     private readonly ILibrarySession? _session;
     private readonly string? _measureFile;
     private readonly string _daySource = string.Empty;
+    private readonly string? _afterIdle;
     private readonly string? _platformCheckFile;
 
     public App()
@@ -35,12 +37,15 @@ public partial class App : Application
 
     // "--measure" (d1 7.3): the app measures the Board in its own window,
     // writes the JSON to measureFile and shuts down with the run's exit code.
-    public App(ILibrarySession session, string measureFile, string daySource)
+    // afterIdle is the run's side of a with-and-without comparison of idle
+    // preparation ("--after-idle"), or null for today's run.
+    public App(ILibrarySession session, string measureFile, string daySource, string? afterIdle = null)
         : this(session)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(measureFile);
         _measureFile = measureFile;
         _daySource = daySource ?? string.Empty;
+        _afterIdle = afterIdle;
     }
 
     // "--platform-check" (step 15): the app opens its window on the example,
@@ -62,15 +67,21 @@ public partial class App : Application
 
     // The shell over a session, made on the interface thread: the Board's
     // search wait is a DispatcherTimer on that thread (d1 3.4). The Board is
-    // made before the load, so the load's LibraryChanged renders it.
-    public static ShellViewModel CreateShell(ILibrarySession session)
+    // made before the load, so the load's LibraryChanged renders it. The
+    // pages are build 5's catalog (shell design 2.1), shown through the
+    // shell's navigator, starting on the Board.
+    public static ShellViewModel CreateShell(ILibrarySession session) =>
+        CreateShell(session, PageCatalog.Standard);
+
+    // The same over another catalog: tests hand in pages of their own, as the
+    // navigator's tests do. Its Board row gives the shell's Board.
+    public static ShellViewModel CreateShell(ILibrarySession session, PageCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(session);
-        var board = new BoardViewModel(
-            session,
-            new UiThreadDebouncer(Dispatcher.UIThread),
-            new UiThreadDispatcher(Dispatcher.UIThread));
-        return new ShellViewModel(session, board);
+        ArgumentNullException.ThrowIfNull(catalog);
+        var dispatcher = new UiThreadDispatcher(Dispatcher.UIThread);
+        var board = new BoardViewModel(session, new UiThreadDebouncer(Dispatcher.UIThread), dispatcher);
+        return new ShellViewModel(session, board, catalog, dispatcher, new UiThreadDebouncer(Dispatcher.UIThread));
     }
 
     // The computed brushes (ThemeTokens) join Tokens.axaml's Light and Dark
@@ -108,7 +119,7 @@ public partial class App : Application
                 ILibrarySession session = _session;
                 string file = _measureFile;
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-                Dispatcher.UIThread.Post(() => desktop.Shutdown(WindowMeasurement.Run(session, file, _daySource)), DispatcherPriority.Background);
+                Dispatcher.UIThread.Post(() => desktop.Shutdown(WindowMeasurement.Run(session, file, _daySource, _afterIdle)), DispatcherPriority.Background);
                 base.OnFrameworkInitializationCompleted();
                 return;
             }

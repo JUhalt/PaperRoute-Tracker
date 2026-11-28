@@ -16,10 +16,11 @@ namespace PaperRoute.ViewModels;
 // once the load is done (d1 3.4). The session and the Board are handed in;
 // nothing here starts a session.
 //
-// The rail is a stub (d1 1.2): today's six pages and three commands, with the
-// Board checked and live and everything else disabled. Its library summary
-// and Deadlines badge are real, refreshed after each render of the Board as
-// Form1.Shell.vb UpdateRailCounts (:419-435) is.
+// The rail is live (shell design B6b): today's six pages from the catalog,
+// each opening its page through the navigator and checked while it shows,
+// then Online, Settings and Help. Its library summary and Deadlines badge are
+// refreshed after each render of the Board as Form1.Shell.vb UpdateRailCounts
+// (:419-435) is.
 public sealed partial class ShellViewModel : ObservableObject, IInteractions
 {
     public const string LoadingText = "Loading…";
@@ -44,47 +45,70 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
     private readonly ILibrarySession _session;
 
+    private readonly Navigator _navigator;
+
     // "7 manuscripts" under the brand once the Board has rendered; empty
     // before (Form1.Shell.vb:187-194, 420-426).
     [ObservableProperty]
     private string _railSummary = string.Empty;
 
-    public ShellViewModel(ILibrarySession session, BoardViewModel board)
+    // The pages come from the catalog (shell design 2.3), shown through the
+    // navigator, the one way to switch pages, which starts on the Board. The
+    // catalog's Board row is made to give this Board, the one the window's
+    // BoardView shows, so the app never holds a second Board. The dispatcher
+    // and the debouncer go to the pages the navigator makes; the Board has
+    // its own.
+    public ShellViewModel(ILibrarySession session, BoardViewModel board, PageCatalog catalog, IUiDispatcher dispatcher, IDebouncer debouncer)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(board);
+        ArgumentNullException.ThrowIfNull(catalog);
         _session = session;
         NoticeStrip.Notice(LoadingText);
         NoticeStrip.PropertyChanged += OnNoticeStripPropertyChanged;
         Board = board;
         Board.Interactions = this;
-        CurrentPage = board;
 
-        // Today's order and names (Form1.Shell.vb:230-237); only the Board has a command.
-        RailPages =
-        [
-            new RailItemViewModel("Board", "Board", "Ctrl+1", ShowBoardCommand) { IsSelected = true },
-            new RailItemViewModel("Library", "Library", "Ctrl+2", command: null),
-            new RailItemViewModel("Journals", "Journals", "Ctrl+3", command: null),
-            new RailItemViewModel("Deadlines", "Deadlines", "Ctrl+4", command: null),
-            new RailItemViewModel("Insights", "Insights", "Ctrl+5", command: null),
-            new RailItemViewModel("Import & Export", "ImportExport", "Ctrl+6", command: null),
-        ];
+        var pages = new PageCatalog(catalog.Rows.Select(row => row.Key == PageKey.Board ? row with { Make = _ => board } : row));
+        _navigator = new Navigator(pages, session, this, dispatcher, debouncer);
+        Board.Navigator = _navigator;
 
-        // Online, Settings and Help (Form1.Shell.vb:273-297; Form1.Online.vb:78-91).
+        // The rail's pages in the catalog's order, each with its Ctrl+digit
+        // from the catalog (Form1.Shell.vb:230-249; 3.1 rows 6 and 7).
+        RailPages = [.. pages.Rows.Where(row => row.Place == RailPlace.Pages).Select(PageItem)];
+
+        // Online, the catalog's foot (Settings), and Help (Form1.Shell.vb:273-297;
+        // Form1.Online.vb:78-91). Online opens Settings at its Online section
+        // (3.1 row 12); Help gives the notice F1 gives until the Help panel (B9).
         RailCommands =
         [
-            new RailItemViewModel("Online", "Online", shortcut: null, command: null),
-            new RailItemViewModel("Settings", "Settings", shortcut: null, command: null),
-            new RailItemViewModel("Help", "Help", "F1", command: null),
+            new RailItemViewModel("Online", "Online", shortcut: null, OpenCommand(new PageRequest(PageKey.Settings, Section: OnlineSection))),
+            .. pages.Rows.Where(row => row.Place == RailPlace.Foot).Select(PageItem),
+            new RailItemViewModel("Help", "Help", "F1", ShowHelpCommand) { ToolTipLabel = "User Guide" },
         ];
+
+        _navigator.CurrentChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(CurrentPage));
+            CheckThePageShown();
+        };
+
+        // Nothing is shown yet, so no leave is asked and the move ends here.
+        Task<bool> first = _navigator.GoAsync(new PageRequest(PageKey.Board));
+        if (!first.IsCompletedSuccessfully || !first.GetAwaiter().GetResult())
+        {
+            throw new InvalidOperationException("The navigator did not show the Board first.");
+        }
 
         Board.PropertyChanged += OnBoardPropertyChanged;
         UpdateRailCounts();
     }
 
-    // Raised by ShowBoardCommand. Today Ctrl+1 on the Board only re-checks the
-    // rail (Form1.Shell.vb:488-492); the trial has no other page to leave.
+    // The Settings section the Online button opens (Form1.Online.vb:91).
+    public const string OnlineSection = "Online";
+
+    // Raised by ShowBoardCommand once the Board is the page shown. Today
+    // Ctrl+1 on the Board only re-checks the rail (Form1.Shell.vb:488-492).
     public event EventHandler? BoardShown;
 
     public string WindowTitle => _session.Kind switch
@@ -131,10 +155,15 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
     public BoardViewModel Board { get; }
 
-    // The page shown, whose leave guard the window's close asks (shell design
-    // 3.1 row 5): the Board, the trial's one page, until the page host (B6a)
-    // shows others. Tests put a page of their own here.
-    public IPage CurrentPage { get; internal set; }
+    // The one way to switch pages (shell design 2.3): the rail and the Board's
+    // links reach it, and the keys from B7 on.
+    public INavigator Navigator => _navigator;
+
+    // The page shown, the navigator's, whose leave guard the window's close
+    // asks (shell design 3.1 row 5) and whose title names the page host
+    // (B6a). It changes, and says so, whenever the navigator moves. Never
+    // null: the navigator shows the Board from the start.
+    public IPage CurrentPage => _navigator.CurrentPage ?? Board;
 
     // Board, Library, Journals, Deadlines, Insights, Import & Export.
     public IReadOnlyList<RailItemViewModel> RailPages { get; }
@@ -142,9 +171,9 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     // Online, Settings, Help.
     public IReadOnlyList<RailItemViewModel> RailCommands { get; }
 
-    public RailItemViewModel BoardItem => RailPages[0];
+    public RailItemViewModel BoardItem => RailItem(PageKey.Board);
 
-    public RailItemViewModel DeadlinesItem => RailPages[3];
+    public RailItemViewModel DeadlinesItem => RailItem(PageKey.Deadlines);
 
     // The notice strip (shell design 2.4): the status line and the notices
     // that stay. Every notice goes through it.
@@ -159,22 +188,75 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
     void IInteractions.Withdraw(string key) => NoticeStrip.Withdraw(key);
 
-    // Ctrl+1 and the rail's Board item (Form1.vb:2562-2565): the Board is the
-    // page shown and the one checked in the rail.
-    [RelayCommand]
-    private void ShowBoard()
-    {
-        foreach (RailItemViewModel page in RailPages)
-        {
-            page.IsSelected = ReferenceEquals(page, BoardItem);
-        }
+    // Whether the page is made once and shown again (the navigator keeps it),
+    // so the page host keeps its view while it is hidden; a page made afresh
+    // on each visit (Settings) has its view dropped when left.
+    public bool Keeps(IPage page) => _navigator.Keeps(page);
 
-        BoardShown?.Invoke(this, EventArgs.Empty);
+    // Ctrl+1 and Ctrl+F (Form1.vb:2553-2565): the Board is shown, as the
+    // rail's Board item shows it.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ShowBoardAsync()
+    {
+        await OpenAsync(new PageRequest(PageKey.Board));
+        if (ReferenceEquals(CurrentPage, Board))
+        {
+            BoardShown?.Invoke(this, EventArgs.Empty);
+        }
     }
 
-    // F1 (d1 1.2): a notice only.
+    // F1 and the rail's Help (d1 1.2): a notice only, until the Help panel (B9).
     [RelayCommand]
     private void ShowHelp() => NoticeStrip.Notice(HelpNotice);
+
+    // A rail item for a page of the catalog: its label, icon and Ctrl+digit.
+    private RailItemViewModel PageItem(PageCatalogRow row) =>
+        new(row.Label, row.Glyph ?? row.Key.Name, row.Digit is int digit ? "Ctrl+" + digit.ToString(CultureInfo.InvariantCulture) : null, OpenCommand(new PageRequest(row.Key)))
+        {
+            Page = row.Key,
+        };
+
+    // Every move a rail item asks for goes through the navigator, which
+    // refuses a second while one is under way, so the item stays enabled.
+    private AsyncRelayCommand OpenCommand(PageRequest request) =>
+        new(() => OpenAsync(request), AsyncRelayCommandOptions.AllowConcurrentExecutions);
+
+    // A refused move (the page shown would not be left) keeps the rail on
+    // the page shown, though a clicked item has checked itself (3.1 row 18).
+    private async Task OpenAsync(PageRequest request)
+    {
+        if (!await _navigator.GoAsync(request))
+        {
+            foreach (RailItemViewModel item in RailPages)
+            {
+                item.RepeatIsSelected();
+            }
+        }
+    }
+
+    // The rail checks the page shown, and nothing while a page off its pages
+    // shows (Settings, a manuscript). Its pages are one Tab stop: the checked
+    // one, or the Board while none is checked (shell design 6). While
+    // Settings shows, its item says "Current page" (the Settings row).
+    private void CheckThePageShown()
+    {
+        PageKey? shown = _navigator.Current?.Page;
+        bool any = RailPages.Any(item => item.Page == shown);
+        foreach (RailItemViewModel item in RailPages)
+        {
+            item.IsSelected = item.Page == shown;
+            item.IsTabStop = any ? item.IsSelected : item.Page == PageKey.Board;
+        }
+
+        foreach (RailItemViewModel item in RailCommands)
+        {
+            item.IsCurrent = item.Page is not null && item.Page == shown;
+        }
+    }
+
+    private RailItemViewModel RailItem(PageKey page) =>
+        RailPages.FirstOrDefault(item => item.Page == page)
+        ?? throw new InvalidOperationException($"The rail has no item for {page}.");
 
     private void OnNoticeStripPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

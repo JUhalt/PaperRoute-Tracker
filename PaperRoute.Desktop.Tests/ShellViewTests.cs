@@ -1,8 +1,6 @@
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -15,16 +13,14 @@ using PaperRoute.ViewModels.Session;
 
 namespace PaperRoute.Desktop.Tests;
 
-// The shell view (d1 8, step 7): the window, the example banner, the rail stub,
-// the notice strip, Ctrl+1 and the F1 notice. Each test builds the example in
+// The shell view (d1 8, step 7): the window, the example banner, the rail's
+// counts, the notice strip, Ctrl+1 and the F1 notice. The live rail's tests are
+// ShellWindowTests (shell design B6b). Each test builds the example in
 // a temporary folder of its own (never through TrialStartup, d1 6.1), under
 // the assembly's storage guard.
 [TestClass]
 public sealed class ShellViewTests
 {
-    private static readonly string[] s_pages = ["Board", "Library", "Journals", "Deadlines", "Insights", "Import & Export"];
-    private static readonly string[] s_commands = ["Online", "Settings", "Help"];
-
     private string _root = string.Empty;
 
     public TestContext TestContext { get; set; } = null!;
@@ -190,93 +186,6 @@ public sealed class ShellViewTests
         Assert.IsTrue(shell.BoardItem.IsSelected);
     }
 
-    // d1 1.2: the rail shows today's six pages and three commands
-    // (Form1.Shell.vb:230-237, 273-297). The Board is checked and live; every
-    // other item is disabled and says it is not in the trial.
-    [TestMethod]
-    public void TheRailShowsTodaysDestinationsWithOnlyTheBoardLive()
-    {
-        using DiskLibrarySession session = OpenSession();
-        ShellViewModel shell = LibrarySessionTests.ShellOver(session);
-
-        (List<RailFacts> pages, List<RailFacts> commands, string landmark, AutomationLandmarkType? landmarkType) = Headless.Run(() =>
-        {
-            MainWindow window = Show(shell);
-            try
-            {
-                ItemsControl list = window.FindControl<ItemsControl>("RailPages")
-                    ?? throw new AssertFailedException("The window has no rail pages.");
-                return (RailPages(window).Select(FactsOf).ToList(), RailCommands(window).Select(FactsOf).ToList(),
-                        AutomationProperties.GetName(list) ?? string.Empty, AutomationProperties.GetLandmarkType(list));
-            }
-            finally
-            {
-                window.Close();
-            }
-        });
-
-        Assert.AreEqual(string.Join(" | ", s_pages), string.Join(" | ", pages.Select(page => page.Name)), "The rail's pages, in today's order.");
-        Assert.AreEqual(string.Join(" | ", s_commands), string.Join(" | ", commands.Select(command => command.Name)), "The rail's commands, in today's order.");
-        Assert.AreEqual("Pages", landmark, "Today's pages panel is named Pages (Form1.Shell.vb:224).");
-        Assert.AreEqual(AutomationLandmarkType.Navigation, landmarkType);
-
-        RailFacts board = pages[0];
-        Assert.IsTrue(board.Enabled, "The Board item is live.");
-        Assert.IsTrue(board.Checked, "The Board item is checked.");
-        Assert.AreEqual("Board (Ctrl+1)", board.ToolTip, "Today's tooltip (Form1.Shell.vb:249).");
-        Assert.AreEqual("Rail.Board", board.AutomationId);
-
-        foreach (RailFacts item in pages.Skip(1).Concat(commands))
-        {
-            Assert.IsFalse(item.Enabled, $"{item.Name} is live; only the Board is in the trial.");
-            Assert.IsFalse(item.Checked, $"{item.Name} is checked.");
-            Assert.AreEqual(RailItemViewModel.NotInTrial, item.ToolTip, $"{item.Name}'s tooltip.");
-            Assert.IsTrue(item.HelpText.Contains(RailItemViewModel.NotInTrial, StringComparison.Ordinal), $"{item.Name}'s description is \"{item.HelpText}\".");
-            Assert.IsTrue(item.ToolTipOnDisabled, $"{item.Name} shows no tooltip while disabled.");
-        }
-    }
-
-    // d1 1.2: a press on any rail item other than the Board does nothing (it
-    // is disabled); a press on the Board shows the Board.
-    [TestMethod]
-    public void APressOnAnotherRailItemDoesNothing()
-    {
-        using DiskLibrarySession session = OpenSession();
-        ShellViewModel shell = LibrarySessionTests.ShellOver(session);
-        int shown = 0;
-        shell.BoardShown += (_, _) => shown++;
-
-        (int afterOthers, bool boardChecked, bool anyOtherChecked, int afterBoard) = Headless.Run(() =>
-        {
-            MainWindow window = Show(shell);
-            try
-            {
-                IReadOnlyList<RadioButton> pages = RailPages(window);
-                foreach (Control item in pages.Skip(1).Cast<Control>().Concat(RailCommands(window)))
-                {
-                    Click(window, item);
-                }
-
-                int others = shown;
-                bool checkedNow = pages[0].IsChecked == true;
-                bool otherNow = pages.Skip(1).Any(page => page.IsChecked == true);
-                Click(window, pages[0]);
-                return (others, checkedNow, otherNow, shown);
-            }
-            finally
-            {
-                window.Close();
-            }
-        });
-
-        Assert.AreEqual(0, afterOthers, "A press on another item showed the Board.");
-        Assert.IsTrue(boardChecked, "The Board is still checked.");
-        Assert.IsFalse(anyOtherChecked, "A disabled page became checked.");
-        Assert.AreEqual(ShellViewModel.LoadingText, shell.Notice, "A press on a disabled item gave a notice.");
-        Assert.AreEqual(1, afterBoard, "A press on the Board item shows the Board.");
-        Assert.IsTrue(shell.BoardItem.IsSelected);
-    }
-
     // The example window's title and banner (d1 3.3; Form1.Example.vb:36-60):
     // today's title, and the banner is named "Example library" and holds
     // today's text, the trial's sentence gone (shell design B5).
@@ -408,42 +317,10 @@ public sealed class ShellViewTests
         (window.FindControl<ItemsControl>("RailPages") ?? throw new AssertFailedException("The window has no rail pages."))
             .GetVisualDescendants().OfType<RadioButton>().ToList();
 
-    private static IReadOnlyList<Button> RailCommands(Window window) =>
-        (window.FindControl<ItemsControl>("RailCommands") ?? throw new AssertFailedException("The window has no rail commands."))
-            .GetVisualDescendants().OfType<Button>().ToList();
-
-    private static RailFacts FactsOf(Control item) => new(
-        AutomationProperties.GetName(item) ?? string.Empty,
-        AutomationProperties.GetAutomationId(item) ?? string.Empty,
-        AutomationProperties.GetHelpText(item) ?? string.Empty,
-        ToolTip.GetTip(item) as string ?? string.Empty,
-        ToolTip.GetShowOnDisabled(item),
-        item.IsEffectivelyEnabled,
-        item is RadioButton radio && radio.IsChecked == true);
-
-    private static void Click(Window window, Control control)
-    {
-        Point centre = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)
-            ?? throw new AssertFailedException($"{control} is not in the window.");
-        window.MouseMove(centre, RawInputModifiers.None);
-        window.MouseDown(centre, MouseButton.Left, RawInputModifiers.None);
-        window.MouseUp(centre, MouseButton.Left, RawInputModifiers.None);
-        Dispatcher.UIThread.RunJobs();
-    }
-
     private DiskLibrarySession OpenSession() => new(
         Path.Combine(_root, "data"),
         Path.Combine(_root, "library"),
         _root,
         LibraryKind.Example,
         LargeLibraryFixture.Today);
-
-    private sealed record RailFacts(
-        string Name,
-        string AutomationId,
-        string HelpText,
-        string ToolTip,
-        bool ToolTipOnDisabled,
-        bool Enabled,
-        bool Checked);
 }

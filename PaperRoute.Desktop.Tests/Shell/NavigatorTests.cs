@@ -416,6 +416,51 @@ public sealed class NavigatorTests
         Assert.IsTrue(await navigator.GoAsync(s_settings), "Once the first move is done, the next goes.");
     }
 
+    // Not in the design's list: the shell learns of a switch, made by anyone,
+    // from the navigator (B6a), so the page host follows the page shown. Each
+    // move that changes the page or its section raises CurrentChanged once,
+    // with history already updated and while the move is still under way
+    // (a switch asked by a handler is refused); the page already shown and a
+    // refusal raise nothing.
+    [TestMethod]
+    public async Task EachMoveThatChangesThePageShownIsReportedOnce()
+    {
+        Manuscript paper = Papers.Paper("A");
+        var pages = new TestPages(paper);
+        Navigator navigator = pages.Navigator;
+        var seen = new List<string>();
+        navigator.CurrentChanged += (_, _) =>
+        {
+            Task<bool> inside = navigator.GoAsync(s_settings);
+            seen.Add($"{navigator.Current?.Page.Name}/{navigator.Current?.Section} back {navigator.BackHistory.Count} switch {(inside.IsCompleted && !inside.Result ? "refused" : "allowed")}");
+        };
+
+        await navigator.GoAsync(s_board);
+        await navigator.GoAsync(s_board);
+        await navigator.GoAsync(s_library);
+        await navigator.GoAsync(new PageRequest(PageKey.Manuscript, paper.Id));
+        await navigator.GoAsync(new PageRequest(PageKey.Manuscript, paper.Id, "Route"));
+        pages.Page(PageKey.Manuscript).AllowsLeave = false;
+        Assert.IsFalse(await navigator.GoBackAsync(), "The manuscript page refuses the leave.");
+        pages.Page(PageKey.Manuscript).AllowsLeave = true;
+        await navigator.GoBackAsync();
+        await navigator.GoForwardAsync();
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "Board/ back 0 switch refused",
+                "Library/ back 1 switch refused",
+                "Manuscript/ back 2 switch refused",
+                "Manuscript/Route back 2 switch refused",
+                "Library/ back 1 switch refused",
+                "Manuscript/Route back 2 switch refused",
+            },
+            seen,
+            "Each change, once, in order. Was: " + string.Join("; ", seen));
+        Assert.IsEmpty(pages.MadeFor(PageKey.Settings), "A switch asked while a move is reported was made.");
+    }
+
     // A move refused by the guard against a second move ends at once.
     private static async Task RefusedAtOnce(Task<bool> move, string message)
     {
