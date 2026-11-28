@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -346,9 +347,79 @@ public sealed class SecretServiceKeyringTests
         }
     }
 
-    // DesktopPlatform's choice on Linux: the example and the check modes get
-    // the session-only protector and never touch the keyring; the person's
-    // own library gets the Secret Service, which nothing asks at start.
+    // DesktopPlatform's registration itself, which Program calls at start-up:
+    // reached by reflection, because the class is internal to the program.
+    // Each system asserts its own form and none skips (start-up design 5).
+    // Windows: today's WindowsPlatform (DPAPI, its launcher and file
+    // identity), whatever the session. Linux: Register(), every session this
+    // program starts today, gives the session-only protector, so the keyring
+    // is never asked (the answer to question 4); the person's own library
+    // (W1a passes false) gets the keyring protector; nothing else is set.
+    // macOS: nothing is set until its keychain pull request (K3), so the
+    // core keeps what it had. Every service is put back afterwards.
+    [TestMethod]
+    public void EachSystemRegistersItsOwnKeyProtector()
+    {
+        Type platform = typeof(SecretServiceKeyring).Assembly.GetType("PaperRoute.Desktop.Platform.DesktopPlatform", throwOnError: true)!;
+        MethodInfo register = platform.GetMethod("Register", BindingFlags.Public | BindingFlags.Static, Type.EmptyTypes)
+            ?? throw new AssertFailedException("DesktopPlatform.Register() was not found.");
+        MethodInfo registerFor = platform.GetMethod("Register", BindingFlags.Public | BindingFlags.Static, [typeof(bool)])
+            ?? throw new AssertFailedException("DesktopPlatform.Register(bool isolatedSession) was not found.");
+        ISecretProtector secrets = PlatformServices.Secrets;
+        ILauncher launcher = PlatformServices.Launcher;
+        IFileIdentity fileIdentity = PlatformServices.FileIdentity;
+        try
+        {
+            register.Invoke(null, null);
+            string today = PlatformServices.Secrets.GetType().Name;
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.AreEqual(nameof(DpapiSecretProtector), today, "Windows did not register today's DPAPI protector.");
+                Assert.AreEqual(nameof(WindowsLauncher), PlatformServices.Launcher.GetType().Name, "Windows did not register today's launcher.");
+                Assert.AreEqual(nameof(WindowsFileIdentity), PlatformServices.FileIdentity.GetType().Name, "Windows did not register today's file identity.");
+            }
+            else if (OperatingSystem.IsLinux())
+            {
+                Assert.IsInstanceOfType<SessionKeyProtector>(PlatformServices.Secrets, "Today's session on Linux did not get the session-only protector, so the example could reach the keyring.");
+                Assert.AreSame(launcher, PlatformServices.Launcher, "Linux registered a launcher.");
+                Assert.AreSame(fileIdentity, PlatformServices.FileIdentity, "Linux registered a file identity.");
+            }
+            else
+            {
+                Assert.IsTrue(OperatingSystem.IsMacOS(), "This test knows Windows, Linux and macOS only.");
+                Assert.AreSame(secrets, PlatformServices.Secrets, "macOS registered a key protector before its keychain pull request (K3).");
+                Assert.AreSame(launcher, PlatformServices.Launcher, "macOS registered a launcher.");
+                Assert.AreSame(fileIdentity, PlatformServices.FileIdentity, "macOS registered a file identity.");
+            }
+
+            PlatformServices.Secrets = secrets;
+            registerFor.Invoke(null, [false]);
+            string own = PlatformServices.Secrets.GetType().Name;
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.AreEqual(nameof(DpapiSecretProtector), own, "Windows did not register today's DPAPI protector for the own library.");
+            }
+            else if (OperatingSystem.IsLinux())
+            {
+                Assert.IsInstanceOfType<KeyringSecretProtector>(PlatformServices.Secrets, "The own library on Linux did not get the keyring protector.");
+            }
+            else
+            {
+                Assert.AreSame(secrets, PlatformServices.Secrets, "macOS registered a key protector for the own library before K3.");
+            }
+        }
+        finally
+        {
+            PlatformServices.Secrets = secrets;
+            PlatformServices.Launcher = launcher;
+            PlatformServices.FileIdentity = fileIdentity;
+        }
+    }
+
+    // SecretServiceKeyring's choice for a session: the example and the check
+    // modes get the session-only protector and never touch the keyring; the
+    // person's own library gets the Secret Service, which nothing asks at
+    // start. DesktopPlatform's call of it is EachSystemRegistersItsOwnKeyProtector.
     [TestMethod]
     public void TheOwnLibraryGetsTheSecretServiceAndTheExampleNeverAsksIt()
     {
