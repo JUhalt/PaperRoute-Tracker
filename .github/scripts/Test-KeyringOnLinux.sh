@@ -10,11 +10,12 @@
 #                listens, and there is no display to start a bus with:
 #                NoSessionBusIsUnreachable.
 #   no-provider  a session bus from a configuration with no service folders,
-#                so no keyring can be started by name:
-#                ABusWithoutAProviderIsUnreachable.
-#   keyring      a session bus with a throwaway GNOME Keyring, its data and
-#                runtime folders inside the results folder, unlocked by a
-#                password made here, piped in and never printed or kept:
+#                so no keyring can be started by name, its socket in a short
+#                folder under /tmp: ABusWithoutAProviderIsUnreachable.
+#   keyring      a session bus with a throwaway GNOME Keyring, its data
+#                folder inside the results folder and its runtime folder (its
+#                sockets) a short one under /tmp, unlocked by a password made
+#                here, piped in and never printed or kept:
 #                TheSecretServiceKeepsAndReturnsTheMasterKey, then
 #                ALockedCollectionIsLockedNotNotFound (which locks it).
 #
@@ -36,6 +37,21 @@ mkdir -p "$out"
 problem() {
   echo "::warning title=Keys on Linux (report-only)::$1"
   echo "- did not work: $1" >> "$out/summary-lines.md"
+}
+
+# A folder that will hold Unix sockets, printed with its length. A socket's
+# path holds at most 107 characters on Linux, and dbus refuses one over 99
+# ("Socket name too long"); the results folder under a runner's workspace is
+# already about 80 long. So the sockets go in a short folder made by mktemp,
+# and one longer than 80 characters is refused here by name: the sockets
+# made in it add at most 16 (/dbus- and ten characters, /keyring/control).
+socket_folder() {
+  local folder="$1" what="$2"
+  echo "$what: $folder (${#folder} characters)"
+  if [ "${#folder}" -gt 80 ]; then
+    problem "$what, $folder, is ${#folder} characters long, more than 80: a socket in it could pass the limit of a socket's path (99 characters for dbus)."
+    return 1
+  fi
 }
 
 # Runs one test with PAPERROUTE_KEYRING_JOB set to its phase; returns 1 when
@@ -99,7 +115,8 @@ case "$phase" in
 
   no-provider)
     unset DISPLAY WAYLAND_DISPLAY
-    mkdir -p "$out/no-provider-bus"
+    busdir="$(mktemp -d /tmp/k2-bus.XXXXXX)"
+    socket_folder "$busdir" "The bus's socket folder" || exit 1
     conf="$out/session-without-services.conf"
     # The session bus's own configuration, less its service folders.
     cat > "$conf" <<EOF
@@ -107,7 +124,7 @@ case "$phase" in
  "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
 <busconfig>
   <type>session</type>
-  <listen>unix:dir=$out/no-provider-bus</listen>
+  <listen>unix:dir=$busdir</listen>
   <auth>EXTERNAL</auth>
   <policy context="default">
     <allow send_destination="*" eavesdrop="true"/>
@@ -117,13 +134,22 @@ case "$phase" in
 </busconfig>
 EOF
     echo "Made $conf: a session bus with no service folders."
-    dbus-run-session --config-file="$conf" -- bash "$script" no-provider-inside "$out"
+    code=0
+    dbus-run-session --config-file="$conf" -- bash "$script" no-provider-inside "$out" || code=$?
+    rm -rf "$busdir"
+    exit "$code"
     ;;
 
   no-provider-inside)
     echo "Session bus: $DBUS_SESSION_BUS_ADDRESS"
-    if gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
-        --method org.freedesktop.DBus.ListActivatableNames | grep -q 'org.freedesktop.secrets'; then
+    # gdbus's own failure must not read as "no keyring can be started".
+    if ! names="$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.ListActivatableNames 2>&1)"; then
+      problem "gdbus could not ask the bus which names it can start, so the bus cannot be shown to lack a keyring. gdbus said: $names"
+      exit 1
+    fi
+    echo "Names this bus can start: $names"
+    if printf '%s' "$names" | grep -q 'org.freedesktop.secrets'; then
       problem "This bus can start a keyring by name, so it cannot stand for a bus without one."
       exit 1
     fi
@@ -133,11 +159,16 @@ EOF
 
   keyring)
     unset DISPLAY WAYLAND_DISPLAY
-    mkdir -p "$out/keyring/data" "$out/keyring/runtime"
-    chmod 700 "$out/keyring/runtime"
-    export XDG_DATA_HOME="$out/keyring/data" XDG_RUNTIME_DIR="$out/keyring/runtime"
+    mkdir -p "$out/keyring/data"
+    runtime="$(mktemp -d /tmp/k2-run.XXXXXX)"
+    chmod 700 "$runtime"
+    socket_folder "$runtime" "XDG_RUNTIME_DIR, where gnome-keyring makes its sockets" || exit 1
+    export XDG_DATA_HOME="$out/keyring/data" XDG_RUNTIME_DIR="$runtime"
     echo "Throwaway keyring folders: XDG_DATA_HOME=$XDG_DATA_HOME, XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"
-    dbus-run-session -- bash "$script" keyring-inside "$out"
+    code=0
+    dbus-run-session -- bash "$script" keyring-inside "$out" || code=$?
+    rm -rf "$runtime"
+    exit "$code"
     ;;
 
   keyring-inside)
@@ -145,8 +176,15 @@ EOF
     # Made here, piped in, never printed or kept: it unlocks only this
     # throwaway keyring, which ends with the step.
     password="$(head -c 24 /dev/urandom | base64 | tr -d '\n')"
-    printf '%s' "$password" | gnome-keyring-daemon --unlock --components=secrets > "$out/keyring/daemon.txt"
+    daemon_code=0
+    printf '%s' "$password" | gnome-keyring-daemon --unlock --components=secrets > "$out/keyring/daemon.txt" || daemon_code=$?
     unset password
+    if [ "$daemon_code" != "0" ]; then
+      problem "gnome-keyring-daemon did not start (exit code $daemon_code)."
+      echo "It said:"
+      cat "$out/keyring/daemon.txt" || true
+      exit 1
+    fi
     echo "gnome-keyring-daemon started; it said (its folders):"
     cat "$out/keyring/daemon.txt"
     owned=no
