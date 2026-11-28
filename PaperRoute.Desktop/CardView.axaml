@@ -53,7 +53,7 @@
                      Text="{Binding Status}"
                      ToolTip.Tip="{Binding Status}"
                      IsVisible="{Binding HasStatus}" />
-          <Button x:Name="More" Grid.Column="2" Classes="quiet icon" Margin="0,0,-6,0" Content="⋯"
+          <Button x:Name="More" Grid.Column="2" Classes="quiet icon" Margin="0,0,-6,0" Content="···"
                   AutomationProperties.Name="{Binding MoreActionsName}"
                   AutomationProperties.AutomationId="{Binding AutomationKey, StringFormat='{}{0}.More'}">
             <Button.Flyout>
