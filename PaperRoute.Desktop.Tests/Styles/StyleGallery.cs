@@ -23,10 +23,9 @@ namespace PaperRoute.Desktop.Tests.Styles;
 // a button sets :pressed from its IsPressed when its template is applied,
 // which clears it while nothing holds the button down, so a pressed specimen
 // sets it again each time its template has been applied (Pressed). Focus is
-// real, from the keyboard,
-// and only one control can hold it: the button named "Focused". The text box
-// and drop-down shown "focused" carry the pseudo-classes their focus styles
-// select on.
+// real, from the keyboard, and only one control can hold it: the button
+// named "Focused". The text box and drop-down shown "focused" carry the
+// pseudo-classes their focus styles select on.
 //
 // Every specimen has a name of its own, and so do the labels and captions
 // beside them, so the sweeps (Legibility/Sweep.cs) key each element by the
@@ -536,10 +535,13 @@ internal sealed class StyleGallery : UserControl
     // its template is applied, with its transition left on. Before that fix
     // this helper took the face's transition away, because the press eased
     // and nothing in a headless window can be relied on to finish an easing.
-    // If a pressed rule eases again, the gallery says so
-    // (GalleryStateTests.NoStateSpecimenEasesIntoItsState and
-    // EveryPressedSpecimenDrawsItsPressedBrush), as does
-    // EveryButtonClassShowsAPressAtOnce.
+    // If a pressed rule eases again, the gallery says so where the pressed
+    // brush differs from the hovered one (PrimaryPressed, LinkPressed:
+    // GalleryStateTests.NoStateSpecimenEasesIntoItsState and
+    // EveryPressedSpecimenDrawsItsPressedBrush); where the two are one
+    // brush, nothing in the gallery changes, and
+    // GalleryStateTests.EveryButtonClassShowsAPressAtOnce says so for every
+    // class.
     private static Button Pressed(Button button)
     {
         With(button, ":pointerover", ":pressed");

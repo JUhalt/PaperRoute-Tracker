@@ -30,8 +30,8 @@ public sealed class R9Tests : StorageCheckedTests
     ];
 
     // The gallery's focusable specimens: a button of each kind, the nav
-    // toggle, a chip, a toggle chip, a tag chip, the text box, the drop-down, a tab, and a card's ⋯,
-    // title and route link.
+    // toggle, a chip, a toggle chip, a tag chip, the text box, the
+    // drop-down, a tab, and a card's ⋯, title and route link.
     private static readonly string[] s_focusSpecimens =
     [
         "Button#Focused", "Button#PrimaryAtRest", "Button#QuietAtRest", "Button#Link", "ToggleButton#NavAtRest", "Button#ChipNoTarget", "ToggleButton#ToggleChip", "ToggleButton#TagChip",
