@@ -94,14 +94,14 @@ public sealed class PageHostTests : StorageCheckedTests
     // on the element and on its automation peer, with the automation id
     // PageHost, and its name is the shown page's title: the Board's, and
     // another page's when the navigator shows that page (here the Library's
-    // stand-in). The host shows no view of its own for the stand-in until the
-    // live rail (B6b), which rewrites this test to check that view too.
+    // stand-in), whose view is then the one the host shows, the Board's
+    // hidden (B6b).
     [TestMethod]
     public void ThePageHostIsTheMainLandmarkNamedByThePage()
     {
         using DiskLibrarySession session = OpenSession();
 
-        (AutomationLandmarkType? landmark, AutomationLandmarkType? peerLandmark, int mains, string id, string board, string other) = Headless.Run(() =>
+        (AutomationLandmarkType? landmark, AutomationLandmarkType? peerLandmark, int mains, string id, string board, string other, string otherShown) = Headless.Run(() =>
         {
             using BoardWindow window = BoardWindow.Show(session, ThemeVariant.Light);
             PageHost host = Find<PageHost>(window.Window, "PageHost");
@@ -112,8 +112,10 @@ public sealed class PageHostTests : StorageCheckedTests
 
             Go(window.Shell, PageKey.Library);
             string otherName = peer.GetName() ?? string.Empty;
+            string shown = string.Join(", ", host.Children.Where(child => child.IsVisible)
+                .Select(child => child.GetType().Name + (ReferenceEquals(child.DataContext, window.Shell.CurrentPage) ? " of the page shown" : " of another page")));
             Go(window.Shell, PageKey.Board);
-            return (AutomationProperties.GetLandmarkType(host), peer.GetLandmarkType(), count, peer.GetAutomationId() ?? string.Empty, boardName, otherName);
+            return (AutomationProperties.GetLandmarkType(host), peer.GetLandmarkType(), count, peer.GetAutomationId() ?? string.Empty, boardName, otherName, shown);
         });
 
         Assert.AreEqual(AutomationLandmarkType.Main, landmark, "The page host's landmark.");
@@ -122,6 +124,7 @@ public sealed class PageHostTests : StorageCheckedTests
         Assert.AreEqual("PageHost", id);
         Assert.AreEqual("Board", board, "The host is named by the Board's title while the Board is shown.");
         Assert.AreEqual("Library", other, "The host is named by the page shown.");
+        Assert.AreEqual("PageBeingBuiltView of the page shown", otherShown, "The views the host shows while Library's stand-in is the page.");
     }
 
     // The window's pages come from the catalog through the shell's navigator,

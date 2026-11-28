@@ -57,6 +57,10 @@ public sealed class Navigator : INavigator
 
     public PageRequest? BackTarget => _back.FirstOrDefault(IsHeld);
 
+    // Whether the page is one the navigator made and keeps, to show again on
+    // the next visit; false for a page made afresh on each visit.
+    public bool Keeps(IPage page) => _kept.ContainsValue(page);
+
     public async Task<bool> GoAsync(PageRequest request, bool recordHistory = true)
     {
         ArgumentNullException.ThrowIfNull(request);

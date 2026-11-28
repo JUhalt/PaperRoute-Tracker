@@ -65,8 +65,11 @@ namespace PaperRoute.Desktop.Tests;
 public sealed class HiddenShelfPreparationTests : StorageCheckedTests
 {
     private const string PublishedName = "PublishedShelf";
-    private const int ExampleTabLimit = 120;
-    private const int FiveHundredTabLimit = 40;
+    // The tree tests' own limits: T6 compares with their checked-in trees, and
+    // the rail's stops count in the walk, so a copy kept here went stale when
+    // the rail's Online, Settings and Help items became live.
+    private const int ExampleTabLimit = AccessibilityTreeTests.ExampleTabLimit;
+    private const int FiveHundredTabLimit = AccessibilityTreeTests.FiveHundredTabLimit;
 
     // W, then the ladder's capped L steps and the full-size one.
     private const int FirstPreparationSteps = 1 + HiddenShelfPreparer.LadderSteps + 1;

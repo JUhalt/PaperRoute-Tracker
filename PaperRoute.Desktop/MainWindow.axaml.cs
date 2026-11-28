@@ -10,8 +10,10 @@ namespace PaperRoute.Desktop;
 
 // The shell's window (d1 4.1; shell design B5). Its window-wide keys are
 // today's that the trial keeps (Form1.vb:2553-2565, 2589-2591; d1 1.2, 4.5):
-// Ctrl+1 (and Ctrl+NumPad1) shows the Board, Ctrl+F shows the Board and puts
-// the keyboard in its search box with the text selected, F1 gives a notice.
+// Ctrl+1 (and Ctrl+NumPad1) shows the Board, from any page, Ctrl+F shows the
+// Board and puts the keyboard in its search box with the text selected, F1
+// gives a notice. The rail opens every page (B6b); the other page keys come
+// from one key map in B7.
 // Esc is not bound: on the Board it does nothing. Ctrl+2 to Ctrl+6 and
 // Alt+Left/Right do nothing in the trial, so they are not bound. The
 // bindings are made here, with the shell's own commands, whenever the
@@ -45,7 +47,12 @@ public partial class MainWindow : Window
         _requestedStart = new Size(Width, Height);
         _requestedMinimum = new Size(MinWidth, MinHeight);
         FitToScreen();
-        DataContextChanged += (_, _) => BindKeys(DataContext as ShellViewModel);
+        DataContextChanged += (_, _) =>
+        {
+            var shell = DataContext as ShellViewModel;
+            PageHost.Keeps = shell is null ? null : shell.Keeps;
+            BindKeys(shell);
+        };
     }
 
     // The start size and the minimum for a working area of a screen, in its
@@ -211,18 +218,26 @@ public partial class MainWindow : Window
 
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.D1, KeyModifiers.Control), Command = shell.ShowBoardCommand });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.NumPad1, KeyModifiers.Control), Command = shell.ShowBoardCommand });
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F, KeyModifiers.Control), Command = new RelayCommand(() => SearchBoard(shell)) });
+        KeyBindings.Add(new KeyBinding
+        {
+            Gesture = new KeyGesture(Key.F, KeyModifiers.Control),
+            Command = new AsyncRelayCommand(() => SearchBoardAsync(shell), AsyncRelayCommandOptions.AllowConcurrentExecutions),
+        });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F1), Command = shell.ShowHelpCommand });
     }
 
-    // Ctrl+F (Form1.vb ProcessCmdKey, :2553-2560): the Board first, then its search.
-    private void SearchBoard(ShellViewModel shell)
+    // Ctrl+F (Form1.vb ProcessCmdKey, :2553-2560): the Board first, then its
+    // search, unless the page shown would not be left. A command like the
+    // rail's and Ctrl+1's: always executable, so the key is always consumed as
+    // today, and a fault in the move (a page's leave guard that throws) is
+    // thrown again on the interface thread, as theirs are. The move ends at
+    // once unless the page shown asks first.
+    private async Task SearchBoardAsync(ShellViewModel shell)
     {
-        if (shell.ShowBoardCommand.CanExecute(null))
+        await shell.ShowBoardCommand.ExecuteAsync(null);
+        if (ReferenceEquals(shell.CurrentPage, shell.Board))
         {
-            shell.ShowBoardCommand.Execute(null);
+            BoardView.FocusSearch();
         }
-
-        BoardView.FocusSearch();
     }
 }

@@ -12,7 +12,7 @@
     pressed chip     the selection pair, outlined in its fill (FilterChip.vb:203-208, 226)
     chip focus       a 2 px ring in the text colour, not the hyperlink colour (FilterChip.vb:228-233)
     quiet button     outlined in CardBorder, the window text, since its fill is the window colour too (ActionButton.vb:227-230)
-    motion           none: hovers and focus change at once (UiMotion.vb:49)
+    motion           none: hovers, focus and the rail's checked page change at once (UiMotion.vb:49)
     text selection   the selection pair; Fluent's own is the OS accent
     drop-down list   its popup and items in the window's colours, the chosen and
                      hovered item in the selection pair, as Windows draws a list
@@ -50,7 +50,7 @@
   <Style Selector=":is(TopLevel).contrast Border.card.interactive">
     <Setter Property="Transitions" Value="{x:Null}" />
   </Style>
-  <Style Selector=":is(TopLevel).contrast Button /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ToggleButton /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector=":is(TopLevel).contrast Button /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ToggleButton /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast RadioButton.rail /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Transitions" Value="{x:Null}" />
   </Style>
 

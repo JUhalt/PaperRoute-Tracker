@@ -13,8 +13,9 @@
                      hovered   HoverBackground
                      checked   AccentMutedBackground; glyph and label Accent,
                                the label bold
-                     off       no fill; glyph and label MutedText (the trial's
-                               disabled items, d1 1.2)
+                     off       no fill; glyph and label MutedText (an item whose
+                               command cannot run; every item is live since
+                               the shell's B6b)
                    focus: a 2 px AccentSecondary ring 1.5 px inside the edge
     rail-badge     a count at the right: a pill in WarningMutedBackground
                    with Warning ink, 0.8 x the base bold (11 px)

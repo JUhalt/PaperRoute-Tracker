@@ -14,8 +14,9 @@ namespace PaperRoute.ViewModels.Board;
 //
 // The cards' commands (step 9) are here, as d1 3.3 lists them: opening a card
 // and viewing its route give the trial's notices (d1 1.2), and the tag strip
-// puts a card's first tag in the search. Step 8's view brings the notices of
-// the controls it shows: View in Deadlines and the welcome's links. A shelf
+// puts a card's first tag in the search. View in Deadlines and the welcome's
+// two page links open their pages (shell design B6b); the welcome's other
+// buttons and links give the trial's notices. A shelf
 // is realized (its cards made by the view) when it is first shown (d1 4.4).
 // It is a page (shell design 2.3): titled, kept, and never refusing a leave.
 public sealed partial class BoardViewModel : ObservableObject, IPage
@@ -133,10 +134,6 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
         _session.LibraryChanged += OnLibraryChanged;
     }
 
-    // View in Deadlines opens Deadlines today (Form1.vb:507); in the trial it
-    // gives a notice (d1 1.2).
-    public const string DeadlinesNotice = "Deadlines is not part of the trial.";
-
     // Opening a card and viewing its route (d1 1.2), with the card's title.
     public const string OpenNoticeFormat = "Opening a manuscript is not part of the trial: {0}.";
 
@@ -155,6 +152,11 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
     // Where the Board's notices go: the shell's notice strip. Null until the
     // shell is made, and then a notice is dropped.
     public IInteractions? Interactions { get; set; }
+
+    // The one way to switch pages (shell design 2.2), which View in Deadlines
+    // and the welcome's page links take. Null until the shell is made, and
+    // then a link does nothing.
+    public INavigator? Navigator { get; set; }
 
     // The page host's name while the Board is shown.
     string IPage.Title => "Board";
@@ -327,9 +329,20 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
         Render();
     }
 
-    // View in Deadlines (d1 1.2).
+    // View in Deadlines opens Deadlines (Form1.vb:507; shell design B6b).
     [RelayCommand]
-    private void ViewDeadlines() => Interactions?.Notice(DeadlinesNotice);
+    private Task ViewDeadlinesAsync() => OpenPageAsync(PageKey.Deadlines);
+
+    // The welcome's links to a page (Form1.Welcome.vb:104-107, 241-243):
+    // Import Existing Work opens Import & Export, ORCID works the Library.
+    [RelayCommand]
+    private async Task OpenPageAsync(PageKey? page)
+    {
+        if (page is { } key && Navigator is { } navigator)
+        {
+            await navigator.GoAsync(new PageRequest(key));
+        }
+    }
 
     // A card opened (d1 1.2): OpenRequested, and the notice. Nothing else.
     [RelayCommand]
