@@ -354,6 +354,12 @@ Invoke-Case "file names: a matrix that contradicts Velopack's names throws" {
     Assert-Throws 'forbidden name' '*-Portable.zip' { Get-ExpectedAssets -Matrix $zipForbidden -Rid 'osx-x64' -Identity release -Track stable -Version '1.1.0' }
     $defaultChannel = New-DoctoredMatrix { param($m) (Get-Row $m 'linux-x64').stable = 'linux' }
     Assert-Throws 'channel suffix' 'linux' { Get-ExpectedAssets -Matrix $defaultChannel -Rid 'linux-x64' -Identity release -Track stable -Version '1.1.0' }
+    # The refusal says what Velopack does on each system's default channel.
+    Assert-Throws 'channel suffix' "'linux', Velopack's default channel on Linux, where Velopack 1.2.161 leaves the channel out of the AppImage's name" { Get-ExpectedAssets -Matrix $defaultChannel -Rid 'linux-x64' -Identity release -Track stable -Version '1.1.0' }
+    $winChannel = New-DoctoredMatrix { param($m) (Get-Row $m 'win-x64').preview = 'win' }
+    Assert-Throws 'channel suffix' "'win', Velopack's default channel on Windows, where Velopack 1.2.161 leaves the channel out of the packages' names" { Get-ExpectedAssets -Matrix $winChannel -Rid 'win-x64' -Identity release -Track preview -Version '1.1.0-preview.1' }
+    $osxChannel = New-DoctoredMatrix { param($m) (Get-Row $m 'osx-arm64').stable = 'osx' }
+    Assert-Throws 'channel suffix' "'osx', Velopack's default channel on macOS, where Velopack 1.2.161 keeps the channel in every name" { Get-ExpectedAssets -Matrix $osxChannel -Rid 'osx-arm64' -Identity release -Track stable -Version '1.1.0' }
 }
 
 Invoke-Case 'native files: each system lists its runtime and drawing libraries' {

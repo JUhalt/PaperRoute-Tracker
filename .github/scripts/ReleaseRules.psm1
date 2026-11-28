@@ -33,9 +33,18 @@ $script:Tracks = @('stable', 'preview')
 $script:Identities = @('release', 'rehearsal')
 $script:Systems = @('Windows', 'Linux', 'macOS')
 
-# Velopack 1.2.161 leaves the channel out of a file's name when the channel is
-# the system's default (DefaultName.GetDefaultChannel), so no row may use one.
+# On its default channel (DefaultName.GetDefaultChannel) Velopack 1.2.161
+# leaves the channel out of the Windows packages' names (win; the Setup keeps
+# it) and out of the AppImage's name (linux; the packages keep it), so the
+# names Get-ExpectedAssets gives would be wrong; no row may use a system's
+# default channel. On macOS (osx) every name keeps the channel; the rule is
+# kept there only so that every row has a channel of its own.
 $script:DefaultChannels = @{ Windows = 'win'; Linux = 'linux'; macOS = 'osx' }
+$script:DefaultChannelEffects = @{
+    Windows = "Velopack 1.2.161 leaves the channel out of the packages' names"
+    Linux   = "Velopack 1.2.161 leaves the channel out of the AppImage's name"
+    macOS   = 'Velopack 1.2.161 keeps the channel in every name, and the rule holds only so that every row has a channel of its own'
+}
 
 # The icon each system's pack takes (release design 2.4, step 7).
 $script:IconExtensions = @{ Windows = '.ico'; Linux = '.png'; macOS = '.icns' }
@@ -338,9 +347,13 @@ function Select-DeltaBase {
 
 <#
 .SYNOPSIS
-The files Velopack 1.2.161 makes for one row, identity, track and version:
-the row's one download, the full package, the delta package when there is a
-base, and the channel's feed. Throws when the matrix's download or forbidden
+The release assets Velopack 1.2.161 uploads for one row, identity, track and
+version (the names in its assets.<channel>.json, plus the feed): the row's one
+download, the full package, the delta package when there is a base, and
+releases.<channel>.json. The output folder also holds assets.<channel>.json
+and RELEASES-<channel>, which are not uploaded, and may hold earlier packages
+downloaded as delta bases, so compare this list with the uploads, not with a
+listing of that folder. Throws when the matrix's download or forbidden
 patterns contradict those names.
 #>
 function Get-ExpectedAssets {
@@ -359,7 +372,7 @@ function Get-ExpectedAssets {
     $id = (Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity).packId
     $channel = Get-ReleaseChannel -Matrix $Matrix -Rid $Rid -Track $Track
     if ($channel -ceq $script:DefaultChannels[$system]) {
-        throw (New-RuleError 'channel suffix' "Row '$Rid' uses '$channel', Velopack's default channel on $system, whose file names carry no channel; every row needs a channel of its own.")
+        throw (New-RuleError 'channel suffix' "Row '$Rid' uses '$channel', Velopack's default channel on $system, where $($script:DefaultChannelEffects[$system]); no row may use a system's default channel.")
     }
     if ($DeltaBase) {
         if (-not (Test-DeltaBase -BaseVersion $DeltaBase)) {
