@@ -136,7 +136,7 @@ public sealed class MacKeychainRunnerTests
             WriteInTheStepsKeychain(account);
 
             Assert.AreEqual(KeyringAnswer.Found, keychain.TryGet(Service, account, out byte[]? back), "The stored item was not found.");
-            CollectionAssert.AreEqual(first, back, $"The item read back is not the made-up value of {first.Length} bytes that was stored.");
+            Assert.IsTrue(back is not null && back.AsSpan().SequenceEqual(first), $"The item read back is not the made-up value of {first.Length} bytes that was stored.");
             Write("read back", calls.Take("SecItemCopyMatching", 1), $"{back?.Length} bytes, the same as stored");
 
             Assert.AreEqual(KeyringAnswer.Found, keychain.TrySet(Service, account, second), "A store over the item was not taken.");
@@ -145,7 +145,7 @@ public sealed class MacKeychainRunnerTests
             Write("overwrite", overwrite, $"a made-up value of {second.Length} bytes over the first");
 
             Assert.AreEqual(KeyringAnswer.Found, keychain.TryGet(Service, account, out back), "The overwritten item was not found.");
-            CollectionAssert.AreEqual(second, back, $"The item read back is not the made-up value of {second.Length} bytes stored last.");
+            Assert.IsTrue(back is not null && back.AsSpan().SequenceEqual(second), $"The item read back is not the made-up value of {second.Length} bytes stored last.");
             Write("read back", calls.Take("SecItemCopyMatching", 1), $"{back?.Length} bytes, the value stored last");
 
             Assert.AreEqual(MacKeychain.Success, calls.DeletePassword(Service, account), "The item could not be deleted.");

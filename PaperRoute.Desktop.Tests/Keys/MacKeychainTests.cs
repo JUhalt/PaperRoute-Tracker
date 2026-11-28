@@ -80,7 +80,7 @@ public sealed class MacKeychainTests
         // The person answers Deny (or a wrong password) at the system's question.
         var calls = new FakeKeychainCalls { CopyStatus = status };
         calls.Hold(Service, Account, master);
-        var protector = new KeyringSecretProtector(new MacKeychain(calls), () => false, Account);
+        var protector = new KeyringSecretProtector(new MacKeychain(calls), () => false, Account, clock: new ManualClock());
         protector.AllowMasterKeyCreation();
         var store = new ProtectedKeyStore(folder, protector);
 
@@ -90,7 +90,7 @@ public sealed class MacKeychainTests
         Assert.IsInstanceOfType<InvalidOperationException>(saving, "A save through a refused keychain did not say why.");
         Assert.AreEqual("The keyring refused PaperRoute's request.", saving?.Message, "A save through a refused keychain gave another reason.");
         Assert.AreEqual(1, FilesIn(folder).Length, "A save through a refused keychain wrote a key file.");
-        CollectionAssert.AreEqual(master, calls.Held(Service, Account), "The master key in the keychain changed.");
+        Assert.IsTrue(calls.Held(Service, Account) is { } held && held.AsSpan().SequenceEqual(master), $"The master key of {master.Length} bytes in the keychain changed.");
     }
 
     [TestMethod]
@@ -106,7 +106,7 @@ public sealed class MacKeychainTests
 
         CollectionAssert.AreEqual(new[] { "SecItemAdd", "SecItemAdd", "SecItemUpdate" }, calls.Calls, "A duplicate add was not followed by one update.");
         Assert.AreEqual(KeyringAnswer.Found, keychain.TryGet(Service, Account, out byte[]? back), "The stored item was not found.");
-        CollectionAssert.AreEqual(second, back, "The item does not hold what was stored last.");
+        Assert.IsTrue(back is not null && back.AsSpan().SequenceEqual(second), $"The item does not hold the {second.Length} bytes stored last.");
 
         calls.UpdateStatus = MacKeychain.UserCanceled;
         Assert.AreEqual(KeyringAnswer.Refused, keychain.TrySet(Service, Account, first), "A refused update was taken as stored.");
@@ -254,7 +254,7 @@ public sealed class MacKeychainTests
         foreach (int status in failures)
         {
             var calls = new FakeKeychainCalls { AddStatus = status };
-            var protector = new KeyringSecretProtector(new MacKeychain(calls), () => false, Account);
+            var protector = new KeyringSecretProtector(new MacKeychain(calls), () => false, Account, clock: new ManualClock());
             protector.AllowMasterKeyCreation();
             var store = new ProtectedKeyStore(NewFolder(), protector);
             string key = NewKey();
