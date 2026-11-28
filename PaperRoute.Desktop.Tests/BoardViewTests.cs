@@ -722,7 +722,12 @@ public sealed class BoardViewTests : StorageCheckedTests
             long nextAt = began[^1] + (long)gap.TotalMilliseconds;
             BoardWindow.WaitFor(() => false, TimeSpan.FromMilliseconds(Math.Max(0, nextAt - clock.ElapsedMilliseconds)));
 
-            // At least 240 ms after the first key: a wait that did not restart would have rendered by now.
+            // At least 240 ms after the first key began, and at least the gap
+            // after the second key began, which was not before the first key
+            // ended. A wait that no key restarted started within the first
+            // key, so it is due at most 80 ms from now: it has rendered by now
+            // if the first key took under 40 ms, and otherwise the check that
+            // the render waited the app's full wait after the last key fails it.
             int beforeLastKey = board.Board.RenderCount - start;
             long lastKeyAt = clock.ElapsedMilliseconds;
             var sinceLastKey = Stopwatch.StartNew();
@@ -754,6 +759,9 @@ public sealed class BoardViewTests : StorageCheckedTests
             $"The runner stalled: {longest} ms passed from one key's start to the next key's end, more than the app's wait, so this run cannot show that a key restarts it ({keys}).");
         Assert.AreEqual(0, beforeLastKey, $"No render {lastKeyAt} ms after the first key: each key restarts the wait.");
         Assert.AreEqual(1, afterWait, "One render after the wait, for three keys.");
+
+        // However long the keys took, this fails a wait that no key
+        // restarted: it was due at most 80 ms after the last key.
         Assert.IsGreaterThanOrEqualTo(190L, waited, $"The render waited {waited} ms after the last key; the wait is {BoardViewModel.SearchDelay.TotalMilliseconds} ms.");
         Assert.AreEqual("Pipeline (1 of 5)", tab, "\"mem\" matches the sleep and memory manuscript only.");
     }
