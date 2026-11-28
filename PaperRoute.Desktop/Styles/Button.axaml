@@ -80,7 +80,7 @@
     <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
   </Style>
 
-  <!-- Quiet: link-like actions inside content, such as a card's "⋯". -->
+  <!-- Quiet: link-like actions inside content, such as a card's "···" (More). -->
   <Style Selector="Button.quiet">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
