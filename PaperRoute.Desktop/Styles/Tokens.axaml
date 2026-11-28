@@ -21,12 +21,15 @@
     A focus ring inside a button (2 px in) or a rail item (1.5 px in);
     Appendix C writes ControlRadius for the button's, and the trial's 6 is
     kept until question 7 of the harness design is answered. A link's focus
-    frame. A rail item's corners
-    (RailItems.vb, and Appendix C's icon pill).
+    frame. A rail item's corners (RailItems.vb). The icon pill's corners
+    (Appendix C.4; today's Deadlines kind badge, DeadlineRow.vb), the same
+    7 as a rail item's but a token of its own, as the two need not move
+    together.
   -->
   <CornerRadius x:Key="FocusRingRadius">6</CornerRadius>
   <CornerRadius x:Key="LinkFocusRadius">4</CornerRadius>
   <CornerRadius x:Key="RailItemRadius">7</CornerRadius>
+  <CornerRadius x:Key="PillIconRadius">7</CornerRadius>
 
   <!-- Spacing (UiTheme.vb:14-18), logical pixels. -->
   <x:Double x:Key="SpaceXs">4</x:Double>

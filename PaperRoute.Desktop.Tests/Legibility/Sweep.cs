@@ -67,7 +67,7 @@ internal static class Sweep
     [
         .. TargetSurfaceCatalog.Surfaces.Select(surface =>
             new SweepSubject(surface.Key, surface.Library, 1280, 800, session => surface.Create(session ?? throw new InvalidOperationException($"{surface.Key} needs a library.")))),
-        new SweepSubject("Styles/Gallery", null, 1280, 900, _ => new StyleGallery(), view => ((StyleGallery)view).FocusTheFocusedButton()),
+        new SweepSubject("Styles/Gallery", null, StyleGallery.ShownWidth, StyleGallery.ShownHeight, _ => new StyleGallery(), view => ((StyleGallery)view).FocusTheFocusedButton()),
     ];
 
     // How far around a focusable control R9 looks for what taking focus

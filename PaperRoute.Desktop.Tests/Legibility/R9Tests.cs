@@ -20,13 +20,16 @@ public sealed class R9Tests : StorageCheckedTests
 
     private static readonly string[] s_focusColumns = ["theme case", "subject", "control", "window", "changed", "strongest ratio", "margin", "area", "not judged"];
 
-    // The gallery's bordered specimens (part 2.4): a card, each button role,
-    // a chip in each size, a pill, a tag, the text box, the drop-down and the
+    // The gallery's bordered specimens (part 2.4): a card of each class with
+    // an outline, each button role, a chip in each size, a stage pill and a
+    // pill of each kind S5b added, a tag, the text box, the drop-down and the
     // ⋯ button.
     private static readonly string[] s_borderedSpecimens =
     [
-        "Border#CardAtRest", "Button#SecondaryAtRest", "Button#PrimaryAtRest", "Button#QuietAtRest", "Button#DangerAtRest",
-        "Button#ChipNoTarget", "Button#ChipCompact", "ToggleButton#TagChip", "Border#PillStageIdea", "Border#TagTeal", "TextBox#TextBoxAtRest", "ComboBox#ComboAtRest", "Button#CardAtRestMore",
+        "Border#CardAtRest", "Border#CardCompact", "Border#CardTitled", "Border#CardSelected", "Border#CardStripeDanger", "Border#CardStripeWarning",
+        "Button#SecondaryAtRest", "Button#PrimaryAtRest", "Button#QuietAtRest", "Button#DangerAtRest",
+        "Button#ChipNoTarget", "Button#ChipCompact", "ToggleButton#TagChip", "Border#PillStageIdea", "Border#PillNeutral", "Border#PillSuccess", "Border#PillInfo", "Border#PillIcon",
+        "Border#TagTeal", "TextBox#TextBoxAtRest", "ComboBox#ComboAtRest", "Button#CardAtRestMore",
     ];
 
     // The gallery's focusable specimens: a button of each kind, the nav

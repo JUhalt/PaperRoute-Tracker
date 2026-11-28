@@ -17,12 +17,16 @@ namespace PaperRoute.Desktop.Tests.Styles;
 [TestClass]
 public sealed class StyleFamilyTests
 {
-    // Appendix C's classes of the families built so far (C.2 buttons, C.5
-    // chips; the harness design, part 3.2), each as the control it styles and
-    // the classes one specimen carries together. A Button entry is met by a
-    // toggle too, as the chip family styles both; a ToggleButton entry only
-    // by a toggle. The pull requests of the card, pill and tab families add
-    // theirs.
+    // Appendix C's classes of the families built so far (C.2 buttons, C.3
+    // cards, C.4 pills, C.5 chips; the harness design, part 3.2), each as the
+    // control it styles and the classes one specimen carries together. A
+    // Button entry is met by a toggle too, as the chip family styles both; a
+    // ToggleButton entry only by a toggle. The tab family's pull request adds
+    // its own. A card's stripe is an element of its own (Card.axaml), so its
+    // tones are entries of Border.card-stripe, where Appendix C.3 writes the
+    // card classes stripe-danger and stripe-warning. The pill's neutral tone
+    // is not one of Appendix C.4's classes but the inventory's (section
+    // 7.3), held here with them.
     private static readonly (Type Control, string[] Classes)[] s_appendixCClasses =
     [
         (typeof(Button), ["secondary"]),
@@ -32,6 +36,35 @@ public sealed class StyleFamilyTests
         (typeof(Button), ["compact"]),
         (typeof(Button), ["quiet", "icon"]),
         (typeof(ToggleButton), ["nav"]),
+        (typeof(Border), ["card"]),
+        (typeof(Border), ["card", "compact"]),
+        (typeof(Border), ["card", "titled"]),
+        (typeof(TextBlock), ["card-title"]),
+        (typeof(Border), ["card", "interactive"]),
+        (typeof(Border), ["card", "selected"]),
+        (typeof(Border), ["card", "striped"]),
+        (typeof(Border), ["card-stripe", "danger"]),
+        (typeof(Border), ["card-stripe", "warning"]),
+        (typeof(Border), ["card", "callout"]),
+        (typeof(Border), ["card", "callout", "info"]),
+        (typeof(Border), ["card", "callout", "warning"]),
+        (typeof(Border), ["pill"]),
+        (typeof(Border), ["pill", "count"]),
+        (typeof(Border), ["pill", "neutral"]),
+        (typeof(Border), ["pill", "accent"]),
+        (typeof(Border), ["pill", "success"]),
+        (typeof(Border), ["pill", "warning"]),
+        (typeof(Border), ["pill", "danger"]),
+        (typeof(Border), ["pill", "info"]),
+        (typeof(Border), ["pill", "icon"]),
+        (typeof(Border), ["pill", "stage-idea"]),
+        (typeof(Border), ["pill", "stage-draft"]),
+        (typeof(Border), ["pill", "stage-submitted"]),
+        (typeof(Border), ["pill", "stage-under-review"]),
+        (typeof(Border), ["pill", "stage-revision"]),
+        (typeof(Border), ["pill", "stage-accepted"]),
+        (typeof(Border), ["pill", "stage-in-press"]),
+        (typeof(Border), ["pill", "stage-published"]),
         (typeof(ToggleButton), ["chip"]),
         (typeof(Button), ["chip", "warning"]),
         (typeof(Button), ["chip", "danger"]),
