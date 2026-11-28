@@ -31,6 +31,19 @@ public sealed partial class PackScriptTests
         "ManualCertification/Build-ReleaseCandidate.ps1",
     ];
 
+    // Files that still sign ad hoc by hand, each with the one pull request
+    // that moves it onto Invoke-AdHocSigning in ReleaseRules.psm1 (release
+    // design 2.5.1, step 1). PK2 left build.yml's step "Sign the published
+    // trial ad hoc where macOS needs it" as it was, because many pull requests
+    // were changing build.yml at once; it signs on Apple silicon only, where
+    // the shared function signs on both Mac rows. Its owner is the start-up
+    // design's A1 (build 6), which reworks the macOS job's signing anyway. A
+    // file that no longer signs by hand must leave the list.
+    private static readonly (string Path, string Owner)[] HandSigningAllowList =
+    [
+        (".github/workflows/build.yml", "build 6 / A1"),
+    ];
+
     // The scripts v0.4 and v0.5 were certified with, kept as records
     // (Build-ReleaseCandidate.ps1 says so). They pack with that time's vpk,
     // and each accepts only its own release's version, so neither can pack a
@@ -233,6 +246,35 @@ public sealed partial class PackScriptTests
         {
             Assert.AreNotEqual(script, doctored, $"The doctored copy with {what} is the script itself.");
             Assert.IsNotEmpty(WindowStartProblems(doctored), $"A packing script with {what} is not reported.");
+        }
+    }
+
+    // Fails when ad hoc signing lives anywhere but Invoke-AdHocSigning in
+    // ReleaseRules.psm1 and the files of HandSigningAllowList, or when a file
+    // of that list no longer signs by hand (its entry is stale).
+    [TestMethod]
+    public void AdHocSigningHasOneHome()
+    {
+        Dictionary<string, string> scripts = RepositoryFiles(ScriptExtensions);
+        List<string> problems = HandSigningProblems(scripts);
+        Assert.IsEmpty(problems, "Ad hoc signing must have one home: " + string.Join(" ", problems));
+        TestContext.WriteLine("Signing by hand, each with its owner: " + string.Join(", ", HandSigningAllowList.Select(entry => $"{entry.Path} ({entry.Owner})")));
+
+        const string Home = ".github/scripts/ReleaseRules.psm1";
+        const string WorkflowSigning = "& codesign --force --sign - $file";
+        const string HomeSigning = "@('--force', '--sign', '-',";
+        Assert.IsTrue(scripts[".github/workflows/build.yml"].Contains(WorkflowSigning, StringComparison.Ordinal) && scripts[Home].Contains(HomeSigning, StringComparison.Ordinal),
+            "The workflow and the release rules hold no signing to doctor.");
+        (string What, Dictionary<string, string> Files)[] faults =
+        [
+            ("a new script that signs by hand", With(scripts, ".github/scripts/Sign-Bundle.ps1", "& codesign --force --sign - $bundle\n")),
+            ("a shell line that signs by hand", With(scripts, ".github/scripts/sign.sh", "codesign -s - --deep \"$1\"\n")),
+            ("a stale entry for a workflow that no longer signs by hand", With(scripts, ".github/workflows/build.yml", scripts[".github/workflows/build.yml"].Replace(WorkflowSigning, "Invoke-AdHocSigning", StringComparison.Ordinal))),
+            ("release rules that no longer sign", With(scripts, Home, scripts[Home].Replace(HomeSigning, "@('--verify',", StringComparison.Ordinal))),
+        ];
+        foreach ((string what, Dictionary<string, string> files) in faults)
+        {
+            Assert.IsNotEmpty(HandSigningProblems(files), $"A repository with {what} is not reported.");
         }
     }
 
@@ -689,6 +731,32 @@ public sealed partial class PackScriptTests
         return problems;
     }
 
+    // Every file that signs ad hoc by hand outside the shared function and
+    // the allow list, every stale entry of the list, and release rules that
+    // no longer sign (see AdHocSigningHasOneHome).
+    private static List<string> HandSigningProblems(Dictionary<string, string> scripts)
+    {
+        List<string> problems = [];
+        const string Home = ".github/scripts/ReleaseRules.psm1";
+        string[] signing = [.. scripts.Where(file => HandSigning().IsMatch(CodeOnly(file.Key, file.Value))).Select(file => file.Key).Order(StringComparer.Ordinal)];
+        foreach (string file in signing.Where(file => HandSigningAllowList.All(entry => entry.Path != file)))
+        {
+            problems.Add($"{file} signs ad hoc by hand; sign through Invoke-AdHocSigning in {Home} instead.");
+        }
+
+        foreach ((string path, string owner) in HandSigningAllowList.Where(entry => !signing.Contains(entry.Path)))
+        {
+            problems.Add($"{path} no longer signs by hand, so its entry ({owner}) must leave the allow list.");
+        }
+
+        if (!scripts.TryGetValue(Home, out string? rules) || !Block(rules, "function Invoke-AdHocSigning {").Contains("@('--force', '--sign', '-',", StringComparison.Ordinal))
+        {
+            problems.Add($"Invoke-AdHocSigning in {Home} does not sign with --force --sign -, so ad hoc signing has no home.");
+        }
+
+        return problems;
+    }
+
     // Every way a judged signature check could stop the packing script before
     // the packed start (see ASignatureFailureNeverHidesThePackedStart). The
     // signature step's parts are its tries at eight spaces, each closed by a
@@ -838,6 +906,11 @@ public sealed partial class PackScriptTests
 
     [GeneratedRegex(@"^\$\w+\.velopack$")]
     private static partial Regex MatrixRead();
+
+    // A call of codesign at the start of a line or after the call operator or
+    // a shell chain, with the ad hoc identity: --sign - or -s -.
+    [GeneratedRegex(@"(?m)(?:^\s*|&\s*)codesign\b[^\n]*\s(?:--sign|-s)\s+-(?=\s|$)")]
+    private static partial Regex HandSigning();
 
     [GeneratedRegex(@"\bthrow\b")]
     private static partial Regex ThrowWord();
