@@ -69,9 +69,11 @@ public sealed class ShellWindowTests : StorageCheckedTests
     // and only it, and checks it in the rail, and only it (3.1 rows 6 and
     // 16): the Board's declared view, or a page being built showing its title
     // and the issue its catalog row names. Settings, at the foot, shows its
-    // stand-in and checks none of the six; it is made afresh on each visit,
-    // so the host drops its view when it is left. Online opens Settings at
-    // its Online section (3.1 row 12), Help gives F1's notice until the Help
+    // stand-in and checks none of the six, and its item says "Current page"
+    // while it shows and nothing once left (shell design 6); it is made
+    // afresh on each visit, so the host drops its view when it is left.
+    // Online opens Settings at its Online section (3.1 row 12), and Settings'
+    // item says "Current page" then too; Help gives F1's notice until the Help
     // panel (B9), and the manuscript page, off the rail, has its view too, so
     // every page of the catalog has one (PageViews).
     [TestMethod]
@@ -114,6 +116,8 @@ public sealed class ShellWindowTests : StorageCheckedTests
                 found.Add("Settings: a rail page is checked while Settings shows");
             }
 
+            found.AddRange(CommandSays(commands[1], RailItemViewModel.CurrentPageHelp, "while Settings shows"));
+
             board.Click(items[1]);
             int settingsViews = host.Children.Count(child => child.DataContext is PageBeingBuiltViewModel { Title: "Settings" });
             if (settingsViews != 0)
@@ -121,12 +125,17 @@ public sealed class ShellWindowTests : StorageCheckedTests
                 found.Add($"After Settings was left the host still holds {settingsViews} of its views");
             }
 
+            found.AddRange(CommandSays(commands[1], string.Empty, "after Settings was left"));
+
             board.Click(commands[0]);
             found.AddRange(Shown(board, host, PageKey.Settings, "Settings", issues));
             if (board.Shell.Navigator.Current != new PageRequest(PageKey.Settings, Section: ShellViewModel.OnlineSection))
             {
                 found.Add($"Online opened {board.Shell.Navigator.Current}, not Settings at its Online section");
             }
+
+            found.AddRange(CommandSays(commands[1], RailItemViewModel.CurrentPageHelp, "while Online's Settings shows"));
+            found.AddRange(CommandSays(commands[0], string.Empty, "on Online while Settings shows"));
 
             board.Click(commands[2]);
             if (board.Shell.Notice != ShellViewModel.HelpNotice)
@@ -481,6 +490,18 @@ public sealed class ShellWindowTests : StorageCheckedTests
         if (heading != title || sentence != expected)
         {
             yield return $"{title}: the stand-in shows \"{heading}\" and \"{sentence}\", not \"{title}\" and \"{expected}\"";
+        }
+    }
+
+    // What is wrong with a rail command's description: the one the button
+    // gives a screen reader, which for Settings is "Current page" while its
+    // page shows (shell design 6) and else none.
+    private static IEnumerable<string> CommandSays(Button command, string expected, string when)
+    {
+        string help = AutomationProperties.GetHelpText(command) ?? string.Empty;
+        if (help != expected)
+        {
+            yield return $"{AutomationProperties.GetName(command)} {when}: the description is \"{help}\", not \"{expected}\"";
         }
     }
 

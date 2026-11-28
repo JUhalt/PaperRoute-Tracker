@@ -236,7 +236,8 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
     // The rail checks the page shown, and nothing while a page off its pages
     // shows (Settings, a manuscript). Its pages are one Tab stop: the checked
-    // one, or the Board while none is checked (shell design 6).
+    // one, or the Board while none is checked (shell design 6). While
+    // Settings shows, its item says "Current page" (the Settings row).
     private void CheckThePageShown()
     {
         PageKey? shown = _navigator.Current?.Page;
@@ -245,6 +246,11 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         {
             item.IsSelected = item.Page == shown;
             item.IsTabStop = any ? item.IsSelected : item.Page == PageKey.Board;
+        }
+
+        foreach (RailItemViewModel item in RailCommands)
+        {
+            item.IsCurrent = item.Page is not null && item.Page == shown;
         }
     }
 

@@ -24,6 +24,12 @@ public sealed partial class RailItemViewModel : ObservableObject
     [ObservableProperty]
     private bool _isSelected;
 
+    // A command item whose page shows, which only Settings has (shell design
+    // 6): no radio button says so, so its description does.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HelpText))]
+    private bool _isCurrent;
+
     // The rail's pages are one Tab stop (shell design 6): only the checked
     // page is one, or the Board while none of them is checked.
     [ObservableProperty]
@@ -64,9 +70,13 @@ public sealed partial class RailItemViewModel : ObservableObject
     // "Board (Ctrl+1)" as today.
     public string ToolTip => Shortcut is null ? Label : Label + " (" + Shortcut + ")";
 
-    // Today's description of a count ("3 due", RailItems.vb:265); empty
-    // without one.
-    public string HelpText => HasCount ? CountText + " due" : string.Empty;
+    // "Current page" while the item's page shows, for an item that is not a
+    // page of the rail (shell design 6, the Settings row).
+    public const string CurrentPageHelp = "Current page";
+
+    // "Current page" for a current command item; else today's description of
+    // a count ("3 due", RailItems.vb:265); empty without one.
+    public string HelpText => IsCurrent ? CurrentPageHelp : HasCount ? CountText + " due" : string.Empty;
 
     // Says IsSelected again, unchanged: after a refused leave, a clicked radio
     // button has checked itself, and the rail must show the page still shown
