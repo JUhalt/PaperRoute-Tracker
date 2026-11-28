@@ -922,6 +922,9 @@ public sealed class CardViewTests : StorageCheckedTests
                         board.Window.UpdateLayout();
                     }
 
+                    // A card reused for another manuscript eases its border and
+                    // buttons to the new card's brushes: the picture waits (#473).
+                    Easing.WaitUntilSteady(board.Window);
                     string path = Pictures.Save(board.Window, $"board-500-pipeline-b-{place}-{theme}", TestContext);
                     IReadOnlyList<CardView> views = board.Cards("PipelineShelf");
                     List<int> indexes = views.Select(view => model.Cards.IndexOf((CardViewModel)view.DataContext!)).ToList();

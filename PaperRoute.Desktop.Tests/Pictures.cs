@@ -51,11 +51,20 @@ internal static class Pictures
         // dispatcher loop: BoardWindow.WaitFor.) A value that is easing when
         // the picture is taken can stay at a shade in between, or at its
         // first value. So nothing in a picture may be easing: a state set
-        // before the window is shown applies with no transition, and the
-        // gallery's pressed specimens have theirs taken away
-        // (StyleGallery.Pressed; GalleryStateTests.NoStateSpecimenEasesIntoItsState).
+        // before the window is shown applies with no transition, the
+        // gallery's pressed rules write no eased value
+        // (StyleGallery.Pressed; GalleryStateTests.NoStateSpecimenEasesIntoItsState),
+        // and a test that changes a state after the window is shown waits
+        // for it (Easing.WaitUntilSteady). A picture of a window that a
+        // transition wrote to since it was last waited steady fails here,
+        // however quick or slow the machine was (Easing; #473).
         AvaloniaHeadlessPlatform.ForceRenderTimerTick(30);
         Dispatcher.UIThread.RunJobs();
+        IReadOnlyList<string> unsteady = Easing.Unsteady(window);
+        Assert.IsEmpty(
+            unsteady,
+            $"The picture \"{name}\" would show values a transition was easing, at whatever shade the machine's speed left them: " +
+            "wait for them first (Easing.WaitUntilSteady) or take the transition away." + Environment.NewLine + string.Join(Environment.NewLine, unsteady));
 
         using WriteableBitmap? captured = window.CaptureRenderedFrame();
         Assert.IsNotNull(captured, $"The headless platform captured no frame for the picture \"{name}\".");
