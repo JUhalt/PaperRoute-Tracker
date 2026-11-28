@@ -10,8 +10,10 @@
 
   Hovered, a neutral chip fills with HoverBackground and a toned one (active
   included) with its fill 40 % back to the card (the *ChipHoverBrush tokens
-  ThemeTokens adds), easing over 100 ms. Padding 10,3, fully rounded; focus is a
-  2 px AccentSecondary ring 1.5 px inside the edge.
+  ThemeTokens adds), easing over 100 ms by the face's transition in
+  Button.axaml, which every button and toggle shares; held, it shows at once.
+  Padding 10,3, fully rounded; focus is a 2 px AccentSecondary ring 1.5 px
+  inside the edge.
 
   Written for both Button.chip (the Board's chips: a press button whose
   "active" class is bound to the view model) and ToggleButton.chip (later,
@@ -42,19 +44,25 @@
       </FocusAdornerTemplate>
     </Setter>
   </Style>
-  <Style Selector="Button.chip /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Transitions">
-      <Transitions>
-        <BrushTransition Property="Background" Duration="{DynamicResource HoverDuration}" />
-      </Transitions>
-    </Setter>
-  </Style>
   <Style Selector="Button.chip:pressed, ToggleButton.chip:pressed">
+    <Setter Property="Transitions" Value="{x:Null}" />
     <Setter Property="RenderTransform" Value="{x:Null}" />
   </Style>
 
-  <!-- Neutral, hovered or held. -->
-  <Style Selector="Button.chip:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.chip:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip:pressed /template/ ContentPresenter#PART_ContentPresenter">
+  <!--
+    Neutral, hovered; then held. A held chip looks as a hovered one but shows
+    at once: each pressed rule takes the transition away as its first setter
+    (Button.axaml's head says why, #472), and its release snaps back. A
+    toggle chip that a mouse release or Enter checks or unchecks eases into
+    its new face as a hover does, except under a contrast theme.
+  -->
+  <Style Selector="Button.chip:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="Button.chip:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Transitions" Value="{x:Null}" />
     <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
@@ -68,7 +76,13 @@
     <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
     <Setter Property="FontWeight" Value="Bold" />
   </Style>
-  <Style Selector="Button.chip.warning:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.chip.warning:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip.warning:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip.warning:pressed /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button.chip.warning:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip.warning:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource WarningChipHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+  </Style>
+  <Style Selector="Button.chip.warning:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip.warning:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Transitions" Value="{x:Null}" />
     <Setter Property="Background" Value="{DynamicResource WarningChipHoverBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
@@ -82,7 +96,13 @@
     <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
     <Setter Property="FontWeight" Value="Bold" />
   </Style>
-  <Style Selector="Button.chip.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.chip.danger:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button.chip.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DangerChipHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="Button.chip.danger:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Transitions" Value="{x:Null}" />
     <Setter Property="Background" Value="{DynamicResource DangerChipHoverBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
@@ -102,10 +122,24 @@
     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
   </Style>
-  <Style Selector="Button.chip.active:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.chip.active:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip:checked:pressed /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button.chip.active:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AccentChipHoverBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="Button.chip.active:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.chip:checked:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Transitions" Value="{x:Null}" />
+    <Setter Property="Background" Value="{DynamicResource AccentChipHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+  </Style>
+
+  <!--
+    Sizes (C.5): compact, and the tag chip, a toggle padded as a tag is; its
+    colour pair from the tag palette is set on each chip, not here.
+  -->
+  <Style Selector="Button.chip.compact, ToggleButton.chip.compact, ToggleButton.chip.tag">
+    <Setter Property="Padding" Value="7,2" />
   </Style>
 
   <!-- Off: no chip is disabled on today's Board; kept for the family (C.5). -->

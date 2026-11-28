@@ -52,7 +52,7 @@ internal static class Pictures
         // the picture is taken can stay at a shade in between, or at its
         // first value. So nothing in a picture may be easing: a state set
         // before the window is shown applies with no transition, the
-        // gallery's pressed specimens have theirs taken away
+        // gallery's pressed rules write no eased value
         // (StyleGallery.Pressed; GalleryStateTests.NoStateSpecimenEasesIntoItsState),
         // and a test that changes a state after the window is shown waits
         // for it (Easing.WaitUntilSteady). A picture of a window that a
