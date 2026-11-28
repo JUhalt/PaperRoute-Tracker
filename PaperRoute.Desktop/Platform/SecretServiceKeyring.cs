@@ -82,7 +82,12 @@ public sealed class SecretServiceKeyring : IKeyring
             SecretErrors => error.Code switch
             {
                 2 => KeyringAnswer.Locked, // SECRET_ERROR_IS_LOCKED: the item or collection is locked
-                3 => KeyringAnswer.Unreachable, // SECRET_ERROR_NO_SUCH_OBJECT: no collection to keep it in
+                // SECRET_ERROR_NO_SUCH_OBJECT: no collection to keep it in. A
+                // keyring is running and answered: libsecret's store asks it to
+                // make the default collection when the alias names none, so
+                // this error means the keyring would not make or name one. It
+                // is never Unreachable, whose sentence says no keyring runs.
+                3 => KeyringAnswer.Refused,
                 _ => KeyringAnswer.Refused, // a protocol error, or another the keyring gave
             },
             DbusErrors => error.Code switch

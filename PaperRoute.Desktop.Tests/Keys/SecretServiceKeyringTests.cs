@@ -104,7 +104,7 @@ public sealed class SecretServiceKeyringTests
     // Refused never make a new master key; only NotFound may.
     [TestMethod]
     [DataRow(SecretServiceKeyring.SecretErrors, 2, KeyringAnswer.Locked, DisplayName = "SECRET_ERROR_IS_LOCKED is Locked")]
-    [DataRow(SecretServiceKeyring.SecretErrors, 3, KeyringAnswer.Unreachable, DisplayName = "SECRET_ERROR_NO_SUCH_OBJECT (no collection) is Unreachable")]
+    [DataRow(SecretServiceKeyring.SecretErrors, 3, KeyringAnswer.Refused, DisplayName = "SECRET_ERROR_NO_SUCH_OBJECT (no collection) is Refused: a keyring answered")]
     [DataRow(SecretServiceKeyring.SecretErrors, 1, KeyringAnswer.Refused, DisplayName = "SECRET_ERROR_PROTOCOL is Refused")]
     [DataRow(SecretServiceKeyring.SecretErrors, 4, KeyringAnswer.Refused, DisplayName = "SECRET_ERROR_ALREADY_EXISTS is Refused")]
     [DataRow(SecretServiceKeyring.DbusErrors, 2, KeyringAnswer.Unreachable, DisplayName = "No provider can be started: Unreachable")]
@@ -219,7 +219,7 @@ public sealed class SecretServiceKeyringTests
     [TestMethod]
     [DataRow(null, 0, false, KeyringAnswer.Refused, DisplayName = "Not stored, with no error: Refused")]
     [DataRow(SecretServiceKeyring.SecretErrors, 2, false, KeyringAnswer.Locked, DisplayName = "A locked collection: Locked")]
-    [DataRow(SecretServiceKeyring.SecretErrors, 3, false, KeyringAnswer.Unreachable, DisplayName = "No default collection: Unreachable")]
+    [DataRow(SecretServiceKeyring.SecretErrors, 3, false, KeyringAnswer.Refused, DisplayName = "No default collection: Refused")]
     [DataRow(SecretServiceKeyring.IoErrors, 19, false, KeyringAnswer.Refused, DisplayName = "A dismissed prompt: Refused")]
     [DataRow(null, 0, true, KeyringAnswer.Found, DisplayName = "Stored: Found")]
     public void AStoreAnswersAsTheKeyringDid(string? domain, int code, bool takes, KeyringAnswer expected)
@@ -231,6 +231,23 @@ public sealed class SecretServiceKeyringTests
         };
 
         Assert.AreEqual(expected, new SecretServiceKeyring(calls).TrySet(Service, Account, RandomNumberGenerator.GetBytes(KeyFileCipher.KeySize)), "The store gave the wrong answer.");
+    }
+
+    // A keyring that answers but has no collection to keep the master key in:
+    // the probe passes, the store fails, and the person reads that the keyring
+    // refused, never that no keyring is running. No file is written.
+    [TestMethod]
+    public void AKeyringWithNoCollectionRefusesAndIsNotSaidToBeMissing()
+    {
+        var calls = new FakeSecretServiceCalls { StoreError = new GlibError(SecretServiceKeyring.SecretErrors, 3) };
+        var protector = Protector(new SecretServiceKeyring(calls));
+        string folder = NewFolder();
+
+        Assert.IsTrue(protector.IsAvailable, "A keyring that answers was said not to keep keys.");
+        InvalidOperationException refused = Assert.ThrowsExactly<InvalidOperationException>(() => new ProtectedKeyStore(folder, protector).Save(Name, NewKey()));
+        Assert.AreEqual("The keyring refused PaperRoute's request.", refused.Message, "A keyring with no collection was not said to refuse.");
+        Assert.DoesNotContain("no keyring is running", refused.Message, "A running keyring was said not to run.");
+        Assert.IsEmpty(FilesIn(folder), "A refused store left a file.");
     }
 
     [TestMethod]
