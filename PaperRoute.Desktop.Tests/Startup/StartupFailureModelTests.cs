@@ -448,7 +448,8 @@ public sealed partial class StartupFailureModelTests
             StringAssert.Contains(probe, PrivacyScrubber.UserName, "The person's name is replaced.");
         }
 
-        if (computer.Trim().Length >= 2)
+        // A computer named exactly as its user has one stand-in, the user's.
+        if (computer.Trim().Length >= 2 && !string.Equals(user.Trim(), computer.Trim(), StringComparison.OrdinalIgnoreCase))
         {
             StringAssert.Contains(probe, PrivacyScrubber.ComputerName, "The computer's name is replaced.");
         }
