@@ -44,15 +44,26 @@
 
   <!--
     A stripe: a 3 px band in the danger or warning ink down a card's left
-    edge, the other three edges left in CardBorder, as today's Deadlines rows
-    draw an overdue or a due-today item (DeadlineRow.vb, Paint). A Border has
-    one brush, so the stripe is an element of its own (inventory :1118,
-    where Appendix C.3 sets the card's BorderThickness 3,1,1,1 in the
-    stripe's brush instead): a Border.card-stripe in a Panel that is the
-    card's child, beside the card's content. Its margin undoes the card's
-    padding, so it reaches the card's edges, and the card (striped) clips it
-    to its rounded corners, as DeadlineRow.vb clips its stripe to the card's
-    path.
+    edge, as today's Deadlines rows draw an overdue or a due-today item
+    (DeadlineRow.vb, Paint). A Border has one brush, so the stripe is an
+    element of its own (inventory :1118, where Appendix C.3 sets the card's
+    BorderThickness 3,1,1,1 in the stripe's brush instead): a
+    Border.card-stripe in a Panel that is the card's child, beside the
+    card's content. The band lies inside the card's 1 px left border, which
+    stays CardBorder as the other three edges do, so the left edge shows
+    1 px of border and then 3 px of stripe. DeadlineRow.vb draws its border
+    over the stripe's first pixel, which leaves 1 px of border and 2 px of
+    stripe; the 3 px band is the harness design's, and the port of the
+    Deadlines page is where the two are compared.
+
+    The stripe's margin, -14 on the left, top and bottom, undoes the card's
+    padding (CardPadding in Tokens.axaml, 14), so the stripe reaches the
+    card's edges. A change to CardPadding must change this margin with it:
+    CardAndPillClassTests.EveryStripeUndoesItsCardsPadding fails until it
+    does. Only a card at CardPadding has a stripe; a compact card's (12,8)
+    would need a margin of its own, and the same test fails one until it
+    has it. The card (striped) clips the stripe to its rounded corners, as
+    DeadlineRow.vb clips its stripe to the card's path.
   -->
   <Style Selector="Border.card.striped">
     <Setter Property="ClipToBounds" Value="True" />
@@ -63,9 +74,6 @@
     <Setter Property="VerticalAlignment" Value="Stretch" />
     <Setter Property="Margin" Value="-14,-14,0,-14" />
     <Setter Property="IsHitTestVisible" Value="False" />
-  </Style>
-  <Style Selector="Border.card.compact Border.card-stripe">
-    <Setter Property="Margin" Value="-12,-8,0,-8" />
   </Style>
   <Style Selector="Border.card-stripe.danger">
     <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
