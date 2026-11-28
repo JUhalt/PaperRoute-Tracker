@@ -410,8 +410,10 @@ jobs:
       # Show-TrialWindowOnLinux.ps1 under that script's own virtual display.
       # The AppImage runs mounted through FUSE (fuse3), and extracted
       # (APPIMAGE_EXTRACT_AND_RUN=1, with a warning) only when the runner
-      # cannot mount it; the record says which. Every check judges: this job
-      # is a required check. The package is kept 14 days as a test build,
+      # cannot mount it; the record says which. Every check of the package and
+      # the window judges (this job is a required check); the platform check's
+      # outcomes and the files a start leaves are recorded, not judged. The
+      # package is kept 14 days as a test build,
       # never a release. squashfs-tools gives vpk its mksquashfs; the display
       # tools are the window script's, as in the Xvfb job below.
       - name: Install the tools to pack and start the AppImage
