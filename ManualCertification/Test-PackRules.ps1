@@ -432,7 +432,10 @@ Invoke-Case 'delta base: no base gives a full package only' {
 # ------------------------------------------------------------------- result
 
 $failed = @($results | Where-Object { -not $_.Passed })
-$summary = "Pack rules: $($results.Count - $failed.Count) passed, $($failed.Count) failed, of $($results.Count) cases (PowerShell $($PSVersionTable.PSVersion))."
+# The summary names both counts, so a run that skipped cases says so on the
+# job page as well as in its error.
+$summary = "Pack rules: $($results.Count - $failed.Count) passed, $($failed.Count) failed, of $($results.Count) run, $definedCases defined (PowerShell $($PSVersionTable.PSVersion))."
+if ($results.Count -lt $definedCases) { $summary += ' Some cases did not run.' }
 Write-Host $summary
 if ($env:GITHUB_STEP_SUMMARY) { $summary >> $env:GITHUB_STEP_SUMMARY }
 if ($failed.Count -gt 0) { throw ("$summary Failed: " + (@($failed | ForEach-Object { "$($_.Case) ($($_.Detail))" }) -join '; ')) }
