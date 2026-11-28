@@ -39,7 +39,9 @@ public interface IStartupSteps
     // 6 "single-instance": takes this copy's hold on the library at the data
     // root. Null when another copy holds it. Disposing the hold releases it.
     // A failure to take or test the hold throws: it is never read as another
-    // copy holding the library.
+    // copy holding the library. (The Unix form still reads an IOException
+    // other than a missing folder, a missing file or a too-long path as held
+    // elsewhere, until the single-instance follow-up of I1's review, I1-8.)
     IDisposable? TryHold(string dataRoot);
 
     // 6 "ask-to-come-forward": asks the copy that holds the library to bring
