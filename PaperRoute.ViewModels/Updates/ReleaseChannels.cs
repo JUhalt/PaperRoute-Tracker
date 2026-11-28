@@ -24,7 +24,8 @@ public sealed record ReleaseChannelRow(
 // their own, so no Windows package is ever offered to them. The names are
 // written here by hand, because the view models read no repository file at
 // run time; ReleaseChannelsMatchTheReleaseMatrix ties every name to
-// packaging/release-matrix.json, the file the release workflow reads.
+// packaging/release-matrix.json, which the release workflow will read once
+// it is rewritten (RW2).
 //
 // The channel follows the process, not the machine: an Intel build run by
 // Rosetta on Apple silicon keeps asking for the Intel files it already has.

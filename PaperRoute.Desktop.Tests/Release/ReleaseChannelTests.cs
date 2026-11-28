@@ -8,7 +8,8 @@ namespace PaperRoute.Desktop.Tests.Release;
 
 // The release matrix and the channel table, tied together (release design
 // 2.2, 2.3 and 5.1, build 22 / MT1): a channel name cannot differ between
-// packaging/release-matrix.json, which the release workflow reads, and
+// packaging/release-matrix.json, which the release workflow will read from
+// RW2 on, and
 // ReleaseChannels, which names the channel the new app asks its updates for.
 // Windows keeps the names today's app and today's release.yml use, so every
 // installed 1.0.x keeps its feed (the maintainer's answer R3). Each test reads
