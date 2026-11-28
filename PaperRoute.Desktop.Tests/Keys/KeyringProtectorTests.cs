@@ -223,12 +223,15 @@ public sealed class KeyringProtectorTests
 
         Task<byte[]> first = Task.Run(() => protector.Unprotect(file));
         Assert.IsTrue(keyring.GetEntered.Wait(s_wait), "The first caller did not ask the keyring.");
-        Task<byte[]> second = Task.Run(() => protector.Unprotect(file));
-        Thread.Sleep(300);
-        Assert.IsFalse(first.IsCompleted || second.IsCompleted, "A caller did not wait for the fetch that was running.");
+        // The second caller on a thread of its own, blocked before the
+        // keyring answers: given to the thread pool, it could start only after
+        // the fetch had ended, and the check would pass without it (#474).
+        var second = new OwnThread<byte[]>(() => protector.Unprotect(file), "The second caller");
+        second.WaitUntilBlocked();
+        Assert.IsFalse(second.Returned(TimeSpan.FromMilliseconds(300)) || first.IsCompleted, "A caller did not wait for the fetch that was running.");
         keyring.GetGate!.Set();
 
-        Assert.IsTrue(Task.WaitAll([first, second], s_wait), "The callers did not finish once the keyring answered.");
+        Assert.IsTrue(first.Wait(s_wait) && second.Returned(s_wait), "The callers did not finish once the keyring answered.");
         Assert.IsTrue(first.Result.AsSpan().SequenceEqual(clear) && second.Result.AsSpan().SequenceEqual(clear), "A caller did not read the key file.");
         Assert.AreEqual(1, keyring.GetCalls, "Two callers made two fetches instead of sharing one.");
     }
@@ -419,20 +422,24 @@ public sealed class KeyringProtectorTests
         byte[] clear = Encoding.UTF8.GetBytes(NewKey());
         byte[] file = KeyFileCipher.Encrypt(master, clear);
 
-        Task<Exception?> read = Task.Run(() => Catch(() => protector.Unprotect(file)));
-        Assert.IsTrue(Finished(read, TimeSpan.FromSeconds(2)), "Unprotect on the interface thread waited for the keyring.");
+        // Each call on a thread of its own, not the thread pool's, whose late
+        // start counted against the limit (#474). The keyring's gates stay
+        // shut until the end, so a call that waited for the keyring would not
+        // return at all: the limit only ends such a run.
+        var read = new OwnThread<Exception?>(() => Catch(() => protector.Unprotect(file)), "Unprotect");
+        Assert.IsTrue(read.Returned(s_wait), "Unprotect on the interface thread waited for the keyring.");
         Assert.IsInstanceOfType<CryptographicException>(read.Result, "Unprotect on the interface thread did not read as no key while the keyring was asked.");
         Assert.IsTrue(keyring.GetEntered.Wait(s_wait), "The fetch did not start on a worker.");
 
-        Task<Exception?> save = Task.Run(() => Catch(() => protector.Protect(clear)));
-        Assert.IsTrue(Finished(save, TimeSpan.FromSeconds(2)), "Protect on the interface thread waited for the keyring.");
+        var save = new OwnThread<Exception?>(() => Catch(() => protector.Protect(clear)), "Protect");
+        Assert.IsTrue(save.Returned(s_wait), "Protect on the interface thread waited for the keyring.");
         Assert.IsInstanceOfType<InvalidOperationException>(save.Result, "Protect on the interface thread did not refuse while the keyring was asked.");
         Assert.AreEqual(KeyringSecretProtector.AskingTheKeyring, save.Result!.Message, "Protect did not say the keyring is being asked.");
 
         var probing = new FakeKeyring { ProbeGate = Gate() };
         KeyringSecretProtector probed = Protector(probing, onInterfaceThread: true);
-        Task<string?> why = Task.Run(() => probed.WhyNotAvailable);
-        Assert.IsTrue(Finished(why, TimeSpan.FromSeconds(2)), "WhyNotAvailable on the interface thread waited for the probe.");
+        var why = new OwnThread<string?>(() => probed.WhyNotAvailable, "WhyNotAvailable");
+        Assert.IsTrue(why.Returned(s_wait), "WhyNotAvailable on the interface thread waited for the probe.");
         Assert.AreEqual(KeyringSecretProtector.AskingTheKeyring, why.Result, "An unanswered probe did not read as the keyring being asked.");
 
         keyring.GetGate!.Set();

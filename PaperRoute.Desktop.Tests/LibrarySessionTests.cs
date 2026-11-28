@@ -383,11 +383,15 @@ public sealed class LibrarySessionTests
         Assert.IsFalse(held.Session.WaitForWork(), "Nothing runs before the first load.");
         Task<bool> load = held.StartLoad();
 
-        Task<bool> waiting = Task.Run(held.Session.WaitForWork);
-        Assert.IsFalse(waiting.Wait(TimeSpan.FromMilliseconds(300)), "WaitForWork returned while the worker was still held.");
+        // On a thread of its own, blocked in the wait before the worker is
+        // released: given to the thread pool, the wait could start only after
+        // the release and find the worker ended (#474).
+        var waiting = new OwnThread<bool>(held.Session.WaitForWork, "WaitForWork");
+        waiting.WaitUntilBlocked();
+        Assert.IsFalse(waiting.Returned(TimeSpan.FromMilliseconds(300)), "WaitForWork returned while the worker was still held.");
 
         held.Release();
-        Assert.IsTrue(waiting.Wait(TimeSpan.FromSeconds(30)), "WaitForWork did not return once the worker ended.");
+        Assert.IsTrue(waiting.Returned(TimeSpan.FromSeconds(30)), "WaitForWork did not return once the worker ended.");
         Assert.IsTrue(waiting.Result, "WaitForWork waited for a running worker.");
         Assert.IsTrue(await load);
         Assert.IsFalse(held.Session.WaitForWork(), "Nothing runs after the load.");
@@ -428,11 +432,12 @@ public sealed class LibrarySessionTests
         var ui = new QueuedContext();
         using var held = new HeldLoad(_root);
         Task<bool> load = ui.Enter(held.StartLoad);
-        Task<bool> waiting = Task.Run(held.Session.WaitForWork);
-        Assert.IsFalse(waiting.Wait(TimeSpan.FromMilliseconds(300)), "WaitForWork returned while the worker was still held.");
+        var waiting = new OwnThread<bool>(held.Session.WaitForWork, "WaitForWork");
+        waiting.WaitUntilBlocked();
+        Assert.IsFalse(waiting.Returned(TimeSpan.FromMilliseconds(300)), "WaitForWork returned while the worker was still held.");
 
         held.Release();
-        Assert.IsTrue(waiting.Wait(TimeSpan.FromSeconds(30)),
+        Assert.IsTrue(waiting.Returned(TimeSpan.FromSeconds(30)),
             "WaitForWork did not return while the interface thread ran nothing: it waits for the publish, and would deadlock the shutdown path.");
         Assert.IsTrue(waiting.Result, "WaitForWork waited for a running worker.");
         Assert.IsFalse(load.IsCompleted, "The load publishes on the interface thread only.");
