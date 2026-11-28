@@ -27,6 +27,9 @@ public sealed partial class MacBundleTests
     // app open on a system its runtime does not support.
     private static readonly Version OldestSupportedMacOS = new(15, 0);
 
+    // The Apple-events reason, as the release design words it (PK2).
+    private const string AppleEventsReason = "PaperRoute Tracker uses this only to ask for your password when an update needs it.";
+
     public TestContext TestContext { get; set; } = null!;
 
     // Fails when the template's CFBundleIdentifier is not the bundle id
@@ -79,9 +82,11 @@ public sealed partial class MacBundleTests
 
     // Fails when LSMinimumSystemVersion or NSAppleEventsUsageDescription is
     // missing from the template (vpk's own Info.plist writer leaves both out),
-    // when the minimum is not a macOS version string or is older than the
-    // oldest macOS both .NET 10 and Avalonia 12.1.6 support, or when the
-    // Apple-events reason is empty or does not say it serves updates.
+    // when the minimum is not a macOS version string or is not exactly the
+    // oldest macOS both .NET 10 and Avalonia 12.1.6 support (an older one lets
+    // the app open where its runtime is unsupported; a newer one shuts out
+    // supported Macs, such as an Intel Mac on macOS 15), or when the
+    // Apple-events reason is empty or is not the release design's sentence.
     [TestMethod]
     public void ThePlistDeclaresItsMinimumAndItsAppleEventsReason()
     {
@@ -91,8 +96,9 @@ public sealed partial class MacBundleTests
         Dictionary<string, string> values = PlistValues(template);
         TestContext.WriteLine($"LSMinimumSystemVersion {values["LSMinimumSystemVersion"]}; NSAppleEventsUsageDescription \"{values["NSAppleEventsUsageDescription"]}\".");
 
-        // Teeth: each key removed, an older minimum, a minimum of another
-        // kind, a minimum that is not a version, and an empty reason.
+        // Teeth: each key removed, an older and a newer minimum, a minimum of
+        // another kind, a minimum that is not a version, and an empty and a
+        // shortened reason.
         string minimum = $"<string>{values["LSMinimumSystemVersion"]}</string>";
         string reason = $"<string>{values["NSAppleEventsUsageDescription"]}</string>";
         Assert.IsTrue(template.Contains(minimum, StringComparison.Ordinal) && template.Contains(reason, StringComparison.Ordinal), "The template has no minimum and reason to doctor.");
@@ -101,9 +107,11 @@ public sealed partial class MacBundleTests
             ("no LSMinimumSystemVersion", WithoutKey(template, "LSMinimumSystemVersion")),
             ("no NSAppleEventsUsageDescription", WithoutKey(template, "NSAppleEventsUsageDescription")),
             ("a minimum of macOS 14", template.Replace(minimum, "<string>14.0</string>", StringComparison.Ordinal)),
+            ("a minimum of macOS 26", template.Replace(minimum, "<string>26.0</string>", StringComparison.Ordinal)),
             ("a minimum given as a number", template.Replace(minimum, "<real>15.0</real>", StringComparison.Ordinal)),
             ("a minimum that is not a version", template.Replace(minimum, "<string>Sequoia</string>", StringComparison.Ordinal)),
             ("an empty reason", template.Replace(reason, "<string></string>", StringComparison.Ordinal)),
+            ("a reason cut to one word", template.Replace(reason, "<string>updates.</string>", StringComparison.Ordinal)),
         ];
         foreach ((string what, string doctored) in faults)
         {
@@ -149,18 +157,18 @@ public sealed partial class MacBundleTests
         {
             problems.Add($"{Template}'s LSMinimumSystemVersion \"{minimum}\" is not a macOS version such as 15.0.");
         }
-        else if (version < OldestSupportedMacOS)
+        else if (version != OldestSupportedMacOS)
         {
-            problems.Add($"{Template}'s LSMinimumSystemVersion {minimum} is older than macOS {OldestSupportedMacOS}, the oldest that both .NET 10 and Avalonia 12.1.6 support.");
+            problems.Add($"{Template}'s LSMinimumSystemVersion {minimum} is not macOS {OldestSupportedMacOS}, the oldest that both .NET 10 and Avalonia 12.1.6 support: an older one lets the app open where its runtime is unsupported, a newer one shuts out supported Macs.");
         }
 
         if (!values.TryGetValue("NSAppleEventsUsageDescription", out string? reason) || string.IsNullOrWhiteSpace(reason))
         {
             problems.Add($"{Template} has no NSAppleEventsUsageDescription, which macOS shows when Velopack asks for a password through Apple events.");
         }
-        else if (!reason.Contains("update", StringComparison.OrdinalIgnoreCase))
+        else if (reason != AppleEventsReason)
         {
-            problems.Add($"{Template}'s NSAppleEventsUsageDescription \"{reason}\" does not say that it serves updates.");
+            problems.Add($"{Template}'s NSAppleEventsUsageDescription \"{reason}\" is not the release design's \"{AppleEventsReason}\".");
         }
 
         return problems;
