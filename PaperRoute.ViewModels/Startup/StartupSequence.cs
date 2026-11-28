@@ -2,8 +2,8 @@ namespace PaperRoute.ViewModels.Startup;
 
 // The order of start-up as one class (start-up design 2.4, build 6 Q1): the
 // order of today's Program.vb:31-90, kept and tested. Program.Main runs
-// Velopack first and then returns Run(args, steps) (build 6, G1 and I3);
-// until I3 only the tests call it.
+// Velopack first and then returns Run(args, steps) over the real steps,
+// DesktopStartupSteps (build 6, G1 and I3).
 //
 // The order, by record name (IStartupSteps):
 //   options, platform, session, data-root, error-reports, single-instance,
@@ -46,9 +46,22 @@ public static class StartupSequence
     // Runs start-up and returns the process's exit code. The hold is
     // released on the thread that calls Run (the mutex must be released on
     // the thread that took it, SingleInstanceService.vb:105-107), and then
-    // the session is ended, whatever happened after the session step began:
-    // a step that throws still leaves no hold and no example folder behind,
-    // and its error goes on to the caller.
+    // the session is ended, whatever happened after the session step began.
+    //
+    // A step that throws: its error is caught here, the hold released and
+    // the session ended, and then it goes on with "throw;". The catch is what
+    // makes that cleanup real. Main has nothing around this call (its source
+    // test), so in a real process the error is unhandled, and the runtime
+    // ends the process once it finds no handler, before any finally block
+    // has run. A finally alone would release nothing and leave the example's
+    // folder in the temporary folder, as only a caller that catches, a test,
+    // would not see. After the cleanup the error goes on unhandled: the
+    // report hooked at step 5 writes it, into the logs folder that the
+    // report's constructor found, which for the example lies inside its
+    // ended session, so that one folder is made again for the report. E1's
+    // before-Avalonia handling belongs in this catch, since Main may hold
+    // nothing else: it writes the report and the no-window message before
+    // the session is ended.
     public static int Run(IReadOnlyList<string> args, IStartupSteps steps)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -60,33 +73,50 @@ public static class StartupSequence
         }
 
         steps.RegisterPlatform();
+        int exitCode;
         try
         {
-            steps.BeginSession();
-            if (FindDataRoot(steps) is not { } dataRoot)
-            {
-                steps.NoWindowMessage(NoHomeFolderMessage);
-                return NoHomeFolderExitCode;
-            }
-
-            steps.HookErrorReports();
-            IDisposable? hold = steps.TryHold(dataRoot);
-            if (hold is null)
-            {
-                // The answer does not change the exit: a first copy that
-                // cannot be reached still holds the library.
-                steps.AskToComeForward(dataRoot, ComeForwardLimit);
-                return mode == StartupMode.Check ? SecondCopyInACheckModeExitCode : SecondCopyExitCode;
-            }
-
-            using (hold)
-            {
-                return steps.RunApp();
-            }
+            exitCode = FromTheSession(steps, mode);
         }
-        finally
+        catch
         {
             steps.EndSession();
+            throw;
+        }
+
+        steps.EndSession();
+        return exitCode;
+    }
+
+    // Steps 3 to 7: the session, the data root, the reports, the hold and
+    // then the app, or the request to come forward. The hold is released
+    // here, before Run ends the session.
+    private static int FromTheSession(IStartupSteps steps, StartupMode mode)
+    {
+        steps.BeginSession();
+        if (FindDataRoot(steps) is not { } dataRoot)
+        {
+            steps.NoWindowMessage(NoHomeFolderMessage);
+            return NoHomeFolderExitCode;
+        }
+
+        steps.HookErrorReports();
+
+        // A hold that throws is a failed step, not a second copy: its error
+        // goes on to Run's catch, with no request to come forward and no exit
+        // as a second copy.
+        IDisposable? hold = steps.TryHold(dataRoot);
+        if (hold is null)
+        {
+            // The answer does not change the exit: a first copy that cannot
+            // be reached still holds the library.
+            steps.AskToComeForward(dataRoot, ComeForwardLimit);
+            return mode == StartupMode.Check ? SecondCopyInACheckModeExitCode : SecondCopyExitCode;
+        }
+
+        using (hold)
+        {
+            return steps.RunApp();
         }
     }
 

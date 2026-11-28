@@ -18,6 +18,7 @@
 # v1.1 ships and adds the test NoFriendUseIsLeftForRelease, together with removing the core's InternalsVisibleTo grants to
 # PaperRoute.ViewModels and the app (or a source check for Friend Const names), so the compiler catches the constants.
 F:ManuscriptPipeline.Services.StorageEnvironment.DefaultRootUses;PaperRoute.Core/Services/StorageEnvironment.vb:25;trial-only: goes with --self-check (#421)
+F:ManuscriptPipeline.Services.StorageEnvironment.RootOverride;PaperRoute.Core/Services/StorageEnvironment.vb:20;behind the session (#421)
 M:ManuscriptPipeline.Services.AppSettingsService.#ctor(System.String);PaperRoute.Core/Services/AppSettingsService.vb:29;make Public (#421)
 M:ManuscriptPipeline.Services.AuthorLibraryRepository.#ctor(System.String,System.Func{System.String,System.IO.Stream});PaperRoute.Core/Services/AuthorLibraryRepository.vb:33;make Public (#421)
 M:ManuscriptPipeline.Services.ExampleLibraryService.EndSession;PaperRoute.Core/Services/ExampleLibraryService.vb:103;make Public (#421)

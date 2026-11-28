@@ -206,6 +206,7 @@ public sealed partial class TokenTests
         ("CaptionFontSize", "11"),
         ("BrandFontSize", "17"),
         ("RailSmallFontSize", "11"),
+        ("IconGlyphFontSize", "16"),
         ("CardTitleLineHeight", "18"),
         ("CardTitleHeight", "36"),
         ("ControlContentThemeFontSize", "13"),

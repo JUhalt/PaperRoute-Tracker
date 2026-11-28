@@ -403,6 +403,8 @@ public sealed class ContrastTests
             try
             {
                 gallery.FocusTheFocusedButton();
+                // The specimens take their states once shown, and a transition may write to one (#473).
+                Easing.WaitUntilSteady(window);
                 return Pictures.Save(window, name, TestContext);
             }
             finally

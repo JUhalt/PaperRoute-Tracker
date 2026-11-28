@@ -1,0 +1,16 @@
+{
+  "about": "The rows a release builds and the two identities it packs with (release design 2.2, build 22 / MT1). The channel names must equal PaperRoute.ViewModels/Updates/ReleaseChannels.cs, the release identity must equal release.yml's vpk pack line until the release workflow reads this file, and each runner must be the one build.yml uses for that runtime: PaperRoute.Desktop.Tests/Release/ReleaseChannelTests.cs checks all three.",
+  "velopack": "1.2.161",
+  "identities": {
+    "release":   { "packId": "JUhalt.PaperRouteTracker",           "title": "PaperRoute Tracker",           "bundleId": "io.github.juhalt.PaperRouteTracker" },
+    "rehearsal": { "packId": "JUhalt.PaperRouteTracker.Rehearsal", "title": "PaperRoute Tracker Rehearsal", "bundleId": "io.github.juhalt.PaperRouteTracker.Rehearsal" }
+  },
+  "packAuthors": "Joshua Uhalt",
+  "program": "PaperRouteTracker",
+  "rows": [
+    { "rid": "win-x64",   "runner": "windows-latest", "stable": "stable",           "preview": "preview",           "download": "*-Setup.exe",    "forbidden": ["*Portable.zip"],            "packArgs": ["--noPortable", "true"] },
+    { "rid": "linux-x64", "runner": "ubuntu-latest",  "stable": "linux-x64-stable", "preview": "linux-x64-preview", "download": "*.AppImage",     "forbidden": ["*Setup*", "*Portable.zip"], "packArgs": ["--categories", "Office"] },
+    { "rid": "osx-arm64", "runner": "macos-26",       "stable": "osx-arm64-stable", "preview": "osx-arm64-preview", "download": "*-Portable.zip", "forbidden": ["*Setup.pkg"],               "packArgs": ["--noInst", "true"] },
+    { "rid": "osx-x64",   "runner": "macos-26-intel", "stable": "osx-x64-stable",   "preview": "osx-x64-preview",   "download": "*-Portable.zip", "forbidden": ["*Setup.pkg"],               "packArgs": ["--noInst", "true"] }
+  ]
+}

@@ -44,9 +44,9 @@ internal sealed record SweepFrame(string Subject, string ThemeCase, IReadOnlyLis
 // window, in a theme case, saves its picture (sweep-<subject>-<case>.png),
 // reads the frame and walks the window's visual tree, handing each rule its
 // inputs. Saving the picture draws frames, which cannot be relied on to
-// finish a transition (Pictures.Save), so nothing a sweep shows may be
-// easing. The rules (Rules.R5, Rules.R7, Rules.R8, Rules.R9) judge; the sweep
-// only reads.
+// finish a transition (Pictures.Save), so the sweep first waits until nothing
+// in the window eases (Easing.WaitUntilSteady). The rules (Rules.R5,
+// Rules.R7, Rules.R8, Rules.R9) judge; the sweep only reads.
 //
 // The subjects are every built target surface (TargetSurfaceCatalog, today
 // the Board on the example library) and the style gallery (part 2.4).
@@ -84,6 +84,38 @@ internal static class Sweep
     {
         ArgumentNullException.ThrowIfNull(subject);
         ArgumentNullException.ThrowIfNull(themeCase);
+        string picture = $"sweep-{subject.Name.Replace('/', '-').ToLowerInvariant()}-{themeCase.Name.ToLowerInvariant()}";
+        return Show(subject, themeCase, (window, _) =>
+        {
+            // The gallery's specimens take their states once they are shown,
+            // and a transition may write to one: the picture and the reads wait (#473).
+            Easing.WaitUntilSteady(window);
+            Pictures.Save(window, picture, context);
+            FramePixels frame = FramePixels.Capture(window);
+            IReadOnlyList<PaintedPart> parts = Parts(window, frame, subject.Name, themeCase.Name);
+            (IReadOnlyList<DrawnText> texts, int hidden) = Texts(window, frame, subject.Name, themeCase.Name, disabled: false);
+            (IReadOnlyList<DrawnText> disabledTexts, int hiddenDisabled) = Texts(window, frame, subject.Name, themeCase.Name, disabled: true);
+            (IReadOnlyList<DrawnEdge> edges, int hiddenEdges) = Edges(window, frame, subject.Name, themeCase.Name);
+            return new SweepFrame(subject.Name, themeCase.Name, parts, texts, hidden)
+            {
+                DisabledTexts = disabledTexts,
+                HiddenDisabledTexts = hiddenDisabled,
+                Edges = edges,
+                HiddenEdges = hiddenEdges,
+                Focus = walkFocus ? WalkFocus(window, subject.Name, themeCase) : [],
+            };
+        });
+    }
+
+    // Shows the subject in the theme case, as Read does, and hands the shown
+    // window and the subject's view to look, which runs on the interface
+    // thread before the window closes: for a check that reads the tree, not
+    // the pixels (the font checks, Fonts/EmbeddedFontTests).
+    public static T Show<T>(SweepSubject subject, ThemeCase themeCase, Func<Window, Control, T> look)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+        ArgumentNullException.ThrowIfNull(themeCase);
+        ArgumentNullException.ThrowIfNull(look);
         using DiskLibrarySession? session = subject.Library switch
         {
             null => null,
@@ -91,7 +123,6 @@ internal static class Sweep
             _ => throw new InvalidOperationException($"{subject.Name}: no test library is known by \"{subject.Library}\"."),
         };
 
-        string picture = $"sweep-{subject.Name.Replace('/', '-').ToLowerInvariant()}-{themeCase.Name.ToLowerInvariant()}";
         return Headless.Run(() =>
         {
             themeCase.Apply(Application.Current!);
@@ -103,20 +134,7 @@ internal static class Sweep
             {
                 Dispatcher.UIThread.RunJobs();
                 subject.Shown?.Invoke(view);
-                Pictures.Save(window, picture, context);
-                FramePixels frame = FramePixels.Capture(window);
-                IReadOnlyList<PaintedPart> parts = Parts(window, frame, subject.Name, themeCase.Name);
-                (IReadOnlyList<DrawnText> texts, int hidden) = Texts(window, frame, subject.Name, themeCase.Name, disabled: false);
-                (IReadOnlyList<DrawnText> disabledTexts, int hiddenDisabled) = Texts(window, frame, subject.Name, themeCase.Name, disabled: true);
-                (IReadOnlyList<DrawnEdge> edges, int hiddenEdges) = Edges(window, frame, subject.Name, themeCase.Name);
-                return new SweepFrame(subject.Name, themeCase.Name, parts, texts, hidden)
-                {
-                    DisabledTexts = disabledTexts,
-                    HiddenDisabledTexts = hiddenDisabled,
-                    Edges = edges,
-                    HiddenEdges = hiddenEdges,
-                    Focus = walkFocus ? WalkFocus(window, subject.Name, themeCase) : [],
-                };
+                return look(window, view);
             }
             finally
             {
@@ -221,7 +239,10 @@ internal static class Sweep
                 tokenRatio,
                 frame.StrongestContrast(bounds, surface),
                 inkColour is { } full ? CountOf(frame, bounds, full) : 0,
-                bounds));
+                bounds)
+            {
+                PixelsOver = CountOver(frame, bounds, surface, DrawnText.DiagnosticLine),
+            });
         }
 
         return (texts, hidden);
@@ -471,6 +492,33 @@ internal static class Sweep
             for (int x = rect.X; x < rect.Right; x++)
             {
                 if (frame.At(x, y) == colour)
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
+    }
+
+    // How many pixels of the rectangle stand out from the surface by more
+    // than the ratio. Each colour is judged once: a text's pixels hold few.
+    private static int CountOver(FramePixels frame, PixelRect rect, Color surface, double ratio)
+    {
+        var over = new Dictionary<Color, bool>();
+        int count = 0;
+        for (int y = rect.Y; y < rect.Bottom; y++)
+        {
+            for (int x = rect.X; x < rect.Right; x++)
+            {
+                Color colour = frame.At(x, y);
+                if (!over.TryGetValue(colour, out bool stands))
+                {
+                    stands = Contrast.ContrastRatio(colour, surface) > ratio;
+                    over[colour] = stands;
+                }
+
+                if (stands)
                 {
                     count++;
                 }
