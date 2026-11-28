@@ -17,7 +17,10 @@ namespace PaperRoute.ViewModels.ManuscriptPage;
 // memory, and the edits stay unsaved on the page with the bar up (D1, the
 // maintainer's answer to question 2). Nothing here writes a file: the write
 // is the store's.
-public sealed partial class ManuscriptEditorViewModel : ObservableObject
+//
+// It is the page's guard: before the page is left, ConfirmLeaveAsync asks
+// the save question when something is unsaved, pending input included (3.3).
+public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageGuard
 {
     // The bar's hints (Form1.ManuscriptPage.vb:59-66).
     public const string EditedHint = "Save keeps them. Discard returns to the last saved version.";
@@ -50,6 +53,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject
 
     private readonly IManuscriptStore _store;
     private readonly IInteractions _interactions;
+    private readonly IPageInteractions _pageInteractions;
     private readonly IDebouncer _savingTimer;
 
     // The record the page shows, editable or not.
@@ -75,6 +79,9 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject
 
     // The held stage StageMessage speaks of.
     private PaperStage? _stageMessageFor;
+
+    // The save question is showing, or its Yes is saving.
+    private bool _asking;
 
     [ObservableProperty]
     private IManuscriptSection? _selectedSection;
@@ -117,14 +124,16 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject
     // savingTimer is the frame's own: never ShellServices.Debouncer, which
     // the Board's search uses, because a debouncer holds one pending action
     // and each would drop the other's.
-    public ManuscriptEditorViewModel(IManuscriptStore store, IInteractions interactions, IDebouncer savingTimer, IEnumerable<IManuscriptSection> sections)
+    public ManuscriptEditorViewModel(IManuscriptStore store, IInteractions interactions, IPageInteractions pageInteractions, IDebouncer savingTimer, IEnumerable<IManuscriptSection> sections)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(interactions);
+        ArgumentNullException.ThrowIfNull(pageInteractions);
         ArgumentNullException.ThrowIfNull(savingTimer);
         ArgumentNullException.ThrowIfNull(sections);
         _store = store;
         _interactions = interactions;
+        _pageInteractions = pageInteractions;
         _savingTimer = savingTimer;
         Sections = [.. sections];
         _selectedSection = Sections.FirstOrDefault();
@@ -167,13 +176,24 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject
     // record that exists, so the page can be left. False too, changing
     // nothing, while a save writes (the shell refuses page changes then), so
     // a false result with LoadProblem empty is not a load problem. Asking
-    // about unsaved work on the record left is the guard's, before this
-    // (F1b).
+    // about unsaved work on the record left is the guard's, before this.
+    //
+    // The record shown, opened again with unsaved work (at another section
+    // or waypoint), is kept as it is, edits and pending input included, as
+    // today (Form1.ManuscriptPage.vb:106-119). With nothing unsaved it is
+    // read again: every way off the page passes the guard, which saves or
+    // drops unsaved work, so a page that was left has none, and a record
+    // changed elsewhere meanwhile is never shown stale.
     public bool Open(Guid id)
     {
         if (IsSaving)
         {
             return false;
+        }
+
+        if (_shownId == id && HasUnsavedWork)
+        {
+            return true;
         }
 
         _shownId = id;
@@ -330,6 +350,76 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject
         Header = ManuscriptHeader.Of(saved);
         Restart(() => Copy.Discard(saved, library));
         _interactions.Notice(notice);
+    }
+
+    // The save question on leaving (3.3, Form1.ManuscriptPage.vb:1261-1291),
+    // asked only when something is unsaved, pending input included; a
+    // failed library save alone does not ask. It names the saved title, or
+    // "this manuscript" when the library no longer holds the record. Yes
+    // saves and goes on only if the save went through; No drops the working
+    // copy and goes on; Cancel stays. One question at a time: a second leave
+    // while it shows, or while its Yes saves, stays at once. While a save
+    // writes, the page is not left and nothing is asked.
+    public async Task<bool> ConfirmLeaveAsync(LeaveKind kind)
+    {
+        if (IsSaving || _asking)
+        {
+            return false;
+        }
+
+        if (!HasUnsavedWork)
+        {
+            return true;
+        }
+
+        _asking = true;
+        try
+        {
+            string title = (_shownId is Guid id ? _store.Find(id)?.Title : null) ?? LeaveQuestion.UnnamedTitle;
+            switch (await _pageInteractions.AskToSaveAsync(title, kind.Hint()))
+            {
+                case SaveChoice.Yes:
+                    return await SaveAsync();
+
+                case SaveChoice.No:
+                    Abandon();
+                    return true;
+
+                default:
+                    return false;
+            }
+        }
+        finally
+        {
+            _asking = false;
+        }
+    }
+
+    // After No, or a Delete: the working copy and pending input go, nothing
+    // is written, and the page shows no record until it is opened again.
+    // The library's failed-save flag is left as it is. Refused while a save
+    // writes, when the copy is frozen.
+    public void Abandon()
+    {
+        if (IsSaving)
+        {
+            return;
+        }
+
+        foreach (IManuscriptSection section in Sections)
+        {
+            section.ClearPending();
+        }
+
+        _shownId = null;
+        Header = null;
+        _lastSaveFailed = false;
+        _stageMessageFor = null;
+        StageMessage = string.Empty;
+        Problems = [];
+        LoadProblem = string.Empty;
+        IsLoaded = false;
+        Recompute();
     }
 
     [RelayCommand(CanExecute = nameof(CanSaveOrDiscard))]
