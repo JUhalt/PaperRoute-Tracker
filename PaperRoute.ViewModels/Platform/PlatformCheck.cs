@@ -34,7 +34,12 @@ public sealed class PlatformCheck
     // Says that no window opens: the first person to run the check by hand
     // waited for a second window and took its absence for a failure.
     public const string RestartNotice = "The trial starts a second copy of itself now and waits for it to finish. No second window opens.";
-    public const string DoneNotice = "The platform check is done. The trial writes the results and closes now.";
+    // Inside a macOS app a restart opens the app again ("open -n",
+    // RelaunchTarget), which does not give the second copy's exit code, so
+    // the check starts the app's own program file and says so.
+    public const string AppBundleNote =
+        "Inside a macOS app PaperRoute starts again through \"open -n\" on the app; the check started the app's own program file instead, to read its exit code.";
+    public const string DoneNotice ="The platform check is done. The trial writes the results and closes now.";
 
     // The detail of a dialog that threw: its message is not kept.
     public const string DialogFailedDetail =
@@ -56,7 +61,7 @@ public sealed class PlatformCheck
     public static readonly TimeSpan DefaultRestartLimit = TimeSpan.FromMinutes(2);
 
     private readonly IPlatformActions _actions;
-    private readonly RestartTarget _restart;
+    private readonly RelaunchTarget _restart;
     private readonly PrivacyScrubber _scrubber;
     private readonly Action<string> _say;
     private readonly TimeSpan _restartLimit;
@@ -71,7 +76,7 @@ public sealed class PlatformCheck
     private bool _abandoned;
     private string? _abandonedStop;
 
-    public PlatformCheck(IPlatformActions actions, RestartTarget restart, PrivacyScrubber scrubber, Action<string> say, TimeSpan restartLimit)
+    public PlatformCheck(IPlatformActions actions, RelaunchTarget restart, PrivacyScrubber scrubber, Action<string> say, TimeSpan restartLimit)
     {
         ArgumentNullException.ThrowIfNull(actions);
         ArgumentNullException.ThrowIfNull(restart);
@@ -284,8 +289,8 @@ public sealed class PlatformCheck
 
     private async Task<CheckOutcome> TryRestartAsync()
     {
-        string? note = _restart.Note is null ? null : " " + _restart.Note;
-        if (_restart.FileName is null)
+        string? note = (_restart.Note is null ? null : " " + _restart.Note) + (_restart.Bundle is null ? null : " " + AppBundleNote);
+        if (_restart.FileName is null || _restart.ProgramFile is not { } programFile)
         {
             return new CheckOutcome(false, null, (_restart.NotPossible ?? "A restart could not be tried.") + note, 0)
             {
@@ -293,13 +298,13 @@ public sealed class PlatformCheck
             };
         }
 
-        string program = RestartTarget.FileNameOf(_restart.FileName);
+        string program = RelaunchTarget.FileNameOf(programFile);
         _say(RestartNotice);
         var clock = Stopwatch.StartNew();
         IStartedProgram started;
         try
         {
-            started = _actions.StartProgram(_restart.FileName, RestartArguments);
+            started = _actions.StartProgram(programFile, RestartArguments);
         }
         catch (Exception ex)
         {
@@ -422,115 +427,4 @@ public sealed record CheckOutcome(bool Tried, bool? Ok, string Detail, double Mi
     public int? ExitCode { get; init; }
 
     public bool? StoppedAfterLimit { get; init; }
-}
-
-// What a restart starts: the AppImage this process runs from, else the
-// process's own program file. APPIMAGE is passed down to every program an
-// AppImage starts (a terminal opened from an AppImage editor, say), so it is
-// taken only when it is a full path to a file that exists and this process's
-// program lies inside APPDIR, where the AppImage runtime mounted the image;
-// otherwise it is ignored, with a note. When the process is the dotnet host
-// ("dotnet PaperRoute.Desktop.dll") there is no program file of the trial's
-// own to start, and the check says so instead of trying.
-public sealed record RestartTarget(string? FileName, string Source, string? NotPossible)
-{
-    public const string FromAppImage = "APPIMAGE";
-    public const string FromProcessPath = "process path";
-
-    public const string AppImageIgnoredNote =
-        "APPIMAGE is set, but this process is not running from it (it is not a full path to an existing file, or the program does not lie inside APPDIR), so it was ignored.";
-
-    // Set when APPIMAGE was set and ignored.
-    public string? Note { get; init; }
-
-    // appImage and appDir are APPIMAGE's and APPDIR's values; fileExists
-    // asks whether a file exists (the app gives File.Exists).
-    public static RestartTarget For(string? appImage, string? appDir, string? processPath, Func<string, bool> fileExists)
-    {
-        ArgumentNullException.ThrowIfNull(fileExists);
-        string? note = null;
-        if (!string.IsNullOrWhiteSpace(appImage))
-        {
-            if (RunsFromAppImage(appImage, appDir, processPath, fileExists))
-            {
-                return new RestartTarget(appImage, FromAppImage, null);
-            }
-
-            note = AppImageIgnoredNote;
-        }
-
-        if (string.IsNullOrWhiteSpace(processPath))
-        {
-            return new RestartTarget(null, FromProcessPath,
-                "The program's own file is not known (Environment.ProcessPath is empty), so a restart could not be tried.") { Note = note };
-        }
-
-        if (IsDotnetHost(processPath))
-        {
-            return new RestartTarget(null, FromProcessPath,
-                "The trial was started through the dotnet host (\"dotnet PaperRoute.Desktop.dll\"), so it has no program file of its own to start again. " +
-                "A restart was not tried. Run the published program file to try one.") { Note = note };
-        }
-
-        return new RestartTarget(processPath, FromProcessPath, null) { Note = note };
-    }
-
-    // True when appImage is a full path to an existing file and processPath
-    // lies inside appDir (both full paths).
-    public static bool RunsFromAppImage(string appImage, string? appDir, string? processPath, Func<string, bool> fileExists)
-    {
-        ArgumentNullException.ThrowIfNull(appImage);
-        ArgumentNullException.ThrowIfNull(fileExists);
-        if (!IsFullPath(appImage) || string.IsNullOrWhiteSpace(appDir) || !IsFullPath(appDir)
-            || string.IsNullOrWhiteSpace(processPath) || !IsFullPath(processPath))
-        {
-            return false;
-        }
-
-        string folder = appDir.Replace('\\', '/').TrimEnd('/') + "/";
-        string program = processPath.Replace('\\', '/');
-        if (folder.Length < 2 || !program.StartsWith(folder, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        try
-        {
-            return fileExists(appImage);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return false;
-        }
-    }
-
-    // A full path on any system: "/..." as Linux and macOS write one, or a
-    // fully qualified path of the system this runs on.
-    public static bool IsFullPath(string path)
-    {
-        ArgumentNullException.ThrowIfNull(path);
-        return path.StartsWith('/') || Path.IsPathFullyQualified(path);
-    }
-
-    // "dotnet" or "dotnet.exe", in any folder and on any system.
-    public static bool IsDotnetHost(string processPath)
-    {
-        ArgumentNullException.ThrowIfNull(processPath);
-        string name = FileNameOf(processPath);
-        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-        {
-            name = name[..^4];
-        }
-
-        return string.Equals(name, "dotnet", StringComparison.OrdinalIgnoreCase);
-    }
-
-    // The file name of a path written for any system: the part after the last
-    // slash or backslash.
-    public static string FileNameOf(string path)
-    {
-        ArgumentNullException.ThrowIfNull(path);
-        string normal = path.Replace('\\', '/');
-        return normal[(normal.LastIndexOf('/') + 1)..];
-    }
 }

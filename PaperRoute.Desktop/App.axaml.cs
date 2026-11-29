@@ -136,18 +136,14 @@ public partial class App : Application
                 string file = _platformCheckFile;
                 bool finished = false;
                 bool shutDown = false;
-                RestartTarget restart = RestartTarget.For(
-                    Environment.GetEnvironmentVariable("APPIMAGE"),
-                    Environment.GetEnvironmentVariable("APPDIR"),
-                    Environment.ProcessPath,
-                    File.Exists);
+                RelaunchTarget restart = RelaunchTarget.ForThisProcess();
                 var check = new PlatformCheckWindow(
                     window,
                     shell,
                     file,
                     new AvaloniaPlatformActions(window),
                     restart,
-                    PrivacyScrubber.ForThisProcess(restart.FileName ?? Environment.ProcessPath),
+                    PrivacyScrubber.ForThisProcess(restart.ProgramFile ?? Environment.ProcessPath),
                     Console.Out,
                     PlatformCheck.DefaultRestartLimit,
                     Environment.GetEnvironmentVariable,
