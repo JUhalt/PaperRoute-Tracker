@@ -189,29 +189,29 @@ public sealed class PlatformCheckTests : StorageCheckedTests
     [TestMethod]
     public void TheRestartStartsTheAppImageOrTheProgramAndNeverTheDotnetHost()
     {
-        RestartTarget appImage = RestartTarget.For(TrialAppImage, MountPoint, MountedProgram, path => path == TrialAppImage);
+        RelaunchTarget appImage = RelaunchTarget.For(TrialAppImage, MountPoint, MountedProgram, path => path == TrialAppImage);
         Assert.AreEqual(TrialAppImage, appImage.FileName);
-        Assert.AreEqual(RestartTarget.FromAppImage, appImage.Source);
+        Assert.AreEqual(RelaunchTarget.FromAppImage, appImage.Source);
         Assert.IsNull(appImage.NotPossible);
         Assert.IsNull(appImage.Note);
-        Assert.AreEqual(TrialAppImage, RestartTarget.For(TrialAppImage, MountPoint + "/", MountedProgram, _ => true).FileName, "APPDIR with a slash at its end.");
+        Assert.AreEqual(TrialAppImage, RelaunchTarget.For(TrialAppImage, MountPoint + "/", MountedProgram, _ => true).FileName, "APPDIR with a slash at its end.");
 
-        RestartTarget program = RestartTarget.For(null, null, "/opt/trial/PaperRoute.Desktop", _ => true);
+        RelaunchTarget program = RelaunchTarget.For(null, null, "/opt/trial/PaperRoute.Desktop", _ => true);
         Assert.AreEqual("/opt/trial/PaperRoute.Desktop", program.FileName);
-        Assert.AreEqual(RestartTarget.FromProcessPath, program.Source);
+        Assert.AreEqual(RelaunchTarget.FromProcessPath, program.Source);
         Assert.IsNull(program.Note);
-        Assert.AreEqual("/opt/trial/PaperRoute.Desktop", RestartTarget.For("", null, "/opt/trial/PaperRoute.Desktop", _ => true).FileName, "An empty APPIMAGE is not an AppImage.");
+        Assert.AreEqual("/opt/trial/PaperRoute.Desktop", RelaunchTarget.For("", null, "/opt/trial/PaperRoute.Desktop", _ => true).FileName, "An empty APPIMAGE is not an AppImage.");
 
         foreach (string host in new[] { "/usr/share/dotnet/dotnet", @"C:\Program Files\dotnet\dotnet.exe", "/usr/lib/dotnet/DOTNET" })
         {
-            RestartTarget viaHost = RestartTarget.For(null, null, host, _ => true);
+            RelaunchTarget viaHost = RelaunchTarget.For(null, null, host, _ => true);
             Assert.IsNull(viaHost.FileName, host);
             StringAssert.Contains(viaHost.NotPossible, "dotnet host", host);
         }
 
-        Assert.IsFalse(RestartTarget.IsDotnetHost("/opt/trial/dotnetish"));
-        Assert.IsNull(RestartTarget.For(null, null, null, _ => true).FileName);
-        StringAssert.Contains(RestartTarget.For(null, null, null, _ => true).NotPossible, "Environment.ProcessPath is empty");
+        Assert.IsFalse(RelaunchTarget.IsDotnetHost("/opt/trial/dotnetish"));
+        Assert.IsNull(RelaunchTarget.For(null, null, null, _ => true).FileName);
+        StringAssert.Contains(RelaunchTarget.For(null, null, null, _ => true).NotPossible, "Environment.ProcessPath is empty");
     }
 
     // APPIMAGE is passed down to every program an AppImage starts, so a value
@@ -227,16 +227,16 @@ public sealed class PlatformCheckTests : StorageCheckedTests
     [DataRow(TrialAppImage, "/tmp/.mount_x", "/tmp/.mount_xy/usr/bin/PaperRoute.Desktop", true, "a program in a folder whose name only begins like APPDIR")]
     public void AnAppImageThisProcessDoesNotRunFromIsIgnored(string appImage, string? appDir, string processPath, bool exists, string why)
     {
-        RestartTarget target = RestartTarget.For(appImage, appDir, processPath, _ => exists);
+        RelaunchTarget target = RelaunchTarget.For(appImage, appDir, processPath, _ => exists);
         Assert.AreEqual(processPath, target.FileName, why);
-        Assert.AreEqual(RestartTarget.FromProcessPath, target.Source, why);
-        Assert.AreEqual(RestartTarget.AppImageIgnoredNote, target.Note, why);
+        Assert.AreEqual(RelaunchTarget.FromProcessPath, target.Source, why);
+        Assert.AreEqual(RelaunchTarget.AppImageIgnoredNote, target.Note, why);
 
         // The note reaches the restart's detail, and APPIMAGE is not named as
         // where the program came from.
         (PlatformCheckOutcomes outcomes, _) = Run(new StandInActions(), target);
         Assert.AreEqual("process path", outcomes.Restart.StartedFrom, why);
-        StringAssert.EndsWith(outcomes.Restart.Detail, " " + RestartTarget.AppImageIgnoredNote, why);
+        StringAssert.EndsWith(outcomes.Restart.Detail, " " + RelaunchTarget.AppImageIgnoredNote, why);
         using JsonDocument document = JsonDocument.Parse(Json(outcomes));
         Assert.AreEqual("process path", document.RootElement.GetProperty("restart").GetProperty("startedFrom").GetString(), why);
         Assert.AreEqual("PaperRoute.Desktop", document.RootElement.GetProperty("restart").GetProperty("program").GetString(), why);
@@ -430,7 +430,7 @@ public sealed class PlatformCheckTests : StorageCheckedTests
             StopError = new InvalidOperationException($"Cannot stop {program}."),
         };
         var scrubber = new PrivacyScrubber(program, null, null, null, null);
-        (PlatformCheckOutcomes outcomes, _) = Run(actions, RestartTarget.For(null, null, program, _ => true), TimeSpan.FromSeconds(90), scrubber);
+        (PlatformCheckOutcomes outcomes, _) = Run(actions, RelaunchTarget.For(null, null, program, _ => true), TimeSpan.FromSeconds(90), scrubber);
         Assert.AreEqual(false, outcomes.Restart.Ok);
         Assert.AreEqual(true, outcomes.Restart.StoppedAfterLimit);
         Assert.AreEqual(
@@ -467,7 +467,7 @@ public sealed class PlatformCheckTests : StorageCheckedTests
             StartError = new Win32Exception(2, $"An error occurred trying to start process '{program}' with working directory '{_root}'. No such file or directory"),
         };
         var scrubber = new PrivacyScrubber(program, _root, null, null, null);
-        (PlatformCheckOutcomes outcomes, _) = Run(actions, RestartTarget.For(null, null, program, _ => true), scrubber: scrubber);
+        (PlatformCheckOutcomes outcomes, _) = Run(actions, RelaunchTarget.For(null, null, program, _ => true), scrubber: scrubber);
         Assert.IsTrue(outcomes.Restart.Tried);
         Assert.AreEqual(false, outcomes.Restart.Ok);
         Assert.AreEqual("The second copy could not be started from PaperRoute.Desktop.", outcomes.Restart.Detail);
@@ -507,7 +507,7 @@ public sealed class PlatformCheckTests : StorageCheckedTests
     public void ARestartThroughTheDotnetHostIsNotTriedAndSaysSo()
     {
         var actions = new StandInActions();
-        (PlatformCheckOutcomes outcomes, List<string> said) = Run(actions, RestartTarget.For(null, null, "/usr/share/dotnet/dotnet", _ => true));
+        (PlatformCheckOutcomes outcomes, List<string> said) = Run(actions, RelaunchTarget.For(null, null, "/usr/share/dotnet/dotnet", _ => true));
         Assert.IsFalse(outcomes.Restart.Tried);
         Assert.IsNull(outcomes.Restart.Ok);
         StringAssert.Contains(outcomes.Restart.Detail, "dotnet host");
@@ -1024,12 +1024,12 @@ public sealed class PlatformCheckTests : StorageCheckedTests
 
     // ---- Helpers ----
 
-    private static RestartTarget Target() => RestartTarget.For(null, null, "/opt/trial/PaperRoute.Desktop", _ => true);
+    private static RelaunchTarget Target() => RelaunchTarget.For(null, null, "/opt/trial/PaperRoute.Desktop", _ => true);
 
     // Runs the flow with no synchronization context: the stand-ins answer
     // at once, so nothing waits.
     private static (PlatformCheckOutcomes Outcomes, List<string> Said) Run(
-        StandInActions actions, RestartTarget target, TimeSpan? limit = null, PrivacyScrubber? scrubber = null)
+        StandInActions actions, RelaunchTarget target, TimeSpan? limit = null, PrivacyScrubber? scrubber = null)
     {
         var said = new List<string>();
         var check = new PlatformCheck(actions, target, scrubber ?? new PrivacyScrubber(null, null, null, null, null), text =>
@@ -1114,7 +1114,7 @@ public sealed class PlatformCheckTests : StorageCheckedTests
 
         public IStartedProgram StartProgram(string fileName, IReadOnlyList<string> arguments)
         {
-            Add("start " + RestartTarget.FileNameOf(fileName) + " " + string.Join(" ", arguments));
+            Add("start " + RelaunchTarget.FileNameOf(fileName) + " " + string.Join(" ", arguments));
             Seen?.Invoke();
             if (StartError is not null)
             {

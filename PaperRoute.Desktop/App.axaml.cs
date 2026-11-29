@@ -125,6 +125,14 @@ public partial class App : Application
             }
 
             ShellViewModel? shell = _session is null ? null : CreateShell(_session);
+            if (shell is not null)
+            {
+                // The welcome's example link starts a second copy of this
+                // program (start-up design 2.3, L1). Shells that tests make
+                // through CreateShell have no relauncher, so no test starts one.
+                shell.Board.Relauncher = ProcessRelauncher.ForThisProcess();
+            }
+
             var window = new MainWindow { DataContext = shell };
             window.Activated += (_, _) => theme.Refresh();
             if (shell is not null && _platformCheckFile is not null)
@@ -136,18 +144,14 @@ public partial class App : Application
                 string file = _platformCheckFile;
                 bool finished = false;
                 bool shutDown = false;
-                RestartTarget restart = RestartTarget.For(
-                    Environment.GetEnvironmentVariable("APPIMAGE"),
-                    Environment.GetEnvironmentVariable("APPDIR"),
-                    Environment.ProcessPath,
-                    File.Exists);
+                RelaunchTarget restart = RelaunchTarget.ForThisProcess();
                 var check = new PlatformCheckWindow(
                     window,
                     shell,
                     file,
                     new AvaloniaPlatformActions(window),
                     restart,
-                    PrivacyScrubber.ForThisProcess(restart.FileName ?? Environment.ProcessPath),
+                    PrivacyScrubber.ForThisProcess(restart.ProgramFile ?? Environment.ProcessPath),
                     Console.Out,
                     PlatformCheck.DefaultRestartLimit,
                     Environment.GetEnvironmentVariable,

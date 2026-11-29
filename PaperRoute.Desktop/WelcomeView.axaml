@@ -78,7 +78,7 @@
                    Foreground="{DynamicResource SecondaryTextBrush}"
                    Text="New to PaperRoute, or teaching with it? " />
         <Button Classes="link" Content="Explore an example library"
-                Command="{Binding NotInTrialCommand}" CommandParameter="Opening the example library"
+                Command="{Binding OpenExampleCommand}"
                 AutomationProperties.HelpText="Opens a fictional research group's library in a separate window. Your library is not changed."
                 AutomationProperties.ControlTypeOverride="Hyperlink"
                 AutomationProperties.AutomationId="ExploreExample" />

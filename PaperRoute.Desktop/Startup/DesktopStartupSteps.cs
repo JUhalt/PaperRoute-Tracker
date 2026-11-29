@@ -33,12 +33,16 @@ namespace PaperRoute.Desktop.Startup;
 // "--platform-check <file>.json" (step 15) opens a real window on the example,
 // tries the system's file dialog, its launcher and a restart once each,
 // writes each outcome as JSON and exits 0, or 1 if the check itself broke.
-// "--start-check <file>.json" with "--test-root <folder>" or "--example" and
-// "--action hold" is the start-up design's check mode (2.4b): no window, the
-// steps to the hold, then StartCheck.Hold. A file named after any of the
-// three is refused before anything is opened unless its path is full, ends
-// in .json and lies in an existing folder outside the real profile's storage
-// folders.
+// "--start-check <file>.json" with "--test-root <folder>" or "--example" is
+// the start-up design's check mode (2.4b), with no window of its own: the
+// steps to the hold, then the action. "--action hold" holds (StartCheck.Hold);
+// "restart" hands the hold to a replacement (HandOver); "example" and
+// "example-window" open the example as a second copy, the last in a real
+// window. "--window-check <file>.json" with "--example" opens the example's
+// real window, records it at first render and closes (WindowCheckRun). A
+// file named after any of the four modes is refused before anything is
+// opened unless its path is full, ends in .json and lies in an existing
+// folder outside the real profile's storage folders.
 public sealed class DesktopStartupSteps : IStartupSteps
 {
     private readonly ISingleInstance _instances;
@@ -92,7 +96,7 @@ public sealed class DesktopStartupSteps : IStartupSteps
             return Refuse(checkRefusal);
         }
 
-        if (options.StartCheckFile is { } recordFile && StartCheck.RefusalFor(recordFile) is { } recordRefusal)
+        if (StartCheck.RecordFileOf(options) is { } recordFile && StartCheck.RefusalFor(recordFile) is { } recordRefusal)
         {
             return Refuse(recordRefusal);
         }
@@ -107,6 +111,11 @@ public sealed class DesktopStartupSteps : IStartupSteps
             return Refuse(snapshotRefusal);
         }
 
+        if (options.WindowCheckFile is { } windowFile && WindowCheck.RefusalFor(windowFile) is { } windowRefusal)
+        {
+            return Refuse(windowRefusal);
+        }
+
         _args = [.. args];
         _options = options;
         return ModeOf(options);
@@ -114,13 +123,14 @@ public sealed class DesktopStartupSteps : IStartupSteps
 
     // A check mode runs a fixed task with no person and exits with a code
     // (StartupMode): the trial's three, which stay (the design's defaults,
-    // section 1), and the start check. So a second copy in any of them exits 3, never 0,
+    // section 1), the start check and the window check. So a second copy in any of them exits 3, never 0,
     // which a caller such as the platform check would read as a pass.
     // A plain start, "--example" and "--snapshot-from" are a person's.
     public static StartupMode ModeOf(TrialOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        return options.SelfCheck || options.MeasureFile is not null || options.PlatformCheckFile is not null || options.StartCheckFile is not null
+        return options.SelfCheck || options.MeasureFile is not null || options.PlatformCheckFile is not null || options.StartCheckFile is not null ||
+            options.WindowCheckFile is not null
             ? StartupMode.Check
             : StartupMode.Person;
     }
@@ -158,9 +168,17 @@ public sealed class DesktopStartupSteps : IStartupSteps
     // never read as another copy holding the library, so a start never
     // exits as a second copy without a word. Only after a hold is taken may
     // the keyring's protector make a master key (design 2.7).
+    //
+    // A copy started with "--restarted-by" replaces one that still holds the
+    // library (a restart, design 2.6; build 6, L1): it waits here for that
+    // copy's hold (HandOver.WaitForHold, on Clock), so the sequence itself
+    // does not change. After 30 s it gives up, and the sequence asks the old
+    // copy to come forward and ends this one as a second copy.
     public IDisposable? TryHold(string dataRoot)
     {
-        IInstanceHold? hold = _instances.TryHold(dataRoot);
+        IInstanceHold? hold = _options?.RestartedBy is not { } replaced
+            ? _instances.TryHold(dataRoot)
+            : HandOver.WaitForHold(_instances, dataRoot, Clock, replaced);
         if (hold is null)
         {
             return null;
@@ -183,22 +201,33 @@ public sealed class DesktopStartupSteps : IStartupSteps
         return hold;
     }
 
+    // The clock a restarted copy's wait for the hold runs on: the system's,
+    // or a test's.
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+
     // 6 "ask-to-come-forward".
     public bool AskToComeForward(string dataRoot, TimeSpan limit) => _instances.AskToComeForward(dataRoot, limit);
 
-    // 7 "avalonia": the trial's mode, or the start check's hold.
+    // 7 "avalonia": the trial's mode, or the start check's action.
     public int RunApp()
     {
         TrialOptions options = Options;
         if (options.StartCheckFile is { } record)
         {
-            return HoldForTheStartCheck(record);
+            return RunTheStartCheck(options, record);
         }
 
         ILibrarySession session = _session ?? throw new InvalidOperationException("Start-up began no library session.");
         if (options.SelfCheck)
         {
             return TrialStartup.RunSelfCheck(session, Console.Out);
+        }
+
+        if (options.WindowCheckFile is { } windowFile)
+        {
+            return Program.Configure(AppBuilder.Configure(() => new App(session)))
+                .AfterSetup(_ => WindowCheckRun.Arm(session, windowFile))
+                .StartWithClassicDesktopLifetime(_args);
         }
 
         if (options.MeasureFile is { } file)
@@ -223,9 +252,32 @@ public sealed class DesktopStartupSteps : IStartupSteps
 
     private TrialOptions Options => _options ?? throw new InvalidOperationException("The options step has not run.");
 
-    private int HoldForTheStartCheck(string record)
+    // The start check's action, once step 6 has taken the hold (design 2.4b):
+    // hold, or for the restarted copy of a restart hold as its replacement;
+    // hand the hold over; or open the example as a second copy, with the
+    // Online services choices of this start.
+    private int RunTheStartCheck(TrialOptions options, string record)
     {
         IInstanceHold hold = _hold ?? throw new InvalidOperationException("The start check holds no library.");
+        PrivacyScrubber scrubber = PrivacyScrubber.ForThisProcess(programFile: null);
+        switch (options.Action)
+        {
+            case StartCheckAction.Restart when options.RestartedBy is { } replaced:
+                return HoldForTheStartCheck(hold, StartCheck.ReplacementRecordFor(record), StartCheckAction.Restart, replaced);
+            case StartCheckAction.Restart:
+                return StartCheck.Restart(hold, record, new HandOver(ProcessRelauncher.ForThisProcess(), _instances, hold.DataRoot), _args, Console.Out, scrubber);
+            case StartCheckAction.Example:
+            case StartCheckAction.ExampleWindow:
+                string? windowRecord = options.Action == StartCheckAction.ExampleWindow ? StartCheck.WindowRecordFor(record) : null;
+                return StartCheck.OpenExample(hold, record, ProcessRelauncher.ForThisProcess(), SessionStart.OnlineSettingsFrom(options), windowRecord,
+                    StartCheck.ExampleLimit, Console.Out, scrubber);
+            default:
+                return HoldForTheStartCheck(hold, record, StartCheckAction.Hold, restartedBy: null);
+        }
+    }
+
+    private static int HoldForTheStartCheck(IInstanceHold hold, string record, StartCheckAction action, int? restartedBy)
+    {
         using var stop = new CancellationTokenSource();
         using PosixSignalRegistration? sigterm = StopsTheHoldOnSigterm
             ? PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
@@ -242,7 +294,7 @@ public sealed class DesktopStartupSteps : IStartupSteps
                 }
             })
             : null;
-        return StartCheck.Hold(hold, record, StartCheck.HoldLimit, stop.Token, Console.Out, PrivacyScrubber.ForThisProcess(programFile: null));
+        return StartCheck.Hold(hold, record, StartCheck.HoldLimit, stop.Token, Console.Out, PrivacyScrubber.ForThisProcess(programFile: null), action, restartedBy);
     }
 
     private static StartupMode? Refuse(string message)
