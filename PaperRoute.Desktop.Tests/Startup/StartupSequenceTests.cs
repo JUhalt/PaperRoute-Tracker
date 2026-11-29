@@ -215,8 +215,8 @@ public sealed class StartupSequenceTests
     // with no handler is. So what the filter sees is what the runtime sees
     // when it declares the error unhandled.
     [TestMethod]
-    [DataRow("single-instance", "openssl options platform session data-root error-reports single-instance end-session")]
-    [DataRow("avalonia", "openssl options platform session data-root error-reports single-instance avalonia release-hold end-session")]
+    [DataRow("single-instance", "options platform session data-root error-reports single-instance end-session")]
+    [DataRow("avalonia", "options platform session data-root error-reports single-instance avalonia release-hold end-session")]
     public void TheHoldIsReleasedAndTheSessionEndedBeforeTheErrorLeavesStartUp(string failAt, string expected)
     {
         var steps = new FakeStartupSteps { FailAt = failAt };
@@ -235,7 +235,7 @@ public sealed class StartupSequenceTests
         }, "The step's error goes on to the caller.");
 
         Assert.AreEqual(failAt, error.Step);
-        Assert.AreEqual(string.Join(", ", Arguments(expected)), seenAsItLeft,
+        Assert.AreEqual(string.Join(", ", AfterTheOpenSslCheck(expected)), seenAsItLeft,
             $"When \"{failAt}\" throws, the hold must be released and the session ended before the error leaves start-up, " +
             "because a real process with nothing around Run never runs a finally block.");
 
@@ -250,12 +250,12 @@ public sealed class StartupSequenceTests
     // at the end "whatever happened" (2.4, the end), step by step. A step
     // before the session ends nothing, since no session began.
     [TestMethod]
-    [DataRow("platform", false, "openssl options platform")]
-    [DataRow("session", false, "openssl options platform session end-session")]
-    [DataRow("error-reports", false, "openssl options platform session data-root error-reports end-session")]
-    [DataRow("single-instance", false, "openssl options platform session data-root error-reports single-instance end-session")]
-    [DataRow("ask-to-come-forward", true, "openssl options platform session data-root error-reports single-instance ask-to-come-forward end-session")]
-    [DataRow("release-hold", false, "openssl options platform session data-root error-reports single-instance avalonia release-hold end-session")]
+    [DataRow("platform", false, "options platform")]
+    [DataRow("session", false, "options platform session end-session")]
+    [DataRow("error-reports", false, "options platform session data-root error-reports end-session")]
+    [DataRow("single-instance", false, "options platform session data-root error-reports single-instance end-session")]
+    [DataRow("ask-to-come-forward", true, "options platform session data-root error-reports single-instance ask-to-come-forward end-session")]
+    [DataRow("release-hold", false, "options platform session data-root error-reports single-instance avalonia release-hold end-session")]
     public void TheSessionIsEndedWhicheverStepFailsAfterItBegan(string failAt, bool heldByAnotherCopy, string expected)
     {
         var steps = new FakeStartupSteps { FailAt = failAt, HeldByAnotherCopy = heldByAnotherCopy };
@@ -265,11 +265,17 @@ public sealed class StartupSequenceTests
 
         Assert.AreEqual(failAt, error.Step);
         CallsAre(steps, $"When \"{failAt}\" fails, every step after it is skipped and the session that began is ended.",
-            Arguments(expected));
+            AfterTheOpenSslCheck(expected));
     }
 
     private static string[] Arguments(string commandLine) =>
         commandLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    // Every start begins with the OpenSSL check (issue #509), which found a
+    // library in these rows; their text names only the steps after it, so
+    // each row keeps the name it had before the check was added.
+    private static string[] AfterTheOpenSslCheck(string steps) =>
+        ["openssl", .. Arguments(steps)];
 
     private static void CallsAre(FakeStartupSteps steps, string rule, string[] expected) =>
         Assert.AreEqual(string.Join(", ", expected), string.Join(", ", steps.Calls), rule);
