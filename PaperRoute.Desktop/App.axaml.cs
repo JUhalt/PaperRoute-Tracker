@@ -94,7 +94,11 @@ public partial class App : Application
     // application "Avalonia Application" (Application.cs:72-74) and, after
     // this, gives the name to macOS (AvaloniaNativePlatform.cs:73-79, run by
     // AfterSetup, AvaloniaNativePlatformExtensions.cs:21-23) as the process's
-    // name, which VoiceOver says when the window comes to the front.
+    // name, which VoiceOver says when the window comes to the front. It is
+    // also what a sighted person reads there: the menu bar's application menu
+    // and its item "Hide PaperRoute Tracker" (AvaloniaNativeMenuExporter.cs:156).
+    // On Linux it names the application to AT-SPI, which Orca reads
+    // (ApplicationAtSpiNode.cs:18-19), and to the input method over D-Bus.
     public override void Initialize()
     {
         Name = ProductInfo.ProductName;
