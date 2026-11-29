@@ -64,18 +64,31 @@ public sealed class BoardScreenReaderTests : StorageCheckedTests
             using BoardWindow board = BoardWindow.Show(session);
             Button title = FirstCardTitle(board);
             var custom = new List<string>();
-            for (AutomationPeer? peer = ControlAutomationPeer.CreatePeerForElement(title); peer is not null; peer = peer.GetParent())
+            var elements = new List<string>();
+            AutomationPeer start = ControlAutomationPeer.CreatePeerForElement(title);
+            for (AutomationPeer? peer = start; peer is not null; peer = peer.GetParent())
             {
                 if (peer.GetAutomationControlType() == AutomationControlType.Custom)
                 {
                     custom.Add(peer.GetClassName() + "#" + peer.GetAutomationId());
                 }
+
+                if (peer != start && peer.IsControlElement() && elements.Count < 2)
+                {
+                    elements.Add($"{peer.GetAutomationControlType()} \"{peer.GetName()}\"");
+                }
             }
 
-            return string.Join(", ", custom);
+            return $"custom: {string.Join(", ", custom)}; title {start.GetName()} in {string.Join(" in ", elements)}";
         });
 
-        Assert.AreEqual(string.Empty, found, "A container of the control type Custom (macOS: the role \"unknown\", which VoiceOver does not go into) lies between the window and the first card's title.");
+        // The two elements nearest the title, as a reader that walks only the
+        // elements (Narrator, NVDA, VoiceOver) meets them: the card, one named
+        // group, in the shelf's list.
+        Assert.AreEqual(
+            "custom: ; title Example: retrieval practice in an introductory statistics course in Group \"Example: retrieval practice in an introductory statistics course\" in List \"Pipeline (5)\"",
+            found,
+            "A container of the control type Custom (macOS: the role \"unknown\", which VoiceOver does not go into) lies between the window and the first card's title, or the card is not one named group in its shelf's list.");
     }
 
     [TestMethod]

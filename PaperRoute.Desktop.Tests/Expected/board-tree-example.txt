@@ -217,7 +217,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                               Group | name="" | help="" | id="" | tabstop=no | tab=-
                                                 None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
-                                                    None | name="Example: retrieval practice in an introductory statistics course" | help="" | id="Card[Example: retrieval practice in an introductory statistics course#0]" | tabstop=no | tab=-
+                                                    Group | name="Example: retrieval practice in an introductory statistics course" | help="" | id="Card[Example: retrieval practice in an introductory statistics course#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         Hyperlink | name="Example: retrieval practice in an introductory statistics course" | help="Revision, Revision due in 10 days, Fictional Journal of Research Methods, 1st journal · major revision" | id="Card[Example: retrieval practice in an introductory statistics course#0].Title" | tabstop=yes | tab=14
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -247,7 +247,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                               Group | name="" | help="" | id="" | tabstop=no | tab=-
                                                 None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
-                                                    None | name="Example: sleep and memory consolidation in older adults" | help="" | id="Card[Example: sleep and memory consolidation in older adults#0]" | tabstop=no | tab=-
+                                                    Group | name="Example: sleep and memory consolidation in older adults" | help="" | id="Card[Example: sleep and memory consolidation in older adults#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         Hyperlink | name="Example: sleep and memory consolidation in older adults" | help="Under Review, Waiting 104 days, Fictional Assessment Quarterly, 1st journal" | id="Card[Example: sleep and memory consolidation in older adults#0].Title" | tabstop=yes | tab=17
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -277,7 +277,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                               Group | name="" | help="" | id="" | tabstop=no | tab=-
                                                 None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
-                                                    None | name="Example: measurement invariance of a short grit scale across four countries" | help="" | id="Card[Example: measurement invariance of a short grit scale across four countries#0]" | tabstop=no | tab=-
+                                                    Group | name="Example: measurement invariance of a short grit scale across four countries" | help="" | id="Card[Example: measurement invariance of a short grit scale across four countries#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         Hyperlink | name="Example: measurement invariance of a short grit scale across four countries" | help="Draft, Rejected 6 days ago, Fictional Journal of Research Methods, 1 journal · 1 rejection" | id="Card[Example: measurement invariance of a short grit scale across four countries#0].Title" | tabstop=yes | tab=20
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -308,7 +308,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                               Group | name="" | help="" | id="" | tabstop=no | tab=-
                                                 None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
-                                                    None | name="Example: open materials in developmental science, a survey" | help="" | id="Card[Example: open materials in developmental science, a survey#0]" | tabstop=no | tab=-
+                                                    Group | name="Example: open materials in developmental science, a survey" | help="" | id="Card[Example: open materials in developmental science, a survey#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         Hyperlink | name="Example: open materials in developmental science, a survey" | help="Draft, 12 days, Fictional Open Psychology, Not yet submitted" | id="Card[Example: open materials in developmental science, a survey#0].Title" | tabstop=yes | tab=23
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -332,7 +332,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                               Group | name="" | help="" | id="" | tabstop=no | tab=-
                                                 None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
-                                                    None | name="Example: pilot notes on reading fluency" | help="" | id="Card[Example: pilot notes on reading fluency#0]" | tabstop=no | tab=-
+                                                    Group | name="Example: pilot notes on reading fluency" | help="" | id="Card[Example: pilot notes on reading fluency#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         Hyperlink | name="Example: pilot notes on reading fluency" | help="Idea, added 3 days ago, no target journal, Not yet submitted" | id="Card[Example: pilot notes on reading fluency#0].Title" | tabstop=yes | tab=26
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
