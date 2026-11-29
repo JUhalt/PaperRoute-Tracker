@@ -228,17 +228,23 @@ $windowCases = @(
     @{ Name = 'one channel pushed out while another stays'; Version = '1.2.0-preview.9'; Releases = $oneLeftOut; Refused = @('linux-x64-stable') }
     @{ Name = 'a Windows-only patch pushes the other rows out'; Version = '1.0.4'; Rid = @('win-x64'); Releases = $patchedOut
        Refused = @('linux-x64-stable', 'osx-arm64-stable', 'osx-x64-stable') }
+    @{ Name = 'the first page alone, a channel missing from it'; Version = '1.1.0-preview.11'; Releases = @(Get-Previews '1.1.0' 10); Complete = $false
+       Error = "stable is not among the releases given. Give every release (gh api --paginate) with -Complete, or use -Repository." }
+    @{ Name = 'every release, a channel with no Stable yet'; Version = '1.1.0-preview.11'; Releases = @(Get-Previews '1.1.0' 10)
+       Lines = @('stable: no published Stable release yet; nothing to guard.') }
 )
 foreach ($case in $windowCases) {
     $name = "update window: $($case.Name)"
-    $arguments = @{ Version = $case.Version; Release = $case.Releases }
+    # The older releases carry no Linux or Mac feed, so each list here is
+    # complete for the channels it lacks; one case leaves -Complete out.
+    $arguments = @{ Version = $case.Version; Release = $case.Releases; Complete = (-not $case.ContainsKey('Complete') -or $case.Complete) }
     if ($case.ContainsKey('Rid')) { $arguments.Rid = $case.Rid }
     try {
         $lines = @(& $windowScript @arguments)
         $missing = @($case.Lines | Where-Object { $line = $_; -not @($lines | Where-Object { ([string] $_).StartsWith($line, [StringComparison]::Ordinal) }) })
-        Add-Result $name (-not $case.ContainsKey('Refused') -and $missing.Count -eq 0) "lines: $($lines -join ' | ')"
+        Add-Result $name (-not $case.ContainsKey('Refused') -and -not $case.ContainsKey('Error') -and $missing.Count -eq 0) "lines: $($lines -join ' | ')"
     } catch {
-        $expected = if ($case.ContainsKey('Refused')) { Get-Refusal $case.Refused } else { '(no refusal)' }
+        $expected = if ($case.ContainsKey('Error')) { $case.Error } elseif ($case.ContainsKey('Refused')) { Get-Refusal $case.Refused } else { '(no refusal)' }
         Add-Result $name ($_.Exception.Message -ceq $expected) "got '$($_.Exception.Message)', expected '$expected'"
     }
 }

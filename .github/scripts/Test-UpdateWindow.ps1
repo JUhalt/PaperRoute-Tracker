@@ -27,11 +27,17 @@ The rows whose feeds the new release carries. Without it, every row of the
 matrix: a release from master carries them all.
 .PARAMETER Release
 GitHub release objects (tag_name, draft, prerelease, assets with name), in
-the order the releases API lists them, at least the first page. Drafts are
-left out before the window is counted, as a read without a token leaves them
-out. Releases after the first ten only show whether a channel has a published
+the order the releases API lists them. Give every release, as
+"gh api --paginate" lists them, not only the first page. Drafts are left out
+before the window is counted, as a read without a token leaves them out.
+Releases after the first ten only show whether a channel has a published
 Stable release at all. Without it, the script reads the page from
 -Repository as Velopack does, without a token.
+.PARAMETER Complete
+Says that -Release holds every release. A channel missing from the first ten
+may have been pushed off already, or may have no Stable release yet. Only a
+full list tells them apart, so without -Complete such a channel is refused
+when ten or more published releases are given.
 .EXAMPLE
 ./.github/scripts/Test-UpdateWindow.ps1 -Version 1.1.0-preview.1 -Repository JUhalt/PaperRoute-Tracker
 #>
@@ -40,7 +46,8 @@ param(
     [Parameter(Mandatory)] [string] $Version,
     [string[]] $Rid,
     [ValidatePattern('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')] [string] $Repository,
-    [object[]] $Release
+    [object[]] $Release,
+    [switch] $Complete
 )
 
 Set-StrictMode -Version Latest
@@ -103,6 +110,11 @@ foreach ($row in $matrix.rows) {
         }
         $all = if ($null -ne $allReleases) { @($allReleases) } else { $published }
         if ((Find-NewestStable $all $channel) -eq 0) {
+            # A list given by hand may be the first page only. Then a channel
+            # already pushed off would look like one with nothing to guard.
+            if (-not $readOnline -and -not $Complete -and $published.Count -ge $windowSize) {
+                throw "$channel is not among the releases given. Give every release (gh api --paginate) with -Complete, or use -Repository."
+            }
             "${channel}: no published Stable release yet; nothing to guard."
             continue
         }
