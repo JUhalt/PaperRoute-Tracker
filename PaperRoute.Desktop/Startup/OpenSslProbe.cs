@@ -127,8 +127,12 @@ public static class OpenSslProbe
 
     // The probe for this process: this system, the runtime it runs on, the
     // override it was started with, and the system's loader.
-    public static OpenSslAnswer ForThisProcess() =>
-        Find(OperatingSystem.IsLinux(), RunningRuntime(), Environment.GetEnvironmentVariable(OverrideVariable), Loads);
+    public static OpenSslAnswer ForThisProcess() => ForThisProcess(OperatingSystem.IsLinux(), RunningRuntime());
+
+    // The same over the system and runtime given, so that a test on any
+    // system sees the override this process reads.
+    public static OpenSslAnswer ForThisProcess(bool linux, string runtimeVersion) =>
+        Find(linux, runtimeVersion, Environment.GetEnvironmentVariable(OverrideVariable), Loads);
 
     // True only when the probe ran and found none. A probe that fails says
     // nothing: the runtime then decides as before, so the probe can never
@@ -159,6 +163,26 @@ public static class OpenSslProbe
     public static string? BundledRuntime() =>
         typeof(OpenSslProbe).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .FirstOrDefault(attribute => attribute.Key == BundledRuntimeKey)?.Value;
+
+    // The start of the line the self-check prints (Describe).
+    public const string LinePrefix = "OpenSSL probe: ";
+
+    // The line the self-check prints first (DesktopStartupSteps.RunApp): what
+    // this start's probe answered, on which runtime, and which runtime this
+    // build bundles. The Linux job of build.yml reads it from the published
+    // program's self-check and requires "Found" on the bundled runtime.
+    public static string Describe(OpenSslAnswer? answer, string? bundled)
+    {
+        string bundles = bundled ?? "a runtime it did not record";
+        if (answer is null)
+        {
+            return $"{LinePrefix}no answer: the probe did not run or failed, so the runtime decides as before (this build bundles {bundles}).";
+        }
+
+        string found = answer.Found is { } name ? " " + name : "";
+        string tried = answer.Tried.Count == 0 ? "nothing" : string.Join(", ", answer.Tried);
+        return $"{LinePrefix}{answer.State}{found} with runtime {answer.RuntimeVersion} (this build bundles {bundles}); tried: {tried}.";
+    }
 
     // The system's loader: dlopen, then dlclose (see above).
     public static bool Loads(string name)

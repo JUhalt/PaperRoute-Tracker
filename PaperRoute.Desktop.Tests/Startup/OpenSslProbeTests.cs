@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
+using ManuscriptPipeline;
 using PaperRoute.Desktop.Startup;
 using PaperRoute.Desktop.Tests.Platform;
+using PaperRoute.Desktop.Tests.Release;
 using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Startup;
 
@@ -190,15 +192,19 @@ public sealed class OpenSslProbeTests
 
     // On this system, the real probe and the real step. Windows and macOS:
     // nothing is asked and nothing stops. Linux (the CI runners, which have
-    // OpenSSL 3): the system's loader finds the bundled runtime's first
-    // choice, and the real step lets the start go on.
+    // OpenSSL 3): the probe for this process looks up this process's runtime
+    // and, when that runtime's list was read, finds a library; the bundled
+    // runtime's list finds one too; and the real step lets the start go on.
     [TestMethod]
     public void OnThisSystemTheRealStepChangesNothingWhereOpenSslIsUsable()
     {
-        var steps = new DesktopStartupSteps(new FakeSingleInstance(), () => throw new InvalidOperationException("No key store is read."), _ => { });
+        var steps = new DesktopStartupSteps(new FakeSingleInstance(), NoKeyStore, _ => { });
 
         Assert.IsFalse(steps.LacksOpenSsl(), "The real step stopped a start on a system whose runtime works.");
-        OpenSslAnswer here = OpenSslProbe.ForThisProcess();
+        OpenSslAnswer? here = steps.OpenSsl;
+        Assert.IsNotNull(here, "The real step kept no answer: the probe for this process did not run.");
+        Assert.AreEqual(OpenSslProbe.RunningRuntime(), here.RuntimeVersion, "The real step's probe looked up another runtime than this process's.");
+        Console.WriteLine(OpenSslProbe.Describe(here, OpenSslProbe.BundledRuntime()));
         if (!OperatingSystem.IsLinux())
         {
             Assert.AreEqual(OpenSslState.NotLinux, here.State, "A system that is not Linux was probed.");
@@ -208,11 +214,138 @@ public sealed class OpenSslProbeTests
 
         string bundled = OpenSslProbe.BundledRuntime()!;
         OpenSslAnswer withTheBundledList = OpenSslProbe.Find(linux: true, bundled, overrideValue: null, OpenSslProbe.Loads);
-        Console.WriteLine($"OpenSSL probe on this Linux system: runtime {here.RuntimeVersion} answers {here.State} {here.Found}; " +
-            $"with runtime {bundled}'s list: {withTheBundledList.State} {withTheBundledList.Found}.");
+        Console.WriteLine($"With runtime {bundled}'s list: {withTheBundledList.State} {withTheBundledList.Found}.");
         Assert.AreEqual(OpenSslState.Found, withTheBundledList.State, "The system's loader found no OpenSSL on a Linux system whose runtime works.");
-        Assert.AreNotEqual(OpenSslState.NoneFound, here.State);
+        if (OpenSslProbe.VersionsTriedByRuntime.ContainsKey(here.RuntimeVersion))
+        {
+            Assert.AreEqual(OpenSslState.Found, here.State, "The probe for this process found no OpenSSL on a Linux system whose runtime works.");
+        }
+        else
+        {
+            Assert.AreEqual(OpenSslState.RuntimeNotRead, here.State);
+            Console.WriteLine($"This runner runs runtime {here.RuntimeVersion}, whose list was not read, so its probe asked nothing. " +
+                "The Linux job's step \"Show the OpenSSL probe of the published program\" shows the probe on the bundled runtime.");
+        }
     }
+
+    // The runtime the probe looks up is this process's, as major.minor.patch.
+    [TestMethod]
+    public void TheRunningRuntimeIsThisProcesssOwn()
+    {
+        Assert.AreEqual(Environment.Version.ToString(3), OpenSslProbe.RunningRuntime());
+        Assert.AreEqual(OpenSslProbe.RunningRuntime(), OpenSslProbe.ForThisProcess().RuntimeVersion, "The probe for this process looked up another runtime.");
+    }
+
+    // The probe for this process reads the override this process has, on
+    // every system: asked as on Linux with a read runtime, it tries
+    // "libssl.so." plus the variable's value first. No system has a
+    // libssl.so.99, so the runtime's own names follow it.
+    [TestMethod]
+    public void TheProbeForThisProcessReadsItsOverride()
+    {
+        string? before = Environment.GetEnvironmentVariable(OpenSslProbe.OverrideVariable);
+        try
+        {
+            Environment.SetEnvironmentVariable(OpenSslProbe.OverrideVariable, "99");
+            OpenSslAnswer withIt = OpenSslProbe.ForThisProcess(linux: true, Read);
+            Environment.SetEnvironmentVariable(OpenSslProbe.OverrideVariable, null);
+            OpenSslAnswer without = OpenSslProbe.ForThisProcess(linux: true, Read);
+
+            Assert.AreEqual(Read, withIt.RuntimeVersion);
+            Assert.AreEqual("libssl.so.99", withIt.Tried[0], $"The probe for this process did not read {OpenSslProbe.OverrideVariable}.");
+            Assert.AreEqual("libssl.so.3", withIt.Tried[1], "The runtime's own names follow an override that does not load.");
+            Assert.AreEqual("libssl.so.3", without.Tried[0], "With no override, the runtime's first choice is tried first.");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(OpenSslProbe.OverrideVariable, before);
+        }
+    }
+
+    // The real steps ask the probe they were given, keep its answer, and
+    // stop the start only when it found none.
+    [TestMethod]
+    [DataRow(OpenSslState.NoneFound, true, DisplayName = "the real step: no library stops the start")]
+    [DataRow(OpenSslState.Found, false, DisplayName = "the real step: a library lets the start go on")]
+    [DataRow(OpenSslState.RuntimeNotRead, false, DisplayName = "the real step: an unread runtime lets the start go on")]
+    [DataRow(OpenSslState.NotLinux, false, DisplayName = "the real step: not Linux lets the start go on")]
+    public void TheRealStepAsksTheProbeItIsGiven(OpenSslState state, bool lacks)
+    {
+        var answer = new OpenSslAnswer(state, Read, state == OpenSslState.Found ? "libssl.so.3" : null, []);
+        var steps = new DesktopStartupSteps(new FakeSingleInstance(), NoKeyStore, _ => Assert.Fail("The step showed a message."), () => answer);
+
+        Assert.AreEqual(lacks, steps.LacksOpenSsl());
+        Assert.AreSame(answer, steps.OpenSsl, "The real step did not keep its probe's answer.");
+    }
+
+    [TestMethod]
+    public void AProbeThatThrowsOnTheRealStepLeavesNoAnswer()
+    {
+        var steps = new DesktopStartupSteps(new FakeSingleInstance(), NoKeyStore, _ => { }, () => throw new DllNotFoundException("The probe fails."));
+
+        Assert.IsFalse(steps.LacksOpenSsl(), "A probe that throws stopped the start.");
+        Assert.IsNull(steps.OpenSsl);
+        Assert.StartsWith(OpenSslProbe.LinePrefix + "no answer: ", OpenSslProbe.Describe(steps.OpenSsl, Read));
+    }
+
+    // Program.Main's steps (new DesktopStartupSteps(), ProgramSourceTests)
+    // ask the probe for this process, not one given for a test.
+    [TestMethod]
+    public void ARealStartAsksTheProbeForThisProcess()
+    {
+        var steps = new DesktopStartupSteps();
+
+        Assert.AreEqual((Func<OpenSslAnswer>)OpenSslProbe.ForThisProcess, steps.OpenSslQuestion,
+            "The steps of a real start ask another OpenSSL probe than the one for this process.");
+    }
+
+    // Issue #509 on the real steps: with no library, the sequence stops at
+    // step 0, the no-window message of Linux and macOS writes exactly the
+    // sentence on standard error, and the start exits 4 with nothing held.
+    [TestMethod]
+    public void NoOpenSslOnTheRealStepsWritesTheSentenceAndExitsFour()
+    {
+        using var error = new StringWriter();
+        var instances = new FakeSingleInstance();
+        var steps = new DesktopStartupSteps(instances, NoKeyStore,
+            NoWindowMessages.For(windows: false, _ => Assert.Fail("The box is the Windows form."), error),
+            () => new OpenSslAnswer(OpenSslState.NoneFound, Read, null, s_all));
+
+        int exit = StartupSequence.Run(["--self-check"], steps);
+
+        Assert.AreEqual(StartupSequence.NoOpenSslExitCode, exit);
+        Assert.AreEqual(StartupSequence.NoOpenSslMessage + Environment.NewLine, error.ToString());
+        Assert.IsEmpty(instances.Calls, "Single instance was asked although start-up had stopped.");
+    }
+
+    // The self-check's first line, which the Linux job of build.yml reads
+    // from the published program and judges with its own pattern.
+    [TestMethod]
+    public void TheSelfChecksLineSaysWhatTheProbeAnswered()
+    {
+        string found = OpenSslProbe.Describe(new OpenSslAnswer(OpenSslState.Found, Read, "libssl.so.3", ["libssl.so.3"]), Read);
+        string notRead = OpenSslProbe.Describe(new OpenSslAnswer(OpenSslState.RuntimeNotRead, "10.0.99", null, []), Read);
+        string otherRuntime = OpenSslProbe.Describe(new OpenSslAnswer(OpenSslState.Found, "10.0.15", "libssl.so.3", ["libssl.so.3"]), Read);
+
+        Assert.AreEqual("OpenSSL probe: Found libssl.so.3 with runtime 10.0.14 (this build bundles 10.0.14); tried: libssl.so.3.", found);
+        Assert.AreEqual("OpenSSL probe: RuntimeNotRead with runtime 10.0.99 (this build bundles 10.0.14); tried: nothing.", notRead);
+        Assert.AreEqual("OpenSSL probe: NotLinux with runtime 10.0.14 (this build bundles a runtime it did not record); tried: nothing.",
+            OpenSslProbe.Describe(new OpenSslAnswer(OpenSslState.NotLinux, Read, null, []), null));
+
+        string workflow = ReleaseMatrix.ReadRepositoryFile(".github/workflows/build.yml");
+        Match line = Regex.Match(workflow, @"^\s*\$pattern = '(?<pattern>\^OpenSSL probe: [^']+)'\s*$", RegexOptions.Multiline);
+        Assert.IsTrue(line.Success, "build.yml's Linux job no longer judges the self-check's OpenSSL probe line.");
+        var judge = new Regex(line.Groups["pattern"].Value, RegexOptions.IgnoreCase);
+        Match judged = judge.Match(found);
+        Assert.IsTrue(judged.Success, $"build.yml's pattern does not match the line of a probe that found a library: {found}");
+        Assert.AreEqual(judged.Groups[2].Value, judged.Groups[3].Value);
+        Assert.IsFalse(judge.IsMatch(notRead), "build.yml's pattern passes a probe that asked nothing.");
+        Match other = judge.Match(otherRuntime);
+        Assert.IsTrue(other.Success && other.Groups[2].Value != other.Groups[3].Value,
+            "build.yml's step must see the running and the bundled runtime apart.");
+    }
+
+    private static ISecretProtector NoKeyStore() => throw new InvalidOperationException("No key store is read.");
 
     private sealed class FakeLoader
     {

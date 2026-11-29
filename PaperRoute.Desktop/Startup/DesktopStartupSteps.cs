@@ -22,8 +22,9 @@ namespace PaperRoute.Desktop.Startup;
 // "--snapshot-from <folder>" a read-only copy of the library in that folder
 // (step 11b), refused before anything is read when the folder is, or lies
 // inside, one of the real profile's storage folders.
-// "--self-check" opens no window: it loads the session, checks where storage
-// went, ends the session and exits 0 or 1.
+// "--self-check" opens no window: it prints what step 0's OpenSSL probe
+// answered, loads the session, checks where storage went, ends the session
+// and exits 0 or 1.
 // "--measure <file>.json" (d1 7.3) opens a real window, times the rows of d1
 // 6.3 on the library, writes them as JSON and exits 0, or 1 if a row could
 // not be measured. With "--after-idle <side>" the run is one side of a
@@ -44,6 +45,7 @@ public sealed class DesktopStartupSteps : IStartupSteps
     private readonly ISingleInstance _instances;
     private readonly Func<ISecretProtector> _secrets;
     private readonly Action<string> _noWindowMessage;
+    private readonly Func<OpenSslAnswer> _openSsl;
 
     private string[] _args = [];
     private TrialOptions? _options;
@@ -51,29 +53,48 @@ public sealed class DesktopStartupSteps : IStartupSteps
     private IInstanceHold? _hold;
 
     // The real forms: this system's single instance, the protector
-    // DesktopPlatform registered, and this system's no-window message.
+    // DesktopPlatform registered, this system's no-window message and the
+    // OpenSSL probe for this process.
     public DesktopStartupSteps()
-        : this(SingleInstanceForms.ForThisSystem(), () => PlatformServices.Secrets, NoWindowMessages.ForThisSystem())
+        : this(SingleInstanceForms.ForThisSystem(), () => PlatformServices.Secrets, NoWindowMessages.ForThisSystem(), OpenSslProbe.ForThisProcess)
     {
     }
 
     // For tests: the single instance, the registered protector and the
-    // no-window message given.
+    // no-window message given, with the OpenSSL probe for this process.
     public DesktopStartupSteps(ISingleInstance instances, Func<ISecretProtector> secrets, Action<string> noWindowMessage)
+        : this(instances, secrets, noWindowMessage, OpenSslProbe.ForThisProcess)
+    {
+    }
+
+    // For tests: every part given, the OpenSSL probe too.
+    public DesktopStartupSteps(ISingleInstance instances, Func<ISecretProtector> secrets, Action<string> noWindowMessage, Func<OpenSslAnswer> openSsl)
     {
         _instances = instances ?? throw new ArgumentNullException(nameof(instances));
         _secrets = secrets ?? throw new ArgumentNullException(nameof(secrets));
         _noWindowMessage = noWindowMessage ?? throw new ArgumentNullException(nameof(noWindowMessage));
+        _openSsl = openSsl ?? throw new ArgumentNullException(nameof(openSsl));
     }
+
+    // The OpenSSL probe these steps ask at step 0.
+    public Func<OpenSslAnswer> OpenSslQuestion => _openSsl;
+
+    // What step 0's probe answered; null before it ran or when it failed.
+    public OpenSslAnswer? OpenSsl { get; private set; }
 
     // Step 6 makes a SIGTERM end the start check's hold on Linux and macOS;
     // Windows sends programs no SIGTERM, and the check holds as before there.
     public static bool StopsTheHoldOnSigterm => !OperatingSystem.IsWindows();
 
-    // 0 "openssl": the probe for this process (OpenSslProbe), which asks only
-    // on Linux and never stops a start when it cannot answer. There is no
-    // switch that skips it or answers for it.
-    public bool LacksOpenSsl() => OpenSslProbe.Lacks(OpenSslProbe.ForThisProcess);
+    // 0 "openssl": the probe these steps were given, in a real start the
+    // probe for this process (OpenSslProbe), which asks only on Linux and
+    // never stops a start when it cannot answer. There is no switch that
+    // skips it or answers for it. The self-check prints its answer.
+    public bool LacksOpenSsl()
+    {
+        OpenSsl = null;
+        return OpenSslProbe.Lacks(() => OpenSsl = _openSsl());
+    }
 
     // 1 "options": the command line, then the files and folders it names,
     // each refused with exit code 2 before anything is opened. Reading the
@@ -203,6 +224,7 @@ public sealed class DesktopStartupSteps : IStartupSteps
         ILibrarySession session = _session ?? throw new InvalidOperationException("Start-up began no library session.");
         if (options.SelfCheck)
         {
+            Console.Out.WriteLine(OpenSslProbe.Describe(OpenSsl, OpenSslProbe.BundledRuntime()));
             return TrialStartup.RunSelfCheck(session, Console.Out);
         }
 

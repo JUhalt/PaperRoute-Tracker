@@ -443,6 +443,40 @@ jobs:
           ./.github/scripts/Pack-PaperRoute.ps1 -Rid linux-x64 -Mode ci -Identity rehearsal -Track preview `
               -Version "1.1.0-ci.$env:GITHUB_RUN_NUMBER" -OutputDirectory "$env:GITHUB_WORKSPACE/artifacts/packed-linux-x64"
 
+      # Issue #509: start-up's first step is the OpenSSL probe, and
+      # --self-check prints what it answered (OpenSslProbe.Describe). The pack
+      # above ran the published program's self-check and kept its output in
+      # logs/. This step prints that line and requires that the probe found a
+      # library on the runtime the build records as bundled, so a probe that
+      # asked nothing (a runtime whose list was not read) or a publish that
+      # runs another runtime turns this job red with the line that shows it.
+      # The packed AppImage's own line is printed too, and judged the same.
+      - name: Show the OpenSSL probe of the published program
+        if: steps.pack_linux.outcome == 'success'
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $logs = Join-Path $env:GITHUB_WORKSPACE 'artifacts/packed-linux-x64/logs'
+          $pattern = '^OpenSSL probe: Found (libssl\.so\.\S+) with runtime (\d+\.\d+\.\d+) \(this build bundles (\d+\.\d+\.\d+)\); tried: '
+          foreach ($name in 'self-check-publish', 'self-check-packed', 'self-check-packed-extracted') {
+              $file = Join-Path $logs "$name-stdout.txt"
+              if (-not (Test-Path -LiteralPath $file)) {
+                  if ($name -eq 'self-check-publish') { throw "The pack kept no output of the published program's self-check at $file, so its OpenSSL probe cannot be shown." }
+                  Write-Output "${name}: no output file (this start did not run)."
+                  continue
+              }
+              $lines = @(Get-Content -LiteralPath $file | Where-Object { $_.StartsWith('OpenSSL probe: ') })
+              if ($lines.Count -eq 0 -and $name -ne 'self-check-publish') {
+                  Write-Output "${name}: no OpenSSL probe line (this start did not reach start-up; the pack judged it)."
+                  continue
+              }
+              if ($lines.Count -ne 1) { throw "${name}: the self-check printed $($lines.Count) OpenSSL probe lines, not 1 ($file)." }
+              Write-Output "${name}: $($lines[0])"
+              if ($lines[0] -notmatch $pattern) { throw "${name}: the OpenSSL probe did not find a library on a runner that has OpenSSL 3: $($lines[0])" }
+              if ($Matches[2] -ne $Matches[3]) { throw "${name}: the program runs runtime $($Matches[2]), but the build recorded $($Matches[3]) as the runtime it bundles, so the probe's list may not be this runtime's (OpenSslProbe, issue #509)." }
+              Write-Output "${name}: start-up found $($Matches[1]) with runtime $($Matches[2]), the runtime this build bundles."
+          }
+
       # The AppImage, the update packages, the feed and the record in a tar
       # file, which keeps the mark that makes the AppImage runnable. Also
       # when a check failed, with whatever the pack made, so that a failed
