@@ -388,6 +388,334 @@ Public Class RepositoryDocsTests
     End Sub
 
 
+    ' #437, the release design's RW0: release.yml can be started by hand,
+    ' which the rehearsals will use, and until they exist such a run must
+    ' do nothing. So every job runs only for a pushed v tag, whatever
+    ' started the run and from whichever branch. Like the tag check above,
+    ' a condition dropped or loosened later would otherwise show only on a
+    ' real tag, or in a run nobody meant to start.
+    <TestMethod>
+    Public Sub TheReleaseWorkflowsJobsRunOnlyForAPushedVersionTag()
+
+        Const condition As String =
+            ReleaseJobCondition & vbLf
+
+        Dim workflow As String =
+            ReadDocument(
+                Path.Combine(".github", "workflows", "release.yml")
+            )
+
+        Dim jobs As New List(Of String)
+
+        Dim problems As List(Of String) =
+            ReleaseJobConditionProblems(
+                workflow,
+                jobs
+            )
+
+        Assert.AreEqual(
+            String.Empty,
+            String.Join(" ", problems),
+            "No job of release.yml can run for anything but a pushed v tag."
+        )
+
+        Assert.IsTrue(
+            jobs.Count > 0,
+            "release.yml's jobs were read."
+        )
+
+        ' Teeth: each of these lets a job run for something else, or hides
+        ' the rule from this test, and each must be reported.
+        StringAssert.Contains(
+            workflow,
+            condition,
+            "release.yml has the condition to doctor."
+        )
+
+        Dim doctored As New Dictionary(Of String, String) From {
+            {"no condition", workflow.Replace(condition, String.Empty)},
+            {"either half is enough", workflow.Replace(condition, condition.Replace("&&", "||"))},
+            {"any push", workflow.Replace(condition, "    if: github.event_name == 'push'" & vbLf)},
+            {"any tag", workflow.Replace(condition, condition.Replace("refs/tags/v", "refs/tags/"))},
+            {"a run started by hand too", workflow.Replace(condition, condition.Replace(vbLf, " || github.event_name == 'workflow_dispatch'" & vbLf))},
+            {"the condition on a step", workflow.Replace(condition, "    " & condition)},
+            {"two conditions", workflow.Replace(condition, condition & "    if: always()" & vbLf)},
+            {"a second job without it", workflow.TrimEnd() & vbLf & "  another:" & vbLf & "    runs-on: windows-latest" & vbLf & "    steps:" & vbLf & "      - run: echo" & vbLf},
+            {"a second job whose name line is not plain", workflow.TrimEnd() & vbLf & "  another: # as a rehearsal" & vbLf & "    runs-on: windows-latest" & vbLf & "    steps:" & vbLf & "      - run: echo" & vbLf}
+        }
+
+        For Each pair As KeyValuePair(Of String, String) In doctored
+
+            Assert.AreNotEqual(
+                workflow,
+                pair.Value,
+                "The file was doctored: " & pair.Key
+            )
+
+            Assert.IsTrue(
+                ReleaseJobConditionProblems(
+                    pair.Value,
+                    New List(Of String)
+                ).Count > 0,
+                "Not reported: " & pair.Key
+            )
+
+        Next
+
+    End Sub
+
+
+    ' #437, RW0, the release design's part 2.6: the hand-started trigger
+    ' carries the three inputs the rehearsals will read, with the choices
+    ' the design names, and each defaults to the careful one: Preview, the
+    ' rehearsal's own identity, and no draft kept. The tag trigger stays as
+    ' it was. Comments and the inputs' descriptions are set aside; every
+    ' other line of the triggers is pinned, so an input or a trigger added
+    ' later is a change someone has to make here too.
+    <TestMethod>
+    Public Sub TheReleaseWorkflowsHandStartedInputsAreTheDesigns()
+
+        Dim lines As String() =
+            ReadDocument(
+                Path.Combine(".github", "workflows", "release.yml")
+            ).Split(
+                ChrW(10)
+            )
+
+        Dim start As Integer =
+            Array.IndexOf(
+                lines,
+                "on:"
+            )
+
+        Assert.IsTrue(
+            start >= 0,
+            "release.yml has its triggers under ""on:""."
+        )
+
+        Dim triggers As New List(Of String)
+
+        Dim described As Integer = 0
+
+        For index As Integer = start + 1 To lines.Length - 1
+
+            Dim line As String =
+                lines(index)
+
+            Dim text As String =
+                line.Trim()
+
+            If line.Length > 0 AndAlso
+                Not Char.IsWhiteSpace(line.Chars(0)) AndAlso
+                Not text.StartsWith("#", StringComparison.Ordinal) Then
+
+                Exit For
+
+            End If
+
+            If text.Length = 0 OrElse
+                text.StartsWith("#", StringComparison.Ordinal) Then
+
+                Continue For
+
+            End If
+
+            If text.StartsWith("description:", StringComparison.Ordinal) Then
+
+                If text.Substring("description:".Length).Trim().Trim("'"c, """"c).Trim().Length > 0 Then
+
+                    described += 1
+
+                End If
+
+                Continue For
+
+            End If
+
+            triggers.Add(
+                line.TrimEnd()
+            )
+
+        Next
+
+        Dim expected As String() = {
+            "  push:",
+            "    tags:",
+            "      - 'v*'",
+            "  workflow_dispatch:",
+            "    inputs:",
+            "      track:",
+            "        type: choice",
+            "        options:",
+            "          - preview",
+            "          - stable",
+            "        default: preview",
+            "      identity:",
+            "        type: choice",
+            "        options:",
+            "          - rehearsal",
+            "          - release",
+            "        default: rehearsal",
+            "      keep_draft:",
+            "        type: boolean",
+            "        default: false"
+        }
+
+        Assert.AreEqual(
+            String.Join(vbLf, expected),
+            String.Join(vbLf, triggers),
+            "release.yml starts for a pushed v tag, or by hand with the design's three inputs, their choices and their defaults."
+        )
+
+        Assert.AreEqual(
+            3,
+            described,
+            "Each of the three inputs says what it is for."
+        )
+
+    End Sub
+
+
+    ' The one condition a job of release.yml carries, as its line reads.
+    Private Const ReleaseJobCondition As String =
+        "    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"
+
+
+    ' What lets a job of release.yml run for anything but a pushed v tag: a
+    ' job without the one condition, with another, or with more than one.
+    ' A job is a key two spaces in under "jobs:", and its own condition is
+    ' an "if:" four spaces in; a step's condition sits deeper and does not
+    ' count. Each job's name is added to jobs.
+    Private Shared Function ReleaseJobConditionProblems(
+        workflow As String,
+        jobs As List(Of String)
+    ) As List(Of String)
+
+        Const expected As String =
+            ReleaseJobCondition
+
+        Dim problems As New List(Of String)
+
+        Dim lines As String() =
+            workflow.Split(
+                ChrW(10)
+            )
+
+        Dim start As Integer =
+            Array.IndexOf(
+                lines,
+                "jobs:"
+            )
+
+        If start < 0 Then
+
+            problems.Add(
+                "release.yml has no ""jobs:"" line."
+            )
+
+            Return problems
+
+        End If
+
+        Dim jobKey As New Regex(
+            "^  ([A-Za-z_][A-Za-z0-9_-]*):\s*$"
+        )
+
+        Dim current As String = Nothing
+
+        Dim conditions As New List(Of String)
+
+        ' One line past the end closes the last job.
+        For index As Integer = start + 1 To lines.Length
+
+            Dim line As String =
+                If(
+                    index < lines.Length,
+                    lines(index),
+                    "end:"
+                )
+
+            Dim key As Match =
+                jobKey.Match(
+                    line
+                )
+
+            Dim topLevel As Boolean =
+                line.Length > 0 AndAlso
+                Not Char.IsWhiteSpace(line.Chars(0)) AndAlso
+                Not line.StartsWith("#", StringComparison.Ordinal)
+
+            If key.Success OrElse topLevel Then
+
+                If current IsNot Nothing AndAlso
+                    (conditions.Count <> 1 OrElse
+                    Not String.Equals(conditions(0), expected, StringComparison.Ordinal)) Then
+
+                    problems.Add(
+                        "The job '" & current & "' has " &
+                        If(
+                            conditions.Count = 0,
+                            "no condition of its own",
+                            "the condition " & String.Join(" and ", conditions.Select(Function(found) "'" & found.Trim() & "'"))
+                        ) &
+                        ", not '" & expected.Trim() & "'."
+                    )
+
+                End If
+
+                conditions.Clear()
+
+                current = Nothing
+
+                If topLevel Then
+
+                    Exit For
+
+                End If
+
+                current =
+                    key.Groups(1).Value
+
+                jobs.Add(
+                    current
+                )
+
+            ElseIf line.Length > 2 AndAlso
+                line.StartsWith("  ", StringComparison.Ordinal) AndAlso
+                Not Char.IsWhiteSpace(line.Chars(2)) AndAlso
+                line.Chars(2) <> "#"c Then
+
+                ' A job's name written another way (with a comment after
+                ' it, in quotes, as an alias) would otherwise be read as a
+                ' line of the job before it, and its job never judged.
+                problems.Add(
+                    "The line '" & line.Trim() & "' sits where a job's name does and is not a plain name."
+                )
+
+            ElseIf current IsNot Nothing AndAlso
+                line.StartsWith("    if:", StringComparison.Ordinal) Then
+
+                conditions.Add(
+                    line.TrimEnd()
+                )
+
+            End If
+
+        Next
+
+        If jobs.Count = 0 Then
+
+            problems.Add(
+                "release.yml has no job under ""jobs:""."
+            )
+
+        End If
+
+        Return problems
+
+    End Function
+
+
     ' #156, recorded with #148: the 1.0 bar's accessibility claim is the
     ' one the maintainer decided, and it points at what was tested.
     <TestMethod>
