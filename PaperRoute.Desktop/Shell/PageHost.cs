@@ -5,6 +5,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using PaperRoute.ViewModels.Shell;
 
@@ -32,7 +33,8 @@ namespace PaperRoute.Desktop.Shell;
 // the page shown takes it, on the control that had it when that page was
 // last left, else on its first stop, else (a page with no stop) on the
 // rail; a switch made with the keyboard elsewhere, on the rail, leaves it
-// there. The menus and popups of a page close when it is hidden.
+// there, unless it is still where the last switch put it (see _landed).
+// The menus and popups of a page close when it is hidden.
 public sealed class PageHost : Panel
 {
     public static readonly StyledProperty<IPage?> PageProperty =
@@ -67,11 +69,42 @@ public sealed class PageHost : Panel
     // given back once when the view is shown again.
     private readonly Dictionary<Control, IInputElement> _remembered = new(ReferenceEqualityComparer.Instance);
 
-    // Where the last switch put the keyboard: still there at the next switch,
-    // it counts as the page's (today's boardFocusLanded, Form1.Shell.vb:697,
-    // 753), so a page with no stop, whose keyboard went to the rail, is
-    // left as a page that had the keyboard.
+    // Where the last switch put the keyboard, for as long as it stays there:
+    // any other control taking the keyboard clears it (OnFocusMoved). A
+    // switch made with the keyboard still there gives back the control the
+    // page shown had when it was left, as today's boardFocusLanded lets the
+    // Board take its control back (Form1.Shell.vb:697, 744-755), or, for a
+    // page with no stop, moves it to the rail's new stop, today's resting
+    // place for both pages (the window's first stop). It never sends the
+    // keyboard into a page's first stop, which today takes it only from the
+    // page left (Form1.Shell.vb:649).
     private IInputElement? _landed;
+
+    // The window whose focus moves clear _landed.
+    private TopLevel? _topLevel;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _topLevel = TopLevel.GetTopLevel(this);
+        _topLevel?.AddHandler(GotFocusEvent, OnFocusMoved, handledEventsToo: true);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _topLevel?.RemoveHandler(GotFocusEvent, OnFocusMoved);
+        _topLevel = null;
+        _landed = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnFocusMoved(object? sender, RoutedEventArgs e)
+    {
+        if (!ReferenceEquals(e.Source, _landed))
+        {
+            _landed = null;
+        }
+    }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -130,6 +163,7 @@ public sealed class PageHost : Panel
         bool switched = left is not null && !ReferenceEquals(left, page);
         IInputElement? focused = switched ? TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() : null;
         bool held = false;
+        bool landed = false;
         if (switched)
         {
             List<Control> leaving = [.. Children.Where(child => child.IsVisible && !ReferenceEquals(child.DataContext, page))];
@@ -139,7 +173,8 @@ public sealed class PageHost : Panel
                 _remembered[holder] = focused!;
             }
 
-            held = holder is not null || (focused is not null && ReferenceEquals(focused, _landed));
+            held = holder is not null;
+            landed = !held && focused is not null && ReferenceEquals(focused, _landed);
             foreach (Control view in leaving)
             {
                 ClosePopupsOf(view);
@@ -161,7 +196,14 @@ public sealed class PageHost : Panel
         if (switched)
         {
             IInputElement? back = shown is not null && _remembered.Remove(shown, out IInputElement? remembered) ? remembered : null;
-            _landed = held ? MoveTheKeyboard(shown, back, ShowsFocus(focused)) : null;
+            if ((held || landed) && MoveTheKeyboard(shown, back, intoThePage: held, ShowsFocus(focused)))
+            {
+                _landed = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+            }
+            else if (!landed)
+            {
+                _landed = null;
+            }
         }
 
         bool dropLeft = switched && Keeps is { } keeps && !keeps(left!);
@@ -189,8 +231,10 @@ public sealed class PageHost : Panel
     // shown that had it when the page was last left, if it can still take it
     // (today the Board's ReturnFocusToBoard, #213); else to the page's first
     // stop (FocusPageShown); else, for a page with no stop, to the rail
-    // (RailStop). Returns where the keyboard went.
-    private IInputElement? MoveTheKeyboard(Control? shown, IInputElement? back, bool showsFocus)
+    // (RailStop). With the keyboard not in the page left but still where the
+    // last switch put it (not intoThePage), a page's first stop does not take
+    // it, and it stays. Returns whether the keyboard moved.
+    private bool MoveTheKeyboard(Control? shown, IInputElement? back, bool intoThePage, bool showsFocus)
     {
         IInputElement? target = null;
         if (shown is not null)
@@ -198,19 +242,23 @@ public sealed class PageHost : Panel
             // A view shown for the first time has not been laid out, and its
             // templated parts are made by the layout.
             UpdateLayout();
-            target = back is not null && Within(shown, back) && back.Focusable && back.IsEffectivelyEnabled && back.IsEffectivelyVisible
-                ? back
-                : FocusManager.FindFirstFocusableElement(shown);
+            if (back is not null && Within(shown, back) && back.Focusable && back.IsEffectivelyEnabled && back.IsEffectivelyVisible)
+            {
+                target = back;
+            }
+            else if (FocusManager.FindFirstFocusableElement(shown) is { } first)
+            {
+                if (!intoThePage)
+                {
+                    return false;
+                }
+
+                target = first;
+            }
         }
 
         target ??= RailStop?.Invoke();
-        if (target is null)
-        {
-            return null;
-        }
-
-        target.Focus(showsFocus ? NavigationMethod.Tab : NavigationMethod.Unspecified);
-        return TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        return target is not null && target.Focus(showsFocus ? NavigationMethod.Tab : NavigationMethod.Unspecified);
     }
 
     // Closes the menus and popups placed on a control of the view, or inside

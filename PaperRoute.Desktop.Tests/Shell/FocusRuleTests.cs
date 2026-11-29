@@ -263,9 +263,16 @@ public sealed class FocusRuleTests : StorageCheckedTests
     // to the rail's checked item, or to its one page stop, the Board's item,
     // while none of the six is checked (shell design 3.2, OWN: today it went
     // to the window's first stop, Collapse navigation, KeyboardAccessTests.vb:1980,
-    // which #276 removed as a resting place). Where that move put the keyboard
-    // still counts as the page's: the next shortcut moves it on, and Back
-    // takes it to the control that opened the page.
+    // which #276 removed as a resting place). While the keyboard stays where
+    // that move put it, a switch still gives back the control the page
+    // arrived at had (as today's boardFocusLanded lets the Board take its
+    // control back, Form1.Shell.vb:697, 744-755), and from one page with no
+    // stop to another it moves to the new page's rail item, as today it
+    // stayed on the window's first stop, which was both pages' resting place.
+    // It never goes into a page's first stop from there: today a page's
+    // first stop takes the keyboard only from the page left
+    // (Form1.Shell.vb:649). Once the person moves the keyboard, even away and
+    // back, it is on the rail like any other (shell design 3.2).
     [TestMethod]
     public void APageWithNoStopGivesTheKeyboardToTheRail()
     {
@@ -284,6 +291,11 @@ public sealed class FocusRuleTests : StorageCheckedTests
             string from = window.KeyboardOn;
             window.Go(new PageRequest(PageKey.Settings));
             found.Add($"a link to Settings from {from}: page {window.Page}, keyboard on {window.KeyboardOn}");
+            found.Add(window.Row("Ctrl+1", Key.D1, RawInputModifiers.Control));
+            found.Add(window.Row("Ctrl+4", Key.D4, RawInputModifiers.Control));
+            window.FocusOn("Rail.Online");
+            window.FocusOn("Rail.Deadlines");
+            found.Add(window.Row("Ctrl+1, the keyboard moved away and back,", Key.D1, RawInputModifiers.Control));
             return found;
         });
 
@@ -291,10 +303,13 @@ public sealed class FocusRuleTests : StorageCheckedTests
             [
                 "Ctrl+4 from BoardSearch: page Deadlines, keyboard on Rail.Deadlines",
                 "Ctrl+6 from Rail.Deadlines: page ImportExport, keyboard on Rail.ImportExport",
-                "Ctrl+2 from Rail.ImportExport: page Library, keyboard on Library.First",
-                "Ctrl+4 from Library.First: page Deadlines, keyboard on Rail.Deadlines",
+                "Ctrl+2 from Rail.ImportExport: page Library, keyboard on Rail.ImportExport",
+                "Ctrl+4 from Rail.ImportExport: page Deadlines, keyboard on Rail.Deadlines",
                 "Ctrl+1 from Rail.Deadlines: page Board, keyboard on BoardSearch",
                 "a link to Settings from BoardSearch: page Settings, keyboard on Rail.Board",
+                "Ctrl+1 from Rail.Board: page Board, keyboard on BoardSearch",
+                "Ctrl+4 from BoardSearch: page Deadlines, keyboard on Rail.Deadlines",
+                "Ctrl+1, the keyboard moved away and back, from Rail.Deadlines: page Board, keyboard on Rail.Deadlines",
             ],
             rows);
     }
