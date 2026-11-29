@@ -86,20 +86,32 @@ public sealed class ShellViewTests
     }
 
     // K6, the Ctrl+1 part (d1 4.5): Ctrl+1 and Ctrl+NumPad1 show the Board
-    // (Form1.vb:2562-2565), each pressed while Library shows with the
-    // keyboard on its rail item; the rail then checks the Board and nothing
-    // else changes.
+    // (Form1.vb:2562-2565). Pressed while the Board shows, with the keyboard
+    // on its rail item, Ctrl+1 is consumed and only checks the rail again
+    // (Form1.Shell.vb:487-491): no history entry, no notice. Then each is
+    // pressed while Library shows with the keyboard on its rail item; the
+    // rail then checks the Board and nothing else changes.
     [TestMethod]
     public void K6_CtrlOneShowsTheBoard()
     {
         using DiskLibrarySession session = OpenSession();
         ShellViewModel shell = LibrarySessionTests.ShellOver(session);
 
+        (bool onBoardStays, int backBefore, int backAfter, bool onBoardConsumed, string noticeBefore, string noticeAfter) onBoard = default;
         (bool afterDigit, bool afterNumPad, bool boardChecked, string notice) = Headless.Run(() =>
         {
             MainWindow window = Show(shell);
             try
             {
+                RadioButton boardItem = RailPages(window)[0];
+                boardItem.Focus();
+                Dispatcher.UIThread.RunJobs();
+                Assert.IsTrue(ReferenceEquals(shell.CurrentPage, shell.Board), "The Board shows before the first key.");
+                int back = shell.Navigator.BackHistory.Count;
+                string noticeBefore = shell.Notice;
+                bool consumed = Shell.WindowKeyTests.HandledOnArrival(boardItem, Key.D1, () => Keyboard.Press(window, Key.D1, RawInputModifiers.Control));
+                onBoard = (ReferenceEquals(shell.CurrentPage, shell.Board), back, shell.Navigator.BackHistory.Count, consumed, noticeBefore, shell.Notice);
+
                 bool ShowsTheBoardAfter(Key key)
                 {
                     Assert.IsTrue(shell.Navigator.GoAsync(new PageRequest(PageKey.Library)).GetAwaiter().GetResult(), "The navigator did not show Library.");
@@ -120,6 +132,10 @@ public sealed class ShellViewTests
             }
         });
 
+        Assert.IsTrue(onBoard.onBoardStays, "Ctrl+1 on the Board left the Board.");
+        Assert.AreEqual(onBoard.backBefore, onBoard.backAfter, "Ctrl+1 on the Board added a history entry.");
+        Assert.IsTrue(onBoard.onBoardConsumed, "Ctrl+1 on the Board reached the rail item that has the keyboard.");
+        Assert.AreEqual(onBoard.noticeBefore, onBoard.noticeAfter, "Ctrl+1 on the Board gave a notice.");
         Assert.IsTrue(afterDigit, "Ctrl+1 did not show the Board.");
         Assert.IsTrue(afterNumPad, "Ctrl+NumPad1 did not show the Board.");
         Assert.IsTrue(boardChecked, "The rail's Board item is not checked.");

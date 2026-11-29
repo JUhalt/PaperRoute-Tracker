@@ -486,8 +486,9 @@ public sealed partial class WindowKeyTests : StorageCheckedTests
 
     // Whether the key was handled when its KeyDown reached the control: the
     // window's bindings run before the event is raised, so a key they take
-    // arrives handled and the control does nothing with it.
-    private static bool HandledOnArrival(Control at, Key key, Action press)
+    // arrives handled and the control does nothing with it. ShellViewTests
+    // uses it too.
+    internal static bool HandledOnArrival(Control at, Key key, Action press)
     {
         bool? handled = null;
         void Record(object? sender, KeyEventArgs e)
