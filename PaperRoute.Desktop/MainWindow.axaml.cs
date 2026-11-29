@@ -52,8 +52,9 @@ public partial class MainWindow : Window
     private readonly HashSet<Popup> _openMenus = [];
     private readonly IDisposable _menuWatch;
 
-    // Every popup placed on a control of this window that is open now, menus
-    // among them, which the page host closes with their page (B8).
+    // Every popup open now whose placement target is a control of this
+    // window, menus among them, which the page host closes with their page
+    // (B8). A popup with no placement target (none exists yet) is not kept.
     private readonly HashSet<Popup> _openPopups = [];
 
     public MainWindow()
@@ -286,8 +287,8 @@ public partial class MainWindow : Window
     // The rail's six page items, in order.
     private List<RadioButton> RailPageButtons() => [.. RailPages.GetVisualDescendants().OfType<RadioButton>()];
 
-    // A popup, a menu among them, placed on a control of this window opened
-    // or closed.
+    // A popup, a menu among them, whose placement target is a control of
+    // this window opened or closed.
     private void OnPopupOpenChanged(Popup popup)
     {
         if (popup.IsOpen && popup.PlacementTarget is { } target && ReferenceEquals(TopLevel.GetTopLevel(target), this))

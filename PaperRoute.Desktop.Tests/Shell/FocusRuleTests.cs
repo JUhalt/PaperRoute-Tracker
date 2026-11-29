@@ -440,11 +440,14 @@ public sealed class FocusRuleTests : StorageCheckedTests
 
     // A menu that belongs to a page closes when the page is left, however it
     // is left (the GNOME pass of 2026-11-28 saw a card's More menu, opened
-    // with Enter, stay drawn over Settings, in Light and in Dark). Avalonia
-    // leaves the keyboard in the window while the menu is open, so Tab can
-    // reach the rail: Enter on Settings, Down on the Board's rail item, and a
-    // move the page itself asks for (a link, the navigator) each leave the
-    // Board with the menu open. The window's own shortcuts cannot leave it
+    // with Enter, stay drawn over Settings, in Light and in Dark). Headless,
+    // while the menu is open the main window's keyboard rests on its first
+    // stop, the rail's page stop, not on More, and stays on the rail once
+    // the menu closes with its page (where it rests on GNOME and macOS is
+    // for the hands-on pass). So the rail can be reached: Enter on Settings,
+    // Down on the Board's rail item, and a move the page itself asks for (a
+    // link, the navigator) each leave the Board with the menu open. The
+    // window's own shortcuts cannot leave it
     // then (WindowKeyTests.ShortcutsDoNotActWhileTheCardMenuIsOpen), and a
     // click outside closes the menu by itself. After each, the menu is closed
     // and Ctrl+1 works again, which it does not while the window counts a

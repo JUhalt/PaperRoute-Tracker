@@ -34,7 +34,8 @@ namespace PaperRoute.Desktop.Shell;
 // last left, else on its first stop, else (a page with no stop) on the
 // rail; a switch made with the keyboard elsewhere, on the rail, leaves it
 // there, unless it is still where the last switch put it (see _landed).
-// The menus and popups of a page close when it is hidden.
+// The menus and popups placed on a page's controls (those with a placement
+// target) close when it is hidden.
 public sealed class PageHost : Panel
 {
     public static readonly StyledProperty<IPage?> PageProperty =
@@ -61,8 +62,9 @@ public sealed class PageHost : Panel
     // window gives.
     public Func<IInputElement?>? RailStop { get; set; }
 
-    // The popups open now on controls of the window, which the window keeps;
-    // those of a page close when it is hidden.
+    // The popups open now whose placement target is a control of the window,
+    // which the window keeps; those of a page close when it is hidden. A
+    // popup with no placement target (none exists yet) is not among them.
     public IReadOnlyCollection<Popup>? OpenPopups { get; set; }
 
     // Per kept view, the control that had the keyboard when it was hidden,
@@ -240,7 +242,10 @@ public sealed class PageHost : Panel
         if (shown is not null)
         {
             // A view shown for the first time has not been laid out, and its
-            // templated parts are made by the layout.
+            // templated parts are made by the layout. No test reaches this
+            // yet: the stand-ins have no stop, and the test pages' views are
+            // laid out before the window shows; the first page with stops
+            // that PageViews makes brings the test.
             UpdateLayout();
             if (back is not null && Within(shown, back) && back.Focusable && back.IsEffectivelyEnabled && back.IsEffectivelyVisible)
             {
