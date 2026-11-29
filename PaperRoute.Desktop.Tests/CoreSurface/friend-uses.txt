@@ -27,4 +27,5 @@ M:ManuscriptPipeline.Services.ExampleLibraryService.StartSession;PaperRoute.Core
 M:ManuscriptPipeline.Services.ManuscriptRepository.#ctor(System.String,System.String,ManuscriptPipeline.Services.ManagedLibraryService,System.Func{System.String,System.IO.Stream});PaperRoute.Core/Services/ManuscriptRepository.vb:52;make Public (#421)
 M:ManuscriptPipeline.Services.StorageEnvironment.ConfigureIsolatedSessionRoot(System.String);PaperRoute.Core/Services/StorageEnvironment.vb:77;trial-only: goes with --snapshot-from (#421)
 M:ManuscriptPipeline.Services.StorageEnvironment.get_IsIsolatedSession;PaperRoute.Core/Services/StorageEnvironment.vb:111;trial-only: goes with --self-check (#421)
+M:ManuscriptPipeline.Services.UserGuideService.GitHubGuideUrlFor(System.String,System.Boolean);PaperRoute.Core/Services/UserGuideService.vb:22;make Public (#421)
 T:ManuscriptPipeline.Services.StorageFileInUseException;PaperRoute.Core/Services/StorageFile.vb:244;make Public (#421)

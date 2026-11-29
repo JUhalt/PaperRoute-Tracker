@@ -1,6 +1,10 @@
 using Avalonia.Controls;
+using ManuscriptPipeline.Services;
+using PaperRoute.Desktop.Startup;
+using PaperRoute.Desktop.Tests.Startup;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Startup;
 
 namespace PaperRoute.Desktop.Tests;
 
@@ -12,6 +16,11 @@ namespace PaperRoute.Desktop.Tests;
 // Parity/parity-map.tsv maps today's Windows Forms catalog keys (85 of them)
 // onto them. A surface is marked built there exactly when it has a factory
 // here (ParityMapTests.EveryBuiltStateMatchesTheCodeCatalog).
+//
+// A surface shown in more than one state has one factory per state, each
+// named by its state (TargetSurface.Name), and the sweeps show each as a
+// subject of its own. A surface that needs no library (a window of start-up)
+// names none.
 internal static class TargetSurfaceCatalog
 {
     // The libraries a factory can be given.
@@ -25,14 +34,136 @@ internal static class TargetSurfaceCatalog
             typeof(BoardView),
             session =>
             {
-                ShellViewModel shell = App.CreateShell(session);
+                ShellViewModel shell = App.CreateShell(session ?? throw new InvalidOperationException("Page/Board needs a library."));
                 shell.Board.Render();
                 return new BoardView { DataContext = shell.Board };
             }),
+
+        // "PaperRoute could not start" before start-up (build 6 F2), at
+        // today's frame (StartupFailureWindow): the storage step's failure
+        // with both offers, the same for a library a newer PaperRoute wrote
+        // (nothing offered), and while a backup is read (every button off).
+        // W2 adds the mid-session states.
+        new TargetSurface("Modal/StartupFailure", null, typeof(StartupFailureView), _ => StartupFailureSurfaces.BothOffers())
+        {
+            State = "storage-both-offers",
+            Width = StartupFailureWindow.WidthWithOffers,
+            Height = StartupFailureSurfaces.Height,
+        },
+        new TargetSurface("Modal/StartupFailure", null, typeof(StartupFailureView), _ => StartupFailureSurfaces.NewerLibrary())
+        {
+            State = "storage-newer-library",
+            Width = StartupFailureWindow.WidthWithoutOffers,
+            Height = StartupFailureSurfaces.Height,
+        },
+        new TargetSurface("Modal/StartupFailure", null, typeof(StartupFailureView), _ => StartupFailureSurfaces.Working())
+        {
+            State = "working",
+            Width = StartupFailureWindow.WidthWithOffers,
+            Height = StartupFailureSurfaces.Height,
+        },
+
+        // The one Restore confirmation (build 6 F2), as the failure window
+        // asks it; #434 adds the main window's route and the typed RESTORE state.
+        new TargetSurface("Modal/RestoreConfirmation", null, typeof(RestoreConfirmationView), _ => StartupFailureSurfaces.RestoreConfirmation())
+        {
+            Width = StartupFailureSurfaces.ConfirmationWidth,
+            Height = StartupFailureSurfaces.ConfirmationHeight,
+        },
     ];
 }
 
-// One surface: its key, the library its factory wants, the type of control the
-// factory returns, and the factory. Call the factory on the interface thread,
-// over a library already loaded.
-internal sealed record TargetSurface(string Key, string Library, Type ViewType, Func<ILibrarySession, Control> Create);
+// One surface: its key, the library its factory wants (none for a window of
+// start-up), the type of control the factory returns, and the factory. Call
+// the factory on the interface thread, over a library already loaded when it
+// names one. A surface shown in several states has one entry per state; the
+// size is the window's the surface is shown in.
+internal sealed record TargetSurface(string Key, string? Library, Type ViewType, Func<ILibrarySession?, Control> Create)
+{
+    public string? State { get; init; }
+
+    public double Width { get; init; } = 1280;
+
+    public double Height { get; init; } = 800;
+
+    // The surface's name in a sweep: its key, then its state.
+    public string Name => State is null ? Key : Key + "/" + State;
+}
+
+// The start-up windows' contents in their catalog states, over the tests'
+// stand-ins: no recovery touches a file, and no picker or launcher is opened.
+internal static class StartupFailureSurfaces
+{
+    // Today's frame is 440 tall (StartupFailureForm.vb:300).
+    public const double Height = 440;
+
+    // The confirmation's window is 460 wide and as tall as its content
+    // (RestoreConfirmationWindow.axaml); this height holds it.
+    public const double ConfirmationWidth = 460;
+    public const double ConfirmationHeight = 330;
+
+    // A storage marker that is not JSON, in the core's own words
+    // (StorageMigrationService.vb:256-259), with the parser's reason under it.
+    public static StartupFailure DamagedMarker() => StartupFailure.ForStorage(
+        new InvalidDataException(
+            "The PaperRoute storage schema file contains invalid JSON. It was not changed.",
+            new FormatException("'P' is an invalid start of a value. LineNumber: 0 | BytePositionInLine: 0.")),
+        SchemaPath);
+
+    // The marker of a newer PaperRoute, in the core's own words (StorageMigrationService.vb:295-299).
+    public static StartupFailure NewerMarker() => StartupFailure.ForStorage(
+        new InvalidOperationException("This PaperRoute library was created by a newer storage schema (10). Update PaperRoute before opening it."),
+        SchemaPath);
+
+    public static StartupFailureView BothOffers() =>
+        View(new StartupFailureViewModel(DamagedMarker(), () => new FakeStartupRecovery(), new RecordingStartupQuestions()));
+
+    public static StartupFailureView NewerLibrary() =>
+        View(new StartupFailureViewModel(
+            NewerMarker(),
+            () => new FakeStartupRecovery { PreviousSaveValid = false, FromANewerPaperRoute = true },
+            new RecordingStartupQuestions()));
+
+    // A backup being read: the reading waits on the worker until the view
+    // leaves its window, when the view is closed and the reading let go, so
+    // it goes no further and no thread is left waiting.
+    public static StartupFailureView Working()
+    {
+        var recovery = new FakeStartupRecovery();
+        recovery.HoldInspection();
+        var model = new StartupFailureViewModel(DamagedMarker(), () => recovery, new RecordingStartupQuestions { Backup = "backup.zip", Confirms = false });
+        _ = model.RestoreFromBackupAsync();
+        if (!model.IsWorking)
+        {
+            throw new InvalidOperationException("The catalog's working state did not start its work.");
+        }
+
+        StartupFailureView view = View(model);
+        view.DetachedFromVisualTree += (_, _) =>
+        {
+            model.Closed();
+            recovery.ReleaseInspection();
+        };
+        return view;
+    }
+
+    public static RestoreConfirmationView RestoreConfirmation() =>
+        new() { DataContext = new RestoreConfirmationViewModel(ExampleBackup()) };
+
+    // A backup as the core reads one: made by 1.0.1 on November 14, 2026.
+    public static BackupInspection ExampleBackup() => new()
+    {
+        ManuscriptCount = 7,
+        SubmissionCount = 12,
+        ManagedFileCount = 9,
+        CreatedUtc = new DateTime(2026, 11, 14, 15, 30, 0, DateTimeKind.Utc),
+        AppVersion = "1.0.1",
+    };
+
+    // The marker's path as text only: never made or opened, and the same
+    // words on every computer but for the separator.
+    private static string SchemaPath => Path.Combine("PaperRoute", "data", "schema.json");
+
+    private static StartupFailureView View(StartupFailureViewModel model) =>
+        new() { DataContext = model, OpenActions = new RecordingOpenActions() };
+}

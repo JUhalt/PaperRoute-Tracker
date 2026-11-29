@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.Startup"
+             x:Class="PaperRoute.Desktop.Startup.RestoreConfirmationView"
+             x:DataType="vm:RestoreConfirmationViewModel">
+  <!--
+    "Restore this backup?" (start-up design 3.2 row 27 and 6; build 6 F2), the
+    one Restore confirmation: today's box (StartupFailureForm.vb:782-807) as a
+    window of its own, with the same words: the question, where the backup
+    came from, its counts, and what a restore replaces; then Yes and No, with
+    access keys. The question repeats the window's name, which a screen reader
+    has already read, so it is left out of the automation tree (Raw).
+    No has the keyboard first, and is Esc (design 6, a change the maintainer
+    accepted: today's box put it on Yes); Enter presses the button that has
+    the keyboard, so a restore needs Yes chosen on purpose.
+  -->
+  <StackPanel Margin="20">
+
+    <TextBlock x:Name="Question" Margin="0,0,0,10" TextWrapping="Wrap"
+               FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}"
+               Text="{Binding Title}"
+               AutomationProperties.AccessibilityView="Raw" />
+
+    <TextBlock x:Name="Origin" Margin="0,0,0,8" TextWrapping="Wrap"
+               FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource PrimaryTextBrush}"
+               Text="{Binding Origin}" />
+
+    <TextBlock x:Name="Manuscripts" TextWrapping="Wrap"
+               FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource PrimaryTextBrush}"
+               Text="{Binding Manuscripts}" />
+    <TextBlock x:Name="Submissions" TextWrapping="Wrap"
+               FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource PrimaryTextBrush}"
+               Text="{Binding Submissions}" />
+    <TextBlock x:Name="ManagedFiles" TextWrapping="Wrap"
+               FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource PrimaryTextBrush}"
+               Text="{Binding ManagedFiles}" />
+
+    <TextBlock x:Name="WhatItReplaces" Margin="0,10,0,0" TextWrapping="Wrap"
+               FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource SecondaryTextBrush}"
+               Text="{Binding WhatItReplaces}" />
+
+    <StackPanel Margin="0,18,0,0" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+      <Button x:Name="Yes" Classes="danger" MinWidth="88" Content="_Yes" Click="OnYes"
+              AutomationProperties.Name="Yes" />
+      <Button x:Name="No" MinWidth="88" Content="_No" IsCancel="True" Click="OnNo"
+              AutomationProperties.Name="No" />
+    </StackPanel>
+
+  </StackPanel>
+</UserControl>
