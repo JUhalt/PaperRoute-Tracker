@@ -100,20 +100,32 @@ public sealed class BoardScreenReaderTests : StorageCheckedTests
             using BoardWindow board = BoardWindow.Show(session);
             AutomationPeer strip = ControlAutomationPeer.CreatePeerForElement(board.Find<TabStrip>("ShelfTabs"));
             var lines = new List<string> { $"{strip.GetAutomationControlType()} \"{strip.GetName()}\"" };
+            var kinds = new List<string>();
             foreach (TabStripItem tab in board.Tabs())
             {
+                // The kind made for Windows and Linux, on any system.
                 var peer = new ShelfTabAutomationPeer(tab, selectedAsValue: false);
                 lines.Add($"{peer.GetAutomationControlType()} \"{peer.GetName()}\" selected {peer.GetProvider<ISelectionItemProvider>()?.IsSelected} toggle {peer.GetProvider<IToggleProvider>() is not null}");
+
+                // The kind the shown tab makes on this system.
+                AutomationPeer real = ControlAutomationPeer.CreatePeerForElement(tab);
+                kinds.Add(real is ShelfTabAutomationPeer
+                    ? $"selection item {real.GetProvider<ISelectionItemProvider>() is not null} toggle {real.GetProvider<IToggleProvider>() is not null}"
+                    : real.GetType().Name);
             }
 
-            return string.Join("\n", lines);
+            return string.Join("\n", lines) + "\n" + string.Join(", ", kinds);
         });
 
+        // Windows and Linux: a selection item, so Narrator and Orca say which
+        // tab is selected. macOS: a toggle and no selection item (ShelfTabs.cs).
+        string kind = $"selection item {!MacScreenReader.Applies} toggle {MacScreenReader.Applies}";
         Assert.AreEqual(
             "Tab \"Shelves\"\n" +
             "TabItem \"Pipeline (5)\" selected True toggle False\n" +
             "TabItem \"Published (1)\" selected False toggle False\n" +
-            "TabItem \"File Drawer (1)\" selected False toggle False",
+            "TabItem \"File Drawer (1)\" selected False toggle False\n" +
+            $"{kind}, {kind}, {kind}",
             found);
     }
 
@@ -154,29 +166,42 @@ public sealed class BoardScreenReaderTests : StorageCheckedTests
             "On macOS a tab's selected state is its value, which Avalonia takes from a toggle only; a selection item would let VoiceOver's cursor choose the shelf.");
     }
 
+    // VoiceOver's cursor chose a shelf by setting the tab's "selected"
+    // (automation.mm, setAccessibilitySelected), which Avalonia allows only on
+    // a selection item (automation.mm:519-522). So the macOS kind has none;
+    // the Windows kind has one, and selecting it chooses the shelf, which is
+    // what the macOS kind must not let VoiceOver's cursor do. (Moving the
+    // keyboard's focus onto a tab chooses nothing on any system: the strip
+    // ignores focus that is not directional, TabStrip.UpdateSelectionFromEvent.)
     [TestMethod]
     public void OnMacOSPressingATabChoosesItsShelfAndMovingOntoItDoesNot()
     {
         using DiskLibrarySession session = OpenExample();
-        (int AfterFocus, int AfterPress) found = Headless.Run(() =>
+        (bool MacSelectable, bool RealSelectable, int AfterPress, bool WindowsSelectable, int AfterSelect) found = Headless.Run(() =>
         {
             using BoardWindow board = BoardWindow.Show(session);
-            var published = new ShelfTabAutomationPeer(board.Tabs()[1], selectedAsValue: true);
-
-            // What VoiceOver does when its cursor lands on the tab and the
-            // keyboard follows it (automation.mm, setAccessibilityFocused).
-            published.SetFocus();
-            Dispatcher.UIThread.RunJobs();
-            int afterFocus = board.Board.SelectedShelfIndex;
+            IReadOnlyList<TabStripItem> tabs = board.Tabs();
+            var published = new ShelfTabAutomationPeer(tabs[1], selectedAsValue: true);
+            bool macSelectable = published.GetProvider<ISelectionItemProvider>() is not null;
+            bool realSelectable = ControlAutomationPeer.CreatePeerForElement(tabs[1]).GetProvider<ISelectionItemProvider>() is not null;
 
             // VO-Space (automation.mm, accessibilityPerformPress: a toggle).
             published.GetProvider<IToggleProvider>()!.Toggle();
             Dispatcher.UIThread.RunJobs();
-            return (afterFocus, board.Board.SelectedShelfIndex);
+            int afterPress = board.Board.SelectedShelfIndex;
+
+            // The contrast: the Windows kind's selection item chooses its shelf.
+            ISelectionItemProvider? drawer = new ShelfTabAutomationPeer(tabs[2], selectedAsValue: false).GetProvider<ISelectionItemProvider>();
+            drawer?.Select();
+            Dispatcher.UIThread.RunJobs();
+            return (macSelectable, realSelectable, afterPress, drawer is not null, board.Board.SelectedShelfIndex);
         });
 
-        Assert.AreEqual(0, found.AfterFocus, "Moving onto the Published tab chose its shelf.");
+        Assert.IsFalse(found.MacSelectable, "The macOS kind of tab is a selection item, so VoiceOver's cursor would choose its shelf when it moves onto it.");
+        Assert.AreEqual(!MacScreenReader.Applies, found.RealSelectable, "The shown tab's selection item is not as this system wants it.");
         Assert.AreEqual(1, found.AfterPress, "Pressing the Published tab did not choose its shelf.");
+        Assert.IsTrue(found.WindowsSelectable, "The Windows kind of tab is no selection item.");
+        Assert.AreEqual(2, found.AfterSelect, "Selecting the File Drawer tab's selection item did not choose its shelf.");
     }
 
     [TestMethod]
