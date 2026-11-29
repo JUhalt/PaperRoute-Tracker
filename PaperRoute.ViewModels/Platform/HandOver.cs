@@ -64,6 +64,12 @@ public sealed class HandOver
     // Starts the replacement with the arguments of this copy's start, then
     // calls shutdown. When the replacement cannot be started, shutdown is not
     // called and the outcome carries the notice.
+    // It blocks: it waits on the calling thread until the replacement says it
+    // waits, up to ReplacementLimit (the replacement's whole start-up, and a
+    // full minute when it never answers), and then calls shutdown on that
+    // same thread. So it must never run on the interface thread: a window's
+    // caller (W2's "recovered, then restart") runs it off that thread and
+    // passes a shutdown that posts to the dispatcher.
     public HandOverOutcome Restart(IReadOnlyList<string> argumentsOfThisStart, Action shutdown)
     {
         ArgumentNullException.ThrowIfNull(argumentsOfThisStart);
