@@ -93,14 +93,14 @@ public sealed class StartupSequenceTests
     // runs: not the platform's key store, not single instance (whose id is
     // the first use of cryptography), and no session, so none is ended.
     [TestMethod]
-    [DataRow(StartupMode.Person, false, DisplayName = "a person's start")]
-    [DataRow(StartupMode.Check, false, DisplayName = "a check mode")]
-    [DataRow(StartupMode.Person, true, DisplayName = "a command line that would be refused")]
-    public void NoOpenSslGivesTheNoWindowMessageAndExitsFourBeforeAnyOtherStep(StartupMode mode, bool refused)
+    [DataRow("", StartupMode.Person, DisplayName = "no OpenSSL: a person's start")]
+    [DataRow("--self-check", StartupMode.Check, DisplayName = "no OpenSSL: a check mode")]
+    [DataRow("--no-such-option", null, DisplayName = "no OpenSSL: a command line that would be refused")]
+    public void NoOpenSslGivesTheNoWindowMessageAndExitsFourBeforeAnyOtherStep(string commandLine, StartupMode? mode)
     {
-        var steps = new FakeStartupSteps { NoOpenSsl = true, Mode = refused ? null : mode };
+        var steps = new FakeStartupSteps { NoOpenSsl = true, Mode = mode };
 
-        int exit = StartupSequence.Run(["--self-check"], steps);
+        int exit = StartupSequence.Run(Arguments(commandLine), steps);
 
         Assert.AreEqual(4, exit, "No usable OpenSSL exits with code 4 (issue #509).");
         Assert.AreEqual(StartupSequence.NoOpenSslExitCode, exit);
