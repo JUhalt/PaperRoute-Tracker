@@ -1440,7 +1440,7 @@ jobs:
           icu=$(apt-cache search --names-only '^libicu[0-9]+$' | awk '{print $1}' | sort -V | tail -n 1)
           [ -n "$icu" ] || fail "Ubuntu 26.10's archive has no libicuNN package; the runtime needs ICU."
           apt-get -o Acquire::Retries=3 install -y --no-install-recommends "$icu" libfontconfig1 libsecret-1-0
-          if ! ldconfig -p | grep -qE 'libssl\.so\.4 '; then
+          if ! ldconfig -p | grep -E 'libssl\.so\.4 ' >/dev/null; then
             ssl=$(apt-cache search --names-only '^libssl4' | awk '{print $1}' | sort | head -n 1)
             [ -n "$ssl" ] || fail "The image has no libssl.so.4 and the archive no libssl4 package."
             apt-get -o Acquire::Retries=3 install -y --no-install-recommends "$ssl"
@@ -1453,7 +1453,7 @@ jobs:
           { dpkg -l 'libssl*' 2>/dev/null || true; } | awk '/^ii/ {print "  " $2 " " $3}'
           old=$( { ldconfig -p | grep -E 'lib(ssl|crypto)\.so\.3 ' || true; find / -xdev \( -name 'libssl.so.3*' -o -name 'libcrypto.so.3*' \) 2>/dev/null || true; } | tr '\n' ' ')
           [ -z "$old" ] || fail "OpenSSL 3 is present in the container ($old), so this run would not show whether the app starts where only OpenSSL 4 is installed. The image or a package changed."
-          ldconfig -p | grep -qE 'libssl\.so\.4 ' || fail "No libssl.so.4 is known to the loader."
+          ldconfig -p | grep -E 'libssl\.so\.4 ' >/dev/null || fail "No libssl.so.4 is known to the loader."
           note "- OpenSSL in the container: $(ldconfig -p | grep -oE 'lib(ssl|crypto)\.so\.[0-9.]+' | sort -u | tr '\n' ' ')(no OpenSSL 3)"
 
           cd /tmp
