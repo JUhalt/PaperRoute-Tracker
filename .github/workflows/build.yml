@@ -1343,3 +1343,144 @@ jobs:
             !TestResults/keys-linux/keyring/
           if-no-files-found: ignore
           retention-days: 14
+
+  # The new app where only OpenSSL 4 is installed (#509). In the hands-on
+  # pass of November 28, 2026, in a stock Ubuntu 26.10 guest, the trial and
+  # the AppImage built from master did not start at all: each start printed
+  # "No usable version of libssl was found" and aborted with exit code 134,
+  # before any window or message of ours. Ubuntu 26.10 ships OpenSSL 4 only
+  # (libssl.so.4), and the runtime the app bundled, .NET 10.0.14, looks for
+  # OpenSSL 3 and older only; on Linux, .NET does all its cryptography
+  # through the system's OpenSSL, and start-up uses it (the instance id, the
+  # key protectors). The fix is a runtime that knows OpenSSL 4 (10.0.15 and
+  # later, pinned by global.json). No other job could see the fault, because
+  # GitHub's Linux runners have OpenSSL 3; so this job runs the published
+  # trial's --self-check (no window, no display) inside a container of
+  # Ubuntu 26.10. The publish is mounted read-only. In the container, only
+  # what a desktop always has and the self-check needs is installed: ICU
+  # (the runtime's globalization), fontconfig (Skia's one system library)
+  # and libsecret (the key store's; the app also starts without it).
+  # Before the app runs, the step lists the libssl and libcrypto libraries
+  # the loader knows and fails if an OpenSSL 3 library is there (the image
+  # or a package would then have changed, and the run would prove nothing)
+  # or if no libssl.so.4 is. Then the self-check runs; its last lines and
+  # exit code are printed, and anything but exit code 0 fails the job.
+  #
+  # It ends red when the self-check fails, so that it is seen, but no other
+  # job needs it and it is not a required check, so a fault here (a missing
+  # image, an archive that is down) never blocks a merge.
+  openssl-linux:
+    name: New app where only OpenSSL 4 is installed (Ubuntu 26.10)
+    runs-on: ubuntu-latest
+    # More than the steps' limits added up (47 minutes).
+    timeout-minutes: 50
+    env:
+      # Avalonia.BuildServices reports build telemetry unless this is set.
+      AVALONIA_TELEMETRY_OPTOUT: "1"
+
+    steps:
+      - name: Check out repository
+        timeout-minutes: 5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET 10
+        timeout-minutes: 10
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
+      # As the Linux window job publishes the trial.
+      - name: Publish the trial for Linux
+        timeout-minutes: 15
+        run: dotnet publish PaperRoute.Desktop/PaperRoute.Desktop.csproj --configuration Release --runtime linux-x64 --self-contained --output "$RUNNER_TEMP/board-trial"
+
+      # Report-only: which runtime the publish bundles, and which OpenSSL
+      # library names its OpenSSL shim looks for (10.0.14's has no
+      # libssl.so.4). The run in the container below is the judge.
+      - name: Show the bundled runtime and the OpenSSL names it knows
+        timeout-minutes: 2
+        run: |
+          runtime=$(jq -r '.runtimeOptions.includedFrameworks[] | "\(.name) \(.version)"' "$RUNNER_TEMP/board-trial/PaperRoute.Desktop.runtimeconfig.json" | tr '\n' ' ')
+          names=$(grep -aoE 'libssl\.so\.[0-9.]+' "$RUNNER_TEMP/board-trial/libSystem.Security.Cryptography.Native.OpenSsl.so" | sort -u | tr '\n' ' ')
+          echo "Bundled runtime: $runtime"
+          echo "OpenSSL library names the runtime looks for: $names"
+          mkdir -p "$RUNNER_TEMP/openssl-linux"
+          {
+            echo "## New app where only OpenSSL 4 is installed (Ubuntu 26.10)"
+            echo ""
+            echo "- Bundled runtime: $runtime"
+            echo "- OpenSSL library names the runtime looks for: $names"
+          } > "$RUNNER_TEMP/openssl-linux/summary.md"
+
+      - name: Pull the Ubuntu 26.10 image
+        timeout-minutes: 5
+        run: |
+          if ! docker pull ubuntu:26.10; then
+            echo "::error title=OpenSSL 4 only::The image ubuntu:26.10 could not be pulled, so nothing was checked."
+            exit 1
+          fi
+          docker image inspect ubuntu:26.10 --format 'Image ubuntu:26.10: {{.Id}}, created {{.Created}}'
+
+      # The script is written to a file and run from it, so that no program
+      # inside (apt-get, dpkg) can read the rest of it from standard input.
+      - name: Run the self-check where only OpenSSL 4 is installed
+        timeout-minutes: 10
+        run: |
+          mkdir -p "$RUNNER_TEMP/openssl-linux"
+          cat > "$RUNNER_TEMP/openssl-linux/check.sh" <<'EOF'
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          note() { echo "$1" >> /out/summary.md; }
+          fail() { echo "::error title=OpenSSL 4 only::$1"; note "- Failed: $1"; exit 1; }
+          . /etc/os-release
+          echo "System: $PRETTY_NAME"
+          note "- System: $PRETTY_NAME"
+
+          apt-get -o Acquire::Retries=3 update
+          icu=$(apt-cache search --names-only '^libicu[0-9]+$' | awk '{print $1}' | sort -V | tail -n 1)
+          [ -n "$icu" ] || fail "Ubuntu 26.10's archive has no libicuNN package; the runtime needs ICU."
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends "$icu" libfontconfig1 libsecret-1-0
+          if ! ldconfig -p | grep -E 'libssl\.so\.4 ' >/dev/null; then
+            ssl=$(apt-cache search --names-only '^libssl4' | awk '{print $1}' | sort | head -n 1)
+            [ -n "$ssl" ] || fail "The image has no libssl.so.4 and the archive no libssl4 package."
+            apt-get -o Acquire::Retries=3 install -y --no-install-recommends "$ssl"
+          fi
+          dpkg-query -W -f='${Package} ${Version}\n' "$icu" libfontconfig1 libsecret-1-0
+
+          echo "OpenSSL libraries the loader knows:"
+          ldconfig -p | grep -E 'lib(ssl|crypto)\.so' || echo "  none"
+          echo "OpenSSL packages installed:"
+          { dpkg -l 'libssl*' 2>/dev/null || true; } | awk '/^ii/ {print "  " $2 " " $3}'
+          old=$( { ldconfig -p | grep -E 'lib(ssl|crypto)\.so\.3 ' || true; find / -xdev \( -name 'libssl.so.3*' -o -name 'libcrypto.so.3*' \) 2>/dev/null || true; } | tr '\n' ' ')
+          [ -z "$old" ] || fail "OpenSSL 3 is present in the container ($old), so this run would not show whether the app starts where only OpenSSL 4 is installed. The image or a package changed."
+          ldconfig -p | grep -E 'libssl\.so\.4 ' >/dev/null || fail "No libssl.so.4 is known to the loader."
+          note "- OpenSSL in the container: $(ldconfig -p | grep -oE 'lib(ssl|crypto)\.so\.[0-9.]+' | sort -u | tr '\n' ' ')(no OpenSSL 3)"
+
+          cd /tmp
+          set +e
+          timeout 120 /opt/board-trial/PaperRoute.Desktop --self-check > /out/self-check.txt 2>&1
+          code=$?
+          set -e
+          echo "The self-check's last lines:"
+          tail -n 20 /out/self-check.txt
+          echo "Self-check exit code: $code"
+          last=$(grep -v '^[[:space:]]*$' /out/self-check.txt | tail -n 1 || true)
+          note "- Self-check: exit code $code. Its last line: ${last:-none}"
+          if [ "$code" -ne 0 ]; then
+            if grep -q 'No usable version of libssl' /out/self-check.txt; then
+              fail "The app found no usable libssl (exit code $code): the bundled runtime does not know OpenSSL 4 (#509)."
+            elif [ "$code" -eq 124 ]; then
+              fail "The self-check did not end within 120 s and was stopped."
+            else
+              fail "The self-check ended with exit code $code; its last lines are above."
+            fi
+          fi
+          EOF
+          set +e
+          docker run --rm -e LANG=en_US.UTF-8 -e TZ=Etc/UTC \
+            -v "$RUNNER_TEMP/board-trial:/opt/board-trial:ro" -v "$RUNNER_TEMP/openssl-linux:/out" \
+            ubuntu:26.10 bash /out/check.sh < /dev/null
+          code=$?
+          set -e
+          cat "$RUNNER_TEMP/openssl-linux/summary.md" >> "$GITHUB_STEP_SUMMARY" || true
+          exit $code
