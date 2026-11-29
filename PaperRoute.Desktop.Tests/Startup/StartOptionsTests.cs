@@ -135,6 +135,7 @@ public sealed class StartOptionsTests
             (["--window-check"], "\"--window-check\" needs the full path"),
             (["--window-check", "C:/w.json", "--self-check"], "leave out \"--self-check\""),
             (["--window-check", "C:/w.json", "--start-check", "C:/r.json", "--test-root", "T", "--action", "hold"], "leave out \"--self-check\""),
+            (["--window-check", "C:/w.json"], "\"--window-check\" needs \"--example\""),
         })
         {
             Assert.IsFalse(TrialOptions.TryParse(args, out _, out error), string.Join(' ', args));

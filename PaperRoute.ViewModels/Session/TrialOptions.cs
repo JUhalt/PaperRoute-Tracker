@@ -61,7 +61,7 @@ namespace PaperRoute.ViewModels.Session;
 // "--example" chooses the library as "--test-root" and "--snapshot-from" do,
 // so it goes with neither. "--window-check" opens the example's window, so it
 // goes with none of the other modes and neither "--test-root" nor
-// "--snapshot-from". Whether the file named may be written is checked after parsing
+// "--snapshot-from", and it needs "--example". Whether the file named may be written is checked after parsing
 // (BoardMeasurementReport.RefusalFor for "--measure", PlatformCheckReport.RefusalFor
 // for "--platform-check", StartCheck.RefusalFor for "--start-check",
 // WindowCheck.RefusalFor for "--window-check"), and the
@@ -346,6 +346,16 @@ public sealed class TrialOptions
         {
             error = "\"--window-check\" opens the example's window and checks it: leave out \"--self-check\", \"--measure\", " +
                 "\"--platform-check\", \"--start-check\", \"--test-root\" and \"--snapshot-from\".";
+            return false;
+        }
+
+        // A check mode never opens the person's library (start-up design
+        // 2.4b), and W1a makes a plain start open it, so the window check
+        // names the example itself, as the start check names a test root or
+        // the example.
+        if (parsed.WindowCheckFile is not null && !parsed.Example)
+        {
+            error = "\"--window-check\" needs \"--example\": it never opens your own library.";
             return false;
         }
 
