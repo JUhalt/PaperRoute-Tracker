@@ -51,19 +51,22 @@ public static class StartupSequence
         "PaperRoute could not find your home folder, so it cannot open your library.";
 
     // What a Linux system with no usable OpenSSL library is told, before any
-    // window can exist (issue #509). It names OpenSSL 3, the first version
-    // the bundled runtime tries (TheMessageNamesTheRuntimesFirstChoice), and
-    // only packages shown on the distributions' own package pages, read on
-    // 2026-11-28: packages.ubuntu.com (libssl3t64 3.0.13 in 24.04, 3.5.5 in
-    // 26.04 and 26.10, with libssl.so.3 in its 26.10 file list),
-    // packages.debian.org (libssl3t64 in trixie, which is Debian 13, in forky
-    // and in sid) and packages.fedoraproject.org (openssl3-libs 3.5.9 in
-    // Fedora 45, where openssl-libs is OpenSSL 4.0.3; openssl-libs 3.5.9 in
-    // Fedora 43 and 44).
+    // window can exist (issue #509). What is missing is any OpenSSL library
+    // the runtime can load: it also takes older versions, and runtime
+    // 10.0.15 OpenSSL 4 (OpenSslProbe). So the sentence says that none is
+    // there, and names OpenSSL 3, the first version the bundled runtime
+    // tries (TheMessageNamesTheRuntimesFirstChoice), as the one to install.
+    // It names only releases and packages shown on the distributions' own
+    // package pages, read on 2026-11-28: packages.ubuntu.com (libssl3t64
+    // 3.0.13 in 24.04, 3.5.5 in 26.04 and 26.10, with libssl.so.3 in its
+    // 26.10 file list), packages.debian.org (libssl3t64 in trixie, which is
+    // Debian 13, in forky and in sid) and packages.fedoraproject.org
+    // (openssl3-libs 3.5.9 in Fedora 45, where openssl-libs is OpenSSL 4.0.3;
+    // openssl-libs 3.5.9 in Fedora 43 and 44).
     public const string NoOpenSslMessage =
-        "PaperRoute cannot start without the OpenSSL 3 library (libssl.so.3), and this computer has no OpenSSL library that PaperRoute can use. " +
-        "Install it, then start PaperRoute again: the package is libssl3t64 on Ubuntu 24.04 to 26.10 and on Debian 13 and newer, " +
-        "openssl3-libs on Fedora 45, and openssl-libs on Fedora 43 and 44.";
+        "PaperRoute cannot start: this computer has no OpenSSL library that PaperRoute can use. " +
+        "Install the OpenSSL 3 library (libssl.so.3), then start PaperRoute again: the package is libssl3t64 on Ubuntu 24.04, 26.04 and 26.10 " +
+        "and on Debian 13 and newer, openssl3-libs on Fedora 45, and openssl-libs on Fedora 43 and 44.";
 
     // Runs start-up and returns the process's exit code. The hold is
     // released on the thread that calls Run (the mutex must be released on

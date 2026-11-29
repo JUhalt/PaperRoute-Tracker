@@ -181,10 +181,12 @@ public sealed class OpenSslProbeTests
         StartupSequence.Run([], steps);
 
         Assert.AreEqual(
-            "PaperRoute cannot start without the OpenSSL 3 library (libssl.so.3), and this computer has no OpenSSL library that PaperRoute can use. " +
-            "Install it, then start PaperRoute again: the package is libssl3t64 on Ubuntu 24.04 to 26.10 and on Debian 13 and newer, " +
-            "openssl3-libs on Fedora 45, and openssl-libs on Fedora 43 and 44.",
+            "PaperRoute cannot start: this computer has no OpenSSL library that PaperRoute can use. " +
+            "Install the OpenSSL 3 library (libssl.so.3), then start PaperRoute again: the package is libssl3t64 on Ubuntu 24.04, 26.04 and 26.10 " +
+            "and on Debian 13 and newer, openssl3-libs on Fedora 45, and openssl-libs on Fedora 43 and 44.",
             steps.Message);
+        Assert.DoesNotContain("without the OpenSSL 3", steps.Message!,
+            "OpenSSL 3 is what to install, not what the runtime needs: it can use other versions too (OpenSslProbe.VersionsTriedByRuntime).");
         Assert.DoesNotContain("\n", steps.Message!, "The sentence is one line on standard error.");
         Assert.AreEqual("the system has no OpenSSL library it can use, so it stopped before its self-check ran.",
             PlatformCheck.MeaningOfExitCode(StartupSequence.NoOpenSslExitCode), "The platform check reads exit code 4.");
