@@ -33,12 +33,16 @@ namespace PaperRoute.Desktop.Startup;
 // "--platform-check <file>.json" (step 15) opens a real window on the example,
 // tries the system's file dialog, its launcher and a restart once each,
 // writes each outcome as JSON and exits 0, or 1 if the check itself broke.
-// "--start-check <file>.json" with "--test-root <folder>" or "--example" and
-// "--action hold" is the start-up design's check mode (2.4b): no window, the
-// steps to the hold, then StartCheck.Hold. A file named after any of the
-// three is refused before anything is opened unless its path is full, ends
-// in .json and lies in an existing folder outside the real profile's storage
-// folders.
+// "--start-check <file>.json" with "--test-root <folder>" or "--example" is
+// the start-up design's check mode (2.4b), with no window of its own: the
+// steps to the hold, then the action. "--action hold" holds (StartCheck.Hold);
+// "restart" hands the hold to a replacement (HandOver); "example" and
+// "example-window" open the example as a second copy, the last in a real
+// window. "--window-check <file>.json" with "--example" opens the example's
+// real window, records it at first render and closes (WindowCheckRun). A
+// file named after any of the four modes is refused before anything is
+// opened unless its path is full, ends in .json and lies in an existing
+// folder outside the real profile's storage folders.
 public sealed class DesktopStartupSteps : IStartupSteps
 {
     private readonly ISingleInstance _instances;
