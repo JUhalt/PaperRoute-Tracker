@@ -142,7 +142,7 @@ public sealed class StartOptionsTests
         }
     }
 
-    private static string TestRootName() =>TestRoot.Prefix + Guid.NewGuid().ToString("N")[..8];
+    private static string TestRootName() => TestRoot.Prefix + Guid.NewGuid().ToString("N")[..8];
 
     private string MakeTestRoot(string name)
     {

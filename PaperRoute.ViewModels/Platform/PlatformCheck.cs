@@ -39,7 +39,7 @@ public sealed class PlatformCheck
     // the check starts the app's own program file and says so.
     public const string AppBundleNote =
         "Inside a macOS app PaperRoute starts again through \"open -n\" on the app; the check started the app's own program file instead, to read its exit code.";
-    public const string DoneNotice ="The platform check is done. The trial writes the results and closes now.";
+    public const string DoneNotice = "The platform check is done. The trial writes the results and closes now.";
 
     // The detail of a dialog that threw: its message is not kept.
     public const string DialogFailedDetail =
