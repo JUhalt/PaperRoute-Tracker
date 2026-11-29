@@ -118,8 +118,9 @@ public sealed class WindowsSingleInstance : ISingleInstance
         @"Local\" + key + "-replacing-" + processId.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     // SingleInstanceService's object names for a key (SingleInstanceService.vb:
-    // 56, 63, 72), which SingleInstanceKeyPinTest pins in the core's tests;
-    // TheWaitedHoldIsTheWindowsFormsAppsLock checks these against the service.
+    // 56, 63, 72); SingleInstanceKeyPinTest pins the key, and
+    // HandOverTests.AWaitingReplacementTakesTheHoldTheMomentTheOldCopyLetsItGo
+    // checks these names against the service on Windows.
     internal static string InstanceName(string key) => @"Local\" + key + "-instance";
 
     internal static string ActivateName(string key) => @"Local\" + key + "-activate";
@@ -186,7 +187,9 @@ public sealed class WindowsSingleInstance : ISingleInstance
             }
             catch (ApplicationException)
             {
-                // Not owned by this thread; closing the handle still releases it.
+                // Not owned by this thread. Closing the handle does not release
+                // it: it is released, as abandoned, when its owning thread
+                // ends, and a copy waiting on it then owns it (WaitToHold).
             }
 
             mutex.Dispose();
