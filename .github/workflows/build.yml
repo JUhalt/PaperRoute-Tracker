@@ -453,7 +453,7 @@ jobs:
       # The packed AppImage's own line is printed too, and judged the same.
       - name: Show the OpenSSL probe of the published program
         if: steps.pack_linux.outcome == 'success'
-        timeout-minutes: 2
+        timeout-minutes: 1
         shell: pwsh
         run: |
           $logs = Join-Path $env:GITHUB_WORKSPACE 'artifacts/packed-linux-x64/logs'
