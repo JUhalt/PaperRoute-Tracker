@@ -1,0 +1,278 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using ManuscriptPipeline.Models;
+using ManuscriptPipeline.Services;
+using PaperRoute.Desktop.Tests.Board;
+using PaperRoute.TestFixtures;
+using PaperRoute.ViewModels.Session;
+
+namespace PaperRoute.Desktop.Tests;
+
+// What a screen reader is given on the shown Board (#478): containers it
+// knows on the way to a card, the shelf tabs as tabs that say which one is
+// selected, the title as a heading, a card's parts with nothing that says
+// nothing among them, the application's name. On a real Mac, VoiceOver did
+// not go into the Board's view, a shelf or a card (each of the control type
+// Custom, which macOS gives the role "unknown"), heard the tabs as table rows
+// with no selected state, and "Board" as plain text.
+//
+// The tabs and the heading are told to macOS differently (ShelfTabs.cs,
+// MacScreenReader); both kinds are made here on any system. What macOS itself
+// makes of them is read on the macOS runners (Read-TrialAccessibilityOnMac.ps1).
+// The whole tree is held by AccessibilityTreeTests.
+[TestClass]
+public sealed class BoardScreenReaderTests : StorageCheckedTests
+{
+    private string _root = string.Empty;
+
+    [TestInitialize]
+    public void CreateRoot()
+    {
+        _root = Path.Combine(Path.GetTempPath(), "PaperRoute-ScreenReader-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_root);
+    }
+
+    [TestCleanup]
+    public void DeleteRoot()
+    {
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException)
+        {
+            // Left for the system's temporary-file clean-up.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Left for the system's temporary-file clean-up.
+        }
+    }
+
+    [TestMethod]
+    public void NoContainerOnTheWayToAFirstCardsTitleIsCustom()
+    {
+        using DiskLibrarySession session = OpenExample();
+        string found = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            Button title = FirstCardTitle(board);
+            var custom = new List<string>();
+            for (AutomationPeer? peer = ControlAutomationPeer.CreatePeerForElement(title); peer is not null; peer = peer.GetParent())
+            {
+                if (peer.GetAutomationControlType() == AutomationControlType.Custom)
+                {
+                    custom.Add(peer.GetClassName() + "#" + peer.GetAutomationId());
+                }
+            }
+
+            return string.Join(", ", custom);
+        });
+
+        Assert.AreEqual(string.Empty, found, "A container of the control type Custom (macOS: the role \"unknown\", which VoiceOver does not go into) lies between the window and the first card's title.");
+    }
+
+    [TestMethod]
+    public void TheShelfTabsAreTabItemsInATabListThatSayWhichIsSelected()
+    {
+        using DiskLibrarySession session = OpenExample();
+        string found = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            AutomationPeer strip = ControlAutomationPeer.CreatePeerForElement(board.Find<TabStrip>("ShelfTabs"));
+            var lines = new List<string> { $"{strip.GetAutomationControlType()} \"{strip.GetName()}\"" };
+            foreach (TabStripItem tab in board.Tabs())
+            {
+                var peer = new ShelfTabAutomationPeer(tab, selectedAsValue: false);
+                lines.Add($"{peer.GetAutomationControlType()} \"{peer.GetName()}\" selected {peer.GetProvider<ISelectionItemProvider>()?.IsSelected} toggle {peer.GetProvider<IToggleProvider>() is not null}");
+            }
+
+            return string.Join("\n", lines);
+        });
+
+        Assert.AreEqual(
+            "Tab \"Shelves\"\n" +
+            "TabItem \"Pipeline (5)\" selected True toggle False\n" +
+            "TabItem \"Published (1)\" selected False toggle False\n" +
+            "TabItem \"File Drawer (1)\" selected False toggle False",
+            found);
+    }
+
+    [TestMethod]
+    public void OnMacOSAShelfTabIsOnWhileItsShelfIsShownAndIsNoSelectionItem()
+    {
+        using DiskLibrarySession session = OpenExample();
+        string found = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            IReadOnlyList<TabStripItem> tabs = board.Tabs();
+            ShelfTabAutomationPeer[] peers = [.. tabs.Select(tab => new ShelfTabAutomationPeer(tab, selectedAsValue: true))];
+            var changes = new List<string>();
+            foreach (ShelfTabAutomationPeer peer in peers)
+            {
+                peer.PropertyChanged += (_, e) =>
+                {
+                    if (e.Property == TogglePatternIdentifiers.ToggleStateProperty)
+                    {
+                        changes.Add($"{peer.GetName()} {e.OldValue}->{e.NewValue}");
+                    }
+                };
+            }
+
+            string States() => string.Join(", ", peers.Select(peer =>
+                $"{peer.GetAutomationControlType()} {peer.GetName()} {peer.GetProvider<IToggleProvider>()?.ToggleState} selection item {peer.GetProvider<ISelectionItemProvider>() is not null}"));
+            string before = States();
+            board.Board.SelectedShelfIndex = 2;
+            Dispatcher.UIThread.RunJobs();
+            return before + "\n" + States() + "\n" + string.Join(", ", changes.Order(StringComparer.Ordinal));
+        });
+
+        Assert.AreEqual(
+            "TabItem Pipeline (5) On selection item False, TabItem Published (1) Off selection item False, TabItem File Drawer (1) Off selection item False\n" +
+            "TabItem Pipeline (5) Off selection item False, TabItem Published (1) Off selection item False, TabItem File Drawer (1) On selection item False\n" +
+            "File Drawer (1) Off->On, Pipeline (5) On->Off",
+            found,
+            "On macOS a tab's selected state is its value, which Avalonia takes from a toggle only; a selection item would let VoiceOver's cursor choose the shelf.");
+    }
+
+    [TestMethod]
+    public void OnMacOSPressingATabChoosesItsShelfAndMovingOntoItDoesNot()
+    {
+        using DiskLibrarySession session = OpenExample();
+        (int AfterFocus, int AfterPress) found = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            var published = new ShelfTabAutomationPeer(board.Tabs()[1], selectedAsValue: true);
+
+            // What VoiceOver does when its cursor lands on the tab and the
+            // keyboard follows it (automation.mm, setAccessibilityFocused).
+            published.SetFocus();
+            Dispatcher.UIThread.RunJobs();
+            int afterFocus = board.Board.SelectedShelfIndex;
+
+            // VO-Space (automation.mm, accessibilityPerformPress: a toggle).
+            published.GetProvider<IToggleProvider>()!.Toggle();
+            Dispatcher.UIThread.RunJobs();
+            return (afterFocus, board.Board.SelectedShelfIndex);
+        });
+
+        Assert.AreEqual(0, found.AfterFocus, "Moving onto the Published tab chose its shelf.");
+        Assert.AreEqual(1, found.AfterPress, "Pressing the Published tab did not choose its shelf.");
+    }
+
+    [TestMethod]
+    public void TheTitleIsALevelOneHeadingAndMacOSIsToldItIsAHeader()
+    {
+        using DiskLibrarySession session = OpenExample();
+        string found = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            TextBlock title = board.Find<TextBlock>("PageTitle");
+            AutomationPeer shown = ControlAutomationPeer.CreatePeerForElement(title);
+            AutomationControlType wanted = MacScreenReader.Applies ? AutomationControlType.Header : AutomationControlType.Text;
+
+            var elsewhere = new TextBlock { Text = "Board" };
+            AutomationProperties.SetHeadingLevel(elsewhere, 1);
+            MacScreenReader.MarkHeading(elsewhere, onMac: false);
+            var mac = new TextBlock { Text = "Board" };
+            AutomationProperties.SetHeadingLevel(mac, 1);
+            MacScreenReader.MarkHeading(mac, onMac: true);
+
+            return $"shown {shown.GetName()} level {shown.GetHeadingLevel()} as wanted here {shown.GetAutomationControlType() == wanted}; " +
+                $"elsewhere {Describe(elsewhere)}; on macOS {Describe(mac)}";
+        });
+
+        Assert.AreEqual("shown Board level 1 as wanted here True; elsewhere Text Board level 1; on macOS Header Board level 1", found);
+    }
+
+    [TestMethod]
+    public void ACardsTagsAreOneTextItsDotsAreNoListAndItsListIsNamedByItsShelf()
+    {
+        using DiskLibrarySession session = OpenExample();
+        string found = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            ShelfView shelf = board.Shelf("PipelineShelf");
+            AutomationPeer rows = ControlAutomationPeer.CreatePeerForElement(shelf.FindControl<CardRowList>("Rows")!);
+            CardView[] cards = [.. shelf.GetVisualDescendants().OfType<CardView>().Where(card => card.IsVisible)];
+            var lines = new List<string> { $"cards {rows.GetAutomationControlType()} \"{rows.GetName()}\"" };
+            foreach (CardView card in cards.Take(2))
+            {
+                AutomationPeer strip = ControlAutomationPeer.CreatePeerForElement(card.GetVisualDescendants().OfType<TagStripPanel>().Single());
+                AutomationPeer dots = ControlAutomationPeer.CreatePeerForElement(card.GetVisualDescendants().OfType<ItemsControl>().Single(control => control.Name == "RouteDots"));
+                lines.Add($"tags {strip.GetAutomationControlType()} \"{strip.GetName()}\" element {strip.IsControlElement()} parts {strip.GetChildren().Count}; " +
+                    $"dots {dots.GetAutomationControlType()} element {dots.IsControlElement()}");
+            }
+
+            // Nothing inside a card that a reader is offered and that says nothing, nor "+0".
+            var silent = new List<string>();
+            foreach (CardView card in cards)
+            {
+                Walk(ControlAutomationPeer.CreatePeerForElement(card), peer =>
+                {
+                    if (peer.IsControlElement() && peer.GetAutomationControlType() is AutomationControlType.Text or AutomationControlType.List &&
+                        (string.IsNullOrWhiteSpace(peer.GetName()) || peer.GetName() == "+0"))
+                    {
+                        silent.Add($"{peer.GetAutomationControlType()} \"{peer.GetName()}\"");
+                    }
+                });
+            }
+
+            lines.Add($"{cards.Length} cards, silent: {string.Join(", ", silent)}");
+            return string.Join("\n", lines);
+        });
+
+        Assert.AreEqual(
+            "cards List \"Pipeline (5)\"\n" +
+            "tags Text \"Tags: teaching\" element True parts 0; dots None element False\n" +
+            "tags None \"\" element False parts 0; dots None element False\n" +
+            "5 cards, silent: ",
+            found);
+    }
+
+    [TestMethod]
+    public void TheApplicationIsNamedAsTheProduct()
+    {
+        string name = Headless.Run(() => Application.Current!.Name ?? string.Empty);
+
+        Assert.AreEqual(ProductInfo.ProductName, name, "macOS names the process after the application; Avalonia's own name is \"Avalonia Application\".");
+    }
+
+    private static string Describe(TextBlock text)
+    {
+        AutomationPeer peer = ControlAutomationPeer.CreatePeerForElement(text);
+        return $"{peer.GetAutomationControlType()} {peer.GetName()} level {peer.GetHeadingLevel()}";
+    }
+
+    private static Button FirstCardTitle(BoardWindow board) =>
+        board.Shelf("PipelineShelf").GetVisualDescendants().OfType<CardView>().First(card => card.IsVisible).FindControl<Button>("Title")
+            ?? throw new AssertFailedException("The first card has no title.");
+
+    private static void Walk(AutomationPeer peer, Action<AutomationPeer> visit)
+    {
+        visit(peer);
+        foreach (AutomationPeer child in peer.GetChildren())
+        {
+            Walk(child, visit);
+        }
+    }
+
+    private DiskLibrarySession OpenExample()
+    {
+        LargeLibraryFixture.WriteExample(_root);
+        var session = new DiskLibrarySession(
+            Path.Combine(_root, "data"),
+            Path.Combine(_root, "library"),
+            _root,
+            LibraryKind.Example,
+            LargeLibraryFixture.Today);
+        session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+        return session;
+    }
+}

@@ -29,6 +29,7 @@ public partial class BoardView : UserControl
     {
         InitializeComponent();
         Preparer = new HiddenShelfPreparer(this);
+        MacScreenReader.MarkHeading(PageTitle, MacScreenReader.Applies);
 
         // Esc or a click away keeps the item the arrows reached, as today (ArrowChoiceKeeper).
         ArrowChoiceKeeper.Attach(StageFilter);

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Measurement;
 using PaperRoute.Desktop.Platform;
 using PaperRoute.Desktop.Styles;
@@ -89,8 +90,14 @@ public partial class App : Application
     // dictionaries join them after (ContrastTheme, which derives its own); then
     // AppTheme, the one owner of the theme variant, takes it, at System; text
     // boxes get their placeholder at full strength (InputTemplates).
+    // The application's name is the product's (#478): Avalonia names every
+    // application "Avalonia Application" (Application.cs:72-74) and, after
+    // this, gives the name to macOS (AvaloniaNativePlatform.cs:73-79, run by
+    // AfterSetup, AvaloniaNativePlatformExtensions.cs:21-23) as the process's
+    // name, which VoiceOver says when the window comes to the front.
     public override void Initialize()
     {
+        Name = ProductInfo.ProductName;
         AvaloniaXamlLoader.Load(this);
         if (ThemeTokens.AddDerivedToAll(Resources) == 0)
         {
