@@ -421,10 +421,12 @@ public sealed class BoardViewTests : StorageCheckedTests
     public void K6_CtrlFFocusesTheSearchWithItsTextSelected()
     {
         using DiskLibrarySession session = OpenExample();
+        int asked = 0;
 
         List<(string From, bool Focused, string Selected, bool BoardShown)> results = Headless.Run(() =>
         {
             using BoardWindow board = BoardWindow.Show(session);
+            board.Board.SearchFocusRequested += (_, _) => asked++;
             TextBox search = board.Find<TextBox>("SearchBox");
             board.Board.SearchText = "memory";
             Dispatcher.UIThread.RunJobs();
@@ -467,6 +469,10 @@ public sealed class BoardViewTests : StorageCheckedTests
             Assert.AreEqual("memory", selected, $"Ctrl+F from {from} selected the search text.");
             Assert.IsTrue(boardShown, $"Ctrl+F from {from} left the Board the page shown, as Ctrl+1 does.");
         }
+
+        // Every start is on the Board, so the page shown cannot tell whether
+        // the shell's Ctrl+F ran; the Board's search request counts it.
+        Assert.AreEqual(results.Count, asked, "Ctrl+F asks the Board for its search each time, as Ctrl+1 shows it.");
     }
 
     // K7. Esc on the Board does nothing (r1 2.7: Form1 has no Esc case and no
