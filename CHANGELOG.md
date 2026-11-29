@@ -2,6 +2,13 @@
 
 All notable changes to PaperRoute Tracker will be documented here.
 
+## [Unreleased] — v1.1 macOS and Linux
+
+### Build and release
+
+- **The .NET SDK and the runtime the app bundles** ([#509](https://github.com/JUhalt/PaperRoute-Tracker/issues/509)): `global.json` pins SDK 10.0.404 instead of 10.0.403, so the app bundles .NET runtime 10.0.15 instead of 10.0.14, and `THIRD-PARTY-NOTICES.txt` names runtime 10.0.15 and its source commit; the runtime's own notices, which the file reproduces, are the same text as 10.0.14's. 10.0.15 is a security release of .NET. It is also the first .NET 10 runtime that starts on a Linux system where only OpenSSL 4 is installed, as on Ubuntu 26.10: built with 10.0.14, the new app ended at once there with "No usable version of libssl was found". Nothing changes that a Windows user would notice.
+- **A check where only OpenSSL 4 is installed** ([#509](https://github.com/JUhalt/PaperRoute-Tracker/issues/509)): a new CI job runs the published Linux trial's self-check in an Ubuntu 26.10 container that has OpenSSL 4 and no OpenSSL 3, since GitHub's Linux runners have OpenSSL 3 and could not see the fault. It is not a required check, and it goes red when the self-check fails.
+
 ## [1.0.1] - 2026-11-15
 
 PaperRoute v1.0.1 — **Certification Follow-ups** — was released on November 15, 2026 from [PR #371](https://github.com/JUhalt/PaperRoute-Tracker/pull/371), with the code of the v1.0.1-rc.1 Preview ([PR #369](https://github.com/JUhalt/PaperRoute-Tracker/pull/369)); an earlier preparation of that Preview ([PR #364](https://github.com/JUhalt/PaperRoute-Tracker/pull/364)) was merged but never tagged. v1.0.1 is a patch for v1.0.0 on the same Windows Forms app, with no new windows. It fixes six ways to lose people, affiliations or typed text on the manuscript page, or to have unsaved edits written early, each present since v0.9.2 or earlier. All six were found on November 14, 2026, the day v1.0.0 was released, by reading the code for the v1.1 window inventory ([#161](https://github.com/JUhalt/PaperRoute-Tracker/issues/161)) and the sweep that followed; none is new in 1.0. It also takes what 1.0's certification ([#313](https://github.com/JUhalt/PaperRoute-Tracker/issues/313)) noted. Its scope is [milestone 17](https://github.com/JUhalt/PaperRoute-Tracker/milestone/17), and certification is recorded in [#352](https://github.com/JUhalt/PaperRoute-Tracker/issues/352). v1.0.1 keeps the Schema 9 library of v0.9.0; there is no library upgrade. Setup is still not code-signed.
