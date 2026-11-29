@@ -22,6 +22,8 @@ F:ManuscriptPipeline.Services.StorageEnvironment.RootOverride;PaperRoute.Core/Se
 M:ManuscriptPipeline.Services.AppSettingsService.#ctor(System.String);PaperRoute.Core/Services/AppSettingsService.vb:29;make Public (#421)
 M:ManuscriptPipeline.Services.AuthorLibraryRepository.#ctor(System.String,System.Func{System.String,System.IO.Stream});PaperRoute.Core/Services/AuthorLibraryRepository.vb:33;make Public (#421)
 M:ManuscriptPipeline.Services.ExampleLibraryService.EndSession;PaperRoute.Core/Services/ExampleLibraryService.vb:103;make Public (#421)
+M:ManuscriptPipeline.Services.ExampleLibraryService.OnlineArguments(ManuscriptPipeline.Models.OnlineServicesSettings);PaperRoute.Core/Services/ExampleLibraryService.vb:50;make Public (#421)
+M:ManuscriptPipeline.Services.ExampleLibraryService.OnlineSettingsFrom(System.String[]);PaperRoute.Core/Services/ExampleLibraryService.vb:60;make Public (#421)
 M:ManuscriptPipeline.Services.ExampleLibraryService.Seed(System.DateTime,ManuscriptPipeline.Models.OnlineServicesSettings);PaperRoute.Core/Services/ExampleLibraryService.vb:89;make Public (#421)
 M:ManuscriptPipeline.Services.ExampleLibraryService.StartSession;PaperRoute.Core/Services/ExampleLibraryService.vb:80;make Public (#421)
 M:ManuscriptPipeline.Services.ManuscriptRepository.#ctor(System.String,System.String,ManuscriptPipeline.Services.ManagedLibraryService,System.Func{System.String,System.IO.Stream});PaperRoute.Core/Services/ManuscriptRepository.vb:52;make Public (#421)

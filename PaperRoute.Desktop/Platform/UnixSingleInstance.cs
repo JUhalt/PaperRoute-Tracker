@@ -41,6 +41,9 @@ public sealed class UnixSingleInstance : ISingleInstance
 
     public const string IdSuffix = ".instance.id";
 
+    // A restart's replacement says it waits (build 6, L1): "<leaf>.instance.waiting-<old copy's id>".
+    public const string WaitingSuffix = ".instance.waiting-";
+
     private const int Backlog = 4;
     private const int IdLength = 32;
     private const int LongestLine = 64;
@@ -50,6 +53,9 @@ public sealed class UnixSingleInstance : ISingleInstance
 
     private readonly string? _socketFolder;
     private readonly Action<string> _note;
+
+    // The waits a replacement keeps running between calls, by lock file.
+    private readonly Dictionary<string, LockWaiter> _waiters = new(StringComparer.Ordinal);
 
     // The socket folder is for tests; note takes the line that says come
     // forward is off (the error log, once start-up has one; standard error
@@ -104,6 +110,149 @@ public sealed class UnixSingleInstance : ISingleInstance
             return null;
         }
 
+        return HoldWith(dataRoot, lockFile);
+    }
+
+    // A restart's replacement (start-up design 2.6; build 6, L1) waits on the
+    // lock itself: a thread of its own blocks in flock(LOCK_EX) on the lock
+    // file, from the first wait until it has the lock or this copy stops
+    // waiting, and the kernel gives it the lock as the old copy's ends (at its
+    // exit at the latest). The hold is then built on that same open file, so
+    // there is no moment between the old copy's lock and this one's in which a
+    // third copy's TryHold, which only tries, could take the library. When
+    // the lock file is not there yet, nobody holds the library: TryHold.
+    public IInstanceHold? WaitToHold(string dataRoot, TimeSpan limit)
+    {
+        string lockPath = LockFileFor(dataRoot);
+        LockWaiter? waiter;
+        lock (_waiters)
+        {
+            _waiters.TryGetValue(lockPath, out waiter);
+        }
+
+        if (waiter is null)
+        {
+            if (TryHold(dataRoot) is { } hold)
+            {
+                return hold;
+            }
+
+            waiter = LockWaiter.Start(lockPath);
+            if (waiter is null)
+            {
+                return null;
+            }
+
+            lock (_waiters)
+            {
+                _waiters[lockPath] = waiter;
+            }
+        }
+
+        if (!waiter.Wait(limit, out FileStream? lockFile))
+        {
+            if (waiter.Failed)
+            {
+                lock (_waiters)
+                {
+                    _waiters.Remove(lockPath);
+                }
+            }
+
+            return null;
+        }
+
+        lock (_waiters)
+        {
+            _waiters.Remove(lockPath);
+        }
+
+        return HoldWith(dataRoot, lockFile);
+    }
+
+    public void StopWaiting(string dataRoot)
+    {
+        string lockPath = LockFileFor(dataRoot);
+        LockWaiter? waiter;
+        lock (_waiters)
+        {
+            if (!_waiters.Remove(lockPath, out waiter))
+            {
+                return;
+            }
+        }
+
+        waiter.Abandon();
+    }
+
+    // The old copy's watch: the file "<leaf>.instance.waiting-<its id>" beside
+    // the lock, which the replacement makes once its wait on the lock is in
+    // place. A file left by an earlier copy with the same id is removed
+    // first, and the watch removes the file when it ends.
+    public IReplacementWatch WatchForReplacement(string dataRoot, int processId)
+    {
+        string path = WaitingFileFor(dataRoot, processId);
+        File.Delete(path);
+        return new FileWatch(path);
+    }
+
+    public void SayWaiting(string dataRoot, int replacedProcessId)
+    {
+        string path = WaitingFileFor(dataRoot, replacedProcessId);
+        try
+        {
+            File.WriteAllBytes(path, []);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The old copy waits its limit and then says it could not restart.
+            _note("PaperRoute could not tell the copy it replaces that it waits: " + ex.Message);
+        }
+    }
+
+    public static string WaitingFileFor(string dataRoot, int processId)
+    {
+        (string parent, string leaf) = Split(dataRoot);
+        return Path.Combine(parent, leaf + WaitingSuffix + processId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    // Looks for the replacement's file every 50 ms until the limit.
+    private sealed class FileWatch(string path) : IReplacementWatch
+    {
+        private static readonly TimeSpan s_look = TimeSpan.FromMilliseconds(50);
+
+        public bool Wait(TimeSpan limit)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (!File.Exists(path))
+            {
+                if (clock.Elapsed >= limit)
+                {
+                    return false;
+                }
+
+                Thread.Sleep(s_look);
+            }
+
+            return true;
+        }
+
+        public void Dispose()
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // A file left here is removed by the next watch for this id.
+            }
+        }
+    }
+
+    // The id file and the socket, once this copy holds the lock file.
+    private UnixInstanceHold HoldWith(string dataRoot, FileStream lockFile)
+    {
         try
         {
             string socketPath = SocketPathFor(IdUnderTheLock(IdFileFor(dataRoot)));

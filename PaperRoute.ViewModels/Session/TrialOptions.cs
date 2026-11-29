@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Startup;
 
 namespace PaperRoute.ViewModels.Session;
@@ -36,15 +37,34 @@ namespace PaperRoute.ViewModels.Session;
 //                              folder, so a test sees the no-window message
 //                              off Windows (exit 1, the sentence on standard
 //                              error)
+// and the start-up design's relaunch arguments (2.3, 2.4b, 2.6; build 6, L1):
+//   --action restart           the start check hands its hold to a replacement
+//                              (HandOver), which it starts with the same
+//                              arguments and --restarted-by
+//   --action example           the start check opens the example with
+//                              --self-check as a second copy, and records it
+//   --action example-window    the same, with --window-check: a real window
+//   --restarted-by <id>        this copy replaces process <id> in a restart:
+//                              it waits for that copy's hold (HandOver.WaitForHold)
+//   --window-check <file>.json a real window on the example, which writes its
+//                              title at first render, waits 3 s and closes
+//                              through the normal close path (WindowCheck)
+//   --work-offline, --services-off=<id>,<id>
+//                              the Online services choices the example is
+//                              seeded with, as today's app passes them (#86);
+//                              kept as given, and read by SessionStart
 // "--snapshot" (the real profile, d1 step 14) is not built, and says so.
 // "--measure" and "--self-check" do not go together: one opens a window, the
 // other none. "--platform-check" goes with none of "--self-check", "--measure"
 // and "--snapshot-from". "--start-check" goes with none of the trial's modes
 // and needs "--action"; "--test-root" is accepted only with "--start-check";
 // "--example" chooses the library as "--test-root" and "--snapshot-from" do,
-// so it goes with neither. Whether the file named may be written is checked after parsing
+// so it goes with neither. "--window-check" opens the example's window, so it
+// goes with none of the other modes and neither "--test-root" nor
+// "--snapshot-from". Whether the file named may be written is checked after parsing
 // (BoardMeasurementReport.RefusalFor for "--measure", PlatformCheckReport.RefusalFor
-// for "--platform-check", StartCheck.RefusalFor for "--start-check"), and the
+// for "--platform-check", StartCheck.RefusalFor for "--start-check",
+// WindowCheck.RefusalFor for "--window-check"), and the
 // test root by TestRoot.RefusalFor, before any session starts.
 // Arguments the trial does not know are left to Avalonia, as before.
 // Parsing reads no file and calls nothing in the core.
@@ -62,7 +82,11 @@ public sealed class TrialOptions
     public const string TestRootArgument = "--test-root";
     public const string StartCheckArgument = "--start-check";
     public const string ActionArgument = "--action";
+    public const string RestartedByArgument = HandOver.RestartedByArgument;
+    public const string WindowCheckArgument = "--window-check";
     public const string TodayFormat = "yyyy-MM-dd";
+
+    private readonly List<string> _online = [];
 
     private TrialOptions()
     {
@@ -96,6 +120,18 @@ public sealed class TrialOptions
 
     // What --action names; set only with --start-check.
     public StartCheckAction? Action { get; private set; }
+
+    // The process id after --restarted-by, or null for a start that replaces
+    // no copy.
+    public int? RestartedBy { get; private set; }
+
+    // The JSON record named after --window-check, or null.
+    public string? WindowCheckFile { get; private set; }
+
+    // "--work-offline" and "--services-off=..." as given, in order: the
+    // example's Online services choices, which SessionStart reads through the
+    // core (parsing calls nothing in it).
+    public IReadOnlyList<string> OnlineArguments => _online;
 
     // True with the options, or false with a plain message.
     public static bool TryParse(
@@ -263,6 +299,54 @@ public sealed class TrialOptions
                 parsed.Action = action;
                 index++;
             }
+            else if (Is(argument, RestartedByArgument))
+            {
+                if (parsed.RestartedBy is not null)
+                {
+                    error = "\"--restarted-by\" is given twice.";
+                    return false;
+                }
+
+                if (index + 1 >= args.Count ||
+                    !int.TryParse(args[index + 1], NumberStyles.None, CultureInfo.InvariantCulture, out int processId) || processId <= 0)
+                {
+                    error = "\"--restarted-by\" needs the id of the process this copy replaces after it.";
+                    return false;
+                }
+
+                parsed.RestartedBy = processId;
+                index++;
+            }
+            else if (Is(argument, WindowCheckArgument))
+            {
+                if (parsed.WindowCheckFile is not null)
+                {
+                    error = "\"--window-check\" is given twice.";
+                    return false;
+                }
+
+                if (!HasValue(args, index))
+                {
+                    error = "\"--window-check\" needs the full path of the JSON file to write after it.";
+                    return false;
+                }
+
+                parsed.WindowCheckFile = args[++index];
+            }
+            else if (Is(argument, ExampleLibraryService.WorkOfflineArgument) ||
+                argument.StartsWith(ExampleLibraryService.ServicesOffArgument, StringComparison.OrdinalIgnoreCase))
+            {
+                parsed._online.Add(argument);
+            }
+        }
+
+        if (parsed.WindowCheckFile is not null &&
+            (parsed.SelfCheck || parsed.MeasureFile is not null || parsed.PlatformCheckFile is not null || parsed.StartCheckFile is not null ||
+             parsed.SnapshotFrom is not null || parsed.TestRoot is not null))
+        {
+            error = "\"--window-check\" opens the example's window and checks it: leave out \"--self-check\", \"--measure\", " +
+                "\"--platform-check\", \"--start-check\", \"--test-root\" and \"--snapshot-from\".";
+            return false;
         }
 
         if (parsed.Today is not null && parsed.SnapshotFrom is null)

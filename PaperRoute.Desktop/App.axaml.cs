@@ -125,6 +125,14 @@ public partial class App : Application
             }
 
             ShellViewModel? shell = _session is null ? null : CreateShell(_session);
+            if (shell is not null)
+            {
+                // The welcome's example link starts a second copy of this
+                // program (start-up design 2.3, L1). Shells that tests make
+                // through CreateShell have no relauncher, so no test starts one.
+                shell.Board.Relauncher = ProcessRelauncher.ForThisProcess();
+            }
+
             var window = new MainWindow { DataContext = shell };
             window.Activated += (_, _) => theme.Refresh();
             if (shell is not null && _platformCheckFile is not null)
