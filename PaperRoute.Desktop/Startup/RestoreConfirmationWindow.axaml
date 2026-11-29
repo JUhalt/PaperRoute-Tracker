@@ -1,0 +1,22 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PaperRoute.ViewModels.Startup"
+        xmlns:startup="using:PaperRoute.Desktop.Startup"
+        x:Class="PaperRoute.Desktop.Startup.RestoreConfirmationWindow"
+        x:DataType="vm:RestoreConfirmationViewModel"
+        Title="{Binding Title, FallbackValue='Restore this backup?'}"
+        Width="460" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Icon="/Assets/PaperRoute.png"
+        Background="{DynamicResource BoardBackgroundBrush}"
+        AutomationProperties.HelpText="{Binding Description}">
+  <!--
+    The one Restore confirmation, Modal/RestoreConfirmation (start-up design
+    3.2 row 27; build 6 F2): a destructive confirmation shown as a dialog of
+    the failure window (and, from #434, of the main window). Its name is the
+    question; its help text is what the window says below it, so a screen
+    reader that reads a dialog's description on opening hears the origin and
+    the counts as well as the focused No.
+  -->
+  <startup:RestoreConfirmationView x:Name="View" />
+</Window>

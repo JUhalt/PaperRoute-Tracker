@@ -1,0 +1,20 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PaperRoute.ViewModels.Startup"
+        xmlns:startup="using:PaperRoute.Desktop.Startup"
+        x:Class="PaperRoute.Desktop.Startup.StartupFailureWindow"
+        x:DataType="vm:StartupFailureViewModel"
+        Title="{Binding Title, FallbackValue='PaperRoute could not start'}"
+        Width="820" Height="440" MinWidth="560" MinHeight="380"
+        WindowStartupLocation="CenterScreen"
+        Icon="/Assets/PaperRoute.png"
+        Background="{DynamicResource BoardBackgroundBrush}">
+  <!--
+    "PaperRoute could not start" before start-up (start-up design 3.2 row 23;
+    build 6 F2): its own window, the app's only one, centred on the screen,
+    with today's frame (StartupFailureForm.vb:294-302): 820 x 440 when a
+    recovery is offered and 680 x 440 when not (StartupFailureWindow.axaml.cs),
+    560 x 380 at the least, resizable.
+  -->
+  <startup:StartupFailureView x:Name="View" />
+</Window>

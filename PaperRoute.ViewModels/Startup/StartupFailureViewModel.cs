@@ -56,6 +56,26 @@ public sealed class StartupFailureViewModel : ObservableObject
     internal const string FromTheBackup = " from the backup";
     internal const string KeptTheLibraryFilesAt = " and kept your library files from before the restore at ";
 
+    // Today's words of the window's link and of the boxes that said what Copy
+    // Details and Open Data Folder did (StartupFailureForm.vb:365, 534, 544;
+    // DiagnosticsForm.vb:411), now said in the status line (start-up design
+    // 3.2 row 26; StartupFailureWindowTests compares them).
+    internal const string GuideLinkText = "Recovering your library (User Guide)";
+    internal const string DetailsCopied = "The details were copied to the clipboard.";
+    internal const string CouldNotCopy = "PaperRoute could not copy the details.";
+    internal const string CouldNotOpenTheDataFolder = "PaperRoute could not open the data folder.";
+
+    // New words (build 6 F2): today a failed guide link showed only the
+    // error's own message, in a box captioned "Open User Guide", and today's
+    // picker was modal, so nothing needed saying while it waited (start-up
+    // design 3.2 row 28).
+    internal const string CouldNotOpenTheGuideLink = "PaperRoute could not open the guide link.";
+    internal const string ChoosingABackup = "Choosing a backup...";
+
+    // The section of the guide the link opens (UpdateService.RecoveringYourLibraryUrl
+    // today): the heading "Recovering your library" of docs/USER_GUIDE.md.
+    internal const string RecoveringYourLibraryFragment = "#recovering-your-library";
+
     // The System section of Copy Details (new: no counterpart today).
     internal const string SystemHeading = "System:";
 
@@ -94,6 +114,15 @@ public sealed class StartupFailureViewModel : ObservableObject
     }
 
     public string Title => TitleText;
+
+    // The guide link's words and address. The address is today's rule for a
+    // copy that Setup did not install, master's guide (UpdateService.GitHubGuideUrl),
+    // read from the core rather than copied: the new app is never installed by
+    // Setup yet (#437 brings its packages), so it has no version's guide to open.
+    public string GuideLink => GuideLinkText;
+
+    public static Uri GuideAddress { get; } =
+        new(UserGuideService.GitHubGuideUrlFor(string.Empty, developmentBuild: true) + RecoveringYourLibraryFragment);
 
     public StartupFailure Failure { get; }
 
@@ -219,9 +248,81 @@ public sealed class StartupFailureViewModel : ObservableObject
     // thread while it waits, as today's does. Done at once when nothing runs.
     public Task WaitForWorkAsync() => _work;
 
+    // Copy Details (build 6 F2): the text goes to the clipboard through the
+    // view's own clipboard, and the status line says what happened, in
+    // today's words. Never throws.
+    public async Task CopyDetailsAsync(Func<string, Task> putOnClipboard)
+    {
+        ArgumentNullException.ThrowIfNull(putOnClipboard);
+        try
+        {
+            await putOnClipboard(CopyText());
+        }
+        catch (Exception ex)
+        {
+            Status = CouldNotCopy + " " + ex.Message;
+            return;
+        }
+
+        Status = DetailsCopied;
+    }
+
+    // Open Data Folder: the folder of the file being read when start-up
+    // failed, as today. Never throws; a folder that did not open is said in
+    // the status line.
+    public Task OpenDataFolderAsync(IOpenActions open) =>
+        OpenAsync(open, actions => actions.OpenFolderAsync(Failure.FolderPath), CouldNotOpenTheDataFolder);
+
+    // The guide link. Never throws; a link that did not open is said in the
+    // status line.
+    public Task OpenGuideAsync(IOpenActions open) =>
+        OpenAsync(open, actions => actions.OpenLinkAsync(GuideAddress), CouldNotOpenTheGuideLink);
+
+    private async Task OpenAsync(IOpenActions open, Func<IOpenActions, Task<bool>> action, string failed)
+    {
+        ArgumentNullException.ThrowIfNull(open);
+        string? why = null;
+        bool opened;
+        try
+        {
+            opened = await action(open);
+        }
+        catch (Exception ex)
+        {
+            opened = false;
+            why = ex.Message;
+        }
+
+        if (!opened)
+        {
+            Status = string.IsNullOrWhiteSpace(why) ? failed : failed + " " + why;
+        }
+        else if (Status.StartsWith(failed, StringComparison.Ordinal))
+        {
+            // It opened this time: the line no longer says it did not.
+            Status = string.Empty;
+        }
+    }
+
     private async Task RestoreAsync(IStartupRecovery recovery)
     {
-        string? backupPath = await _questions.ChooseBackupAsync();
+        // The picker is not modal to the window, so the status line says
+        // what the window waits for (start-up design 3.2 row 28), until the
+        // picker answers or something else is said meanwhile.
+        Status = ChoosingABackup;
+        string? backupPath;
+        try
+        {
+            backupPath = await _questions.ChooseBackupAsync();
+        }
+        finally
+        {
+            if (Status == ChoosingABackup)
+            {
+                Status = string.Empty;
+            }
+        }
+
         if (string.IsNullOrEmpty(backupPath) || _closed)
         {
             return;

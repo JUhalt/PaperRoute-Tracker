@@ -1,0 +1,14 @@
+# tree
+Window | name="Restore this backup?" | help="Created: not recorded\nPaperRoute version: 1.0.1\nManuscripts: 7\nSubmissions: 12\nManaged files: 9\nThis replaces your library files and the PaperRoute Library folder. A ZIP of them as they are now goes into the backups folder first." | id="" | tabstop=no | tab=-
+  Group | name="WindowChrome" | help="" | id="AvaloniaWindowChrome" | tabstop=no | tab=-
+  Custom | name="" | help="" | id="View" | tabstop=no | tab=-
+    Text | name="Created: not recorded\nPaperRoute version: 1.0.1" | help="" | id="Origin" | tabstop=no | tab=-
+    Text | name="Manuscripts: 7" | help="" | id="Manuscripts" | tabstop=no | tab=-
+    Text | name="Submissions: 12" | help="" | id="Submissions" | tabstop=no | tab=-
+    Text | name="Managed files: 9" | help="" | id="ManagedFiles" | tabstop=no | tab=-
+    Text | name="This replaces your library files and the PaperRoute Library folder. A ZIP of them as they are now goes into the backups folder first." | help="" | id="WhatItReplaces" | tabstop=no | tab=-
+    Button | name="Yes" | help="" | id="Yes" | tabstop=yes | tab=1
+    Button | name="No" | help="" | id="No" | tabstop=yes | tab=2
+# tab order (up to 10 stops)
+1 | Button | Button | name="Yes" | id="Yes"
+2 | Button | Button | name="No" | id="No"

@@ -828,22 +828,24 @@ public sealed class CardViewTests : StorageCheckedTests
 
     // V22. The plan's section 3, check 1: every target surface in the test
     // project's own catalog has a factory, and the factory builds the view it
-    // names over its library, which renders.
+    // names over its library (or none, for a window of start-up), which
+    // renders. A surface with several states has one factory per state, each
+    // named once.
     [TestMethod]
     public void V22_EveryTargetSurfaceHasAFactory()
     {
         Assert.IsTrue(TargetSurfaceCatalog.Surfaces.Count > 0, "The catalog lists at least one surface.");
-        CollectionAssert.AllItemsAreUnique(TargetSurfaceCatalog.Surfaces.Select(surface => surface.Key).ToList());
+        CollectionAssert.AllItemsAreUnique(TargetSurfaceCatalog.Surfaces.Select(surface => surface.Name).ToList());
         CollectionAssert.Contains(TargetSurfaceCatalog.Surfaces.Select(surface => surface.Key).ToList(), "Page/Board");
 
         foreach (TargetSurface surface in TargetSurfaceCatalog.Surfaces)
         {
-            Assert.AreEqual(TargetSurfaceCatalog.ExampleLibrary, surface.Library, $"{surface.Key}: no test library is known by \"{surface.Library}\".");
-            using DiskLibrarySession session = OpenExample(surface.Key);
+            Assert.IsTrue(surface.Library is null or TargetSurfaceCatalog.ExampleLibrary, $"{surface.Name}: no test library is known by \"{surface.Library}\".");
+            using DiskLibrarySession? session = surface.Library is null ? null : OpenExample(surface.Key);
             (string type, int colours, int cards) = Headless.Run(() =>
             {
                 Control view = surface.Create(session);
-                var window = new Window { Width = 1280, Height = 800, Content = view };
+                var window = new Window { Width = surface.Width, Height = surface.Height, Content = view };
                 window.Show();
                 Dispatcher.UIThread.RunJobs();
                 using WriteableBitmap? frame = window.CaptureRenderedFrame();
@@ -853,9 +855,9 @@ public sealed class CardViewTests : StorageCheckedTests
                 return (view.GetType().FullName ?? string.Empty, colours, cards);
             });
 
-            Assert.AreEqual(surface.ViewType.FullName, type, $"{surface.Key}: the factory built the view it names.");
-            Assert.IsGreaterThan(1, colours, $"{surface.Key}: the view renders.");
-            TestContext.WriteLine($"{surface.Key}: {type}, {cards} card views");
+            Assert.AreEqual(surface.ViewType.FullName, type, $"{surface.Name}: the factory built the view it names.");
+            Assert.IsGreaterThan(1, colours, $"{surface.Name}: the view renders.");
+            TestContext.WriteLine($"{surface.Name}: {type}, {cards} card views");
             if (surface.Key == "Page/Board")
             {
                 Assert.AreEqual(5, cards, "The Board shows the example's five Pipeline cards.");
