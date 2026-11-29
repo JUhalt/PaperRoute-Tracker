@@ -97,6 +97,19 @@ public sealed partial class WindowKeyTests : StorageCheckedTests
         Assert.IsTrue(handled, $"Ctrl+{key} reached the control that has the keyboard.");
     }
 
+    // Two rows of a catalog on one digit would give one Ctrl+digit two pages,
+    // so the shell refuses such a catalog and names the digit.
+    [TestMethod]
+    public void ACatalogWithTwoPagesOnOneDigitIsRefused()
+    {
+        using DiskLibrarySession session = OpenSession();
+        var catalog = new PageCatalog(PageCatalog.Standard.Rows.Select(row => row.Key == PageKey.Library ? row with { Digit = 1 } : row));
+
+        string message = Headless.Run(() => Assert.ThrowsExactly<ArgumentException>(() => App.CreateShell(session, catalog)).Message);
+
+        Assert.Contains("Two pages of the catalog have the digit 1.", message);
+    }
+
     // Alt+Left and Alt+Right walk the history (Form1.vb:2582-2587; 3.1 row
     // 19): Back and Forward through Board, Library and Deadlines, the keys
     // pressed from the Board's search box whenever the Board shows; Forward
