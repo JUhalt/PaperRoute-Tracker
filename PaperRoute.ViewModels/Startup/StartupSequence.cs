@@ -6,11 +6,13 @@ namespace PaperRoute.ViewModels.Startup;
 // DesktopStartupSteps (build 6, G1 and I3).
 //
 // The order, by record name (IStartupSteps):
-//   options, platform, session, data-root, error-reports, single-instance,
+//   openssl, options, platform, session, data-root, error-reports, single-instance,
 //   then avalonia for the copy that holds the library, or
 //   ask-to-come-forward for a second copy, and at the end the hold's release
 //   and end-session.
-// A refused command line stops after options with exit code 2. A data root
+// A Linux system with no OpenSSL library the runtime can use stops first,
+// with the no-window message and exit code 4. A refused command line stops
+// after options with exit code 2. A data root
 // that cannot be found, or that is not a fully qualified path, stops with
 // the no-window message and exit code 1. A
 // second copy stops before any storage step and before the app starts.
@@ -34,6 +36,11 @@ public static class StartupSequence
     // was asked to come forward".
     public const int SecondCopyInACheckModeExitCode = 3;
 
+    // No OpenSSL library that the runtime can use, on Linux (issue #509): in
+    // every mode, before anything else, so that the runtime does not end the
+    // process later with exit code 134 and its own one line.
+    public const int NoOpenSslExitCode = 4;
+
     // How long a second copy waits to reach the copy that holds the library.
     public static readonly TimeSpan ComeForwardLimit = TimeSpan.FromSeconds(2);
 
@@ -42,6 +49,21 @@ public static class StartupSequence
     // crashes with none (start-up design N4).
     public const string NoHomeFolderMessage =
         "PaperRoute could not find your home folder, so it cannot open your library.";
+
+    // What a Linux system with no usable OpenSSL library is told, before any
+    // window can exist (issue #509). It names OpenSSL 3, the first version
+    // the bundled runtime tries (TheMessageNamesTheRuntimesFirstChoice), and
+    // only packages shown on the distributions' own package pages, read on
+    // 2026-11-28: packages.ubuntu.com (libssl3t64 3.0.13 in 24.04, 3.5.5 in
+    // 26.04 and 26.10, with libssl.so.3 in its 26.10 file list),
+    // packages.debian.org (libssl3t64 in trixie, which is Debian 13, in forky
+    // and in sid) and packages.fedoraproject.org (openssl3-libs 3.5.9 in
+    // Fedora 45, where openssl-libs is OpenSSL 4.0.3; openssl-libs 3.5.9 in
+    // Fedora 43 and 44).
+    public const string NoOpenSslMessage =
+        "PaperRoute cannot start without the OpenSSL 3 library (libssl.so.3), and this computer has no OpenSSL library that PaperRoute can use. " +
+        "Install it, then start PaperRoute again: the package is libssl3t64 on Ubuntu 24.04 to 26.10 and on Debian 13 and newer, " +
+        "openssl3-libs on Fedora 45, and openssl-libs on Fedora 43 and 44.";
 
     // Runs start-up and returns the process's exit code. The hold is
     // released on the thread that calls Run (the mutex must be released on
@@ -66,6 +88,17 @@ public static class StartupSequence
     {
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(steps);
+
+        // First, before anything could use cryptography: on Linux the
+        // runtime ends the process at that first use when it finds no
+        // OpenSSL (issue #509). Before the options too, so every mode and
+        // every command line gets the same words. No window can exist yet:
+        // the no-window message is standard error off Windows.
+        if (steps.LacksOpenSsl())
+        {
+            steps.NoWindowMessage(NoOpenSslMessage);
+            return NoOpenSslExitCode;
+        }
 
         if (steps.ReadOptions(args) is not { } mode)
         {

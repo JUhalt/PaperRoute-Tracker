@@ -12,7 +12,7 @@ namespace PaperRoute.Desktop.Tests.Startup;
 public sealed class StartupSequenceTests
 {
     private static readonly string[] s_toTheHold =
-        ["options", "platform", "session", "data-root", "error-reports", "single-instance"];
+        ["openssl", "options", "platform", "session", "data-root", "error-reports", "single-instance"];
 
     // "" is a plain start; the arguments are split on spaces. Until W1a the
     // two rows run the same steps: the sequence does not branch on the
@@ -46,7 +46,7 @@ public sealed class StartupSequenceTests
 
         Assert.AreEqual(2, exit, "A refused command line exits with code 2 (the trial's rule).");
         CallsAre(steps, "A refused command line must stop before any other step, so nothing in the core is called.",
-            ["options"]);
+            ["openssl", "options"]);
     }
 
     // Run with --example, but it holds for every start until W1a: the order
@@ -82,9 +82,44 @@ public sealed class StartupSequenceTests
         Assert.AreEqual(1, exit, "No home folder exits with code 1 (target map:377).");
         CallsAre(steps, "A data root that cannot be found must reach the no-window message, and no step after it may run, " +
             "apart from ending the session that had begun.",
-            ["options", "platform", "session", "data-root", "no-window-message", "end-session"]);
+            ["openssl", "options", "platform", "session", "data-root", "no-window-message", "end-session"]);
         Assert.AreEqual("PaperRoute could not find your home folder, so it cannot open your library.", steps.Message,
             "The no-window message has the design's words (start-up design 2.4, step 4).");
+    }
+
+    // Issue #509: a Linux system with no OpenSSL library the runtime can use
+    // stops at the first step, in every kind of start and for every command
+    // line, with the no-window message and exit code 4. Nothing after it
+    // runs: not the platform's key store, not single instance (whose id is
+    // the first use of cryptography), and no session, so none is ended.
+    [TestMethod]
+    [DataRow(StartupMode.Person, false, DisplayName = "a person's start")]
+    [DataRow(StartupMode.Check, false, DisplayName = "a check mode")]
+    [DataRow(StartupMode.Person, true, DisplayName = "a command line that would be refused")]
+    public void NoOpenSslGivesTheNoWindowMessageAndExitsFourBeforeAnyOtherStep(StartupMode mode, bool refused)
+    {
+        var steps = new FakeStartupSteps { NoOpenSsl = true, Mode = refused ? null : mode };
+
+        int exit = StartupSequence.Run(["--self-check"], steps);
+
+        Assert.AreEqual(4, exit, "No usable OpenSSL exits with code 4 (issue #509).");
+        Assert.AreEqual(StartupSequence.NoOpenSslExitCode, exit);
+        CallsAre(steps, "No usable OpenSSL must stop start-up before the options, the key store (platform) and single instance, " +
+            "with the no-window message and nothing else.",
+            ["openssl", "no-window-message"]);
+        Assert.AreEqual(StartupSequence.NoOpenSslMessage, steps.Message, "The no-window message is the OpenSSL sentence.");
+    }
+
+    [TestMethod]
+    public void TheOpenSslCheckComesBeforeTheKeyStoreAndSingleInstance()
+    {
+        var steps = new FakeStartupSteps();
+
+        StartupSequence.Run([], steps);
+
+        Assert.AreEqual("openssl", steps.Calls[0], $"The OpenSSL check is the first step. Recorded: {string.Join(", ", steps.Calls)}.");
+        IsBefore(steps, "openssl", "platform", "The OpenSSL check comes before the platform's key store.");
+        IsBefore(steps, "openssl", "single-instance", "The OpenSSL check comes before single instance, whose id is the first use of cryptography.");
     }
 
     [TestMethod]
@@ -180,8 +215,8 @@ public sealed class StartupSequenceTests
     // with no handler is. So what the filter sees is what the runtime sees
     // when it declares the error unhandled.
     [TestMethod]
-    [DataRow("single-instance", "options platform session data-root error-reports single-instance end-session")]
-    [DataRow("avalonia", "options platform session data-root error-reports single-instance avalonia release-hold end-session")]
+    [DataRow("single-instance", "openssl options platform session data-root error-reports single-instance end-session")]
+    [DataRow("avalonia", "openssl options platform session data-root error-reports single-instance avalonia release-hold end-session")]
     public void TheHoldIsReleasedAndTheSessionEndedBeforeTheErrorLeavesStartUp(string failAt, string expected)
     {
         var steps = new FakeStartupSteps { FailAt = failAt };
@@ -215,12 +250,12 @@ public sealed class StartupSequenceTests
     // at the end "whatever happened" (2.4, the end), step by step. A step
     // before the session ends nothing, since no session began.
     [TestMethod]
-    [DataRow("platform", false, "options platform")]
-    [DataRow("session", false, "options platform session end-session")]
-    [DataRow("error-reports", false, "options platform session data-root error-reports end-session")]
-    [DataRow("single-instance", false, "options platform session data-root error-reports single-instance end-session")]
-    [DataRow("ask-to-come-forward", true, "options platform session data-root error-reports single-instance ask-to-come-forward end-session")]
-    [DataRow("release-hold", false, "options platform session data-root error-reports single-instance avalonia release-hold end-session")]
+    [DataRow("platform", false, "openssl options platform")]
+    [DataRow("session", false, "openssl options platform session end-session")]
+    [DataRow("error-reports", false, "openssl options platform session data-root error-reports end-session")]
+    [DataRow("single-instance", false, "openssl options platform session data-root error-reports single-instance end-session")]
+    [DataRow("ask-to-come-forward", true, "openssl options platform session data-root error-reports single-instance ask-to-come-forward end-session")]
+    [DataRow("release-hold", false, "openssl options platform session data-root error-reports single-instance avalonia release-hold end-session")]
     public void TheSessionIsEndedWhicheverStepFailsAfterItBegan(string failAt, bool heldByAnotherCopy, string expected)
     {
         var steps = new FakeStartupSteps { FailAt = failAt, HeldByAnotherCopy = heldByAnotherCopy };

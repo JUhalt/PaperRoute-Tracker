@@ -70,6 +70,11 @@ public sealed class DesktopStartupSteps : IStartupSteps
     // Windows sends programs no SIGTERM, and the check holds as before there.
     public static bool StopsTheHoldOnSigterm => !OperatingSystem.IsWindows();
 
+    // 0 "openssl": the probe for this process (OpenSslProbe), which asks only
+    // on Linux and never stops a start when it cannot answer. There is no
+    // switch that skips it or answers for it.
+    public bool LacksOpenSsl() => OpenSslProbe.Lacks(OpenSslProbe.ForThisProcess);
+
     // 1 "options": the command line, then the files and folders it names,
     // each refused with exit code 2 before anything is opened. Reading the
     // command line calls nothing in the core; the refusals read folder names
