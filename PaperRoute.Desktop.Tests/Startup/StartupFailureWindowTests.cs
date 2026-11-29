@@ -461,6 +461,97 @@ public sealed partial class StartupFailureWindowTests : StorageCheckedTests
         Assert.AreEqual((false, false, false), confirmation, "The confirmation: not resizable, no minimize, no maximize.");
     }
 
+    // Yes and No have access keys (start-up design 5.4 and 6): Alt+Y
+    // restores and Alt+N restores nothing, wherever the keyboard is. The
+    // key's symbol goes with it, as a real keyboard sends it, since the
+    // access keys are matched by symbol.
+    [TestMethod]
+    public void TheRestoreConfirmationAnswersItsAccessKeys()
+    {
+        foreach ((Key key, PhysicalKey physical, string symbol, bool restores) in new[]
+        {
+            (Key.Y, PhysicalKey.Y, "y", true),
+            (Key.N, PhysicalKey.N, "n", false),
+        })
+        {
+            using var recovery = new FakeStartupRecovery();
+            (bool answered, bool recovered) = Headless.Run(() =>
+            {
+                StartupFailureWindow window = Show(recovery, _ => Task.FromResult<string?>("backup.zip"));
+                var model = (StartupFailureViewModel)window.DataContext!;
+                Click(Part<Button>(window, "RestoreFromBackup"));
+                Assert.IsTrue(BoardWindow.WaitFor(() => window.OwnedWindows.Count == 1, s_limit), "The confirmation was asked.");
+                Window confirmation = window.OwnedWindows[0];
+                confirmation.KeyPress(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
+                confirmation.KeyPress(key, RawInputModifiers.Alt, physical, symbol);
+                Dispatcher.UIThread.RunJobs();
+                bool closedByKey = window.OwnedWindows.Count == 0;
+                if (closedByKey)
+                {
+                    Assert.IsTrue(BoardWindow.WaitFor(() => !model.IsWorking && (model.Recovered || model.CanRecover), s_limit), "The answer's work ended.");
+                }
+                else
+                {
+                    KeyDown(confirmation, Key.Escape);
+                }
+
+                bool result = model.Recovered;
+                window.Close();
+                return (closedByKey, result);
+            });
+
+            Assert.IsTrue(answered, $"Alt+{symbol.ToUpperInvariant()} answered the confirmation.");
+            Assert.AreEqual(restores, recovered, $"Alt+{symbol.ToUpperInvariant()} {(restores ? "restored" : "restored nothing")}.");
+            string[] expected = restores ? ["inspect backup.zip", "restore backup.zip"] : ["inspect backup.zip"];
+            CollectionAssert.AreEqual(expected, recovery.Log.Names, $"Alt+{symbol.ToUpperInvariant()}: what was read and restored.");
+        }
+    }
+
+    // Use the Previous Save through the window (start-up design 3.2 row 26):
+    // once it succeeds the status line says what it put in place, the offers
+    // are off, Close has the keyboard and Enter goes on with the recovered
+    // library; one that fails says why, and the offer keeps the keyboard.
+    [TestMethod]
+    public void UsePreviousSaveSaysWhatItPutInPlace()
+    {
+        using var succeeds = new FakeStartupRecovery();
+        (string status, string focus, bool offerOn, bool closed, bool answer) = Headless.Run(() =>
+        {
+            StartupFailureWindow window = Show(succeeds);
+            Click(Part<Button>(window, "UsePreviousSave"));
+            string line = Part<TextBlock>(window, "Status").Text ?? string.Empty;
+            string focused = NameOf(FocusWalk.Focused(window));
+            bool on = Part<Button>(window, "UsePreviousSave").IsEffectivelyEnabled;
+            KeyDown(window, Key.Enter);
+            return (line, focused, on, !window.IsVisible, window.Answer.IsCompleted && window.Answer.Result);
+        });
+
+        Assert.AreEqual(StartupFailureViewModel.PreviousSaveInPlace + ".", status, "The status line says what was put in place.");
+        Assert.AreEqual("CloseButton", focus, "Close has the keyboard, to go on with the recovered library.");
+        Assert.IsFalse(offerOn, "Use the Previous Save is off once it succeeded.");
+        Assert.IsTrue(closed, "Enter closed the window.");
+        Assert.IsTrue(answer, "The window answered that the library was recovered.");
+        CollectionAssert.AreEqual(new[] { "use-previous-save" }, succeeds.Log.Names);
+
+        const string because = "The file is in use by another program.";
+        using var fails = new FakeStartupRecovery { UsePreviousSaveThrows = new IOException(because) };
+        (string failedStatus, string failedFocus, bool stillOn, bool recovered) = Headless.Run(() =>
+        {
+            StartupFailureWindow window = Show(fails);
+            var model = (StartupFailureViewModel)window.DataContext!;
+            Click(Part<Button>(window, "UsePreviousSave"));
+            var result = (Part<TextBlock>(window, "Status").Text ?? string.Empty, NameOf(FocusWalk.Focused(window)),
+                Part<Button>(window, "UsePreviousSave").IsEffectivelyEnabled, model.Recovered);
+            window.Close();
+            return result;
+        });
+
+        Assert.AreEqual(because, failedStatus, "The status line says why the previous save was not put in place.");
+        Assert.AreEqual("UsePreviousSave", failedFocus, "The offer keeps the keyboard.");
+        Assert.IsTrue(stillOn, "The offer is still on.");
+        Assert.IsFalse(recovered, "Nothing was recovered.");
+    }
+
     // Start-up design 3.2 row 28: on the Intel runner such a picker never
     // returned (#451), so while the picker waits the window stays usable:
     // the status line says so, the offers are off, Copy Details works, and
