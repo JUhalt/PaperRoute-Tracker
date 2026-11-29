@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The Info.plist of the macOS app bundle (release design 2.5 and 4, build 22 / PK2).
+  .github/scripts/Pack-PaperRoute.ps1 fills the placeholders (a name in double
+  braces) through ConvertTo-InfoPlist in .github/scripts/ReleaseRules.psm1, which
+  also drops this comment, and passes the result to vpk pack as its plist. The
+  bundle id placeholder takes the identity's bundle id (packaging/release-matrix.json).
+  This file is the only place vpk gets it: vpk 1.2.161 copies a given plist into
+  the bundle as it is and refuses a bundleId option beside it.
+
+  LSMinimumSystemVersion is the oldest macOS that both .NET 10 and Avalonia 12.1.6
+  support, taking the higher of the two (the maintainer's answer R6 (b)): .NET 10's
+  supported-OS list (dotnet/core, release-notes/10.0/supported-os.md, read
+  2026-11-28) names macOS 27, 26 and 15; Avalonia's supported-platforms page
+  (docs.avaloniaui.net, read 2026-11-28) names macOS 26 (Tier 1) and 15 and 14
+  (Tier 2). So 15.0. Below it, macOS says the app needs a newer system.
+
+  NSAppleEventsUsageDescription: vpk's entitlements ask for Apple events, and
+  Velopack asks for an administrator's password through osascript when an update
+  cannot write where the app is.
+-->
+<plist version="1.0">
+<dict>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>{{title}}</string>
+	<key>CFBundleDisplayName</key>
+	<string>{{title}}</string>
+	<key>CFBundleExecutable</key>
+	<string>{{program}}</string>
+	<key>CFBundleIdentifier</key>
+	<string>{{bundleId}}</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleSignature</key>
+	<string>????</string>
+	<key>CFBundleShortVersionString</key>
+	<string>{{shortVersion}}</string>
+	<key>CFBundleVersion</key>
+	<string>{{version}}</string>
+	<key>CFBundleIconFile</key>
+	<string>{{iconFile}}</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>Copyright © Joshua Uhalt 2026</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>15.0</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>PaperRoute Tracker uses this only to ask for your password when an update needs it.</string>
+</dict>
+</plist>
