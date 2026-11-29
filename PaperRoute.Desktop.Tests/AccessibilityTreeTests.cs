@@ -171,14 +171,26 @@ public sealed class AccessibilityTreeTests : StorageCheckedTests
                 places[stops[index]] = index + 1;
             }
 
+            // One checked-in tree holds every system. On macOS alone the page's
+            // title is told it is a heading by its control type, Header
+            // (MacScreenReader.MarkHeading), so that one line is written as on
+            // the other systems; BoardScreenReaderTests holds the Header type.
+            int headings = 0;
             var text = new StringBuilder();
             text.Append("# tree\n");
             foreach ((int depth, AutomationPeer peer, Control? owner) in nodes)
             {
                 bool tabStop = owner is not null && owner.Focusable && owner.IsTabStop;
                 string place = owner is not null && places.TryGetValue(owner, out int at) ? at.ToString(CultureInfo.InvariantCulture) : "-";
+                AutomationControlType type = peer.GetAutomationControlType();
+                if (MacScreenReader.Applies && owner is TextBlock { Name: "PageTitle" } && type == AutomationControlType.Header)
+                {
+                    type = AutomationControlType.Text;
+                    headings++;
+                }
+
                 text.Append(new string(' ', depth * 2))
-                    .Append(peer.GetAutomationControlType())
+                    .Append(type)
                     .Append(" | name=\"").Append(Clean(peer.GetName())).Append('"')
                     .Append(" | help=\"").Append(Clean(peer.GetHelpText())).Append('"')
                     .Append(" | id=\"").Append(Clean(peer.GetAutomationId())).Append('"')
@@ -186,6 +198,8 @@ public sealed class AccessibilityTreeTests : StorageCheckedTests
                     .Append(" | tab=").Append(place)
                     .Append('\n');
             }
+
+            Assert.AreEqual(MacScreenReader.Applies ? 1 : 0, headings, "On macOS exactly one line, the page's title, is written as Text in place of Header.");
 
             text.Append(CultureInfo.InvariantCulture, $"# tab order (up to {limit} stops)\n");
             for (int index = 0; index < stops.Count; index++)
