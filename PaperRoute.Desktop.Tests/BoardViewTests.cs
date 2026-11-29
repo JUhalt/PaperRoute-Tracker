@@ -421,16 +421,14 @@ public sealed class BoardViewTests : StorageCheckedTests
     public void K6_CtrlFFocusesTheSearchWithItsTextSelected()
     {
         using DiskLibrarySession session = OpenExample();
-        int shown = 0;
 
-        List<(string From, bool Focused, string Selected)> results = Headless.Run(() =>
+        List<(string From, bool Focused, string Selected, bool BoardShown)> results = Headless.Run(() =>
         {
             using BoardWindow board = BoardWindow.Show(session);
-            board.Shell.BoardShown += (_, _) => shown++;
             TextBox search = board.Find<TextBox>("SearchBox");
             board.Board.SearchText = "memory";
             Dispatcher.UIThread.RunJobs();
-            var results = new List<(string, bool, string)>();
+            var results = new List<(string, bool, string, bool)>();
             var starts = new (string Name, Control Control)[]
             {
                 ("a chip", board.Chip(AttentionFilter.RevisionDueSoon)),
@@ -457,19 +455,18 @@ public sealed class BoardViewTests : StorageCheckedTests
 
                 Dispatcher.UIThread.RunJobs();
                 board.Press(Key.F, RawInputModifiers.Control);
-                results.Add((name, ReferenceEquals(board.Focused(), search), search.SelectedText ?? string.Empty));
+                results.Add((name, ReferenceEquals(board.Focused(), search), search.SelectedText ?? string.Empty, ReferenceEquals(board.Shell.CurrentPage, board.Board)));
             }
 
             return results;
         });
 
-        foreach ((string from, bool focused, string selected) in results)
+        foreach ((string from, bool focused, string selected, bool boardShown) in results)
         {
             Assert.IsTrue(focused, $"Ctrl+F from {from} put the keyboard in the search box.");
             Assert.AreEqual("memory", selected, $"Ctrl+F from {from} selected the search text.");
+            Assert.IsTrue(boardShown, $"Ctrl+F from {from} left the Board the page shown, as Ctrl+1 does.");
         }
-
-        Assert.AreEqual(results.Count, shown, "Ctrl+F shows the Board each time, as Ctrl+1 does.");
     }
 
     // K7. Esc on the Board does nothing (r1 2.7: Form1 has no Esc case and no

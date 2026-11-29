@@ -143,6 +143,13 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
     // on the title); today the manuscript page opens (Form1.vb:3352-3372).
     public event EventHandler<CardViewModel>? OpenRequested;
 
+    // Ctrl+F (Form1.vb:2553-2560; shell design 3.3): once the shell shows the
+    // Board, it asks for the search box to take the keyboard with its text
+    // selected, which the Board's view does.
+    public event EventHandler? SearchFocusRequested;
+
+    public void RequestSearchFocus() => SearchFocusRequested?.Invoke(this, EventArgs.Empty);
+
     // The end of every notice a control the trial leaves out gives.
     public const string NotInTrialSuffix = " is not part of the trial.";
 

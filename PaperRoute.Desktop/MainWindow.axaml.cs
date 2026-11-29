@@ -1,23 +1,25 @@
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Platform;
-using CommunityToolkit.Mvvm.Input;
+using PaperRoute.Desktop.Shell;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop;
 
-// The shell's window (d1 4.1; shell design B5). Its window-wide keys are
-// today's that the trial keeps (Form1.vb:2553-2565, 2589-2591; d1 1.2, 4.5):
-// Ctrl+1 (and Ctrl+NumPad1) shows the Board, from any page, Ctrl+F shows the
-// Board and puts the keyboard in its search box with the text selected, F1
-// gives a notice. The rail opens every page (B6b); the other page keys come
-// from one key map in B7.
-// Esc is not bound: on the Board it does nothing. Ctrl+2 to Ctrl+6 and
-// Alt+Left/Right do nothing in the trial, so they are not bound. The
-// bindings are made here, with the shell's own commands, whenever the
-// window's data context changes.
+// The shell's window (d1 4.1; shell design B5). Its window-wide keys are the
+// key map's (ShellKeys, shell design B7): today's 13 shortcuts of
+// Form1.ProcessCmdKey (Form1.vb:2539-2600), bound here with the shell's own
+// commands whenever the window's data context changes, and nothing else.
+// Esc is not bound: on the Board it does nothing. While a menu opened from
+// the window is open (a card's More or right-click menu), the keys do not
+// act, as today's open menu takes the keys before the form's ProcessCmdKey
+// (ToolStripManager's menu filter): Avalonia leaves the keyboard on the
+// control that opened the menu, so the bindings would otherwise run under
+// it and change the page behind the menu.
 //
 // The frame (MainWindow.axaml) is capped to its screen here, and a close goes
 // through the shell's close step (ShellViewModel.CloseAsync).
@@ -41,12 +43,18 @@ public partial class MainWindow : Window
     private readonly Size _requestedStart;
     private readonly Size _requestedMinimum;
 
+    // The menus opened from this window that are open now, and the watch
+    // that keeps the set.
+    private readonly HashSet<Popup> _openMenus = [];
+    private readonly IDisposable _menuWatch;
+
     public MainWindow()
     {
         InitializeComponent();
         _requestedStart = new Size(Width, Height);
         _requestedMinimum = new Size(MinWidth, MinHeight);
         FitToScreen();
+        _menuWatch = Popup.IsOpenProperty.Changed.AddClassHandler<Popup>((popup, _) => OnPopupOpenChanged(popup));
         DataContextChanged += (_, _) =>
         {
             var shell = DataContext as ShellViewModel;
@@ -135,6 +143,8 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _closed = true;
+        _menuWatch.Dispose();
+        _openMenus.Clear();
         base.OnClosed(e);
     }
 
@@ -216,28 +226,40 @@ public partial class MainWindow : Window
             return;
         }
 
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.D1, KeyModifiers.Control), Command = shell.ShowBoardCommand });
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.NumPad1, KeyModifiers.Control), Command = shell.ShowBoardCommand });
-        KeyBindings.Add(new KeyBinding
+        foreach (KeyBinding binding in ShellKeys.BindingsFor(shell))
         {
-            Gesture = new KeyGesture(Key.F, KeyModifiers.Control),
-            Command = new AsyncRelayCommand(() => SearchBoardAsync(shell), AsyncRelayCommandOptions.AllowConcurrentExecutions),
-        });
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F1), Command = shell.ShowHelpCommand });
+            binding.Command = new HeldWhileAMenuIsOpen(binding.Command ?? throw new InvalidOperationException("The key map made a binding with no command."), _openMenus);
+            KeyBindings.Add(binding);
+        }
     }
 
-    // Ctrl+F (Form1.vb ProcessCmdKey, :2553-2560): the Board first, then its
-    // search, unless the page shown would not be left. A command like the
-    // rail's and Ctrl+1's: always executable, so the key is always consumed as
-    // today, and a fault in the move (a page's leave guard that throws) is
-    // thrown again on the interface thread, as theirs are. The move ends at
-    // once unless the page shown asks first.
-    private async Task SearchBoardAsync(ShellViewModel shell)
+    // A menu (a popup holding a menu) placed on a control of this window
+    // opened or closed.
+    private void OnPopupOpenChanged(Popup popup)
     {
-        await shell.ShowBoardCommand.ExecuteAsync(null);
-        if (ReferenceEquals(shell.CurrentPage, shell.Board))
+        if (popup.IsOpen && popup.Child is MenuBase && popup.PlacementTarget is { } target && ReferenceEquals(TopLevel.GetTopLevel(target), this))
         {
-            BoardView.FocusSearch();
+            _openMenus.Add(popup);
         }
+        else
+        {
+            _openMenus.Remove(popup);
+        }
+    }
+
+    // A window key's command, which cannot run while a menu of the window is
+    // open: the key binding then leaves the key to the control that has the
+    // keyboard.
+    private sealed class HeldWhileAMenuIsOpen(ICommand command, IReadOnlyCollection<Popup> openMenus) : ICommand
+    {
+        public event EventHandler? CanExecuteChanged
+        {
+            add => command.CanExecuteChanged += value;
+            remove => command.CanExecuteChanged -= value;
+        }
+
+        public bool CanExecute(object? parameter) => openMenus.Count == 0 && command.CanExecute(parameter);
+
+        public void Execute(object? parameter) => command.Execute(parameter);
     }
 }
