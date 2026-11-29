@@ -308,12 +308,20 @@ public sealed class StartupFailureViewModel : ObservableObject
     {
         // The picker is not modal to the window, so the status line says
         // what the window waits for (start-up design 3.2 row 28), until the
-        // picker answers or something else is said meanwhile.
+        // picker answers or something else is said meanwhile. A picker that
+        // fails says why in the status line, as today's boxes said a failure's
+        // own message, and the offer comes back: this is the window PaperRoute
+        // shows when it cannot start, so nothing here may end the process.
         Status = ChoosingABackup;
         string? backupPath;
         try
         {
             backupPath = await _questions.ChooseBackupAsync();
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+            return;
         }
         finally
         {

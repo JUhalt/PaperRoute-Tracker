@@ -445,8 +445,13 @@ public sealed partial class StartupFailureWindowTests : StorageCheckedTests
     public void TheWindowStaysUsableWhileThePickerWaits()
     {
         using var recovery = new FakeStartupRecovery();
+
+        // Held, so a late answer that went on would still be reading when
+        // the test looks: the working state then shows it on this thread,
+        // whenever the worker runs.
+        recovery.HoldInspection();
         var never = new TaskCompletionSource<string?>();
-        (string waiting, string[] on, string copied, bool closed, bool recovered) = Headless.Run(() =>
+        (string waiting, string[] on, string copied, bool closed, bool recovered, bool workingAfterLate, string statusAfterLate) = Headless.Run(() =>
         {
             StartupFailureWindow window = Show(recovery, _ => never.Task);
             var model = (StartupFailureViewModel)window.DataContext!;
@@ -465,7 +470,7 @@ public sealed partial class StartupFailureWindowTests : StorageCheckedTests
             // The picker answers late: nothing is read.
             never.SetResult("late.zip");
             Dispatcher.UIThread.RunJobs();
-            return (status, enabled, afterCopy, shut, window.Answer.IsCompleted && window.Answer.Result);
+            return (status, enabled, afterCopy, shut, window.Answer.IsCompleted && window.Answer.Result, model.IsWorking, model.Status);
         });
 
         Assert.AreEqual(StartupFailureViewModel.ChoosingABackup, waiting, "The status line says the window waits for the picker.");
@@ -473,7 +478,47 @@ public sealed partial class StartupFailureWindowTests : StorageCheckedTests
         Assert.AreEqual(StartupFailureViewModel.DetailsCopied, copied, "Copy Details worked while the picker waits.");
         Assert.IsTrue(closed, "Close closed the window while the picker waits.");
         Assert.IsFalse(recovered, "Nothing was recovered.");
+        Assert.IsFalse(workingAfterLate, "The late answer started no reading.");
+        Assert.AreNotEqual(StartupFailureViewModel.ReadingTheBackup, statusAfterLate, "The late answer said nothing of a reading.");
         Assert.IsEmpty(recovery.Log.Names, "Nothing was read, the late answer included.");
+    }
+
+    // A picker that fails (on Linux a missing portal, say, or a window it
+    // cannot be asked over) does not end the process: the status line says
+    // the failure's own message, as today's boxes did, the offer is on again
+    // and has the keyboard back, the window stays open, and nothing is read.
+    // Both ways a picker fails are tried: it throws when asked, and it
+    // answers with a fault.
+    [TestMethod]
+    public void APickerThatFailsSaysWhyAndTheWindowStaysOpen()
+    {
+        const string because = "No file chooser portal is running.";
+        foreach ((string way, Func<TopLevel, Task<string?>> picker) in new (string, Func<TopLevel, Task<string?>>)[]
+        {
+            ("throws", _ => throw new InvalidOperationException(because)),
+            ("faults", _ => Task.FromException<string?>(new InvalidOperationException(because))),
+        })
+        {
+            using var recovery = new FakeStartupRecovery();
+            (bool open, string status, bool offerOn, string focus, bool working) = Headless.Run(() =>
+            {
+                StartupFailureWindow window = Show(recovery, picker);
+                var model = (StartupFailureViewModel)window.DataContext!;
+                Click(Part<Button>(window, "RestoreFromBackup"));
+                Dispatcher.UIThread.RunJobs();
+                var result = (window.IsVisible && !window.Answer.IsCompleted, model.Status,
+                    Part<Button>(window, "RestoreFromBackup").IsEffectivelyEnabled, NameOf(FocusWalk.Focused(window)), model.IsWorking);
+                window.Close();
+                return result;
+            });
+
+            Assert.IsTrue(open, $"A picker that {way}: the window stays open.");
+            Assert.AreEqual(because, status, $"A picker that {way}: the status line says why.");
+            Assert.IsTrue(offerOn, $"A picker that {way}: Restore From Backup... is on again.");
+            Assert.AreEqual("RestoreFromBackup", focus, $"A picker that {way}: the offer has the keyboard back.");
+            Assert.IsFalse(working, $"A picker that {way}: nothing is being read.");
+            Assert.IsEmpty(recovery.Log.Names, $"A picker that {way}: nothing was read or restored.");
+        }
     }
 
     // Start-up design 2.3 (M4) and 5.2: Open Data Folder and the guide link
