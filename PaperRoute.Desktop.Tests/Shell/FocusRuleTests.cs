@@ -196,6 +196,9 @@ public sealed class FocusRuleTests : StorageCheckedTests
     // gave the keyboard to the rail (pages being built), and the "View in
     // Deadlines" link after Enter on it. Back to any kept page returns the
     // keyboard where it was (shell design 3.2, OWN): Library's second stop.
+    // A control that can no longer take the keyboard when its page comes
+    // back (disabled, or gone from the page, as a card a save rebuilt will
+    // be) is not given it: the page's first stop is.
     [TestMethod]
     public void BackToTheBoardPutsTheKeyboardOnTheControlThatOpenedThePage()
     {
@@ -219,6 +222,16 @@ public sealed class FocusRuleTests : StorageCheckedTests
             window.FocusOn("Library.Second", NavigationMethod.Pointer, open: PageKey.Library);
             found.Add(window.Row("Ctrl+3", Key.D3, RawInputModifiers.Control));
             found.Add(window.Row("Alt+Left", Key.Left, RawInputModifiers.Alt));
+
+            Control second = ById(window.Window, "Library.Second");
+            found.Add(window.Row("Ctrl+3", Key.D3, RawInputModifiers.Control));
+            second.IsEnabled = false;
+            found.Add(window.Row("Alt+Left, Library.Second disabled meanwhile,", Key.Left, RawInputModifiers.Alt));
+            second.IsEnabled = true;
+            window.FocusOn("Library.Second", NavigationMethod.Pointer);
+            found.Add(window.Row("Ctrl+3", Key.D3, RawInputModifiers.Control));
+            ((Panel)second.GetVisualParent()!).Children.Remove(second);
+            found.Add(window.Row("Alt+Left, Library.Second removed meanwhile,", Key.Left, RawInputModifiers.Alt));
             return found;
         });
 
@@ -238,6 +251,10 @@ public sealed class FocusRuleTests : StorageCheckedTests
                 "Alt+Left from Rail.Deadlines: page Board, keyboard on ViewInDeadlines",
                 "Ctrl+3 from Library.Second: page Journals, keyboard on Journals.First",
                 "Alt+Left from Journals.First: page Library, keyboard on Library.Second",
+                "Ctrl+3 from Library.Second: page Journals, keyboard on Journals.First",
+                "Alt+Left, Library.Second disabled meanwhile, from Journals.First: page Library, keyboard on Library.First",
+                "Ctrl+3 from Library.Second: page Journals, keyboard on Journals.First",
+                "Alt+Left, Library.Second removed meanwhile, from Journals.First: page Library, keyboard on Library.First",
             ],
             rows);
     }
@@ -358,6 +375,50 @@ public sealed class FocusRuleTests : StorageCheckedTests
                 "Ctrl+4: given to Rail.Deadlines",
                 "Alt+Left: given to BoardSearch",
                 "Down: given to Rail.Library",
+            ],
+            rows);
+    }
+
+    // The focus ring (:focus-visible) goes with the keyboard: where a switch
+    // puts it, the ring shows if the control it left showed one. A keyboard
+    // user who reached the search box with Tab sees the ring on a page's
+    // first stop, on the control given back and on the rail for a page with
+    // no stop; a person who clicked into a page sees none on the next page.
+    // Avalonia shows no ring on a control focused with no method named, so
+    // without the host's carrying it over the first rows would show none.
+    // How the ring looks on GNOME and macOS is for the hands-on pass.
+    [TestMethod]
+    public void TheFocusRingGoesWithTheKeyboardOnASwitch()
+    {
+        using DiskLibrarySession session = OpenSession();
+
+        List<string> rows = Headless.Run(() =>
+        {
+            using ShellWindow window = ShellWindow.WithTestPages(session);
+            var found = new List<string>();
+            void Switch(string name, Key key, RawInputModifiers modifiers)
+            {
+                string from = $"{window.KeyboardOn} ({(window.ShowsRing ? "ring" : "no ring")})";
+                window.Press(key, modifiers);
+                found.Add($"{name} from {from}: page {window.Page}, keyboard on {window.KeyboardOn}, {(window.ShowsRing ? "ring" : "no ring")}");
+            }
+
+            window.FocusOn("BoardSearch");
+            Switch("Ctrl+2", Key.D2, RawInputModifiers.Control);
+            Switch("Alt+Left", Key.Left, RawInputModifiers.Alt);
+            Switch("Ctrl+4", Key.D4, RawInputModifiers.Control);
+            window.Go(new PageRequest(PageKey.Library));
+            window.Click("Library.Second");
+            Switch("Ctrl+3", Key.D3, RawInputModifiers.Control);
+            return found;
+        });
+
+        AssertRows(
+            [
+                "Ctrl+2 from BoardSearch (ring): page Library, keyboard on Library.First, ring",
+                "Alt+Left from Library.First (ring): page Board, keyboard on BoardSearch, ring",
+                "Ctrl+4 from BoardSearch (ring): page Deadlines, keyboard on Rail.Deadlines, ring",
+                "Ctrl+3 from Library.Second (no ring): page Journals, keyboard on Journals.First, no ring",
             ],
             rows);
     }
@@ -566,6 +627,9 @@ public sealed class FocusRuleTests : StorageCheckedTests
         public string Page => Shell.Navigator.Current?.Page.Name ?? "nothing";
 
         public string KeyboardOn => Id(FocusWalk.Focused(Window) as Control);
+
+        // Whether the control with the keyboard shows its focus ring.
+        public bool ShowsRing => FocusWalk.Focused(Window) is StyledElement focused && focused.Classes.Contains(":focus-visible");
 
         public string Checked => string.Join(", ", Shell.RailPages.Where(item => item.IsSelected).Select(item => item.Label));
 
