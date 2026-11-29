@@ -33,7 +33,7 @@ Write-Host ('Pack rules self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTab
 
 # The number of Invoke-Case calls below. A run that counts fewer has skipped
 # cases, and fails.
-$definedCases = 33
+$definedCases = 34
 $results = [Collections.Generic.List[object]]::new()
 
 # A case's body may return text, which its PASS line shows in brackets.
@@ -777,6 +777,65 @@ Invoke-Case 'pack script: the Mac dry run prints the icon, signing, Info.plist, 
     }
     Assert-True (-not (Test-Path -LiteralPath $dryOut)) "The Mac dry run made its output folder '$dryOut'."
     'both Mac rows as written here; nothing written'
+}
+
+# Each variable a step of the packing script reads that is set neither by the
+# script outside its steps, nor by the step itself, nor by PowerShell, as
+# "<step>: `$<name>". Invoke-Step runs each step's body with &, in a scope of
+# its own, so what one step sets is gone in the next one.
+function Get-StepScopeProblems([string] $Text) {
+    $parseErrors = $null
+    $root = [Management.Automation.Language.Parser]::ParseInput($Text, [ref] $null, [ref] $parseErrors)
+    if ($parseErrors.Count -gt 0) { return @("the packing script does not parse: $($parseErrors[0].Message)") }
+    $isSetter = {
+        param($Node)
+        $Node -is [Management.Automation.Language.AssignmentStatementAst] -or $Node -is [Management.Automation.Language.ForEachStatementAst] -or $Node -is [Management.Automation.Language.ParameterAst]
+    }
+    $setName = {
+        param($Node)
+        $target = if ($Node -is [Management.Automation.Language.AssignmentStatementAst]) { $Node.Left } elseif ($Node -is [Management.Automation.Language.ForEachStatementAst]) { $Node.Variable } else { $Node.Name }
+        if ($target -is [Management.Automation.Language.ConvertExpressionAst]) { $target = $target.Child }
+        if ($target -is [Management.Automation.Language.VariableExpressionAst]) { $target.VariablePath.UserPath }
+    }
+    $nearestBlock = {
+        param($Node)
+        for ($parent = $Node.Parent; $null -ne $parent; $parent = $parent.Parent) {
+            if ($parent -is [Management.Automation.Language.ScriptBlockAst]) { return $parent }
+        }
+    }
+    $scriptNames = @($root.FindAll({ param($n) (& $isSetter $n) -and [object]::ReferenceEquals((& $nearestBlock $n), $root) }, $true) | ForEach-Object { & $setName $_ })
+    $automatic = @('_', 'PSItem', 'true', 'false', 'null', 'LASTEXITCODE', 'HOME', 'PID', 'Matches', 'args', 'input', 'this', 'IsMacOS', 'IsLinux',
+        'IsWindows', 'PSScriptRoot', 'PSCommandPath', 'PSVersionTable', 'ErrorActionPreference', 'PWD', 'Error', 'Host')
+    $steps = $root.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -ceq 'Invoke-Step' }, $true)
+    foreach ($step in $steps) {
+        $body = @($step.CommandElements | Where-Object { $_ -is [Management.Automation.Language.ScriptBlockExpressionAst] })
+        if ($body.Count -ne 1) { "$($step.Extent.Text.Split("`n")[0].Trim()): no one body"; continue }
+        $stepName = $step.CommandElements[1].Extent.Text
+        $ownNames = @($body[0].FindAll({ param($n) & $isSetter $n }, $true) | ForEach-Object { & $setName $_ })
+        $read = @($body[0].FindAll({ param($n) $n -is [Management.Automation.Language.VariableExpressionAst] }, $true) | ForEach-Object { $_.VariablePath.UserPath } | Sort-Object -Unique)
+        foreach ($name in $read) {
+            if ($name.Contains(':') -or $name -in $automatic -or $name -in $scriptNames -or $name -in $ownNames) { continue }
+            "${stepName}: `$$name"
+        }
+    }
+}
+
+Invoke-Case 'pack script: each step reads only what the script, the step itself or PowerShell sets, since each step runs in a scope of its own' {
+    $text = Read-RepositoryText '.github/scripts/Pack-PaperRoute.ps1'
+    $problems = @(Get-StepScopeProblems $text)
+    Assert-Same '' ($problems -join ', ') 'the variables a step reads that nothing it can see sets'
+    $steps = @([regex]::Matches($text, "(?m)^\s*Invoke-Step '")).Count
+    Assert-True ($steps -ge 10) "The packing script has only $steps steps to scan."
+    # The fault of commit c91377a: the signature step read the bundle's
+    # Contents folder, which only the step 'packed checks' set, so its
+    # per-file check would have looked in no folder at all.
+    $signatureStep = $text.IndexOf("Invoke-Step 'packed signature checks' {", [StringComparison]::Ordinal)
+    $assignment = '$contents = Join-Path $bundle ''Contents'''
+    $at = if ($signatureStep -lt 0) { -1 } else { $text.IndexOf($assignment, $signatureStep, [StringComparison]::Ordinal) }
+    Assert-True ($at -gt $signatureStep -and $signatureStep -ge 0) "The signature step sets no '$assignment' to doctor."
+    $doctored = @(Get-StepScopeProblems $text.Remove($at, $assignment.Length))
+    Assert-True ($doctored -ccontains "'packed signature checks': `$contents") "A signature step that reads `$contents set only by 'packed checks' is not reported: '$($doctored -join ', ')'."
+    "$steps steps; the doctored signature step is reported"
 }
 
 # ------------------------------------------------------------------- result

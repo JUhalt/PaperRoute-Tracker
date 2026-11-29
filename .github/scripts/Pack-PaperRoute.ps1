@@ -43,8 +43,11 @@ that is not Mach-O in its extended attributes). Its checks: the zip holds one
 files (each published file that is not Mach-O unchanged; each Mach-O file
 still Mach-O, since the seal re-signs it); the zip's bundle passes codesign
 --verify --deep --strict and is signed ad hoc under the identity's bundle id;
-every Mach-O file of the zip's bundle and of the bundle inside the full
-package passes codesign --verify. A failed
+every Mach-O file of the zip's bundle passes codesign --verify; the bundle
+inside the full package holds the same Mach-O files, byte for byte, and each
+of them but the main program passes codesign --verify (for the main program
+codesign verifies the whole bundle, whose seal the package breaks, so that
+answer is only recorded). A failed
 signature check is held, not thrown, so that the start below still shows
 whether such a bundle starts; the step 'signature verdict' after the start
 then fails the run with every held failure. The start:
@@ -616,6 +619,9 @@ Invoke-Step 'packed signature checks' {
         $codesignPath = @(Get-Command 'codesign' -CommandType Application -ErrorAction SilentlyContinue | ForEach-Object Source)
         if ($codesignPath.Count -eq 0) { throw 'codesign was not found on PATH.' }
         Write-Host "codesign: $($codesignPath[0]); macOS $(& sw_vers -productVersion) on $(& uname -m)"
+        # Each step runs in its own scope, so the bundle's folders are named
+        # again here: the step 'packed checks' set its own.
+        $contents = Join-Path $bundle 'Contents'
 
         # A judged check that fails is held, not thrown, so that the packed
         # start still runs: only it shows whether such a bundle starts, on
@@ -665,6 +671,9 @@ Invoke-Step 'packed signature checks' {
         $record.signing.gatekeeper = "exit code $($gatekeeper.ExitCode): $($gatekeeper.Lines -join ' / ')"
 
         # 4. Each Mach-O file of the zip's bundle, one by one (judged).
+        # For the main program codesign verifies the whole bundle (Apple's
+        # Security, DiskRep::bestGuess: "the main executable of a recognized
+        # bundle"), without --strict; part 1 has judged that already.
         try {
             Write-Host '--- each Mach-O file of the zip''s bundle (judged)'
             $zipFiles = Test-EachSignature $contents 'the zip''s bundle'
@@ -672,14 +681,19 @@ Invoke-Step 'packed signature checks' {
             if ($zipFiles.Failed.Count -gt 0) { throw "$($zipFiles.Failed.Count) Mach-O file(s) of the zip's bundle fail codesign --verify: $($zipFiles.Failed -join ', ')." }
         } catch { & $hold 'each Mach-O file of the zip''s bundle' $_ }
 
-        # 5. The bundle inside the full package, which an update unpacks:
-        # each Mach-O file judged, since a Mach-O file carries its signature
-        # inside it and so keeps it in the package; the strict check only
-        # recorded, because vpk's package (EasyZip) keeps no extended
+        # 5. The bundle inside the full package, which an update unpacks.
+        # vpk's package breaks the bundle's seal: EasyZip keeps no extended
         # attributes, where the seal put the signatures of the files that are
-        # not Mach-O, so codesign is expected to call them "not signed at all"
-        # there (vpk 1.2.161 says so itself, OsxPackCommandRunner.cs, lines 58
-        # and 59).
+        # not Mach-O (vpk 1.2.161 says so itself, OsxPackCommandRunner.cs,
+        # lines 58 and 59), and it stores the symbolic link MacOS/sq.version
+        # as a file sq.version.__symlink (EasyZip.cs, lines 171 to 184). So
+        # whatever verifies the whole bundle is recorded, not judged: the
+        # strict check, and codesign --verify on the main program, which
+        # codesign takes for the bundle itself (Apple's Security,
+        # DiskRep::bestGuess). Judged: the package's bundle holds the zip's
+        # Mach-O files byte for byte, whose signatures part 4 judged, and each
+        # of them but the main program passes codesign --verify on its own
+        # (a Mach-O file carries its signature inside it).
         $packageFolder = Join-Path $out 'package'
         try {
             Write-Host '--- the bundle inside the full package'
@@ -691,21 +705,26 @@ Invoke-Step 'packed signature checks' {
             Write-Host "The full package's bundle: $([IO.Path]::GetRelativePath($packageFolder, (Split-Path -Parent $packageContents)))"
             if ((Get-Sha256 $plists[0].FullName) -cne (Get-Sha256 $infoPlist)) { throw "The full package's Contents/Info.plist differs from the one made for the bundle." }
             $packageFiles = Test-EachSignature $packageContents 'the package''s bundle'
-            $record.signing.packageBundleFiles = "$($packageFiles.Files.Count) Mach-O files, $($packageFiles.Failed.Count) invalid"
+            $record.signing.packageBundleFiles = "$($packageFiles.Files.Count) Mach-O files, $(@($packageFiles.Failed | Where-Object { $_ -cne "MacOS/$program" }).Count) invalid besides the main program (recorded)"
             Write-Host '--- strict check of the package''s bundle (recorded, not judged)'
             $packageStrict = Invoke-Recorded @('codesign', '--verify', '--deep', '--strict', '--verbose=2', (Split-Path -Parent $packageContents))
             $record.signing.packageBundleStrict = "recorded, not judged: exit code $($packageStrict.ExitCode): $($packageStrict.Lines -join ' / ')"
             foreach ($name in "MacOS/$program", 'MacOS/UpdateMac') {
                 if ($packageFiles.Files -cnotcontains $name) { throw "The full package's bundle has no Mach-O file Contents/$name." }
             }
-            if ($packageFiles.Failed.Count -gt 0) { throw "$($packageFiles.Failed.Count) Mach-O file(s) of the full package's bundle fail codesign --verify: $($packageFiles.Failed -join ', ')." }
+            $mainName = "MacOS/$program"
+            $record.signing.packageMainProgram = "recorded, not judged: codesign --verify $(if ($packageFiles.Failed -ccontains $mainName) { 'refuses it (it verifies the package''s bundle)' } else { 'passes it' })"
+            $notSame = @($packageFiles.Files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $contents $_) -PathType Leaf) -or (Get-Sha256 (Join-Path $packageContents $_)) -cne (Get-Sha256 (Join-Path $contents $_)) })
+            if ($notSame.Count -gt 0) { throw "The full package's bundle holds Mach-O files that differ from the zip's bundle's: $($notSame -join ', ')." }
+            $judgedFailed = @($packageFiles.Failed | Where-Object { $_ -cne $mainName })
+            if ($judgedFailed.Count -gt 0) { throw "$($judgedFailed.Count) Mach-O file(s) of the full package's bundle fail codesign --verify: $($judgedFailed -join ', ')." }
         } catch { & $hold 'the bundle inside the full package' $_ }
         finally { Remove-Item -LiteralPath $packageFolder -Recurse -Force -ErrorAction SilentlyContinue }
 
         if ($signingFailures.Count -gt 0) {
             "$($signingFailures.Count) judged check(s) FAILED, held so that the packed start still runs; the step 'signature verdict' fails the run after it: $($signingFailures -join ' | ')"
         } else {
-            "the zip's bundle passes codesign --verify --deep --strict and is signed ad hoc as $($identityValues.bundleId) ($flags); all $($zipFiles.Files.Count) Mach-O files of the zip's bundle and all $($packageFiles.Files.Count) of the package's bundle pass codesign --verify; the package's bundle under the strict check: exit code $($packageStrict.ExitCode) (recorded)"
+            "the zip's bundle passes codesign --verify --deep --strict and is signed ad hoc as $($identityValues.bundleId) ($flags); all $($zipFiles.Files.Count) Mach-O files of the zip's bundle pass codesign --verify; the package's bundle's $($packageFiles.Files.Count) Mach-O files are the zip's, and all but the main program pass codesign --verify on their own; the package's bundle under the strict check: exit code $($packageStrict.ExitCode) (recorded)"
         }
     }
 }

@@ -387,6 +387,43 @@ public sealed partial class PackScriptTests
         }
     }
 
+    // Fails when the signature step judges what can never pass in the bundle
+    // inside the full package. codesign --verify on a bundle's main program
+    // verifies the whole bundle (Apple's Security, DiskRep::bestGuess: "the
+    // main executable of a recognized bundle"), and vpk's package breaks the
+    // bundle's seal: EasyZip keeps no extended attributes, where the seal put
+    // the signatures of the files that are not Mach-O, and stores the link
+    // MacOS/sq.version as a file sq.version.__symlink (vpk 1.2.161,
+    // EasyZip.cs, lines 171 to 184). So part 5 must leave the main program out
+    // of its judged codesign failures, and judge instead that its Mach-O files
+    // are the zip's bundle's, byte for byte.
+    [TestMethod]
+    public void ThePackageBundleIsNeverJudgedAsAWhole()
+    {
+        string script = ReleaseMatrix.ReadRepositoryFile(PackScript);
+        List<string> problems = PackageBundleProblems(script);
+        Assert.IsEmpty(problems, "The bundle inside the full package must be judged file by file only: " + string.Join(" ", problems));
+
+        const string Filter = "            $judgedFailed = @($packageFiles.Failed | Where-Object { $_ -cne $mainName })\n";
+        const string Judge = "            if ($judgedFailed.Count -gt 0) { throw ";
+        const string Same = "            if ($notSame.Count -gt 0) { throw ";
+        const string Compare = "(Get-Sha256 (Join-Path $packageContents $_)) -cne (Get-Sha256 (Join-Path $contents $_))";
+        Assert.IsTrue(script.Contains(Filter, StringComparison.Ordinal) && script.Contains(Judge, StringComparison.Ordinal) && script.Contains(Same, StringComparison.Ordinal) && script.Contains(Compare, StringComparison.Ordinal),
+            "The packing script has no judged package bundle checks to doctor.");
+        (string What, string Script)[] faults =
+        [
+            ("the main program judged, as in commit c91377a", script.Replace(Judge, "            if ($packageFiles.Failed.Count -gt 0) { throw ", StringComparison.Ordinal)),
+            ("a filter that keeps the main program", script.Replace(Filter, "            $judgedFailed = @($packageFiles.Failed)\n", StringComparison.Ordinal)),
+            ("no byte comparison with the zip's bundle", script.Replace(Same, "            if ($false) { throw ", StringComparison.Ordinal)),
+            ("a comparison of the package with itself", script.Replace(Compare, "(Get-Sha256 (Join-Path $packageContents $_)) -cne (Get-Sha256 (Join-Path $packageContents $_))", StringComparison.Ordinal)),
+        ];
+        foreach ((string what, string doctored) in faults)
+        {
+            Assert.AreNotEqual(script, doctored, $"The doctored copy with {what} is the script itself.");
+            Assert.IsNotEmpty(PackageBundleProblems(doctored), $"A packing script with {what} is not reported.");
+        }
+    }
+
     // Every way the Desktop project and the packing script miss the shipped
     // name: before the switch, one default AssemblyName PaperRoute.Desktop and
     // one AssemblyName under PaperRouteShipName after it, set to the
@@ -972,6 +1009,45 @@ public sealed partial class PackScriptTests
         if (!Block(script, VerdictLine).Split('\n').Any(line => line.StartsWith("    if ($signingFailures.Count -gt 0) { throw ", StringComparison.Ordinal)))
         {
             problems.Add("The step 'signature verdict' does not throw with \"if ($signingFailures.Count -gt 0) { throw \" when a signature check failed, so a held failure would pass the pack.");
+        }
+
+        return problems;
+    }
+
+    // Every way part 5 of the signature step could judge the package's bundle
+    // as a whole (see ThePackageBundleIsNeverJudgedAsAWhole): a throw that
+    // reads the unfiltered codesign failures, no filter that leaves out the
+    // main program, no throw on the filtered failures, or no throw when the
+    // package's Mach-O files differ from the zip's bundle's.
+    private static List<string> PackageBundleProblems(string script)
+    {
+        List<string> problems = [];
+        string block = CodeOnly(PackScript, Block(script, SignatureLine));
+        int start = block.IndexOf("\n            Write-Host '--- the bundle inside the full package'", StringComparison.Ordinal);
+        int end = start < 0 ? -1 : block.IndexOf("\n        } catch { & $hold 'the bundle inside the full package' $_ }", start, StringComparison.Ordinal);
+        if (end < 0)
+        {
+            problems.Add("The signature step has no part for the bundle inside the full package, closed by a catch that holds its failure.");
+            return problems;
+        }
+
+        string[] lines = block[start..end].Split('\n');
+        foreach (string line in lines.Where(line => ThrowWord().IsMatch(line) && line.Contains("$packageFiles.Failed", StringComparison.Ordinal)))
+        {
+            problems.Add($"Part 5 judges codesign --verify on every Mach-O file of the package's bundle, the main program too, which verifies the whole bundle whose seal the package breaks: \"{line.Trim()}\".");
+        }
+
+        string[] needed =
+        [
+            "$mainName = \"MacOS/$program\"",
+            "$judgedFailed = @($packageFiles.Failed | Where-Object { $_ -cne $mainName })",
+            "if ($judgedFailed.Count -gt 0) { throw ",
+            "$notSame = @($packageFiles.Files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $contents $_) -PathType Leaf) -or (Get-Sha256 (Join-Path $packageContents $_)) -cne (Get-Sha256 (Join-Path $contents $_)) })",
+            "if ($notSame.Count -gt 0) { throw ",
+        ];
+        foreach (string text in needed.Where(text => !lines.Any(line => line.TrimStart().StartsWith(text, StringComparison.Ordinal))))
+        {
+            problems.Add($"Part 5 lacks the line \"{text}\", so it either judges the main program, which stands for the whole bundle, or no longer shows that the package's Mach-O files are the zip's bundle's.");
         }
 
         return problems;

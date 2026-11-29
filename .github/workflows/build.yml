@@ -1132,7 +1132,9 @@ jobs:
       # Contents/MacOS): no Apple certificate, no notarisation. It then
       # checks the package and the signatures (codesign --verify --deep
       # --strict on the zip's bundle; codesign --verify on each Mach-O file of
-      # the zip's bundle and of the bundle inside the full package), runs the
+      # the zip's bundle; the bundle inside the full package holds the same
+      # Mach-O files, each but the main program passing codesign --verify on
+      # its own, since the package breaks the bundle's seal), runs the
       # packed program's --self-check, opens the bundle with open -n through
       # Show-TrialWindowOnMac.ps1 (its example window, then the platform
       # check), and reads Velopack's log. Every line of codesign's answers is
