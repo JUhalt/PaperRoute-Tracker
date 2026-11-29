@@ -99,10 +99,13 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
             }
         }
 
+        // The rail shows the page before the page host does, so that a page
+        // with no stop can give the keyboard to the rail's new stop (shell
+        // design 3.2, B8).
         _navigator.CurrentChanged += (_, _) =>
         {
-            OnPropertyChanged(nameof(CurrentPage));
             CheckThePageShown();
+            OnPropertyChanged(nameof(CurrentPage));
             SavePageCommand.NotifyCanExecuteChanged();
         };
 

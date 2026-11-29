@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Platform;
+using Avalonia.VisualTree;
 using PaperRoute.Desktop.Shell;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Shell;
@@ -22,7 +23,10 @@ namespace PaperRoute.Desktop;
 // it and change the page behind the menu.
 //
 // The frame (MainWindow.axaml) is capped to its screen here, and a close goes
-// through the shell's close step (ShellViewModel.CloseAsync).
+// through the shell's close step (ShellViewModel.CloseAsync). The arrow keys
+// move along the rail's pages here, and the page host is told which rail
+// item takes the keyboard from a page with no stop and which popups are
+// open, to close a page's with it (shell design B8).
 public partial class MainWindow : Window
 {
     // Today's dialogs keep this many pixels of the working area free around
@@ -48,6 +52,10 @@ public partial class MainWindow : Window
     private readonly HashSet<Popup> _openMenus = [];
     private readonly IDisposable _menuWatch;
 
+    // Every popup placed on a control of this window that is open now, menus
+    // among them, which the page host closes with their page (B8).
+    private readonly HashSet<Popup> _openPopups = [];
+
     public MainWindow()
     {
         InitializeComponent();
@@ -55,6 +63,9 @@ public partial class MainWindow : Window
         _requestedMinimum = new Size(MinWidth, MinHeight);
         FitToScreen();
         _menuWatch = Popup.IsOpenProperty.Changed.AddClassHandler<Popup>((popup, _) => OnPopupOpenChanged(popup));
+        RailPages.AddHandler(KeyDownEvent, OnRailPagesKeyDown);
+        PageHost.RailStop = () => RailPageButtons().FirstOrDefault(item => item.IsTabStop);
+        PageHost.OpenPopups = _openPopups;
         DataContextChanged += (_, _) =>
         {
             var shell = DataContext as ShellViewModel;
@@ -145,6 +156,7 @@ public partial class MainWindow : Window
         _closed = true;
         _menuWatch.Dispose();
         _openMenus.Clear();
+        _openPopups.Clear();
         base.OnClosed(e);
     }
 
@@ -233,16 +245,62 @@ public partial class MainWindow : Window
         }
     }
 
-    // A menu (a popup holding a menu) placed on a control of this window
-    // opened or closed.
+    // Up or Left, Down or Right on a page of the rail, with no modifier, opens
+    // the page before or after it, wrapping at the ends, and the keyboard
+    // moves to its item first, so it stays on the rail (shell design 3.1 row
+    // 9). Today the six pages are radio buttons in one panel, which the arrows
+    // move along, checking each (ContainerControl.ProcessArrowKey).
+    private void OnRailPagesKeyDown(object? sender, KeyEventArgs e)
+    {
+        int step = RailStep(e.Key, e.KeyModifiers);
+        if (step == 0 || e.Source is not Visual source)
+        {
+            return;
+        }
+
+        List<RadioButton> items = RailPageButtons();
+        int at = items.FindIndex(item => ReferenceEquals(item, source) || item.IsVisualAncestorOf(source));
+        if (at < 0)
+        {
+            return;
+        }
+
+        RadioButton next = items[(at + step + items.Count) % items.Count];
+        next.Focus(NavigationMethod.Directional);
+        if (next.Command is { } open && open.CanExecute(next.CommandParameter))
+        {
+            open.Execute(next.CommandParameter);
+        }
+
+        e.Handled = true;
+    }
+
+    // The move along the rail an arrow key makes: -1 back, 1 on, 0 none.
+    private static int RailStep(Key key, KeyModifiers modifiers) => modifiers != KeyModifiers.None ? 0 : key switch
+    {
+        Key.Up or Key.Left => -1,
+        Key.Down or Key.Right => 1,
+        _ => 0,
+    };
+
+    // The rail's six page items, in order.
+    private List<RadioButton> RailPageButtons() => [.. RailPages.GetVisualDescendants().OfType<RadioButton>()];
+
+    // A popup, a menu among them, placed on a control of this window opened
+    // or closed.
     private void OnPopupOpenChanged(Popup popup)
     {
-        if (popup.IsOpen && popup.Child is MenuBase && popup.PlacementTarget is { } target && ReferenceEquals(TopLevel.GetTopLevel(target), this))
+        if (popup.IsOpen && popup.PlacementTarget is { } target && ReferenceEquals(TopLevel.GetTopLevel(target), this))
         {
-            _openMenus.Add(popup);
+            _openPopups.Add(popup);
+            if (popup.Child is MenuBase)
+            {
+                _openMenus.Add(popup);
+            }
         }
         else
         {
+            _openPopups.Remove(popup);
             _openMenus.Remove(popup);
         }
     }
