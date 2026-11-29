@@ -436,6 +436,31 @@ public sealed partial class StartupFailureWindowTests : StorageCheckedTests
         Assert.AreEqual(string.Join(Environment.NewLine, todays.Skip(1)), help, "The window's help text is what it says below the question.");
     }
 
+    // Today's frames (StartupFailureForm.vb:294-297 and its message box):
+    // the failure window may be resized but has neither a minimize nor a
+    // maximize button; the confirmation, a message box's frame, has neither
+    // and is not resized.
+    [TestMethod]
+    public void TheWindowsHaveTodaysFrames()
+    {
+        using var recovery = new FakeStartupRecovery();
+        ((bool Resize, bool Minimize, bool Maximize) failure, (bool Resize, bool Minimize, bool Maximize) confirmation) = Headless.Run(() =>
+        {
+            StartupFailureWindow window = Show(recovery);
+            var failureFrame = (window.CanResize, window.CanMinimize, window.CanMaximize);
+            window.Close();
+            var restore = new RestoreConfirmationWindow(new RestoreConfirmationViewModel(recovery.Inspection));
+            restore.Show();
+            Dispatcher.UIThread.RunJobs();
+            var confirmationFrame = (restore.CanResize, restore.CanMinimize, restore.CanMaximize);
+            restore.Close();
+            return (failureFrame, confirmationFrame);
+        });
+
+        Assert.AreEqual((true, false, false), failure, "The failure window: resizable, no minimize, no maximize.");
+        Assert.AreEqual((false, false, false), confirmation, "The confirmation: not resizable, no minimize, no maximize.");
+    }
+
     // Start-up design 3.2 row 28: on the Intel runner such a picker never
     // returned (#451), so while the picker waits the window stays usable:
     // the status line says so, the offers are off, Copy Details works, and

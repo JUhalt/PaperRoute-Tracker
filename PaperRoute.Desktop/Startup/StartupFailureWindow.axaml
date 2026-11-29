@@ -6,7 +6,7 @@
         x:DataType="vm:StartupFailureViewModel"
         Title="{Binding Title, FallbackValue='PaperRoute could not start'}"
         Width="820" Height="440" MinWidth="560" MinHeight="380"
-        WindowStartupLocation="CenterScreen"
+        WindowStartupLocation="CenterScreen" CanMinimize="False" CanMaximize="False"
         Icon="/Assets/PaperRoute.png"
         Background="{DynamicResource BoardBackgroundBrush}">
   <!--
@@ -14,7 +14,8 @@
     build 6 F2): its own window, the app's only one, centred on the screen,
     with today's frame (StartupFailureForm.vb:294-302): 820 x 440 when a
     recovery is offered and 680 x 440 when not (StartupFailureWindow.axaml.cs),
-    560 x 380 at the least, resizable.
+    560 x 380 at the least, resizable, with neither a minimize nor a maximize
+    button.
   -->
   <startup:StartupFailureView x:Name="View" />
 </Window>
