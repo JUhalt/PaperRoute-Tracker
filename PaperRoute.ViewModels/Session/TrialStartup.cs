@@ -17,6 +17,10 @@ public static class TrialStartup
 {
     public const string SelfCheckArgument = "--self-check";
 
+    // The start of the self-check's line that names the example's Online
+    // services choices (build 6, L1; TheExampleKeepsTheOnlineChoicesItWasStartedWith).
+    public const string OnlineServicesLine = "online services: ";
+
     private const string ExampleFolderPrefix = "PaperRoute-Example-";
 
     // A snapshot's session folder (d1 1.3 lock 1): <temp>\PaperRoute-Trial-<guid>.
@@ -41,8 +45,11 @@ public static class TrialStartup
 
     // Starts the example's isolated session synchronously and returns its
     // library session. The example is written later, off the interface
-    // thread, at the start of the session's LoadAsync (d1 3.4).
-    public static ILibrarySession StartExample(DateTime today)
+    // thread, at the start of the session's LoadAsync (d1 3.4), with the
+    // Online services choices it was started with (start-up design M2; build
+    // 6, L1), as today's Program.vb:117 seeds them: a copy opened from another
+    // that works offline works offline too. Null seeds the core's defaults.
+    public static ILibrarySession StartExample(DateTime today, OnlineServicesSettings? online)
     {
         lock (s_gate)
         {
@@ -66,7 +73,7 @@ public static class TrialStartup
                 dataRoot,
                 LibraryKind.Example,
                 day,
-                prepare: () => SeedExample(day),
+                prepare: () => SeedExample(day, online),
                 snapshot: null);
         }
     }
@@ -242,6 +249,10 @@ public static class TrialStartup
                 int expected = ExampleLibraryService.Create(session.Today).Manuscripts.Count;
                 passed &= Report(output, loaded > 0 && loaded == expected, "example library",
                     $"loaded {loaded} manuscript(s); the example holds {expected}");
+
+                // What the session read back from the settings.json its seed
+                // wrote: the Online services choices it was started with.
+                output.WriteLine(OnlineServicesLine + DescribeOnline(session.Settings?.OnlineServices));
             }
             else
             {
@@ -320,7 +331,13 @@ public static class TrialStartup
         return passed;
     }
 
-    private static void SeedExample(DateTime today)
+    // The self-check's line for the example's Online services choices, as
+    // the session loaded them: "work offline true; turned off openalex".
+    public static string DescribeOnline(OnlineServicesSettings? online) =>
+        "work offline " + (online?.WorkOffline == true ? "true" : "false") + "; turned off " +
+        (online?.TurnedOff is { Count: > 0 } off ? string.Join(",", off) : "none");
+
+    private static void SeedExample(DateTime today, OnlineServicesSettings? online)
     {
         // One of lock 3's two allowed writes (d1 1.3; the other is the
         // session's settings save, DiskLibrarySession.WriteSettings): the
@@ -328,7 +345,7 @@ public static class TrialStartup
         // folder, which StartExample set up and End deletes. Every other save
         // stays banned (BannedSymbols.txt).
 #pragma warning disable RS0030
-        ExampleLibraryService.Seed(today);
+        ExampleLibraryService.Seed(today, online);
 #pragma warning restore RS0030
     }
 

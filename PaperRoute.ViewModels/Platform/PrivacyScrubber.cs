@@ -20,7 +20,7 @@ public sealed class PrivacyScrubber
         var replacements = new List<(string, string)>();
         if (!string.IsNullOrWhiteSpace(programFile))
         {
-            string name = RestartTarget.FileNameOf(programFile);
+            string name = RelaunchTarget.FileNameOf(programFile);
             string folder = programFile[..^name.Length].TrimEnd('/', '\\');
             replacements.Add((programFile, name));
             if (folder.Length > 0)

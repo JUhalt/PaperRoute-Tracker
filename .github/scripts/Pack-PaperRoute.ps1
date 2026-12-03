@@ -31,15 +31,44 @@ only when the host cannot mount it; the record says which. A failed step stops
 the script with an error that names the step and the cause, and the record then
 names the failed step.
 
+For the two Mac rows, osx-arm64 and osx-x64 (build 22 / PK2, release design
+2.5.1), on a Mac, it also makes the bundle's icon (an .icns, with sips and
+iconutil, from ManuscriptPipeline/Assets/PaperRoute.png), signs ad hoc every
+Mach-O file of the publish whose signature is not valid, fills the bundle's
+Info.plist from packaging/macos/Info.plist.template, and packs with vpk
+signing ad hoc (--signAppIdentity -), so that vpk seals the finished bundle
+with codesign --deep, which signs every file in Contents/MacOS again (a file
+that is not Mach-O in its extended attributes). Its checks: the zip holds one
+"<title>.app" with that Info.plist, that icon, the publish and Velopack's own
+files (each published file that is not Mach-O unchanged; each Mach-O file
+still Mach-O, since the seal re-signs it); the zip's bundle passes codesign
+--verify --deep --strict and is signed ad hoc under the identity's bundle id;
+every Mach-O file of the zip's bundle passes codesign --verify; the bundle
+inside the full package holds the same Mach-O files, byte for byte, and each
+of them but the main program passes codesign --verify (for the main program
+codesign verifies the whole bundle, whose seal the package breaks, so that
+answer is only recorded). A failed
+signature check is held, not thrown, so that the start below still shows
+whether such a bundle starts; the step 'signature verdict' after the start
+then fails the run with every held failure. The start:
+the packed program's --self-check, then the bundle opened with open -n through
+Show-TrialWindowOnMac.ps1, once for its example window (-Part Window) and once
+for --platform-check (-Part PlatformCheck), and Velopack's log shows that the
+opened bundle found its own package. No Apple certificate and no notarisation:
+an ad hoc signature identifies no one; it meets Apple silicon's rule that code
+be signed.
+
 -DryRun prints the commands it would run and runs nothing: no publish, no pack,
 no file written. -HostSystem stands in for this host's system, for tests, and
 only with -DryRun: a real run always packs for the host it runs on.
 
-The modes candidate, rehearsal and release, the Windows and Mac rows and
--PublishDirectory belong to later pull requests (CS1, RW2, PK2, PK3, U1) and are
+The modes candidate, rehearsal and release, the Windows row and
+-PublishDirectory belong to later pull requests (CS1, RW2, PK3, U1) and are
 refused until then.
 .EXAMPLE
 pwsh -NoProfile -File ./.github/scripts/Pack-PaperRoute.ps1 -Rid linux-x64 -Mode ci -Identity rehearsal -Track preview -Version 1.1.0-ci.7 -OutputDirectory ./artifacts/packed-linux-x64
+.EXAMPLE
+pwsh -NoProfile -File ./.github/scripts/Pack-PaperRoute.ps1 -Rid osx-arm64 -Mode ci -Identity rehearsal -Track preview -Version 1.1.0-ci.7 -OutputDirectory ./artifacts/packed-osx-arm64
 #>
 [CmdletBinding()]
 param(
@@ -80,7 +109,7 @@ if ($Mode -cne 'ci') { throw (New-PackError 'not built yet' "Mode '$Mode' is not
 $matrix = Read-ReleaseMatrix
 $row = Get-ReleaseRow -Matrix $matrix -Rid $Rid
 $system = Get-ReleaseSystem -Rid $Rid
-if ($Rid -cne 'linux-x64') { throw (New-PackError 'not built yet' "The row '$Rid' is not packed by this script yet; it packs linux-x64 only.") }
+if ($system -ceq 'Windows') { throw (New-PackError 'not built yet' "The row '$Rid' is not packed by this script yet; it packs linux-x64, osx-arm64 and osx-x64.") }
 if ($PublishDirectory) { throw (New-PackError 'not built yet' "-PublishDirectory (packing an earlier publish again) is not built yet, so '$PublishDirectory' cannot be used.") }
 $identityValues = Get-ReleaseIdentity -Matrix $matrix -Identity $Identity
 Confirm-ReleaseVersion -Version $Version -Track $Track
@@ -110,23 +139,49 @@ $logDirectory = Join-Path $out 'logs'
 $windowDirectory = Join-Path $out 'window'
 $recordPath = Join-Path $out "row-$Rid.json"
 $project = Join-Path $repoRoot 'PaperRoute.Desktop' 'PaperRoute.Desktop.csproj'
-$icon = Join-Path $repoRoot 'ManuscriptPipeline' 'Assets' 'PaperRoute.png'
-$windowScript = Join-Path $PSScriptRoot 'Show-TrialWindowOnLinux.ps1'
+# The artwork every system's icon comes from; a Mac pack makes its .icns from it.
+$iconSource = Join-Path $repoRoot 'ManuscriptPipeline' 'Assets' 'PaperRoute.png'
+$icon = if ($system -ceq 'macOS') { Join-Path $out 'icon' 'PaperRoute.icns' } else { $iconSource }
+$plistTemplate = Join-Path $repoRoot 'packaging' 'macos' 'Info.plist.template'
+$infoPlist = if ($system -ceq 'macOS') { Join-Path $out 'Info.plist' } else { '' }
 $assets = @(Get-ExpectedAssets -Matrix $matrix -Rid $Rid -Identity $Identity -Track $Track -Version $Version)
-$appImage = Join-Path $releaseDirectory $assets[0]
+# The row's one download: the AppImage on Linux, the zip of the bundle on macOS.
+$download = Join-Path $releaseDirectory $assets[0]
+# The bundle as a person gets it, unpacked from the zip.
+$bundle = Join-Path $out 'bundle' "$($identityValues.title).app"
+$packedProgram = if ($system -ceq 'macOS') { Join-Path $bundle 'Contents' 'MacOS' $program } else { $download }
 $packArguments = @(Get-PackArguments -Matrix $matrix -Rid $Rid -Identity $Identity -Track $Track -Version $Version `
-        -PackDirectory $publishDirectory -OutputDirectory $releaseDirectory -ReleaseNotes $notes -Icon $icon)
+        -PackDirectory $publishDirectory -OutputDirectory $releaseDirectory -ReleaseNotes $notes -Icon $icon -InfoPlist $infoPlist)
 $publishCall = @('dotnet', 'publish', $project, '--configuration', 'Release', '--runtime', $Rid, '--self-contained', 'true',
     '-p:PaperRouteShipName=true', "-p:Version=$Version", '-p:ContinuousIntegrationBuild=true', '-p:PublishSingleFile=false',
     '-p:DebugType=None', "-p:PublishDir=$publishDirectory/")
 $vpkCall = @('dnx', 'vpk', '--version', $velopack, 'pack') + $packArguments
 
+# The packed program's real window, through the trial's window script for this
+# system, each call judged by its exit code: on Linux the AppImage with
+# -RequireWindow (the window opens and closes, and the platform check runs); on
+# macOS the bundle, which the script opens with open -n, once for the example
+# window and once for the platform check.
+$windowCalls = [Collections.Generic.List[string[]]]::new()
+if ($system -ceq 'macOS') {
+    foreach ($part in 'Window', 'PlatformCheck') {
+        $windowCalls.Add([string[]] @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'Show-TrialWindowOnMac.ps1'), '-Part', $part, '-Program', $bundle, '-Out', $windowDirectory))
+    }
+} else {
+    $windowCalls.Add([string[]] @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'Show-TrialWindowOnLinux.ps1'), '-Program', $download, '-Out', $windowDirectory, '-RequireWindow'))
+}
+
 if ($DryRun) {
     Write-Output "row: $Rid ($system); mode: $Mode; identity: $Identity ($($identityValues.packId)); track: $Track; channel: $channel; version: $Version ($numeric)"
     Write-Output ('publish: ' + (Format-CommandLine $publishCall))
+    if ($system -ceq 'macOS') {
+        Write-Output ('icon: ' + (Format-CommandLine @('sips', '-z', '<size>', '<size>', $iconSource, '--out', '<iconset>')) + '; ' + (Format-CommandLine @('iconutil', '-c', 'icns', '<iconset>', '-o', $icon)))
+        Write-Output ('sign: ' + (Format-CommandLine @('codesign', '--force', '--sign', '-')) + ' on each Mach-O file of ' + (Format-CommandLine @($publishDirectory)) + ' whose signature is not valid')
+        Write-Output ('plist: ' + (Format-CommandLine @($plistTemplate)) + ' filled for ' + $identityValues.bundleId + ' into ' + (Format-CommandLine @($infoPlist)))
+    }
     Write-Output ('pack: ' + (Format-CommandLine $vpkCall))
-    Write-Output ('start: ' + (Format-CommandLine @($appImage, '--self-check')))
-    Write-Output ('window: ' + (Format-CommandLine @('pwsh', '-NoProfile', '-File', $windowScript, '-Program', $appImage, '-Out', $windowDirectory, '-RequireWindow')))
+    Write-Output ('start: ' + (Format-CommandLine @($packedProgram, '--self-check')))
+    foreach ($windowCall in $windowCalls) { Write-Output ('window: ' + (Format-CommandLine (@('pwsh') + $windowCall))) }
     Write-Output "record: $recordPath"
     return
 }
@@ -147,12 +202,20 @@ $record = [ordered] @{
     program        = $program
     host           = [Runtime.InteropServices.RuntimeInformation]::OSDescription
     bundledRuntime = $null
+    minimumSystemVersion = $null
     files          = @()
     checks         = [ordered] @{}
+    signing        = [ordered] @{}
     packedStart    = [ordered] @{}
     failedStep     = $null
     passed         = $false
 }
+# A failed step is an error where the job judges (Linux), and a warning in the
+# report-only macOS job, whose problems are written as warnings.
+$annotation = if ($system -ceq 'macOS') { 'warning' } else { 'error' }
+# The judged signature checks that failed on macOS, held until the packed
+# start has run (the step 'signature verdict' then fails the run with them).
+$signingFailures = [Collections.Generic.List[string]]::new()
 
 function Save-Record {
     $record | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $recordPath -Encoding utf8NoBOM
@@ -171,7 +234,7 @@ function Invoke-Step([string] $Name, [scriptblock] $Body) {
         $record.failedStep = $Name
         $record.checks[$Name] = "failed: $message"
         Save-Record
-        Write-Host "::error title=Packing $Rid::Step '$Name' failed: $message"
+        Write-Host "::$annotation title=Packing $Rid::Step '$Name' failed: $message"
         throw "Step '$Name' failed: $message"
     }
     $seconds = [Math]::Round($watch.Elapsed.TotalSeconds, 1)
@@ -230,6 +293,45 @@ function Get-Field([object] $Object, [string] $Name) {
 
 function Get-Sha256([string] $Path) { return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
 
+# Runs a tool whose answer is judged or recorded by the caller, and never
+# throws for its exit code: the command line, the exit code and every line it
+# wrote (both streams) go to the log, each line after "  | ".
+function Invoke-Recorded([string[]] $Call) {
+    $ErrorActionPreference = 'Continue'
+    $lines = @(& $Call[0] @($Call | Select-Object -Skip 1) 2>&1 | ForEach-Object { "$_" })
+    $exitCode = $LASTEXITCODE
+    Write-Host ((Format-CommandLine $Call) + ": exit code $exitCode")
+    $lines | ForEach-Object { Write-Host "  | $_" }
+    return [pscustomobject] @{ ExitCode = $exitCode; Lines = $lines; Text = ($lines -join "`n") }
+}
+
+# The Mach-O files below a folder, by their first four bytes, as paths from
+# the folder; symbolic links are left out.
+function Get-MachOFiles([string] $Folder) {
+    foreach ($file in Get-ChildItem -LiteralPath $Folder -Recurse -File | Sort-Object FullName) {
+        if ($file.LinkType) { continue }
+        $header = [byte[]]::new(4)
+        $stream = [IO.File]::OpenRead($file.FullName)
+        try { $count = $stream.Read($header, 0, 4) } finally { $stream.Dispose() }
+        if ($count -eq 4 -and (Test-MachOHeader -Header $header)) { [IO.Path]::GetRelativePath($Folder, $file.FullName) -replace '\\', '/' }
+    }
+}
+
+# codesign --verify on each Mach-O file below a folder, one log line each;
+# returns the files that failed.
+function Test-EachSignature([string] $Folder, [string] $What) {
+    $files = @(Get-MachOFiles $Folder)
+    if ($files.Count -eq 0) { throw "$What holds no Mach-O file below '$Folder'." }
+    $failed = [Collections.Generic.List[string]]::new()
+    foreach ($relative in $files) {
+        $ErrorActionPreference = 'Continue'
+        $said = @(& codesign --verify --verbose=2 (Join-Path $Folder $relative) 2>&1 | ForEach-Object { "$_" }) -join ' / '
+        if ($LASTEXITCODE -eq 0) { Write-Host "per-file check ($What): valid    $relative" }
+        else { Write-Host "per-file check ($What): INVALID  $relative (codesign exit code ${LASTEXITCODE}: $said)"; $failed.Add($relative) }
+    }
+    return [pscustomobject] @{ Files = $files; Failed = $failed.ToArray() }
+}
+
 New-Item -ItemType Directory -Force -Path $out, $logDirectory | Out-Null
 if ($writeNotes) {
     Set-Content -LiteralPath $notes -Encoding utf8NoBOM -Value "A build of $($identityValues.title) $Version made by CI to test the packing. It is never released."
@@ -272,6 +374,68 @@ Invoke-Step 'self-check of the publish' {
     "exit code 0: $($run.LastLine)"
 }
 
+if ($system -ceq 'macOS') {
+    # The bundle's icon: the repository's 256-pixel artwork at the ten sizes of
+    # an iconset (the two largest scaled up), made into an .icns by iconutil.
+    Invoke-Step 'icon' {
+        foreach ($tool in 'sips', 'iconutil') {
+            $found = @(Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue)
+            if ($found.Count -eq 0) { throw "$tool was not found on PATH; a macOS runner has it in /usr/bin, and the bundle's .icns is made with it." }
+            Write-Host "$tool`: $($found[0].Source)"
+        }
+        Write-Host "macOS $(& sw_vers -productVersion) ($(& sw_vers -buildVersion)) on $(& uname -m)"
+        $iconset = Join-Path $out 'icon' 'PaperRoute.iconset'
+        New-Item -ItemType Directory -Force -Path $iconset | Out-Null
+        foreach ($size in 16, 32, 128, 256, 512) {
+            foreach ($scale in 1, 2) {
+                $pixels = $size * $scale
+                $name = if ($scale -eq 1) { "icon_${size}x${size}.png" } else { "icon_${size}x${size}@2x.png" }
+                Invoke-Native @('sips', '-z', "$pixels", "$pixels", $iconSource, '--out', (Join-Path $iconset $name))
+            }
+        }
+        Invoke-Native @('iconutil', '-c', 'icns', $iconset, '-o', $icon)
+        $bytes = [IO.File]::ReadAllBytes($icon)
+        if ($bytes.Length -lt 8 -or [Text.Encoding]::ASCII.GetString($bytes, 0, 4) -cne 'icns') { throw "iconutil made '$icon', which is not an .icns file (it does not start with 'icns')." }
+        "$(Split-Path -Leaf $icon), $($bytes.Length) bytes, from $(Split-Path -Leaf $iconSource) at 16 to 1024 pixels"
+    }
+
+    # Every Mach-O file of the publish whose signature is not valid, signed ad
+    # hoc. vpk's seal (codesign --deep -f) signs every file again, so the pack
+    # does not rest on this; it shows before the pack that each Mach-O file
+    # can be signed and verified, and records which came unsigned.
+    Invoke-Step 'ad hoc signing' {
+        $codesignPath = @(Get-Command 'codesign' -CommandType Application -ErrorAction SilentlyContinue | ForEach-Object Source)
+        if ($codesignPath.Count -eq 0) { throw 'codesign was not found on PATH; a macOS runner has it in /usr/bin, and the publish is signed ad hoc with it.' }
+        Write-Host "codesign: $($codesignPath[0])"
+        $codesign = {
+            param([string[]] $Arguments)
+            $ErrorActionPreference = 'Continue'
+            # A call that cannot run must not read the exit code of the tool
+            # before it.
+            $global:LASTEXITCODE = -1
+            $said = @(& codesign @Arguments 2>&1 | ForEach-Object { "$_" }) -join ' / '
+            [pscustomobject] @{ ExitCode = $LASTEXITCODE; Output = $said }
+        }
+        $results = @(Invoke-AdHocSigning -Directory $publishDirectory -Codesign $codesign)
+        foreach ($result in $results) {
+            Write-Host ("{0,-14} {1}{2}" -f "$($result.Result):", $result.Path, $(if ($result.Said) { " ($($result.Said))" } else { '' }))
+        }
+        $signed = @($results | Where-Object Result -ceq 'signed ad hoc')
+        $record.signing.publish = "$($results.Count) Mach-O files: $($results.Count - $signed.Count) already valid, $($signed.Count) signed ad hoc here (vpk's seal with --deep signs them all again)"
+        $record.signing.publish
+    }
+
+    Invoke-Step 'Info.plist' {
+        $text = ConvertTo-InfoPlist -Template ([IO.File]::ReadAllText($plistTemplate)) -Matrix $matrix -Rid $Rid -Identity $Identity -Version $Version -IconFile $icon
+        Set-Content -LiteralPath $infoPlist -Value $text -Encoding utf8NoBOM -NoNewline
+        Invoke-Native @('plutil', '-lint', $infoPlist)
+        $keys = Read-InfoPlist -Text $text
+        foreach ($key in $keys.Keys) { Write-Host "  $key = $($keys[$key])" }
+        $record.minimumSystemVersion = $keys['LSMinimumSystemVersion']
+        "CFBundleIdentifier $($keys['CFBundleIdentifier']), CFBundleExecutable $($keys['CFBundleExecutable']), CFBundleVersion $($keys['CFBundleVersion']), LSMinimumSystemVersion $($keys['LSMinimumSystemVersion'])"
+    }
+}
+
 Invoke-Step 'pack' {
     $dnx = @(Get-Command 'dnx' -CommandType Application -ErrorAction SilentlyContinue)
     if ($dnx.Count -eq 0) {
@@ -282,6 +446,13 @@ Invoke-Step 'pack' {
         $mksquashfs = @(Get-Command 'mksquashfs' -CommandType Application -ErrorAction SilentlyContinue)
         if ($mksquashfs.Count -eq 0) { throw 'mksquashfs was not found on PATH: vpk needs it to make an AppImage. Install the squashfs-tools package.' }
         Write-Host "mksquashfs: $(@(& $mksquashfs[0].Source -version 2>&1)[0])"
+    }
+    if ($system -ceq 'macOS') {
+        # vpk calls codesign by name once, on the bundle, with --deep,
+        # --timestamp, --options runtime and its own entitlements; its lines
+        # below say whether codesign took them with the ad hoc identity.
+        $at = [Array]::IndexOf($packArguments, '--signAppIdentity')
+        Write-Host "Signing: $(Format-CommandLine $packArguments[$at..($at + 1)]) (ad hoc: vpk seals the bundle with codesign --deep -f, which signs UpdateMac and every published file in Contents/MacOS again); codesign: $(@(Get-Command 'codesign' -CommandType Application -ErrorAction SilentlyContinue | ForEach-Object Source)[0])"
     }
     Write-Host ('Running: ' + (Format-CommandLine $vpkCall))
     Invoke-Native $vpkCall
@@ -323,105 +494,307 @@ Invoke-Step 'packed checks' {
     if ([string] (Get-Field $entry 'SHA256') -ine (Get-Sha256 $full)) { throw "releases.$channel.json gives another SHA-256 than the full package's." }
     if ([long] (Get-Field $entry 'Size') -ne (Get-Item -LiteralPath $full).Length) { throw "releases.$channel.json gives another size than the full package's." }
 
-    # The full package holds the AppImage itself.
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $zip = [IO.Compression.ZipFile]::OpenRead($full)
-    try {
-        $inside = @($zip.Entries | Where-Object { $_.FullName -like '*.AppImage' })
-        if ($inside.Count -ne 1) { throw "The full package holds $($inside.Count) AppImage files, not one." }
-        if ($inside[0].Name -cne "$($identityValues.packId).AppImage") { throw "The full package's AppImage is '$($inside[0].FullName)', not '$($identityValues.packId).AppImage'." }
-        $stream = $inside[0].Open()
-        try { $insideHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)).ToLowerInvariant() } finally { $stream.Dispose() }
-    } finally { $zip.Dispose() }
-    if ($insideHash -cne (Get-Sha256 $appImage)) { throw "The AppImage inside the full package differs from $($assets[0])." }
+    if ($system -ceq 'Linux') {
+        # The full package holds the AppImage itself.
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = [IO.Compression.ZipFile]::OpenRead($full)
+        try {
+            $inside = @($zip.Entries | Where-Object { $_.FullName -like '*.AppImage' })
+            if ($inside.Count -ne 1) { throw "The full package holds $($inside.Count) AppImage files, not one." }
+            if ($inside[0].Name -cne "$($identityValues.packId).AppImage") { throw "The full package's AppImage is '$($inside[0].FullName)', not '$($identityValues.packId).AppImage'." }
+            $stream = $inside[0].Open()
+            try { $insideHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)).ToLowerInvariant() } finally { $stream.Dispose() }
+        } finally { $zip.Dispose() }
+        if ($insideHash -cne (Get-Sha256 $download)) { throw "The AppImage inside the full package differs from $($assets[0])." }
 
-    # The AppImage holds the publish unchanged, Velopack's own files and the
-    # desktop entry, with the kept program name and the package id.
-    $extractDirectory = Join-Path $out 'extract'
-    New-Item -ItemType Directory -Force -Path $extractDirectory | Out-Null
-    $run = Invoke-Program $appImage @('--appimage-extract') 'appimage-extract' 300 $extractDirectory
-    if (-not $run.Ended -or $run.ExitCode -ne 0) { throw "--appimage-extract did not end with exit code 0 ($($run.Logs))." }
-    $root = Join-Path $extractDirectory 'squashfs-root'
-    $bin = Join-Path $root 'usr' 'bin'
-    # vpk leaves a few published files out of every package (createdump, the
-    # runtime's crash dump tool, in a self-contained publish): those must be
-    # absent, and every other published file there unchanged.
-    $published = [hashtable]::new([StringComparer]::Ordinal)
-    foreach ($file in Get-ChildItem -LiteralPath $publishDirectory -Recurse -File) { $published[[IO.Path]::GetRelativePath($publishDirectory, $file.FullName)] = Get-Sha256 $file.FullName }
-    $packed = [hashtable]::new([StringComparer]::Ordinal)
-    foreach ($file in Get-ChildItem -LiteralPath $bin -Recurse -File) { $packed[[IO.Path]::GetRelativePath($bin, $file.FullName)] = Get-Sha256 $file.FullName }
-    $comparison = Compare-PackedPayload -Published $published -Packed $packed
-    $different = @($comparison.Problems)
-    $leftOut = @($comparison.LeftOut)
-    $record.checks['left out by vpk'] = if ($leftOut.Count -gt 0) { $leftOut -join ', ' } else { 'nothing' }
-    Write-Host "Left out by vpk, as its pattern says: $($record.checks['left out by vpk'])."
-    if ($different.Count -gt 0) { throw "The AppImage does not hold the publish as vpk packs it: $(@($different | Select-Object -First 10) -join ', ')$(if ($different.Count -gt 10) { ", and $($different.Count - 10) more" })." }
-    $keptCount = $published.Count - $leftOut.Count
-    foreach ($name in 'UpdateNix', 'sq.version') {
-        if (-not (Test-Path -LiteralPath (Join-Path $bin $name) -PathType Leaf)) { throw "The AppImage has no usr/bin/$name, which Velopack needs to update it." }
+        # The AppImage holds the publish unchanged, Velopack's own files and the
+        # desktop entry, with the kept program name and the package id.
+        $extractDirectory = Join-Path $out 'extract'
+        New-Item -ItemType Directory -Force -Path $extractDirectory | Out-Null
+        $run = Invoke-Program $download @('--appimage-extract') 'appimage-extract' 300 $extractDirectory
+        if (-not $run.Ended -or $run.ExitCode -ne 0) { throw "--appimage-extract did not end with exit code 0 ($($run.Logs))." }
+        $root = Join-Path $extractDirectory 'squashfs-root'
+        $bin = Join-Path $root 'usr' 'bin'
+        # vpk leaves a few published files out of every package (createdump, the
+        # runtime's crash dump tool, in a self-contained publish): those must be
+        # absent, and every other published file there unchanged.
+        $published = [hashtable]::new([StringComparer]::Ordinal)
+        foreach ($file in Get-ChildItem -LiteralPath $publishDirectory -Recurse -File) { $published[[IO.Path]::GetRelativePath($publishDirectory, $file.FullName)] = Get-Sha256 $file.FullName }
+        $packed = [hashtable]::new([StringComparer]::Ordinal)
+        foreach ($file in Get-ChildItem -LiteralPath $bin -Recurse -File) { $packed[[IO.Path]::GetRelativePath($bin, $file.FullName)] = Get-Sha256 $file.FullName }
+        $comparison = Compare-PackedPayload -Published $published -Packed $packed
+        $different = @($comparison.Problems)
+        $leftOut = @($comparison.LeftOut)
+        $record.checks['left out by vpk'] = if ($leftOut.Count -gt 0) { $leftOut -join ', ' } else { 'nothing' }
+        Write-Host "Left out by vpk, as its pattern says: $($record.checks['left out by vpk'])."
+        if ($different.Count -gt 0) { throw "The AppImage does not hold the publish as vpk packs it: $(@($different | Select-Object -First 10) -join ', ')$(if ($different.Count -gt 10) { ", and $($different.Count - 10) more" })." }
+        $keptCount = $published.Count - $leftOut.Count
+        foreach ($name in 'UpdateNix', 'sq.version') {
+            if (-not (Test-Path -LiteralPath (Join-Path $bin $name) -PathType Leaf)) { throw "The AppImage has no usr/bin/$name, which Velopack needs to update it." }
+        }
+        $manifest = Get-Content -LiteralPath (Join-Path $bin 'sq.version') -Raw
+        foreach ($text in "<id>$($identityValues.packId)</id>", "<version>$Version</version>") {
+            if (-not $manifest.Contains($text, [StringComparison]::Ordinal)) { throw "The AppImage's usr/bin/sq.version lacks '$text'." }
+        }
+        if (-not (Test-Path -LiteralPath (Join-Path $root 'AppRun') -PathType Leaf)) { throw 'The AppImage has no AppRun.' }
+        $desktopFile = Join-Path $root "$($identityValues.packId).desktop"
+        if (-not (Test-Path -LiteralPath $desktopFile -PathType Leaf)) { throw "The AppImage has no $($identityValues.packId).desktop." }
+        $desktopLines = @(Get-Content -LiteralPath $desktopFile)
+        $categories = $packArguments[[Array]::IndexOf($packArguments, '--categories') + 1]
+        foreach ($line in "Name=$($identityValues.title)", "Exec=$program", "Icon=$($identityValues.packId)", "StartupWMClass=$($identityValues.packId)", "Categories=$categories;") {
+            if ($desktopLines -cnotcontains $line) { throw "The AppImage's desktop entry lacks the line '$line'." }
+        }
+        Remove-Item -LiteralPath $extractDirectory -Recurse -Force
+        "assets as expected; the feed names $($identityValues.packId) $Version; the full package holds the AppImage; the AppImage holds the $keptCount published files vpk keeps unchanged and not the $($leftOut.Count) it leaves out ($($record.checks['left out by vpk'])), UpdateNix, sq.version and the desktop entry (Exec=$program, StartupWMClass=$($identityValues.packId), Categories=$categories;)"
+    } else {
+        # The zip, unpacked with ditto as Archive Utility unpacks it, holds
+        # one bundle named after the identity's title.
+        $bundleFolder = Split-Path -Parent $bundle
+        New-Item -ItemType Directory -Force -Path $bundleFolder | Out-Null
+        Invoke-Native @('ditto', '-x', '-k', $download, $bundleFolder)
+        $top = @(Get-ChildItem -LiteralPath $bundleFolder -Force | ForEach-Object Name)
+        if ($top.Count -ne 1 -or $top[0] -cne (Split-Path -Leaf $bundle)) { throw "The zip holds '$($top -join "', '")', not one '$(Split-Path -Leaf $bundle)'." }
+        $contents = Join-Path $bundle 'Contents'
+        $macos = Join-Path $contents 'MacOS'
+        $resources = Join-Path $contents 'Resources'
+
+        # The Info.plist and the icon made for it, unchanged.
+        $bundlePlist = Join-Path $contents 'Info.plist'
+        if (-not (Test-Path -LiteralPath $bundlePlist -PathType Leaf) -or (Get-Sha256 $bundlePlist) -cne (Get-Sha256 $infoPlist)) { throw "The bundle's Contents/Info.plist is missing or differs from the one made for it ($infoPlist)." }
+        $iconName = Split-Path -Leaf $icon
+        $bundleIcon = Join-Path $resources $iconName
+        if (-not (Test-Path -LiteralPath $bundleIcon -PathType Leaf) -or (Get-Sha256 $bundleIcon) -cne (Get-Sha256 $icon)) { throw "The bundle's Contents/Resources/$iconName is missing or differs from the icon made for it." }
+
+        # Velopack's own files: UpdateMac, and sq.version in Resources with
+        # the symbolic link to it in MacOS, naming this package and version.
+        if (-not (Test-Path -LiteralPath (Join-Path $macos 'UpdateMac') -PathType Leaf)) { throw 'The bundle has no Contents/MacOS/UpdateMac, which Velopack needs to update it.' }
+        $manifestFile = Join-Path $resources 'sq.version'
+        if (-not (Test-Path -LiteralPath $manifestFile -PathType Leaf)) { throw 'The bundle has no Contents/Resources/sq.version.' }
+        $manifest = Get-Content -LiteralPath $manifestFile -Raw
+        foreach ($text in "<id>$($identityValues.packId)</id>", "<version>$Version</version>") {
+            if (-not $manifest.Contains($text, [StringComparison]::Ordinal)) { throw "The bundle's Contents/Resources/sq.version lacks '$text'." }
+        }
+        $link = Get-Item -LiteralPath (Join-Path $macos 'sq.version') -Force -ErrorAction SilentlyContinue
+        if ($null -eq $link -or $link.LinkType -cne 'SymbolicLink') { throw "The bundle's Contents/MacOS/sq.version is not the symbolic link to Resources/sq.version that vpk makes." }
+
+        # The publish, as vpk packs it; none of the files vpk leaves out. Each
+        # file that is not Mach-O is unchanged (codesign --deep keeps its
+        # signature in extended attributes, not in the file). Each Mach-O file,
+        # the main program among them, is only required to be there and still
+        # Mach-O: the seal with codesign --deep -f signs it again, so its bytes
+        # change (its signature is checked in the next step).
+        if (-not (Test-Path -LiteralPath $packedProgram -PathType Leaf)) { throw "The bundle has no Contents/MacOS/$program." }
+        $machOMark = 'Mach-O, signed again by the seal'
+        $publishedMachO = [Collections.Generic.HashSet[string]]::new([string[]] @(Get-MachOFiles $publishDirectory), [StringComparer]::Ordinal)
+        $packedMachO = [Collections.Generic.HashSet[string]]::new([string[]] @(Get-MachOFiles $macos), [StringComparer]::Ordinal)
+        $published = [hashtable]::new([StringComparer]::Ordinal)
+        foreach ($file in Get-ChildItem -LiteralPath $publishDirectory -Recurse -File) {
+            $relative = [IO.Path]::GetRelativePath($publishDirectory, $file.FullName) -replace '\\', '/'
+            $published[$relative] = if ($publishedMachO.Contains($relative)) { $machOMark } else { Get-Sha256 $file.FullName }
+        }
+        $packed = [hashtable]::new([StringComparer]::Ordinal)
+        foreach ($file in Get-ChildItem -LiteralPath $macos -Recurse -File) {
+            if ($file.LinkType) { continue }
+            $relative = [IO.Path]::GetRelativePath($macos, $file.FullName) -replace '\\', '/'
+            $packed[$relative] = if ($packedMachO.Contains($relative)) { $machOMark } else { Get-Sha256 $file.FullName }
+        }
+        $comparison = Compare-PackedPayload -Published $published -Packed $packed
+        $different = @($comparison.Problems)
+        $leftOut = @($comparison.LeftOut)
+        $record.checks['left out by vpk'] = if ($leftOut.Count -gt 0) { $leftOut -join ', ' } else { 'nothing' }
+        Write-Host "Left out by vpk, as its pattern says: $($record.checks['left out by vpk'])."
+        if ($different.Count -gt 0) { throw "The bundle does not hold the publish as vpk packs it: $(@($different | Select-Object -First 10) -join ', ')$(if ($different.Count -gt 10) { ", and $($different.Count - 10) more" })." }
+        $keptCount = $published.Count - $leftOut.Count
+        "assets as expected; the feed names $($identityValues.packId) $Version; the zip holds '$(Split-Path -Leaf $bundle)' with the Info.plist and $iconName made for it, UpdateMac, sq.version and the $keptCount published files vpk keeps ($(@($publishedMachO | Where-Object { -not (Test-VpkLeavesOut -RelativePath $_) }).Count) Mach-O files signed again by the seal, every other one unchanged), and not the $($leftOut.Count) it leaves out ($($record.checks['left out by vpk']))"
     }
-    $manifest = Get-Content -LiteralPath (Join-Path $bin 'sq.version') -Raw
-    foreach ($text in "<id>$($identityValues.packId)</id>", "<version>$Version</version>") {
-        if (-not $manifest.Contains($text, [StringComparison]::Ordinal)) { throw "The AppImage's usr/bin/sq.version lacks '$text'." }
+}
+
+# What codesign says of the packed bundles (release design 2.5.1, step 3).
+# Linux and Windows packages carry no signature.
+Invoke-Step 'packed signature checks' {
+    if ($system -cne 'macOS') {
+        $record.signing.packed = "none: a $system package carries no signature (release design 2.5)"
+        $record.signing.packed
+    } else {
+        $codesignPath = @(Get-Command 'codesign' -CommandType Application -ErrorAction SilentlyContinue | ForEach-Object Source)
+        if ($codesignPath.Count -eq 0) { throw 'codesign was not found on PATH.' }
+        Write-Host "codesign: $($codesignPath[0]); macOS $(& sw_vers -productVersion) on $(& uname -m)"
+        # Each step runs in its own scope, so the bundle's folders are named
+        # again here: the step 'packed checks' set its own.
+        $contents = Join-Path $bundle 'Contents'
+
+        # A judged check that fails is held, not thrown, so that the packed
+        # start still runs: only it shows whether such a bundle starts, on
+        # Apple silicon above all (release design 2.5.1, fallback (a)). Each
+        # part below runs in a try whose catch holds its failure; the step
+        # 'signature verdict', after the packed start, fails the run with
+        # every failure held here.
+        $hold = {
+            param([string] $Part, [Management.Automation.ErrorRecord] $Failure)
+            $message = "${Part}: $($Failure.Exception.Message)"
+            $signingFailures.Add($message)
+            $record.signing.failures = $signingFailures.ToArray()
+            Write-Host "::warning title=Packing $Rid::A judged signature check failed and is held until the packed start has run: $message"
+        }
+
+        # 1. The strict check of the bundle a person unpacks from the zip.
+        try {
+            Write-Host '--- strict check of the zip''s bundle (judged)'
+            $strict = Invoke-Recorded @('codesign', '--verify', '--deep', '--strict', '--verbose=2', $bundle)
+            $record.signing.zipBundleStrict = "exit code $($strict.ExitCode): $($strict.Lines -join ' / ')"
+            if ($strict.ExitCode -ne 0) { throw "codesign --verify --deep --strict refuses the zip's bundle (exit code $($strict.ExitCode)): $($strict.Lines -join ' / ')" }
+            foreach ($text in 'valid on disk', 'satisfies its Designated Requirement') {
+                if (-not $strict.Text.Contains($text, [StringComparison]::Ordinal)) { throw "codesign --verify --deep --strict passed the zip's bundle without saying '$text'." }
+            }
+        } catch { & $hold 'strict check of the zip''s bundle' $_ }
+
+        # 2. The bundle's own signature: ad hoc, under the identity's bundle id.
+        try {
+            Write-Host '--- the bundle''s signature (judged: ad hoc, under the bundle id)'
+            $display = Invoke-Recorded @('codesign', '--display', '--verbose=4', $bundle)
+            if ($display.ExitCode -ne 0) { throw "codesign --display could not read the bundle's signature (exit code $($display.ExitCode))." }
+            if (-not $display.Text.Contains('Signature=adhoc', [StringComparison]::Ordinal)) { throw "The bundle's signature is not ad hoc: codesign --display says no 'Signature=adhoc'." }
+            if (-not ($display.Lines -ccontains "Identifier=$($identityValues.bundleId)")) { throw "The bundle is not signed under its bundle id: codesign --display says no 'Identifier=$($identityValues.bundleId)'." }
+            $flags = @($display.Lines | Where-Object { $_ -match 'flags=' }) | Select-Object -First 1
+            $record.signing.zipBundleSignature = "Signature=adhoc, Identifier=$($identityValues.bundleId), $flags"
+        } catch { & $hold 'the zip''s bundle''s own signature' $_ }
+
+        # 3. Recorded, not judged: the main program's entitlements, UpdateMac's
+        # signature, and Gatekeeper's verdict (a runner's bundle carries no
+        # quarantine mark, so this is the verdict, not the dialog).
+        Write-Host '--- recorded, not judged'
+        $entitlements = Invoke-Recorded @('codesign', '--display', '--entitlements', '-', '--xml', $packedProgram)
+        $record.signing.mainProgramEntitlements = "exit code $($entitlements.ExitCode): $($entitlements.Lines -join ' ')"
+        $updateMac = Invoke-Recorded @('codesign', '--display', '--verbose=2', (Join-Path $bundle 'Contents' 'MacOS' 'UpdateMac'))
+        $record.signing.updateMacSignature = "exit code $($updateMac.ExitCode): $(@($updateMac.Lines | Where-Object { $_ -match '^(Identifier|Signature|CodeDirectory|Format)' }) -join ' / ')"
+        $gatekeeper = Invoke-Recorded @('spctl', '--assess', '--type', 'execute', '--verbose=2', $bundle)
+        $record.signing.gatekeeper = "exit code $($gatekeeper.ExitCode): $($gatekeeper.Lines -join ' / ')"
+
+        # 4. Each Mach-O file of the zip's bundle, one by one (judged).
+        # For the main program codesign verifies the whole bundle (Apple's
+        # Security, DiskRep::bestGuess: "the main executable of a recognized
+        # bundle"), without --strict; part 1 has judged that already.
+        try {
+            Write-Host '--- each Mach-O file of the zip''s bundle (judged)'
+            $zipFiles = Test-EachSignature $contents 'the zip''s bundle'
+            $record.signing.zipBundleFiles = "$($zipFiles.Files.Count) Mach-O files, $($zipFiles.Failed.Count) invalid"
+            if ($zipFiles.Failed.Count -gt 0) { throw "$($zipFiles.Failed.Count) Mach-O file(s) of the zip's bundle fail codesign --verify: $($zipFiles.Failed -join ', ')." }
+        } catch { & $hold 'each Mach-O file of the zip''s bundle' $_ }
+
+        # 5. The bundle inside the full package, which an update unpacks.
+        # vpk's package breaks the bundle's seal: EasyZip keeps no extended
+        # attributes, where the seal put the signatures of the files that are
+        # not Mach-O (vpk 1.2.161 says so itself, OsxPackCommandRunner.cs,
+        # lines 58 and 59), and it stores the symbolic link MacOS/sq.version
+        # as a file sq.version.__symlink (EasyZip.cs, lines 171 to 184). So
+        # whatever verifies the whole bundle is recorded, not judged: the
+        # strict check, and codesign --verify on the main program, which
+        # codesign takes for the bundle itself (Apple's Security,
+        # DiskRep::bestGuess). Judged: the package's bundle holds the zip's
+        # Mach-O files byte for byte, whose signatures part 4 judged, and each
+        # of them but the main program passes codesign --verify on its own
+        # (a Mach-O file carries its signature inside it).
+        $packageFolder = Join-Path $out 'package'
+        try {
+            Write-Host '--- the bundle inside the full package'
+            New-Item -ItemType Directory -Force -Path $packageFolder | Out-Null
+            Invoke-Native @('ditto', '-x', '-k', (Join-Path $releaseDirectory $assets[1]), $packageFolder)
+            $plists = @(Get-ChildItem -LiteralPath $packageFolder -Recurse -File -Filter 'Info.plist' | Where-Object { (Split-Path -Leaf (Split-Path -Parent $_.FullName)) -ceq 'Contents' })
+            if ($plists.Count -ne 1) { throw "The full package holds $($plists.Count) bundles (Contents/Info.plist), not one." }
+            $packageContents = Split-Path -Parent $plists[0].FullName
+            Write-Host "The full package's bundle: $([IO.Path]::GetRelativePath($packageFolder, (Split-Path -Parent $packageContents)))"
+            if ((Get-Sha256 $plists[0].FullName) -cne (Get-Sha256 $infoPlist)) { throw "The full package's Contents/Info.plist differs from the one made for the bundle." }
+            $packageFiles = Test-EachSignature $packageContents 'the package''s bundle'
+            $record.signing.packageBundleFiles = "$($packageFiles.Files.Count) Mach-O files, $(@($packageFiles.Failed | Where-Object { $_ -cne "MacOS/$program" }).Count) invalid besides the main program (recorded)"
+            Write-Host '--- strict check of the package''s bundle (recorded, not judged)'
+            $packageStrict = Invoke-Recorded @('codesign', '--verify', '--deep', '--strict', '--verbose=2', (Split-Path -Parent $packageContents))
+            $record.signing.packageBundleStrict = "recorded, not judged: exit code $($packageStrict.ExitCode): $($packageStrict.Lines -join ' / ')"
+            foreach ($name in "MacOS/$program", 'MacOS/UpdateMac') {
+                if ($packageFiles.Files -cnotcontains $name) { throw "The full package's bundle has no Mach-O file Contents/$name." }
+            }
+            $mainName = "MacOS/$program"
+            $record.signing.packageMainProgram = "recorded, not judged: codesign --verify $(if ($packageFiles.Failed -ccontains $mainName) { 'refuses it (it verifies the package''s bundle)' } else { 'passes it' })"
+            $notSame = @($packageFiles.Files | Where-Object { -not (Test-Path -LiteralPath (Join-Path $contents $_) -PathType Leaf) -or (Get-Sha256 (Join-Path $packageContents $_)) -cne (Get-Sha256 (Join-Path $contents $_)) })
+            if ($notSame.Count -gt 0) { throw "The full package's bundle holds Mach-O files that differ from the zip's bundle's: $($notSame -join ', ')." }
+            $judgedFailed = @($packageFiles.Failed | Where-Object { $_ -cne $mainName })
+            if ($judgedFailed.Count -gt 0) { throw "$($judgedFailed.Count) Mach-O file(s) of the full package's bundle fail codesign --verify: $($judgedFailed -join ', ')." }
+        } catch { & $hold 'the bundle inside the full package' $_ }
+        finally { Remove-Item -LiteralPath $packageFolder -Recurse -Force -ErrorAction SilentlyContinue }
+
+        if ($signingFailures.Count -gt 0) {
+            "$($signingFailures.Count) judged check(s) FAILED, held so that the packed start still runs; the step 'signature verdict' fails the run after it: $($signingFailures -join ' | ')"
+        } else {
+            "the zip's bundle passes codesign --verify --deep --strict and is signed ad hoc as $($identityValues.bundleId) ($flags); all $($zipFiles.Files.Count) Mach-O files of the zip's bundle pass codesign --verify; the package's bundle's $($packageFiles.Files.Count) Mach-O files are the zip's, and all but the main program pass codesign --verify on their own; the package's bundle under the strict check: exit code $($packageStrict.ExitCode) (recorded)"
+        }
     }
-    if (-not (Test-Path -LiteralPath (Join-Path $root 'AppRun') -PathType Leaf)) { throw 'The AppImage has no AppRun.' }
-    $desktopFile = Join-Path $root "$($identityValues.packId).desktop"
-    if (-not (Test-Path -LiteralPath $desktopFile -PathType Leaf)) { throw "The AppImage has no $($identityValues.packId).desktop." }
-    $desktopLines = @(Get-Content -LiteralPath $desktopFile)
-    $categories = $packArguments[[Array]::IndexOf($packArguments, '--categories') + 1]
-    foreach ($line in "Name=$($identityValues.title)", "Exec=$program", "Icon=$($identityValues.packId)", "StartupWMClass=$($identityValues.packId)", "Categories=$categories;") {
-        if ($desktopLines -cnotcontains $line) { throw "The AppImage's desktop entry lacks the line '$line'." }
-    }
-    Remove-Item -LiteralPath $extractDirectory -Recurse -Force
-    "assets as expected; the feed names $($identityValues.packId) $Version; the full package holds the AppImage; the AppImage holds the $keptCount published files vpk keeps unchanged and not the $($leftOut.Count) it leaves out ($($record.checks['left out by vpk'])), UpdateNix, sq.version and the desktop entry (Exec=$program, StartupWMClass=$($identityValues.packId), Categories=$categories;)"
 }
 
 Invoke-Step 'packed start with a window' {
-    # The packed program's own self-check first. When it fails because the
-    # host cannot mount the AppImage (no FUSE), the AppImage runs extracted.
     $logName = "velopack_$($identityValues.packId).log"
-    $velopackLog = Join-Path ([IO.Path]::GetTempPath()) $logName
-    Remove-Item -LiteralPath $velopackLog -Force -ErrorAction SilentlyContinue
-    $run = Invoke-Program $appImage @('--self-check') 'self-check-packed' 180
-    $record.packedStart.appImageRun = 'mounted through FUSE'
-    if (-not ($run.Ended -and $run.ExitCode -eq 0)) {
-        if ($run.Output -notmatch '(?i)fuse|fusermount|cannot mount') {
-            throw "The packed program's --self-check $(if ($run.Ended) { "ended with exit code $($run.ExitCode)" } else { 'did not end within 180 s' }) ($($run.Logs))."
-        }
-        $firstLine = @($run.Output -split "`n" | Where-Object { $_ -match '(?i)fuse|fusermount|cannot mount' })[0]
-        Write-Host "::warning title=Packing $Rid::This host cannot mount the AppImage ($firstLine); it runs extracted (APPIMAGE_EXTRACT_AND_RUN=1) from here on."
-        $record.packedStart.appImageRun = 'extracted (APPIMAGE_EXTRACT_AND_RUN=1): the host could not mount it'
-        $record.packedStart.mountError = $firstLine
-        $env:APPIMAGE_EXTRACT_AND_RUN = '1'
-        $run = Invoke-Program $appImage @('--self-check') 'self-check-packed-extracted' 300
+    if ($system -ceq 'macOS') {
+        # The packed program inside the bundle unpacked from the zip: macOS on
+        # Apple silicon starts no program whose signature is missing or
+        # broken. Velopack's log is removed after it, so that the log below
+        # comes from the bundle opened with open -n.
+        $velopackLog = Join-Path $HOME 'Library' 'Logs' $logName
+        $run = Invoke-Program $packedProgram @('--self-check') 'self-check-packed' 180
         if (-not ($run.Ended -and $run.ExitCode -eq 0)) {
-            throw "The packed program's --self-check, extracted, $(if ($run.Ended) { "ended with exit code $($run.ExitCode)" } else { 'did not end within 300 s' }) ($($run.Logs))."
+            throw "The packed program $packedProgram --self-check $(if ($run.Ended) { "ended with exit code $($run.ExitCode)" } else { 'did not end within 180 s' }) ($($run.Logs)); on Apple silicon a refused signature ends it at once."
+        }
+        Remove-Item -LiteralPath $velopackLog -Force -ErrorAction SilentlyContinue
+    } else {
+        # The packed program's own self-check first. When it fails because the
+        # host cannot mount the AppImage (no FUSE), the AppImage runs extracted.
+        $velopackLog = Join-Path ([IO.Path]::GetTempPath()) $logName
+        Remove-Item -LiteralPath $velopackLog -Force -ErrorAction SilentlyContinue
+        $run = Invoke-Program $download @('--self-check') 'self-check-packed' 180
+        $record.packedStart.appImageRun = 'mounted through FUSE'
+        if (-not ($run.Ended -and $run.ExitCode -eq 0)) {
+            if ($run.Output -notmatch '(?i)fuse|fusermount|cannot mount') {
+                throw "The packed program's --self-check $(if ($run.Ended) { "ended with exit code $($run.ExitCode)" } else { 'did not end within 180 s' }) ($($run.Logs))."
+            }
+            $firstLine = @($run.Output -split "`n" | Where-Object { $_ -match '(?i)fuse|fusermount|cannot mount' })[0]
+            Write-Host "::warning title=Packing $Rid::This host cannot mount the AppImage ($firstLine); it runs extracted (APPIMAGE_EXTRACT_AND_RUN=1) from here on."
+            $record.packedStart.appImageRun = 'extracted (APPIMAGE_EXTRACT_AND_RUN=1): the host could not mount it'
+            $record.packedStart.mountError = $firstLine
+            $env:APPIMAGE_EXTRACT_AND_RUN = '1'
+            $run = Invoke-Program $download @('--self-check') 'self-check-packed-extracted' 300
+            if (-not ($run.Ended -and $run.ExitCode -eq 0)) {
+                throw "The packed program's --self-check, extracted, $(if ($run.Ended) { "ended with exit code $($run.ExitCode)" } else { 'did not end within 300 s' }) ($($run.Logs))."
+            }
         }
     }
     $record.packedStart.selfCheck = "exit code 0: $($run.LastLine)"
 
-    # The real window, through the trial's window script, which finds the
-    # window by its title and requires that it opens and closes cleanly.
+    # The real window, through the trial's window script for this system
+    # ($windowCalls), which finds the window by its title: every call must end
+    # with exit code 0, or the step fails.
     $pwsh = (Get-Process -Id $PID).Path
-    Write-Host ('Running: ' + (Format-CommandLine @('pwsh', '-NoProfile', '-File', $windowScript, '-Program', $appImage, '-Out', $windowDirectory, '-RequireWindow')))
-    & $pwsh -NoProfile -File $windowScript -Program $appImage -Out $windowDirectory -RequireWindow | Out-Host
-    $windowExit = $LASTEXITCODE
-    $record.packedStart.windowScriptExitCode = $windowExit
-    if ($windowExit -ne 0) {
-        throw "Show-TrialWindowOnLinux.ps1 ended with exit code $windowExit on the packed program: its window did not open and close as required (window/summary.md says why)."
+    foreach ($windowCall in $windowCalls) {
+        Write-Host ('Running: ' + (Format-CommandLine (@('pwsh') + $windowCall)))
+        & $pwsh @windowCall | Out-Host
+        $windowExit = $LASTEXITCODE
+        if ($windowExit -ne 0) {
+            throw "$(Format-CommandLine $windowCall[2..($windowCall.Count - 1)]) ended with exit code $windowExit on the packed program: its window did not open and close as required (the .md files in window/ say why)."
+        }
+        $record.packedStart["window script $(Split-Path -Leaf $windowCall[2]) $(if ($windowCall[3] -ceq '-Part') { $windowCall[4] })".TrimEnd()] = 'exit code 0'
     }
-    $platformFile = Join-Path $windowDirectory 'platform-check-xvfb.json'
-    if (-not (Test-Path -LiteralPath $platformFile -PathType Leaf)) { throw 'The packed program wrote no platform check (window/platform-check-xvfb.json).' }
+    $platformFile = Join-Path $windowDirectory $(if ($system -ceq 'macOS') { 'platform-check-macos.json' } else { 'platform-check-xvfb.json' })
+    if (-not (Test-Path -LiteralPath $platformFile -PathType Leaf)) { throw "The packed program wrote no platform check (window/$(Split-Path -Leaf $platformFile))." }
     $platform = Get-Content -LiteralPath $platformFile -Raw | ConvertFrom-Json
     if (Get-Field $platform 'error') { throw "The packed program's platform check broke: $(Get-Field $platform 'error')." }
     foreach ($step in 'fileDialog', 'launcher', 'restart') {
         $result = Get-Field $platform $step
         $record.packedStart["platformCheck $step"] = if ($null -eq $result) { 'not tried' } else { "ok $(Get-Field $result 'ok'): $(Get-Field $result 'detail')" }
     }
+    foreach ($name in 'operatingSystem', 'runtimeIdentifier', 'renderScaling') {
+        $record.packedStart["platformCheck $name"] = "$(Get-Field $platform $name)"
+    }
 
     # Velopack found the package the program runs from: only then does it
     # write its log under the package id, with the manifest's path.
     if (-not (Test-Path -LiteralPath $velopackLog -PathType Leaf)) {
+        if ($system -ceq 'macOS') { throw "Velopack wrote no $logName in ~/Library/Logs: the bundle opened with open -n did not find the package it runs from (Contents/MacOS/UpdateMac and sq.version), so it could never update itself." }
         throw "Velopack wrote no $logName in the temporary folder: the packed program did not find the package it runs from (APPIMAGE did not name the AppImage file), so it could never update itself."
     }
     Copy-Item -LiteralPath $velopackLog -Destination (Join-Path $logDirectory $logName) -Force
@@ -430,14 +803,28 @@ Invoke-Step 'packed start with a window' {
     $record.packedStart.velopackLog = "$velopackLog, $($located.Count) starts located the package"
 
     # What the starts left on disk besides the log, recorded and not judged.
-    $cacheFolder = "/var/tmp/velopack/$($identityValues.packId)"
-    $record.packedStart.velopackCacheFolder = "$cacheFolder $(if (Test-Path -LiteralPath $cacheFolder) { 'exists' } else { 'does not exist' })"
-    $md5 = [Convert]::ToHexString([Security.Cryptography.MD5]::HashData([Text.Encoding]::UTF8.GetBytes("file://$appImage"))).ToLowerInvariant()
-    $thumbnail = Join-Path $HOME '.cache' 'thumbnails' 'normal' "$md5.png"
-    $record.packedStart.thumbnail = "$thumbnail $(if (Test-Path -LiteralPath $thumbnail) { 'exists' } else { 'does not exist' })"
-    "$($record.packedStart.appImageRun); --self-check passed; the window opened and closed with exit code 0; the platform check ran to its end; Velopack located the package ($logName)"
+    if ($system -ceq 'macOS') {
+        $cacheFolder = Join-Path $HOME 'Library' 'Caches' 'velopack' $identityValues.packId
+        $record.packedStart.velopackCacheFolder = "$cacheFolder $(if (Test-Path -LiteralPath $cacheFolder) { 'exists' } else { 'does not exist' })"
+        $record.packedStart.menuBarName = 'read it from window/example-window.png (the bundle''s name, or "Avalonia Application" until #439)'
+        # open -n hands the bundle launchd's environment, not this step's.
+        $record.packedStart.environment = "the --self-check ran with this step's TZ '$env:TZ' and LANG '$env:LANG'; the two starts through open -n ran in launchd's environment, without them (recorded, not judged)"
+        "the packed program's --self-check passed; the bundle opened with open -n showed its example window and closed, and ran the platform check to its end; Velopack located the package ($logName)"
+    } else {
+        $cacheFolder = "/var/tmp/velopack/$($identityValues.packId)"
+        $record.packedStart.velopackCacheFolder = "$cacheFolder $(if (Test-Path -LiteralPath $cacheFolder) { 'exists' } else { 'does not exist' })"
+        $md5 = [Convert]::ToHexString([Security.Cryptography.MD5]::HashData([Text.Encoding]::UTF8.GetBytes("file://$download"))).ToLowerInvariant()
+        $thumbnail = Join-Path $HOME '.cache' 'thumbnails' 'normal' "$md5.png"
+        $record.packedStart.thumbnail = "$thumbnail $(if (Test-Path -LiteralPath $thumbnail) { 'exists' } else { 'does not exist' })"
+        "$($record.packedStart.appImageRun); --self-check passed; the window opened and closed with exit code 0; the platform check ran to its end; Velopack located the package ($logName)"
+    }
 }
-
+# The judged signature checks held by 'packed signature checks' fail the run
+# here, after the packed start has said whether the bundle starts.
+Invoke-Step 'signature verdict' {
+    if ($signingFailures.Count -gt 0) { throw "$($signingFailures.Count) judged signature check(s) failed before the packed start, which ran anyway: $($signingFailures -join ' | ')" }
+    if ($system -ceq 'macOS') { 'every judged signature check passed' } else { "none: a $system package carries no signature" }
+}
 Invoke-Step 'row record' {
     $record.files = @(foreach ($name in $assets) {
             $path = Join-Path $releaseDirectory $name
@@ -455,6 +842,7 @@ $summary.Add('')
 $summary.Add('| Step | Result |')
 $summary.Add('|---|---|')
 foreach ($key in $record.checks.Keys) { $summary.Add("| $key | $(("$($record.checks[$key])") -replace '\|', '/') |") }
+foreach ($key in $record.signing.Keys) { $summary.Add("| signing: $key | $(("$($record.signing[$key])") -replace '\|', '/') |") }
 foreach ($key in $record.packedStart.Keys) { $summary.Add("| packed start: $key | $(("$($record.packedStart[$key])") -replace '\|', '/') |") }
 $summary | ForEach-Object { Write-Host $_ }
 if ($env:GITHUB_STEP_SUMMARY) { $summary | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 }

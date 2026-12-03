@@ -51,7 +51,7 @@ public sealed class R9Tests : StorageCheckedTests
     public void R9_EdgesHaveThreeToOneUnderContrast()
     {
         CollectionAssert.IsSubsetOf(
-            TargetSurfaceCatalog.Surfaces.Select(surface => surface.Key).ToList(),
+            TargetSurfaceCatalog.Surfaces.Select(surface => surface.Name).ToList(),
             Sweep.Subjects.Select(subject => subject.Name).ToList(),
             "The sweep shows every built target surface.");
 

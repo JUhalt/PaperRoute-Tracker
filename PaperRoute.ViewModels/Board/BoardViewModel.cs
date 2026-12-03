@@ -143,6 +143,13 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
     // on the title); today the manuscript page opens (Form1.vb:3352-3372).
     public event EventHandler<CardViewModel>? OpenRequested;
 
+    // Ctrl+F (Form1.vb:2553-2560; shell design 3.3): once the shell shows the
+    // Board, it asks for the search box to take the keyboard with its text
+    // selected, which the Board's view does.
+    public event EventHandler? SearchFocusRequested;
+
+    public void RequestSearchFocus() => SearchFocusRequested?.Invoke(this, EventArgs.Empty);
+
     // The end of every notice a control the trial leaves out gives.
     public const string NotInTrialSuffix = " is not part of the trial.";
 
@@ -403,6 +410,31 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
             Interactions?.Notice(subject + NotInTrialSuffix);
         }
     }
+
+    // How the welcome's "Explore an example library" starts the example as a
+    // second copy (start-up design 2.3, "Relaunch"; build 6, L1). Set, as
+    // Interactions and Navigator are, by the one who makes the window: the
+    // app sets the real relauncher (App.OnFrameworkInitializationCompleted),
+    // tests a fake. Null leaves the link as the trial had it, a notice.
+    public Platform.IRelauncher? Relauncher { get; set; }
+
+    // The welcome's example link (Form1.Example.vb:15-30): the example opens
+    // beside this window, with this library's Online services choices, and
+    // the notice says so, or why it could not.
+    [RelayCommand]
+    private void OpenExample()
+    {
+        if (Relauncher is not { } relauncher)
+        {
+            NotInTrial(ExampleLinkSubject);
+            return;
+        }
+
+        Interactions?.Notice(Platform.ExampleLaunch.Open(relauncher, _session.Settings?.OnlineServices));
+    }
+
+    // The example link's subject in the trial's notice, as the view named it.
+    public const string ExampleLinkSubject = "Opening the example library";
 
     // Form1.vb BoardSearchTextChanged (:1890-1902): each change restarts the
     // wait; the render runs when it ends (BoardSearchDebounceElapsed).

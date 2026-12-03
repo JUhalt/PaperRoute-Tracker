@@ -48,8 +48,9 @@ internal sealed record SweepFrame(string Subject, string ThemeCase, IReadOnlyLis
 // in the window eases (Easing.WaitUntilSteady). The rules (Rules.R5,
 // Rules.R7, Rules.R8, Rules.R9) judge; the sweep only reads.
 //
-// The subjects are every built target surface (TargetSurfaceCatalog, today
-// the Board on the example library) and the style gallery (part 2.4).
+// The subjects are every built target surface (TargetSurfaceCatalog: the
+// Board on the example library, and each state of the start-up windows, at
+// their windows' sizes) and the style gallery (part 2.4).
 // Limits of headless: HeadlessLimits.md
 internal static class Sweep
 {
@@ -66,7 +67,7 @@ internal static class Sweep
     public static IReadOnlyList<SweepSubject> Subjects { get; } =
     [
         .. TargetSurfaceCatalog.Surfaces.Select(surface =>
-            new SweepSubject(surface.Key, surface.Library, 1280, 800, session => surface.Create(session ?? throw new InvalidOperationException($"{surface.Key} needs a library.")))),
+            new SweepSubject(surface.Name, surface.Library, surface.Width, surface.Height, surface.Create)),
         new SweepSubject("Styles/Gallery", null, StyleGallery.ShownWidth, StyleGallery.ShownHeight, _ => new StyleGallery(), view => ((StyleGallery)view).FocusTheFocusedButton()),
     ];
 

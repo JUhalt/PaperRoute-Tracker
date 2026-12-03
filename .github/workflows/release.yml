@@ -5,6 +5,31 @@ on:
   push:
     tags:
       - 'v*'
+  # A run started by hand (#437). GitHub offers one only when this trigger
+  # is in the default branch's file, so the trigger comes before the
+  # rehearsals that will use it. Until they exist, such a run does nothing:
+  # the job below runs only for a pushed v tag. Nothing reads the inputs
+  # yet; each default is the careful choice.
+  workflow_dispatch:
+    inputs:
+      track:
+        description: 'Track of the rehearsal'
+        type: choice
+        options:
+          - preview
+          - stable
+        default: preview
+      identity:
+        description: 'Identity of the rehearsal: its own id, or the release id'
+        type: choice
+        options:
+          - rehearsal
+          - release
+        default: rehearsal
+      keep_draft:
+        description: 'Keep the draft release of the rehearsal'
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ github.ref }}
@@ -16,6 +41,9 @@ permissions:
 jobs:
   release:
     name: Build, Package, and Release Windows x64
+    # Only a pushed v tag builds, packs and publishes. A run started by hand
+    # skips this job, from whichever branch it is started (#437).
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: windows-latest
 
     steps:
@@ -42,7 +70,7 @@ jobs:
       # global.json pins the SDK, and so the runtime a self-contained
       # publish bundles; it moves only with THIRD-PARTY-NOTICES.txt (#269).
       - name: Set up .NET 10
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
