@@ -1,0 +1,69 @@
+# The colour keys Fluent's own parts read, which the Fluent bridge (FluentBridge.cs) points at PaperRoute's tokens, so
+# that menus, tooltips, scroll bars and focus visuals draw in PaperRoute's colours in every theme (decision 10; the
+# harness and style design, part 3.3; question 6 answered "all themes" on 2026-11-28).
+#
+# Read from Avalonia's repository at tag 12.1.6, the version the app builds on, in src/Avalonia.Themes.Fluent/Controls/:
+# every DynamicResource key of a brush or colour type in MenuFlyoutPresenter.xaml, MenuItem.xaml, ToolTip.xaml and
+# ScrollBar.xaml; with "all themes", ComboBox.xaml's two drop-down keys, so menus and the drop-down list look alike; the
+# focus adorner's two brushes in AdornerLayer.xaml (the design's focus-visual row); and MenuScrollViewer.xaml, the menu
+# presenter's scroller, whose keys are all ScrollBar.xaml's too. Keys of other types (thicknesses, sizes, paddings,
+# corner radii, strings) are not colours and are left out.
+#
+# One key per line, two or three cells separated by tabs: the key; where Fluent reads it (file:line at tag 12.1.6); and,
+# for a key Fluent 12.1.6 reads but does not define, "undefined". FluentBridgeTests holds the bridge to this list:
+# every key here has a row (EveryColourKeyTheBridgedThemesReadIsBridged), Fluent defines every key not marked, in Light
+# and Dark, and none that is marked (EveryBridgedKeyExistsInFluent), and every row keeps Fluent's type
+# (EveryBridgedKeyKeepsFluentsType). An upgrade of Avalonia reads the files again and regenerates this list in its own
+# pull request. At tag 12.2.1 the six control files and AdornerLayer.xaml are unchanged, no key is renamed, and
+# ScrollBarButtonBackgroundDisabled gains a definition (Transparent), so its mark goes then.
+ComboBoxDropDownBackground	ComboBox.xaml:169
+ComboBoxDropDownBorderBrush	ComboBox.xaml:170
+MenuFlyoutItemBackground	MenuItem.xaml:59
+MenuFlyoutItemBackgroundDisabled	MenuItem.xaml:186
+MenuFlyoutItemBackgroundPointerOver	MenuItem.xaml:157
+MenuFlyoutItemBackgroundPressed	MenuItem.xaml:172
+MenuFlyoutItemForeground	MenuItem.xaml:60
+MenuFlyoutItemForegroundDisabled	MenuItem.xaml:189
+MenuFlyoutItemForegroundPointerOver	MenuItem.xaml:160
+MenuFlyoutItemForegroundPressed	MenuItem.xaml:174
+MenuFlyoutItemKeyboardAcceleratorTextForeground	MenuItem.xaml:110
+MenuFlyoutItemKeyboardAcceleratorTextForegroundDisabled	MenuItem.xaml:192
+MenuFlyoutItemKeyboardAcceleratorTextForegroundPointerOver	MenuItem.xaml:163
+MenuFlyoutItemKeyboardAcceleratorTextForegroundPressed	MenuItem.xaml:177
+MenuFlyoutPresenterBackground	MenuFlyoutPresenter.xaml:5, MenuItem.xaml:128
+MenuFlyoutPresenterBorderBrush	MenuFlyoutPresenter.xaml:6, MenuItem.xaml:129
+MenuFlyoutSubItemChevron	MenuItem.xaml:116
+MenuFlyoutSubItemChevronDisabled	MenuItem.xaml:195
+MenuFlyoutSubItemChevronPointerOver	MenuItem.xaml:166
+MenuFlyoutSubItemChevronPressed	MenuItem.xaml:180
+MenuFlyoutSubItemChevronSubMenuOpened	MenuItem.xaml:200
+ScrollBarBackground	ScrollBar.xaml:135
+ScrollBarBackgroundPointerOver	ScrollBar.xaml:308
+ScrollBarBorderBrush	ScrollBar.xaml:137
+ScrollBarButtonArrowForeground	ScrollBar.xaml:89, MenuScrollViewer.xaml:49, MenuScrollViewer.xaml:75
+ScrollBarButtonArrowForegroundDisabled	ScrollBar.xaml:123
+ScrollBarButtonArrowForegroundPointerOver	ScrollBar.xaml:105, MenuScrollViewer.xaml:90
+ScrollBarButtonArrowForegroundPressed	ScrollBar.xaml:114
+ScrollBarButtonBackground	ScrollBar.xaml:93
+ScrollBarButtonBackgroundDisabled	ScrollBar.xaml:126	undefined
+ScrollBarButtonBackgroundPointerOver	ScrollBar.xaml:108
+ScrollBarButtonBackgroundPressed	ScrollBar.xaml:117
+ScrollBarButtonBorderBrush	ScrollBar.xaml:94
+ScrollBarButtonBorderBrushDisabled	ScrollBar.xaml:127
+ScrollBarButtonBorderBrushPointerOver	ScrollBar.xaml:109
+ScrollBarButtonBorderBrushPressed	ScrollBar.xaml:118
+ScrollBarForeground	ScrollBar.xaml:136
+ScrollBarPanningThumbBackground	ScrollBar.xaml:48
+ScrollBarThumbBackgroundColor	ScrollBar.xaml:316
+ScrollBarThumbFillDisabled	ScrollBar.xaml:71
+ScrollBarThumbFillPointerOver	ScrollBar.xaml:65
+ScrollBarThumbFillPressed	ScrollBar.xaml:68
+ScrollBarTrackFill	ScrollBar.xaml:149, ScrollBar.xaml:233
+ScrollBarTrackFillPointerOver	ScrollBar.xaml:311
+ScrollBarTrackStroke	ScrollBar.xaml:150, ScrollBar.xaml:234
+ScrollBarTrackStrokePointerOver	ScrollBar.xaml:312
+SystemControlFocusVisualPrimaryBrush	AdornerLayer.xaml:12
+SystemControlFocusVisualSecondaryBrush	AdornerLayer.xaml:15
+ToolTipBackground	ToolTip.xaml:24
+ToolTipBorderBrush	ToolTip.xaml:25
+ToolTipForeground	ToolTip.xaml:23

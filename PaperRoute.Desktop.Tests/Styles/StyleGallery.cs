@@ -43,10 +43,11 @@ internal sealed class StyleGallery : UserControl
 {
     public const int ShownWidth = 1280;
 
-    // 1020 since the page tabs (S5c) were added at the foot of the right
+    // 1160 since Fluent's own parts (S4) were added at the foot of the left
+    // column; 1020 since the page tabs (S5c) were added at the foot of the right
     // column; 960 since the card and pill classes of Appendix C (S5b) were
     // added at the foot of both columns; 900 before.
-    public const int ShownHeight = 1020;
+    public const int ShownHeight = 1160;
 
     private readonly Button _focused;
 
@@ -70,6 +71,7 @@ internal sealed class StyleGallery : UserControl
         AddNav(left);
         AddChipSizes(left);
         AddCardClasses(left);
+        AddFluentParts(left);
 
         AddPills(right);
         AddChips(right);
@@ -384,6 +386,73 @@ internal sealed class StyleGallery : UserControl
         callouts.Children.Add(Card("CalloutInfo", ["callout", "info"], new TextBlock { Text = "Info callout: a note about this page." }));
         callouts.Children.Add(Card("CalloutWarning", ["callout", "warning"], new TextBlock { Text = "Warning callout: check this first." }));
         host.Children.Add(callouts);
+    }
+
+    // Fluent's own parts, which the Fluent bridge colours (FluentBridge;
+    // decision 10): a card's menu as a presenter hosted in the page, with an
+    // item at rest, one hovered (:selected, as a pointer or the arrow keys
+    // select it) and the card menu's off "Delete…"; a tooltip, open; and a
+    // scroller whose bar never hides, so the expanded bar, its track, thumb
+    // and arrows, is drawn. A menu and a tooltip are popups in the app, which
+    // only open on a click or a hover the sweeps do not make
+    // (HeadlessLimits.md, row 6), so the rules judge these hosted ones, and
+    // FluentPopupTests compare the real card menu with this one. A menu is
+    // walked with the arrow keys, not Tab, and its items show where the keys
+    // are by the hovered look (MenuItemHovered), so they are not tab stops
+    // here: R9's focus walk would only take that look off by hand. At the
+    // foot of the left column, so nothing the gallery showed before moves.
+    private static void AddFluentParts(StackPanel host)
+    {
+        host.Children.Add(Caption("CaptionFluentParts", "MENU (REST, HOVERED, OFF), TOOLTIP, SCROLL BAR"));
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+
+        var off = new MenuItem { Name = "MenuItemOff", Header = "Delete…", Classes = { "danger" }, IsEnabled = false };
+        var menu = new MenuFlyoutPresenter
+        {
+            Name = "MenuSpecimen",
+            Width = 200,
+            VerticalAlignment = VerticalAlignment.Top,
+            Items =
+            {
+                new MenuItem { Name = "MenuItemAtRest", Header = "Move to a stage" },
+                With(new MenuItem { Name = "MenuItemHovered", Header = "Hovered item" }, ":selected"),
+                off,
+            },
+        };
+        foreach (MenuItem item in menu.Items.OfType<MenuItem>())
+        {
+            KeyboardNavigation.SetIsTabStop(item, false);
+        }
+
+        row.Children.Add(menu);
+
+        row.Children.Add(With(
+            new ToolTip
+            {
+                Name = "ToolTipSpecimen",
+                Content = "Search the board (Ctrl+F)",
+                VerticalAlignment = VerticalAlignment.Top,
+            },
+            ":open"));
+
+        var lines = new StackPanel { Name = "ScrollSpecimenLines" };
+        for (int line = 1; line <= 8; line++)
+        {
+            lines.Children.Add(new TextBlock { Text = $"Scrolled line {line}", Margin = new Thickness(8, 2, 24, 2) });
+        }
+
+        row.Children.Add(new ScrollViewer
+        {
+            Name = "ScrollSpecimen",
+            Width = 180,
+            Height = 96,
+            VerticalAlignment = VerticalAlignment.Top,
+            AllowAutoHide = false,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Visible,
+            Content = lines,
+        });
+        host.Children.Add(row);
     }
 
     private static void AddTags(StackPanel host)

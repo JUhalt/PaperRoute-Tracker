@@ -98,6 +98,7 @@ public partial class App : Application
         }
 
         ContrastTheme.Register(Resources);
+        FluentBridge.Apply(Resources);
         AppTheme.Of(this);
         InputTemplates.Register();
     }
