@@ -6,16 +6,19 @@ dry run (.github/scripts/Pack-PaperRoute.ps1) without packing anything.
 .EXAMPLE
 pwsh -NoProfile -File .\ManualCertification\Test-PackRules.ps1
 .NOTES
-Release design 5.2, build 22 / PK1a, with PK1b's cases for the packing script
-and PK2's for the Mac rows (Info.plist, ad hoc signing, the Mac dry run).
-No network, no vpk, no codesign: every case calls the module's functions on
-packaging/release-matrix.json, packaging/macos/Info.plist.template, today's
-release.yml, the WinGet manifests and this PowerShell's own assemblies, or on
-doctored copies held in memory, or runs the packing script with -DryRun, which
-runs and writes nothing. The one case that writes is the ad hoc signing case:
-four small files in a new folder under the temporary folder, removed at its
-end, signed by a stand-in for codesign. A case that could pass by reading
-nothing is run again on a doctored copy and must report the fault.
+Release design 5.2, build 22 / PK1a, with PK1b's cases for the packing script,
+PK2's for the Mac rows (Info.plist, ad hoc signing, the Mac dry run) and PK1c's
+for the packed window's class (the Linux window script's xprop line and
+Test-WindowClass.ps1).
+No network, no vpk, no codesign, no xprop: every case calls the module's
+functions on packaging/release-matrix.json, packaging/macos/Info.plist.template,
+today's release.yml, the WinGet manifests and this PowerShell's own assemblies,
+or on doctored copies held in memory, or runs the packing script with -DryRun,
+which runs and writes nothing. Two cases write, each in a new folder under the
+temporary folder that it removes at its end: the ad hoc signing case (four
+small files, signed by a stand-in for codesign) and the class judge's case
+(one small class file per input). A case that could pass by reading nothing is
+run again on a doctored copy and must report the fault.
 
 The first line names the PowerShell that ran the cases and the last line counts
 them. A failed case prints the rule and the input that broke it, and the script
@@ -33,7 +36,7 @@ Write-Host ('Pack rules self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTab
 
 # The number of Invoke-Case calls below. A run that counts fewer has skipped
 # cases, and fails.
-$definedCases = 34
+$definedCases = 36
 $results = [Collections.Generic.List[object]]::new()
 
 # A case's body may return text, which its PASS line shows in brackets.
@@ -660,6 +663,79 @@ Invoke-Case 'ad hoc signing: each Mach-O file without a valid signature is signe
         Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
     }
     Assert-True (-not (Test-Path -LiteralPath $folder)) "The signing case left its folder '$folder'."
+}
+
+# ------------------------------------------- the packed window's class (PK1c)
+
+$linuxWindowScript = Join-Path $repoRoot '.github' 'scripts' 'Show-TrialWindowOnLinux.ps1'
+$classJudge = Join-Path $repoRoot '.github' 'scripts' 'Test-WindowClass.ps1'
+$packedClassLine = 'WM_CLASS(STRING) = "PaperRouteTracker", "JUhalt.PaperRouteTracker.Rehearsal"'
+
+Invoke-Case "window class: the Linux window script keeps xprop's WM_CLASS line of the window it found in window-class.txt, its parameters unchanged" {
+    $text = [IO.File]::ReadAllText($linuxWindowScript)
+    $parseErrors = $null
+    $root = [Management.Automation.Language.Parser]::ParseInput($text, [ref] $null, [ref] $parseErrors)
+    Assert-True ($parseErrors.Count -eq 0) "Show-TrialWindowOnLinux.ps1 does not parse: $(if ($parseErrors.Count -gt 0) { $parseErrors[0].Message })"
+    # Pack-PaperRoute.ps1 calls it with -Program, -Out and -RequireWindow, and build.yml with -Library too.
+    Assert-Same 'Program | Out | Library | RequireWindow | Display' @($root.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath }) "the window script's parameters"
+    $definition = $root.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq 'Select-WindowClassLine' }, $true)
+    Assert-True ($null -ne $definition) 'The window script defines no Select-WindowClassLine.'
+    . ([scriptblock]::Create($definition.Extent.Text))
+    Assert-Same $packedClassLine (Select-WindowClassLine @('_NET_WM_NAME(UTF8_STRING) = "PaperRoute Tracker - Example Library"', $packedClassLine)) 'the line kept from xprop with the class'
+    Assert-Same 'WM_CLASS(STRING) = "PaperRoute.Desktop", "PaperRoute.Desktop"' (Select-WindowClassLine @('WM_CLASS(STRING) = "PaperRoute.Desktop", "PaperRoute.Desktop"')) "the unpacked trial's line"
+    Assert-Same '' (Select-WindowClassLine @('WM_CLASS:  not found.')) 'the line kept from a window without a class'
+    Assert-Same '' (Select-WindowClassLine @()) 'the line kept when xprop gave nothing'
+    # The call on each window found, and the file of its own in the output folder.
+    foreach ($piece in "`$WindowClassFile = 'window-class.txt'", "Invoke-Tool 'xprop' @('-id', `"`$_`", 'WM_CLASS')", "Set-Content -LiteralPath (Join-Path `$Out `$WindowClassFile) -Value `$classLines[0]") {
+        Assert-True $text.Contains($piece, [StringComparison]::Ordinal) "The window script lacks: $piece"
+    }
+    'the line with the class kept, none from a window without one; xprop -id <window> WM_CLASS into window-class.txt'
+}
+
+Invoke-Case 'window class: Test-WindowClass.ps1 passes the package id and refuses another class, a missing file and a line that is not xprop''s' {
+    $folder = Join-Path ([IO.Path]::GetTempPath()) ('PaperRoute-window-class-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $folder | Out-Null
+    try {
+        $judge = {
+            param([string] $Name, [string[]] $Lines, [string] $Expected = 'JUhalt.PaperRouteTracker.Rehearsal')
+            $file = Join-Path $folder "$Name.txt"
+            if ($null -ne $Lines) { Set-Content -LiteralPath $file -Value $Lines -Encoding utf8NoBOM }
+            $printed = @(& $classJudge -ClassFile $file -Expected $Expected 6>&1 | ForEach-Object { "$_" })
+            [pscustomobject] @{ ExitCode = $LASTEXITCODE; Text = $printed -join ' / ' }
+        }
+        $pass = & $judge 'packed' @($packedClassLine)
+        Assert-Same 0 $pass.ExitCode "the exit code for the packed window's line ($($pass.Text))"
+        foreach ($shown in 'Class: JUhalt.PaperRouteTracker.Rehearsal', 'Instance (the process name; not judged): PaperRouteTracker', 'Expected class (the package id): JUhalt.PaperRouteTracker.Rehearsal') {
+            Assert-True $pass.Text.Contains($shown, [StringComparison]::Ordinal) "The pass does not print '$shown': $($pass.Text)"
+        }
+        $faults = @(
+            @{ Name = 'before-pk1c'; Lines = @('WM_CLASS(STRING) = "PaperRouteTracker", "PaperRouteTracker"'); Cause = "class is 'PaperRouteTracker', not the package id" }
+            @{ Name = 'instance-only'; Lines = @('WM_CLASS(STRING) = "JUhalt.PaperRouteTracker.Rehearsal", "PaperRouteTracker"'); Cause = "class is 'PaperRouteTracker', not the package id" }
+            @{ Name = 'lower-case'; Lines = @('WM_CLASS(STRING) = "PaperRouteTracker", "juhalt.paperroutetracker.rehearsal"'); Cause = "class is 'juhalt.paperroutetracker.rehearsal'" }
+            @{ Name = 'release-id'; Lines = @('WM_CLASS(STRING) = "PaperRouteTracker", "JUhalt.PaperRouteTracker"'); Cause = "class is 'JUhalt.PaperRouteTracker', not the package id 'JUhalt.PaperRouteTracker.Rehearsal'" }
+            @{ Name = 'not-found'; Lines = @('WM_CLASS:  not found.'); Cause = 'holds no single xprop line' }
+            @{ Name = 'one-string'; Lines = @('WM_CLASS(STRING) = "PaperRouteTracker"'); Cause = 'holds no single xprop line' }
+            @{ Name = 'empty'; Lines = @(''); Cause = 'holds no single xprop line' }
+            @{ Name = 'missing'; Lines = $null; Cause = 'No class file at' }
+        )
+        foreach ($fault in $faults) {
+            $result = & $judge $fault.Name $fault.Lines
+            Assert-Same 1 $result.ExitCode "the exit code for '$($fault.Name)' ($($result.Text))"
+            Assert-True ($result.Text.Contains('::error title=Packed window class::', [StringComparison]::Ordinal) -and $result.Text.Contains($fault.Cause, [StringComparison]::Ordinal)) "The refusal of '$($fault.Name)' does not name its cause '$($fault.Cause)': $($result.Text)"
+        }
+        # The step that runs it: the window folder of the pack's output, and the rehearsal id of the matrix.
+        $workflow = Read-RepositoryText '.github/workflows/build.yml'
+        foreach ($piece in '-OutputDirectory "$env:GITHUB_WORKSPACE/artifacts/packed-linux-x64"',
+            './.github/scripts/Test-WindowClass.ps1 -ClassFile "$env:GITHUB_WORKSPACE/artifacts/packed-linux-x64/window/window-class.txt" -Expected $expected',
+            '$expected = (Get-Content -LiteralPath packaging/release-matrix.json -Raw | ConvertFrom-Json).identities.rehearsal.packId') {
+            Assert-True $workflow.Contains($piece, [StringComparison]::Ordinal) "build.yml lacks: $piece"
+        }
+        Assert-Same 'JUhalt.PaperRouteTracker.Rehearsal' ($matrixJson | ConvertFrom-Json).identities.rehearsal.packId "the matrix's rehearsal id, as the step reads it"
+    } finally {
+        Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Assert-True (-not (Test-Path -LiteralPath $folder)) "The class case left its folder '$folder'."
+    "the package id passes; $($faults.Count) faults refused, each with its cause"
 }
 
 # ----------------------------------------- the packing script's dry run (PK1b)
