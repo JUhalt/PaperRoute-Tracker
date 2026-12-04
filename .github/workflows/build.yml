@@ -824,9 +824,9 @@ jobs:
   trial-macos:
     name: Avalonia Board trial (macOS, ${{ matrix.machine }})
     runs-on: ${{ matrix.runner }}
-    # More than the steps' limits added up (255 minutes), so that a step that
+    # More than the steps' limits added up (270 minutes), so that a step that
     # runs out of time is recorded and the job goes on to its summary.
-    timeout-minutes: 260
+    timeout-minutes: 275
     strategy:
       fail-fast: false
       matrix:
@@ -1329,6 +1329,7 @@ jobs:
           $work = "$env:GITHUB_WORKSPACE/artifacts/update-${{ matrix.rid }}"
           $root = Join-Path ([IO.Path]::GetTempPath()) ('PaperRoute-Test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
           New-Item -ItemType Directory -Path $root, $work | Out-Null
+          "UPDATE_TEST_ROOT=$root" >> $env:GITHUB_ENV
           ./.github/scripts/Pack-PaperRoute.ps1 -Rid ${{ matrix.rid }} -Mode ci -Identity rehearsal -Track preview `
               -Version $older -OutputDirectory "$work/older" -PublishDirectory $publish
           $olderFull = "$work/older/releases/$id-$older-$channel-full.nupkg"
@@ -1348,6 +1349,48 @@ jobs:
           $code = $LASTEXITCODE
           Copy-Item -LiteralPath (Join-Path $HOME 'Library' 'Logs' "velopack_$id.log") -Destination "$env:OUT/update/" -ErrorAction SilentlyContinue
           exit $code
+
+      # The files a hands-on update on a Mac needs (release design, GM2): N-1's
+      # Portable.zip, and the feed folder (N's full and delta packages, N-1's
+      # full package and the feed file). Also after a failure, with whatever
+      # the step made. The records are in update/ of the macOS results.
+      - name: Keep the update rehearsal's files
+        if: always() && steps.update_mac.outcome != 'skipped'
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $keep = "$env:GITHUB_WORKSPACE/artifacts/update-${{ matrix.rid }}-download"
+          New-Item -ItemType Directory -Force -Path $keep | Out-Null
+          $zip = @(Get-ChildItem -Path "$env:GITHUB_WORKSPACE/artifacts/update-${{ matrix.rid }}/older/releases" -Filter '*-Portable.zip' -File -ErrorAction SilentlyContinue)
+          if ($zip.Count -eq 1) {
+              New-Item -ItemType Directory -Path "$keep/n-minus-1" | Out-Null
+              Copy-Item -LiteralPath $zip[0].FullName -Destination "$keep/n-minus-1/"
+          } else {
+              Write-Host "Not kept, because the step did not make it: N-1's Portable.zip ($($zip.Count) found)"
+          }
+          if ($env:UPDATE_TEST_ROOT -and (Test-Path -LiteralPath "$env:UPDATE_TEST_ROOT/newer/releases" -PathType Container)) {
+              Copy-Item -LiteralPath "$env:UPDATE_TEST_ROOT/newer/releases" -Destination $keep -Recurse
+          } else {
+              Write-Host 'Not kept, because the step did not make it: the feed folder'
+          }
+          $kept = @(Get-ChildItem -LiteralPath $keep -Recurse -File)
+          if ($kept.Count -eq 0) {
+              Write-Host '::warning title=Update rehearsal on macOS::The step made no files to keep.'
+              exit 0
+          }
+          $kept | ForEach-Object { Write-Host ('{0,12:N0}  {1}' -f $_.Length, [IO.Path]::GetRelativePath($keep, $_.FullName)) }
+
+      - name: Upload the update rehearsal's files
+        if: always() && steps.update_mac.outcome != 'skipped'
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PaperRoute-update-${{ matrix.rid }}
+          path: artifacts/update-${{ matrix.rid }}-download/
+          if-no-files-found: warn
+          retention-days: 14
 
       # summary.md: for each step above, whether it worked, then the test
       # counts. The details are in the other files of the artifact.
