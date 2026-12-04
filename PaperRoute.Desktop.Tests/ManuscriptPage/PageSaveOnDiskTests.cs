@@ -660,6 +660,45 @@ public sealed class PageSaveOnDiskTests : StorageCheckedTests
         Assert.AreEqual(0, events, "A refused write raised an event.");
     }
 
+    // LibrarySaveTests.ASaveAfterALoadThatFailedIsRefused for the page's
+    // writes: a library file the load could not read is never saved over, and
+    // the author file is not written ahead of a library write that cannot
+    // follow. A page save with a page-made person, a retry and a delete are
+    // each refused, raise nothing and change no file, authors.json included.
+    // (After a failed load the session holds no record, so the delete would be
+    // refused for the missing id as well; the page save is the row a check
+    // moved out of the shared start would let through.)
+    [TestMethod]
+    public async Task APageSaveAfterALoadThatFailedIsRefused()
+    {
+        Directory.CreateDirectory(DataDirectory);
+        new AuthorLibraryRepository(DataDirectory).Save(new AuthorLibraryData());
+        await File.WriteAllTextAsync(LibraryFile, "{ this is not a library");
+        using DiskLibrarySession session = await LoadedSession();
+        Assert.AreEqual("Library could not be loaded safely.", session.StartupNotice);
+        Manuscript paper = Paper("Saved over a library that could not be read");
+        var copy = new WorkingCopy();
+        copy.Load(paper, session.ReadAuthorLibrary());
+        copy.Edit(working => working.Title = "Never written");
+        Manuscript candidate = Candidate(copy);
+        AddPerson(copy, NewPerson("Never written"), ref candidate);
+        IReadOnlyDictionary<string, string> before = FileState(_root);
+        int events = 0;
+        session.SaveStateChanged += (_, _) => events++;
+        session.LibraryChanged += (_, _) => events++;
+
+        Assert.AreEqual(ManuscriptSaveOutcome.Refused, (await session.SaveManuscriptAsync(candidate, copy.Delta, CancellationToken.None)).Outcome,
+            "A page save after a load that could not read the library was not refused.");
+        Assert.AreEqual(ManuscriptSaveOutcome.Refused, (await session.RetryLibrarySaveAsync(CancellationToken.None)).Outcome,
+            "A retry after a load that could not read the library was not refused.");
+        Assert.AreEqual(ManuscriptSaveOutcome.Refused, (await session.DeleteManuscriptAsync(paper.Id, CancellationToken.None)).Outcome,
+            "A delete after a load that could not read the library was not refused.");
+        CollectionAssert.AreEquivalent(before.ToArray(), FileState(_root).ToArray(), "A refused page write changed a file.");
+        Assert.AreEqual(0, events, "A refused write raised an event.");
+        Assert.IsEmpty(session.Manuscripts, "A refused page save reached the session's records.");
+        Assert.IsFalse(session.LastLibrarySaveFailed);
+    }
+
     private async Task<DiskLibrarySession> LoadedSession()
     {
         var session = new DiskLibrarySession(DataDirectory, ManagedDirectory, _root, LibraryKind.Example, LargeLibraryFixture.Today);
