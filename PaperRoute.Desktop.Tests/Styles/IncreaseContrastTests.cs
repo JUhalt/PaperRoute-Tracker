@@ -12,8 +12,9 @@ namespace PaperRoute.Desktop.Tests.Styles;
 // with the system's Light or Dark (Avalonia.Native's NativePlatformSettings);
 // Windows reports its contrast themes with their own six colours; Linux
 // reports no contrast. Off Windows the set is Hcblack in Dark and the
-// fallback in Light, the default of that design's question 3, which the
-// maintainer has not answered yet.
+// fallback in Light, as that design's question 3 was answered on 2026-12-04:
+// the contrast themes in both, confirmed once the maintainer has seen two
+// pictures from a real Mac.
 //
 // Every test drives a platform of its own (FakePlatformSettings) and names
 // the system it plays: no test reads this machine's contrast setting except

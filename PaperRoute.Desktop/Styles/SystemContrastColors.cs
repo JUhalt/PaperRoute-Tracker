@@ -107,9 +107,13 @@ public readonly record struct SystemContrastColors(
     // them, whatever its Light or Dark. Elsewhere a fixed set by the system's
     // Light or Dark: Hcblack in Dark, the fallback in Light. Off Windows only
     // a Mac reports a contrast theme (its "Increase contrast", which Avalonia
-    // reports with the system's variant); Linux reports none. Whether a Mac
-    // takes these sets at all, or keeps the normal Light and Dark, is that
-    // design's question 3, not answered yet: this is its default.
+    // reports with the system's variant); Linux reports none. That a Mac
+    // takes these sets is that design's question 3, answered on 2026-12-04:
+    // the contrast themes in both, confirmed once the maintainer has seen two
+    // pictures from a real Mac. Keeping the normal Light and Dark instead
+    // would be a change in ContrastPreference.FromPlatform (no contrast
+    // theme off Windows), not here: AppTheme shows a contrast variant for
+    // any set while a contrast theme is on.
     public static SystemContrastColors ReadFor(bool isWindows, bool isDark)
     {
         if (isWindows)
