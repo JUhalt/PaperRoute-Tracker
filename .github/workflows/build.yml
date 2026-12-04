@@ -637,6 +637,16 @@ jobs:
         shell: pwsh
         run: ./ManualCertification/Test-PackRules.ps1
 
+      # Build 22 / VF1: the release asset verifier's self-test on Ubuntu, as in
+      # the Windows Build job: today's one Windows row, and one draft of every
+      # row of the matrix from row records, with synthetic files and a local
+      # stand-in for gh (no network, nothing run). It prints the PowerShell
+      # that ran it, each case and the count, and fails on a failed case or on
+      # fewer cases than it defines.
+      - name: Verify release asset checks with synthetic fixtures
+        shell: pwsh
+        run: ./ManualCertification/Test-ReleaseAssetVerifier.ps1 -RunName ci
+
       - name: Restore the core tests
         run: dotnet restore PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj
 
