@@ -1,0 +1,779 @@
+using System.ComponentModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using PaperRoute.ViewModels.ManuscriptPage;
+using PaperRoute.ViewModels.Online;
+
+namespace PaperRoute.ViewModels.Stage;
+
+// The one state machine every Stage panel runs on (build 7's design, 2.2):
+// five steps, Stop of two kinds, run numbers, the worker rule, failures put
+// into words on the worker, snapshots, side runs, Select all and none, row
+// actions as one-row applies, apply only by the person, recording on arrival,
+// Abandon and the elapsed time. One per open panel. It never touches the
+// network, a file or the gate: it calls its adapter and IOnlineServices only.
+//
+// Everything here runs on the interface thread except the adapter's RunAsync
+// and a side run's work, which run on a worker (Task.Run) and come back
+// through the caller's context, as DiskLibrarySession's save does
+// (DiskLibrarySession.SaveAsync). Why a worker: the gate reads a stored key
+// on the thread that starts a send, and on Linux and macOS the key store must
+// not wait on the interface thread (rule 2).
+public sealed partial class StageViewModel : ObservableObject
+{
+    // The machine's own words: the run line while a keep-found Stop waits
+    // for what the run found, and the panel's line once an apply has made
+    // input wait for ApplyingHintDelay.
+    public const string StoppingText = "Stopping...";
+
+    public const string ApplyingText = "Applying...";
+
+    public static readonly TimeSpan ApplyingHintDelay = TimeSpan.FromMilliseconds(200);
+
+    private readonly IStageAdapter _adapter;
+    private readonly IOnlineServices _services;
+    private readonly ITicker _ticker;
+    private readonly IDebouncer _applyingHint;
+
+    // The last run number given, to a run or a side run (rule 1).
+    private int _runs;
+
+    // The number of the run going on, and of the side run going on; 0 for
+    // none. A result, sentence or failure of any other number is dropped.
+    private int _live;
+    private int _sideLive;
+
+    private CancellationTokenSource? _cancel;
+    private CancellationTokenSource? _sideCancel;
+
+    // The snapshot taken when Run was pressed, while Before Sending asks.
+    private object? _waitingSnapshot;
+
+    // Keeping "Don't ask again" before the run starts.
+    private bool _sending;
+
+    private DateTimeOffset _startStamp;
+    private bool _hidden;
+
+    [ObservableProperty]
+    private StageStep _step = StageStep.Input;
+
+    [ObservableProperty]
+    private bool _isOpen = true;
+
+    // The panel's one polite line: progress, Stop, failures, refusals and a
+    // row action's result.
+    [ObservableProperty]
+    private string _statusLine = string.Empty;
+
+    // Why Run is off for the service; empty when the service may run.
+    [ObservableProperty]
+    private string _blockReason = string.Empty;
+
+    [ObservableProperty]
+    private IReadOnlyList<FieldProblem> _inputProblems = [];
+
+    // A keep-found Stop waits for what the run found.
+    [ObservableProperty]
+    private bool _isStopping;
+
+    [ObservableProperty]
+    private bool _isSideRunning;
+
+    [ObservableProperty]
+    private StageReview? _review;
+
+    // "3 of 7 selected": the checked rows of the rows that can be used.
+    [ObservableProperty]
+    private string _selectionLine = string.Empty;
+
+    [ObservableProperty]
+    private string _applyLabel = string.Empty;
+
+    [ObservableProperty]
+    private string _summaryLine = string.Empty;
+
+    // Input waits while an apply runs; no control is disabled, so focus does
+    // not move (rule 9, as the manuscript page's save does).
+    [ObservableProperty]
+    private bool _isInputBlocked;
+
+    [ObservableProperty]
+    private TimeSpan _elapsed;
+
+    // Before Sending's "Don't ask again" box.
+    [ObservableProperty]
+    private bool _dontAskAgain;
+
+    // The row a row action came from: the keyboard goes back to it.
+    [ObservableProperty]
+    private UseRow? _returnRow;
+
+    public StageViewModel(IStageAdapter adapter, IOnlineServices services, ITicker ticker, IDebouncer applyingHint)
+    {
+        ArgumentNullException.ThrowIfNull(adapter);
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(ticker);
+        ArgumentNullException.ThrowIfNull(applyingHint);
+        _adapter = adapter;
+        _services = services;
+        _ticker = ticker;
+        _applyingHint = applyingHint;
+
+        // Rule 6: the block is read when the panel opens and again when the
+        // gate's choices change; the input when it opens and when it changes.
+        _services.Changed += OnServicesChanged;
+        _adapter.InputChanged += OnInputChanged;
+        _ticker.Tick += OnTick;
+        ReadBlock();
+        ReadInput();
+        Refresh();
+    }
+
+    // The panel closed: after a successful Apply (with its notice), Close
+    // or Abandon.
+    public event EventHandler<StageClosedEventArgs>? Closed;
+
+    public IStageAdapter Adapter => _adapter;
+
+    public StageTexts Texts => _adapter.Texts;
+
+    public bool CanRun =>
+        IsOpen && Step == StageStep.Input && !IsSideRunning && BlockReason.Length == 0 && InputProblems.Count == 0;
+
+    private bool CanSend => IsOpen && Step == StageStep.Consent && !_sending && BlockReason.Length == 0;
+
+    private bool InConsent => IsOpen && Step == StageStep.Consent && !_sending;
+
+    private bool CanStop => IsOpen && ((Step == StageStep.Running && _live != 0 && !IsStopping) || IsSideRunning);
+
+    private bool InReview => IsOpen && Step == StageStep.Review && Review is not null;
+
+    private bool CanApply => InReview && !IsSideRunning && CheckedCount > 0;
+
+    private bool CanSelect => InReview && _adapter.Select is not null;
+
+    private bool CanClose => IsOpen && Step is StageStep.Input or StageStep.Review;
+
+    private int CheckedCount => Review?.Rows.Count(row => row.IsChecked) ?? 0;
+
+    // Run: the input and the block are read again, then the snapshot is
+    // taken on this thread (rule 12). An assistant's send that asks first
+    // goes to Before Sending; readiness was read before it (rule 7).
+    [RelayCommand(CanExecute = nameof(CanRun))]
+    private void Run()
+    {
+        ReadInput();
+        ReadBlock();
+        if (!CanRun)
+        {
+            Refresh();
+            return;
+        }
+
+        object snapshot = _adapter.TakeSnapshot();
+        if (_adapter.AssistantFeature is { } feature && _services.NeedsBeforeSending(feature))
+        {
+            _waitingSnapshot = snapshot;
+            DontAskAgain = false;
+            StatusLine = string.Empty;
+            Step = StageStep.Consent;
+            Refresh();
+            return;
+        }
+
+        StartRun(snapshot);
+    }
+
+    // Before Sending's Send: "Don't ask again" is kept only now, and only
+    // with the box checked (rule 8).
+    [RelayCommand(CanExecute = nameof(CanSend))]
+    private void Send()
+    {
+        if (!CanSend || _waitingSnapshot is not { } snapshot)
+        {
+            return;
+        }
+
+        if (DontAskAgain && _adapter.AssistantFeature is { } feature)
+        {
+            _ = KeepThenRunAsync(feature, snapshot);
+            return;
+        }
+
+        _waitingSnapshot = null;
+        StartRun(snapshot);
+    }
+
+    // Before Sending's Cancel: back to Input, nothing sent, nothing kept.
+    [RelayCommand(CanExecute = nameof(InConsent))]
+    private void CancelBeforeSending()
+    {
+        if (!InConsent)
+        {
+            return;
+        }
+
+        _waitingSnapshot = null;
+        DontAskAgain = false;
+        Step = StageStep.Input;
+        Refresh();
+    }
+
+    // Rule 4. A side run stops as a discarding run does.
+    [RelayCommand(CanExecute = nameof(CanStop))]
+    private void Stop()
+    {
+        if (IsSideRunning)
+        {
+            _sideCancel?.Cancel();
+            _sideLive = 0;
+            IsSideRunning = false;
+            StatusLine = Texts.Stopped;
+            Refresh();
+            return;
+        }
+
+        if (Step != StageStep.Running || _live == 0 || IsStopping)
+        {
+            return;
+        }
+
+        _cancel?.Cancel();
+        if (_adapter.Stop == StopKind.KeepFound)
+        {
+            IsStopping = true;
+            StatusLine = StoppingText;
+            Refresh();
+            return;
+        }
+
+        _live = 0;
+        StopClock();
+        Step = StageStep.Input;
+        StatusLine = Texts.Stopped;
+        Refresh();
+    }
+
+    // The only way an adapter's ApplyAsync is called (rule 5).
+    [RelayCommand(CanExecute = nameof(CanApply))]
+    private void Apply()
+    {
+        if (!CanApply)
+        {
+            return;
+        }
+
+        StageReview review = Review!;
+        _ = WaitForChangeAsync(() => _adapter.ApplyAsync(review), closesWhenDone: true, row: null);
+    }
+
+    // Back to Input, the input kept.
+    [RelayCommand(CanExecute = nameof(InReview))]
+    private void Back()
+    {
+        if (!InReview)
+        {
+            return;
+        }
+
+        CancelSideRun();
+        DropReview();
+        StatusLine = string.Empty;
+        Step = StageStep.Input;
+        ReadInput();
+        ReadBlock();
+        Refresh();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanClose))]
+    private void Close()
+    {
+        if (!CanClose)
+        {
+            return;
+        }
+
+        CancelSideRun();
+        Shut(null);
+    }
+
+    // Rule 14: each row's box becomes whether the row can be used and passes
+    // the adapter's filter.
+    [RelayCommand(CanExecute = nameof(CanSelect))]
+    private void SelectAll()
+    {
+        if (!CanSelect)
+        {
+            return;
+        }
+
+        Func<UseRow, bool>? filter = _adapter.Select?.Filter;
+        foreach (UseRow row in Review!.Rows)
+        {
+            row.IsChecked = row.CanUse && (filter is null || filter(row));
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanSelect))]
+    private void SelectNone()
+    {
+        if (!CanSelect)
+        {
+            return;
+        }
+
+        foreach (UseRow row in Review!.Rows)
+        {
+            row.IsChecked = false;
+        }
+    }
+
+    // A row action's button (rule 13): a one-row apply. Input waits; a
+    // refused or failed change leaves the row's box and status as they were
+    // and shows its sentence; the keyboard goes back to the row.
+    public Task PressRowActionAsync(UseRow row, RowAction action)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(action);
+        if (!InReview || IsSideRunning || !Review!.Rows.Contains(row) || !row.Actions.Contains(action))
+        {
+            return Task.CompletedTask;
+        }
+
+        return WaitForChangeAsync(() => action.Act(row), closesWhenDone: false, row: row);
+    }
+
+    // A review action's button: a second apply closes the panel when it
+    // succeeds, as Apply does; the others leave the review with their
+    // sentence.
+    public Task PressReviewActionAsync(ReviewAction action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        if (!InReview || IsSideRunning || !Review!.Actions.Contains(action))
+        {
+            return Task.CompletedTask;
+        }
+
+        StageReview review = Review!;
+        return WaitForChangeAsync(() => action.Act(review), action.ClosesWhenDone, row: null);
+    }
+
+    // A short network step inside Input or Review (Look Up Facts' name
+    // search, Find Journals' examples), with the same rules as a run: the
+    // snapshot is taken by the caller on this thread, the work runs on a
+    // worker with its own number and token, Stop stops it, a failure is put
+    // into words on the worker, and publish runs here. True when publish ran.
+    public async Task<bool> SideRunAsync<TResult>(object snapshot, Func<StageRunContext, Task<TResult>> work, Action<TResult> publish)
+        where TResult : notnull
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(work);
+        ArgumentNullException.ThrowIfNull(publish);
+        ReadBlock();
+        if (!IsOpen || Step is not (StageStep.Input or StageStep.Review) || IsSideRunning || BlockReason.Length > 0)
+        {
+            Refresh();
+            return false;
+        }
+
+        SynchronizationContext ui = InterfaceContext();
+        int number = ++_runs;
+        _sideLive = number;
+        var cancel = new CancellationTokenSource();
+        _sideCancel = cancel;
+        IsSideRunning = true;
+        StatusLine = string.Empty;
+        Refresh();
+
+        var context = new StageRunContext(snapshot, cancel.Token, sentence => ui.Post(_ => ShowProgress(number, sentence), null));
+        RunEnd end = await OnWorker(async run => (object)await work(run).ConfigureAwait(false), context);
+        if (number != _sideLive)
+        {
+            return false;
+        }
+
+        _sideLive = 0;
+        IsSideRunning = false;
+        bool published = false;
+        switch (end.Kind)
+        {
+            case RunEndKind.Found:
+                publish((TResult)end.Result!);
+                published = true;
+                break;
+            case RunEndKind.Stopped:
+                StatusLine = Texts.Stopped;
+                break;
+            default:
+                StatusLine = end.Words;
+                break;
+        }
+
+        Refresh();
+        return published;
+    }
+
+    // Another manuscript opened or the host dropped (rule 10): any run is
+    // cancelled and dropped, the panel closes, nothing is said or written.
+    public void Abandon()
+    {
+        _cancel?.Cancel();
+        _live = 0;
+        CancelSideRun();
+        _waitingSnapshot = null;
+        if (IsOpen)
+        {
+            Shut(null);
+        }
+    }
+
+    // The host's page was hidden (IPage.Hidden): the ticker stops, as a
+    // hidden page stops its timers. The run itself goes on, and its review
+    // waits (question 2's default; a "no" stops it here with Stop()).
+    public void Hidden()
+    {
+        _hidden = true;
+        _ticker.Stop();
+    }
+
+    // The host's page shows again: the elapsed time is read from the run's
+    // start stamp, and the ticker starts again while a run goes on.
+    public void Shown()
+    {
+        _hidden = false;
+        if (IsOpen && _live != 0)
+        {
+            Elapsed = _ticker.Now - _startStamp;
+            _ticker.Start();
+        }
+    }
+
+    private void StartRun(object snapshot)
+    {
+        SynchronizationContext ui = InterfaceContext();
+        int number = ++_runs;
+        _live = number;
+        var cancel = new CancellationTokenSource();
+        _cancel = cancel;
+        IsStopping = false;
+        StatusLine = string.Empty;
+        DropReview();
+        Step = StageStep.Running;
+        _startStamp = _ticker.Now;
+        Elapsed = TimeSpan.Zero;
+        if (!_hidden)
+        {
+            _ticker.Start();
+        }
+
+        Refresh();
+        var context = new StageRunContext(snapshot, cancel.Token, sentence => ui.Post(_ => ShowProgress(number, sentence), null));
+        _ = FinishRunAsync(number, context);
+    }
+
+    private async Task FinishRunAsync(int number, StageRunContext context)
+    {
+        RunEnd end = await OnWorker(_adapter.RunAsync, context);
+
+        // Stopped (a discarding Stop), abandoned, or a newer run: dropped.
+        if (number != _live)
+        {
+            return;
+        }
+
+        _live = 0;
+        StopClock();
+        bool stoppedEarly = IsStopping;
+        IsStopping = false;
+        if (end.Kind != RunEndKind.Found)
+        {
+            StatusLine = end.Kind == RunEndKind.Stopped ? Texts.Stopped : end.Words;
+            Step = StageStep.Input;
+            ReadInput();
+            ReadBlock();
+            Refresh();
+            return;
+        }
+
+        StageReview review = _adapter.ReviewOf(end.Result!);
+        ShowReview(review, stoppedEarly);
+        if (_adapter.RecordsOnArrival)
+        {
+            await WaitForChangeAsync(() => _adapter.RecordOnArrivalAsync(review), closesWhenDone: false, row: null);
+        }
+    }
+
+    // On a worker: the work, and its failure put into words there (rule 3).
+    // A cancellation that Stop asked for is a Stop, not a failure.
+    private Task<RunEnd> OnWorker(Func<StageRunContext, Task<object>> work, StageRunContext context)
+    {
+        string? serviceId = _adapter.ServiceId;
+        IOnlineServices services = _services;
+        return Task.Run(async () =>
+        {
+            try
+            {
+                return RunEnd.Found(await work(context).ConfigureAwait(false));
+            }
+            catch (OperationCanceledException) when (context.Cancel.IsCancellationRequested)
+            {
+                return RunEnd.Stopped;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                return RunEnd.Failed(services.FailureWords(serviceId, ex));
+            }
+        });
+    }
+
+    // Apply, a row action, a review action or a recording on arrival: input
+    // waits, "Applying..." shows after ApplyingHintDelay, and the outcome
+    // decides where the panel goes.
+    private async Task WaitForChangeAsync(Func<Task<StageOutcome>> change, bool closesWhenDone, UseRow? row)
+    {
+        string lineBefore = StatusLine;
+        bool rowWasChecked = row?.IsChecked ?? false;
+        string rowStatus = row?.Status ?? string.Empty;
+        Step = StageStep.Applying;
+        IsInputBlocked = true;
+        ReturnRow = null;
+        Refresh();
+        _applyingHint.Restart(ApplyingHintDelay, ShowApplying);
+        StageOutcome outcome;
+        try
+        {
+            outcome = await change();
+        }
+        catch
+        {
+            if (IsOpen)
+            {
+                Step = StageStep.Review;
+            }
+
+            throw;
+        }
+        finally
+        {
+            _applyingHint.Stop();
+            IsInputBlocked = false;
+            Refresh();
+        }
+
+        if (!IsOpen)
+        {
+            return;
+        }
+
+        if (outcome.Succeeded && closesWhenDone)
+        {
+            Shut(outcome.Message);
+            return;
+        }
+
+        if (!outcome.Succeeded && row is not null)
+        {
+            row.IsChecked = rowWasChecked;
+            row.Status = rowStatus;
+        }
+
+        Step = StageStep.Review;
+        ReturnRow = row;
+        StatusLine = outcome.Message.Length > 0 ? outcome.Message : lineBefore;
+        UpdateCounts();
+        Refresh();
+    }
+
+    private void ShowApplying()
+    {
+        if (Step == StageStep.Applying)
+        {
+            StatusLine = ApplyingText;
+        }
+    }
+
+    private async Task KeepThenRunAsync(string feature, object snapshot)
+    {
+        _sending = true;
+        Refresh();
+        try
+        {
+            await _services.KeepDontAskAgainAsync(feature);
+        }
+        finally
+        {
+            _sending = false;
+        }
+
+        if (!IsOpen || Step != StageStep.Consent || !ReferenceEquals(_waitingSnapshot, snapshot))
+        {
+            Refresh();
+            return;
+        }
+
+        _waitingSnapshot = null;
+        ReadBlock();
+        if (BlockReason.Length > 0)
+        {
+            Step = StageStep.Input;
+            Refresh();
+            return;
+        }
+
+        StartRun(snapshot);
+    }
+
+    private void ShowProgress(int number, string sentence)
+    {
+        bool live = (number == _live && Step == StageStep.Running && !IsStopping) || (number == _sideLive && IsSideRunning);
+        if (live && IsOpen)
+        {
+            StatusLine = sentence;
+        }
+    }
+
+    private void ShowReview(StageReview review, bool stoppedEarly)
+    {
+        DropReview();
+        foreach (UseRow row in review.Rows)
+        {
+            row.PropertyChanged += OnRowChanged;
+        }
+
+        Review = review;
+        Step = StageStep.Review;
+        StatusLine = stoppedEarly ? Texts.StoppedEarly : review.Rows.Count == 0 ? Texts.NothingFound : string.Empty;
+        UpdateCounts();
+        Refresh();
+    }
+
+    private void DropReview()
+    {
+        if (Review is null)
+        {
+            return;
+        }
+
+        foreach (UseRow row in Review.Rows)
+        {
+            row.PropertyChanged -= OnRowChanged;
+        }
+
+        Review = null;
+        ReturnRow = null;
+        SelectionLine = string.Empty;
+        ApplyLabel = string.Empty;
+        SummaryLine = string.Empty;
+    }
+
+    private void OnRowChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(UseRow.IsChecked))
+        {
+            UpdateCounts();
+            Refresh();
+        }
+    }
+
+    private void UpdateCounts()
+    {
+        if (Review is not { } review)
+        {
+            return;
+        }
+
+        int count = CheckedCount;
+        int usable = review.Rows.Count(row => row.CanUse);
+        SelectionLine = count.ToString(CultureInfo.CurrentCulture) + " of " + usable.ToString(CultureInfo.CurrentCulture) + " selected";
+        ApplyLabel = Texts.ApplyLabel(count);
+        SummaryLine = review.Summarise();
+    }
+
+    private void CancelSideRun()
+    {
+        _sideCancel?.Cancel();
+        _sideLive = 0;
+        IsSideRunning = false;
+    }
+
+    private void Shut(string? notice)
+    {
+        IsOpen = false;
+        _ticker.Stop();
+        _applyingHint.Stop();
+        _services.Changed -= OnServicesChanged;
+        _adapter.InputChanged -= OnInputChanged;
+        _ticker.Tick -= OnTick;
+        Refresh();
+        Closed?.Invoke(this, new StageClosedEventArgs(notice));
+    }
+
+    private void StopClock()
+    {
+        Elapsed = _ticker.Now - _startStamp;
+        _ticker.Stop();
+    }
+
+    private void OnTick(object? sender, EventArgs e)
+    {
+        if (IsOpen && _live != 0 && !_hidden)
+        {
+            Elapsed = _ticker.Now - _startStamp;
+        }
+    }
+
+    private void OnServicesChanged(object? sender, EventArgs e)
+    {
+        ReadBlock();
+        Refresh();
+    }
+
+    private void OnInputChanged(object? sender, EventArgs e)
+    {
+        ReadInput();
+        Refresh();
+    }
+
+    private void ReadBlock() =>
+        BlockReason = _adapter.ServiceId is { } serviceId ? _services.BlockReason(serviceId) ?? string.Empty : string.Empty;
+
+    private void ReadInput() => InputProblems = _adapter.CheckInput();
+
+    private void Refresh()
+    {
+        OnPropertyChanged(nameof(CanRun));
+        RunCommand.NotifyCanExecuteChanged();
+        SendCommand.NotifyCanExecuteChanged();
+        CancelBeforeSendingCommand.NotifyCanExecuteChanged();
+        StopCommand.NotifyCanExecuteChanged();
+        ApplyCommand.NotifyCanExecuteChanged();
+        BackCommand.NotifyCanExecuteChanged();
+        CloseCommand.NotifyCanExecuteChanged();
+        SelectAllCommand.NotifyCanExecuteChanged();
+        SelectNoneCommand.NotifyCanExecuteChanged();
+    }
+
+    // The interface thread's context, captured when a run starts: the
+    // progress sentences and the run's end come back through it.
+    private static SynchronizationContext InterfaceContext() =>
+        SynchronizationContext.Current
+        ?? throw new InvalidOperationException("A Stage runs from the interface thread, whose context brings its results back.");
+
+    private enum RunEndKind
+    {
+        Found,
+        Stopped,
+        Failed,
+    }
+
+    private readonly record struct RunEnd(RunEndKind Kind, object? Result, string Words)
+    {
+        public static RunEnd Stopped => new(RunEndKind.Stopped, null, string.Empty);
+
+        public static RunEnd Found(object result) => new(RunEndKind.Found, result, string.Empty);
+
+        public static RunEnd Failed(string words) => new(RunEndKind.Failed, null, words);
+    }
+}
