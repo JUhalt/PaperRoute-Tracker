@@ -62,9 +62,23 @@ be signed.
 no file written. -HostSystem stands in for this host's system, for tests, and
 only with -DryRun: a real run always packs for the host it runs on.
 
-The modes candidate, rehearsal and release, the Windows row and
--PublishDirectory belong to later pull requests (CS1, RW2, PK3, U1) and are
-refused until then.
+-PublishDirectory packs an earlier publish again instead of publishing (build
+22 / U1, release design 2.4): the update rehearsal packs N-1 and N from one
+publish. The payload checks then judge the publish against its own version, read
+from the program's informational version, not against -Version; every other
+step runs as for a new publish. On a Mac the ad hoc signing step signs that
+publish in place.
+
+The output folder must be new or empty, so that no earlier package becomes a
+base by chance, with one exception for a base given on purpose: a folder that
+holds only releases/ with earlier full packages of this package id and channel
+("<id>-<version>-<channel>-full.nupkg"), each lower than -Version and a base the
+delta rule allows (never below 1.1.0-0). vpk then makes a delta from the highest
+of them, the expected assets include it, and the feed lists those packages, this
+build's full package and its delta.
+
+The modes candidate, rehearsal and release and the Windows row belong to later
+pull requests (CS1, RW2, PK3) and are refused until then.
 .EXAMPLE
 pwsh -NoProfile -File ./.github/scripts/Pack-PaperRoute.ps1 -Rid linux-x64 -Mode ci -Identity rehearsal -Track preview -Version 1.1.0-ci.7 -OutputDirectory ./artifacts/packed-linux-x64
 .EXAMPLE
@@ -110,7 +124,10 @@ $matrix = Read-ReleaseMatrix
 $row = Get-ReleaseRow -Matrix $matrix -Rid $Rid
 $system = Get-ReleaseSystem -Rid $Rid
 if ($system -ceq 'Windows') { throw (New-PackError 'not built yet' "The row '$Rid' is not packed by this script yet; it packs linux-x64, osx-arm64 and osx-x64.") }
-if ($PublishDirectory) { throw (New-PackError 'not built yet' "-PublishDirectory (packing an earlier publish again) is not built yet, so '$PublishDirectory' cannot be used.") }
+$reusedPublish = if ($PublishDirectory) { [IO.Path]::GetFullPath($PublishDirectory) } else { $null }
+if ($reusedPublish -and -not (Test-Path -LiteralPath $reusedPublish -PathType Container)) {
+    throw (New-PackError 'earlier publish' "-PublishDirectory names no folder: '$reusedPublish'.")
+}
 $identityValues = Get-ReleaseIdentity -Matrix $matrix -Identity $Identity
 Confirm-ReleaseVersion -Version $Version -Track $Track
 $channel = Get-ReleaseChannel -Matrix $matrix -Rid $Rid -Track $Track
@@ -120,10 +137,35 @@ if ($hostName -cne $system) {
     throw (New-PackError 'runs on its own system' "ci mode starts the $Rid row's program, so the row packs on $system; this host is $hostName.")
 }
 $out = [IO.Path]::GetFullPath($OutputDirectory)
-if ((Test-Path -LiteralPath $out -PathType Leaf) -or
-    ((Test-Path -LiteralPath $out -PathType Container) -and @(Get-ChildItem -LiteralPath $out -Force).Count -gt 0)) {
-    throw (New-PackError 'fresh output' "'$out' exists and is not an empty folder; a pack goes into a new folder, so that no earlier package becomes its base.")
+$freshOutput = "'$out' exists and is not an empty folder; a pack goes into a new folder, so that no earlier package becomes its base (only a releases folder of earlier full packages, given as bases on purpose, may be there)."
+if (Test-Path -LiteralPath $out -PathType Leaf) { throw (New-PackError 'fresh output' $freshOutput) }
+# The earlier full packages given as delta bases (see the description).
+$seededBases = [Collections.Generic.List[string]]::new()
+$seededNames = [Collections.Generic.List[string]]::new()
+if (Test-Path -LiteralPath $out -PathType Container) {
+    $top = @(Get-ChildItem -LiteralPath $out -Force)
+    if ($top.Count -gt 0) {
+        if ($top.Count -ne 1 -or $top[0].Name -cne 'releases' -or -not $top[0].PSIsContainer) { throw (New-PackError 'fresh output' $freshOutput) }
+        $prefix = "$($identityValues.packId)-"
+        $suffix = "-$channel-full.nupkg"
+        foreach ($seed in @(Get-ChildItem -LiteralPath $top[0].FullName -Force)) {
+            $name = $seed.Name
+            if ($seed.PSIsContainer -or $name.Length -le $prefix.Length + $suffix.Length -or
+                -not $name.StartsWith($prefix, [StringComparison]::Ordinal) -or -not $name.EndsWith($suffix, [StringComparison]::Ordinal)) {
+                throw (New-PackError 'delta base' "'$name' in '$($top[0].FullName)' is not a full package of $($identityValues.packId) on $channel; that folder may hold only earlier full packages given as delta bases.")
+            }
+            $baseVersion = $name.Substring($prefix.Length, $name.Length - $prefix.Length - $suffix.Length)
+            try { $allowed = (Test-DeltaBase -BaseVersion $baseVersion) -and (Compare-ReleaseVersion -Left $baseVersion -Right $Version) -lt 0 } catch { $allowed = $false }
+            if (-not $allowed) {
+                throw (New-PackError 'delta base' "'$name' cannot be the base of $Version's delta: a base is a version lower than $Version and not below 1.1.0-0.")
+            }
+            $seededBases.Add($baseVersion)
+            $seededNames.Add($name)
+        }
+        if ($seededBases.Count -eq 0) { throw (New-PackError 'fresh output' $freshOutput) }
+    }
 }
+$deltaBase = if ($seededBases.Count -gt 0) { Select-DeltaBase -Version $Version -BaseVersion $seededBases.ToArray() } else { $null }
 $writeNotes = -not $ReleaseNotes
 $notes = if ($writeNotes) { Join-Path $out 'ci-release-notes.md' } else { [IO.Path]::GetFullPath($ReleaseNotes) }
 if (-not $writeNotes -and -not (Test-Path -LiteralPath $notes -PathType Leaf)) {
@@ -133,7 +175,7 @@ if (-not $writeNotes -and -not (Test-Path -LiteralPath $notes -PathType Leaf)) {
 $numeric = Get-NumericVersion -Version $Version
 $velopack = [string] $matrix.velopack
 $program = [string] $matrix.program
-$publishDirectory = Join-Path $out 'publish' $Rid
+$publishDirectory = if ($reusedPublish) { $reusedPublish } else { Join-Path $out 'publish' $Rid }
 $releaseDirectory = Join-Path $out 'releases'
 $logDirectory = Join-Path $out 'logs'
 $windowDirectory = Join-Path $out 'window'
@@ -144,8 +186,9 @@ $iconSource = Join-Path $repoRoot 'ManuscriptPipeline' 'Assets' 'PaperRoute.png'
 $icon = if ($system -ceq 'macOS') { Join-Path $out 'icon' 'PaperRoute.icns' } else { $iconSource }
 $plistTemplate = Join-Path $repoRoot 'packaging' 'macos' 'Info.plist.template'
 $infoPlist = if ($system -ceq 'macOS') { Join-Path $out 'Info.plist' } else { '' }
-$assets = @(Get-ExpectedAssets -Matrix $matrix -Rid $Rid -Identity $Identity -Track $Track -Version $Version)
-# The row's one download: the AppImage on Linux, the zip of the bundle on macOS.
+$assets = @(Get-ExpectedAssets -Matrix $matrix -Rid $Rid -Identity $Identity -Track $Track -Version $Version -DeltaBase $deltaBase)
+# The row's one download: the AppImage on Linux, the zip of the bundle on macOS;
+# then the full package and, with a base, the delta package.
 $download = Join-Path $releaseDirectory $assets[0]
 # The bundle as a person gets it, unpacked from the zip.
 $bundle = Join-Path $out 'bundle' "$($identityValues.title).app"
@@ -172,8 +215,12 @@ if ($system -ceq 'macOS') {
 }
 
 if ($DryRun) {
-    Write-Output "row: $Rid ($system); mode: $Mode; identity: $Identity ($($identityValues.packId)); track: $Track; channel: $channel; version: $Version ($numeric)"
-    Write-Output ('publish: ' + (Format-CommandLine $publishCall))
+    Write-Output ("row: $Rid ($system); mode: $Mode; identity: $Identity ($($identityValues.packId)); track: $Track; channel: $channel; version: $Version ($numeric)" + $(if ($deltaBase) { "; delta base: $deltaBase" } else { '' }))
+    if ($reusedPublish) {
+        Write-Output ('publish: reused ' + (Format-CommandLine @($publishDirectory)) + ', judged against its own version; nothing is published')
+    } else {
+        Write-Output ('publish: ' + (Format-CommandLine $publishCall))
+    }
     if ($system -ceq 'macOS') {
         Write-Output ('icon: ' + (Format-CommandLine @('sips', '-z', '<size>', '<size>', $iconSource, '--out', '<iconset>')) + '; ' + (Format-CommandLine @('iconutil', '-c', 'icns', '<iconset>', '-o', $icon)))
         Write-Output ('sign: ' + (Format-CommandLine @('codesign', '--force', '--sign', '-')) + ' on each Mach-O file of ' + (Format-CommandLine @($publishDirectory)) + ' whose signature is not valid')
@@ -198,6 +245,9 @@ $record = [ordered] @{
     channel        = $channel
     version        = $Version
     numericVersion = $numeric
+    publish        = $(if ($reusedPublish) { "reused: $reusedPublish" } else { 'made by this run' })
+    publishVersion = $(if ($reusedPublish) { $null } else { $Version })
+    deltaBase      = $deltaBase
     velopack       = $velopack
     program        = $program
     host           = [Runtime.InteropServices.RuntimeInformation]::OSDescription
@@ -342,14 +392,29 @@ Save-Record
 # ------------------------------------------------------------------ the steps
 
 Invoke-Step 'publish' {
-    Write-Host "dotnet SDK $(& dotnet --version)"
-    Write-Host ('Running: ' + (Format-CommandLine $publishCall))
-    Invoke-Native $publishCall
+    if ($reusedPublish) {
+        Write-Host "Reusing the earlier publish in $publishDirectory; nothing is published."
+    } else {
+        Write-Host "dotnet SDK $(& dotnet --version)"
+        Write-Host ('Running: ' + (Format-CommandLine $publishCall))
+        Invoke-Native $publishCall
+    }
     $files = @(Get-ChildItem -LiteralPath $publishDirectory -Recurse -File)
-    "$($files.Count) files, $([Math]::Round(($files | Measure-Object -Property Length -Sum).Sum / 1MB, 1)) MB"
+    "$(if ($reusedPublish) { 'reused: ' })$($files.Count) files, $([Math]::Round(($files | Measure-Object -Property Length -Sum).Sum / 1MB, 1)) MB"
 }
 
 Invoke-Step 'payload checks' {
+    # A reused publish is judged against its own version, which its program
+    # carries; a new one against -Version.
+    $publishVersion = $Version
+    if ($reusedPublish) {
+        $main = Join-Path $publishDirectory "$program.dll"
+        if (-not (Test-Path -LiteralPath $main -PathType Leaf)) { throw "The earlier publish has no $program.dll, so its version cannot be read." }
+        $publishVersion = ([string] (Read-AssemblyVersions -Path $main).InformationalVersion) -replace '\+.*$', ''
+        $record.publishVersion = $publishVersion
+        Write-Host "The earlier publish carries $publishVersion; this pack is $Version."
+    }
+    $publishNumeric = Get-NumericVersion -Version $publishVersion
     foreach ($name in "$program.dll", 'PaperRoute.ViewModels.dll', 'PaperRoute.Core.dll') {
         $path = Join-Path $publishDirectory $name
         if (Test-Path -LiteralPath $path -PathType Leaf) {
@@ -362,9 +427,9 @@ Invoke-Step 'payload checks' {
         $frameworks = @(Get-Field (Get-Field (Get-Content -LiteralPath $runtimeConfig -Raw | ConvertFrom-Json) 'runtimeOptions') 'includedFrameworks')
         $record.bundledRuntime = (@($frameworks | Where-Object { $null -ne $_ } | ForEach-Object { "$($_.name) $($_.version)" }) -join ', ')
     }
-    $problems = @(Get-PayloadProblems -Matrix $matrix -Rid $Rid -Directory $publishDirectory -Version $Version)
+    $problems = @(Get-PayloadProblems -Matrix $matrix -Rid $Rid -Directory $publishDirectory -Version $publishVersion)
     if ($problems.Count -gt 0) { throw "The publish is not what a pack needs: $($problems -join ' ')" }
-    "$program.dll, PaperRoute.ViewModels.dll and PaperRoute.Core.dll carry $numeric and $Version; PaperRoute.Platform.dll and $((Get-ExpectedNativeFiles -Rid $Rid) -join ', ') are there; bundled runtime: $($record.bundledRuntime)"
+    "$program.dll, PaperRoute.ViewModels.dll and PaperRoute.Core.dll carry $publishNumeric and $publishVersion; PaperRoute.Platform.dll and $((Get-ExpectedNativeFiles -Rid $Rid) -join ', ') are there; bundled runtime: $($record.bundledRuntime)"
 }
 
 Invoke-Step 'self-check of the publish' {
@@ -481,18 +546,36 @@ Invoke-Step 'packed checks' {
         }
     }
 
-    # The feed names this build's full package, with its hash and size.
+    # The feed names this build's full package, with its hash and size; with
+    # a base, also its delta package, and the earlier full packages given as
+    # bases, unchanged.
     $full = Join-Path $releaseDirectory $assets[1]
     $feed = @(Get-Field (Get-Content -LiteralPath (Join-Path $releaseDirectory "releases.$channel.json") -Raw | ConvertFrom-Json) 'Assets')
-    if ($feed.Count -ne 1) { throw "releases.$channel.json lists $($feed.Count) packages, not one." }
-    $entry = $feed[0]
-    $wanted = [ordered] @{ PackageId = $identityValues.packId; Version = $Version; FileName = $assets[1] }
-    foreach ($key in $wanted.Keys) {
-        if ([string] (Get-Field $entry $key) -cne $wanted[$key]) { throw "releases.$channel.json has $key '$(Get-Field $entry $key)', not '$($wanted[$key])'." }
+    $wantedCount = 1 + $seededNames.Count + $(if ($deltaBase) { 1 } else { 0 })
+    if ($feed.Count -ne $wantedCount) { throw "releases.$channel.json lists $($feed.Count) packages, not $(if ($wantedCount -eq 1) { 'one' } else { $wantedCount })." }
+    $own = [ordered] @{ Full = $assets[1] }
+    if ($deltaBase) { $own.Delta = $assets[2] }
+    foreach ($entry in $feed) {
+        $fileName = [string] (Get-Field $entry 'FileName')
+        $type = [string] (Get-Field $entry 'Type')
+        if ($seededNames -ccontains $fileName) {
+            $wanted = [ordered] @{ PackageId = $identityValues.packId; Type = 'Full' }
+            $file = Join-Path $releaseDirectory $fileName
+        } else {
+            $ownType = @($own.Keys | Where-Object { $own[$_] -ceq $fileName })
+            if ($ownType.Count -ne 1) { throw "releases.$channel.json lists '$fileName', which is neither this build's package nor a base given to it." }
+            $wanted = [ordered] @{ PackageId = $identityValues.packId; Version = $Version; Type = $ownType[0] }
+            $file = Join-Path $releaseDirectory $fileName
+            $own.Remove($ownType[0])
+        }
+        foreach ($key in $wanted.Keys) {
+            if ([string] (Get-Field $entry $key) -cne $wanted[$key]) { throw "releases.$channel.json has $key '$(Get-Field $entry $key)' for '$fileName', not '$($wanted[$key])'." }
+        }
+        if ([string] (Get-Field $entry 'SHA256') -ine (Get-Sha256 $file)) { throw "releases.$channel.json gives another SHA-256 than the file '$fileName' has." }
+        if ([long] (Get-Field $entry 'Size') -ne (Get-Item -LiteralPath $file).Length) { throw "releases.$channel.json gives another size than the file '$fileName' has." }
+        Write-Host "The feed lists $type $fileName."
     }
-    if ([string] (Get-Field $entry 'Type') -cne 'Full') { throw "releases.$channel.json lists a package of type '$(Get-Field $entry 'Type')', not Full." }
-    if ([string] (Get-Field $entry 'SHA256') -ine (Get-Sha256 $full)) { throw "releases.$channel.json gives another SHA-256 than the full package's." }
-    if ([long] (Get-Field $entry 'Size') -ne (Get-Item -LiteralPath $full).Length) { throw "releases.$channel.json gives another size than the full package's." }
+    if ($own.Count -gt 0) { throw "releases.$channel.json does not list $(@($own.Values) -join ' and ')." }
 
     if ($system -ceq 'Linux') {
         # The full package holds the AppImage itself.

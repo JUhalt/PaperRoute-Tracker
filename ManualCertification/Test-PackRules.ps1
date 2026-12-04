@@ -33,7 +33,7 @@ Write-Host ('Pack rules self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTab
 
 # The number of Invoke-Case calls below. A run that counts fewer has skipped
 # cases, and fails.
-$definedCases = 34
+$definedCases = 35
 $results = [Collections.Generic.List[object]]::new()
 
 # A case's body may return text, which its PASS line shows in brackets.
@@ -721,7 +721,7 @@ Invoke-Case 'pack script: every rule it applies refuses before anything runs' {
     foreach ($rid in 'osx-arm64', 'osx-x64') {
         foreach ($other in 'Linux', 'Windows') { Assert-Throws 'Mac rows pack on a Mac' "'$rid'" { Invoke-DryRun @{ Rid = $rid } -HostName $other } }
     }
-    Assert-Throws 'not built yet' 'earlier-publish' { Invoke-DryRun @{ PublishDirectory = 'earlier-publish' } }
+    Assert-Throws 'earlier publish' 'earlier-publish' { Invoke-DryRun @{ PublishDirectory = 'earlier-publish' } }
     Assert-Throws 'known identity' 'test' { Invoke-DryRun @{ Identity = 'test' } }
     Assert-Throws 'known track' 'beta' { Invoke-DryRun @{ Track = 'beta' } }
     Assert-Throws 'version and track' '1.1.0' { Invoke-DryRun @{ Version = '1.1.0' } }
@@ -746,6 +746,62 @@ Invoke-Case 'pack script: every rule it applies refuses before anything runs' {
     }
     Assert-True (-not (Test-Path -LiteralPath $dryOut)) "A refused run made its output folder '$dryOut'."
     "this host is $(Get-HostSystem); " + $(switch (Get-HostSystem) { 'Linux' { 'it packs the Linux row and refuses the Mac rows' } 'macOS' { 'it packs the Mac rows and refuses the Linux row' } default { 'it refuses the Linux and the Mac rows' } })
+}
+
+# U1 (build 22): the update rehearsal packs N-1 and N from one publish, and N
+# with N-1's full package given as its delta base in the output's releases
+# folder. Fails when -PublishDirectory publishes again or packs another folder,
+# when a base given on purpose is not taken, or when the output folder may hold
+# anything else: another file, another id's, channel's or kind of package, a
+# version not lower than the pack's or below 1.1.0-0.
+Invoke-Case 'pack script: -PublishDirectory packs an earlier publish again, and only full packages of the id and channel may be given as bases' {
+    # Any folder that exists stands for the publish: a dry run reads nothing in it.
+    $earlier = Join-Path $repoRoot 'packaging'
+    $actual = Invoke-DryRun @{ PublishDirectory = $earlier }
+    Assert-Same 6 $actual.Count "the number of lines of the dry run on an earlier publish ($($actual -join ' / '))"
+    Assert-Same "publish: reused $(Format-Word $earlier), judged against its own version; nothing is published" $actual[1] 'the publish line on an earlier publish'
+    Assert-True ($actual[2].Contains(" --packDir $(Format-Word $earlier) ", [StringComparison]::Ordinal)) "The pack does not pack the earlier publish: $($actual[2])"
+    Assert-True (-not $actual[0].Contains('delta base', [StringComparison]::Ordinal)) "A new output folder gave a delta base: $($actual[0])"
+    Assert-True (-not (Test-Path -LiteralPath $dryOut)) "The dry run made its output folder '$dryOut'."
+
+    $seededOut = Join-Path ([IO.Path]::GetTempPath()) ('PaperRoute-dry-run-' + [guid]::NewGuid().ToString('N'))
+    $seeds = Join-Path $seededOut 'releases'
+    $id = 'JUhalt.PaperRouteTracker.Rehearsal'
+    try {
+        New-Item -ItemType Directory -Force -Path $seeds | Out-Null
+        foreach ($version in '1.1.0-ci.41', '1.1.0-ci.40.9') { New-Item -ItemType File -Path (Join-Path $seeds "$id-$version-linux-x64-preview-full.nupkg") | Out-Null }
+        $before = @(Get-ChildItem -LiteralPath $seededOut -Recurse -Force | ForEach-Object FullName | Sort-Object)
+        $seeded = Invoke-DryRun @{ OutputDirectory = $seededOut; PublishDirectory = $earlier }
+        Assert-Same 6 $seeded.Count "the number of lines of the dry run with bases ($($seeded -join ' / '))"
+        Assert-Same 'row: linux-x64 (Linux); mode: ci; identity: rehearsal (JUhalt.PaperRouteTracker.Rehearsal); track: preview; channel: linux-x64-preview; version: 1.1.0-ci.42 (1.1.0.0); delta base: 1.1.0-ci.41' $seeded[0] 'the row line with bases'
+        Assert-Same $before @(Get-ChildItem -LiteralPath $seededOut -Recurse -Force | ForEach-Object FullName | Sort-Object) 'the output folder after the dry run'
+        $refused = @(
+            @{ Name = 'notes.txt'; Rule = 'delta base' }
+            @{ Name = "$id-1.1.0-ci.42-linux-x64-preview-full.nupkg"; Rule = 'delta base' }
+            @{ Name = "$id-1.1.0-ci.43-linux-x64-preview-full.nupkg"; Rule = 'delta base' }
+            @{ Name = "$id-1.0.9-linux-x64-preview-full.nupkg"; Rule = 'delta base' }
+            @{ Name = "$id-1.1.0-ci.041-linux-x64-preview-full.nupkg"; Rule = 'delta base' }
+            @{ Name = "$id-1.1.0-ci.41-linux-x64-stable-full.nupkg"; Rule = 'delta base' }
+            @{ Name = "$id-1.1.0-ci.41-linux-x64-preview-delta.nupkg"; Rule = 'delta base' }
+            @{ Name = 'JUhalt.PaperRouteTracker-1.1.0-ci.41-linux-x64-preview-full.nupkg'; Rule = 'delta base' }
+        )
+        foreach ($case in $refused) {
+            $extra = Join-Path $seeds $case.Name
+            New-Item -ItemType File -Path $extra | Out-Null
+            try { Assert-Throws $case.Rule $case.Name { Invoke-DryRun @{ OutputDirectory = $seededOut } } }
+            finally { Remove-Item -LiteralPath $extra -Force }
+        }
+        $beside = Join-Path $seededOut 'publish'
+        New-Item -ItemType Directory -Path $beside | Out-Null
+        Assert-Throws 'fresh output' $seededOut { Invoke-DryRun @{ OutputDirectory = $seededOut } }
+        Remove-Item -LiteralPath $beside -Force
+        Get-ChildItem -LiteralPath $seeds -Force | Remove-Item -Force
+        Assert-Throws 'fresh output' $seededOut { Invoke-DryRun @{ OutputDirectory = $seededOut } }
+    } finally {
+        Remove-Item -LiteralPath $seededOut -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Assert-True (-not (Test-Path -LiteralPath $seededOut)) "The case left its folder '$seededOut'."
+    'the earlier publish packed, the highest base taken, eight wrong bases and two wrong folders refused'
 }
 
 Invoke-Case 'pack script: the Mac dry run prints the icon, signing, Info.plist, vpk, start and two window lines' {
