@@ -68,6 +68,32 @@ public sealed class IncreaseContrastTests
         }
     }
 
+    // The app's own entry, the one-argument FromPlatform that AppTheme calls,
+    // takes the path of the system it runs on: on Windows its own system
+    // colours in Dark and in Light, elsewhere Hcblack in Dark and the
+    // fallback in Light. The other tests name their system; this one does
+    // not, so on the Linux and Mac runners it proves the app's own path off
+    // Windows, and on Windows that Windows still reads its own colours.
+    [TestMethod]
+    public void TheAppsOwnReaderTakesThisSystemsPath()
+    {
+        bool onWindows = OperatingSystem.IsWindows();
+        SystemContrastColors expectedDark = onWindows ? SystemContrastColors.Read() : SystemContrastColors.Hcblack;
+        SystemContrastColors expectedLight = onWindows ? SystemContrastColors.Read() : SystemContrastColors.Fallback;
+
+        ContrastPreference dark = ContrastPreference.FromPlatform(new FakePlatformSettings(PlatformThemeVariant.Dark, ColorContrastPreference.High).Settings);
+        Assert.IsTrue(dark.IsHigh, "A contrast theme in Dark is on.");
+        Assert.AreEqual(expectedDark, dark.Colors, onWindows
+            ? "On Windows the app's reader must take Windows' own colours in Dark."
+            : "Off Windows the app's reader must take Hcblack in Dark (the white fallback was the old answer).");
+
+        ContrastPreference light = ContrastPreference.FromPlatform(new FakePlatformSettings(PlatformThemeVariant.Light, ColorContrastPreference.High).Settings);
+        Assert.IsTrue(light.IsHigh, "A contrast theme in Light is on.");
+        Assert.AreEqual(expectedLight, light.Colors, onWindows
+            ? "On Windows the app's reader must take Windows' own colours in Light."
+            : "Off Windows the app's reader must take the fallback in Light.");
+    }
+
     // With Increase contrast on, a switch of the system between Dark and
     // Light picks the other set through Avalonia's ColorValuesChanged, each
     // change raised once; the same report again raises nothing; Increase
