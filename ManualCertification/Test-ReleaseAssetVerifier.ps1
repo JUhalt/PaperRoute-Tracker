@@ -42,8 +42,8 @@ $results = [Collections.Generic.List[object]]::new()
 Write-Host ('Release asset verifier self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTable.PSVersion, $PSVersionTable.PSEdition,
     [Runtime.InteropServices.RuntimeInformation]::OSDescription)
 # The number of Run-Case calls below: 25 for today's Windows row, 2 that show
-# that a call without -Matrix is today's, and 34 for every row (VF1).
-$definedCases = 61
+# that a call without -Matrix is today's, and 47 for every row (VF1).
+$definedCases = 74
 
 function Write-Bytes([string] $Path, [byte[]] $Bytes) {
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Path))
@@ -535,6 +535,16 @@ function Edit-UploadedFeed([object] $Case, [string] $Feed, [scriptblock] $Change
     & $Change $data
     $Case.Remote[$Feed] = Text-Bytes (ConvertTo-Json -InputObject $data -Depth 8 -Compress)
 }
+# Stage passes; then -Change gets the lines of the staged SHA256SUMS.txt and
+# returns new ones, the staged files become the draft, and Verify runs.
+function Invoke-VerifyWithChecksums([object] $Case, [scriptblock] $Change) {
+    Invoke-RowsVerifier $Case Stage
+    $checksum = Join-Path $Case.Stage 'SHA256SUMS.txt'
+    $lines = @(& $Change @(Get-Content -LiteralPath $checksum))
+    Write-Bytes $checksum (Text-Bytes (($lines -join "`n") + "`n"))
+    Publish-LocalStageToMock $Case
+    Invoke-RowsVerifier $Case Verify
+}
 # Stage and Verify pass, and the draft holds exactly every row's files, the
 # documents and one SHA256SUMS.txt with a line for each other file.
 function Assert-RowsDraftPasses([object] $Case) {
@@ -750,6 +760,69 @@ Run-Case 'rows-tag-is-not-the-records-version' {
     # draft check.
     Invoke-RowsVerifier $c Stage
 } "*Rule 'tag': The tag 'v1.1.0-preview.3' is not 'v' and the rows' version '1.1.0-preview.2'*" @{ Tag = 'v1.1.0-preview.3' }
+Run-Case 'rows-row-without-its-full-package' {
+    param($c)
+    Remove-RowFile $c 'linux-x64' '*-full.nupkg'
+    Invoke-RowsVerifier $c Stage
+} "*Rule 'one full package': Row 'linux-x64' has 0 full packages ()*"
+Run-Case 'rows-row-with-two-delta-packages' {
+    param($c)
+    Add-RowFile $c 'linux-x64' 'JUhalt.PaperRouteTracker-1.1.0-preview.1-linux-x64-preview-delta.nupkg'
+    Invoke-RowsVerifier $c Stage
+} "*Rule 'one delta package': Row 'linux-x64' has 2 delta packages*"
+Run-Case 'rows-rehearsal-tag-with-release-mode-packs' {
+    param($c)
+    Invoke-RowsVerifier $c Stage
+} "*Rule 'tag': Row 'win-x64' was packed in release mode, but the rehearsal tag 'rehearsal-12' takes only packs made in rehearsal mode*" @{
+    Identity = 'rehearsal'; Version = '1.1.0-rehearsal.12'; Tag = 'rehearsal-12' }
+Run-Case 'rows-record-packed-for-the-stable-channel' {
+    param($c)
+    $c.Records['osx-arm64'].channel = 'osx-arm64-stable'
+    Invoke-RowsVerifier $c Stage
+} "*Rule 'channel': Row 'osx-arm64' was packed for the channel 'osx-arm64-stable', but the matrix gives the row 'osx-arm64-preview' on the preview track*"
+Run-Case 'rows-one-record-has-another-version' {
+    param($c)
+    $c.Records['linux-x64'].version = '1.1.0-preview.1'
+    Invoke-RowsVerifier $c Stage
+} "*Rule 'one version': Row 'linux-x64' has the version '1.1.0-preview.1', row 'win-x64' '1.1.0-preview.2'*"
+Run-Case 'rows-record-given-twice' {
+    param($c)
+    $c.Records['linux-x64-again'] = $c.Records['linux-x64']
+    Invoke-RowsVerifier $c Stage
+} "*Rule 'one record per row': The run has two records for the row 'linux-x64'*"
+Run-Case 'rows-record-of-a-runtime-outside-the-matrix' {
+    param($c)
+    # Only its row is read before the matrix refuses it.
+    $c.Records['linux-arm64'] = [ordered]@{ row = 'linux-arm64' }
+    Invoke-RowsVerifier $c Stage
+} "*Rule 'known runtime': The matrix has no row for 'linux-arm64'*"
+Run-Case 'rows-record-names-an-unsafe-file' {
+    param($c)
+    Add-RowFile $c 'linux-x64' '../escape.AppImage'
+    Invoke-RowsVerifier $c Stage
+} "*Rule 'safe name': Row 'linux-x64' names '../escape.AppImage', which is not a safe asset name*"
+Run-Case 'rows-record-has-another-title' {
+    param($c)
+    $c.Records['win-x64'].title = 'PaperRoute Tracker Rehearsal'
+    Invoke-RowsVerifier $c Stage
+} "*Rule 'identity': Row 'win-x64' was packed with the release identity (JUhalt.PaperRouteTracker, 'PaperRoute Tracker Rehearsal'), but this draft is verified as the release identity (JUhalt.PaperRouteTracker, 'PaperRoute Tracker')*"
+Run-Case 'rows-record-has-another-package-id' {
+    param($c)
+    $c.Records['win-x64'].packId = 'JUhalt.PaperRouteTracker.Rehearsal'
+    Invoke-RowsVerifier $c Stage
+} "*Rule 'identity': Row 'win-x64' was packed with the release identity (JUhalt.PaperRouteTracker.Rehearsal, 'PaperRoute Tracker'), but this draft is verified as the release identity (JUhalt.PaperRouteTracker, 'PaperRoute Tracker')*"
+Run-Case 'rows-checksums-name-a-file-not-in-the-draft' {
+    param($c)
+    Invoke-VerifyWithChecksums $c { param($lines) @($lines) + (('0' * 64) + '  ghost.zip') }
+} "*SHA256SUMS.txt names 'ghost.zip', which is not a verified asset of this draft*"
+Run-Case 'rows-checksums-malformed-line' {
+    param($c)
+    Invoke-VerifyWithChecksums $c { param($lines) @($lines) + 'not a line' }
+} "*SHA256SUMS.txt has the line 'not a line', which is not '<sha-256>  <name>'*"
+Run-Case 'rows-checksums-line-twice' {
+    param($c)
+    Invoke-VerifyWithChecksums $c { param($lines) @($lines) + $lines[0] }
+} "*SHA256SUMS.txt lists 'JUhalt.PaperRouteTracker-*' twice*"
 
 $report = [ordered]@{
     SourceScript = $sourceScript; SourceSha256 = (Get-FileHash -LiteralPath $sourceScript -Algorithm SHA256).Hash
