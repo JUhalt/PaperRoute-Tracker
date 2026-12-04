@@ -161,6 +161,10 @@ if ($SelfTest) {
         @{ Name = 'a feed without N'; Change = { param($e) $e.First.found = '1.1.0-ci.7.1' }; System = 'Linux'; File = $hash; Expect = 'found ''1.1.0-ci.7.1''' }
         @{ Name = 'a second first copy'; Change = { param($e) $e.Extra = $e.First }; System = 'Linux'; File = $hash; Expect = '2 entries of the first copy' }
         @{ Name = 'one process for both copies'; Change = { param($e) $e.After.processId = 100 }; System = 'Linux'; File = $hash; Expect = 'process id' }
+        @{ Name = 'an entry of neither copy'; Change = { param($e) $e.Extra = [ordered] @{ copy = 'other'; processId = 300; exitCode = 0 } }; System = 'Linux'; File = $hash; Expect = 'neither the first copy''s nor the restarted copy''s' }
+        @{ Name = 'a second restarted copy'; Change = { param($e) $e.Extra = $e.After }; System = 'Linux'; File = $hash; Expect = '2 entries of a restarted copy, not one' }
+        @{ Name = 'a restarted copy Velopack did not install'; Change = { param($e) $e.After.installed = $false }; System = 'Linux'; File = $hash; Expect = 'restarted copy says Velopack did not install' }
+        @{ Name = 'a first copy that is N already'; Change = { param($e) $e.First.velopackVersion = $n }; System = 'Linux'; File = $hash; Expect = 'not a version before 1.1.0-ci.7.2' }
     )
     $failed = 0
     foreach ($case in $cases) {
