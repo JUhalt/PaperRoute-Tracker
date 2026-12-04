@@ -393,6 +393,30 @@ public sealed partial class WindowKeyTests : StorageCheckedTests
             Check("The Board shown after Journals", 0, 0);
             ShowPage(shell, PageKey.Library);
             Check("Library shown again", 1, 0);
+
+            // The page shown, asked for again with a section, stays shown:
+            // the navigator only takes the new section, yet raises
+            // CurrentChanged, as the manuscript page's sections will. The
+            // shell must not listen to the same page twice.
+            PageRequest before = shell.Navigator.Current!;
+            Task<bool> again = shell.Navigator.GoAsync(new PageRequest(PageKey.Library, Section: "Probe"));
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsTrue(again.IsCompletedSuccessfully && again.Result, "The navigator refused Library with a section.");
+            Assert.AreNotEqual(before, shell.Navigator.Current, "Library with a section did not change the navigator's Current, so CurrentChanged was not raised.");
+            Assert.AreSame(library, shell.CurrentPage, "Library with a section did not keep the same page shown.");
+            Check("Library asked again for a section", 1, 0);
+
+            // Back and Forward raise CurrentChanged on their own path.
+            Task<bool> back = shell.Navigator.GoBackAsync();
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsTrue(back.IsCompletedSuccessfully && back.Result, "Back did not move.");
+            Assert.AreEqual<PageKey?>(PageKey.Board, shell.Navigator.Current?.Page, "Back from Library did not show the Board.");
+            Check("The Board shown by Back", 0, 0);
+            Task<bool> forward = shell.Navigator.GoForwardAsync();
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsTrue(forward.IsCompletedSuccessfully && forward.Result, "Forward did not move.");
+            Assert.AreSame(library, shell.CurrentPage, "Forward from the Board did not show Library.");
+            Check("Library shown by Forward", 1, 0);
             return found;
         });
 
