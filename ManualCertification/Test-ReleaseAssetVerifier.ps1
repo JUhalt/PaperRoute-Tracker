@@ -42,8 +42,8 @@ $results = [Collections.Generic.List[object]]::new()
 Write-Host ('Release asset verifier self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTable.PSVersion, $PSVersionTable.PSEdition,
     [Runtime.InteropServices.RuntimeInformation]::OSDescription)
 # The number of Run-Case calls below: 25 for today's Windows row, 2 that show
-# that a call without -Matrix is today's, and 29 for every row (VF1).
-$definedCases = 56
+# that a call without -Matrix is today's, and 34 for every row (VF1).
+$definedCases = 61
 
 function Write-Bytes([string] $Path, [byte[]] $Bytes) {
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Path))
@@ -529,6 +529,12 @@ function Remove-RowFile([object] $Case, [string] $Rid, [string] $Pattern) {
     foreach ($file in @($Case.Records[$Rid].files | Where-Object { $_.name -clike $Pattern })) { $Case.Remote.Remove($file.name) }
     $Case.Records[$Rid].files = @($Case.Records[$Rid].files | Where-Object { $_.name -cnotlike $Pattern })
 }
+# An uploaded feed, changed by -Change (which gets the feed's object).
+function Edit-UploadedFeed([object] $Case, [string] $Feed, [scriptblock] $Change) {
+    $data = $utf8.GetString($Case.Remote[$Feed]) | ConvertFrom-Json
+    & $Change $data
+    $Case.Remote[$Feed] = Text-Bytes (ConvertTo-Json -InputObject $data -Depth 8 -Compress)
+}
 # Stage and Verify pass, and the draft holds exactly every row's files, the
 # documents and one SHA256SUMS.txt with a line for each other file.
 function Assert-RowsDraftPasses([object] $Case) {
@@ -650,6 +656,26 @@ Run-Case 'rows-uploaded-feed-gives-another-sha256' {
     $c.Remote[$name] = Text-Bytes (ConvertTo-Json -InputObject $feed -Depth 8 -Compress)
     Invoke-RowsVerifier $c Stage
 } "*The uploaded feed 'releases.osx-arm64-preview.json' gives 'JUhalt.PaperRouteTracker-1.1.0-preview.2-osx-arm64-preview-full.nupkg' the SHA256 '$('0' * 64)'*"
+Run-Case 'rows-uploaded-feed-omits-the-delta' {
+    param($c)
+    Edit-UploadedFeed $c 'releases.linux-x64-preview.json' { param($feed) $feed.Assets = @($feed.Assets | Where-Object Type -CNE 'Delta') }
+    Invoke-RowsVerifier $c Stage
+} "*The uploaded feed 'releases.linux-x64-preview.json' lists (JUhalt.PaperRouteTracker-1.1.0-preview.2-linux-x64-preview-full.nupkg), not row 'linux-x64''s packages (JUhalt.PaperRouteTracker-1.1.0-preview.2-linux-x64-preview-delta.nupkg, JUhalt.PaperRouteTracker-1.1.0-preview.2-linux-x64-preview-full.nupkg)*"
+Run-Case 'rows-uploaded-feed-names-another-package-id' {
+    param($c)
+    Edit-UploadedFeed $c 'releases.preview.json' { param($feed) ($feed.Assets | Where-Object Type -CEQ 'Full').PackageId = 'JUhalt.PaperRouteTracker.Rehearsal' }
+    Invoke-RowsVerifier $c Stage
+} "*The uploaded feed 'releases.preview.json' gives 'JUhalt.PaperRouteTracker-1.1.0-preview.2-preview-full.nupkg' the PackageId 'JUhalt.PaperRouteTracker.Rehearsal', not 'JUhalt.PaperRouteTracker'*"
+Run-Case 'rows-uploaded-feed-gives-another-version' {
+    param($c)
+    Edit-UploadedFeed $c 'releases.osx-x64-preview.json' { param($feed) ($feed.Assets | Where-Object Type -CEQ 'Delta').Version = '1.1.0-preview.1' }
+    Invoke-RowsVerifier $c Stage
+} "*The uploaded feed 'releases.osx-x64-preview.json' gives 'JUhalt.PaperRouteTracker-1.1.0-preview.2-osx-x64-preview-delta.nupkg' the Version '1.1.0-preview.1', not '1.1.0-preview.2'*"
+Run-Case 'rows-uploaded-feed-gives-another-size' {
+    param($c)
+    Edit-UploadedFeed $c 'releases.linux-x64-preview.json' { param($feed) ($feed.Assets | Where-Object Type -CEQ 'Full').Size = 1 }
+    Invoke-RowsVerifier $c Stage
+} "*The uploaded feed 'releases.linux-x64-preview.json' gives 'JUhalt.PaperRouteTracker-1.1.0-preview.2-linux-x64-preview-full.nupkg' the Size '1', not '*'*"
 Run-Case 'rows-stray-file-in-draft' {
     param($c)
     $c.Remote['notes.txt'] = Text-Bytes 'A file no row packed.'
@@ -718,6 +744,12 @@ Run-Case 'rows-release-name-is-not-the-tags' {
     $c.ReleaseName = 'PaperRoute Tracker'
     Invoke-RowsVerifier $c Stage
 } "*Rule 'release name': The release name 'PaperRoute Tracker' is not 'PaperRoute Tracker v1.1.0-preview.2'*" @{}
+Run-Case 'rows-tag-is-not-the-records-version' {
+    param($c)
+    # The draft carries the same tag, so the tag rule refuses it, not the
+    # draft check.
+    Invoke-RowsVerifier $c Stage
+} "*Rule 'tag': The tag 'v1.1.0-preview.3' is not 'v' and the rows' version '1.1.0-preview.2'*" @{ Tag = 'v1.1.0-preview.3' }
 
 $report = [ordered]@{
     SourceScript = $sourceScript; SourceSha256 = (Get-FileHash -LiteralPath $sourceScript -Algorithm SHA256).Hash
