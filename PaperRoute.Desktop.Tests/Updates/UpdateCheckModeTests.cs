@@ -75,7 +75,7 @@ public sealed class UpdateCheckModeTests
 
         Assert.AreEqual(UpdateCheckRules.NotInstalledExitCode, exitCode);
         Assert.AreNotEqual(0, exitCode, "A copy that cannot update itself passed.");
-        Assert.AreNotEqual(4, exitCode, "A copy that cannot update itself took the exit code of a start without OpenSSL.");
+        Assert.AreNotEqual(StartupSequence.NoOpenSslExitCode, exitCode,"A copy that cannot update itself took the exit code of a start without OpenSSL.");
         Assert.IsEmpty(source.Channels, "A copy Velopack did not install asked the feed.");
         Assert.IsEmpty(source.Downloads, "A copy Velopack did not install downloaded a package.");
         CollectionAssert.AreEqual(before.Append("update-record.json").Order(StringComparer.Ordinal).ToArray(), Listing(root.Folder),
