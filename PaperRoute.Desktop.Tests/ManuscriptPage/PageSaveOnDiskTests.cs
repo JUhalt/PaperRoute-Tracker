@@ -94,6 +94,31 @@ public sealed class PageSaveOnDiskTests : StorageCheckedTests
         Assert.AreEqual("Saved from the manuscript page", saved.Title, "The session's record does not hold what was saved.");
     }
 
+    // The append of the design's 2.7 (unit 4 gets it from unit 3) on disk: a
+    // record the library lacks is written after the last one, and every
+    // other record's text in the file is byte for byte what it was.
+    [TestMethod]
+    public async Task ASaveOfARecordTheLibraryLacksAppendsItOnDisk()
+    {
+        Manuscript first = Paper("A Study Already Saved");
+        Manuscript second = Paper("Another Study Already Saved");
+        WriteLibrary(first, second);
+        using DiskLibrarySession session = await LoadedSession();
+        (_, Dictionary<Guid, string> records) = Records(LibraryFile);
+        Manuscript fresh = Paper("A Study Not Yet Saved");
+        var copy = new WorkingCopy();
+        copy.Load(fresh, session.ReadAuthorLibrary());
+        copy.Edit(working => working.Title = "A Study Saved Once");
+
+        Assert.AreEqual(ManuscriptSaveOutcome.Saved, (await session.SaveManuscriptAsync(Candidate(copy), copy.Delta, CancellationToken.None)).Outcome);
+
+        (Guid[] order, Dictionary<Guid, string> after) = Records(LibraryFile);
+        CollectionAssert.AreEqual(new[] { first.Id, second.Id, fresh.Id }, order, "The new record is not after the last one on disk.");
+        Assert.AreEqual(records[first.Id], after[first.Id], "The save changed the text of a record it did not write.");
+        Assert.AreEqual(records[second.Id], after[second.Id], "The save changed the text of a record it did not write.");
+        Assert.AreEqual("A Study Saved Once", TitleIn(after[fresh.Id]));
+    }
+
     // D-2: the author write fails (a page-made person to write), so nothing is
     // written at all: every file is byte for byte as it was, and memory too.
     [TestMethod]

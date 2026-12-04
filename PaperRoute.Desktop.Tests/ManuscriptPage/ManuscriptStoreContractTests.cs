@@ -107,6 +107,42 @@ public sealed class ManuscriptStoreContractTests : StorageCheckedTests
         events.AreOneWrite();
     }
 
+    // A candidate whose record the store lacks is added after the last record
+    // (the design's 2.7 gives unit 4's new manuscript "SaveManuscriptAsync
+    // appends a record not in the list"); every record the store held stays
+    // where it was, the same object.
+    [TestMethod]
+    [DataRow("fake")]
+    [DataRow("disk")]
+    public async Task ASaveOfARecordTheStoreLacksAddsItAtTheEnd(string kind)
+    {
+        using StoreUnderTest under = await StoreUnderTest.Make(kind);
+        IManuscriptStore store = under.Store;
+        Manuscript[] held = [.. store.Manuscripts];
+        var fresh = new Manuscript
+        {
+            Id = Guid.NewGuid(),
+            Title = "Not in the library",
+            CurrentStage = PaperStage.Draft,
+            StageEnteredDate = new DateTime(2026, 3, 2),
+        };
+        (WorkingCopy copy, Manuscript candidate) = Retitled(store, fresh, "Added by its first save");
+        Events events = Events.Of(store);
+
+        ManuscriptSaveResult result = await store.SaveManuscriptAsync(candidate, copy.Delta, CancellationToken.None);
+
+        Assert.AreEqual(ManuscriptSaveOutcome.Saved, result.Outcome, result.Message);
+        Assert.HasCount(held.Length + 1, store.Manuscripts);
+        for (int at = 0; at < held.Length; at++)
+        {
+            Assert.AreSame(held[at], store.Manuscripts[at], $"The save moved or replaced record {at} the store held.");
+        }
+
+        Assert.AreEqual(fresh.Id, store.Manuscripts[^1].Id, "The new record is not after the last one.");
+        Assert.AreEqual("Added by its first save", store.Find(fresh.Id)?.Title);
+        events.AreOneWrite();
+    }
+
     // The library write fails after the author write: Failed, saying the
     // author file was written, which holds the person; the record is as it
     // was, and so is the library's flag.
