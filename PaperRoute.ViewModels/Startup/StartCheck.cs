@@ -66,9 +66,9 @@ public static class StartCheckActions
 // behind one (#439, #451): "restart" hands the hold over and records the
 // form it started from; the replacement records that it waited and then
 // held, and the form it runs from, in "<record>.replacement.json"; "example"
-// and "example-window" start
-// the example through the relauncher and record its exit code, and the
-// window's copy writes "<record>.window.json" (WindowCheck).
+// and "example-window" start the example through the relauncher and record
+// its exit code, and the window's copy writes "<record>.window.json"
+// (WindowCheck).
 public static class StartCheck
 {
     public const string Mode = "start-check";

@@ -505,11 +505,12 @@ jobs:
       # it, and is then ended with SIGTERM), --action example (the example's
       # self-check as a second copy) and --action example-window (the
       # example's real window, which xdotool must see by its title within
-      # 30 s), under xvfb-run. Every record must say startedFrom APPIMAGE and
-      # name the AppImage, every copy must end with exit code 0, and no copy
-      # and no mount may be left. When the pack found that this runner cannot
-      # mount the AppImage, it runs extracted and passes only if APPIMAGE
-      # still names the AppImage file. It judges, as this job does; the
+      # 30 s), under xvfb-run. Every record must say startedFrom APPIMAGE,
+      # every start-check record must name the AppImage as its program, every
+      # copy must end with exit code 0, and no copy and no mount may be left.
+      # When the pack found that this runner cannot mount the AppImage, it
+      # runs extracted and passes only if APPIMAGE still names the AppImage
+      # file. It judges, as this job does; the
       # records, the copies' output and summary.md are in
       # TestResults/appimage-start, which the upload below carries.
       - name: Start the restart and the example from the packed AppImage

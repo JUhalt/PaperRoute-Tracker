@@ -22,7 +22,8 @@ which TestRoot's rule accepts), three times:
                            which xdotool must see by its title within 30 s
                            (xdotool search --sync --onlyvisible --name).
 Run it under a display (the workflow uses xvfb-run -a). Every record must say
-startedFrom APPIMAGE and name the AppImage as its program; the replacement
+startedFrom APPIMAGE, and every start-check record must name the AppImage as
+its program (the window's record names none); the replacement
 must run PaperRouteTracker (the matrix's program) from inside the AppImage;
 the example window's record must carry the example's title
 (ShellViewModel.ExampleWindowTitle); every copy must end with exit code 0;

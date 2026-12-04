@@ -4,8 +4,8 @@ namespace PaperRoute.Desktop.Tests.Platform;
 
 // RelaunchTarget, every row of the start-up design's table (2.3, "Relaunch";
 // build 6, L1), on any system: the system is a parameter, so the AppImage
-// and bundle rows are pure here. A1 shows them on the packed AppImage and a
-// hand-made bundle; #439 on the real bundle.
+// and bundle rows are pure here. A1 shows them on the packed AppImage and on
+// PK2's packed bundle; #439 on the real bundle.
 [TestClass]
 public sealed class RelaunchTargetTests
 {
