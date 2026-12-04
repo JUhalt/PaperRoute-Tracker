@@ -20,6 +20,8 @@ public sealed partial class ReleaseWorkflowTests
     private const string BuildWorkflow = ".github/workflows/build.yml";
     private const string TagScript = ".github/scripts/Assert-ReleaseTagBranch.ps1";
     private const string StepPrefix = "      - name: ";
+    private const string TagCheckCall = "./.github/scripts/Assert-ReleaseTagBranch.ps1 -Tag $env:GITHUB_REF_NAME -Commit $env:GITHUB_SHA";
+    private const string TagCheckTestsRun = "run: ./ManualCertification/Test-ReleaseTagChecks.ps1 -RunName ci";
 
     // The one condition a job of release.yml carries, as its line reads.
     private const string ReleaseJobCondition = "    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')";
@@ -91,37 +93,21 @@ public sealed partial class ReleaseWorkflowTests
 
         List<string> problems = TagCheckProblems(workflow, script, build);
         Assert.IsEmpty(problems, string.Join(" ", problems));
+        int doctored = AssertTagCheckTeeth(workflow, script, build);
 
-        // Teeth: one doctored copy per assertion, each reported in that
-        // assertion's words.
-        string thirdStep = StepPrefix + "Set up .NET 10";
-        string checkout = StepPrefix + "Check out repository";
-        string tagCheck = StepPrefix + "Reject a tag whose commit is not on master or its release branch";
-        Assert.IsTrue(workflow.Contains("\n" + thirdStep + "\n", StringComparison.Ordinal), "release.yml has no step \"Set up .NET 10\" to doctor.");
-        string inserted = thirdStep + "\n        uses: actions/setup-dotnet@v6\n\n";
-        (string Name, string Workflow, string Script, string Build, string Expected)[] doctored =
-        [
-            ("only the checkout and the tag check", workflow[..(workflow.IndexOf("\n" + thirdStep + "\n", StringComparison.Ordinal) + 1)], script, build, NoStepAfterTheCheck),
-            ("a step before the checkout", workflow.Replace(checkout + "\n", inserted + checkout + "\n", StringComparison.Ordinal), script, build, CheckoutFirst),
-            ("a step between the checkout and the tag check", workflow.Replace(tagCheck + "\n", inserted + tagCheck + "\n", StringComparison.Ordinal), script, build, CheckRightAfter),
-            ("the tag check on another commit", workflow.Replace("-Commit $env:GITHUB_SHA", "-Commit HEAD", StringComparison.Ordinal), script, build, CheckRunsTheScript),
-            ("the call moved out of the tag check", workflow.Replace("        run: ./.github/scripts/Assert-ReleaseTagBranch.ps1", "        run: Write-Host 'checked'\n" + inserted + "        run: ./.github/scripts/Assert-ReleaseTagBranch.ps1", StringComparison.Ordinal), script, build, CheckRunsTheScript),
-            ("a second release branch", workflow, script.Replace(TagScriptLines[0], "$releaseBranches = @{ '1.0' = 'release/v1.0.x'; '1.1' = 'release/v1.1.x' }", StringComparison.Ordinal), build, CheckRunsOrSays + TagScriptLines[0]),
-            ("only the first branch tried", workflow, script.Replace(TagScriptLines[1], "foreach ($branch in @($branches)[0])", StringComparison.Ordinal), build, CheckRunsOrSays + TagScriptLines[1]),
-            ("a local branch asked instead of the fetched one", workflow, script.Replace(TagScriptLines[2], "git merge-base --is-ancestor $sha \"refs/heads/$branch\"", StringComparison.Ordinal), build, CheckRunsOrSays + TagScriptLines[2]),
-            ("a refusal that names no branch", workflow, script.Replace(TagScriptLines[3], "Release tag '$Tag' is refused.", StringComparison.Ordinal), build, CheckRunsOrSays + TagScriptLines[3]),
-            ("CI no longer runs the check's tests", workflow, script, build.Replace("Test-ReleaseTagChecks.ps1 -RunName ci", "Test-ReleaseTagChecks.ps1 -RunName pr", StringComparison.Ordinal), CiRunsTheChecksTests),
-        ];
+        // The teeth hold on any file the check passes, not only on today's
+        // text: here the third step renamed and the call in a block.
+        string[] lines = workflow.Split('\n');
+        List<int> steps = StepLines(lines);
+        int call = TagCheckCallLine(lines, steps);
+        string written = WithLines(
+            WithLines(lines, steps[2], 1, StepPrefix + "A third step named another way").Split('\n'),
+            call, 1, "        run: |", "          " + TagCheckCall);
+        List<string> writtenProblems = TagCheckProblems(written, script, build);
+        Assert.IsEmpty(writtenProblems, "Written another way: " + string.Join(" ", writtenProblems));
+        AssertTagCheckTeeth(written, script, build);
 
-        foreach ((string name, string doctoredWorkflow, string doctoredScript, string doctoredBuild, string expected) in doctored)
-        {
-            Assert.IsFalse(doctoredWorkflow == workflow && doctoredScript == script && doctoredBuild == build, "The files were not doctored: " + name);
-            List<string> found = TagCheckProblems(doctoredWorkflow, doctoredScript, doctoredBuild);
-            Assert.IsTrue(found.Any(problem => problem.StartsWith(expected, StringComparison.Ordinal)),
-                $"Not reported: {name}. Expected \"{expected}\"; reported: {string.Join(" ", found)}");
-        }
-
-        TestContext.WriteLine($"release.yml's tag check and its {TagScriptLines.Length} script lines held; {doctored.Length} doctored copies reported.");
+        TestContext.WriteLine($"release.yml's tag check and its {TagScriptLines.Length} script lines held; {doctored} doctored copies reported.");
     }
 
     // #437, the release design's RW0: release.yml can be started by hand,
@@ -134,7 +120,6 @@ public sealed partial class ReleaseWorkflowTests
     [TestMethod]
     public void TheReleaseWorkflowsJobsRunOnlyForAPushedVersionTag()
     {
-        const string condition = ReleaseJobCondition + "\n";
         string workflow = ReleaseMatrix.ReadRepositoryFile(ReleaseWorkflow);
 
         List<string> jobs = [];
@@ -142,33 +127,15 @@ public sealed partial class ReleaseWorkflowTests
         Assert.AreEqual(string.Empty, string.Join(" ", problems), "No job of release.yml can run for anything but a pushed v tag.");
         Assert.IsNotEmpty(jobs, "release.yml's jobs were read.");
         TestContext.WriteLine("release.yml's jobs: " + string.Join(", ", jobs));
+        AssertJobConditionTeeth(workflow);
 
-        // Teeth: each of these lets a job run for something else, or hides
-        // the rule from this test, and each must be reported. The last two
-        // leave no job to read (added with the move, for the assertion that
-        // jobs were read).
-        Assert.IsTrue(workflow.Contains(condition, StringComparison.Ordinal), "release.yml has the condition to doctor.");
-        Assert.IsTrue(workflow.Contains("\njobs:\n", StringComparison.Ordinal), "release.yml has the jobs line to doctor.");
-        Dictionary<string, string> doctored = new(StringComparer.Ordinal)
-        {
-            ["no condition"] = workflow.Replace(condition, string.Empty, StringComparison.Ordinal),
-            ["either half is enough"] = workflow.Replace(condition, condition.Replace("&&", "||", StringComparison.Ordinal), StringComparison.Ordinal),
-            ["any push"] = workflow.Replace(condition, "    if: github.event_name == 'push'\n", StringComparison.Ordinal),
-            ["any tag"] = workflow.Replace(condition, condition.Replace("refs/tags/v", "refs/tags/", StringComparison.Ordinal), StringComparison.Ordinal),
-            ["a run started by hand too"] = workflow.Replace(condition, condition.Replace("\n", " || github.event_name == 'workflow_dispatch'\n", StringComparison.Ordinal), StringComparison.Ordinal),
-            ["the condition on a step"] = workflow.Replace(condition, "    " + condition, StringComparison.Ordinal),
-            ["two conditions"] = workflow.Replace(condition, condition + "    if: always()\n", StringComparison.Ordinal),
-            ["a second job without it"] = workflow.TrimEnd() + "\n  another:\n    runs-on: windows-latest\n    steps:\n      - run: echo\n",
-            ["a second job whose name line is not plain"] = workflow.TrimEnd() + "\n  another: # as a rehearsal\n    runs-on: windows-latest\n    steps:\n      - run: echo\n",
-            ["no job under the jobs line"] = workflow[..(workflow.IndexOf("\njobs:\n", StringComparison.Ordinal) + "\njobs:\n".Length)],
-            ["the jobs line written another way"] = workflow.Replace("\njobs:\n", "\njobs: # every job\n", StringComparison.Ordinal),
-        };
-
-        foreach ((string name, string text) in doctored)
-        {
-            Assert.AreNotEqual(workflow, text, "The file was doctored: " + name);
-            Assert.IsNotEmpty(ReleaseJobConditionProblems(text, []), "Not reported: " + name);
-        }
+        // The teeth hold on any file the check passes, not only on today's
+        // text: here each job's condition ends in spaces, which the check
+        // sets aside.
+        string written = string.Join('\n', workflow.Split('\n').Select(line =>
+            string.Equals(line.TrimEnd(), ReleaseJobCondition, StringComparison.Ordinal) ? line.TrimEnd() + "  " : line));
+        Assert.AreEqual(string.Empty, string.Join(" ", ReleaseJobConditionProblems(written, [])), "Written another way.");
+        AssertJobConditionTeeth(written);
     }
 
     // #437, RW0, the release design's part 2.6: the hand-started trigger
@@ -186,16 +153,117 @@ public sealed partial class ReleaseWorkflowTests
 
         List<string> problems = TriggerProblems(workflow);
         Assert.IsEmpty(problems, string.Join(" ", problems));
+        AssertTriggerTeeth(workflow);
 
-        // Teeth: one doctored copy per assertion, each reported in that
-        // assertion's words.
+        // The teeth hold on any file the check passes, not only on today's
+        // text: here every description says something else, and the pinned
+        // lines end in spaces, which the check sets aside.
+        string[] lines = workflow.Split('\n');
+        int on = Array.IndexOf(lines, "on:");
+        string[] written = [.. lines.Select((line, index) =>
+            index <= on || index >= SectionEnd(lines, on) || line.Trim().Length == 0 || line.TrimStart().StartsWith('#')
+                ? line
+                : line.TrimStart().StartsWith("description:", StringComparison.Ordinal)
+                    ? Indent(line) + "description: 'Said another way'"
+                    : line.TrimEnd() + "  ")];
+        string writtenText = string.Join('\n', written);
+        List<string> writtenProblems = TriggerProblems(writtenText);
+        Assert.IsEmpty(writtenProblems, "Written another way: " + string.Join(" ", writtenProblems));
+        AssertTriggerTeeth(writtenText);
+    }
+
+    // The teeth below doctor a copy at the lines each check itself reads,
+    // found as the check finds them, never by searching for today's wording.
+    // So every file a check passes can be doctored, and a test fails on
+    // release.yml only where its check does.
+
+    // Teeth of the tag check: one doctored copy per assertion, each reported
+    // in that assertion's words. Returns how many copies were doctored.
+    private static int AssertTagCheckTeeth(string workflow, string script, string build)
+    {
+        string[] lines = workflow.Split('\n');
+        List<int> steps = StepLines(lines);
+        int call = TagCheckCallLine(lines, steps);
+        string[] inserted = [StepPrefix + "Inserted step", "        run: echo"];
+        (string Name, string Workflow, string Script, string Build, string Expected)[] doctored =
+        [
+            ("only the checkout and the tag check", string.Join('\n', lines[..steps[2]]) + "\n", script, build, NoStepAfterTheCheck),
+            ("a step before the checkout", WithLines(lines, steps[0], 0, inserted), script, build, CheckoutFirst),
+            ("a step between the checkout and the tag check", WithLines(lines, steps[1], 0, inserted), script, build, CheckRightAfter),
+            ("the tag check on another commit", WithLines(lines, call, 1, lines[call].Replace("-Commit $env:GITHUB_SHA", "-Commit HEAD", StringComparison.Ordinal)), script, build, CheckRunsTheScript),
+            ("the call moved out of the tag check", WithLines(lines, call, 0, inserted), script, build, CheckRunsTheScript),
+            ("a second release branch", workflow, script.Replace(TagScriptLines[0], "$releaseBranches = @{ '1.0' = 'release/v1.0.x'; '1.1' = 'release/v1.1.x' }", StringComparison.Ordinal), build, CheckRunsOrSays + TagScriptLines[0]),
+            ("only the first branch tried", workflow, script.Replace(TagScriptLines[1], "foreach ($branch in @($branches)[0])", StringComparison.Ordinal), build, CheckRunsOrSays + TagScriptLines[1]),
+            ("a local branch asked instead of the fetched one", workflow, script.Replace(TagScriptLines[2], "git merge-base --is-ancestor $sha \"refs/heads/$branch\"", StringComparison.Ordinal), build, CheckRunsOrSays + TagScriptLines[2]),
+            ("a refusal that names no branch", workflow, script.Replace(TagScriptLines[3], "Release tag '$Tag' is refused.", StringComparison.Ordinal), build, CheckRunsOrSays + TagScriptLines[3]),
+            ("CI no longer runs the check's tests", workflow, script, build.Replace(TagCheckTestsRun, "run: ./ManualCertification/Test-ReleaseTagChecks.ps1 -RunName pr", StringComparison.Ordinal), CiRunsTheChecksTests),
+        ];
+
+        foreach ((string name, string doctoredWorkflow, string doctoredScript, string doctoredBuild, string expected) in doctored)
+        {
+            Assert.IsFalse(doctoredWorkflow == workflow && doctoredScript == script && doctoredBuild == build, "The files were not doctored: " + name);
+            List<string> found = TagCheckProblems(doctoredWorkflow, doctoredScript, doctoredBuild);
+            Assert.IsTrue(found.Any(problem => problem.StartsWith(expected, StringComparison.Ordinal)),
+                $"Not reported: {name}. Expected \"{expected}\"; reported: {string.Join(" ", found)}");
+        }
+
+        return doctored.Length;
+    }
+
+    // Teeth of the job condition: each copy lets a job run for something
+    // else, or hides the rule from the check, and each must be reported. The
+    // condition is edited on every job's own condition line; the last two
+    // leave no job to read (added with the move, for the assertion that jobs
+    // were read).
+    private static void AssertJobConditionTeeth(string workflow)
+    {
+        string[] lines = workflow.Split('\n');
+        int jobsLine = Array.IndexOf(lines, "jobs:");
+        string[] another = ["  another:", "    runs-on: windows-latest", "    steps:", "      - run: echo"];
+        string EachCondition(Func<string, string[]> edit) => string.Join('\n', lines.SelectMany(line =>
+            string.Equals(line.TrimEnd(), ReleaseJobCondition, StringComparison.Ordinal) ? edit(ReleaseJobCondition) : new[] { line }));
+
+        Dictionary<string, string> doctored = new(StringComparer.Ordinal)
+        {
+            ["no condition"] = EachCondition(_ => []),
+            ["either half is enough"] = EachCondition(condition => [condition.Replace("&&", "||", StringComparison.Ordinal)]),
+            ["any push"] = EachCondition(_ => ["    if: github.event_name == 'push'"]),
+            ["any tag"] = EachCondition(condition => [condition.Replace("refs/tags/v", "refs/tags/", StringComparison.Ordinal)]),
+            ["a run started by hand too"] = EachCondition(condition => [condition + " || github.event_name == 'workflow_dispatch'"]),
+            ["the condition on a step"] = EachCondition(condition => ["    " + condition]),
+            ["two conditions"] = EachCondition(condition => [condition, "    if: always()"]),
+            ["a second job without it"] = WithLines(lines, SectionEnd(lines, jobsLine), 0, another),
+            ["a second job whose name line is not plain"] = WithLines(lines, SectionEnd(lines, jobsLine), 0, ["  another: # as a rehearsal", .. another[1..]]),
+            ["no job under the jobs line"] = string.Join('\n', lines[..(jobsLine + 1)]) + "\n",
+            ["the jobs line written another way"] = WithLines(lines, jobsLine, 1, "jobs: # every job"),
+        };
+
+        foreach ((string name, string text) in doctored)
+        {
+            Assert.AreNotEqual(workflow, text, "The file was doctored: " + name);
+            Assert.IsNotEmpty(ReleaseJobConditionProblems(text, []), "Not reported: " + name);
+        }
+    }
+
+    // Teeth of the triggers: one doctored copy per assertion, each reported
+    // in that assertion's words. The pinned lines are found as the check
+    // reads them (trailing spaces set aside), and the description blanked is
+    // the last one that says something.
+    private static void AssertTriggerTeeth(string workflow)
+    {
+        string[] lines = workflow.Split('\n');
+        int on = Array.IndexOf(lines, "on:");
+        int end = SectionEnd(lines, on);
+        int Pinned(string text) => Array.FindIndex(lines, on + 1, end - on - 1, line => string.Equals(line.TrimEnd(), text, StringComparison.Ordinal));
+        int description = Array.FindLastIndex(lines, end - 1, end - on - 1, line => Describes(line.Trim()));
+
         (string Name, string Text, string Expected)[] doctored =
         [
-            ("the triggers' key quoted", workflow.Replace("\non:\n", "\n'on':\n", StringComparison.Ordinal), TriggersUnderOn),
-            ("any tag", workflow.Replace("      - 'v*'\n", "      - '*'\n", StringComparison.Ordinal), TriggersAreTheDesigns),
-            ("Stable by default", workflow.Replace("        default: preview\n", "        default: stable\n", StringComparison.Ordinal), TriggersAreTheDesigns),
-            ("an input added", workflow.Replace("        default: false\n", "        default: false\n      tag:\n        type: string\n", StringComparison.Ordinal), TriggersAreTheDesigns),
-            ("an input that says nothing", workflow.Replace("description: 'Keep the draft release of the rehearsal'", "description: ''", StringComparison.Ordinal), EachInputDescribed),
+            ("the triggers' key quoted", WithLines(lines, on, 1, "'on':"), TriggersUnderOn),
+            ("any tag", WithLines(lines, Pinned("      - 'v*'"), 1, "      - '*'"), TriggersAreTheDesigns),
+            ("Stable by default", WithLines(lines, Pinned("        default: preview"), 1, "        default: stable"), TriggersAreTheDesigns),
+            ("an input added", WithLines(lines, Pinned("        default: false") + 1, 0, "      tag:", "        type: string"), TriggersAreTheDesigns),
+            ("an input that says nothing", WithLines(lines, description, 1, Indent(lines[description]) + "description: ''"), EachInputDescribed),
         ];
 
         foreach ((string name, string text, string expected) in doctored)
@@ -207,6 +275,42 @@ public sealed partial class ReleaseWorkflowTests
         }
     }
 
+    // The lines that start a step's name six spaces in.
+    private static List<int> StepLines(string[] lines) =>
+        [.. Enumerable.Range(0, lines.Length).Where(index => lines[index].StartsWith(StepPrefix, StringComparison.Ordinal))];
+
+    // The line of the second step that holds the call (a file the tag check
+    // passes has one).
+    private static int TagCheckCallLine(string[] lines, List<int> steps) =>
+        Enumerable.Range(steps[1], steps[2] - steps[1]).First(index => lines[index].Contains(TagCheckCall, StringComparison.Ordinal));
+
+    // The index of the first line after the section that starts at start: a
+    // line that is not blank, not indented and not a comment, or the end.
+    private static int SectionEnd(string[] lines, int start)
+    {
+        int index = start + 1;
+        while (index < lines.Length && !(lines[index].Length > 0 && !char.IsWhiteSpace(lines[index][0]) && !lines[index].StartsWith('#')))
+        {
+            index++;
+        }
+
+        return index;
+    }
+
+    // The file's lines with count lines at index replaced by insert.
+    private static string WithLines(string[] lines, int index, int count, params string[] insert)
+    {
+        string[] edited = [.. lines[..index], .. insert, .. lines[(index + count)..]];
+        return string.Join('\n', edited);
+    }
+
+    private static string Indent(string line) => line[..(line.Length - line.TrimStart().Length)];
+
+    // Whether a trimmed line of the triggers is a description that says
+    // something.
+    private static bool Describes(string text) =>
+        text.StartsWith("description:", StringComparison.Ordinal) && text["description:".Length..].Trim().Trim('\'', '"').Trim().Length > 0;
+
     // What is wrong with the tag check: release.yml's first two steps (lines
     // that start a step's name six spaces in), the call in the second, the
     // script's lines and build.yml's run of the check's tests. Each problem
@@ -215,7 +319,7 @@ public sealed partial class ReleaseWorkflowTests
     {
         List<string> problems = [];
         string[] lines = workflow.Split('\n');
-        List<int> steps = [.. Enumerable.Range(0, lines.Length).Where(index => lines[index].StartsWith(StepPrefix, StringComparison.Ordinal))];
+        List<int> steps = StepLines(lines);
         if (steps.Count <= 2)
         {
             problems.Add($"{NoStepAfterTheCheck} It has {steps.Count}.");
@@ -235,7 +339,7 @@ public sealed partial class ReleaseWorkflowTests
         }
 
         string check = string.Join('\n', lines.Skip(steps[1]).Take(steps[2] - steps[1]));
-        if (!check.Contains("./.github/scripts/Assert-ReleaseTagBranch.ps1 -Tag $env:GITHUB_REF_NAME -Commit $env:GITHUB_SHA", StringComparison.Ordinal))
+        if (!check.Contains(TagCheckCall, StringComparison.Ordinal))
         {
             problems.Add(CheckRunsTheScript);
         }
@@ -244,7 +348,7 @@ public sealed partial class ReleaseWorkflowTests
             .Where(expected => !script.Contains(expected, StringComparison.Ordinal))
             .Select(expected => CheckRunsOrSays + expected));
 
-        if (!build.Contains("run: ./ManualCertification/Test-ReleaseTagChecks.ps1 -RunName ci", StringComparison.Ordinal))
+        if (!build.Contains(TagCheckTestsRun, StringComparison.Ordinal))
         {
             problems.Add(CiRunsTheChecksTests);
         }
@@ -352,7 +456,7 @@ public sealed partial class ReleaseWorkflowTests
 
             if (text.StartsWith("description:", StringComparison.Ordinal))
             {
-                if (text["description:".Length..].Trim().Trim('\'', '"').Trim().Length > 0)
+                if (Describes(text))
                 {
                     described++;
                 }
