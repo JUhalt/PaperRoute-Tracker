@@ -38,8 +38,11 @@ with --action restart only, and the program restarts through open -n on its
 own bundle: both records must say startedFrom "app bundle", and the
 replacement must run from inside that bundle. A running copy is found by its
 install folder or bundle path (the AppImage file it was started from, or the
-bundle's program path), never by a process name or a window title; only the
-window itself is found by its title.
+bundle's program path), never by a process name or a window title, and the
+finder must find the replacement while it holds, or the check for copies
+left behind would prove nothing; only the window itself is found by its
+title. The waits' worst case is printed at the start and stays inside the
+workflow step's limit.
 
 The expected words come from the source, never from a copy here: RelaunchTarget's
 forms, StartCheck's record suffixes and states, and the example's title.
@@ -159,6 +162,54 @@ function Get-PackedProgram([string] $Folder) {
     return [pscustomobject] $result
 }
 
+# The waits of one run, in seconds; each only bounds a failure. The Intel Mac
+# runner is about four times slower than the others (#451), and its
+# replacement starts through LaunchServices, so the Mac's waits are longer.
+# killWait is how long a copy stopped at its limit may take to go.
+function Get-StartLimits([bool] $Linux) {
+    if ($Linux) { return [ordered] @{ restart = 45; replacement = 45; sigterm = 20; example = 70; window = 30; leftovers = 15; killWait = 3 } }
+    return [ordered] @{ restart = 90; replacement = 120; sigterm = 30; leftovers = 15; killWait = 3 }
+}
+
+# The longest the run can wait in all when every copy hangs: the restarting
+# copy (and its kill), the replacement's record, its SIGTERM, on Linux the
+# example and the example window (each with its kill; xdotool's wait is
+# inside the window copy's limit), and the leftovers. It must stay inside
+# the workflow step's limit, so that a hang is reported here and not cut off.
+function Get-WorstCaseSeconds([Collections.IDictionary] $Limits, [bool] $Linux) {
+    $sum = $Limits.restart + $Limits.killWait + $Limits.replacement + $Limits.sigterm + $Limits.leftovers
+    if ($Linux) { $sum += 2 * ($Limits.example + $Limits.killWait) }
+    return $sum
+}
+
+# The replacement's own process number from its record, or 0 when the record
+# gives none (a cast of a missing field gives 0, and kill 0 would signal the
+# whole process group of this script).
+function Get-ReplacementId([object] $Record) {
+    $id = 0
+    if (-not [int]::TryParse("$(Get-Field $Record 'processId')", [Globalization.NumberStyles]::None, [Globalization.CultureInfo]::InvariantCulture, [ref] $id)) { return 0 }
+    return $id
+}
+
+# One variable of a process's environment as /proc/<pid>/environ holds it
+# (NAME=value entries, each ended by a zero byte), or null when it is absent.
+function Get-EnvironValue([byte[]] $Bytes, [string] $Name) {
+    foreach ($entry in [Text.Encoding]::Latin1.GetString($Bytes) -split "`0") {
+        if ($entry.StartsWith("$Name=", [StringComparison]::Ordinal)) { return $entry.Substring($Name.Length + 1) }
+    }
+    return $null
+}
+
+# The copy finder's own proof, made while the replacement is known to run:
+# the copies it found must include it, or the check that no copy is left
+# could pass without seeing any. Seen is what the finder matches on, as read
+# from the replacement (APPIMAGE in its environment; its command on macOS).
+# Returns the failure, or null.
+function Test-CopyFinder([int[]] $Found, [int] $ProcessId, [string] $Seen, [string] $Expected) {
+    if (@($Found) -contains $ProcessId) { return $null }
+    return "the copy finder did not find the running replacement (process $ProcessId; what it matches on reads '$Seen', where it looks for '$Expected'); it found $(@($Found).Count) copies, so the check that no copy is left could not be trusted."
+}
+
 # Judges the records of one run in a folder. System Linux expects restart,
 # its replacement, example, example-window and the window's record, each
 # from the AppImage; macOS expects the restart and its replacement, from the
@@ -228,6 +279,8 @@ function Test-StartRecords {
         Test-Value $name $replacement 'action' 'restart'
         Test-Value $name $replacement 'state' $Expect.Ended
         if ($null -eq (Get-Field $replacement 'restartedBy')) { $failures.Add("$name does not name the copy it replaced (restartedBy).") }
+        # The run part ends the replacement and looks for it by this number.
+        if ((Get-ReplacementId $replacement) -le 0) { $failures.Add("$name gives no processId of its own, but '$(Get-Field $replacement 'processId')'.") }
         Test-Form $name $replacement $true
         $facts.Add("$name`: restartedBy $(Get-Field $replacement 'restartedBy'), ended by '$(Get-Field $replacement 'endedBy')'")
     }
@@ -275,6 +328,7 @@ if ($MyInvocation.InvocationName -eq '.') { return }
 
 # ------------------------------------------------------------ the run
 
+$scriptClock = [Diagnostics.Stopwatch]::StartNew()
 if (-not $PackedRow -or -not $Out) { throw 'Give -PackedRow (the folder Pack-PaperRoute.ps1 packed into) and -Out (the folder for the records).' }
 if (-not $RepoRoot) { $RepoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..' '..')) }
 $PackedRow = [IO.Path]::GetFullPath($PackedRow)
@@ -340,7 +394,7 @@ function Wait-Copy([object] $Copy, [int] $Seconds) {
     $ended = $Copy.Process.WaitForExit($remaining)
     if (-not $ended) {
         try { $Copy.Process.Kill($true) } catch { }
-        [void] $Copy.Process.WaitForExit(10000)
+        [void] $Copy.Process.WaitForExit($limits.killWait * 1000)
     }
     $code = if ($ended) { $Copy.Process.ExitCode } else { $null }
     Write-Host "$($Copy.Name): $(if ($ended) { "exit code $code" } else { 'stopped at the limit' }) after $([Math]::Round($Copy.Clock.Elapsed.TotalSeconds, 1)) s"
@@ -379,10 +433,9 @@ function Show-Record([string] $Path) {
 # every process whose command starts with the bundle's program path.
 function Get-RunningCopies {
     if ($linux) {
-        $entry = "APPIMAGE=$($packed.File)"
         foreach ($folder in Get-ChildItem -LiteralPath '/proc' -Directory -ErrorAction SilentlyContinue | Where-Object Name -match '^\d+$') {
-            try { $environment = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes("/proc/$($folder.Name)/environ")) } catch { continue }
-            if (($environment -split "`0") -ccontains $entry) { [int] $folder.Name }
+            try { $value = Get-EnvironValue ([IO.File]::ReadAllBytes("/proc/$($folder.Name)/environ")) 'APPIMAGE' } catch { continue }
+            if ($value -ceq $packed.File) { [int] $folder.Name }
         }
     } else {
         foreach ($line in @(& /bin/ps -axo 'pid=,args=' 2>$null)) {
@@ -411,16 +464,10 @@ function Get-ProgramOf([int] $ProcessId) {
 $testRoot = Join-Path ([IO.Path]::GetTempPath()) ('PaperRoute-Test-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Path $testRoot | Out-Null
 Write-Host "Test root: $testRoot"
-# Limits: each only bounds a failure. The Intel Mac runner is about four times
-# slower than the others (#451), and its replacement starts through
-# LaunchServices, so the Mac's waits are longer; the sums stay inside the
-# workflow step's 5 minutes, so a failure is reported here and not cut off.
-$limits = if ($linux) {
-    @{ restart = 45; replacement = 45; sigterm = 20; example = 75; window = 30; leftovers = 15 }
-} else {
-    @{ restart = 90; replacement = 120; sigterm = 30; leftovers = 15 }
-}
-Write-Host "Limits (s): $(($limits.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name) $($_.Value)" }) -join ', ')"
+# The waits (Get-StartLimits); their worst case stays inside the workflow
+# step's limit, which the self-test checks against build.yml.
+$limits = Get-StartLimits $linux
+Write-Host "Limits (s): $(($limits.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name) $($_.Value)" }) -join ', '); if every copy hangs, the waits add up to $(Get-WorstCaseSeconds $limits $linux) s, $([Math]::Round($scriptClock.Elapsed.TotalSeconds, 1)) s after this script began."
 
 try {
     # --- the restart
@@ -437,22 +484,42 @@ try {
         $line = "the replacement held the library $([Math]::Round($heldAt, 1)) s after the restarting copy started and $([Math]::Round($heldAt - $endedAt, 1)) s after this script saw it end"
         Write-Host $line
         $facts.Add($line)
-        $replacementId = [int] (Get-Field (Read-State $replacementRecord) 'processId')
-        $runsFrom = Get-ProgramOf $replacementId
-        Write-Host "The replacement, process $replacementId, runs $runsFrom"
-        if ($linux) {
-            # Change 6 of the release design: the program the AppImage runs is
-            # the shipped name, from inside the AppImage's mount (or the
-            # extracted folder).
-            if ([IO.Path]::GetFileName("$runsFrom") -cne $packed.Program) { $failures.Add("The replacement runs '$runsFrom', not the program $($packed.Program) from inside the AppImage.") }
-        } elseif (-not "$runsFrom".StartsWith($packed.File, [StringComparison]::Ordinal)) {
-            $failures.Add("The replacement runs '$runsFrom', not $($packed.File) from the bundle.")
-        }
-        $facts.Add("the replacement runs $([IO.Path]::GetFileName("$runsFrom"))")
-        & /bin/kill -TERM "$replacementId" 2>&1 | ForEach-Object { Write-Host "kill: $_" }
-        if (-not (Wait-Until { [string] (Get-Field (Read-State $replacementRecord) 'state') -ceq $expect.Ended } $limits.sigterm)) {
-            $failures.Add("The replacement did not end within $($limits.sigterm) s of SIGTERM.")
-            & /bin/kill -KILL "$replacementId" 2>&1 | Out-Null
+        $replacementId = Get-ReplacementId (Read-State $replacementRecord)
+        if ($replacementId -le 0) {
+            # The verdict fails on the record; a copy left running is found
+            # below by where it runs from.
+            Write-Host "The replacement's record gives no processId, so it is neither looked for nor sent SIGTERM here (kill 0 would signal this script's own process group)."
+        } else {
+            $runsFrom = Get-ProgramOf $replacementId
+            Write-Host "The replacement, process $replacementId, runs $runsFrom"
+            if ($linux) {
+                # Change 6 of the release design: the program the AppImage runs is
+                # the shipped name, from inside the AppImage's mount (or the
+                # extracted folder).
+                if ([IO.Path]::GetFileName("$runsFrom") -cne $packed.Program) { $failures.Add("The replacement runs '$runsFrom', not the program $($packed.Program) from inside the AppImage.") }
+            } elseif (-not "$runsFrom".StartsWith($packed.File, [StringComparison]::Ordinal)) {
+                $failures.Add("The replacement runs '$runsFrom', not $($packed.File) from the bundle.")
+            }
+            $facts.Add("the replacement runs $([IO.Path]::GetFileName("$runsFrom"))")
+
+            # The copy finder that the check for leftovers below relies on
+            # must find this copy while it is known to run.
+            $copies = @(Get-RunningCopies)
+            $seen = if ($linux) {
+                try { "APPIMAGE=$(Get-EnvironValue ([IO.File]::ReadAllBytes("/proc/$replacementId/environ")) 'APPIMAGE')" } catch { "an environment it could not read: $($_.Exception.Message)" }
+            } else { "$runsFrom" }
+            $wanted = if ($linux) { "APPIMAGE=$($packed.File)" } else { "a command that starts with $($packed.File)" }
+            $line = "the copy finder found $($copies.Count) running copies while the replacement held ($($copies -join ', ')); the replacement's $(if ($linux) { 'environment says' } else { 'command is' }) $seen"
+            Write-Host $line
+            $facts.Add($line)
+            $missed = Test-CopyFinder $copies $replacementId $seen $wanted
+            if ($missed) { $failures.Add($missed) }
+
+            & /bin/kill -TERM "$replacementId" 2>&1 | ForEach-Object { Write-Host "kill: $_" }
+            if (-not (Wait-Until { [string] (Get-Field (Read-State $replacementRecord) 'state') -ceq $expect.Ended } $limits.sigterm)) {
+                $failures.Add("The replacement did not end within $($limits.sigterm) s of SIGTERM.")
+                & /bin/kill -KILL "$replacementId" 2>&1 | Out-Null
+            }
         }
     } else {
         $failures.Add("The replacement wrote no record within $($limits.replacement) s of the restart's end: it did not start, or it never took the hold$(if (-not $linux) { ' (open -n gives its output to no one; a temporary folder other than this step''s would make it refuse the test root)' }).")
@@ -516,6 +583,7 @@ try {
 }
 
 # --- the verdict
+$facts.Add("the run took $([Math]::Round($scriptClock.Elapsed.TotalSeconds, 1)) s; its waits add up to $(Get-WorstCaseSeconds $limits $linux) s at most")
 $judged = Test-StartRecords -Folder $Out -System $packed.System -Expect $expect -Program $packed.Expected -Run $packed.Run -ExitCodes $exitCodes -WindowSeen $windowSeen
 $all = @($judged.Failures) + @($failures)
 $summary = [Collections.Generic.List[string]]::new()

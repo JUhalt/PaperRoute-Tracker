@@ -229,6 +229,8 @@ Test-Case 'verdict: each field rule of every record fails on its own wrong value
         , @('Linux', $replacement, 'action', 'example', @("action 'example'"))
         , @('Linux', $replacement, 'state', 'holding', @("state 'holding'", $expect.Ended))
         , @('Linux', $replacement, 'restartedBy', $null, @('restartedBy'))
+        , @('Linux', $replacement, 'processId', $null, @('processId'))
+        , @('Linux', $replacement, 'processId', 0, @("processId", "'0'"))
         , @('macOS', $replacement, 'state', 'holding', @("state 'holding'", $expect.Ended))
         , @('macOS', 'restart.json', 'mode', $expect.WindowCheckMode, @("mode '$($expect.WindowCheckMode)'"))
         , @('Linux', $window, 'mode', $expect.StartCheckMode, @("mode '$($expect.StartCheckMode)'", $expect.WindowCheckMode))
@@ -282,6 +284,28 @@ Test-Case 'verdict: macOS, a replacement from "process path" fails' {
     Test-OneFailure (Get-Verdict 'macOS' @{ ('restart' + $expect.ReplacementSuffix + '|startedFrom') = $expect.ProcessPath } 'bundle' @{ restart = 0 }) @("startedFrom '$($expect.ProcessPath)'", "not '$($expect.AppBundle)'")
 }
 
+# --- the copy finder's proof and the replacement's number
+Test-Case 'copy finder: the running replacement must be among the copies found, or it fails and says what it matched on' {
+    $wrong = @()
+    if ($null -ne (Test-CopyFinder @(4100, 4200) 4200 'APPIMAGE=/w/a.AppImage' 'APPIMAGE=/w/a.AppImage')) { $wrong += 'a finder that found the replacement fails' }
+    foreach ($found in @(@(), @(4100))) {
+        $missed = Test-CopyFinder $found 4200 'APPIMAGE=/w/link/a.AppImage' 'APPIMAGE=/w/a.AppImage'
+        if (-not $missed) { $wrong += "a finder that found $(@($found).Count) other copies passes"; continue }
+        foreach ($word in 'did not find the running replacement', 'process 4200', "'APPIMAGE=/w/link/a.AppImage'", "'APPIMAGE=/w/a.AppImage'", "found $(@($found).Count) copies") {
+            if (-not $missed.Contains($word, [StringComparison]::Ordinal)) { $wrong += "'$missed' does not say '$word'" }
+        }
+    }
+    $environ = [Text.Encoding]::Latin1.GetBytes("HOME=/h`0APPIMAGE_EXTRACT_AND_RUN=1`0APPIMAGE=/w/a b.AppImage`0APPDIR=/tmp/.mount_x`0")
+    if ((Get-EnvironValue $environ 'APPIMAGE') -cne '/w/a b.AppImage') { $wrong += "APPIMAGE reads as '$(Get-EnvironValue $environ 'APPIMAGE')'" }
+    if ($null -ne (Get-EnvironValue ([Text.Encoding]::Latin1.GetBytes("HOME=/h`0")) 'APPIMAGE')) { $wrong += 'an absent APPIMAGE reads as a value' }
+    $ids = [ordered] @{ '4200' = 4200; 'none' = 0; '0' = 0; '-5' = 0; '42.5' = 0; 'x' = 0 }
+    foreach ($key in $ids.Keys) {
+        $record = if ($key -ceq 'none') { [pscustomobject] @{ state = 'holding' } } else { [pscustomobject] @{ processId = $(if ($key -match '^-?\d+$') { [long] $key } elseif ($key -match '^\d') { [double] $key } else { $key }) } }
+        $id = Get-ReplacementId $record
+        if ($id -ne $ids[$key]) { $wrong += "processId $key gives $id, not $($ids[$key])" }
+    }
+    $wrong -join '; '
+}
 # --- the workflow, as text
 function Get-Job([string] $Yaml, [string] $Id) { [regex]::Match($Yaml, "(?ms)^  $([regex]::Escape($Id)):\r?\n(.*?)(?=^  [a-z][a-z-]*:\r?\n|\z)").Groups[1].Value }
 function Get-StepNames([string] $Job) { @([regex]::Matches($Job, '(?m)^      - name: (.+?)\s*$') | ForEach-Object { $_.Groups[1].Value }) }
@@ -314,6 +338,23 @@ Test-Case 'workflow: the Windows Build job runs this self-test before the pack r
     if ($step -match 'continue-on-error') { 'the step may fail without failing the job' }
 }
 
+Test-Case 'workflow: every wait of the packed start, all hanging at once, ends inside its step''s limit' {
+    # Room for PowerShell's own start, the source read and the AppImage's hash.
+    $margin = 20
+    $yaml = Get-Content -LiteralPath $Workflow -Raw
+    $wrong = foreach ($system in 'Linux', 'macOS') {
+        $job, $name = if ($system -ceq 'Linux') { 'trial-linux', 'Start the restart and the example from the packed AppImage' } else { 'trial-macos', 'Restart the packed Mac row through open -n' }
+        $minutes = [regex]::Match((Get-Step (Get-Job $yaml $job) $name), '(?m)^        timeout-minutes: (\d+)\s*$')
+        if (-not $minutes.Success) { "$job has no step '$name' with timeout-minutes"; continue }
+        $limits = Get-StartLimits ($system -ceq 'Linux')
+        $worst = Get-WorstCaseSeconds $limits ($system -ceq 'Linux')
+        Write-Host "  ($system`: the waits add up to $worst s at most, plus $margin s, against the step's $([int] $minutes.Groups[1].Value * 60) s)"
+        if ($worst + $margin -gt [int] $minutes.Groups[1].Value * 60) { "$system`: $worst s of waits and $margin s more do not fit the step's $($minutes.Groups[1].Value) minutes" }
+        if ($limits.killWait -gt 5) { "$system`: a stopped copy may take $($limits.killWait) s to go" }
+        if ($system -ceq 'Linux' -and $limits.window -ge $limits.example) { "Linux: xdotool's $($limits.window) s are not inside the window copy's $($limits.example) s" }
+    }
+    $wrong -join '; '
+}
 Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
 $failed = @($results | Where-Object { -not $_.Passed }).Count
 $defined = ([regex]::Matches((Get-Content -LiteralPath $PSCommandPath -Raw), '(?m)^Test-Case ')).Count
