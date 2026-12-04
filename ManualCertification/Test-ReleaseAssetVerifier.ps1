@@ -42,8 +42,8 @@ $results = [Collections.Generic.List[object]]::new()
 Write-Host ('Release asset verifier self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTable.PSVersion, $PSVersionTable.PSEdition,
     [Runtime.InteropServices.RuntimeInformation]::OSDescription)
 # The number of Run-Case calls below: 25 for today's Windows row, 2 that show
-# that a call without -Matrix is today's, and 50 for every row (VF1).
-$definedCases = 77
+# that a call without -Matrix is today's, and 53 for every row (VF1).
+$definedCases = 80
 
 function Write-Bytes([string] $Path, [byte[]] $Bytes) {
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Path))
@@ -425,8 +425,10 @@ Run-Case 'windows-call-refuses-a-matrix-beside-its-version' {
 # files with name, bytes and sha256, passed). The names are written out here
 # as Velopack 1.2.161 names them, not taken from ReleaseRules.psm1, so that
 # the verifier's use of the rules is checked against names made apart from
-# them. Each record hashes its pack's own feed; the uploaded feed holds the
-# same entries in other bytes, as Velopack writes the feed again on upload.
+# them. Each record hashes its pack's own feed, which is written beside the
+# record in releases/, as the packing script writes it; the uploaded feed
+# holds the same entries in other bytes, as Velopack writes the feed again on
+# upload.
 $matrixPath = Join-Path $repoRoot 'packaging/release-matrix.json'
 $matrixJson = Get-Content -LiteralPath $matrixPath -Raw | ConvertFrom-Json
 $rowDocuments = @('RELEASE_NOTES.md', 'USER_GUIDE.md', 'UPGRADE_NOTES.md', 'LICENSE.txt', 'NOTICE.md', 'THIRD-PARTY-NOTICES.txt')
@@ -446,6 +448,7 @@ function New-RowsCase([string] $Name, [string] $Identity = 'release', [string] $
     $track = if ($Version.Contains('-')) { 'preview' } else { 'stable' }
     $remote = [ordered]@{}
     $records = [ordered]@{}
+    $packFeeds = [ordered]@{}
     foreach ($row in $matrixJson.rows) {
         $rid = [string] $row.rid
         $channel = [string] $row.$track
@@ -473,6 +476,7 @@ function New-RowsCase([string] $Name, [string] $Identity = 'release', [string] $
         $feed = "releases.$channel.json"
         $packFeed = Text-Bytes (ConvertTo-Json -InputObject @{ Assets = @($entries.ToArray()) } -Depth 6)
         $files.Add([ordered]@{ name = $feed; bytes = $packFeed.Length; sha256 = (Byte-Hash $packFeed) })
+        $packFeeds[$rid] = [ordered]@{ Name = $feed; Bytes = $packFeed }
         $uploadedEntries = $entries.ToArray()
         [Array]::Reverse($uploadedEntries)
         $remote[$feed] = Text-Bytes (ConvertTo-Json -InputObject @{ Assets = @($uploadedEntries) } -Depth 6 -Compress)
@@ -488,7 +492,7 @@ function New-RowsCase([string] $Name, [string] $Identity = 'release', [string] $
     }
     return [ordered]@{
         Name = $Name; Root = $root; Script = (Join-Path $root '.github/scripts/Verify-ReleaseAssets.ps1'); Remote = $remote
-        Records = $records; RecordDirectory = (Join-Path $root 'rows'); Identity = $Identity; Tag = $Tag; ReleaseName = "PaperRoute Tracker $Tag"
+        Records = $records; PackFeeds = $packFeeds; RecordDirectory = (Join-Path $root 'rows'); Identity = $Identity; Tag = $Tag; ReleaseName = "PaperRoute Tracker $Tag"
         Stage = (Join-Path $root 'ReleaseAssets'); Evidence = (Join-Path $root 'ReleaseVerification')
         Release = [ordered]@{ databaseId = 404; isDraft = $true; isPrerelease = ($track -ceq 'preview'); tagName = $Tag; name = "PaperRoute Tracker $Tag"; body = [IO.File]::ReadAllText((Join-Path $root "docs/releases/$Version.md")) }
         Calls = [Collections.Generic.List[string]]::new(); ApiCalls = 0; RaceOnApiCall = 0; OmitDigest = $false
@@ -501,7 +505,9 @@ function Invoke-RowsVerifier([object] $Case, [string] $Mode) {
     $script:ReleaseVerifierMock = $Case
     if (Test-Path -LiteralPath $Case.RecordDirectory) { [IO.Directory]::Delete($Case.RecordDirectory, $true) }
     $paths = @(foreach ($rid in $Case.Records.Keys) {
-        $path = Join-Path $Case.RecordDirectory "row-$rid.json"
+        # One folder for each row, as each build job's: the record and releases/.
+        $path = Join-Path $Case.RecordDirectory $rid "row-$rid.json"
+        if ($Case.PackFeeds.Contains($rid)) { Write-Bytes (Join-Path $Case.RecordDirectory $rid 'releases' $Case.PackFeeds[$rid].Name) $Case.PackFeeds[$rid].Bytes }
         Write-Bytes $path (Text-Bytes (ConvertTo-Json -InputObject $Case.Records[$rid] -Depth 8))
         $path
     })
@@ -686,6 +692,21 @@ Run-Case 'rows-uploaded-feed-gives-another-size' {
     Edit-UploadedFeed $c 'releases.linux-x64-preview.json' { param($feed) ($feed.Assets | Where-Object Type -CEQ 'Full').Size = 1 }
     Invoke-RowsVerifier $c Stage
 } "*The uploaded feed 'releases.linux-x64-preview.json' gives 'JUhalt.PaperRouteTracker-1.1.0-preview.2-linux-x64-preview-full.nupkg' the Size '1', not '*'*"
+Run-Case 'rows-uploaded-feed-gives-other-notes' {
+    param($c)
+    Edit-UploadedFeed $c 'releases.linux-x64-preview.json' { param($feed) ($feed.Assets | Where-Object Type -CEQ 'Full').NotesMarkdown = '# Other notes' }
+    Invoke-RowsVerifier $c Stage
+} "*The uploaded feed 'releases.linux-x64-preview.json' gives 'JUhalt.PaperRouteTracker-1.1.0-preview.2-linux-x64-preview-full.nupkg' another NotesMarkdown than row 'linux-x64''s own feed*"
+Run-Case 'rows-own-feed-differs-from-its-record' {
+    param($c)
+    $c.PackFeeds['osx-x64'].Bytes[0] = [byte]([int]$c.PackFeeds['osx-x64'].Bytes[0] -bxor 1)
+    Invoke-RowsVerifier $c Stage
+} "*The feed beside row 'osx-x64''s record, '*releases.osx-x64-preview.json', differs from the one its record gives*"
+Run-Case 'rows-own-feed-not-beside-its-record' {
+    param($c)
+    $c.PackFeeds.Remove('win-x64')
+    Invoke-RowsVerifier $c Stage
+} "*Row 'win-x64''s own feed is not beside its record, at '*releases.preview.json'*"
 Run-Case 'rows-stray-file-in-draft' {
     param($c)
     $c.Remote['notes.txt'] = Text-Bytes 'A file no row packed.'

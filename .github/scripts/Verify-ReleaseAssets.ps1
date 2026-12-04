@@ -21,7 +21,9 @@ exactly every row's files, among them each channel's one full package and its
 feed, and, once the documents are attached, those documents and one
 SHA256SUMS.txt over everything; each uploaded file must have the size and
 SHA-256 its row's record gives, and each uploaded feed must list exactly its
-row's packages with the record's size and SHA-256. The bundled runtime's
+row's packages with the record's size and SHA-256 and every other field of
+the pack's own feed, which sits beside the record in releases/ with the size
+and SHA-256 the record gives it. The bundled runtime's
 notices are not checked in this way: each row checks them where its runtime
 pack was restored (release design 3.1, row 16).
 #>
@@ -59,12 +61,18 @@ if ($rowsMode) {
     # release name are the parameters (the same variables as below).
     Import-Module (Join-Path $PSScriptRoot 'ReleaseRules.psm1') -Force
     $matrixData = Read-ReleaseMatrix -Path ([IO.Path]::GetFullPath($Matrix, $repoRoot))
-    $records = @(foreach ($recordPath in $RowRecords) {
-        $recordFile = [IO.Path]::GetFullPath($recordPath, $repoRoot)
+    $recordFiles = @(foreach ($recordPath in $RowRecords) { [IO.Path]::GetFullPath($recordPath, $repoRoot) })
+    $records = @(foreach ($recordFile in $recordFiles) {
         if (-not (Test-Path -LiteralPath $recordFile -PathType Leaf)) { throw "There is no row record at '$recordFile'." }
         Get-Content -LiteralPath $recordFile -Raw | ConvertFrom-Json -Depth 20
     })
     $run = Get-ReleaseRunAssets -Matrix $matrixData -Records $records -Identity $Identity -Tag $Tag -ReleaseName $ReleaseName
+    # Each row's pack folder: Pack-PaperRoute.ps1 writes row-<rid>.json and
+    # releases/, which holds the pack's own feed, into one folder.
+    $packFolders = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
+    for ($index = 0; $index -lt $records.Count; $index++) {
+        $packFolders[[string] $records[$index].row] = [IO.Path]::GetDirectoryName($recordFiles[$index])
+    }
     $notesPath = Join-Path $repoRoot "docs/releases/$($run.Version).md"
     $isPrerelease = $run.Prerelease
 } else {
@@ -348,6 +356,17 @@ if ($Mode -eq 'Stage' -and $rowsMode) {
                 throw "The uploaded '$($file.Name)' differs from the file row '$($row.Rid)' packed (its record gives $($file.Bytes) bytes and SHA-256 $($file.Sha256))."
             }
         }
+        # The pack's own feed, beside its record, has the size and SHA-256 the
+        # record gives the feed.
+        $feedFile = @($row.Files | Where-Object Name -ceq $row.Feed)[0]
+        $packFeedPath = Join-Path $packFolders[$row.Rid] 'releases' $row.Feed
+        if (-not (Test-Path -LiteralPath $packFeedPath -PathType Leaf)) {
+            throw "Row '$($row.Rid)''s own feed is not beside its record, at '$packFeedPath'."
+        }
+        if ((Get-Item -LiteralPath $packFeedPath).Length -ne $feedFile.Bytes -or (Get-Hash $packFeedPath) -cne $feedFile.Sha256) {
+            throw "The feed beside row '$($row.Rid)''s record, '$packFeedPath', differs from the one its record gives ($($feedFile.Bytes) bytes, SHA-256 $($feedFile.Sha256))."
+        }
+        $packFeed = Get-Content -LiteralPath $packFeedPath -Raw | ConvertFrom-Json
         # The uploaded feed lists exactly the row's packages, each with this
         # run's package id and version and the record's size and SHA-256.
         $remoteFeed = Get-Content -LiteralPath (Join-Path $downloadRoot $row.Feed) -Raw | ConvertFrom-Json
@@ -369,11 +388,27 @@ if ($Mode -eq 'Stage' -and $rowsMode) {
                 $same = if ($field -ceq 'SHA256') { $value -ieq $wanted[$field] } else { $value -ceq $wanted[$field] }
                 if (-not $same) { throw "The uploaded feed '$($row.Feed)' gives '$name' the $field '$value', not '$($wanted[$field])'." }
             }
+            # And every field (SHA1 and the notes too) is the pack's own
+            # entry's, as for today's Windows row; earlier packages the pack's
+            # feed may list are not compared.
+            $own = @(Get-JsonValue $packFeed 'Assets' | Where-Object { $null -ne $_ -and [string] (Get-JsonValue $_ 'FileName') -ceq $name })
+            if ($own.Count -ne 1) { throw "Row '$($row.Rid)''s own feed lists '$name' $($own.Count) times, not once." }
+            $ownFields = @($own[0].PSObject.Properties.Name | Sort-Object)
+            $uploadedFields = @($entry.PSObject.Properties.Name | Sort-Object)
+            if (($ownFields -join ', ') -cne ($uploadedFields -join ', ')) {
+                throw "The uploaded feed '$($row.Feed)' gives '$name' the fields ($($uploadedFields -join ', ')), not those of row '$($row.Rid)''s own feed ($($ownFields -join ', '))."
+            }
+            foreach ($property in $own[0].PSObject.Properties) {
+                if ((ConvertTo-Json -InputObject $property.Value -Compress -Depth 10) -cne
+                    (ConvertTo-Json -InputObject $entry.($property.Name) -Compress -Depth 10)) {
+                    throw "The uploaded feed '$($row.Feed)' gives '$name' another $($property.Name) than row '$($row.Rid)''s own feed."
+                }
+            }
         }
     }
     # Every file is now checked against its row's record, the feeds against
-    # the records' packages; the uploaded bytes are staged, so the public
-    # checksums describe what the draft holds.
+    # the records' packages and the packs' own feeds; the uploaded bytes are
+    # staged, so the public checksums describe what the draft holds.
     [void] [IO.Directory]::CreateDirectory($stageRoot)
     foreach ($name in $run.Names) {
         Copy-Item -LiteralPath (Join-Path $downloadRoot $name) -Destination (Join-Path $stageRoot $name)
