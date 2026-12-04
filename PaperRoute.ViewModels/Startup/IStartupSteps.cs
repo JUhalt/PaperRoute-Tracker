@@ -12,6 +12,15 @@ namespace PaperRoute.ViewModels.Startup;
 // kind of start, the data root and whether this copy holds it.
 public interface IStartupSteps
 {
+    // 0 "openssl" (issue #509): true when this is Linux and the system has no
+    // OpenSSL library that the bundled .NET runtime can load, which would end
+    // the process with no word of PaperRoute's at the first use of
+    // cryptography (single instance's id, the key store). False on Windows
+    // and macOS, which do not use OpenSSL, and whenever the answer is not
+    // known. It uses no cryptography and calls nothing in the core
+    // (OpenSslProbe, in DesktopStartupSteps).
+    bool LacksOpenSsl();
+
     // 1 "options": reads the command line and keeps it for the later steps.
     // It calls nothing in the core. Null refuses the command line: the step
     // has said why on standard error, and no other step runs.

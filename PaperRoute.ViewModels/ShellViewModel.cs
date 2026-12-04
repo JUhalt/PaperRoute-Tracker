@@ -87,10 +87,26 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
             new RailItemViewModel("Help", "Help", "F1", ShowHelpCommand) { ToolTipLabel = "User Guide" },
         ];
 
+        // Ctrl+1 to Ctrl+6: the page of the catalog's row with that digit
+        // (3.3), so a new page cannot renumber the keys. Two rows on one
+        // digit are a mistake in the catalog.
+        _pageShortcuts = new();
+        foreach (PageCatalogRow row in pages.Rows)
+        {
+            if (row.Digit is int digit && !_pageShortcuts.TryAdd(digit, OpenCommand(new PageRequest(row.Key))))
+            {
+                throw new ArgumentException($"Two pages of the catalog have the digit {digit}.", nameof(catalog));
+            }
+        }
+
+        // The rail shows the page before the page host does, so that a page
+        // with no stop can give the keyboard to the rail's new stop (shell
+        // design 3.2, B8).
         _navigator.CurrentChanged += (_, _) =>
         {
-            OnPropertyChanged(nameof(CurrentPage));
             CheckThePageShown();
+            OnPropertyChanged(nameof(CurrentPage));
+            SavePageCommand.NotifyCanExecuteChanged();
         };
 
         // Nothing is shown yet, so no leave is asked and the move ends here.
@@ -107,9 +123,8 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     // The Settings section the Online button opens (Form1.Online.vb:91).
     public const string OnlineSection = "Online";
 
-    // Raised by ShowBoardCommand once the Board is the page shown. Today
-    // Ctrl+1 on the Board only re-checks the rail (Form1.Shell.vb:488-492).
-    public event EventHandler? BoardShown;
+    // The command each Ctrl+digit runs, by digit.
+    private readonly Dictionary<int, AsyncRelayCommand> _pageShortcuts;
 
     public string WindowTitle => _session.Kind switch
     {
@@ -193,17 +208,48 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     // on each visit (Settings) has its view dropped when left.
     public bool Keeps(IPage page) => _navigator.Keeps(page);
 
-    // Ctrl+1 and Ctrl+F (Form1.vb:2553-2565): the Board is shown, as the
-    // rail's Board item shows it.
+    // The window's keys (shell design 3.3; Form1.vb ProcessCmdKey,
+    // :2539-2600). Each moves through the navigator, as the rail does. Each
+    // but Ctrl+S is always executable, so its key is always consumed as
+    // today's are, whatever history holds; a move the navigator refuses (the
+    // page shown would not be left, or another move is under way) changes
+    // nothing. A fault in a move (a leave guard that throws) is thrown again
+    // on the interface thread, as the rail's is.
+
+    // Ctrl+digit (:2562-2580): the command for that digit's page, the same
+    // move as its rail item; null when no page has the digit.
+    public IAsyncRelayCommand? PageShortcutCommand(int digit) => _pageShortcuts.GetValueOrDefault(digit);
+
+    // Ctrl+F (:2553-2560): the Board first, then its search box takes the
+    // keyboard with its text selected, unless the page shown would not be
+    // left. The Board's view answers the Board's request.
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task ShowBoardAsync()
+    private async Task SearchBoardAsync()
     {
         await OpenAsync(new PageRequest(PageKey.Board));
         if (ReferenceEquals(CurrentPage, Board))
         {
-            BoardShown?.Invoke(this, EventArgs.Empty);
+            Board.RequestSearchFocus();
         }
     }
+
+    // Ctrl+S (:2546-2551): saves the page shown if it is a page that saves
+    // and can save now; else the command cannot run, so the key passes on to
+    // the control that has the keyboard, as today's does off the manuscript
+    // page. Whether a second save may start while one runs is the page's.
+    [RelayCommand(CanExecute = nameof(CanSavePage), AllowConcurrentExecutions = true)]
+    private Task SavePageAsync() =>
+        CurrentPage is ISavingPage { CanSave: true } page ? page.SaveAsync() : Task.CompletedTask;
+
+    private bool CanSavePage() => CurrentPage is ISavingPage { CanSave: true };
+
+    // Alt+Left and Browser Back, Alt+Right and Browser Forward (:2582-2587):
+    // with nowhere to go they do nothing, and the key is still consumed.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task GoBackAsync() => await _navigator.GoBackAsync();
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task GoForwardAsync() => await _navigator.GoForwardAsync();
 
     // F1 and the rail's Help (d1 1.2): a notice only, until the Help panel (B9).
     [RelayCommand]
@@ -216,8 +262,9 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
             Page = row.Key,
         };
 
-    // Every move a rail item asks for goes through the navigator, which
-    // refuses a second while one is under way, so the item stays enabled.
+    // Every move a rail item or a Ctrl+digit asks for goes through the
+    // navigator, which refuses a second while one is under way, so the item
+    // stays enabled and the key is always consumed.
     private AsyncRelayCommand OpenCommand(PageRequest request) =>
         new(() => OpenAsync(request), AsyncRelayCommandOptions.AllowConcurrentExecutions);
 

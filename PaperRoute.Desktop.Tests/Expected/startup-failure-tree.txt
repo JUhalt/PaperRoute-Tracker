@@ -1,0 +1,23 @@
+# tree
+Window | name="PaperRoute could not start" | help="" | id="" | tabstop=no | tab=-
+  Group | name="WindowChrome" | help="" | id="AvaloniaWindowChrome" | tabstop=no | tab=-
+  Custom | name="" | help="" | id="View" | tabstop=no | tab=-
+    Text | name="PaperRoute could not prepare its local storage." | help="" | id="Heading" | tabstop=no | tab=-
+    Text | name="The storage format could not be verified, so PaperRoute closed rather than open or rewrite data in an unknown format. Existing files were left in place wherever possible." | help="" | id="Explanation" | tabstop=yes | tab=8
+    Edit | name="Technical details" | help="" | id="Details" | tabstop=yes | tab=1
+    Hyperlink | name="Recovering your library (User Guide)" | help="" | id="GuideLink" | tabstop=yes | tab=2
+      Text | name="Recovering your library (User Guide)" | help="" | id="" | tabstop=no | tab=-
+    Button | name="Use the Previous Save" | help="" | id="UsePreviousSave" | tabstop=yes | tab=3
+    Button | name="Restore From Backup..." | help="" | id="RestoreFromBackup" | tabstop=yes | tab=4
+    Button | name="Copy Details" | help="" | id="CopyDetails" | tabstop=yes | tab=5
+    Button | name="Open Data Folder" | help="" | id="OpenDataFolder" | tabstop=yes | tab=6
+    Button | name="Close" | help="" | id="CloseButton" | tabstop=yes | tab=7
+# tab order (up to 20 stops)
+1 | TextBox | Edit | name="Technical details" | id="Details"
+2 | Button | Hyperlink | name="Recovering your library (User Guide)" | id="GuideLink"
+3 | Button | Button | name="Use the Previous Save" | id="UsePreviousSave"
+4 | Button | Button | name="Restore From Backup..." | id="RestoreFromBackup"
+5 | Button | Button | name="Copy Details" | id="CopyDetails"
+6 | Button | Button | name="Open Data Folder" | id="OpenDataFolder"
+7 | Button | Button | name="Close" | id="CloseButton"
+8 | SelectableTextBlock | Text | name="The storage format could not be verified, so PaperRoute closed rather than open or rewrite data in an unknown format. Existing files were left in place wherever possible." | id="Explanation"

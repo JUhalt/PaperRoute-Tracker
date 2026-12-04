@@ -11,7 +11,8 @@ namespace PaperRoute.ViewModels.Startup;
 //   --test-root   every root inside the test root (StorageEnvironment.
 //                 RootOverride), for the start check; no library session
 //   --snapshot-from  the trial's read-only snapshot (TrialStartup.StartSnapshot)
-//   otherwise     the example's own session (TrialStartup.StartExample): a
+//   otherwise     the example's own session (TrialStartup.StartExample),
+//                 seeded with the command line's Online services choices: a
 //                 plain start and --example alike, as today, until W1a makes
 //                 a plain start open the person's own library behind its
 //                 three guards. Nothing here opens a person's library.
@@ -36,7 +37,18 @@ public static class SessionStart
             return TrialStartup.StartSnapshot(folder, options.Today ?? DateTime.Today);
         }
 
-        return TrialStartup.StartExample(DateTime.Today);
+        return TrialStartup.StartExample(DateTime.Today, OnlineSettingsFrom(options));
+    }
+
+    // The Online services choices the command line names ("--work-offline",
+    // "--services-off=<id>,<id>"), read back by the core's own reader
+    // (ExampleLibraryService.OnlineSettingsFrom, as Program.vb:117 does): the
+    // example is seeded with them (start-up design M2; build 6, L1), and a
+    // start check passes them on to the example it opens.
+    public static OnlineServicesSettings OnlineSettingsFrom(TrialOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return ExampleLibraryService.OnlineSettingsFrom([.. options.OnlineArguments]);
     }
 
     // The end, "end-session": ends the library session and deletes the

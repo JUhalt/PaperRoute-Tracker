@@ -1,26 +1,32 @@
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Platform;
-using CommunityToolkit.Mvvm.Input;
+using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shell;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop;
 
-// The shell's window (d1 4.1; shell design B5). Its window-wide keys are
-// today's that the trial keeps (Form1.vb:2553-2565, 2589-2591; d1 1.2, 4.5):
-// Ctrl+1 (and Ctrl+NumPad1) shows the Board, from any page, Ctrl+F shows the
-// Board and puts the keyboard in its search box with the text selected, F1
-// gives a notice. The rail opens every page (B6b); the other page keys come
-// from one key map in B7.
-// Esc is not bound: on the Board it does nothing. Ctrl+2 to Ctrl+6 and
-// Alt+Left/Right do nothing in the trial, so they are not bound. The
-// bindings are made here, with the shell's own commands, whenever the
-// window's data context changes.
+// The shell's window (d1 4.1; shell design B5). Its window-wide keys are the
+// key map's (ShellKeys, shell design B7): today's 13 shortcuts of
+// Form1.ProcessCmdKey (Form1.vb:2539-2600), bound here with the shell's own
+// commands whenever the window's data context changes, and nothing else.
+// Esc is not bound: on the Board it does nothing. While a menu opened from
+// the window is open (a card's More or right-click menu), the keys do not
+// act, as today's open menu takes the keys before the form's ProcessCmdKey
+// (ToolStripManager's menu filter): Avalonia leaves the keyboard on the
+// control that opened the menu, so the bindings would otherwise run under
+// it and change the page behind the menu.
 //
 // The frame (MainWindow.axaml) is capped to its screen here, and a close goes
-// through the shell's close step (ShellViewModel.CloseAsync).
+// through the shell's close step (ShellViewModel.CloseAsync). The arrow keys
+// move along the rail's pages here, and the page host is told which rail
+// item takes the keyboard from a page with no stop and which popups are
+// open, to close a page's with it (shell design B8).
 public partial class MainWindow : Window
 {
     // Today's dialogs keep this many pixels of the working area free around
@@ -41,12 +47,26 @@ public partial class MainWindow : Window
     private readonly Size _requestedStart;
     private readonly Size _requestedMinimum;
 
+    // The menus opened from this window that are open now, and the watch
+    // that keeps the set.
+    private readonly HashSet<Popup> _openMenus = [];
+    private readonly IDisposable _menuWatch;
+
+    // Every popup open now whose placement target is a control of this
+    // window, menus among them, which the page host closes with their page
+    // (B8). A popup with no placement target (none exists yet) is not kept.
+    private readonly HashSet<Popup> _openPopups = [];
+
     public MainWindow()
     {
         InitializeComponent();
         _requestedStart = new Size(Width, Height);
         _requestedMinimum = new Size(MinWidth, MinHeight);
         FitToScreen();
+        _menuWatch = Popup.IsOpenProperty.Changed.AddClassHandler<Popup>((popup, _) => OnPopupOpenChanged(popup));
+        RailPages.AddHandler(KeyDownEvent, OnRailPagesKeyDown);
+        PageHost.RailStop = () => RailPageButtons().FirstOrDefault(item => item.IsTabStop);
+        PageHost.OpenPopups = _openPopups;
         DataContextChanged += (_, _) =>
         {
             var shell = DataContext as ShellViewModel;
@@ -135,6 +155,9 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _closed = true;
+        _menuWatch.Dispose();
+        _openMenus.Clear();
+        _openPopups.Clear();
         base.OnClosed(e);
     }
 
@@ -216,28 +239,86 @@ public partial class MainWindow : Window
             return;
         }
 
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.D1, KeyModifiers.Control), Command = shell.ShowBoardCommand });
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.NumPad1, KeyModifiers.Control), Command = shell.ShowBoardCommand });
-        KeyBindings.Add(new KeyBinding
+        foreach (KeyBinding binding in ShellKeys.BindingsFor(shell))
         {
-            Gesture = new KeyGesture(Key.F, KeyModifiers.Control),
-            Command = new AsyncRelayCommand(() => SearchBoardAsync(shell), AsyncRelayCommandOptions.AllowConcurrentExecutions),
-        });
-        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.F1), Command = shell.ShowHelpCommand });
+            binding.Command = new HeldWhileAMenuIsOpen(binding.Command ?? throw new InvalidOperationException("The key map made a binding with no command."), _openMenus);
+            KeyBindings.Add(binding);
+        }
     }
 
-    // Ctrl+F (Form1.vb ProcessCmdKey, :2553-2560): the Board first, then its
-    // search, unless the page shown would not be left. A command like the
-    // rail's and Ctrl+1's: always executable, so the key is always consumed as
-    // today, and a fault in the move (a page's leave guard that throws) is
-    // thrown again on the interface thread, as theirs are. The move ends at
-    // once unless the page shown asks first.
-    private async Task SearchBoardAsync(ShellViewModel shell)
+    // Up or Left, Down or Right on a page of the rail, with no modifier, opens
+    // the page before or after it, wrapping at the ends, and the keyboard
+    // moves to its item first, so it stays on the rail (shell design 3.1 row
+    // 9). Today the six pages are radio buttons in one panel, which the arrows
+    // move along, checking each (ContainerControl.ProcessArrowKey).
+    private void OnRailPagesKeyDown(object? sender, KeyEventArgs e)
     {
-        await shell.ShowBoardCommand.ExecuteAsync(null);
-        if (ReferenceEquals(shell.CurrentPage, shell.Board))
+        int step = RailStep(e.Key, e.KeyModifiers);
+        if (step == 0 || e.Source is not Visual source)
         {
-            BoardView.FocusSearch();
+            return;
         }
+
+        List<RadioButton> items = RailPageButtons();
+        int at = items.FindIndex(item => ReferenceEquals(item, source) || item.IsVisualAncestorOf(source));
+        if (at < 0)
+        {
+            return;
+        }
+
+        RadioButton next = items[(at + step + items.Count) % items.Count];
+        next.Focus(NavigationMethod.Directional);
+        if (next.Command is { } open && open.CanExecute(next.CommandParameter))
+        {
+            open.Execute(next.CommandParameter);
+        }
+
+        e.Handled = true;
+    }
+
+    // The move along the rail an arrow key makes: -1 back, 1 on, 0 none.
+    private static int RailStep(Key key, KeyModifiers modifiers) => modifiers != KeyModifiers.None ? 0 : key switch
+    {
+        Key.Up or Key.Left => -1,
+        Key.Down or Key.Right => 1,
+        _ => 0,
+    };
+
+    // The rail's six page items, in order.
+    private List<RadioButton> RailPageButtons() => [.. RailPages.GetVisualDescendants().OfType<RadioButton>()];
+
+    // A popup, a menu among them, whose placement target is a control of
+    // this window opened or closed.
+    private void OnPopupOpenChanged(Popup popup)
+    {
+        if (popup.IsOpen && popup.PlacementTarget is { } target && ReferenceEquals(TopLevel.GetTopLevel(target), this))
+        {
+            _openPopups.Add(popup);
+            if (popup.Child is MenuBase)
+            {
+                _openMenus.Add(popup);
+            }
+        }
+        else
+        {
+            _openPopups.Remove(popup);
+            _openMenus.Remove(popup);
+        }
+    }
+
+    // A window key's command, which cannot run while a menu of the window is
+    // open: the key binding then leaves the key to the control that has the
+    // keyboard.
+    private sealed class HeldWhileAMenuIsOpen(ICommand command, IReadOnlyCollection<Popup> openMenus) : ICommand
+    {
+        public event EventHandler? CanExecuteChanged
+        {
+            add => command.CanExecuteChanged += value;
+            remove => command.CanExecuteChanged -= value;
+        }
+
+        public bool CanExecute(object? parameter) => openMenus.Count == 0 && command.CanExecute(parameter);
+
+        public void Execute(object? parameter) => command.Execute(parameter);
     }
 }

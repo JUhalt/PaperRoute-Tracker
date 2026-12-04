@@ -12,7 +12,7 @@ namespace PaperRoute.Desktop.Tests.Startup;
 public sealed class StartupSequenceTests
 {
     private static readonly string[] s_toTheHold =
-        ["options", "platform", "session", "data-root", "error-reports", "single-instance"];
+        ["openssl", "options", "platform", "session", "data-root", "error-reports", "single-instance"];
 
     // "" is a plain start; the arguments are split on spaces. Until W1a the
     // two rows run the same steps: the sequence does not branch on the
@@ -46,7 +46,7 @@ public sealed class StartupSequenceTests
 
         Assert.AreEqual(2, exit, "A refused command line exits with code 2 (the trial's rule).");
         CallsAre(steps, "A refused command line must stop before any other step, so nothing in the core is called.",
-            ["options"]);
+            ["openssl", "options"]);
     }
 
     // Run with --example, but it holds for every start until W1a: the order
@@ -82,9 +82,44 @@ public sealed class StartupSequenceTests
         Assert.AreEqual(1, exit, "No home folder exits with code 1 (target map:377).");
         CallsAre(steps, "A data root that cannot be found must reach the no-window message, and no step after it may run, " +
             "apart from ending the session that had begun.",
-            ["options", "platform", "session", "data-root", "no-window-message", "end-session"]);
+            ["openssl", "options", "platform", "session", "data-root", "no-window-message", "end-session"]);
         Assert.AreEqual("PaperRoute could not find your home folder, so it cannot open your library.", steps.Message,
             "The no-window message has the design's words (start-up design 2.4, step 4).");
+    }
+
+    // Issue #509: a Linux system with no OpenSSL library the runtime can use
+    // stops at the first step, in every kind of start and for every command
+    // line, with the no-window message and exit code 4. Nothing after it
+    // runs: not the platform's key store, not single instance (whose id is
+    // the first use of cryptography), and no session, so none is ended.
+    [TestMethod]
+    [DataRow("", StartupMode.Person, DisplayName = "no OpenSSL: a person's start")]
+    [DataRow("--self-check", StartupMode.Check, DisplayName = "no OpenSSL: a check mode")]
+    [DataRow("--no-such-option", null, DisplayName = "no OpenSSL: a command line that would be refused")]
+    public void NoOpenSslGivesTheNoWindowMessageAndExitsFourBeforeAnyOtherStep(string commandLine, StartupMode? mode)
+    {
+        var steps = new FakeStartupSteps { NoOpenSsl = true, Mode = mode };
+
+        int exit = StartupSequence.Run(Arguments(commandLine), steps);
+
+        Assert.AreEqual(4, exit, "No usable OpenSSL exits with code 4 (issue #509).");
+        Assert.AreEqual(StartupSequence.NoOpenSslExitCode, exit);
+        CallsAre(steps, "No usable OpenSSL must stop start-up before the options, the key store (platform) and single instance, " +
+            "with the no-window message and nothing else.",
+            ["openssl", "no-window-message"]);
+        Assert.AreEqual(StartupSequence.NoOpenSslMessage, steps.Message, "The no-window message is the OpenSSL sentence.");
+    }
+
+    [TestMethod]
+    public void TheOpenSslCheckComesBeforeTheKeyStoreAndSingleInstance()
+    {
+        var steps = new FakeStartupSteps();
+
+        StartupSequence.Run([], steps);
+
+        Assert.AreEqual("openssl", steps.Calls[0], $"The OpenSSL check is the first step. Recorded: {string.Join(", ", steps.Calls)}.");
+        IsBefore(steps, "openssl", "platform", "The OpenSSL check comes before the platform's key store.");
+        IsBefore(steps, "openssl", "single-instance", "The OpenSSL check comes before single instance, whose id is the first use of cryptography.");
     }
 
     [TestMethod]
@@ -200,7 +235,7 @@ public sealed class StartupSequenceTests
         }, "The step's error goes on to the caller.");
 
         Assert.AreEqual(failAt, error.Step);
-        Assert.AreEqual(string.Join(", ", Arguments(expected)), seenAsItLeft,
+        Assert.AreEqual(string.Join(", ", AfterTheOpenSslCheck(expected)), seenAsItLeft,
             $"When \"{failAt}\" throws, the hold must be released and the session ended before the error leaves start-up, " +
             "because a real process with nothing around Run never runs a finally block.");
 
@@ -230,11 +265,17 @@ public sealed class StartupSequenceTests
 
         Assert.AreEqual(failAt, error.Step);
         CallsAre(steps, $"When \"{failAt}\" fails, every step after it is skipped and the session that began is ended.",
-            Arguments(expected));
+            AfterTheOpenSslCheck(expected));
     }
 
     private static string[] Arguments(string commandLine) =>
         commandLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    // Every start begins with the OpenSSL check (issue #509), which found a
+    // library in these rows; their text names only the steps after it, so
+    // each row keeps the name it had before the check was added.
+    private static string[] AfterTheOpenSslCheck(string steps) =>
+        ["openssl", .. Arguments(steps)];
 
     private static void CallsAre(FakeStartupSteps steps, string rule, string[] expected) =>
         Assert.AreEqual(string.Join(", ", expected), string.Join(", ", steps.Calls), rule);

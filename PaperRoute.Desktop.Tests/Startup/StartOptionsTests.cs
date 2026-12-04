@@ -77,7 +77,7 @@ public sealed class StartOptionsTests
     [TestMethod]
     [DataRow("--start-check|C:/r.json|--test-root|T", "\"--start-check\" needs \"--action\"", DisplayName = "a check without an action")]
     [DataRow("--start-check|C:/r.json|--action|hold", "needs \"--test-root <folder>\" or \"--example\"", DisplayName = "a check without a library")]
-    [DataRow("--start-check|C:/r.json|--action|restart|--test-root|T", "\"--action\" needs one of: hold, no-home.", DisplayName = "an action of a later build")]
+    [DataRow("--start-check|C:/r.json|--action|recover|--test-root|T", "\"--action\" needs one of: hold, no-home, restart, example, example-window.", DisplayName = "an action no build has")]
     [DataRow("--action|hold", "\"--action\" is accepted only with \"--start-check\".", DisplayName = "an action without a check")]
     [DataRow("--test-root|T", "\"--test-root\" is accepted only with \"--start-check\"", DisplayName = "a test root without a check")]
     [DataRow("--start-check|C:/r.json|--action|hold|--test-root|T|--self-check", "leave out \"--self-check\"", DisplayName = "a check with the self-check")]
@@ -110,6 +110,37 @@ public sealed class StartOptionsTests
         Assert.IsTrue(TrialOptions.TryParse(["--example"], out TrialOptions? plain, out error), error);
         Assert.IsTrue(plain.Example);
         Assert.IsNull(plain.StartCheckFile);
+    }
+
+    // L1's arguments (start-up design 2.3, 2.4b, 2.6): the replaced copy's id,
+    // the window check's record, and the Online services choices as given.
+    [TestMethod]
+    public void TheRelaunchArgumentsAreReadAndRefusedWhenTheyCannotRun()
+    {
+        Assert.IsTrue(TrialOptions.TryParse(["--example", "--restarted-by", "4242", "--work-offline", "--services-off=openalex"], out TrialOptions? restarted, out string? error), error);
+        Assert.AreEqual(4242, restarted.RestartedBy);
+        CollectionAssert.AreEqual(new[] { "--work-offline", "--services-off=openalex" }, restarted.OnlineArguments.ToArray());
+
+        Assert.IsTrue(TrialOptions.TryParse(["--example", "--window-check", "C:/w.json"], out TrialOptions? window, out error), error);
+        Assert.AreEqual("C:/w.json", window.WindowCheckFile);
+        Assert.IsNull(window.RestartedBy);
+        Assert.IsEmpty(window.OnlineArguments);
+
+        foreach ((string[] args, string expected) in new (string[], string)[]
+        {
+            (["--restarted-by", "abc"], "\"--restarted-by\" needs the id"),
+            (["--restarted-by", "0"], "\"--restarted-by\" needs the id"),
+            (["--restarted-by"], "\"--restarted-by\" needs the id"),
+            (["--restarted-by", "1", "--restarted-by", "2"], "\"--restarted-by\" is given twice."),
+            (["--window-check"], "\"--window-check\" needs the full path"),
+            (["--window-check", "C:/w.json", "--self-check"], "leave out \"--self-check\""),
+            (["--window-check", "C:/w.json", "--start-check", "C:/r.json", "--test-root", "T", "--action", "hold"], "leave out \"--self-check\""),
+            (["--window-check", "C:/w.json"], "\"--window-check\" needs \"--example\""),
+        })
+        {
+            Assert.IsFalse(TrialOptions.TryParse(args, out _, out error), string.Join(' ', args));
+            StringAssert.Contains(error, expected, string.Join(' ', args));
+        }
     }
 
     private static string TestRootName() => TestRoot.Prefix + Guid.NewGuid().ToString("N")[..8];

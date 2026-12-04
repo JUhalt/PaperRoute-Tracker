@@ -10,12 +10,14 @@ using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop.Tests;
 
 // The shell view (d1 8, step 7): the window, the example banner, the rail's
 // counts, the notice strip, Ctrl+1 and the F1 notice. The live rail's tests are
-// ShellWindowTests (shell design B6b). Each test builds the example in
+// ShellWindowTests (shell design B6b), the window's other keys
+// WindowKeyTests (B7). Each test builds the example in
 // a temporary folder of its own (never through TrialStartup, d1 6.1), under
 // the assembly's storage guard.
 [TestClass]
@@ -84,27 +86,45 @@ public sealed class ShellViewTests
     }
 
     // K6, the Ctrl+1 part (d1 4.5): Ctrl+1 and Ctrl+NumPad1 show the Board
-    // (Form1.vb:2562-2565). The Board is the only page, so the rail keeps it
-    // checked and nothing else changes.
+    // (Form1.vb:2562-2565). Pressed while the Board shows, with the keyboard
+    // on its rail item, Ctrl+1 is consumed and only checks the rail again
+    // (Form1.Shell.vb:487-491): no history entry, no notice. Then each is
+    // pressed while Library shows with the keyboard on its rail item; the
+    // rail then checks the Board and nothing else changes.
     [TestMethod]
     public void K6_CtrlOneShowsTheBoard()
     {
         using DiskLibrarySession session = OpenSession();
         ShellViewModel shell = LibrarySessionTests.ShellOver(session);
-        int shown = 0;
-        shell.BoardShown += (_, _) => shown++;
 
-        (int afterDigit, int afterNumPad, bool boardChecked, string notice) = Headless.Run(() =>
+        (bool onBoardStays, int backBefore, int backAfter, bool onBoardConsumed, string noticeBefore, string noticeAfter) onBoard = default;
+        (bool afterDigit, bool afterNumPad, bool boardChecked, string notice) = Headless.Run(() =>
         {
             MainWindow window = Show(shell);
             try
             {
-                RadioButton board = RailPages(window)[0];
-                board.Focus();
-                Keyboard.Press(window, Key.D1, RawInputModifiers.Control);
-                int digit = shown;
-                Keyboard.Press(window, Key.NumPad1, RawInputModifiers.Control);
-                return (digit, shown, board.IsChecked == true, shell.Notice);
+                RadioButton boardItem = RailPages(window)[0];
+                boardItem.Focus();
+                Dispatcher.UIThread.RunJobs();
+                Assert.IsTrue(ReferenceEquals(shell.CurrentPage, shell.Board), "The Board shows before the first key.");
+                int back = shell.Navigator.BackHistory.Count;
+                string noticeBefore = shell.Notice;
+                bool consumed = Shell.WindowKeyTests.HandledOnArrival(boardItem, Key.D1, () => Keyboard.Press(window, Key.D1, RawInputModifiers.Control));
+                onBoard = (ReferenceEquals(shell.CurrentPage, shell.Board), back, shell.Navigator.BackHistory.Count, consumed, noticeBefore, shell.Notice);
+
+                bool ShowsTheBoardAfter(Key key)
+                {
+                    Assert.IsTrue(shell.Navigator.GoAsync(new PageRequest(PageKey.Library)).GetAwaiter().GetResult(), "The navigator did not show Library.");
+                    Dispatcher.UIThread.RunJobs();
+                    RailPages(window)[1].Focus();
+                    Assert.IsFalse(ReferenceEquals(shell.CurrentPage, shell.Board), "The Board shows before the key.");
+                    Keyboard.Press(window, key, RawInputModifiers.Control);
+                    return ReferenceEquals(shell.CurrentPage, shell.Board);
+                }
+
+                bool digit = ShowsTheBoardAfter(Key.D1);
+                bool numPad = ShowsTheBoardAfter(Key.NumPad1);
+                return (digit, numPad, RailPages(window)[0].IsChecked == true, shell.Notice);
             }
             finally
             {
@@ -112,8 +132,12 @@ public sealed class ShellViewTests
             }
         });
 
-        Assert.AreEqual(1, afterDigit, "Ctrl+1 did not show the Board.");
-        Assert.AreEqual(2, afterNumPad, "Ctrl+NumPad1 did not show the Board.");
+        Assert.IsTrue(onBoard.onBoardStays, "Ctrl+1 on the Board left the Board.");
+        Assert.AreEqual(onBoard.backBefore, onBoard.backAfter, "Ctrl+1 on the Board added a history entry.");
+        Assert.IsTrue(onBoard.onBoardConsumed, "Ctrl+1 on the Board reached the rail item that has the keyboard.");
+        Assert.AreEqual(onBoard.noticeBefore, onBoard.noticeAfter, "Ctrl+1 on the Board gave a notice.");
+        Assert.IsTrue(afterDigit, "Ctrl+1 did not show the Board.");
+        Assert.IsTrue(afterNumPad, "Ctrl+NumPad1 did not show the Board.");
         Assert.IsTrue(boardChecked, "The rail's Board item is not checked.");
         Assert.AreEqual(ShellViewModel.LoadingText, notice, "Ctrl+1 gives no notice.");
         Assert.IsTrue(shell.BoardItem.IsSelected);
@@ -146,44 +170,6 @@ public sealed class ShellViewTests
 
         Assert.AreEqual(ShellViewModel.HelpNotice, notice);
         Assert.AreEqual(ShellViewModel.HelpNotice, shown, "The notice strip shows the notice.");
-    }
-
-    // d1 1.2: Ctrl+2 to Ctrl+6 and Alt+Left/Right open pages and move through
-    // history today; in the trial they do nothing.
-    [TestMethod]
-    public void TheOtherPageKeysDoNothingInTheTrial()
-    {
-        using DiskLibrarySession session = OpenSession();
-        ShellViewModel shell = LibrarySessionTests.ShellOver(session);
-        int shown = 0;
-        shell.BoardShown += (_, _) => shown++;
-
-        bool boardChecked = Headless.Run(() =>
-        {
-            MainWindow window = Show(shell);
-            try
-            {
-                RadioButton board = RailPages(window)[0];
-                board.Focus();
-                foreach (Key key in new[] { Key.D2, Key.D3, Key.D4, Key.D5, Key.D6 })
-                {
-                    Keyboard.Press(window, key, RawInputModifiers.Control);
-                }
-
-                Keyboard.Press(window, Key.Left, RawInputModifiers.Alt);
-                Keyboard.Press(window, Key.Right, RawInputModifiers.Alt);
-                return board.IsChecked == true;
-            }
-            finally
-            {
-                window.Close();
-            }
-        });
-
-        Assert.AreEqual(0, shown, "A page key other than Ctrl+1 showed the Board.");
-        Assert.IsTrue(boardChecked);
-        Assert.AreEqual(ShellViewModel.LoadingText, shell.Notice, "A page key gave a notice.");
-        Assert.IsTrue(shell.BoardItem.IsSelected);
     }
 
     // The example window's title and banner (d1 3.3; Form1.Example.vb:36-60):

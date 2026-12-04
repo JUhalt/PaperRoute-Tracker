@@ -25,11 +25,29 @@ public partial class BoardView : UserControl
     // The gap kept between the title and the header's tools.
     private const double HeaderGap = 16;
 
+    // The Board whose search requests this view answers.
+    private BoardViewModel? _board;
+
     public BoardView()
     {
         InitializeComponent();
         Preparer = new HiddenShelfPreparer(this);
         MacScreenReader.MarkHeading(PageTitle, MacScreenReader.Applies);
+
+        // Ctrl+F: the shell shows the Board, then the Board asks for its search.
+        DataContextChanged += (_, _) =>
+        {
+            if (_board is not null)
+            {
+                _board.SearchFocusRequested -= OnSearchFocusRequested;
+            }
+
+            _board = DataContext as BoardViewModel;
+            if (_board is not null)
+            {
+                _board.SearchFocusRequested += OnSearchFocusRequested;
+            }
+        };
 
         // Esc or a click away keeps the item the arrows reached, as today (ArrowChoiceKeeper).
         ArrowChoiceKeeper.Attach(StageFilter);
@@ -76,6 +94,8 @@ public partial class BoardView : UserControl
         SearchBox.SelectAll();
         return focused;
     }
+
+    private void OnSearchFocusRequested(object? sender, EventArgs e) => FocusSearch();
 
     private void AfterClear()
     {

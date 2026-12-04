@@ -43,7 +43,7 @@ public sealed class R7Tests : StorageCheckedTests
     public void R7_EveryTextHasItsContrastByItsStrongestPixel()
     {
         CollectionAssert.IsSubsetOf(
-            TargetSurfaceCatalog.Surfaces.Select(surface => surface.Key).ToList(),
+            TargetSurfaceCatalog.Surfaces.Select(surface => surface.Name).ToList(),
             Sweep.Subjects.Select(subject => subject.Name).ToList(),
             "The sweep shows every built target surface.");
 

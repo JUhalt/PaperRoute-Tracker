@@ -8,7 +8,8 @@ namespace PaperRoute.Desktop.Startup;
 // exist. On Windows the system's own message box (user32 MessageBoxW, which
 // needs no window toolkit); on Linux and macOS the same words on standard
 // error, as .NET has no system box to call there without one. The sequence
-// then exits with code 1.
+// then exits with code 1, or 4 when Linux has no usable OpenSSL
+// (StartupSequence).
 public static class NoWindowMessages
 {
     // The box's title: the app cannot start, as the failure window says.

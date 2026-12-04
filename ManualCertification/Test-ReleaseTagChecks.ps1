@@ -1,7 +1,7 @@
 #requires -Version 7.2
 <#
 .SYNOPSIS
-Exercise release.yml's tag check and newer-release check without a real tag.
+Exercise release.yml's tag check and newer-release check, and the update-window guard, without a real tag.
 .EXAMPLE
 pwsh -NoProfile -File .\ManualCertification\Test-ReleaseTagChecks.ps1
 .NOTES
@@ -179,6 +179,73 @@ foreach ($case in $newerCases) {
         Add-Result $name ((@($actual) -join ',') -ceq (@($case.Expect) -join ',')) "got '$($actual -join ',')', expected '$($case.Expect -join ',')'"
     } catch {
         Add-Result $name $false $_.Exception.Message
+    }
+}
+
+# The update-window guard, on release pages in GitHub's order. The recorded
+# page is the first page GitHub listed without a token on November 29, 2026
+# (repos/JUhalt/PaperRoute-Tracker/releases?per_page=10), with only what the
+# guard reads: the tag, the two flags and the feed files among the assets.
+function New-Release([string] $Tag, [string[]] $Feeds, [switch] $Draft) {
+    [pscustomobject] @{ tag_name = $Tag; draft = [bool] $Draft; prerelease = $Tag.Contains('-')
+        assets = @($Feeds | ForEach-Object { [pscustomobject] @{ name = "releases.$_.json" } }) }
+}
+$recordedPage = @(
+    New-Release 'v1.0.1' 'stable'
+    New-Release 'v1.0.1-rc.1' 'preview'
+    New-Release 'v1.0.0' 'stable'
+    New-Release 'v1.0.0-rc.4' 'preview'
+    New-Release 'v1.0.0-rc.3' 'preview'
+    New-Release 'v1.0.0-rc.1' 'preview'
+    New-Release 'v0.9.2' 'stable'
+    New-Release 'v0.9.1' 'stable'
+    New-Release 'v0.9.0' 'stable'
+    New-Release 'v0.9.0-rc.1' 'preview'
+)
+$previewFeeds = @('preview', 'linux-x64-preview', 'osx-arm64-preview', 'osx-x64-preview')
+$stableFeeds = @('stable', 'linux-x64-stable', 'osx-arm64-stable', 'osx-x64-stable')
+# Previews from master, newest first, published after the given page.
+function Get-Previews([string] $Line, [int] $Count, [int] $DraftAt = 0) {
+    for ($n = $Count; $n -ge 1; $n--) { New-Release "v$Line-preview.$n" $previewFeeds -Draft:($n -eq $DraftAt) }
+}
+function Get-Refusal([string[]] $Channel) {
+    ($Channel | ForEach-Object { "Publishing this tag would leave $_'s newest Stable release outside the ten releases an installed copy reads; installed Stable copies would then be offered nothing. Publish a Stable release first." }) -join ' '
+}
+$windowScript = Join-Path $repoRoot '.github/scripts/Test-UpdateWindow.ps1'
+$oneLeftOut = @(New-Release 'v1.0.3' 'stable') + @(Get-Previews '1.2.0' 8) + @(New-Release 'v1.1.0' 'stable', 'linux-x64-stable') + $recordedPage
+$patchedOut = @(New-Release 'v1.0.3' 'stable') + @(Get-Previews '1.2.0' 8) + @(New-Release 'v1.1.0' $stableFeeds) + $recordedPage
+$windowCases = @(
+    @{ Name = 'the recorded page, a Preview tag'; Version = '1.1.0-preview.1'; Releases = $recordedPage
+       Lines = @('stable: newest Stable release v1.0.1 at place 1 of the page; 9 more', 'linux-x64-stable: no published Stable release yet; nothing to guard.') }
+    @{ Name = 'newest Stable at place nine'; Version = '1.1.0-preview.9'; Releases = @(Get-Previews '1.1.0' 8) + $recordedPage
+       Lines = @('stable: newest Stable release v1.0.1 at place 9 of the page; 1 more') }
+    @{ Name = 'newest Stable at place ten'; Version = '1.1.0-preview.10'; Releases = @(Get-Previews '1.1.0' 9) + $recordedPage; Refused = @('stable') }
+    @{ Name = 'a draft among the releases is not on the page'; Version = '1.1.0-preview.10'; Releases = @(Get-Previews '1.1.0' 9 -DraftAt 5) + $recordedPage
+       Lines = @('stable: newest Stable release v1.0.1 at place 9 of the page; 1 more') }
+    @{ Name = 'newest Stable already off the page'; Version = '1.1.0-preview.11'; Releases = @(Get-Previews '1.1.0' 10) + $recordedPage; Refused = @('stable') }
+    @{ Name = 'a Stable tag from master carries every feed'; Version = '1.1.0'; Releases = @(Get-Previews '1.1.0' 10) + $recordedPage
+       Lines = @('stable: the new release v1.1.0 carries this feed', 'osx-x64-stable: the new release v1.1.0 carries this feed') }
+    @{ Name = 'one channel pushed out while another stays'; Version = '1.2.0-preview.9'; Releases = $oneLeftOut; Refused = @('linux-x64-stable') }
+    @{ Name = 'a Windows-only patch pushes the other rows out'; Version = '1.0.4'; Rid = @('win-x64'); Releases = $patchedOut
+       Refused = @('linux-x64-stable', 'osx-arm64-stable', 'osx-x64-stable') }
+    @{ Name = 'the first page alone, a channel missing from it'; Version = '1.1.0-preview.11'; Releases = @(Get-Previews '1.1.0' 10); Complete = $false
+       Error = "stable is not among the releases given. Give every release (gh api --paginate) with -Complete, or use -Repository." }
+    @{ Name = 'every release, a channel with no Stable yet'; Version = '1.1.0-preview.11'; Releases = @(Get-Previews '1.1.0' 10)
+       Lines = @('stable: no published Stable release yet; nothing to guard.') }
+)
+foreach ($case in $windowCases) {
+    $name = "update window: $($case.Name)"
+    # The older releases carry no Linux or Mac feed, so each list here is
+    # complete for the channels it lacks; one case leaves -Complete out.
+    $arguments = @{ Version = $case.Version; Release = $case.Releases; Complete = (-not $case.ContainsKey('Complete') -or $case.Complete) }
+    if ($case.ContainsKey('Rid')) { $arguments.Rid = $case.Rid }
+    try {
+        $lines = @(& $windowScript @arguments)
+        $missing = @($case.Lines | Where-Object { $line = $_; -not @($lines | Where-Object { ([string] $_).StartsWith($line, [StringComparison]::Ordinal) }) })
+        Add-Result $name (-not $case.ContainsKey('Refused') -and -not $case.ContainsKey('Error') -and $missing.Count -eq 0) "lines: $($lines -join ' | ')"
+    } catch {
+        $expected = if ($case.ContainsKey('Error')) { $case.Error } elseif ($case.ContainsKey('Refused')) { Get-Refusal $case.Refused } else { '(no refusal)' }
+        Add-Result $name ($_.Exception.Message -ceq $expected) "got '$($_.Exception.Message)', expected '$expected'"
     }
 }
 

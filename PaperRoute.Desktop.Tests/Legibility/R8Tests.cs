@@ -33,7 +33,7 @@ public sealed class R8Tests : StorageCheckedTests
     public void R8_DisabledTextHasThreeToOne()
     {
         CollectionAssert.IsSubsetOf(
-            TargetSurfaceCatalog.Surfaces.Select(surface => surface.Key).ToList(),
+            TargetSurfaceCatalog.Surfaces.Select(surface => surface.Name).ToList(),
             Sweep.Subjects.Select(subject => subject.Name).ToList(),
             "The sweep shows every built target surface.");
 
