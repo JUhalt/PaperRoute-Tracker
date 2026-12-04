@@ -620,14 +620,17 @@ public sealed class LibrarySaveTests
 
     // The first manuscript's first draft, with the managed folder the
     // repository names for it.
-    private (Manuscript Manuscript, ManuscriptVersion Draft, string Folder) FirstDraft(ILibrarySession session)
+    private (Manuscript Manuscript, ManuscriptVersion Draft, string Folder) FirstDraft(ILibrarySession session) =>
+        FirstDraft(session, ManagedDirectory);
+
+    internal static (Manuscript Manuscript, ManuscriptVersion Draft, string Folder) FirstDraft(ILibrarySession session, string managedDirectory)
     {
         foreach (Manuscript manuscript in session.Manuscripts)
         {
             ManuscriptVersion? draft = manuscript.Versions.FirstOrDefault(version => version.Label == "Draft 1" && version.IsManagedCopy);
             if (draft is not null)
             {
-                string folder = Path.Combine(Path.GetFullPath(ManagedDirectory), manuscript.Id.ToString("N"), "versions", draft.Id.ToString("N"));
+                string folder = Path.Combine(Path.GetFullPath(managedDirectory), manuscript.Id.ToString("N"), "versions", draft.Id.ToString("N"));
                 return (manuscript, draft, folder);
             }
         }
@@ -639,7 +642,7 @@ public sealed class LibrarySaveTests
     // does: on Windows the file held open with no sharing; elsewhere, where an
     // open file does not stop a move, its parent folder made read-only for
     // the time being.
-    private static IDisposable HoldInPlace(string folder, string file)
+    internal static IDisposable HoldInPlace(string folder, string file)
     {
         if (OperatingSystem.IsWindows())
         {

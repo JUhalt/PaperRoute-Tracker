@@ -509,6 +509,45 @@ public sealed class PageSaveOnDiskTests : StorageCheckedTests
         CollectionAssert.AreEquivalent(managed.ToArray(), FileState(ManagedDirectory).ToArray(), "The library save after the page saves moved a managed file.");
     }
 
+    // LibrarySaveTests.TheSaveWarningComesBack for the page: a page save that
+    // removes a version whose folder a file in use keeps in place goes
+    // through, and its result carries the repository's warning naming the
+    // folder (2.5 step 5), as a retry does while the folder is still held.
+    // The retry after that, once nothing holds the folder, moves it and
+    // carries no warning.
+    [TestMethod]
+    public async Task ThePageSaveWarningComesBack()
+    {
+        LargeLibraryFixture.Create(_root, 3);
+        using DiskLibrarySession session = await LoadedSession();
+        (Manuscript saved, ManuscriptVersion draft, string folder) = FirstDraft(session, ManagedDirectory);
+        var copy = new WorkingCopy();
+        copy.Load(saved, session.ReadAuthorLibrary());
+        copy.Edit(working => ManuscriptVersionService.DeleteVersion(working, draft.Id));
+        Manuscript candidate = Candidate(copy);
+
+        ManuscriptSaveResult kept;
+        ManuscriptSaveResult retried;
+        using (HoldInPlace(folder, draft.LocalFilePath))
+        {
+            kept = await session.SaveManuscriptAsync(candidate, copy.Delta, CancellationToken.None);
+            retried = await session.RetryLibrarySaveAsync(CancellationToken.None);
+        }
+
+        Assert.AreEqual(ManuscriptSaveOutcome.Saved, kept.Outcome, kept.Message);
+        StringAssert.Contains(kept.Warning, folder, "The page save's result does not carry the warning naming the folder left in place.");
+        Assert.AreEqual(ManuscriptSaveOutcome.Saved, retried.Outcome, retried.Message);
+        StringAssert.Contains(retried.Warning, folder, "The retry's result does not carry the warning naming the folder still held.");
+        Assert.IsFalse(session.LastLibrarySaveFailed, "A save with a warning went through: it is not a failure.");
+        Assert.IsTrue(Directory.Exists(folder), "The folder held in place was moved.");
+
+        ManuscriptSaveResult next = await session.RetryLibrarySaveAsync(CancellationToken.None);
+
+        Assert.AreEqual(ManuscriptSaveOutcome.Saved, next.Outcome, next.Message);
+        Assert.AreEqual(string.Empty, next.Warning, "The next save still warns.");
+        Assert.IsFalse(Directory.Exists(folder), "The next save did not move the folder once nothing held it.");
+    }
+
     // D-12: both files a page save writes end every line in CR LF, as the
     // core stores text on every system (StoredText.NewLine), so a library
     // moved between systems compares byte for byte.

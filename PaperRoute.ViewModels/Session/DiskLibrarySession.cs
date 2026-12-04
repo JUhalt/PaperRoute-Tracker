@@ -387,18 +387,19 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             }
 
             SaveFailed = false;
-            return ManuscriptSaveResult.Saved;
+            return ManuscriptSaveResult.SavedWith(written.Warning);
         });
     }
 
     // "Save tries again" with nothing unsaved on the page: the library save
-    // itself (SaveAsync), so a failure keeps SaveFailed set.
+    // itself (SaveAsync), so a failure keeps SaveFailed set. A save that went
+    // through keeps its warning.
     public async Task<ManuscriptSaveResult> RetryLibrarySaveAsync(CancellationToken cancel)
     {
         SaveOutcome outcome = await SaveAsync(cancel);
         return outcome.Kind switch
         {
-            SaveOutcomeKind.Saved => ManuscriptSaveResult.Saved,
+            SaveOutcomeKind.Saved => ManuscriptSaveResult.SavedWith(outcome.Warning),
             SaveOutcomeKind.Failed => ManuscriptSaveResult.Failed(MessageOf(outcome.Message), authorLibraryWritten: false),
             _ => ManuscriptSaveResult.Refused,
         };
@@ -440,7 +441,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 
             _manuscripts = remaining;
             SaveFailed = false;
-            return ManuscriptSaveResult.Saved;
+            return ManuscriptSaveResult.SavedWith(written.Warning);
         });
     }
 
@@ -572,7 +573,8 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // missing on disk, and a failure between the two leaves only records no
     // manuscript on disk names (today's order, EditManuscriptForm.vb:4653-4667).
     // What a write throws comes back as the result, with the author library
-    // written if it was; out-of-memory goes through.
+    // written if it was; out-of-memory goes through. A library write that went
+    // through brings back the repository's warning (SaveLibrary).
     private PageWrite WritePage(ManuscriptRepository repository, List<Manuscript> library, LibraryChanges? added)
     {
         AuthorLibraryData? authors = null;
@@ -584,18 +586,18 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                return new PageWrite(false, MessageOf(ex.Message), null);
+                return new PageWrite(false, MessageOf(ex.Message), null, string.Empty);
             }
         }
 
         try
         {
-            SaveLibrary(repository, library);
-            return new PageWrite(true, string.Empty, authors);
+            string warning = SaveLibrary(repository, library);
+            return new PageWrite(true, string.Empty, authors, warning);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            return new PageWrite(false, MessageOf(ex.Message), authors);
+            return new PageWrite(false, MessageOf(ex.Message), authors, string.Empty);
         }
     }
 
@@ -843,8 +845,9 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     }
 
     // What a page write did on its worker: Saved when the library was
-    // written; Authors is the author library written, or null when none was.
-    private sealed record PageWrite(bool Saved, string Message, AuthorLibraryData? Authors);
+    // written; Authors is the author library written, or null when none was;
+    // Warning is the library write's warning, empty unless Saved.
+    private sealed record PageWrite(bool Saved, string Message, AuthorLibraryData? Authors, string Warning);
 
     private sealed record LoadResult(
         IReadOnlyList<Manuscript> Manuscripts,
