@@ -423,9 +423,11 @@ jobs:
       # outcomes and the files a start leaves are recorded, not judged. The
       # package is kept 14 days as a test build,
       # never a release. squashfs-tools gives vpk its mksquashfs; the display
-      # tools are the window script's, as in the Xvfb job below.
+      # tools are the window script's, as in the Xvfb job below. The limit is
+      # 10 minutes because a slow package mirror outlasted 5 on 2026-12-04
+      # (run 47245116742, after the trial tests had passed).
       - name: Install the tools to pack and start the AppImage
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: |
           sudo apt-get -o Acquire::Retries=3 update
           sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends squashfs-tools fuse3 xvfb openbox xdotool wmctrl x11-utils x11-xserver-utils imagemagick
@@ -538,10 +540,15 @@ jobs:
         with:
           global-json-file: global.json
 
+      # The virtual display, the window manager and the display tools are
+      # Show-TrialWindowOnLinux.ps1's, as in trial-linux. The limit is 10
+      # minutes because a slow package mirror made this step take 6.5 on
+      # 2026-12-04 (run 47245116742).
       - name: Install a virtual display, a window manager and their tools
+        timeout-minutes: 10
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb openbox xdotool wmctrl x11-utils x11-xserver-utils imagemagick
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends xvfb openbox xdotool wmctrl x11-utils x11-xserver-utils imagemagick
 
       - name: Publish the trial for Linux
         run: dotnet publish PaperRoute.Desktop/PaperRoute.Desktop.csproj --configuration Release --runtime linux-x64 --self-contained --output "$RUNNER_TEMP/board-trial"
@@ -1284,7 +1291,7 @@ jobs:
   keys-linux:
     name: Keys on Linux (Secret Service, report-only)
     runs-on: ubuntu-latest
-    # More than the steps' limits added up (78 minutes), so a step that runs
+    # More than the steps' limits added up (80 minutes), so a step that runs
     # out of time is recorded and the job goes on to its summary.
     timeout-minutes: 85
     env:
@@ -1312,14 +1319,16 @@ jobs:
 
       # libsecret (the library PaperRoute calls), GNOME Keyring (a Secret
       # Service provider), the session bus and gdbus (to see who owns the
-      # keyring's name and to lock its collection).
+      # keyring's name and to lock its collection). The limit is 10 minutes
+      # because a slow package mirror outlasted 5 in trial-linux on 2026-12-04
+      # (run 47245116742).
       - name: Install libsecret, GNOME Keyring and the session bus
         id: packages
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 10
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libsecret-1-0 gnome-keyring dbus libglib2.0-bin
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends libsecret-1-0 gnome-keyring dbus libglib2.0-bin
           dpkg-query -W -f='${Package} ${Version}\n' libsecret-1-0 gnome-keyring dbus libglib2.0-bin
           gnome-keyring-daemon --version
           dbus-daemon --version | head -n 1
