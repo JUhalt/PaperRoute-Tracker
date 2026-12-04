@@ -148,9 +148,14 @@ public sealed class ShellWindowTests : StorageCheckedTests
             Assert.IsTrue(board.Shell.Navigator.GoAsync(new PageRequest(PageKey.Manuscript)).GetAwaiter().GetResult(), "The navigator did not show the manuscript page.");
             Dispatcher.UIThread.RunJobs();
             List<Control> manuscriptViews = [.. host.Children.Where(child => child.IsVisible)];
-            if (manuscriptViews.Count != 1 || manuscriptViews[0] is not ManuscriptStandInView || AutomationProperties.GetName(host) != "Manuscript")
+            if (board.Shell.Navigator.Current?.Page != PageKey.Manuscript)
             {
-                found.Add($"Manuscript: the host, named \"{AutomationProperties.GetName(host)}\", shows {string.Join(", ", manuscriptViews.Select(view => view.GetType().Name))}, not the manuscript's stand-in (ManuscriptRouteTests)");
+                found.Add($"Manuscript: the navigator shows {board.Shell.Navigator.Current}");
+            }
+
+            if (manuscriptViews.Count != 1 || manuscriptViews[0] is not ManuscriptStandInView || !ReferenceEquals(manuscriptViews[0].DataContext, board.Shell.CurrentPage) || AutomationProperties.GetName(host) != "Manuscript")
+            {
+                found.Add($"Manuscript: the host, named \"{AutomationProperties.GetName(host)}\", shows {string.Join(", ", manuscriptViews.Select(view => view.GetType().Name))}, not the stand-in of the page shown (ManuscriptRouteTests)");
             }
 
             return found;
