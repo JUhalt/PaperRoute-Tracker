@@ -1626,8 +1626,8 @@ jobs:
   # of the same coreutils), so none of them runs after the removal. So the
   # container is started first and kept running, and a script in it
   # installs what the runtime needs, shows with ldd that the only container
-  # tools started after the removal (ldconfig and the sh it runs) need no
-  # libssl, and removes every libssl.so*. From the runner, the job then
+  # tools the job needs after the removal (ldconfig and the sh it runs) need
+  # no libssl, and removes every libssl.so*. From the runner, the job then
   # fails if a libssl is still known to the container's loader (ldconfig
   # -p), on its disk (docker export) or in the published program's folder.
   # Each of those lists must also show files that are there (libc.so.6 and
