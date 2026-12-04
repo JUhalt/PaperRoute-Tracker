@@ -1,3 +1,4 @@
+using PaperRoute.ViewModels.Online;
 using PaperRoute.ViewModels.Session;
 
 namespace PaperRoute.ViewModels.Shell;
@@ -25,7 +26,9 @@ public sealed class Navigator : INavigator
         ArgumentNullException.ThrowIfNull(session);
         _catalog = catalog;
         _session = session;
-        Services = new ShellServices(session, interactions, this, dispatcher, debouncer);
+        // The one gate of the app (Stage panel design 2.6): made here, where
+        // the services every page is given are made, from the same session.
+        Services = new ShellServices(session, interactions, this, dispatcher, debouncer, new OnlineGate(session));
     }
 
     private enum Move
