@@ -38,8 +38,11 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
     // Today's OpenManuscript (Form1.ManuscriptPage.vb:96-127): the card's
     // title opens its manuscript as a recorded move from the Board, the card
     // raises OpenRequested once, and no trial notice is given. The manuscript
-    // page is kept (Form1.Shell.vb:992-998): a second card shows its
-    // manuscript on the same page, one view in the host.
+    // page is kept (Form1.Shell.vb:992-998): Back to the Board hides its view
+    // and keeps it in the host, and a second card shows its manuscript on the
+    // same page, one view in the host. The page listens to the library only
+    // while it is shown (IPage.Hidden): one handler more while it shows, none
+    // once it is left.
     [TestMethod]
     [DataRow("Enter")]
     [DataRow("Click")]
@@ -54,8 +57,11 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
             window.Board.Board.OpenRequested += (_, card) => opened.Add(card.Title);
             string notice = window.Board.Shell.Notice;
             var facts = new Dictionary<string, string>();
+            int boardHandlers = library.Session.ChangedHandlers;
 
             window.OpenByTitle(FirstTitle, how);
+            IPage? first = window.Board.Shell.Navigator.CurrentPage;
+            int shownHandlers = library.Session.ChangedHandlers;
             facts["Page"] = window.Page;
             facts["Back"] = window.BackHistory;
             facts["Opened"] = string.Join(" | ", opened);
@@ -64,12 +70,16 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
             facts["Host"] = AutomationProperties.GetName(window.Host) ?? string.Empty;
 
             window.Press(Key.Left, RawInputModifiers.Alt);
+            int backHandlers = library.Session.ChangedHandlers;
+            facts["KeptHidden"] = window.Host.Children.Any(child => child is ManuscriptStandInView && !child.IsVisible && ReferenceEquals(child.DataContext, first)).ToString();
             opened.Clear();
             window.OpenByTitle(SecondTitle, how);
             facts["SecondPage"] = window.Page;
             facts["SecondShown"] = window.StandInShows();
             facts["Opened2"] = string.Join(" | ", opened);
+            facts["SamePage"] = (first is ManuscriptStandInViewModel && ReferenceEquals(first, window.Board.Shell.Navigator.CurrentPage)).ToString();
             facts["Views"] = window.Host.Children.Count(child => child is ManuscriptStandInView).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            facts["Handlers"] = $"shown {shownHandlers - boardHandlers}, back {backHandlers - boardHandlers}, again {library.Session.ChangedHandlers - boardHandlers}";
             return facts;
         });
 
@@ -80,10 +90,13 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
         Expect("Notice", "True");
         Expect("Shown", $"title \"{FirstTitle}\", sentence \"This page is being built in issue #424.\"");
         Expect("Host", "Manuscript");
+        Expect("KeptHidden", "True");
         Expect("SecondPage", "Manuscript " + SecondTitle);
         Expect("SecondShown", $"title \"{SecondTitle}\", sentence \"This page is being built in issue #424.\"");
         Expect("Opened2", SecondTitle);
+        Expect("SamePage", "True");
         Expect("Views", "1");
+        Expect("Handlers", "shown 1, back 0, again 1");
     }
 
     // View route opens the card's manuscript at its Route section (shell

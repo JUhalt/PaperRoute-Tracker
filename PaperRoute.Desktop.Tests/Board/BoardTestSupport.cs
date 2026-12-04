@@ -53,6 +53,10 @@ internal sealed class MemorySession : ILibrarySession
 
     public void RaiseChanged() => LibraryChanged?.Invoke(this, EventArgs.Empty);
 
+    // How many handlers listen to LibraryChanged: a page that is left must
+    // not stay among them (IPage.Hidden).
+    public int ChangedHandlers => LibraryChanged?.GetInvocationList().Length ?? 0;
+
     public Task<bool> LoadAsync(CancellationToken cancel)
     {
         RaiseChanged();
