@@ -18,8 +18,10 @@ namespace PaperRoute.Desktop.Tests.ManuscriptPage;
 // its temporary file, authors.json.tmp (StorageFile.Write) or manuscripts.tmp
 // (ManuscriptRepository.Save), which both open with FileMode.Create; the test
 // asserts what the failure leaves, never the exception's type, which differs
-// by system. Every fault test compares a hash list of every file under the
-// library before and after. A write caught while it runs is held on its
+// by system. Every fault test in this class compares a hash list of every
+// file under the library before and after (ManuscriptStoreContractTests
+// checks what the page reads, over the fake and this session, and leaves
+// the files to this class). A write caught while it runs is held on its
 // worker (LibrarySaveTests.HeldWork); nothing waits a fixed time.
 [TestClass]
 public sealed class PageSaveOnDiskTests : StorageCheckedTests
@@ -327,12 +329,24 @@ public sealed class PageSaveOnDiskTests : StorageCheckedTests
         (WorkingCopy copy, Manuscript candidate) = Retitled(session, session.Manuscripts[0], "Not saved");
         AddPerson(copy, NewPerson("Maybe written"), ref candidate);
         Assert.AreEqual(failedBefore, session.LastLibrarySaveFailed);
+        IReadOnlyDictionary<string, string> before = FileState(_root);
 
         ManuscriptSaveResult result = await session.SaveManuscriptAsync(candidate, copy.Delta, CancellationToken.None);
 
         Assert.AreEqual(ManuscriptSaveOutcome.Failed, result.Outcome);
         Assert.AreEqual(!authorWriteFails, result.AuthorLibraryWritten);
         Assert.AreEqual(failedBefore, session.LastLibrarySaveFailed, "A failed page save changed the library's failed-save flag.");
+        string[] changed = Changed(before, FileState(_root));
+        if (authorWriteFails)
+        {
+            Assert.IsEmpty(changed, "A save whose author write failed changed a file: " + string.Join(", ", changed));
+        }
+        else
+        {
+            CollectionAssert.Contains(changed, "data/authors.json", "The author file was not written first.");
+            CollectionAssert.IsSubsetOf(changed, new[] { "data/authors.json", "data/authors.bak" },
+                "A save whose library write failed changed more than the author file: " + string.Join(", ", changed));
+        }
     }
 
     // D-9, second half: while a page save runs (held on its worker before it
