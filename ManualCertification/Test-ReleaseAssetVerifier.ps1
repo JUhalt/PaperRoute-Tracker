@@ -42,8 +42,8 @@ $results = [Collections.Generic.List[object]]::new()
 Write-Host ('Release asset verifier self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTable.PSVersion, $PSVersionTable.PSEdition,
     [Runtime.InteropServices.RuntimeInformation]::OSDescription)
 # The number of Run-Case calls below: 25 for today's Windows row, 2 that show
-# that a call without -Matrix is today's, and 47 for every row (VF1).
-$definedCases = 74
+# that a call without -Matrix is today's, and 50 for every row (VF1).
+$definedCases = 77
 
 function Write-Bytes([string] $Path, [byte[]] $Bytes) {
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Path))
@@ -775,6 +775,24 @@ Run-Case 'rows-rehearsal-tag-with-release-mode-packs' {
     Invoke-RowsVerifier $c Stage
 } "*Rule 'tag': Row 'win-x64' was packed in release mode, but the rehearsal tag 'rehearsal-12' takes only packs made in rehearsal mode*" @{
     Identity = 'rehearsal'; Version = '1.1.0-rehearsal.12'; Tag = 'rehearsal-12' }
+Run-Case 'rows-rehearsal-tag-of-another-run' {
+    param($c)
+    # Run 12's packs, verified under run 99's draft.
+    Invoke-RowsVerifier $c Stage
+} "*Rule 'tag': The rehearsal tag 'rehearsal-99' is run 99, but the rows' version '1.1.0-rehearsal.12' is not that run's (<A.B.C>-rehearsal.99 on the Preview track*" @{
+    Identity = 'rehearsal'; Version = '1.1.0-rehearsal.12'; Tag = 'rehearsal-99'; PackMode = 'rehearsal' }
+Run-Case 'rows-stable-rehearsal-stage-and-verify' {
+    param($c)
+    # A Stable rehearsal's version is <A.B>.<run number>. As in the Preview
+    # rehearsal case, the fixture writes docs/releases/<version>.md, which the
+    # repository never holds for a rehearsal: its notes path comes with RW2.
+    Assert-RowsDraftPasses $c
+} '' @{ Identity = 'rehearsal'; Version = '1.1.12'; Tag = 'rehearsal-12'; PackMode = 'rehearsal' }
+Run-Case 'rows-stable-rehearsal-tag-of-another-run' {
+    param($c)
+    Invoke-RowsVerifier $c Stage
+} "*Rule 'tag': The rehearsal tag 'rehearsal-13' is run 13, but the rows' version '1.1.12' is not that run's (<A.B>.13 on the Stable track*" @{
+    Identity = 'rehearsal'; Version = '1.1.12'; Tag = 'rehearsal-13'; PackMode = 'rehearsal' }
 Run-Case 'rows-record-packed-for-the-stable-channel' {
     param($c)
     $c.Records['osx-arm64'].channel = 'osx-arm64-stable'

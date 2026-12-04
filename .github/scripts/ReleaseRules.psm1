@@ -950,8 +950,10 @@ or across rows (case ignored, as on Windows).
 
 The tag is 'v' and the version for packs made in release mode with the
 release identity (a tag run, which publishes), or 'rehearsal-<run number>' for
-packs made in rehearsal mode (release design 2.6); the release name is
-'PaperRoute Tracker <tag>', as today's release.yml names a release.
+packs made in rehearsal mode whose version is that run's, '<A.B.C>-rehearsal.<n>'
+on the Preview track or '<A.B>.<n>' on the Stable one (release design 2.6); the
+release name is 'PaperRoute Tracker <tag>', as today's release.yml names a
+release.
 
 Returns the version, the track, whether the release is a pre-release, the
 bundled runtime's version, the package id, the rows (each with its runtime
@@ -1021,7 +1023,17 @@ function Get-ReleaseRunAssets {
         if ($Identity -cne 'release') { throw (New-RuleError 'tag' "The tag '$Tag' is published, so its packs carry the release identity; this run carries the $Identity identity.") }
         $mode = 'release'
         $modeRule = "the release tag '$Tag' publishes only packs made in release mode"
-    } elseif ($Tag -cmatch '^rehearsal-[1-9][0-9]*$') {
+    } elseif ($Tag -cmatch '^rehearsal-(?<run>[1-9][0-9]*)$') {
+        # A rehearsal's version carries its run number (release design 2.6):
+        # <A.B.C>-rehearsal.<n> on the Preview track, <A.B>.<n> on the Stable
+        # one, so packs of another run are not verified under this run's tag.
+        $runNumber = [string] $Matches.run
+        $parts = Split-ReleaseVersion $version
+        $ofTheRun = if ($track -ceq 'preview') { $parts.Label -ceq "rehearsal.$runNumber" } else { [string] $parts.Numbers[2] -ceq $runNumber }
+        if (-not $ofTheRun) {
+            $form = if ($track -ceq 'preview') { "<A.B.C>-rehearsal.$runNumber on the Preview track" } else { "<A.B>.$runNumber on the Stable track" }
+            throw (New-RuleError 'tag' "The rehearsal tag '$Tag' is run $runNumber, but the rows' version '$version' is not that run's ($form, release design 2.6).")
+        }
         $mode = 'rehearsal'
         $modeRule = "the rehearsal tag '$Tag' takes only packs made in rehearsal mode"
     } else {
