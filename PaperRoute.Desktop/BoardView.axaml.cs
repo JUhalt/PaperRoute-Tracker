@@ -32,6 +32,7 @@ public partial class BoardView : UserControl
     {
         InitializeComponent();
         Preparer = new HiddenShelfPreparer(this);
+        MacScreenReader.MarkHeading(PageTitle, MacScreenReader.Applies);
 
         // Ctrl+F: the shell shows the Board, then the Board asks for its search.
         DataContextChanged += (_, _) =>
