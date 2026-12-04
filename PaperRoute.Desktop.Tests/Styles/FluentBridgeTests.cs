@@ -249,9 +249,9 @@ public sealed class FluentBridgeTests
         Assert.AreNotEqual(SystemContrastColors.Fallback.GrayText, SystemContrastColors.NightSky.GrayText, "The first dark fill moves the inactive text from the fallback's.");
         Assert.AreNotEqual(SystemContrastColors.Fallback.GrayText, SystemContrastColors.Desert.GrayText, "The first light fill moves the inactive text from the fallback's.");
 
-        // The dictionaries themselves: Register fills the colour row with the
-        // fallback's inactive text, and Fill moves it; with Refresh taken out
-        // of Fill this fails at the first fill.
+        // The dictionaries themselves: Apply copies the colour row from the
+        // fallback set Register filled, and Fill moves it; with Refresh taken
+        // out of Fill this fails at the first fill.
         List<string> filled = Headless.Run(() =>
         {
             ResourceDictionary tokens = MadeTokens();
