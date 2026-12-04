@@ -305,6 +305,12 @@ if ($system -ceq 'Linux') {
     # After the swap: the extended attributes (a quarantine mark would make
     # Gatekeeper ask) and each Mach-O file's own signature. Recorded only.
     $ErrorActionPreference = 'Continue'
+    # The app opened with open -n gets launchd's environment, not this
+    # shell's; start-up refuses a test root outside the app's own temporary
+    # folder, so a difference here names that cause at once.
+    $report.tmpdirHere = "$env:TMPDIR"
+    $report.tmpdirLaunchd = (@(& launchctl getenv TMPDIR 2>&1 | ForEach-Object { "$_" }) -join ' / ')
+    Write-Host "TMPDIR here: '$($report.tmpdirHere)'; launchd's, which open -n gives the app: '$($report.tmpdirLaunchd)'."
     $mainName = [string] (Read-ReleaseMatrix).program
     $mainPath = Get-BundleProgram -Bundle $programPath -Name $mainName
     $report.xattrBundle = @(& xattr -l $programPath 2>&1 | ForEach-Object { "$_" })
