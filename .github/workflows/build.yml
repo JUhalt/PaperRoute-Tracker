@@ -90,6 +90,14 @@ jobs:
         shell: pwsh
         run: ./ManualCertification/Test-MacWindowEvidence.ps1
 
+      # What can be tested away from a Mac of the Board's accessibility tree
+      # that the macOS jobs read (#478): the reading of the tree, the judge on
+      # good and bad trees, the script as text, the ids it looks for against
+      # the checked-in tree, and that its waits fit its step's limit.
+      - name: Test the macOS accessibility tree helpers (#478)
+        shell: pwsh
+        run: ./ManualCertification/Test-MacAccessibilityTree.ps1
+
       # The core must call no Windows-only API (core stage 2). The script prints
       # its report and, with -FailOnWindowsOnly, ends with exit code 1 on any
       # windows-only row; it throws if it scanned fewer than 160 files. Its exit
@@ -761,9 +769,9 @@ jobs:
   trial-macos:
     name: Avalonia Board trial (macOS, ${{ matrix.machine }})
     runs-on: ${{ matrix.runner }}
-    # More than the steps' limits added up (215 minutes), so that a step that
+    # More than the steps' limits added up (222 minutes), so that a step that
     # runs out of time is recorded and the job goes on to its summary.
-    timeout-minutes: 220
+    timeout-minutes: 225
     strategy:
       fail-fast: false
       matrix:
@@ -1132,6 +1140,23 @@ jobs:
           TZ: Etc/UTC
           LANG: en_US.UTF-8
         run: ./.github/scripts/Show-TrialWindowOnMac.ps1 -Part Window -Program "$env:RUNNER_TEMP/board-trial/PaperRoute.Desktop" -Out "$env:OUT"
+
+      # What macOS accessibility, which VoiceOver reads, is told about the
+      # example window, as a text tree (accessibility-tree.txt), judged in the
+      # log and in accessibility.md (#478): no role "unknown" on the way to the
+      # first card, the shelf tabs with one selected, the heading Board, the
+      # first card's parts in reading order, the application's name. No screen
+      # reader runs. Report-only, as every step of this job.
+      - name: Read the Board's accessibility tree
+        id: accessibility
+        if: steps.publish.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 7
+        shell: pwsh
+        env:
+          TZ: Etc/UTC
+          LANG: en_US.UTF-8
+        run: ./.github/scripts/Read-TrialAccessibilityOnMac.ps1 -Program "$env:RUNNER_TEMP/board-trial/PaperRoute.Desktop" -Out "$env:OUT"
 
       # Before the platform check, as in the Linux window job: the launcher
       # opens a browser, which could cover the timed window. No time is judged.

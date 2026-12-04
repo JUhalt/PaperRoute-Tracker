@@ -4,7 +4,9 @@
              xmlns:board="using:PaperRoute.ViewModels.Board"
              xmlns:local="using:PaperRoute.Desktop"
              x:Class="PaperRoute.Desktop.BoardView"
-             x:DataType="board:BoardViewModel">
+             x:DataType="board:BoardViewModel"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
   <!--
     The Board (d1 4.1, step 8), laid out as today's boardPage is (Form1.vb:377-641):
     the welcome while the library is empty (Form1.Welcome.vb:21-34), else four
@@ -12,6 +14,10 @@
     host, whose three shelves hold the cards (ShelfView, CardView; step 9).
     Below a measured width the header's tools wrap under the title and the boxes
     move above the tabs, as SplitBar does today (BoardView.axaml.cs).
+    For a screen reader (#478) the view is a group that is not an element of
+    its own, never a custom control ("unknown" on macOS, which VoiceOver does
+    not go into); the shelf tabs are tabs (ShelfTabs.cs); the title is a
+    level-1 heading, told to macOS as one (MacScreenReader).
   -->
   <Panel>
 
@@ -90,27 +96,28 @@
       <!-- Row 2, the shelf bar (Form1.vb:513-621): the tabs at the left, the boxes and Clear at the right, over one hairline. -->
       <Grid x:Name="ShelfBar" Grid.Row="2" Margin="0,0,0,10" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
         <Border Classes="hairline" Grid.RowSpan="2" Grid.ColumnSpan="2" />
-        <TabStrip x:Name="ShelfTabs" VerticalAlignment="Bottom"
-                  ItemsSource="{Binding Shelves}"
-                  SelectedIndex="{Binding SelectedShelfIndex, Mode=TwoWay}"
-                  KeyboardNavigation.TabNavigation="Once"
-                  AutomationProperties.Name="Shelves"
-                  AutomationProperties.AutomationId="ShelfTabs">
-          <TabStrip.Styles>
+        <local:ShelfTabStrip x:Name="ShelfTabs" VerticalAlignment="Bottom"
+                             ItemsSource="{Binding Shelves}"
+                             SelectedIndex="{Binding SelectedShelfIndex, Mode=TwoWay}"
+                             KeyboardNavigation.TabNavigation="Once"
+                             AutomationProperties.Name="Shelves"
+                             AutomationProperties.ControlTypeOverride="Tab"
+                             AutomationProperties.AutomationId="ShelfTabs">
+          <local:ShelfTabStrip.Styles>
             <Style Selector="TabStripItem" x:DataType="board:ShelfViewModel">
               <Setter Property="AutomationProperties.Name" Value="{Binding TabText}" />
               <Setter Property="AutomationProperties.AutomationId" Value="{Binding Location, StringFormat='Shelf.{0}'}" />
             </Style>
-          </TabStrip.Styles>
-          <TabStrip.ItemTemplate>
+          </local:ShelfTabStrip.Styles>
+          <local:ShelfTabStrip.ItemTemplate>
             <DataTemplate x:DataType="board:ShelfViewModel">
               <StackPanel Orientation="Horizontal">
                 <TextBlock Text="{Binding TabName}" />
                 <TextBlock Classes="tab-count" Text="{Binding TabCount}" />
               </StackPanel>
             </DataTemplate>
-          </TabStrip.ItemTemplate>
-        </TabStrip>
+          </local:ShelfTabStrip.ItemTemplate>
+        </local:ShelfTabStrip>
         <StackPanel x:Name="ShelfTools" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,6" VerticalAlignment="Bottom">
           <ComboBox x:Name="StageFilter" MinWidth="150" Margin="0,5,0,0"
                     ItemsSource="{Binding StageOptions}"
