@@ -62,7 +62,7 @@ internal sealed class NotInstalledLocator(string packagesFolder) : TestVelopackL
 }
 
 // Velopack's own locator for tests, as a copy it installed at a version,
-// which names the file it was started from (its own throws when asked).
+// which names the file it was started from (its own returns null).
 internal sealed class InstalledLocator(string version, string packagesFolder, string startedFrom) : TestVelopackLocator(UpdateTestRoot.PackageId, version, packagesFolder, null)
 {
     public override string? RootAppDir => startedFrom;

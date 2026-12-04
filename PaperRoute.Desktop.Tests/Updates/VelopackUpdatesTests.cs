@@ -181,6 +181,7 @@ public sealed partial class VelopackUpdatesTests
             ("a subclass in the view models", With(sources, "../ViewModels/Updates/Mine.cs", "public sealed class Mine : UpdateManager { }\n")),
             ("an owner that builds none", With(sources, Owner, sources[Owner].Replace("new UpdateManager(", "Build(", StringComparison.Ordinal))),
             ("an owner that builds two", With(sources, Owner, sources[Owner] + "\ninternal static class Again { public static object A(Velopack.Sources.IUpdateSource s) => new UpdateManager(s); }\n")),
+            ("a builder after a web address on its line", With(sources, "Shell/Updates.cs", "internal static class Web { public static object A(Velopack.Sources.IUpdateSource s) { string u = \"https://example.org\"; return new UpdateManager(s); } }\n")),
         ];
         foreach ((string what, Dictionary<string, string> files) in faults)
         {
@@ -252,7 +253,9 @@ public sealed partial class VelopackUpdatesTests
 
     // Line comments, whole or at a line's end, so a comment that names the
     // type does not count.
-    [GeneratedRegex(@"//[^\n]*")]
+    // A comment starts a line or follows a space; a "//" inside a web
+    // address in a string does not start one.
+    [GeneratedRegex(@"(?m)(?<=^|\s)//.*$")]
     private static partial Regex Comments();
 
     [GeneratedRegex(@"\bUpdateManager\b")]
