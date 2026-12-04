@@ -260,6 +260,43 @@ public sealed class PageSaveOnDiskTests : StorageCheckedTests
         Assert.AreEqual("Journal Added on the Page", ReadAuthors().Journals.Single(item => item.Id == journal.Id).Name);
     }
 
+    // The session writes a copy of the page's records, never the page's own
+    // objects (the core's save normalises what it writes in place, a null
+    // string becoming an empty one), and the copy is whole: the author file a
+    // page save writes, with every person, affiliation, journal and tag colour
+    // of the example as page-made records, is byte for byte the file the
+    // core writes from the same records itself.
+    [TestMethod]
+    public async Task ThePagesRecordsReachTheAuthorFileWholeAndStayAsThePageMadeThem()
+    {
+        WriteLibrary(Paper("A Study Saved With Many Records"));
+        using DiskLibrarySession session = await LoadedSession();
+        (_, Manuscript candidate) = Retitled(session, session.Manuscripts[0], "A Study Saved With Many Records, Retitled");
+        AuthorLibraryData example = ExampleLibraryService.Create(LargeLibraryFixture.Today).Library;
+        AuthorRecord unnormalised = NewPerson("With no middle name");
+        unnormalised.MiddleName = null;
+        var delta = new LibraryChanges();
+        delta.Authors.AddRange(example.Authors);
+        delta.Authors.Add(unnormalised);
+        delta.Affiliations.AddRange(example.Affiliations);
+        delta.Journals.AddRange(example.Journals);
+        delta.TagColors.AddRange(example.TagColors);
+        Assert.IsNotEmpty(delta.Affiliations, "The example has no affiliations to copy.");
+        Assert.IsNotEmpty(delta.Journals, "The example has no journals to copy.");
+        string asMade = JsonSerializer.Serialize(delta);
+
+        Assert.AreEqual(ManuscriptSaveOutcome.Saved, (await session.SaveManuscriptAsync(candidate, delta, CancellationToken.None)).Outcome);
+
+        Assert.AreEqual(asMade, JsonSerializer.Serialize(delta), "The save changed the page's own records: it wrote them, not a copy.");
+        Assert.IsNull(unnormalised.MiddleName, "The save normalised the page's own person.");
+        string expectedFolder = Path.Combine(_root, "expected");
+        var expected = new AuthorLibraryData();
+        delta.ApplyTo(expected);
+        new AuthorLibraryRepository(expectedFolder).Save(expected);
+        Assert.AreEqual(Hash(Path.Combine(expectedFolder, "authors.json")), Hash(AuthorFile),
+            "The author file a page save wrote differs from the one the core writes from the same records: the session's copy lost something.");
+    }
+
     // D-7: the record's publication check matches on disk survive a page
     // save, which writes the candidate, not the session's record.
     [TestMethod]
