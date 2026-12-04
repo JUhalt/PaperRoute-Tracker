@@ -6,8 +6,9 @@ using PaperRoute.ViewModels.Platform;
 namespace PaperRoute.Desktop.Tests.Platform;
 
 // The window's X11 class (release design 2.7, build 22 / PK1c): the package
-// id inside an AppImage, so GNOME ties the window to the desktop entry whose
-// StartupWMClass vpk writes as that id; Avalonia's own class everywhere else.
+// id inside an AppImage, the StartupWMClass vpk writes into its desktop entry,
+// so an installed copy of that entry ties the window to it (GNOME does not read
+// the entry inside the AppImage); Avalonia's own class everywhere else.
 // The class on a real packed window is read with xprop in the required Linux
 // job (build.yml, "Check the packed window's class"); these tests show the
 // rule and that Program.Configure hands the class to Avalonia's X11 options.

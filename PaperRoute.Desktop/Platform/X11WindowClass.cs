@@ -4,13 +4,16 @@ using Velopack.Locators;
 namespace PaperRoute.Desktop.Platform;
 
 // The window's X11 class (release design 2.7, build 22 / PK1c). The desktop
-// entry vpk writes into an AppImage says StartupWMClass=<package id>, and
-// GNOME ties a window to an entry only when the window's WM_CLASS instance or
-// class equals that value exactly, case included; otherwise the dash shows a
-// generic icon. Avalonia writes WM_CLASS as "<process name>", "<WmClass>",
-// and X11PlatformOptions.WmClass defaults to the entry assembly's name
-// (PaperRouteTracker in a pack), so inside a package the class is set to the
-// package id. Avalonia encodes the class as ASCII, so an id with any other
+// entry vpk writes into an AppImage says StartupWMClass=<package id>. GNOME
+// does not read the entry inside an AppImage; it reads the entries installed
+// in an applications folder (such as ~/.local/share/applications), and it ties
+// a window to one of them by StartupWMClass when the window's WM_CLASS
+// instance or class equals that value exactly, case included. So the class is
+// the package id, and an installed copy of that entry (as the install guide
+// will give) ties the window to it. Avalonia writes WM_CLASS as
+// "<process name>", "<WmClass>", and X11PlatformOptions.WmClass defaults to
+// the entry assembly's name (PaperRouteTracker in a pack), so inside a package
+// the class is set to the package id. Avalonia encodes the class as ASCII, so an id with any other
 // character would not match the entry byte for byte and is not used.
 //
 // "Inside a package" is RelaunchTarget's one rule for an AppImage (APPIMAGE a

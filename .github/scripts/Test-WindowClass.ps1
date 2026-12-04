@@ -3,9 +3,12 @@
 .SYNOPSIS
 Judge the X11 class of the packed AppImage's window: it must be the package id.
 .DESCRIPTION
-The desktop entry vpk writes into an AppImage says StartupWMClass=<package id>,
-and GNOME ties a window to that entry only when the window's WM_CLASS equals
-it exactly, case included (release design 2.7, build 22 / PK1c). The app sets
+The desktop entry vpk writes into an AppImage says StartupWMClass=<package id>
+(release design 2.7, build 22 / PK1c). GNOME does not read the entry inside an
+AppImage; an installed copy of it, in an applications folder such as
+~/.local/share/applications (as the install guide will give), ties the window
+to that entry by StartupWMClass, and only when the window's WM_CLASS equals the
+value exactly, case included. The app sets
 its class to the package id inside an AppImage (X11WindowClass), and
 Show-TrialWindowOnLinux.ps1 keeps xprop's WM_CLASS line of the window it found
 in window-class.txt, as xprop prints it:
