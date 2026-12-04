@@ -132,6 +132,17 @@ function Get-RehearsalVerdict {
     return [pscustomobject] @{ Passed = ($problems.Count -eq 0); Problems = $problems.ToArray() }
 }
 
+<#
+.SYNOPSIS
+The bundle's main program: Contents/MacOS/<the matrix's program>, or $null when
+the bundle has no such file. Contents/MacOS holds every published file, so the
+program is found by its name, as the packing script builds it.
+#>
+function Get-BundleProgram([string] $Bundle, [string] $Name) {
+    $path = Join-Path $Bundle 'Contents' 'MacOS' $Name
+    return $(if (Test-Path -LiteralPath $path -PathType Leaf) { $path } else { $null })
+}
+
 # ------------------------------------------------------------------ self-test
 
 if ($SelfTest) {
@@ -180,7 +191,26 @@ if ($SelfTest) {
         $ok = if ($null -eq $case.Expect) { $verdict.Passed } else { -not $verdict.Passed -and $said.Contains($case.Expect, [StringComparison]::Ordinal) }
         if ($ok) { Write-Host "PASS  $($case.Name)$(if ($said) { ": $said" })" } else { $failed++; Write-Host "FAIL  $($case.Name): passed $($verdict.Passed); $said" }
     }
-    Write-Host "Update rehearsal self-test: $($cases.Count - $failed) of $($cases.Count) cases as expected."
+    # The program whose attributes are recorded after the swap: the one the
+    # matrix names, not the first file of Contents/MacOS (a DLL or a dylib).
+    $bundle = Join-Path ([IO.Path]::GetTempPath()) ('update-rehearsal-self-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8)) 'PaperRoute.app'
+    $macOS = Join-Path $bundle 'Contents' 'MacOS'
+    $extra = 0
+    try {
+        New-Item -ItemType Directory -Force -Path $macOS | Out-Null
+        foreach ($name in 'Avalonia.Base.dll', 'libSkiaSharp.dylib', 'PaperRouteTracker', 'sq.version', 'UpdateMac') { Set-Content -LiteralPath (Join-Path $macOS $name) -Value '' }
+        $checks = @(
+            @{ Name = 'the bundle''s program among the published files'; Got = (Get-BundleProgram -Bundle $bundle -Name 'PaperRouteTracker'); Want = (Join-Path $macOS 'PaperRouteTracker') }
+            @{ Name = 'a bundle without the program'; Got = (Get-BundleProgram -Bundle $bundle -Name 'Missing'); Want = $null }
+        )
+        foreach ($check in $checks) {
+            $extra++
+            if ($check.Got -ceq $check.Want) { Write-Host "PASS  $($check.Name): '$($check.Got)'" } else { $failed++; Write-Host "FAIL  $($check.Name): '$($check.Got)', not '$($check.Want)'" }
+        }
+    } finally {
+        Remove-Item -LiteralPath (Split-Path $bundle) -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Write-Host "Update rehearsal self-test: $($cases.Count + $extra - $failed) of $($cases.Count + $extra) cases as expected."
     if ($failed -gt 0) { exit 1 }
     exit 0
 }
@@ -275,9 +305,10 @@ if ($system -ceq 'Linux') {
     # After the swap: the extended attributes (a quarantine mark would make
     # Gatekeeper ask) and each Mach-O file's own signature. Recorded only.
     $ErrorActionPreference = 'Continue'
-    $mainFile = Get-ChildItem -LiteralPath (Join-Path $programPath 'Contents' 'MacOS') -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin 'UpdateMac', 'sq.version' } | Select-Object -First 1
+    $mainName = [string] (Read-ReleaseMatrix).program
+    $mainPath = Get-BundleProgram -Bundle $programPath -Name $mainName
     $report.xattrBundle = @(& xattr -l $programPath 2>&1 | ForEach-Object { "$_" })
-    $report.xattrProgram = $(if ($mainFile) { @(& xattr -l $mainFile.FullName 2>&1 | ForEach-Object { "$_" }) } else { @('no program in Contents/MacOS') })
+    $report.xattrProgram = $(if ($mainPath) { @(& xattr -l $mainPath 2>&1 | ForEach-Object { "$_" }) } else { @("no $mainName in Contents/MacOS") })
     $signatures = [ordered] @{}
     foreach ($candidate in @(Get-ChildItem -LiteralPath (Join-Path $programPath 'Contents') -Recurse -File -ErrorAction SilentlyContinue | Sort-Object FullName)) {
         if ($candidate.LinkType) { continue }
