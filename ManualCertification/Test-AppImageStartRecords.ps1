@@ -14,7 +14,9 @@ the packed program taken from a row record, never guessed (one AppImage, the
 mounted or extracted run, the Mac bundle by its title, and the refusals);
 and the verdict over canned records: a pass on Linux and on macOS, a record
 from "process path", a missing replacement record, a wrong title, a non-zero
-exit, a window xdotool did not see, and the extracted fallback with and
+exit, a window xdotool did not see, each field rule of every record on its
+own wrong value (one row each, so a rule taken out of the judge fails its
+row), and the extracted fallback with and
 without APPIMAGE naming the AppImage. It also reads build.yml as text: the
 report-only Mac step and this self-test's own step. Only a CI run on Ubuntu
 and on the Macs shows the packed program itself starting.
@@ -212,6 +214,45 @@ Test-Case 'verdict: a window xdotool did not see fails, though its record is rig
 }
 Test-Case 'verdict: a restart that did not hand over fails' {
     Test-OneFailure (Get-Verdict 'Linux' @{ 'restart.json|state' = 'restart failed' }) @('restart.json', "state 'restart failed'")
+}
+# One row per rule of the judge on a record's field: the system, the record,
+# the field, the wrong value, and the words its one failure must hold. A rule
+# taken out of Test-StartRecords leaves its row with no failure.
+Test-Case 'verdict: each field rule of every record fails on its own wrong value' {
+    $replacement = 'restart' + $expect.ReplacementSuffix
+    $window = 'example-window' + $expect.WindowSuffix
+    $rows = @(
+        , @('Linux', 'restart.json', 'mode', 'x', @("mode 'x'"))
+        , @('Linux', 'restart.json', 'action', 'example', @("action 'example'"))
+        , @('Linux', 'restart.json', 'whyNot', 'x', @("whyNot 'x'"))
+        , @('Linux', $replacement, 'mode', 'x', @("mode 'x'"))
+        , @('Linux', $replacement, 'action', 'example', @("action 'example'"))
+        , @('Linux', $replacement, 'state', 'holding', @("state 'holding'", $expect.Ended))
+        , @('Linux', $replacement, 'restartedBy', $null, @('restartedBy'))
+        , @('macOS', $replacement, 'state', 'holding', @("state 'holding'", $expect.Ended))
+        , @('macOS', 'restart.json', 'mode', $expect.WindowCheckMode, @("mode '$($expect.WindowCheckMode)'"))
+        , @('Linux', $window, 'mode', $expect.StartCheckMode, @("mode '$($expect.StartCheckMode)'", $expect.WindowCheckMode))
+        , @('Linux', $window, 'firstRender', $false, @("firstRender 'False'"))
+        , @('Linux', $window, 'error', 'x', @("error 'x'"))
+    )
+    foreach ($action in 'example', 'example-window') {
+        $other = if ($action -ceq 'example') { 'example-window' } else { 'example' }
+        $rows += , @('Linux', "$action.json", 'mode', $expect.WindowCheckMode, @("mode '$($expect.WindowCheckMode)'"))
+        $rows += , @('Linux', "$action.json", 'action', $other, @("action '$other'"))
+        $rows += , @('Linux', "$action.json", 'state', 'holding', @("state 'holding'"))
+        $rows += , @('Linux', "$action.json", 'started', $false, @("started 'False'"))
+        $rows += , @('Linux', "$action.json", 'exitCode', 3, @("exitCode '3'"))
+        $rows += , @('Linux', "$action.json", 'stoppedAfterLimit', $true, @("stoppedAfterLimit 'True'"))
+    }
+    $wrong = foreach ($row in $rows) {
+        $system, $file, $field, $value, $words = $row
+        $run = if ($system -ceq 'Linux') { 'mounted' } else { 'bundle' }
+        $codes = if ($system -ceq 'Linux') { $passCodes } else { @{ restart = 0 } }
+        $one = Test-OneFailure (Get-Verdict $system @{ "$file|$field" = $value } $run $codes) (@($file) + $words)
+        if ($one) { "$system $file $field '$value': $one" }
+    }
+    Write-Host "  ($($rows.Count) field rules, each with its own wrong value)"
+    $wrong -join '; '
 }
 Test-Case 'verdict: extracted, with APPIMAGE naming the AppImage, passes and says it ran extracted' {
     $verdict = Get-Verdict 'Linux' @{} 'extracted'

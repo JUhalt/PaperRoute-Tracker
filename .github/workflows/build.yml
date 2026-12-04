@@ -77,8 +77,9 @@ jobs:
       # Build 6 / A1: the judging part of Test-AppImageStart.ps1, which the
       # Linux and macOS trial jobs run on the packed program, checked here on
       # canned records (a pass, a record from "process path", a missing
-      # replacement record, a wrong title, a non-zero exit, the extracted
-      # fallback with and without APPIMAGE). It prints each case and the
+      # replacement record, a wrong title, a non-zero exit, each field rule
+      # of every record on its own wrong value, the extracted fallback with
+      # and without APPIMAGE). It prints each case and the
       # count, and fails on a failed case or on fewer cases than it defines.
       - name: Test the packed start's judging on canned records
         shell: pwsh
