@@ -12,12 +12,14 @@ namespace PaperRoute.Desktop.Tests.Release;
 // settings, so that the release workflow (from RW2 on) tests each row as CI
 // does. Its dry run prints the dotnet test line it would run, and the first
 // test compares that line, job by job, with the line each job's step ran
-// before the script held it (master 3acfd43, quoted below). The others run
-// the script itself against a stand-in for dotnet, on canned results files,
-// and read build.yml's text. Each runs PowerShell 7 (pwsh, on every runner)
-// in a temporary folder of its own; none starts dotnet test or reaches the
-// network. Where a check could pass by reading nothing, it is run once more
-// on a doctored copy and must then report the fault (its teeth).
+// before the script held it (master 3acfd43, quoted below), and for the
+// macOS rows with the lines of the macOS job's own two steps, read from
+// build.yml as it is. Two more run the script itself against a stand-in for
+// dotnet, on canned results files. Those three run PowerShell 7 (pwsh, on
+// every runner) in a temporary folder of their own; the fourth reads
+// build.yml's text. None starts dotnet test or reaches the network. Where a
+// check could pass by reading nothing, it is run once more on a doctored
+// copy and must then report the fault (its teeth).
 [TestClass]
 public sealed class RowTestScriptTests
 {
@@ -55,38 +57,20 @@ public sealed class RowTestScriptTests
             --logger 'trx;LogFileName=PaperRoute.Core.Tests.trx' --results-directory "$env:GITHUB_WORKSPACE/TestResults"
         """;
 
-    // The macOS job's two steps, which keep their own report-only form.
-    private const string MacCoreLine = """
-        dotnet test PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj --configuration Release --no-build --blame-hang-timeout 5m `
-            --logger 'trx;LogFileName=PaperRoute.Core.Tests.trx' --results-directory $results
-        """;
-
-    private const string MacTrialLine = """
-        dotnet test PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj --configuration Release --no-build --blame-hang-timeout 5m `
-            --filter 'TestCategory!=Manual' `
-            --logger 'trx;LogFileName=PaperRoute.Desktop.Tests.trx' --results-directory $results
-        """;
-
-    private const string Pictures = "PAPERROUTE_TRIAL_PICTURES: ${{ github.workspace }}/TestResults/pictures";
-    private const string MacPictures = "PAPERROUTE_TRIAL_PICTURES: ${{ github.workspace }}/TestResults/macos/pictures";
+    private const string TodaysPictures = Pictures.DirectoryVariable + ": ${{ github.workspace }}/TestResults/pictures";
     private const string Tz = "TZ: Etc/UTC";
     private const string Lang = "LANG: en_US.UTF-8";
 
-    // Each job's settings: the script's arguments and today's line. The
-    // macOS job keeps its pictures in a folder of its own beside its other
-    // files, so that one variable is not compared for the Mac rows; their
-    // steps do not call the script.
-    private static readonly RowCase[] Cases =
-    [
-        new("windows-build-core", CoreProject, "win-x64", null, WindowsCoreLine, [], null),
-        new("trial-windows", DesktopProject, "win-x64", null, WindowsTrialLine, [Pictures], null),
-        new("trial-linux", DesktopProject, "linux-x64", null, LinuxTrialLine, [Pictures, Tz, Lang], null),
-        new("core-linux", CoreProject, "linux-x64", null, LinuxCoreLine, [Tz, Lang], null),
-        new("macos-arm64-core", CoreProject, "osx-arm64", MacResults, MacCoreLine, [Tz, Lang], null),
-        new("macos-x64-core", CoreProject, "osx-x64", MacResults, MacCoreLine, [Tz, Lang], null),
-        new("macos-arm64-trial", DesktopProject, "osx-arm64", MacResults, MacTrialLine, [MacPictures, Tz, Lang], "PAPERROUTE_TRIAL_PICTURES"),
-        new("macos-x64-trial", DesktopProject, "osx-x64", MacResults, MacTrialLine, [MacPictures, Tz, Lang], "PAPERROUTE_TRIAL_PICTURES"),
-    ];
+    private const string Workflow = ".github/workflows/build.yml";
+
+    // The macOS job, whose two test steps keep their own report-only form.
+    // They are still in build.yml, so their lines are read from there, never
+    // copied here: an edit to one of them must show in the first test.
+    private const string MacJob = "trial-macos";
+    private const string MacCoreStep = "Run core tests";
+    private const string MacTrialStep = "Run trial tests";
+
+    private static readonly Lazy<RowCase[]> s_cases = new(() => MakeCases(ReleaseMatrix.ReadRepositoryFile(Workflow)));
 
     private static readonly TimeSpan s_pwshLimit = TimeSpan.FromMinutes(3);
 
@@ -113,8 +97,10 @@ public sealed class RowTestScriptTests
     // Fails when Invoke-RowTests.ps1 drops the Manual filter, or on Linux
     // and macOS TZ, LANG or the hang timeout, or the pictures folder, or
     // moves or renames the results file: its dry run, job by job, must print
-    // the line that job ran before. Teeth: a copy of the script without each
-    // setting must change exactly the jobs that setting belongs to.
+    // the line that job ran before, and for the macOS rows the line the
+    // macOS job's step runs today. Teeth: a copy of the script without each
+    // setting must change exactly the jobs that setting belongs to, and an
+    // edit to a macOS step exactly that step's rows.
     [TestMethod]
     public void TheRowTestScriptKeepsCISettings()
     {
@@ -177,6 +163,28 @@ public sealed class RowTestScriptTests
         {
             string[] differing = [.. Cases.Where(row => !Expected(row).SequenceEqual(Actual(blocks, name, row), StringComparer.Ordinal)).Select(row => row.Key)];
             CollectionAssert.AreEquivalent(jobs, differing, $"A script without {name} must differ from today's lines in exactly these jobs: {string.Join(", ", jobs)}; it differs in: {string.Join(", ", differing)}.");
+        }
+
+        // Teeth for the macOS rows, read from build.yml: an edit to one of
+        // the macOS job's steps must make exactly its rows differ.
+        string workflow = ReleaseMatrix.ReadRepositoryFile(Workflow);
+        (string Name, string From, string To, string[] Jobs)[] macEdits =
+        [
+            ("a longer hang timeout in the macOS core step",
+                "PaperRoute.Core.Tests.vbproj --configuration Release --no-build --blame-hang-timeout 5m",
+                "PaperRoute.Core.Tests.vbproj --configuration Release --no-build --blame-hang-timeout 10m",
+                ["macos-arm64-core", "macos-x64-core"]),
+            ("no TZ in the macOS trial step",
+                "/TestResults/macos/pictures\n          TZ: Etc/UTC\n",
+                "/TestResults/macos/pictures\n",
+                ["macos-arm64-trial", "macos-x64-trial"]),
+        ];
+        foreach ((string name, string from, string to, string[] jobs) in macEdits)
+        {
+            StringAssert.Contains(workflow, from, $"build.yml holds no \"{from}\" to doctor ({name}).");
+            RowCase[] doctored = MakeCases(workflow.Replace(from, to, StringComparison.Ordinal));
+            string[] differing = [.. doctored.Where(row => !Expected(row).SequenceEqual(Actual(blocks, "real", row), StringComparer.Ordinal)).Select(row => row.Key)];
+            CollectionAssert.AreEquivalent(jobs, differing, $"With {name}, exactly these rows must differ from the script: {string.Join(", ", jobs)}; these do: {string.Join(", ", differing)}.");
         }
     }
 
@@ -322,6 +330,55 @@ public sealed class RowTestScriptTests
 
     private sealed record RowCase(string Key, string Project, string Rid, string? ResultsDirectory, string TodaysCommand, string[] TodaysEnvironment, string? NotCompared);
 
+    private static RowCase[] Cases => s_cases.Value;
+
+    // Each job's settings: the script's arguments and today's line. The
+    // macOS rows take theirs from the macOS job's steps in the workflow
+    // given. That job keeps its pictures in a folder of its own beside its
+    // other files, so that one variable is not compared for the Mac rows;
+    // their steps do not call the script.
+    private static RowCase[] MakeCases(string workflow)
+    {
+        (string macCore, string[] macCoreEnvironment) = MacStep(workflow, MacCoreStep);
+        (string macTrial, string[] macTrialEnvironment) = MacStep(workflow, MacTrialStep);
+        return
+        [
+            new("windows-build-core", CoreProject, "win-x64", null, WindowsCoreLine, [], null),
+            new("trial-windows", DesktopProject, "win-x64", null, WindowsTrialLine, [TodaysPictures], null),
+            new("trial-linux", DesktopProject, "linux-x64", null, LinuxTrialLine, [TodaysPictures, Tz, Lang], null),
+            new("core-linux", CoreProject, "linux-x64", null, LinuxCoreLine, [Tz, Lang], null),
+            new("macos-arm64-core", CoreProject, "osx-arm64", MacResults, macCore, macCoreEnvironment, null),
+            new("macos-x64-core", CoreProject, "osx-x64", MacResults, macCore, macCoreEnvironment, null),
+            new("macos-arm64-trial", DesktopProject, "osx-arm64", MacResults, macTrial, macTrialEnvironment, Pictures.DirectoryVariable),
+            new("macos-x64-trial", DesktopProject, "osx-x64", MacResults, macTrial, macTrialEnvironment, Pictures.DirectoryVariable),
+        ];
+    }
+
+    // One of the macOS job's test steps as the first test compares it: its
+    // dotnet test call with the lines it goes on to (each ends in a
+    // backtick), and its env block as "NAME: value" lines.
+    private static (string Command, string[] Environment) MacStep(string workflow, string step)
+    {
+        string[] lines = StepLines(workflow, MacJob, step, out string missing) ?? throw new AssertFailedException(missing);
+        int first = Array.FindIndex(lines, line => line.TrimStart().StartsWith("dotnet test ", StringComparison.Ordinal));
+        if (first < 0)
+        {
+            throw new AssertFailedException($"{MacJob}: \"{step}\" runs no dotnet test; this test must read its new form.");
+        }
+
+        int last = first;
+        while (lines[last].EndsWith(" `", StringComparison.Ordinal) && last + 1 < lines.Length)
+        {
+            last++;
+        }
+
+        int env = Array.IndexOf(lines, "        env:");
+        string[] environment = env < 0
+            ? []
+            : [.. lines.Skip(env + 1).TakeWhile(line => Regex.IsMatch(line, @"^ {10}\S")).Select(line => line.Trim())];
+        return (string.Join('\n', lines[first..(last + 1)]).Trim(), environment);
+    }
+
     private static string[] UnixJobs() => [.. Cases.Where(row => !row.Rid.StartsWith("win-", StringComparison.Ordinal)).Select(row => row.Key)];
 
     // A row's lines as the dry run prints them: its settings, sorted, then
@@ -421,7 +478,7 @@ public sealed class RowTestScriptTests
         function global:dotnet {
             if ($args.Count -eq 1 -and $args[0] -eq '--version') { $global:LASTEXITCODE = 0; return '0.0.0-stand-in' }
             $global:FakeCalls.Add([pscustomobject] @{
-                Arguments = $args -join ' | '; TZ = $env:TZ; LANG = $env:LANG; Pictures = $env:PAPERROUTE_TRIAL_PICTURES })
+                Arguments = $args -join ' | '; TZ = $env:TZ; LANG = $env:LANG; Pictures = $env:{{Pictures.DirectoryVariable}} })
             $directory = $args[[Array]::IndexOf($args, '--results-directory') + 1]
             $file = $args[[Array]::IndexOf($args, '--logger') + 1] -replace '^trx;LogFileName=', ''
             if ($null -ne $global:FakeTrx) {
@@ -466,7 +523,7 @@ public sealed class RowTestScriptTests
                 "ARGS $Name | $($call.Arguments)"
                 "ENV $Name | TZ=$($call.TZ) LANG=$($call.LANG) PICTURES=$($call.Pictures)"
             }
-            "AFTER $Name | TZ=$env:TZ LANG=$env:LANG PICTURES=$env:PAPERROUTE_TRIAL_PICTURES"
+            "AFTER $Name | TZ=$env:TZ LANG=$env:LANG PICTURES=$env:{{Pictures.DirectoryVariable}}"
             if (Test-Path -LiteralPath $env:GITHUB_STEP_SUMMARY) {
                 "SUMMARY $Name | $((Get-Content -LiteralPath $env:GITHUB_STEP_SUMMARY) -join ' / ')"
             }
@@ -488,7 +545,7 @@ public sealed class RowTestScriptTests
             start.ArgumentList.Add(argument);
         }
 
-        foreach (string name in new[] { "GITHUB_STEP_SUMMARY", "TZ", "LANG", "PAPERROUTE_TRIAL_PICTURES", "GITHUB_WORKSPACE" })
+        foreach (string name in new[] { "GITHUB_STEP_SUMMARY", "TZ", "LANG", Pictures.DirectoryVariable, "GITHUB_WORKSPACE" })
         {
             start.Environment.Remove(name);
         }
@@ -554,28 +611,17 @@ public sealed class RowTestScriptTests
             ("trial-linux", "Run trial tests", DesktopProject, "linux-x64"),
             ("core-linux", "Run core tests", CoreProject, "linux-x64"),
         ];
-        string[] lines = workflow.Split('\n');
         List<string> problems = [];
         foreach ((string job, string step, string project, string rid) in calls)
         {
-            int head = Array.IndexOf(lines, $"  {job}:");
-            if (head < 0)
+            string[]? lines = StepLines(workflow, job, step, out string missing);
+            if (lines is null)
             {
-                problems.Add($"{job}: build.yml has no job {job}.");
+                problems.Add(missing);
                 continue;
             }
 
-            int end = Array.FindIndex(lines, head + 1, line => Regex.IsMatch(line, @"^  [a-z][\w-]*:\s*$"));
-            string[] body = lines[(head + 1)..(end < 0 ? lines.Length : end)];
-            int first = Array.IndexOf(body, $"      - name: {step}");
-            if (first < 0)
-            {
-                problems.Add($"{job}: the job has no step \"{step}\".");
-                continue;
-            }
-
-            int last = Array.FindIndex(body, first + 1, line => line.StartsWith("      - ", StringComparison.Ordinal));
-            string text = string.Join('\n', body[first..(last < 0 ? body.Length : last)].Where(line => !line.TrimStart().StartsWith('#')));
+            string text = string.Join('\n', lines);
             MatchCollection matches = Regex.Matches(text, @"\./\.github/scripts/Invoke-RowTests\.ps1\b(.*)");
             if (matches.Count != 1)
             {
@@ -599,5 +645,32 @@ public sealed class RowTestScriptTests
         }
 
         return problems;
+    }
+
+    // A step of a job in the workflow's text: its lines from "- name:" to the
+    // next step or job, without comment lines. Null, with what is missing,
+    // when the job or the step is not there.
+    private static string[]? StepLines(string workflow, string job, string step, out string missing)
+    {
+        string[] lines = workflow.Split('\n');
+        int head = Array.IndexOf(lines, $"  {job}:");
+        if (head < 0)
+        {
+            missing = $"{job}: build.yml has no job {job}.";
+            return null;
+        }
+
+        int end = Array.FindIndex(lines, head + 1, line => Regex.IsMatch(line, @"^  [a-z][\w-]*:\s*$"));
+        string[] body = lines[(head + 1)..(end < 0 ? lines.Length : end)];
+        int first = Array.IndexOf(body, $"      - name: {step}");
+        if (first < 0)
+        {
+            missing = $"{job}: the job has no step \"{step}\".";
+            return null;
+        }
+
+        int last = Array.FindIndex(body, first + 1, line => line.StartsWith("      - ", StringComparison.Ordinal));
+        missing = "";
+        return [.. body[first..(last < 0 ? body.Length : last)].Where(line => !line.TrimStart().StartsWith('#'))];
     }
 }
