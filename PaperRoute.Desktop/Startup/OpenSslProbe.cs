@@ -13,14 +13,17 @@ namespace PaperRoute.Desktop.Startup;
 // src/native/libs/System.Security.Cryptography.Native of dotnet/runtime,
 // InitializeOpenSSLShim: lines 177-181 at the tag v10.0.14, 183-187 at
 // v10.0.15). So start-up asks first, the same way the runtime will. Line
-// numbers below are at v10.0.14 unless a tag is named.
+// numbers below are the same at the tags v10.0.14 and v10.0.15 unless a tag
+// is named. The SDK pin (global.json, SDK 10.0.404) bundles 10.0.15.
 //
 // Only Linux. On macOS the runtime's cryptography uses Apple's own libraries
 // (System.Security.Cryptography.csproj, line 19: UseAppleCrypto for osx; line
 // 1462: OpenSsl.NotSupported.cs for osx), and on Windows Windows' own (CNG:
 // line 1586, BCryptGenRandom). OpenSSL is the Unix form only (line 20:
 // UseOpenSsl for unix; lines 974 and 1107: the shim's initializer and the
-// random numbers through it). All lines at the tag v10.0.14.
+// random numbers through it). All lines are the same at the tags v10.0.14
+// and v10.0.15, and so are those of module.cpp and nativelibrary.cpp in
+// the next paragraph.
 //
 // How the probe asks without changing what the runtime loads afterwards:
 // - It never uses .NET cryptography. It asks the system's loader directly,
@@ -63,8 +66,12 @@ public static class OpenSslProbe
     // Linux (not Android, not FreeBSD), read in opensslshim.c,
     // OpenLibraryOnce:
     // - v10.0.14: lines 100-129: "3", "1.1", "1.0.2", "1.0.0", "10".
-    // - v10.0.15: lines 100-135: the same, then "4" at line 134 ("OpenSSL 4 is supported
-    //   as a non-preferred fallback", dotnet/runtime#135534).
+    // - v10.0.15, the runtime the SDK pin bundles: lines 100-135: the same
+    //   five in the same order, OpenSSL 3 still first ("Prefer OpenSSL 3.x",
+    //   line 102), then "4" last, at line 134 ("OpenSSL 4 is supported as a
+    //   non-preferred fallback.", line 133; dotnet/runtime#135534). So where
+    //   both are installed the runtime loads OpenSSL 3, and where only
+    //   OpenSSL 4 is, as on Ubuntu 26.10, it loads that.
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> VersionsTriedByRuntime =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
@@ -169,8 +176,10 @@ public static class OpenSslProbe
 
     // The line the self-check prints first (DesktopStartupSteps.RunApp): what
     // this start's probe answered, on which runtime, and which runtime this
-    // build bundles. The Linux job of build.yml reads it from the published
-    // program's self-check and requires "Found" on the bundled runtime.
+    // build bundles. Two Linux jobs of build.yml read it from the published
+    // program's self-check: the trial's requires "Found" on the bundled
+    // runtime, and the one where only OpenSSL 4 is installed requires
+    // "Found libssl.so.4".
     public static string Describe(OpenSslAnswer? answer, string? bundled)
     {
         string bundles = bundled ?? "a runtime it did not record";

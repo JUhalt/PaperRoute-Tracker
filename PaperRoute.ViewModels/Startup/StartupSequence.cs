@@ -11,7 +11,11 @@ namespace PaperRoute.ViewModels.Startup;
 //   ask-to-come-forward for a second copy, and at the end the hold's release
 //   and end-session.
 // A Linux system with no OpenSSL library the runtime can use stops first,
-// with the no-window message and exit code 4. A refused command line stops
+// with the no-window message and exit code 4; like a missing home folder it
+// is not a kind of the start-up failure window (build 6 F2), which offers to
+// recover a library, and no library has been read yet. A copy started again
+// (a restart, build 6 L1) is a new process and passes this step again.
+// A refused command line stops
 // after options with exit code 2. A data root
 // that cannot be found, or that is not a fully qualified path, stops with
 // the no-window message and exit code 1. A
@@ -52,21 +56,25 @@ public static class StartupSequence
 
     // What a Linux system with no usable OpenSSL library is told, before any
     // window can exist (issue #509). What is missing is any OpenSSL library
-    // the runtime can load: it also takes older versions, and runtime
-    // 10.0.15 OpenSSL 4 (OpenSslProbe). So the sentence says that none is
-    // there, and names OpenSSL 3, the first version the bundled runtime
-    // tries (TheMessageNamesTheRuntimesFirstChoice), as the one to install.
-    // It names only releases and packages shown on the distributions' own
-    // package pages, read on 2026-11-28: packages.ubuntu.com (libssl3t64
-    // 3.0.13 in 24.04, 3.5.5 in 26.04 and 26.10, with libssl.so.3 in its
-    // 26.10 file list), packages.debian.org (libssl3t64 in trixie, which is
-    // Debian 13, in forky and in sid) and packages.fedoraproject.org
-    // (openssl3-libs 3.5.9 in Fedora 45, where openssl-libs is OpenSSL 4.0.3;
-    // openssl-libs 3.5.9 in Fedora 43 and 44).
+    // the runtime can load. The bundled runtime, 10.0.15, takes OpenSSL 3
+    // and OpenSSL 4 alike (and older versions; OpenSslProbe), so the
+    // sentence says that none is there and names both current versions by
+    // their files (TheMessageNamesOnlyLibrariesTheBundledRuntimeTries), so
+    // that a system that offers OpenSSL 4, as Ubuntu 26.10 does, is not sent
+    // to OpenSSL 3. Per system it names the package that system offers, and
+    // only packages whose release was seen: on the distributions' own
+    // package pages, read on 2026-11-28, packages.ubuntu.com (libssl3t64
+    // 3.0.13 in 24.04 and 3.5.5 in 26.04), packages.debian.org (libssl3t64
+    // in trixie, which is Debian 13, in forky and in sid) and
+    // packages.fedoraproject.org (openssl-libs: OpenSSL 3.5.9 in Fedora 43
+    // and 44, OpenSSL 4.0.3 in Fedora 45); and libssl4 4.0.3, which holds
+    // libssl.so.4, installed in the ubuntu:26.10 image of the job "New app
+    // where only OpenSSL 4 is installed (Ubuntu 26.10)" (issue #509).
     public const string NoOpenSslMessage =
         "PaperRoute cannot start: this computer has no OpenSSL library that PaperRoute can use. " +
-        "Install the OpenSSL 3 library (libssl.so.3), then start PaperRoute again: the package is libssl3t64 on Ubuntu 24.04, 26.04 and 26.10 " +
-        "and on Debian 13 and newer, openssl3-libs on Fedora 45, and openssl-libs on Fedora 43 and 44.";
+        "Install the OpenSSL 3 or OpenSSL 4 library (libssl.so.3 or libssl.so.4), then start PaperRoute again: " +
+        "the package is libssl4 on Ubuntu 26.10, libssl3t64 on Ubuntu 24.04 and 26.04 and on Debian 13 and newer, " +
+        "and openssl-libs on Fedora 43, 44 and 45.";
 
     // Runs start-up and returns the process's exit code. The hold is
     // released on the thread that calls Run (the mutex must be released on
