@@ -1,3 +1,5 @@
+using System.Windows.Input;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
@@ -5,10 +7,12 @@ using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels;
+using PaperRoute.ViewModels.Notices;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
 
@@ -50,26 +54,92 @@ public sealed class ShellViewTests
 
     // H4 (d1 6.2): the notice strip is a Polite live region, as today's status
     // line is (Form1.vb:42-43), on the element and on its automation peer,
-    // and it shows the shell's notice as it changes.
+    // and it shows the shell's notice as it changes. Extended to the notices
+    // that stay (shell design B11 and section 6): the strip is the ContentInfo
+    // landmark "Notices"; each notice that stays is a polite group named by
+    // its text, in the tree, its buttons named by their labels, above the
+    // status line, Failure above Warning though the Warning came first; a
+    // result still changes the status line beside them; showing them does not
+    // move the keyboard (the guide's "without moving you from where you are",
+    // USER_GUIDE.md:1078); and a withdrawn notice leaves the strip and the tree.
     [TestMethod]
     public void H4_TheNoticeStripIsAPoliteLiveRegion()
     {
         using DiskLibrarySession session = OpenSession();
         ShellViewModel shell = LibrarySessionTests.ShellOver(session);
+        ICommand nothing = new RelayCommand(() => { });
 
         (AutomationLiveSetting setting, AutomationLiveSetting peerSetting, string id, string before, string after, bool visible) = Headless.Run(() =>
         {
             MainWindow window = Show(shell);
             try
             {
-                TextBlock notice = window.FindControl<TextBlock>("NoticeText")
-                    ?? throw new AssertFailedException("The window has no notice text.");
+                TextBlock notice = Shell.NoticeStripViewTests.StatusLine(window);
                 AutomationPeer peer = ControlAutomationPeer.CreatePeerForElement(notice);
                 string first = notice.Text ?? string.Empty;
                 ((IInteractions)shell).Notice("Loaded 7 manuscripts from local storage.");
                 Dispatcher.UIThread.RunJobs();
-                return (AutomationProperties.GetLiveSetting(notice), peer.GetLiveSetting(), peer.GetAutomationId() ?? string.Empty,
-                        first, notice.Text ?? string.Empty, notice.IsEffectivelyVisible && notice.Bounds.Height > 0);
+                var result = (AutomationProperties.GetLiveSetting(notice), peer.GetLiveSetting(), peer.GetAutomationId() ?? string.Empty,
+                              first, notice.Text ?? string.Empty, notice.IsEffectivelyVisible && notice.Bounds.Height > 0);
+
+                // The notices that stay, the Warning shown first.
+                RailPages(window)[0].Focus();
+                Dispatcher.UIThread.RunJobs();
+                object? focused = FocusWalk.Focused(window);
+                const string Failure = "Warning: latest changes were not saved.";
+                const string Warning = "Your settings could not be read; PaperRoute started with its defaults.";
+                ((IInteractions)shell).Show(new StandingNotice("settings-unreadable", Warning, NoticeKind.Warning,
+                    [new NoticeAction("Open the settings folder", nothing)]));
+                ((IInteractions)shell).Show(new StandingNotice("save-failed", Failure, NoticeKind.Failure,
+                    [new NoticeAction("Try again", nothing), new NoticeAction("Dismiss", nothing)]));
+                ((IInteractions)shell).Notice("Search cleared.");
+                Dispatcher.UIThread.RunJobs();
+
+                Control strip = Shell.NoticeStripViewTests.Strip(window);
+                AutomationPeer stripPeer = ControlAutomationPeer.CreatePeerForElement(strip);
+                Assert.AreEqual(AutomationLandmarkType.ContentInfo, AutomationProperties.GetLandmarkType(strip), "The strip's landmark.");
+                Assert.AreEqual(AutomationLandmarkType.ContentInfo, stripPeer.GetLandmarkType(), "The landmark the strip's peer reports.");
+                Assert.AreEqual("Notices", stripPeer.GetName(), "The strip's name.");
+                Assert.AreSame(focused, FocusWalk.Focused(window), "Showing a notice that stays moved the keyboard.");
+                Assert.AreEqual("Search cleared.", notice.Text, "A result changes the status line beside the notices that stay.");
+                Assert.AreEqual(AutomationLiveSetting.Polite, peer.GetLiveSetting(), "The status line is still polite beside the notices that stay.");
+
+                List<Border> groups = strip.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains("notice")).ToList();
+                CollectionAssert.AreEqual(new[] { Failure, Warning }, groups.Select(group => AutomationProperties.GetName(group)).ToArray(),
+                    "The notices that stay, top first: Failure, then Warning.");
+                var inTree = new HashSet<Control>(ReferenceEqualityComparer.Instance);
+                Collect(stripPeer, inTree);
+                string[][] labels = [["Try again", "Dismiss"], ["Open the settings folder"]];
+                double top = -1;
+                for (int index = 0; index < groups.Count; index++)
+                {
+                    Border group = groups[index];
+                    AutomationPeer groupPeer = ControlAutomationPeer.CreatePeerForElement(group);
+                    string name = AutomationProperties.GetName(group) ?? string.Empty;
+                    Assert.AreEqual(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(group), $"{name}: its LiveSetting.");
+                    Assert.AreEqual(AutomationLiveSetting.Polite, groupPeer.GetLiveSetting(), $"{name}: the live setting its peer reports.");
+                    Assert.AreEqual(AutomationControlType.Group, groupPeer.GetAutomationControlType(), $"{name}: its control type.");
+                    Assert.AreEqual(name, groupPeer.GetName(), $"{name}: the name its peer reports.");
+                    Assert.Contains(group, inTree, $"{name}: not in the strip's automation tree.");
+                    CollectionAssert.AreEqual(labels[index],
+                        group.GetVisualDescendants().OfType<Button>().Select(button => ControlAutomationPeer.CreatePeerForElement(button).GetName()).ToArray(),
+                        $"{name}: its buttons, named by their labels.");
+                    double groupTop = Top(group, window);
+                    Assert.IsGreaterThan(top, groupTop, $"{name}: not below the notice before it.");
+                    Assert.IsLessThanOrEqualTo(Top(notice, window), groupTop + group.Bounds.Height, $"{name}: not above the status line.");
+                    top = groupTop;
+                }
+
+                // Withdrawn, each leaves the strip and the tree.
+                ((IInteractions)shell).Withdraw("save-failed");
+                ((IInteractions)shell).Withdraw("settings-unreadable");
+                Dispatcher.UIThread.RunJobs();
+                inTree.Clear();
+                Collect(stripPeer, inTree);
+                Assert.IsFalse(inTree.OfType<Border>().Any(border => border.Classes.Contains("notice")), "A withdrawn notice is still in the strip's automation tree.");
+                Assert.IsFalse(strip.GetVisualDescendants().OfType<Border>().Any(border => border.Classes.Contains("notice") && border.IsEffectivelyVisible),
+                    "A withdrawn notice is still shown.");
+                return result;
             }
             finally
             {
@@ -83,6 +153,22 @@ public sealed class ShellViewTests
         Assert.AreEqual(ShellViewModel.LoadingText, before);
         Assert.AreEqual("Loaded 7 manuscripts from local storage.", after);
         Assert.IsTrue(visible, "The notice strip is not shown.");
+
+        static void Collect(AutomationPeer peer, HashSet<Control> owners)
+        {
+            foreach (AutomationPeer child in peer.GetChildren())
+            {
+                if (child is ControlAutomationPeer control)
+                {
+                    owners.Add(control.Owner);
+                }
+
+                Collect(child, owners);
+            }
+        }
+
+        static double Top(Control control, Window window) =>
+            (control.TranslatePoint(default, window) ?? throw new AssertFailedException($"{control} is not in the window.")).Y;
     }
 
     // K6, the Ctrl+1 part (d1 4.5): Ctrl+1 and Ctrl+NumPad1 show the Board
@@ -158,8 +244,7 @@ public sealed class ShellViewTests
             {
                 RailPages(window)[0].Focus();
                 Keyboard.Press(window, Key.F1);
-                TextBlock text = window.FindControl<TextBlock>("NoticeText")
-                    ?? throw new AssertFailedException("The window has no notice text.");
+                TextBlock text = Shell.NoticeStripViewTests.StatusLine(window);
                 return (shell.Notice, text.Text ?? string.Empty);
             }
             finally

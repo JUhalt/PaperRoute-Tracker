@@ -479,8 +479,7 @@ public sealed class LibrarySessionTests
             window.Show();
             try
             {
-                TextBlock notice = window.FindControl<TextBlock>("NoticeText")
-                    ?? throw new AssertFailedException("The window has no notice text.");
+                TextBlock notice = Shell.NoticeStripViewTests.StatusLine(window);
                 string first = notice.Text ?? string.Empty;
                 ((IInteractions)shell).Notice("Loaded 7 manuscripts from local storage.");
                 return (first, notice.Text ?? string.Empty);

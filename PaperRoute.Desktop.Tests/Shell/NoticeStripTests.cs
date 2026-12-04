@@ -11,7 +11,8 @@ namespace PaperRoute.Desktop.Tests.Shell;
 // The notice strip's model (shell design 2.4, pull request B3): the status
 // line each result replaces, and the standing notices that stay until
 // withdrawn, the same key replacing, Failure before Warning before Info and
-// the newest first within a kind. No window: the strip's view comes later.
+// the newest first within a kind. No window: the strip's view is
+// NoticeStripViewTests' (B11).
 [TestClass]
 public sealed class NoticeStripTests
 {

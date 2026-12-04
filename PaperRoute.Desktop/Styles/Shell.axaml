@@ -7,6 +7,26 @@
                    PrimaryText (Form1.Example.vb:36-60)
     notice-strip   the status line under the page: MutedText on the board,
                    inset 22,4,0,6 (Form1.vb:646-652)
+
+  and the notices that stay, above the status line in the strip (shell design
+  B11, Shell/NoticeStripView.axaml):
+
+    notice         one notice: its text in PrimaryText at body size on its
+                   kind's muted fill, with the control's corners, inset
+                   12,6, its buttons (the Button family's secondary role,
+                   compact) at its right; 22 px clear of the strip's right
+                   edge, as the status line is of its left, and 6 px above
+                   what follows. Its outline is OutlineThickness in its
+                   kind's ink: none in Light and Dark, 1 px under a contrast
+                   theme, as the pills have it (Pill.axaml).
+    failure, warning, info
+                   the kind: Danger, Warning or Info, fill and ink
+                   (Tokens.axaml), as the danger, warning and info pills.
+
+  The status line's rule reaches only the strip's own text (the strip's
+  direct child, as the style gallery draws it, or the text of class
+  notice-status), never the text inside a notice's buttons, which keep their
+  family's inks in every state.
 -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -24,9 +44,35 @@
     <Setter Property="Background" Value="{DynamicResource BoardBackgroundBrush}" />
     <Setter Property="Padding" Value="22,4,0,6" />
   </Style>
-  <Style Selector="Border.notice-strip TextBlock">
+  <Style Selector="Border.notice-strip > TextBlock, Border.notice-strip TextBlock.notice-status">
     <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
     <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+
+  <Style Selector="Border.notice">
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+    <Setter Property="Padding" Value="12,6" />
+    <Setter Property="Margin" Value="0,0,22,6" />
+    <Setter Property="BorderThickness" Value="{DynamicResource OutlineThickness}" />
+  </Style>
+  <Style Selector="Border.notice TextBlock.notice-text">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,0,12,0" />
+  </Style>
+  <Style Selector="Border.notice.failure">
+    <Setter Property="Background" Value="{DynamicResource DangerMutedBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="Border.notice.warning">
+    <Setter Property="Background" Value="{DynamicResource WarningMutedBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
+  </Style>
+  <Style Selector="Border.notice.info">
+    <Setter Property="Background" Value="{DynamicResource InfoMutedBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource InfoBrush}" />
   </Style>
 
 </Styles>
