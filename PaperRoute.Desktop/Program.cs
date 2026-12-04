@@ -1,4 +1,5 @@
 using Avalonia;
+using PaperRoute.Desktop.Platform;
 using PaperRoute.Desktop.Startup;
 using PaperRoute.ViewModels.Startup;
 using Velopack;
@@ -29,10 +30,21 @@ internal static class Program
 
     // Used by the XAML previewer, which skips Main: the App it builds has no
     // session and touches no storage (d1 3.1). No developer tools (d1 2.2).
+    // Velopack has not run there, so its window keeps Avalonia's own class.
     public static AppBuilder BuildAvaloniaApp() => Configure(AppBuilder.Configure<App>());
 
-    internal static AppBuilder Configure(AppBuilder builder) => builder
-        .UsePlatformDetect()
-        .UsePaperRouteFonts()
-        .LogToTrace();
+    // Every start's builder. Inside an AppImage the window's X11 class is the
+    // package id, the StartupWMClass of the desktop entry vpk writes (release
+    // design 2.7, build 22 / PK1c; X11WindowClass); elsewhere nothing is
+    // passed and Avalonia's own class, the entry assembly's name, stays.
+    internal static AppBuilder Configure(AppBuilder builder) => Configure(builder, X11WindowClass.ForThisProcess());
+
+    internal static AppBuilder Configure(AppBuilder builder, string? windowClass)
+    {
+        builder = builder
+            .UsePlatformDetect()
+            .UsePaperRouteFonts()
+            .LogToTrace();
+        return windowClass is null ? builder : builder.With(new X11PlatformOptions { WmClass = windowClass });
+    }
 }
