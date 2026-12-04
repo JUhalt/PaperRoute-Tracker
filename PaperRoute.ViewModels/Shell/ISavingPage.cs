@@ -7,5 +7,11 @@ public interface ISavingPage
 {
     bool CanSave { get; }
 
+    // A saving page raises this whenever CanSave changes, on the UI thread.
+    // The shell forwards it to its Save command, so the command's CanExecute
+    // follows the page with no change of page; the Mac menu bar's Save item
+    // shows the state it was last told (macOS design MC0).
+    event EventHandler? CanSaveChanged;
+
     Task SaveAsync();
 }
