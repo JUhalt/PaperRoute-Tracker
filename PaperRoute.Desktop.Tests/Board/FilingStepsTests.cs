@@ -23,7 +23,7 @@ public sealed class FilingStepsTests : StorageCheckedTests
     // The clock's instant: what the stamps read (CoreClock.UtcNow).
     private static readonly DateTimeOffset Instant = new(2026, 9, 3, 14, 30, 0, TimeSpan.Zero);
 
-    // FileDrawerTests.vb :26 and :28.
+    // FileDrawerTests.vb :27 and :29.
     private static readonly DateTime FiledOn = new(2026, 8, 17);
     private const string Reason = "Three rejections; revisit with a larger sample.";
 
@@ -160,8 +160,9 @@ public sealed class FilingStepsTests : StorageCheckedTests
 
     // Undo puts back the location, the date and the reason and removes the
     // one event the action added: every field, the history list included,
-    // equals what it was before (a JSON copy of every property, the form of
-    // FileDrawerTests.vb's Snapshot, :710), and the history holds the very
+    // equals what it was before (a JSON copy of every public property, default
+    // options, read-only ones included; FileDrawerTests.vb's Snapshot, :710,
+    // makes the same kind of copy), and the history holds the very
     // events it held. For a move (the record of FileDrawerTests.vb :86) and a
     // restore (the record of :180, which undoes its restore by hand the same
     // way). A token is spent once used.

@@ -10,8 +10,8 @@ namespace PaperRoute.ViewModels.Board;
 // Today's code is Form1.vb MoveToFileDrawer (:3788-3864; the fields and the
 // event :3813-3851, the stamp :3844) and RestoreToPipeline (:3867-3917; the
 // stamp :3897), with PaperRoute.Tests\FileDrawerTests.vb as the reference.
-// The one change: the date is the caller's. The Board passes CoreClock.Now,
-// where today's app reads DateTime.Now (the Board design's own change, so a
+// The one change: the date is the caller's. The Board's write path (BD5)
+// passes CoreClock.Now, where today's app reads DateTime.Now (the Board design's own change, so a
 // test can fix it); each new event is stamped by
 // ChronologyProvenanceService.StampCreated, as today.
 //
@@ -73,7 +73,8 @@ internal static class FilingSteps
     // True while the action can still be taken back: the token is this
     // record's, its location, date and reason are still the ones the action
     // left, and the event it added is still in its history. Whether the
-    // library still holds the record is the caller's to check.
+    // library still holds the record is the caller's to check (BD5 and BD7),
+    // and a reloaded copy of the record never matches a token.
     public static bool CanUndo(Manuscript manuscript, UndoToken token)
     {
         ArgumentNullException.ThrowIfNull(manuscript);
