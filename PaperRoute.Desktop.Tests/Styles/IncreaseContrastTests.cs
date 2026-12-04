@@ -1,0 +1,240 @@
+using System.Reflection;
+using Avalonia;
+using Avalonia.Platform;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using PaperRoute.Desktop.Styles;
+
+namespace PaperRoute.Desktop.Tests.Styles;
+
+// A contrast appearance off Windows (macOS design, build 24, MC7). Avalonia
+// reports a Mac's "Increase contrast" as a high contrast preference together
+// with the system's Light or Dark (Avalonia.Native's NativePlatformSettings);
+// Windows reports its contrast themes with their own six colours; Linux
+// reports no contrast. Off Windows the set is Hcblack in Dark and the
+// fallback in Light, the default of that design's question 3, which the
+// maintainer has not answered yet.
+//
+// Every test drives a platform of its own (FakePlatformSettings) and names
+// the system it plays: no test reads this machine's contrast setting except
+// through SystemContrastColors.Read, the reader Windows keeps.
+[TestClass]
+public sealed class IncreaseContrastTests
+{
+    // Increase contrast in Dark gives the dark contrast set, Hcblack, off
+    // Windows. Before this change a Mac got the white fallback even in Dark.
+    [TestMethod]
+    public void IncreaseContrastInDarkGivesTheDarkSetOffWindows()
+    {
+        Assert.AreEqual(SystemContrastColors.Hcblack, SystemContrastColors.ReadFor(isWindows: false, isDark: true), "Off Windows, a dark system's contrast set is Hcblack.");
+
+        var mac = new FakePlatformSettings(PlatformThemeVariant.Dark, ColorContrastPreference.High);
+        ContrastPreference preference = ContrastPreference.FromPlatform(mac.Settings, isWindows: false);
+        Assert.IsTrue(preference.IsHigh, "Increase contrast is a contrast theme on.");
+        Assert.AreEqual(SystemContrastColors.Hcblack, preference.Colors, "Increase contrast in Dark gave a set other than Hcblack (the white fallback was the old answer).");
+        Assert.AreEqual(ContrastTheme.HighContrastDark, ContrastTheme.VariantFor(preference.Colors), "Hcblack is shown as the dark contrast variant.");
+    }
+
+    // Increase contrast in Light keeps the black-on-white fallback set.
+    [TestMethod]
+    public void IncreaseContrastInLightKeepsTheFallbackSet()
+    {
+        Assert.AreEqual(SystemContrastColors.Fallback, SystemContrastColors.ReadFor(isWindows: false, isDark: false), "Off Windows, a light system's contrast set is the fallback.");
+
+        var mac = new FakePlatformSettings(PlatformThemeVariant.Light, ColorContrastPreference.High);
+        ContrastPreference preference = ContrastPreference.FromPlatform(mac.Settings, isWindows: false);
+        Assert.IsTrue(preference.IsHigh, "Increase contrast is a contrast theme on.");
+        Assert.AreEqual(SystemContrastColors.Fallback, preference.Colors, "Increase contrast in Light gave a set other than the fallback.");
+        Assert.AreEqual(ContrastTheme.HighContrastLight, ContrastTheme.VariantFor(preference.Colors), "The fallback is shown as the light contrast variant.");
+    }
+
+    // Windows reads its own six system colours in Dark and in Light, as
+    // before: its contrast theme decides the colours, not the variant. On a
+    // Windows runner Read gives the machine's GetSysColor values, which a
+    // fixed set would not match; elsewhere Read gives the fallback, which
+    // Hcblack would not match.
+    [TestMethod]
+    public void WindowsStillReadsItsSystemColours()
+    {
+        SystemContrastColors system = SystemContrastColors.Read();
+        Assert.AreEqual(system, SystemContrastColors.ReadFor(isWindows: true, isDark: true), "Windows in Dark must read its system colours.");
+        Assert.AreEqual(system, SystemContrastColors.ReadFor(isWindows: true, isDark: false), "Windows in Light must read its system colours.");
+
+        foreach (PlatformThemeVariant variant in new[] { PlatformThemeVariant.Dark, PlatformThemeVariant.Light })
+        {
+            ContrastPreference preference = ContrastPreference.FromPlatform(new FakePlatformSettings(variant, ColorContrastPreference.High).Settings, isWindows: true);
+            Assert.IsTrue(preference.IsHigh, $"A Windows contrast theme in {variant} is on.");
+            Assert.AreEqual(system, preference.Colors, $"A Windows contrast theme in {variant} must take the system colours.");
+        }
+    }
+
+    // With Increase contrast on, a switch of the system between Dark and
+    // Light picks the other set through Avalonia's ColorValuesChanged, each
+    // change raised once; the same report again raises nothing; Increase
+    // contrast going off leaves the contrast theme. With no contrast reported
+    // (Linux, or a Mac without Increase contrast) nothing changes in either
+    // variant.
+    [TestMethod]
+    public void TheSetFollowsTheSystemBetweenDarkAndLight()
+    {
+        var mac = new FakePlatformSettings(PlatformThemeVariant.Dark, ColorContrastPreference.High);
+        ContrastPreference preference = ContrastPreference.FromPlatform(mac.Settings, isWindows: false);
+        int changes = 0;
+        preference.Changed += (_, _) => changes++;
+        Assert.AreEqual(SystemContrastColors.Hcblack, preference.Colors, "Dark at start.");
+
+        mac.Change(PlatformThemeVariant.Light, ColorContrastPreference.High);
+        Assert.IsTrue(preference.IsHigh, "Light with Increase contrast keeps a contrast theme on.");
+        Assert.AreEqual(SystemContrastColors.Fallback, preference.Colors, "The switch to Light did not pick the fallback set.");
+        Assert.AreEqual(1, changes, "The switch to Light is one change.");
+
+        mac.Change(PlatformThemeVariant.Light, ColorContrastPreference.High);
+        Assert.AreEqual(1, changes, "The same report again is no change.");
+
+        mac.Change(PlatformThemeVariant.Dark, ColorContrastPreference.High);
+        Assert.AreEqual(SystemContrastColors.Hcblack, preference.Colors, "The switch back to Dark did not pick Hcblack.");
+        Assert.AreEqual(2, changes, "The switch back to Dark is one change.");
+
+        mac.Change(PlatformThemeVariant.Dark, ColorContrastPreference.NoPreference);
+        Assert.IsFalse(preference.IsHigh, "Increase contrast off leaves the contrast theme.");
+        Assert.AreEqual(SystemContrastColors.Fallback, preference.Colors, "With no contrast the colours rest at the fallback, which nothing shows.");
+        Assert.AreEqual(3, changes, "Increase contrast going off is one change.");
+
+        foreach (PlatformThemeVariant variant in new[] { PlatformThemeVariant.Dark, PlatformThemeVariant.Light })
+        {
+            ContrastPreference linux = ContrastPreference.FromPlatform(new FakePlatformSettings(variant, ColorContrastPreference.NoPreference).Settings, isWindows: false);
+            Assert.IsFalse(linux.IsHigh, $"No contrast reported in {variant} is no contrast theme.");
+            Assert.AreEqual(SystemContrastColors.Fallback, linux.Colors, $"No contrast reported in {variant} keeps the fallback, as before.");
+        }
+    }
+
+    // The person's own Light or Dark and the system's differ. As with a
+    // Windows contrast theme, the system's contrast appearance decides what
+    // is shown while it is on (AppTheme's rule), and the person's choice is
+    // kept underneath: it is shown again when Increase contrast goes off.
+    // Light chosen under a dark system shows Hcblack; Dark chosen under a
+    // light system shows the white set.
+    [TestMethod]
+    public void ThePersonsOwnChoiceReturnsWhenIncreaseContrastGoesOff()
+    {
+        List<string> failures = Headless.Run(() =>
+        {
+            var problems = new List<string>();
+            Application app = Application.Current!;
+            AppTheme theme = AppTheme.Of(app);
+
+            void Expect(string step, ThemeVariant variant)
+            {
+                Dispatcher.UIThread.RunJobs();
+                if (app.ActualThemeVariant != variant)
+                {
+                    problems.Add($"{step}: the app shows {app.ActualThemeVariant}, not {variant}");
+                }
+            }
+
+            theme.Appearance = Appearance.Light;
+            var mac = new FakePlatformSettings(PlatformThemeVariant.Dark, ColorContrastPreference.High);
+            theme.Follow(ContrastPreference.FromPlatform(mac.Settings, isWindows: false));
+            Expect("Light chosen, the system Dark with Increase contrast", ContrastTheme.HighContrastDark);
+            if (theme.Contrast?.Colors != SystemContrastColors.Hcblack)
+            {
+                problems.Add($"Light chosen, the system Dark with Increase contrast: the set is {theme.Contrast?.Colors}, not Hcblack");
+            }
+
+            mac.Change(PlatformThemeVariant.Dark, ColorContrastPreference.NoPreference);
+            Expect("Increase contrast off, Light chosen", ThemeVariant.Light);
+
+            theme.Appearance = Appearance.Dark;
+            mac.Change(PlatformThemeVariant.Light, ColorContrastPreference.High);
+            Expect("Dark chosen, the system Light with Increase contrast", ContrastTheme.HighContrastLight);
+            if (theme.Contrast?.Colors != SystemContrastColors.Fallback)
+            {
+                problems.Add($"Dark chosen, the system Light with Increase contrast: the set is {theme.Contrast?.Colors}, not the fallback");
+            }
+
+            mac.Change(PlatformThemeVariant.Light, ColorContrastPreference.NoPreference);
+            Expect("Increase contrast off, Dark chosen", ThemeVariant.Dark);
+            return problems;
+        });
+
+        Assert.IsEmpty(failures, string.Join(Environment.NewLine, failures));
+    }
+
+    // The owner check's tooth for the new reader: ReadFor reads Windows'
+    // colours on Windows, so a call outside the two files allowed to read
+    // them is named, as a call of Read is; the same words in a comment are
+    // not, and ContrastPreference's own call is allowed.
+    [TestMethod]
+    public void TheOwnerCheckFindsASecondCallOfReadFor()
+    {
+        (string Path, string Text)[] files =
+        [
+            ("Shell/NoticeStrip.cs", "// SystemContrastColors.ReadFor(false, true) is ContrastPreference's job.\r\nvar colors = SystemContrastColors.ReadFor(OperatingSystem.IsWindows(), true);\r\n"),
+            ("Styles/ContrastPreference.cs", "return (high, high ? SystemContrastColors.ReadFor(isWindows, dark) : SystemContrastColors.Fallback);\r\n"),
+        ];
+
+        (List<string> findings, List<string> allowed) = ThemeOwnership.Scan(files);
+
+        CollectionAssert.AreEqual(
+            new[] { "Shell/NoticeStrip.cs:2: reads Windows' contrast colours: var colors = SystemContrastColors.ReadFor(OperatingSystem.IsWindows(), true);" },
+            findings,
+            "Found:" + Environment.NewLine + string.Join(Environment.NewLine, findings));
+        CollectionAssert.AreEqual(new[] { "Styles/ContrastPreference.cs: reads Windows' contrast colours" }, allowed);
+    }
+
+    // A platform that reports what a test tells it, and raises Avalonia's
+    // change event when told to, as a real platform does on a system change.
+    // Avalonia marks IPlatformSettings as not to be implemented outside it,
+    // and its reference assembly stops a class here from doing so (or from
+    // overriding DefaultPlatformSettings' report), so the fake is a
+    // DispatchProxy made at run time. It answers only the colour report and
+    // its event; any other member throws, so a reader that asked for more
+    // would fail here.
+    private sealed class FakePlatformSettings
+    {
+        private readonly SettingsProxy _proxy;
+
+        public FakePlatformSettings(PlatformThemeVariant variant, ColorContrastPreference contrast)
+        {
+            Settings = DispatchProxy.Create<IPlatformSettings, SettingsProxy>();
+            _proxy = (SettingsProxy)(object)Settings;
+            _proxy.Values = new PlatformColorValues { ThemeVariant = variant, ContrastPreference = contrast };
+        }
+
+        public IPlatformSettings Settings { get; }
+
+        public void Change(PlatformThemeVariant variant, ColorContrastPreference contrast)
+        {
+            _proxy.Values = new PlatformColorValues { ThemeVariant = variant, ContrastPreference = contrast };
+            _proxy.Changed?.Invoke(Settings, _proxy.Values);
+        }
+    }
+
+    // Not sealed: DispatchProxy derives its run-time type from it.
+    private class SettingsProxy : DispatchProxy
+    {
+        public PlatformColorValues Values { get; set; } = new();
+
+        public EventHandler<PlatformColorValues>? Changed { get; set; }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => targetMethod?.Name switch
+        {
+            nameof(IPlatformSettings.GetColorValues) => Values,
+            "add_" + nameof(IPlatformSettings.ColorValuesChanged) => Add((EventHandler<PlatformColorValues>)args![0]!),
+            "remove_" + nameof(IPlatformSettings.ColorValuesChanged) => Remove((EventHandler<PlatformColorValues>)args![0]!),
+            _ => throw new NotSupportedException($"The fake platform settings answer only the colour report, not {targetMethod?.Name}."),
+        };
+
+        private object? Add(EventHandler<PlatformColorValues> handler)
+        {
+            Changed += handler;
+            return null;
+        }
+
+        private object? Remove(EventHandler<PlatformColorValues> handler)
+        {
+            Changed -= handler;
+            return null;
+        }
+    }
+}
