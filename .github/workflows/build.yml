@@ -1617,17 +1617,33 @@ jobs:
   # PaperRoute's. Start-up's first step asks first (OpenSslProbe) and ends
   # the start with a sentence on standard error and exit code 4. No other
   # job can show this: every other system has OpenSSL. This job publishes
-  # the trial as the job above does, removes every libssl from a throwaway
-  # Ubuntu 26.10 container (whose image has OpenSSL 4) and fails if any is
-  # still known to the loader or on disk, so that the run proves something.
-  # Then it starts the program twice, with --self-check and with no
-  # arguments (a person's start), and requires of each exit code 4 and, on
-  # standard error, exactly the sentence below, which a test holds equal to
+  # the trial as the job above does and removes every libssl from a
+  # throwaway Ubuntu 26.10 container, whose image has OpenSSL 4.
+  #
+  # The starts are driven and judged from the runner, not by a script in
+  # the container: Ubuntu 26.10's own core tools need libssl.so.4 (its tr
+  # could not start once libssl.so.4 was removed; cat and timeout are part
+  # of the same coreutils), so none of them runs after the removal. So the
+  # container is started first and kept running, and a script in it
+  # installs what the runtime needs, shows with ldd that the only container
+  # tools started after the removal (ldconfig and the sh it runs) need no
+  # libssl, and removes every libssl.so*. From the runner, the job then
+  # fails if a libssl is still known to the container's loader (ldconfig
+  # -p), on its disk (docker export) or in the published program's folder.
+  # Each of those lists must also show files that are there (libc.so.6 and
+  # ICU, or the program itself), so a list that a tool failed to write
+  # never reads as "no libssl left". Then the runner starts the program
+  # twice with docker exec, with --self-check and with no arguments (a
+  # person's start), and requires of each exit code 4 and, on standard
+  # error, exactly the sentence below, which a test holds equal to
   # StartupSequence.NoOpenSslMessage. Standard error, standard output and
   # the exit code are printed for each start.
   #
-  # As the job above, it ends red when a start does not give those, but no
-  # other job needs it and it is not a required check.
+  # A pass proves that on a system with no libssl at all, both starts of
+  # the published app end with that sentence and exit code 4, and not with
+  # the runtime's own line. As the job above, it ends red when a start does
+  # not give those, but no other job needs it and it is not a required
+  # check.
   openssl-none-linux:
     name: New app where no OpenSSL is installed (Ubuntu 26.10)
     runs-on: ubuntu-latest
@@ -1662,18 +1678,44 @@ jobs:
           fi
           docker image inspect ubuntu:26.10 --format 'Image ubuntu:26.10: {{.Id}}, created {{.Created}}'
 
-      # The script is written to a file and run from it, so that no program
-      # inside (apt-get, dpkg) can read the rest of it from standard input.
+      # The container runs "sleep 3600", longer than the step's limit, so
+      # that docker exec can reach it; a process started before the removal
+      # keeps running. It is removed when the step ends, however it ends.
+      # The preparation is written to a file and run from it, so that no
+      # program inside (apt-get, dpkg) can read the rest of it from standard
+      # input. docker exec gives the program's own exit code; 126 and 127
+      # mean the program was not started or not loaded, and the runner's
+      # timeout stops only the docker client, so a start that hangs fails
+      # the step at once and ends with the container.
       - name: Start the app where no OpenSSL is installed
         timeout-minutes: 10
         run: |
-          mkdir -p "$RUNNER_TEMP/openssl-none"
-          cat > "$RUNNER_TEMP/openssl-none/check.sh" <<'EOF'
+          set -o pipefail
+          expected_code=4
+          expected_message='PaperRoute cannot start: this computer has no OpenSSL library that PaperRoute can use. Install the OpenSSL 3 or OpenSSL 4 library (libssl.so.3 or libssl.so.4), then start PaperRoute again: the package is libssl4 on Ubuntu 26.10, libssl3t64 on Ubuntu 24.04 and 26.04 and on Debian 13 and newer, and openssl-libs on Fedora 43, 44 and 45.'
+          dir="$RUNNER_TEMP/openssl-none"
+          fail() { echo "::error title=No OpenSSL::$1"; exit 1; }
+          # judge_list FILE WHAT TEXT...: fails unless FILE, a list one of
+          # this step's tools wrote, holds each TEXT (files that are there)
+          # and no libssl. A list a tool failed to write holds neither, so
+          # it never reads as "no libssl left".
+          judge_list() {
+            local file=$1 what=$2 rc found text
+            shift 2
+            for text in "$@"; do
+              rc=0; grep -F "$text" "$file" > /dev/null || rc=$?
+              [ "$rc" -eq 0 ] || fail "$what does not show $text, which is there (grep exit code $rc), so it cannot show either that no libssl is left."
+            done
+            rc=0; found=$(grep -F 'libssl.so' "$file") || rc=$?
+            [ "$rc" -le 1 ] || fail "grep could not read $what (exit code $rc)."
+            [ -z "$found" ] || fail "A libssl is still there ($what: $(echo $found)), so this run would not show what the app does where none is."
+            echo "$what: no libssl, and it shows $*."
+          }
+          mkdir -p "$dir"
+          cat > "$dir/prepare.sh" <<'EOF'
           set -euo pipefail
           export DEBIAN_FRONTEND=noninteractive
           fail() { echo "::error title=No OpenSSL::$1"; exit 1; }
-          expected_code=4
-          expected_message='PaperRoute cannot start: this computer has no OpenSSL library that PaperRoute can use. Install the OpenSSL 3 or OpenSSL 4 library (libssl.so.3 or libssl.so.4), then start PaperRoute again: the package is libssl4 on Ubuntu 26.10, libssl3t64 on Ubuntu 24.04 and 26.04 and on Debian 13 and newer, and openssl-libs on Fedora 43, 44 and 45.'
           . /etc/os-release
           echo "System: $PRETTY_NAME"
 
@@ -1685,41 +1727,73 @@ jobs:
 
           echo "OpenSSL libraries the loader knows before they are removed:"
           ldconfig -p | grep -E 'libssl\.so' || echo "  none"
-          echo "Removed from this container:"
-          find / -xdev -name 'libssl.so*' -print -exec rm -f {} + 2>/dev/null || true
-          ldconfig
-          left=$( { ldconfig -p | grep -E 'libssl\.so' || true; find / -xdev -name 'libssl.so*' 2>/dev/null || true; } | tr '\n' ' ')
-          [ -z "$left" ] || fail "A libssl is still there ($left), so this run would not show what the app does where none is."
-          echo "No libssl is left: the loader knows none and none is on disk."
 
-          cd /tmp
+          # After the removal this container starts only ldconfig (below, and
+          # ldconfig -p from the runner); on Ubuntu it is an sh script that
+          # runs ldconfig.real. The program itself is started by docker exec.
+          command -v ldd > /dev/null || fail "The image has no ldd, so it cannot be shown that the tools this job starts after the removal need no libssl."
+          tools=(ldconfig sh)
+          if command -v ldconfig.real > /dev/null; then tools+=(ldconfig.real); fi
+          for tool in "${tools[@]}"; do
+            path=$(command -v "$tool") || fail "The container has no $tool, which this job starts after the removal."
+            path=$(readlink -f "$path")
+            deps=$(ldd "$path" 2>&1) || true
+            case "$deps" in
+              *libssl.so*) fail "The container's $tool ($path) needs libssl itself, so it would not start once libssl is removed: $(echo $deps)" ;;
+              *"not a dynamic executable"*) echo "$tool ($path): not a dynamic executable, so it loads no libssl." ;;
+              *"statically linked"*) echo "$tool ($path): statically linked, so it loads no libssl." ;;
+              *libc.so.6*) echo "$tool ($path): its libraries include no libssl." ;;
+              *) fail "ldd could not read the container's $tool ($path): $(echo $deps)" ;;
+            esac
+          done
+          echo "For information, the OpenSSL libraries the container's cat (coreutils) loads:"
+          ldd "$(readlink -f "$(command -v cat)")" | grep -E 'lib(ssl|crypto)\.so' || echo "  none"
+
+          echo "Removed from this container:"
+          find / -xdev -name 'libssl.so*' -print -delete || fail "find could not search the container's disk or delete a libssl; its message is above."
+          ldconfig || fail "ldconfig could not write the loader's cache again after the removal."
+          echo "The loader's cache was written again after the removal."
+          EOF
+
+          trap 'docker rm -f openssl-none > /dev/null 2>&1 || true' EXIT
+          docker run -d --name openssl-none -e LANG=en_US.UTF-8 -e TZ=Etc/UTC \
+            -v "$RUNNER_TEMP/board-trial:/opt/board-trial:ro" -v "$dir:/out" \
+            ubuntu:26.10 sleep 3600 > /dev/null || fail "The container could not be started, so nothing was checked."
+          rc=0; docker exec openssl-none bash /out/prepare.sh < /dev/null || rc=$?
+          [ "$rc" -eq 0 ] || fail "Preparing the container ended with exit code $rc (its output is above), so the app was not started."
+
+          rc=0; docker exec openssl-none ldconfig -p < /dev/null > "$dir/loader.txt" 2> "$dir/loader-stderr.txt" || rc=$?
+          cat "$dir/loader-stderr.txt"
+          [ "$rc" -eq 0 ] || fail "The container's ldconfig -p ended with exit code $rc, so its loader's list could not be read; its message is above."
+          judge_list "$dir/loader.txt" "The container loader's list (ldconfig -p)" libc.so.6 libicuuc.so.
+          rc=0; docker export openssl-none | tar -tf - > "$dir/files.txt" || rc=$?
+          [ "$rc" -eq 0 ] || fail "The container's files could not be listed (docker export into tar ended with exit code $rc)."
+          judge_list "$dir/files.txt" "The container's disk (docker export)" libc.so.6 libicuuc.so.
+          rc=0; find "$RUNNER_TEMP/board-trial" \( -name 'libssl.so*' -o -name PaperRoute.Desktop \) > "$dir/published.txt" || rc=$?
+          [ "$rc" -eq 0 ] || fail "find could not search the published program's folder (exit code $rc)."
+          judge_list "$dir/published.txt" "The published program's folder" /PaperRoute.Desktop
+
+          rc=0; docker exec openssl-none cat /etc/os-release < /dev/null > /dev/null 2> "$dir/cat-stderr.txt" || rc=$?
+          echo "For information only, it decides nothing: after the removal the container's own cat ended with exit code $rc. $(head -n 1 "$dir/cat-stderr.txt")"
+
           for start in self-check person; do
             if [ "$start" = self-check ]; then args=(--self-check); else args=(); fi
-            set +e
-            timeout 120 /opt/board-trial/PaperRoute.Desktop "${args[@]}" > "/out/$start-stdout.txt" 2> "/out/$start-stderr.txt"
-            code=$?
-            set -e
+            code=0
+            timeout 120 docker exec -w /tmp openssl-none /opt/board-trial/PaperRoute.Desktop "${args[@]}" < /dev/null > "$dir/$start-stdout.txt" 2> "$dir/$start-stderr.txt" || code=$?
             echo "Start ($start, arguments: ${args[*]:-none}): exit code $code"
             echo "Its standard error:"
-            cat "/out/$start-stderr.txt"
+            cat "$dir/$start-stderr.txt"
             echo "Its standard output:"
-            cat "/out/$start-stdout.txt"
-            if grep -q 'No usable version of libssl' "/out/$start-stderr.txt" "/out/$start-stdout.txt"; then
+            cat "$dir/$start-stdout.txt"
+            if grep -q 'No usable version of libssl' "$dir/$start-stderr.txt" "$dir/$start-stdout.txt"; then
               fail "Start ($start): the runtime ended the process with its own line (exit code $code), so start-up's OpenSSL probe did not stop it first (#509)."
             fi
-            [ "$code" -ne 124 ] || fail "Start ($start) did not end within 120 s and was stopped."
+            [ "$code" -ne 124 ] || fail "Start ($start) did not end within 120 s. The runner's timeout stopped the docker client; the program ends with the container when this step ends."
+            if [ "$code" -eq 126 ] || [ "$code" -eq 127 ]; then
+              fail "Start ($start) ended with exit code $code, which is docker's or the system loader's and not the app's: the program could not be run, or it or a library it needs was not found. The message is above."
+            fi
             [ "$code" -eq "$expected_code" ] || fail "Start ($start) ended with exit code $code, not $expected_code; its output is above."
-            [ "$(cat "/out/$start-stderr.txt")" = "$expected_message" ] || fail "Start ($start) exited $expected_code, but its standard error is not exactly the sentence of StartupSequence.NoOpenSslMessage; it is above."
+            [ "$(cat "$dir/$start-stderr.txt")" = "$expected_message" ] || fail "Start ($start) exited $expected_code, but its standard error is not exactly the sentence of StartupSequence.NoOpenSslMessage; it is above."
             echo "Start ($start): exit code $code and the sentence on standard error."
           done
-          EOF
-          set +e
-          docker run --rm -e LANG=en_US.UTF-8 -e TZ=Etc/UTC \
-            -v "$RUNNER_TEMP/board-trial:/opt/board-trial:ro" -v "$RUNNER_TEMP/openssl-none:/out" \
-            ubuntu:26.10 bash /out/check.sh < /dev/null
-          code=$?
-          set -e
-          if [ "$code" -eq 0 ]; then
-            echo "Where no OpenSSL is installed, both starts said so in words and ended with exit code 4." | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
-          exit $code
+          echo "Where no OpenSSL is installed, both starts said so in words and ended with exit code 4." | tee -a "$GITHUB_STEP_SUMMARY"
