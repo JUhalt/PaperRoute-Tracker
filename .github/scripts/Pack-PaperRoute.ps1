@@ -386,7 +386,7 @@ New-Item -ItemType Directory -Force -Path $out, $logDirectory | Out-Null
 if ($writeNotes) {
     Set-Content -LiteralPath $notes -Encoding utf8NoBOM -Value "A build of $($identityValues.title) $Version made by CI to test the packing. It is never released."
 }
-Write-Host "Packing $Rid in $Mode mode: $($identityValues.packId) $Version on $channel, with vpk $velopack, into $out."
+Write-Host ("Packing $Rid in $Mode mode: $($identityValues.packId) $Version on $channel, with vpk $velopack, into $out" + $(if ($deltaBase) { "; delta base: $deltaBase" } else { '' }) + '.')
 Save-Record
 
 # ------------------------------------------------------------------ the steps
