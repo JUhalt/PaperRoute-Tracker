@@ -242,8 +242,12 @@ jobs:
   trial:
     name: Avalonia Board trial (Windows)
     runs-on: windows-latest
-    # A hung headless test host must not hold the runner for GitHub's 360 minutes.
-    timeout-minutes: 20
+    # A hung headless test host must not hold the runner for GitHub's 360
+    # minutes. The limit leaves room for a slow runner: on green runs of
+    # December 4, 2026 the test step alone took between 10 and 16 minutes for
+    # the same 1038 tests, and a run whose step needed more than 17 minutes
+    # was cancelled by the limit of 20 this job had until then.
+    timeout-minutes: 40
     env:
       # Avalonia.BuildServices reports build telemetry unless this is set.
       AVALONIA_TELEMETRY_OPTOUT: "1"
@@ -452,6 +456,40 @@ jobs:
         run: |
           ./.github/scripts/Pack-PaperRoute.ps1 -Rid linux-x64 -Mode ci -Identity rehearsal -Track preview `
               -Version "1.1.0-ci.$env:GITHUB_RUN_NUMBER" -OutputDirectory "$env:GITHUB_WORKSPACE/artifacts/packed-linux-x64"
+
+      # Issue #509: start-up's first step is the OpenSSL probe, and
+      # --self-check prints what it answered (OpenSslProbe.Describe). The pack
+      # above ran the published program's self-check and kept its output in
+      # logs/. This step prints that line and requires that the probe found a
+      # library on the runtime the build records as bundled, so a probe that
+      # asked nothing (a runtime whose list was not read) or a publish that
+      # runs another runtime turns this job red with the line that shows it.
+      # The packed AppImage's own line is printed too, and judged the same.
+      - name: Show the OpenSSL probe of the published program
+        if: steps.pack_linux.outcome == 'success'
+        timeout-minutes: 1
+        shell: pwsh
+        run: |
+          $logs = Join-Path $env:GITHUB_WORKSPACE 'artifacts/packed-linux-x64/logs'
+          $pattern = '^OpenSSL probe: Found (libssl\.so\.\S+) with runtime (\d+\.\d+\.\d+) \(this build bundles (\d+\.\d+\.\d+)\); tried: '
+          foreach ($name in 'self-check-publish', 'self-check-packed', 'self-check-packed-extracted') {
+              $file = Join-Path $logs "$name-stdout.txt"
+              if (-not (Test-Path -LiteralPath $file)) {
+                  if ($name -eq 'self-check-publish') { throw "The pack kept no output of the published program's self-check at $file, so its OpenSSL probe cannot be shown." }
+                  Write-Output "${name}: no output file (this start did not run)."
+                  continue
+              }
+              $lines = @(Get-Content -LiteralPath $file | Where-Object { $_.StartsWith('OpenSSL probe: ') })
+              if ($lines.Count -eq 0 -and $name -ne 'self-check-publish') {
+                  Write-Output "${name}: no OpenSSL probe line (this start did not reach start-up; the pack judged it)."
+                  continue
+              }
+              if ($lines.Count -ne 1) { throw "${name}: the self-check printed $($lines.Count) OpenSSL probe lines, not 1 ($file)." }
+              Write-Output "${name}: $($lines[0])"
+              if ($lines[0] -notmatch $pattern) { throw "${name}: the OpenSSL probe did not find a library on a runner that has OpenSSL 3: $($lines[0])" }
+              if ($Matches[2] -ne $Matches[3]) { throw "${name}: the program runs runtime $($Matches[2]), but the build recorded $($Matches[3]) as the runtime it bundles, so the probe's list may not be this runtime's (OpenSslProbe, issue #509)." }
+              Write-Output "${name}: start-up found $($Matches[1]) with runtime $($Matches[2]), the runtime this build bundles."
+          }
 
       # The AppImage, the update packages, the feed and the record in a tar
       # file, which keeps the mark that makes the AppImage runnable. Also
@@ -1635,7 +1673,7 @@ jobs:
   openssl-linux:
     name: New app where only OpenSSL 4 is installed (Ubuntu 26.10)
     runs-on: ubuntu-latest
-    # More than the steps' limits added up (47 minutes).
+    # More than the steps' limits added up (48 minutes).
     timeout-minutes: 50
     env:
       # Avalonia.BuildServices reports build telemetry unless this is set.
@@ -1747,3 +1785,212 @@ jobs:
           set -e
           cat "$RUNNER_TEMP/openssl-linux/summary.md" >> "$GITHUB_STEP_SUMMARY" || true
           exit $code
+
+      # Start-up's own OpenSSL probe (#509, OpenSslProbe) is the first line
+      # the self-check above printed. Where only OpenSSL 4 is installed it
+      # must have found libssl.so.4, on the runtime the build records as
+      # bundled, as the runtime itself then did: a probe that found nothing
+      # would have ended the start with exit code 4, and one that asked
+      # nothing (a runtime whose list was not read) shows no "Found".
+      - name: Show the OpenSSL probe where only OpenSSL 4 is installed
+        timeout-minutes: 1
+        run: |
+          file="$RUNNER_TEMP/openssl-linux/self-check.txt"
+          fail() { echo "::error title=OpenSSL 4 only::$1"; exit 1; }
+          [ -f "$file" ] || fail "The self-check kept no output at $file, so its OpenSSL probe cannot be shown."
+          count=$(grep -c '^OpenSSL probe: ' "$file" || true)
+          line=$(grep '^OpenSSL probe: ' "$file" | head -n 1 || true)
+          echo "${line:-The self-check printed no OpenSSL probe line.}"
+          [ "$count" = 1 ] || fail "The self-check printed $count OpenSSL probe lines, not 1."
+          probe_pattern='^OpenSSL probe: Found libssl\.so\.4 with runtime ([0-9]+\.[0-9]+\.[0-9]+) \(this build bundles ([0-9]+\.[0-9]+\.[0-9]+)\); tried: '
+          [[ "$line" =~ $probe_pattern ]] || fail "Start-up's OpenSSL probe did not find libssl.so.4 where only OpenSSL 4 is installed: $line"
+          [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ] || fail "The program runs runtime ${BASH_REMATCH[1]}, but the build recorded ${BASH_REMATCH[2]} as the runtime it bundles, so the probe's list may not be this runtime's (OpenSslProbe, #509)."
+          echo "Start-up's probe found libssl.so.4 with runtime ${BASH_REMATCH[1]}, the runtime this build bundles."
+
+  # The new app where no OpenSSL is installed at all (#509, the fourth box).
+  # With no libssl the bundled runtime can load, the runtime would end the
+  # process at the first use of cryptography with its own line, "No usable
+  # version of libssl was found", and exit code 134, before any word of
+  # PaperRoute's. Start-up's first step asks first (OpenSslProbe) and ends
+  # the start with a sentence on standard error and exit code 4. No other
+  # job can show this: every other system has OpenSSL. This job publishes
+  # the trial as the job above does and removes every libssl from a
+  # throwaway Ubuntu 26.10 container, whose image has OpenSSL 4.
+  #
+  # The starts are driven and judged from the runner, not by a script in
+  # the container: Ubuntu 26.10's own core tools need libssl.so.4 (its tr
+  # could not start once libssl.so.4 was removed; cat and timeout are part
+  # of the same coreutils), so none of them runs after the removal. So the
+  # container is started first and kept running, and a script in it
+  # installs what the runtime needs, shows with ldd that the only container
+  # tools the job needs after the removal (ldconfig and the sh it runs) need
+  # no libssl, and removes every libssl.so*. From the runner, the job then
+  # fails if a libssl is still known to the container's loader (ldconfig
+  # -p), on its disk (docker export) or in the published program's folder.
+  # Each of those lists must also show files that are there (libc.so.6 and
+  # ICU, or the program itself), so a list that a tool failed to write
+  # never reads as "no libssl left". Then the runner starts the program
+  # twice with docker exec, with --self-check and with no arguments (a
+  # person's start), and requires of each exit code 4 and, on standard
+  # error, exactly the sentence below, which a test holds equal to
+  # StartupSequence.NoOpenSslMessage. Standard error, standard output and
+  # the exit code are printed for each start.
+  #
+  # A pass proves that on a system with no libssl at all, both starts of
+  # the published app end with that sentence and exit code 4, and not with
+  # the runtime's own line. As the job above, it ends red when a start does
+  # not give those, but no other job needs it and it is not a required
+  # check.
+  openssl-none-linux:
+    name: New app where no OpenSSL is installed (Ubuntu 26.10)
+    runs-on: ubuntu-latest
+    # More than the steps' limits added up (45 minutes).
+    timeout-minutes: 50
+    env:
+      # Avalonia.BuildServices reports build telemetry unless this is set.
+      AVALONIA_TELEMETRY_OPTOUT: "1"
+
+    steps:
+      - name: Check out repository
+        timeout-minutes: 5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET 10
+        timeout-minutes: 10
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      # As the Linux window job publishes the trial.
+      - name: Publish the trial for Linux
+        timeout-minutes: 15
+        run: dotnet publish PaperRoute.Desktop/PaperRoute.Desktop.csproj --configuration Release --runtime linux-x64 --self-contained --output "$RUNNER_TEMP/board-trial"
+
+      - name: Pull the Ubuntu 26.10 image
+        timeout-minutes: 5
+        run: |
+          if ! docker pull ubuntu:26.10; then
+            echo "::error title=No OpenSSL::The image ubuntu:26.10 could not be pulled, so nothing was checked."
+            exit 1
+          fi
+          docker image inspect ubuntu:26.10 --format 'Image ubuntu:26.10: {{.Id}}, created {{.Created}}'
+
+      # The container runs "sleep 3600", longer than the step's limit, so
+      # that docker exec can reach it; a process started before the removal
+      # keeps running. It is removed when the step ends, however it ends.
+      # The preparation is written to a file and run from it, so that no
+      # program inside (apt-get, dpkg) can read the rest of it from standard
+      # input. docker exec gives the program's own exit code; 126 and 127
+      # mean the program was not started or not loaded, and the runner's
+      # timeout stops only the docker client, so a start that hangs fails
+      # the step at once and ends with the container.
+      - name: Start the app where no OpenSSL is installed
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          expected_code=4
+          expected_message='PaperRoute cannot start: this computer has no OpenSSL library that PaperRoute can use. Install the OpenSSL 3 or OpenSSL 4 library (libssl.so.3 or libssl.so.4), then start PaperRoute again: the package is libssl4 on Ubuntu 26.10, libssl3t64 on Ubuntu 24.04 and 26.04 and on Debian 13 and newer, and openssl-libs on Fedora 43, 44 and 45.'
+          dir="$RUNNER_TEMP/openssl-none"
+          fail() { echo "::error title=No OpenSSL::$1"; exit 1; }
+          # judge_list FILE WHAT TEXT...: fails unless FILE, a list one of
+          # this step's tools wrote, holds each TEXT (files that are there)
+          # and no libssl. A list a tool failed to write holds neither, so
+          # it never reads as "no libssl left".
+          judge_list() {
+            local file=$1 what=$2 rc found text
+            shift 2
+            for text in "$@"; do
+              rc=0; grep -F "$text" "$file" > /dev/null || rc=$?
+              [ "$rc" -eq 0 ] || fail "$what does not show $text, which is there (grep exit code $rc), so it cannot show either that no libssl is left."
+            done
+            rc=0; found=$(grep -F 'libssl.so' "$file") || rc=$?
+            [ "$rc" -le 1 ] || fail "grep could not read $what (exit code $rc)."
+            [ -z "$found" ] || fail "A libssl is still there ($what: $(echo $found)), so this run would not show what the app does where none is."
+            echo "$what: no libssl, and it shows $*."
+          }
+          mkdir -p "$dir"
+          cat > "$dir/prepare.sh" <<'EOF'
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          fail() { echo "::error title=No OpenSSL::$1"; exit 1; }
+          . /etc/os-release
+          echo "System: $PRETTY_NAME"
+
+          apt-get -o Acquire::Retries=3 update
+          icu=$(apt-cache search --names-only '^libicu[0-9]+$' | awk '{print $1}' | sort -V | tail -n 1)
+          [ -n "$icu" ] || fail "Ubuntu 26.10's archive has no libicuNN package; the runtime needs ICU."
+          apt-get -o Acquire::Retries=3 install -y --no-install-recommends "$icu" libfontconfig1 libsecret-1-0
+          dpkg-query -W -f='${Package} ${Version}\n' "$icu" libfontconfig1 libsecret-1-0
+
+          echo "OpenSSL libraries the loader knows before they are removed:"
+          ldconfig -p | grep -E 'libssl\.so' || echo "  none"
+
+          # After the removal this container starts only ldconfig (below, and
+          # ldconfig -p from the runner); on Ubuntu it is an sh script that
+          # runs ldconfig.real. The program itself is started by docker exec.
+          command -v ldd > /dev/null || fail "The image has no ldd, so it cannot be shown that the tools this job starts after the removal need no libssl."
+          tools=(ldconfig sh)
+          if command -v ldconfig.real > /dev/null; then tools+=(ldconfig.real); fi
+          for tool in "${tools[@]}"; do
+            path=$(command -v "$tool") || fail "The container has no $tool, which this job starts after the removal."
+            path=$(readlink -f "$path")
+            deps=$(ldd "$path" 2>&1) || true
+            case "$deps" in
+              *libssl.so*) fail "The container's $tool ($path) needs libssl itself, so it would not start once libssl is removed: $(echo $deps)" ;;
+              *"not a dynamic executable"*) echo "$tool ($path): not a dynamic executable, so it loads no libssl." ;;
+              *"statically linked"*) echo "$tool ($path): statically linked, so it loads no libssl." ;;
+              *libc.so.6*) echo "$tool ($path): its libraries include no libssl." ;;
+              *) fail "ldd could not read the container's $tool ($path): $(echo $deps)" ;;
+            esac
+          done
+          echo "For information, the OpenSSL libraries the container's cat (coreutils) loads:"
+          ldd "$(readlink -f "$(command -v cat)")" | grep -E 'lib(ssl|crypto)\.so' || echo "  none"
+
+          echo "Removed from this container:"
+          find / -xdev -name 'libssl.so*' -print -delete || fail "find could not search the container's disk or delete a libssl; its message is above."
+          ldconfig || fail "ldconfig could not write the loader's cache again after the removal."
+          echo "The loader's cache was written again after the removal."
+          EOF
+
+          trap 'docker rm -f openssl-none > /dev/null 2>&1 || true' EXIT
+          docker run -d --name openssl-none -e LANG=en_US.UTF-8 -e TZ=Etc/UTC \
+            -v "$RUNNER_TEMP/board-trial:/opt/board-trial:ro" -v "$dir:/out" \
+            ubuntu:26.10 sleep 3600 > /dev/null || fail "The container could not be started, so nothing was checked."
+          rc=0; docker exec openssl-none bash /out/prepare.sh < /dev/null || rc=$?
+          [ "$rc" -eq 0 ] || fail "Preparing the container ended with exit code $rc (its output is above), so the app was not started."
+
+          rc=0; docker exec openssl-none ldconfig -p < /dev/null > "$dir/loader.txt" 2> "$dir/loader-stderr.txt" || rc=$?
+          cat "$dir/loader-stderr.txt"
+          [ "$rc" -eq 0 ] || fail "The container's ldconfig -p ended with exit code $rc, so its loader's list could not be read; its message is above."
+          judge_list "$dir/loader.txt" "The container loader's list (ldconfig -p)" libc.so.6 libicuuc.so.
+          rc=0; docker export openssl-none | tar -tf - > "$dir/files.txt" || rc=$?
+          [ "$rc" -eq 0 ] || fail "The container's files could not be listed (docker export into tar ended with exit code $rc)."
+          judge_list "$dir/files.txt" "The container's disk (docker export)" libc.so.6 libicuuc.so.
+          rc=0; find "$RUNNER_TEMP/board-trial" \( -name 'libssl.so*' -o -name PaperRoute.Desktop \) > "$dir/published.txt" || rc=$?
+          [ "$rc" -eq 0 ] || fail "find could not search the published program's folder (exit code $rc)."
+          judge_list "$dir/published.txt" "The published program's folder" /PaperRoute.Desktop
+
+          rc=0; docker exec openssl-none cat /etc/os-release < /dev/null > /dev/null 2> "$dir/cat-stderr.txt" || rc=$?
+          echo "For information only, it decides nothing: after the removal the container's own cat ended with exit code $rc. $(head -n 1 "$dir/cat-stderr.txt")"
+
+          for start in self-check person; do
+            if [ "$start" = self-check ]; then args=(--self-check); else args=(); fi
+            code=0
+            timeout 120 docker exec -w /tmp openssl-none /opt/board-trial/PaperRoute.Desktop "${args[@]}" < /dev/null > "$dir/$start-stdout.txt" 2> "$dir/$start-stderr.txt" || code=$?
+            echo "Start ($start, arguments: ${args[*]:-none}): exit code $code"
+            echo "Its standard error:"
+            cat "$dir/$start-stderr.txt"
+            echo "Its standard output:"
+            cat "$dir/$start-stdout.txt"
+            if grep -q 'No usable version of libssl' "$dir/$start-stderr.txt" "$dir/$start-stdout.txt"; then
+              fail "Start ($start): the runtime ended the process with its own line (exit code $code), so start-up's OpenSSL probe did not stop it first (#509)."
+            fi
+            [ "$code" -ne 124 ] || fail "Start ($start) did not end within 120 s. The runner's timeout stopped the docker client; the program ends with the container when this step ends."
+            if [ "$code" -eq 126 ] || [ "$code" -eq 127 ]; then
+              fail "Start ($start) ended with exit code $code, which is docker's or the system loader's and not the app's: the program could not be run, or it or a library it needs was not found. The message is above."
+            fi
+            [ "$code" -eq "$expected_code" ] || fail "Start ($start) ended with exit code $code, not $expected_code; its output is above."
+            [ "$(cat "$dir/$start-stderr.txt")" = "$expected_message" ] || fail "Start ($start) exited $expected_code, but its standard error is not exactly the sentence of StartupSequence.NoOpenSslMessage; it is above."
+            echo "Start ($start): exit code $code and the sentence on standard error."
+          done
+          echo "Where no OpenSSL is installed, both starts said so in words and ended with exit code 4." | tee -a "$GITHUB_STEP_SUMMARY"
