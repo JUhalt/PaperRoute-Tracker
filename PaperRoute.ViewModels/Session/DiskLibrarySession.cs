@@ -321,7 +321,16 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     public Manuscript? Find(Guid id) => _manuscripts.FirstOrDefault(manuscript => manuscript.Id == id);
 
     // A fresh read of the author file, which the caller then owns. Throws
-    // InvalidDataException on a file that cannot be read.
+    // InvalidDataException on a file that cannot be read. Callers must not
+    // call it while IsBusy: Load can write (it creates the data folder and,
+    // after a damaged authors.json, copies authors.bak back and moves the
+    // damaged file to data/recovery), and every writer of authors.json goes
+    // through the one state (the page design's duty (b)). It has no check of
+    // its own; the page keeps the rule: it reads the file at Discard, which is
+    // disabled while the page saves, and as it opens, which must not happen
+    // while library work runs (2.5 step 1: the shell refuses page changes
+    // meanwhile). Nothing opens a page over this session before V1a, which
+    // must have that refusal in place.
     public AuthorLibraryData ReadAuthorLibrary()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

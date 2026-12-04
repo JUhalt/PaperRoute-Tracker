@@ -11,9 +11,14 @@ namespace PaperRoute.ViewModels.ManuscriptPage;
 // when the delta is not empty, adding the delta to a fresh read; then the
 // manuscripts, with the candidate in the original's place; only after both
 // succeed, copy the candidate into the session's record (ManuscriptCommit)
-// and clear the library's failed-save flag. A failure leaves the flag as it
-// was; a failure after the author write returns Failed(..., true). A delete
-// removes the record from memory only after the library is written (D6).
+// and clear the library's failed-save flag; a candidate whose record the
+// library lacks is added after the last record (2.7, for unit 4). A failed
+// page save or delete leaves the flag as it was; a retry is the library's
+// own save, so its failure sets the flag; a save, retry or delete that wrote
+// the library clears it. A failure after the author write returns
+// Failed(..., true). A delete removes the record from memory only after the
+// library is written (D6). A save that went through carries the library
+// write's warning, if any (ManuscriptSaveResult.Warning).
 public interface IManuscriptStore
 {
     // Tag suggestions, shortlist names.
