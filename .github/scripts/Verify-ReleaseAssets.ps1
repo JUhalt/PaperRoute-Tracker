@@ -10,18 +10,37 @@ GitHubRepository.cs; what it uploads, and under which names, is unchanged (#179)
 Sources: https://github.com/velopack/velopack/blob/1.2.161/src/vpk/Velopack.Deployment/_GitRelease.cs
          https://github.com/velopack/velopack/blob/1.2.161/src/vpk/Velopack.Deployment/GitHub.cs
          https://github.com/velopack/velopack/blob/1.2.161/src/vpk/Velopack.Core/BuildAssets.cs
+
+Two ways to call it. With -Version and -Channel (no -Matrix), it checks today's
+one Windows row from release.yml's Releases folder, as before. With -Matrix,
+-RowRecords, -Identity, -Tag and -ReleaseName (build 22 / VF1), it checks one
+draft that holds every row of packaging/release-matrix.json: the rows' records
+(row-<rid>.json, written by Pack-PaperRoute.ps1) are checked against the
+matrix through Get-ReleaseRunAssets in ReleaseRules.psm1; the draft must hold
+exactly every row's files, among them each channel's one full package and its
+feed, and, once the documents are attached, those documents and one
+SHA256SUMS.txt over everything; each uploaded file must have the size and
+SHA-256 its row's record gives, and each uploaded feed must list exactly its
+row's packages with the record's size and SHA-256. The bundled runtime's
+notices are not checked in this way: each row checks them where its runtime
+pack was restored (release design 3.1, row 16).
 #>
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'Windows')]
 param(
     [Parameter(Mandatory)] [ValidateSet('Stage', 'Verify')] [string] $Mode,
     [Parameter(Mandatory)] [ValidatePattern('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')] [string] $Repository,
-    [Parameter(Mandatory)] [ValidatePattern('^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$')] [string] $Version,
-    [Parameter(Mandatory)] [ValidateSet('stable', 'preview')] [string] $Channel,
-    [string] $ReleaseDirectory = 'Releases',
+    [Parameter(Mandatory, ParameterSetName = 'Windows')] [ValidatePattern('^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$')] [string] $Version,
+    [Parameter(Mandatory, ParameterSetName = 'Windows')] [ValidateSet('stable', 'preview')] [string] $Channel,
+    [Parameter(ParameterSetName = 'Windows')] [string] $ReleaseDirectory = 'Releases',
     [string] $StageDirectory = 'ReleaseAssets',
     [string] $EvidenceDirectory = 'ReleaseVerification',
-    [string] $PublishDirectory = 'publish/win-x64',
-    [long] $ExpectedReleaseId = 0
+    [Parameter(ParameterSetName = 'Windows')] [string] $PublishDirectory = 'publish/win-x64',
+    [long] $ExpectedReleaseId = 0,
+    [Parameter(Mandatory, ParameterSetName = 'Rows')] [string] $Matrix,
+    [Parameter(Mandatory, ParameterSetName = 'Rows')] [string[]] $RowRecords,
+    [Parameter(Mandatory, ParameterSetName = 'Rows')] [ValidateSet('release', 'rehearsal')] [string] $Identity,
+    [Parameter(Mandatory, ParameterSetName = 'Rows')] [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')] [string] $Tag,
+    [Parameter(Mandatory, ParameterSetName = 'Rows')] [string] $ReleaseName
 )
 
 Set-StrictMode -Version Latest
@@ -33,12 +52,39 @@ $stageRoot = [IO.Path]::GetFullPath($StageDirectory, $repoRoot)
 $evidenceRoot = [IO.Path]::GetFullPath($EvidenceDirectory, $repoRoot)
 $publishRoot = [IO.Path]::GetFullPath($PublishDirectory, $repoRoot)
 $downloadRoot = Join-Path $evidenceRoot $Mode.ToLowerInvariant()
-$notesPath = Join-Path $repoRoot "docs/releases/$Version.md"
-$tag = "v$Version"
-$isPrerelease = $Version.Contains('-')
-if (($Channel -eq 'preview') -ne $isPrerelease) { throw 'Version and release channel disagree.' }
+$rowsMode = $PSCmdlet.ParameterSetName -ceq 'Rows'
+if ($rowsMode) {
+    # Every row (build 22 / VF1): the version, the track and each row's files
+    # come from the row records, checked against the matrix; the tag and the
+    # release name are the parameters (the same variables as below).
+    Import-Module (Join-Path $PSScriptRoot 'ReleaseRules.psm1') -Force
+    $matrixData = Read-ReleaseMatrix -Path ([IO.Path]::GetFullPath($Matrix, $repoRoot))
+    $records = @(foreach ($recordPath in $RowRecords) {
+        $recordFile = [IO.Path]::GetFullPath($recordPath, $repoRoot)
+        if (-not (Test-Path -LiteralPath $recordFile -PathType Leaf)) { throw "There is no row record at '$recordFile'." }
+        Get-Content -LiteralPath $recordFile -Raw | ConvertFrom-Json -Depth 20
+    })
+    $run = Get-ReleaseRunAssets -Matrix $matrixData -Records $records -Identity $Identity -Tag $Tag -ReleaseName $ReleaseName
+    $notesPath = Join-Path $repoRoot "docs/releases/$($run.Version).md"
+    $isPrerelease = $run.Prerelease
+} else {
+    $notesPath = Join-Path $repoRoot "docs/releases/$Version.md"
+    $tag = "v$Version"
+    $releaseName = "PaperRoute Tracker $tag"
+    $isPrerelease = $Version.Contains('-')
+    if (($Channel -eq 'preview') -ne $isPrerelease) { throw 'Version and release channel disagree.' }
+}
 if ($Mode -eq 'Verify' -and $ExpectedReleaseId -le 0) { throw 'Verify requires the staged release ID.' }
 $utf8 = [Text.UTF8Encoding]::new($false)
+# The documents every release attaches beside its packages, by asset name.
+$documents = [ordered]@{
+    'RELEASE_NOTES.md' = $notesPath
+    'USER_GUIDE.md' = (Join-Path $repoRoot 'docs/USER_GUIDE.md')
+    'UPGRADE_NOTES.md' = (Join-Path $repoRoot 'UPGRADE_NOTES.md')
+    'LICENSE.txt' = (Join-Path $repoRoot 'LICENSE.txt')
+    'NOTICE.md' = (Join-Path $repoRoot 'NOTICE.md')
+    'THIRD-PARTY-NOTICES.txt' = (Join-Path $repoRoot 'THIRD-PARTY-NOTICES.txt')
+}
 
 function Get-Hash([string] $Path) {
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -62,7 +108,7 @@ function Get-DraftRelease {
     if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect the draft release.' }
     $release = ($json | Out-String) | ConvertFrom-Json
     if (-not $release.isDraft -or $release.tagName -cne $tag -or
-        $release.isPrerelease -ne $isPrerelease -or $release.name -cne "PaperRoute Tracker $tag") {
+        $release.isPrerelease -ne $isPrerelease -or $release.name -cne $releaseName) {
         throw 'Release identity/channel changed, or the release is already published.'
     }
     if ($ExpectedReleaseId -gt 0 -and $release.databaseId -ne $ExpectedReleaseId) {
@@ -80,6 +126,68 @@ function Get-RemoteAssets([long] $ReleaseId) {
 
 function Get-AssetSnapshot([object[]] $Assets) {
     return ConvertTo-Json -InputObject @($Assets | Sort-Object name | Select-Object id,name,size,state,updated_at,digest) -Compress
+}
+
+# Every row (VF1): the draft holds exactly the names the run uploads by now;
+# a feed of a channel outside the run, a stray file and a missing file are
+# each named, then the names are compared as everywhere else.
+function Assert-RunNames([string[]] $Expected, [string[]] $Actual, [string] $Uploader) {
+    $feeds = @($Expected | Where-Object { $_ -clike 'releases.*.json' })
+    foreach ($name in $Actual) {
+        if ($name -cin $Expected) { continue }
+        if ($name -clike 'releases.*.json') {
+            throw "The draft holds the feed '$name' of a channel that is not in this run; the run's feeds are $($feeds -join ', ')."
+        }
+        throw "The draft holds '$name', which no $Uploader of this run names."
+    }
+    foreach ($name in $Expected) {
+        if ($name -cnotin $Actual) { throw "The draft lacks '$name', which this run uploads." }
+    }
+    Assert-SameNames $Expected $Actual
+}
+
+# A field of a JSON object, or $null when it has none.
+function Get-JsonValue([object] $Object, [string] $Name) {
+    $property = if ($null -ne $Object) { $Object.PSObject.Properties[$Name] } else { $null }
+    if ($null -eq $property) { return $null }
+    return $property.Value
+}
+
+# Stage: the documents beside the packages, then one SHA256SUMS.txt over every
+# staged file, and the verified draft's ID for the steps after it.
+function Complete-Stage {
+    foreach ($entry in $documents.GetEnumerator()) {
+        $source = Get-Item -LiteralPath $entry.Value
+        if ($source.Length -le 0 -or (Test-Path -LiteralPath (Join-Path $stageRoot $entry.Key))) {
+            throw "Required document '$($entry.Key)' is empty or collides with a build asset."
+        }
+        Copy-Item -LiteralPath $source.FullName -Destination (Join-Path $stageRoot $entry.Key)
+    }
+    $lines = @(Get-ChildItem -LiteralPath $stageRoot -File | Sort-Object Name | ForEach-Object {
+        '{0}  {1}' -f (Get-Hash $_.FullName), $_.Name
+    })
+    [IO.File]::WriteAllLines((Join-Path $stageRoot 'SHA256SUMS.txt'), [string[]] $lines, $utf8)
+    if ($env:GITHUB_OUTPUT) { "release_id=$ExpectedReleaseId" >> $env:GITHUB_OUTPUT }
+}
+
+# Every row (VF1), Verify: each line of the uploaded SHA256SUMS.txt is read, so
+# that a missing, wrong or extra line is named before the whole file is
+# compared.
+function Assert-ChecksumLines([string[]] $Lines, [IO.FileInfo[]] $Files) {
+    $listed = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
+    foreach ($line in $Lines) {
+        if ($line -cnotmatch '^(?<hash>[0-9a-f]{64})  (?<name>\S+)$') { throw "SHA256SUMS.txt has the line '$line', which is not '<sha-256>  <name>'." }
+        if ($listed.ContainsKey($Matches.name)) { throw "SHA256SUMS.txt lists '$($Matches.name)' twice." }
+        $listed[$Matches.name] = $Matches.hash
+    }
+    foreach ($file in $Files) {
+        if (-not $listed.ContainsKey($file.Name)) { throw "SHA256SUMS.txt has no line for '$($file.Name)'." }
+        $hash = Get-Hash $file.FullName
+        if ($listed[$file.Name] -cne $hash) { throw "SHA256SUMS.txt gives '$($file.Name)' the SHA-256 $($listed[$file.Name]), but the verified file's is $hash." }
+    }
+    foreach ($name in $listed.Keys) {
+        if ($name -cnotin @($Files.Name)) { throw "SHA256SUMS.txt names '$name', which is not a verified asset of this draft." }
+    }
 }
 
 # The .NET runtime a self-contained publish bundles, read from its
@@ -164,9 +272,15 @@ function Assert-NoticesNameRuntime([string] $NoticesPath, [string] $RuntimeVersi
 
 # Stage records the runtime and, before the draft can be published, checks
 # that the notices the release uploads name it; Verify checks only the draft
-# and the staged assets, so it needs no publish folder.
-$runtimeVersion = if ($Mode -eq 'Stage') { Get-BundledRuntimeVersion $publishRoot } else { $null }
-if ($Mode -eq 'Stage') { Assert-NoticesNameRuntime (Join-Path $repoRoot 'THIRD-PARTY-NOTICES.txt') $runtimeVersion }
+# and the staged assets, so it needs no publish folder. Every row (VF1): the
+# runtime is the one every row record names, and the notices are checked per
+# row, where its runtime pack was restored.
+if ($rowsMode) {
+    $runtimeVersion = $run.RuntimeVersion
+} else {
+    $runtimeVersion = if ($Mode -eq 'Stage') { Get-BundledRuntimeVersion $publishRoot } else { $null }
+    if ($Mode -eq 'Stage') { Assert-NoticesNameRuntime (Join-Path $repoRoot 'THIRD-PARTY-NOTICES.txt') $runtimeVersion }
+}
 $release = Get-DraftRelease
 $ExpectedReleaseId = [long] $release.databaseId
 $remoteAssets = @(Get-RemoteAssets $ExpectedReleaseId)
@@ -179,7 +293,10 @@ foreach ($asset in $remoteAssets) {
 $remoteSnapshot = Get-AssetSnapshot $remoteAssets
 $feedName = "releases.$Channel.json"
 
-if ($Mode -eq 'Stage') {
+if ($Mode -eq 'Stage' -and $rowsMode) {
+    if (Test-Path -LiteralPath $stageRoot) { throw 'The release asset staging directory must be fresh.' }
+    Assert-RunNames $run.Names @($remoteAssets.name) 'row'
+} elseif ($Mode -eq 'Stage') {
     if (Test-Path -LiteralPath $stageRoot) { throw 'The release asset staging directory must be fresh.' }
     $buildAssets = @(Get-Content -LiteralPath (Join-Path $releaseRoot "assets.$Channel.json") -Raw | ConvertFrom-Json)
     $buildNames = @($buildAssets | ForEach-Object { [string] $_.RelativeFileName })
@@ -196,6 +313,7 @@ if ($Mode -eq 'Stage') {
     }
     Assert-SameNames ($buildNames + $feedName) @($remoteAssets.name)
 } else {
+    if ($rowsMode) { Assert-RunNames (@($run.Names) + @($documents.Keys) + 'SHA256SUMS.txt') @($remoteAssets.name) 'row, feed or document' }
     $expectedFiles = @(Get-ChildItem -LiteralPath $stageRoot -File)
     Assert-SameNames @($expectedFiles.Name) @($remoteAssets.name)
     $notes = [IO.File]::ReadAllText($notesPath).Replace("`r`n", "`n").TrimEnd()
@@ -220,7 +338,48 @@ foreach ($asset in $remoteAssets) {
         $asset.digest -cne "sha256:$hash") { throw "GitHub digest mismatch for '$($asset.name)'." }
 }
 
-if ($Mode -eq 'Stage') {
+if ($Mode -eq 'Stage' -and $rowsMode) {
+    foreach ($row in $run.Rows) {
+        # Each uploaded file has the size and SHA-256 its row's record gives;
+        # the feed is the exception, since Velopack writes it again on upload.
+        foreach ($file in @($row.Files | Where-Object Name -cne $row.Feed)) {
+            $uploaded = Get-Item -LiteralPath (Join-Path $downloadRoot $file.Name)
+            if ($uploaded.Length -ne $file.Bytes -or (Get-Hash $uploaded.FullName) -cne $file.Sha256) {
+                throw "The uploaded '$($file.Name)' differs from the file row '$($row.Rid)' packed (its record gives $($file.Bytes) bytes and SHA-256 $($file.Sha256))."
+            }
+        }
+        # The uploaded feed lists exactly the row's packages, each with this
+        # run's package id and version and the record's size and SHA-256.
+        $remoteFeed = Get-Content -LiteralPath (Join-Path $downloadRoot $row.Feed) -Raw | ConvertFrom-Json
+        $entries = @(Get-JsonValue $remoteFeed 'Assets' | Where-Object { $null -ne $_ })
+        $listed = @($entries | ForEach-Object { [string] (Get-JsonValue $_ 'FileName') } | Sort-Object)
+        if (($listed -join ', ') -cne (@($row.Packages | Sort-Object) -join ', ')) {
+            throw "The uploaded feed '$($row.Feed)' lists ($($listed -join ', ')), not row '$($row.Rid)''s packages ($(@($row.Packages | Sort-Object) -join ', '))."
+        }
+        foreach ($entry in $entries) {
+            $name = [string] (Get-JsonValue $entry 'FileName')
+            $file = @($row.Files | Where-Object Name -ceq $name)[0]
+            $wanted = [ordered]@{
+                PackageId = $run.PackId; Version = $run.Version
+                Type = $(if ($name -cmatch '-full\.nupkg$') { 'Full' } else { 'Delta' })
+                SHA256 = $file.Sha256; Size = [string] $file.Bytes
+            }
+            foreach ($field in $wanted.Keys) {
+                $value = [string] (Get-JsonValue $entry $field)
+                $same = if ($field -ceq 'SHA256') { $value -ieq $wanted[$field] } else { $value -ceq $wanted[$field] }
+                if (-not $same) { throw "The uploaded feed '$($row.Feed)' gives '$name' the $field '$value', not '$($wanted[$field])'." }
+            }
+        }
+    }
+    # Every file is now checked against its row's record, the feeds against
+    # the records' packages; the uploaded bytes are staged, so the public
+    # checksums describe what the draft holds.
+    [void] [IO.Directory]::CreateDirectory($stageRoot)
+    foreach ($name in $run.Names) {
+        Copy-Item -LiteralPath (Join-Path $downloadRoot $name) -Destination (Join-Path $stageRoot $name)
+    }
+    Complete-Stage
+} elseif ($Mode -eq 'Stage') {
     foreach ($name in $buildNames) {
         if ((Get-Hash (Join-Path $downloadRoot $name)) -cne (Get-Hash (Join-Path $releaseRoot $name))) {
             throw "The uploaded '$name' differs from the local build."
@@ -263,26 +422,7 @@ if ($Mode -eq 'Stage') {
     # This feed is now semantically verified against local package bytes. Keep
     # its actual uploaded bytes so the public checksum describes the real feed.
     Copy-Item -LiteralPath (Join-Path $downloadRoot $feedName) -Destination (Join-Path $stageRoot $feedName)
-    $documents = [ordered]@{
-        'RELEASE_NOTES.md' = $notesPath
-        'USER_GUIDE.md' = (Join-Path $repoRoot 'docs/USER_GUIDE.md')
-        'UPGRADE_NOTES.md' = (Join-Path $repoRoot 'UPGRADE_NOTES.md')
-        'LICENSE.txt' = (Join-Path $repoRoot 'LICENSE.txt')
-        'NOTICE.md' = (Join-Path $repoRoot 'NOTICE.md')
-        'THIRD-PARTY-NOTICES.txt' = (Join-Path $repoRoot 'THIRD-PARTY-NOTICES.txt')
-    }
-    foreach ($entry in $documents.GetEnumerator()) {
-        $source = Get-Item -LiteralPath $entry.Value
-        if ($source.Length -le 0 -or (Test-Path -LiteralPath (Join-Path $stageRoot $entry.Key))) {
-            throw "Required document '$($entry.Key)' is empty or collides with a build asset."
-        }
-        Copy-Item -LiteralPath $source.FullName -Destination (Join-Path $stageRoot $entry.Key)
-    }
-    $lines = @(Get-ChildItem -LiteralPath $stageRoot -File | Sort-Object Name | ForEach-Object {
-        '{0}  {1}' -f (Get-Hash $_.FullName), $_.Name
-    })
-    [IO.File]::WriteAllLines((Join-Path $stageRoot 'SHA256SUMS.txt'), [string[]] $lines, $utf8)
-    if ($env:GITHUB_OUTPUT) { "release_id=$ExpectedReleaseId" >> $env:GITHUB_OUTPUT }
+    Complete-Stage
 } else {
     foreach ($file in $expectedFiles) {
         $hash = Get-Hash $file.FullName
@@ -292,6 +432,7 @@ if ($Mode -eq 'Stage') {
         Write-Host "$hash  $($file.Name)"
     }
     $checksumLines = @(Get-Content -LiteralPath (Join-Path $downloadRoot 'SHA256SUMS.txt'))
+    if ($rowsMode) { Assert-ChecksumLines $checksumLines @($expectedFiles | Where-Object Name -cne 'SHA256SUMS.txt') }
     $expectedLines = @($expectedFiles | Where-Object Name -cne 'SHA256SUMS.txt' | Sort-Object Name | ForEach-Object {
         '{0}  {1}' -f (Get-Hash $_.FullName), $_.Name
     })
@@ -305,9 +446,21 @@ $afterAssets = @(Get-RemoteAssets $ExpectedReleaseId)
 if ($after.body -cne $release.body -or (Get-AssetSnapshot $afterAssets) -cne $remoteSnapshot) {
     throw 'The draft changed during verification; publication must stop.'
 }
+$evidence = [ordered]@{
+    Tag = $tag; ReleaseId = $ExpectedReleaseId; Draft = $true; RuntimeVersion = $runtimeVersion
+    VerifiedAtUtc = [DateTime]::UtcNow.ToString('o'); Assets = ($remoteSnapshot | ConvertFrom-Json)
+}
+if ($rowsMode) {
+    $evidence.ReleaseName = $releaseName
+    $evidence.Identity = $Identity
+    $evidence.PackId = $run.PackId
+    $evidence.Version = $run.Version
+    $evidence.Rows = @($run.Rows | ForEach-Object { [ordered]@{ Rid = $_.Rid; Channel = $_.Channel; Files = @($_.Files.Name) } })
+}
 [IO.File]::WriteAllText((Join-Path $evidenceRoot "$Mode-verification.json"),
-    (ConvertTo-Json -Depth 6 -InputObject ([ordered]@{
-        Tag = $tag; ReleaseId = $ExpectedReleaseId; Draft = $true; RuntimeVersion = $runtimeVersion
-        VerifiedAtUtc = [DateTime]::UtcNow.ToString('o'); Assets = ($remoteSnapshot | ConvertFrom-Json)
-    })), $utf8)
-Write-Host "$Mode verification passed for draft $tag ($ExpectedReleaseId)."
+    (ConvertTo-Json -Depth 6 -InputObject $evidence), $utf8)
+if ($rowsMode) {
+    Write-Host "$Mode verification passed for draft $tag ($ExpectedReleaseId): $($run.Rows.Count) rows, $(@($run.Rows | ForEach-Object Channel) -join ', '), $($remoteAssets.Count) assets."
+} else {
+    Write-Host "$Mode verification passed for draft $tag ($ExpectedReleaseId)."
+}
