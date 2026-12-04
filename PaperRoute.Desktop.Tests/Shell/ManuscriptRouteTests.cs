@@ -237,6 +237,9 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
     // (Form1.ManuscriptPage.vb:153-162; 3.1 row 23): when the manuscript
     // shown is deleted (the library announces the change) and when a request
     // names one the library lacks. A manuscript it holds shows again after.
+    // A request that arrives while a library save runs reads nothing (shell
+    // design 2.6 rule 4): the page names no manuscript and calls none
+    // missing, and shows the one asked for once the save has ended.
     [TestMethod]
     [DataRow("Enter")]
     [DataRow("Click")]
@@ -259,6 +262,14 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
 
             window.Go(new PageRequest(PageKey.Manuscript, library.Third.Id));
             facts["Held"] = window.StandInShows();
+
+            library.Session.IsWorking = true;
+            window.Go(new PageRequest(PageKey.Manuscript, library.Second.Id));
+            facts["DuringSave"] = window.StandInShows();
+            library.Session.IsWorking = false;
+            library.Session.RaiseChanged();
+            Dispatcher.UIThread.RunJobs();
+            facts["AfterSave"] = window.StandInShows();
             return facts;
         });
 
@@ -268,6 +279,8 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
         Expect("DeletedPage", "Manuscript (not in the library)");
         Expect("Unknown", "missing \"This manuscript is no longer in the library.\"");
         Expect("Held", $"title \"{ThirdTitle}\", sentence \"This page is being built in issue #424.\"");
+        Expect("DuringSave", "title \"\", sentence \"This page is being built in issue #424.\"");
+        Expect("AfterSave", $"title \"{SecondTitle}\", sentence \"This page is being built in issue #424.\"");
     }
 
     // The manuscript page has no stop of its own, so the keyboard goes to the

@@ -66,7 +66,8 @@ internal sealed class MemorySession : ILibrarySession
     // Nothing is written: the library and its settings live in memory only.
     public Task<bool> SaveSettingsAsync() => Task.FromResult(false);
 
-    public bool IsWorking => false;
+    // A library save runs: set by a test that shows what a page does then.
+    public bool IsWorking { get; set; }
 
     public bool SaveFailed => false;
 

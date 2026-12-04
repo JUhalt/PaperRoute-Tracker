@@ -90,11 +90,21 @@ public sealed partial class ManuscriptStandInViewModel : ObservableObject, IPage
     // The manuscript asked for, looked up in the library as the navigator's
     // history does (Navigator.IsHeld). While a library save runs nothing
     // reads the library (shell design 2.6 rule 4); the session raises
-    // LibraryChanged once it has ended, and the page looks again then.
+    // LibraryChanged once it has ended, and the page looks again then. Until
+    // then it shows no manuscript's title and does not call one missing, so a
+    // request that arrives during a save never shows the last manuscript's
+    // title or the missing words for a manuscript the library holds.
     private void Refresh()
     {
-        if (_session.IsWorking || Request is not { } request)
+        if (Request is not { } request)
         {
+            return;
+        }
+
+        if (_session.IsWorking)
+        {
+            IsMissing = false;
+            ManuscriptTitle = string.Empty;
             return;
         }
 
