@@ -616,7 +616,9 @@ jobs:
         if: always() && steps.update_linux.outcome != 'skipped'
         run: |
           mkdir -p artifacts/update-linux-x64-download
-          work=artifacts/update-linux-x64
+          # Absolute, because tar takes each -C after the first from the folder
+          # the one before it went to.
+          work="$PWD/artifacts/update-linux-x64"
           set --
           for item in n-minus-1 rehearsal; do
             if [ -e "$work/$item" ]; then set -- "$@" -C "$work" "$item"; else echo "Not kept, because the step did not make it: $item"; fi
