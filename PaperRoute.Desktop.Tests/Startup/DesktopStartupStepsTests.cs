@@ -94,6 +94,22 @@ public sealed class DesktopStartupStepsTests
         Assert.IsFalse(File.Exists(json), "Step 1 wrote the JSON file it was given.");
     }
 
+    // Both copies of the update check (build 22, U1) are check modes, so a
+    // second copy of either exits 3, never 0, which the update rehearsal
+    // would read as a pass. Step 1 itself, on a made test root, is in
+    // UpdateCheckModeTests.
+    [TestMethod]
+    [DataRow("--update-check", DisplayName = "--update-check")]
+    [DataRow("--update-check-after", DisplayName = "--update-check-after")]
+    public void BothCopiesOfTheUpdateCheckAreChecks(string mode)
+    {
+        string root = Path.Combine(Path.GetTempPath(), "PaperRoute-Test-0123abcd");
+        string[] args = [mode, "--test-root", root, "--feed", Path.Combine(root, "feed"), "--record", Path.Combine(root, "r.json"), "--track", "preview"];
+        Assert.IsTrue(ViewModels.Session.TrialOptions.TryParse(args, out ViewModels.Session.TrialOptions? options, out string? error), error);
+
+        Assert.AreEqual(StartupMode.Check, DesktopStartupSteps.ModeOf(options), $"\"{mode}\" is a person's start, which gives a second copy exit code 0.");
+    }
+
     // The no-window message (design 2.4 step 4, section 7): the system box on
     // Windows, the same words on standard error elsewhere. No box is opened
     // here: the Windows form is checked by what it is, the box method, and

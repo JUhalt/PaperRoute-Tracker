@@ -4,6 +4,7 @@ using Avalonia;
 using ManuscriptPipeline;
 using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Platform;
+using PaperRoute.Desktop.Updates;
 using PaperRoute.ViewModels.Measurement;
 using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Session;
@@ -116,6 +117,11 @@ public sealed class DesktopStartupSteps : IStartupSteps
             return Refuse(windowRefusal);
         }
 
+        if (UpdateCheckRules.RefusalFor(options) is { } updateRefusal)
+        {
+            return Refuse(updateRefusal);
+        }
+
         _args = [.. args];
         _options = options;
         return ModeOf(options);
@@ -123,14 +129,14 @@ public sealed class DesktopStartupSteps : IStartupSteps
 
     // A check mode runs a fixed task with no person and exits with a code
     // (StartupMode): the trial's three, which stay (the design's defaults,
-    // section 1), the start check and the window check. So a second copy in any of them exits 3, never 0,
+    // section 1), the start check, the window check and both copies of the update check. So a second copy in any of them exits 3, never 0,
     // which a caller such as the platform check would read as a pass.
     // A plain start, "--example" and "--snapshot-from" are a person's.
     public static StartupMode ModeOf(TrialOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         return options.SelfCheck || options.MeasureFile is not null || options.PlatformCheckFile is not null || options.StartCheckFile is not null ||
-            options.WindowCheckFile is not null
+            options.WindowCheckFile is not null || options.UpdateCheck || options.UpdateCheckAfter
             ? StartupMode.Check
             : StartupMode.Person;
     }
@@ -215,6 +221,21 @@ public sealed class DesktopStartupSteps : IStartupSteps
         if (options.StartCheckFile is { } record)
         {
             return RunTheStartCheck(options, record);
+        }
+
+        // The update check (release design 2.7; build 22, U1): "--update-check"
+        // with "--test-root", "--feed", "--record" and "--track", and
+        // "--update-check-after", the copy Velopack starts after the update
+        // with the same four. Like the start check it needs a test root, so
+        // step 3 began no library session, and it opens no window: an
+        // installed copy checks the feed folder (VelopackUpdates, which never
+        // reaches the network), downloads, writes its record and hands the
+        // update to Velopack's updater (UpdateCheckRun), which starts the new
+        // version in the same test root; a copy Velopack did not install
+        // writes so and exits 2.
+        if (options.UpdateCheck || options.UpdateCheckAfter)
+        {
+            return UpdateCheckRun.Run(options, VelopackUpdates.FromFolder(options.Feed!, options.Track!.Value), Console.Out);
         }
 
         ILibrarySession session = _session ?? throw new InvalidOperationException("Start-up began no library session.");
