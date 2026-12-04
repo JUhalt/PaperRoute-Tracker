@@ -245,6 +245,7 @@ try {
         if ($titles.Count -gt 0) { Note 'example window title' ($titles -join '; ') }
         $geometry = @($ids | ForEach-Object { Invoke-Tool 'xdotool' @('getwindowgeometry', "$_") } | Where-Object { $_ -match 'Geometry' } | Select-Object -First 1)
         if ($geometry.Count -gt 0) { Note 'example window size' ($geometry[0].Trim() -replace '^Geometry:\s*', '') }
+        Remove-Item -LiteralPath (Join-Path $Out $WindowClassFile) -ErrorAction SilentlyContinue
         $classLines = @($ids | ForEach-Object { Select-WindowClassLine @(Invoke-Tool 'xprop' @('-id', "$_", 'WM_CLASS')) } | Select-Object -First 1)
         $xpropVersion = @(Invoke-Tool 'xprop' @('-version'))
         Note 'xprop' $(if ($xpropVersion.Count -gt 0) { $xpropVersion -join ' ' } else { 'gave no version (see tools-stderr.txt)' })

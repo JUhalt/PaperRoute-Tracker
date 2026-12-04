@@ -689,7 +689,11 @@ Invoke-Case "window class: the Linux window script keeps xprop's WM_CLASS line o
     foreach ($piece in "`$WindowClassFile = 'window-class.txt'", "Invoke-Tool 'xprop' @('-id', `"`$_`", 'WM_CLASS')", "Set-Content -LiteralPath (Join-Path `$Out `$WindowClassFile) -Value `$classLines[0]") {
         Assert-True $text.Contains($piece, [StringComparison]::Ordinal) "The window script lacks: $piece"
     }
-    'the line with the class kept, none from a window without one; xprop -id <window> WM_CLASS into window-class.txt'
+    # A class file of an earlier run into the same folder is removed before xprop reads, so it is never read as this run's.
+    $removal = $text.IndexOf("Remove-Item -LiteralPath (Join-Path `$Out `$WindowClassFile)", [StringComparison]::Ordinal)
+    $read = $text.IndexOf("Invoke-Tool 'xprop' @('-id'", [StringComparison]::Ordinal)
+    Assert-True ($removal -ge 0 -and $removal -lt $read) "The window script does not remove an earlier window-class.txt before the xprop read (removal at $removal, read at $read)."
+    'the line with the class kept, none from a window without one; an earlier class file removed, then xprop -id <window> WM_CLASS into window-class.txt'
 }
 
 Invoke-Case 'window class: Test-WindowClass.ps1 passes the package id and refuses another class, a missing file and a line that is not xprop''s' {
