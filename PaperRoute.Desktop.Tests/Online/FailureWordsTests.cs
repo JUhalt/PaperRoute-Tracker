@@ -96,6 +96,38 @@ public sealed class FailureWordsTests
         Assert.AreEqual(SecureConnectionSentence, words, "A certificate failure does not say the secure connection failed.");
     }
 
+    // An assistant's failed handshake, as the core's Claude provider hands it
+    // on: its Translate wraps the client's failure in a new
+    // HttpRequestException that carries no HttpRequestError. It still reads
+    // as C9's sentence, with today's assistant ending; every other assistant
+    // failure is left to today's words (null).
+    [TestMethod]
+    public void AnAssistantCertificateFailureSaysSoThroughTheProvidersWrapping()
+    {
+        var handshake = new HttpRequestException(
+            HttpRequestError.SecureConnectionError,
+            "The SSL connection could not be established, see inner exception.",
+            new AuthenticationException("The remote certificate is invalid according to the validation procedure: RemoteCertificateChainErrors"));
+
+        Exception translated = ClaudeAssistantProvider.Translate(handshake);
+
+        Assert.IsInstanceOfType<HttpRequestException>(translated, "The Claude provider no longer hands a network failure on as an HttpRequestException.");
+        Assert.AreNotEqual(HttpRequestError.SecureConnectionError, ((HttpRequestException)translated).HttpRequestError,
+            "The provider's wrapping now keeps the reason; this test no longer shows the reason is found inside.");
+        string expected = FailureWords.SecureConnection("Claude") + " Nothing was changed.";
+        Assert.AreEqual(expected, FailureWords.SecureConnectionForAssistant(translated, "Claude"),
+            "An assistant's certificate failure does not read as C9's sentence with today's ending.");
+        Assert.AreEqual(FailureWords.SecureConnection("Claude"), FailureWords.For(translated, "Claude"),
+            "A wrapped certificate failure reads as a network failure.");
+
+        Exception unreachable = ClaudeAssistantProvider.Translate(new HttpRequestException(
+            HttpRequestError.NameResolutionError, "No such host is known. (api.anthropic.com:443)"));
+        Assert.IsNull(FailureWords.SecureConnectionForAssistant(unreachable, "Claude"),
+            "An assistant that could not be reached reads as a secure connection failure.");
+        Assert.IsNull(FailureWords.SecureConnectionForAssistant(ClaudeAssistantProvider.Translate(new TimeoutException()), "Claude"),
+            "An assistant's time-out reads as a secure connection failure.");
+    }
+
     // A real handshake: a listener in this process serves TLS with a
     // self-signed certificate made for the test, and the gate's inner handler
     // is a real SocketsHttpHandler whose connect step dials that listener for

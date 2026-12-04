@@ -27,7 +27,7 @@ public static class FailureWords
             return null;
         }
 
-        if (failure is HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError })
+        if (IsSecureConnectionFailure(failure))
         {
             return SecureConnection(serviceName);
         }
@@ -35,9 +35,39 @@ public static class FailureWords
         return OnlineAccess.Describe(failure, serviceName);
     }
 
+    // An assistant failure whose secure handshake failed, in C9's words with
+    // today's assistant ending " Nothing was changed." (design 2.6), or null
+    // for every other assistant failure, which reads as today (the port of
+    // AssistantRunner.Describe, ST10's AssistantWords, which asks this first).
+    // The Claude provider wraps the SDK's failure in a new
+    // HttpRequestException ("PaperRoute couldn't reach Claude.") that carries
+    // no HttpRequestError (AssistantProviders.vb:312-313), so the reason is
+    // found inside it.
+    public static string? SecureConnectionForAssistant(Exception failure, string serviceName)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+        return IsSecureConnectionFailure(failure) ? SecureConnection(serviceName) + " Nothing was changed." : null;
+    }
+
     // Kept neutral: the same error also covers a handshake that failed for
     // another reason than the certificate.
     public static string SecureConnection(string serviceName) =>
         "PaperRoute couldn't make a secure connection to " + serviceName +
         ". A wrong date or time on this computer, or a network that checks secure connections, can cause this.";
+
+    // The failure, or an exception inside it, is .NET's failed secure
+    // handshake. Inner exceptions are read because a caller may wrap the
+    // client's failure in its own.
+    private static bool IsSecureConnectionFailure(Exception failure)
+    {
+        for (Exception? current = failure; current is not null; current = current.InnerException)
+        {
+            if (current is HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }
