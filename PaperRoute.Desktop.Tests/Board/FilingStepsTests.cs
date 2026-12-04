@@ -200,7 +200,14 @@ public sealed class FilingStepsTests : StorageCheckedTests
                 };
                 break;
             case "another record with the same Id":
+                // A copy that matches the token in all but identity: the
+                // clone copies each event, so its last one is put back as the
+                // very event the action added, and only the record check can
+                // refuse it.
                 asked = ManuscriptCloneService.CloneManuscript(manuscript);
+                asked.History[^1] = token.Added;
+                Assert.AreEqual(token.After, FilingFields.Of(asked), "The copy's filing fields are the ones the action left.");
+                Assert.AreSame(token.Added, asked.History[^1], "The copy holds the event the action added.");
                 break;
             case "restored, then filed again":
                 FilingSteps.File(manuscript, string.Empty, clock.Local.AddMinutes(1));
