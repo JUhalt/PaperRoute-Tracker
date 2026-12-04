@@ -177,6 +177,31 @@ public sealed class FilingStepsTests : StorageCheckedTests
         AssertUndoPutsBack(restored, () => FilingSteps.Restore(restored, clock.Local), "restore");
     }
 
+    // Undo removes the event the action added, by reference, not the last
+    // event (the Board design, 3.4): an event added after the action leaves
+    // the filing fields as they were, so the action can still be undone, and
+    // that later event stays.
+    [TestMethod]
+    [DataRow("move")]
+    [DataRow("restore")]
+    public void UndoRemovesTheAddedEventNotTheLast(string action)
+    {
+        using var clock = new FixedClock(Instant);
+        Manuscript manuscript = action == "move" ? RejectedThreeTimes(clock.Local.Date) : FiledByImport(Reason);
+        HistoryEvent[] earlier = [.. manuscript.History];
+        UndoToken token = action == "move"
+            ? FilingSteps.File(manuscript, Reason, clock.Local)
+            : FilingSteps.Restore(manuscript, clock.Local);
+        var later = new HistoryEvent { Stage = manuscript.CurrentStage, EventDate = clock.Local.AddHours(1), Note = "A later note." };
+        manuscript.History.Add(later);
+
+        Assert.IsTrue(FilingSteps.CanUndo(manuscript, token), $"A later event stopped the {action}'s Undo.");
+        Assert.IsTrue(FilingSteps.Undo(manuscript, token), $"The {action}'s Undo was refused.");
+
+        CollectionAssert.AreEqual(earlier.Append(later).ToArray(), manuscript.History, $"After the {action}'s Undo: the earlier events and the later one, the very events.");
+        CollectionAssert.DoesNotContain(manuscript.History, token.Added, $"After the {action}'s Undo: the added event is still there.");
+    }
+
     // A record changed since the action is refused: CanUndo is false, Undo
     // answers false and changes nothing. Each row changes one thing the check
     // reads (the Board design, 3.4, "Checked when pressed").
