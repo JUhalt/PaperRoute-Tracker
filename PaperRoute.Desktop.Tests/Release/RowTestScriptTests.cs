@@ -287,9 +287,11 @@ public sealed class RowTestScriptTests
     }
 
     // Fails when the script runs a row's tests on another system (with that
-    // row's settings), runs the WinForms suite or a project it has no
-    // settings for, runs a project that is not there, or takes a row the
-    // matrix does not list. Each refusal comes before dotnet is called.
+    // row's settings), runs a project it has no settings for, runs a project
+    // that is not there, or takes a row the matrix does not list. Each
+    // refusal comes before dotnet is called. The project without settings is
+    // a made-up one, not the WinForms suite, so that the release workflow
+    // (RW2) can give that suite its settings here without changing this test.
     [TestMethod]
     public void TheRowTestScriptRefusesWhatCIDoesNotRun()
     {
@@ -300,7 +302,7 @@ public sealed class RowTestScriptTests
         driver.AppendLine($"$rid = {Quote(otherRid)}");
         driver.AppendLine("Invoke-Case 'another system' $desktop $null 0");
         driver.AppendLine($"$rid = {Quote(hostRid)}");
-        driver.AppendLine("Invoke-Case 'the WinForms suite' 'PaperRoute.Tests/PaperRoute.Tests.vbproj' $null 0");
+        driver.AppendLine("Invoke-Case 'a project without settings' 'Other.Tests/Other.Tests.csproj' $null 0");
         driver.AppendLine("Invoke-Case 'a missing project' 'missing/PaperRoute.Desktop.Tests.csproj' $null 0");
         driver.AppendLine("$rid = 'linux-arm64'");
         driver.AppendLine("Invoke-Case 'an unlisted row' $desktop $null 0");
@@ -308,7 +310,7 @@ public sealed class RowTestScriptTests
         Dictionary<string, string> outcomes = Outcomes(output);
 
         StringAssert.Contains(outcomes["another system"], $"cannot run the {otherRid} row's tests", output);
-        StringAssert.Contains(outcomes["the WinForms suite"], "No row-test settings for PaperRoute.Tests/PaperRoute.Tests.vbproj", output);
+        StringAssert.Contains(outcomes["a project without settings"], "No row-test settings for Other.Tests/Other.Tests.csproj", output);
         StringAssert.Contains(outcomes["a missing project"], "No test project at missing/PaperRoute.Desktop.Tests.csproj", output);
         StringAssert.Contains(outcomes["an unlisted row"], "linux-arm64", output);
         foreach ((string name, string outcome) in outcomes)

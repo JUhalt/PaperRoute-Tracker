@@ -15,8 +15,9 @@ workflow's build jobs will call it from RW2 on. The settings live here and nowhe
 - Linux and macOS rows: a five-minute hang timeout (a hung test host ends the run and names the
   test), TZ=Etc/UTC and LANG=en_US.UTF-8, set for the test run only.
 
-The WinForms suite (PaperRoute.Tests) is not a row's tests; it keeps its own step. A Windows runner's
-display is set by its own step before this one (Set-RunnerDisplay.ps1).
+A project without settings here is refused. The WinForms suite (PaperRoute.Tests) has none yet: in
+build.yml it keeps its own step. A Windows runner's display is set by its own step before this one
+(Set-RunnerDisplay.ps1).
 
 The rule, as each job's step had it: no results, a test that did not pass (failed, skipped,
 inconclusive, timed out or not run), or a run that ended with another exit code than 0 (a hang or
@@ -66,7 +67,7 @@ $ErrorActionPreference = 'Stop'
 $name = [IO.Path]::GetFileNameWithoutExtension($Project)
 $desktop = $name -eq 'PaperRoute.Desktop.Tests'
 if (-not $desktop -and $name -ne 'PaperRoute.Core.Tests') {
-    throw "No row-test settings for $Project. A row's tests are PaperRoute.Core.Tests and PaperRoute.Desktop.Tests; the WinForms suite keeps its own step."
+    throw "No row-test settings for $Project. This script holds settings for PaperRoute.Core.Tests and PaperRoute.Desktop.Tests only."
 }
 $unix = $Rid -notlike 'win-*'
 if (-not $ResultsDirectory) {
