@@ -175,6 +175,10 @@ public sealed class AccessibilityTreeTests : StorageCheckedTests
             // title is told it is a heading by its control type, Header
             // (MacScreenReader.MarkHeading), so that one line is written as on
             // the other systems; BoardScreenReaderTests holds the Header type.
+            // A tree read while another page shows holds no page title (a
+            // hidden page is out of the tree), so the count is held against
+            // the titles that are in this tree, not against one.
+            int titles = 0;
             int headings = 0;
             var text = new StringBuilder();
             text.Append("# tree\n");
@@ -183,10 +187,14 @@ public sealed class AccessibilityTreeTests : StorageCheckedTests
                 bool tabStop = owner is not null && owner.Focusable && owner.IsTabStop;
                 string place = owner is not null && places.TryGetValue(owner, out int at) ? at.ToString(CultureInfo.InvariantCulture) : "-";
                 AutomationControlType type = peer.GetAutomationControlType();
-                if (MacScreenReader.Applies && owner is TextBlock { Name: "PageTitle" } && type == AutomationControlType.Header)
+                if (owner is TextBlock { Name: "PageTitle" })
                 {
-                    type = AutomationControlType.Text;
-                    headings++;
+                    titles++;
+                    if (MacScreenReader.Applies && type == AutomationControlType.Header)
+                    {
+                        type = AutomationControlType.Text;
+                        headings++;
+                    }
                 }
 
                 text.Append(new string(' ', depth * 2))
@@ -199,7 +207,7 @@ public sealed class AccessibilityTreeTests : StorageCheckedTests
                     .Append('\n');
             }
 
-            Assert.AreEqual(MacScreenReader.Applies ? 1 : 0, headings, "On macOS exactly one line, the page's title, is written as Text in place of Header.");
+            Assert.AreEqual(MacScreenReader.Applies ? titles : 0, headings, "On macOS every page title in the tree, and nothing else, is written as Text in place of Header.");
 
             text.Append(CultureInfo.InvariantCulture, $"# tab order (up to {limit} stops)\n");
             for (int index = 0; index < stops.Count; index++)
