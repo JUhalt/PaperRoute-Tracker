@@ -930,10 +930,11 @@ Public Class CrossSystemSessionTests
     Private Shared Sub AssertRecordingZoneAndCulture()
 
         ' Elsewhere the test is inconclusive, not failed: a plain "dotnet test"
-        ' on a developer's computer stays green and says why four tests did not
-        ' run. Nothing is hidden on CI: the Windows job fails a run that holds a
-        ' skipped or inconclusive test, and the Linux job counts one as not
-        ' passing, so a runner that left UTC or en-US would show at once.
+        ' on a developer's computer stays green and says why the same-data
+        ' tests did not run. Nothing is hidden on CI: the Windows job fails a
+        ' run that holds a skipped or inconclusive test, and the Linux job
+        ' counts one as not passing, so a runner that left UTC or en-US would
+        ' show at once.
         Dim zone As TimeZoneInfo = TimeZoneInfo.Local
 
         If Not (zone.BaseUtcOffset = TimeSpan.Zero AndAlso Not zone.SupportsDaylightSavingTime) Then
