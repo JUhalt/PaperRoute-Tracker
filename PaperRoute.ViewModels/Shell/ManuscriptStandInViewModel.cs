@@ -13,7 +13,9 @@ namespace PaperRoute.ViewModels.Shell;
 //
 // The seam V1a takes (#424): the catalog's Manuscript row makes the real page
 // in place of this one, and that page reads the same PageRequest in Shown, the
-// manuscript's id and the section. Nothing else in the shell names this class.
+// manuscript's id and the section. Besides the catalog's row, only PageViews
+// names this class (its view). V1a replaces both: the row's factory makes the
+// real page, and PageViews maps that page to its view.
 public sealed partial class ManuscriptStandInViewModel : ObservableObject, IPage
 {
     // Today's empty page (Form1.ManuscriptPage.vb:157), word for word.
