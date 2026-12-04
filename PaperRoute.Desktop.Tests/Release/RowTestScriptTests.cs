@@ -217,7 +217,8 @@ public sealed class RowTestScriptTests
     // Fails when the script lets a run pass that CI fails: a skipped,
     // inconclusive or failed test, no results file, a results file left from
     // an earlier run, or a run that ended with another exit code (a hang or a
-    // crash), or when -ReportOnly hides no results. Also fails when a real
+    // crash), or when -ReportOnly hides no results, or a run that ended early
+    // although every reported test passed. Also fails when a real
     // run passes dotnet test other arguments or settings than today's line
     // for this system's row, or leaves TZ set after it, or lets the test
     // run's own output into its result, which a step reads (Windows Build
@@ -245,6 +246,8 @@ public sealed class RowTestScriptTests
             Invoke-Case 'ended early' $desktop (New-Trx $passed '' $crash) 1
             Invoke-Case 'report-only, one failed' $core (New-Trx $failed (Result 'Failed' 'A failed core test')) 1 -ReportOnly
             Invoke-Case 'report-only, no results' $core $null 1 -ReportOnly
+            Invoke-Case 'report-only, one failed, ended early' $core (New-Trx $failed (Result 'Failed' 'A failed core test') $crash) 1 -ReportOnly
+            Invoke-Case 'report-only, ended early' $core (New-Trx $passed '' $crash) 1 -ReportOnly
             Invoke-Case 'an earlier run''s file' $desktop $null 1 -Stale (New-Trx $passed)
             """);
         string output = RunDriver(root, driver.ToString(), new() { ["GITHUB_WORKSPACE"] = root });
@@ -264,6 +267,13 @@ public sealed class RowTestScriptTests
         Assert.AreEqual("returned 1 object(s): Passed=2 Total=3 LastExitCode=0 calls=1", outcomes["report-only, one failed"], output);
         StringAssert.Contains(Line(output, "HOST report-only, one failed"), $"::warning title=Row tests on {hostRid} (report-only)::1 of 3", output);
         StringAssert.Contains(outcomes["report-only, no results"], "produced no results", output);
+
+        // -ReportOnly, as its help says: a test that does not pass is a
+        // warning even when the run then ended early; a run that ended early
+        // with every reported test passed still fails.
+        Assert.AreEqual("returned 1 object(s): Passed=2 Total=3 LastExitCode=0 calls=1", outcomes["report-only, one failed, ended early"], output);
+        StringAssert.Contains(Line(output, "HOST report-only, one failed, ended early"), $"::warning title=Row tests on {hostRid} (report-only)::1 of 3", output);
+        StringAssert.Contains(outcomes["report-only, ended early"], "ended with exit code 1", output);
         StringAssert.Contains(outcomes["an earlier run's file"], "produced no results", output);
 
         // The real run's arguments and settings are today's line for this row.

@@ -22,7 +22,9 @@ The rule, as each job's step had it: no results, a test that did not pass (faile
 inconclusive, timed out or not run), or a run that ended with another exit code than 0 (a hang or
 a crash) fails, with the cause in the message. The counts, the tests that do not pass and, when the
 run failed, the run's own messages go to the log and to the job summary. -ReportOnly turns tests
-that do not pass into a warning; no results, or a run that did not end cleanly, still fail.
+that do not pass into a warning, also when the run then ended early, as the core-linux job's
+report-only form always did; no results, or a run that ended with another exit code although
+every test that reported a result passed, still fail.
 
 A run checks that this system is the row's system, so a row cannot borrow another's settings.
 -DryRun prints the settings and the dotnet test line and runs nothing, on any system.
