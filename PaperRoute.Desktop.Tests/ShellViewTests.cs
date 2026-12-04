@@ -57,7 +57,9 @@ public sealed class ShellViewTests
     // and it shows the shell's notice as it changes. Extended to the notices
     // that stay (shell design B11 and section 6): the strip is the ContentInfo
     // landmark "Notices"; each notice that stays is a polite group named by
-    // its text, in the tree, its buttons named by their labels, above the
+    // its text, a control element in the tree (a Border's peer is not one by
+    // itself, and VoiceOver and Narrator meet only control elements), with
+    // the class of its kind, its buttons named by their labels, above the
     // status line, Failure above Warning though the Warning came first; a
     // result still changes the status line beside them; showing them does not
     // move the keyboard (the guide's "without moving you from where you are",
@@ -110,6 +112,7 @@ public sealed class ShellViewTests
                 var inTree = new HashSet<Control>(ReferenceEqualityComparer.Instance);
                 Collect(stripPeer, inTree);
                 string[][] labels = [["Try again", "Dismiss"], ["Open the settings folder"]];
+                string[] kinds = ["failure", "warning"];
                 double top = -1;
                 for (int index = 0; index < groups.Count; index++)
                 {
@@ -120,7 +123,10 @@ public sealed class ShellViewTests
                     Assert.AreEqual(AutomationLiveSetting.Polite, groupPeer.GetLiveSetting(), $"{name}: the live setting its peer reports.");
                     Assert.AreEqual(AutomationControlType.Group, groupPeer.GetAutomationControlType(), $"{name}: its control type.");
                     Assert.AreEqual(name, groupPeer.GetName(), $"{name}: the name its peer reports.");
+                    Assert.IsTrue(groupPeer.IsControlElement(), $"{name}: not a control element, so VoiceOver and Narrator skip it.");
                     Assert.Contains(group, inTree, $"{name}: not in the strip's automation tree.");
+                    CollectionAssert.AreEqual(new[] { kinds[index] }, group.Classes.Intersect(new[] { "failure", "warning", "info" }).ToArray(),
+                        $"{name}: the classes of its kind (Styles/Shell.axaml).");
                     CollectionAssert.AreEqual(labels[index],
                         group.GetVisualDescendants().OfType<Button>().Select(button => ControlAutomationPeer.CreatePeerForElement(button).GetName()).ToArray(),
                         $"{name}: its buttons, named by their labels.");
