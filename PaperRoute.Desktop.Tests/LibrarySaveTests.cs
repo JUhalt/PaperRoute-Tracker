@@ -656,18 +656,18 @@ public sealed class LibrarySaveTests
         [.. manuscripts.Select(manuscript =>
             $"{manuscript.Id}|{manuscript.Title}|{manuscript.CurrentStage}|{manuscript.Location}|{manuscript.Versions.Count}")];
 
-    private static string Hash(string file) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)));
+    internal static string Hash(string file) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)));
 
     // Every file under root, by its path relative to root ("/" between
     // folders), with a hash of its bytes.
-    private static IReadOnlyDictionary<string, string> FileState(string root) =>
+    internal static IReadOnlyDictionary<string, string> FileState(string root) =>
         Directory.GetFiles(root, "*", SearchOption.AllDirectories).ToDictionary(
             file => Path.GetRelativePath(root, file).Replace('\\', '/'),
             Hash,
             StringComparer.Ordinal);
 
     // The files added, removed or changed between two states.
-    private static string[] Changed(IReadOnlyDictionary<string, string> before, IReadOnlyDictionary<string, string> after) =>
+    internal static string[] Changed(IReadOnlyDictionary<string, string> before, IReadOnlyDictionary<string, string> after) =>
         [.. after.Keys.Union(before.Keys)
             .Where(file => !before.TryGetValue(file, out string? was) || !after.TryGetValue(file, out string? now) || was != now)
             .Order(StringComparer.Ordinal)];
@@ -675,7 +675,7 @@ public sealed class LibrarySaveTests
     // Returns once the session's running worker has ended: WaitForWork, run on
     // a thread of its own, so a wait that never returned fails the test
     // instead of hanging it.
-    private static void WaitForTheWorker(DiskLibrarySession session)
+    internal static void WaitForTheWorker(DiskLibrarySession session)
     {
         var thread = new Thread(() => session.WaitForWork()) { IsBackground = true, Name = "WaitForWork" };
         thread.Start();
@@ -685,7 +685,7 @@ public sealed class LibrarySaveTests
     // Holds the session's next piece of library work at the start of its
     // worker, on the worker's thread, until Release; work after it is not
     // held. The worker signals when it is held.
-    private sealed class HeldWork : IDisposable
+    internal sealed class HeldWork : IDisposable
     {
         private readonly DiskLibrarySession _session;
         private readonly ManualResetEventSlim _entered = new();

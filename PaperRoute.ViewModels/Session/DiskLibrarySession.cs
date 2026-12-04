@@ -1,11 +1,16 @@
 using System.Globalization;
+using System.Text.Json;
+using PaperRoute.ViewModels.ManuscriptPage;
 
 namespace PaperRoute.ViewModels.Session;
 
 // The one ILibrarySession: a library read from explicit folders (d1 3.1).
 // Every folder is given; nothing here resolves a default storage root, so a
 // session over a test's temporary folder can never reach the user's library.
-public sealed class DiskLibrarySession : ILibrarySession
+// It is also the manuscript page's store (IManuscriptStore; build 9's
+// design 2.5): the page's save, retry and delete are library work under the
+// same one state as the library save.
+public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 {
     // The kinds of library that may be saved (shell design 2.6), by a list of
     // those that may, never of those that may not: a kind added later, such as
@@ -29,8 +34,8 @@ public sealed class DiskLibrarySession : ILibrarySession
     private bool _loading;
     private Task? _worker;
 
-    // True from the start of a library save until it has published on the
-    // caller's context (IsWorking).
+    // True from the start of a write (the library save, a page save or a
+    // delete) until it has published on the caller's context (IsWorking).
     private bool _saving;
 
     // The repository whose load gave _manuscripts, kept so a save goes through
@@ -260,89 +265,293 @@ public sealed class DiskLibrarySession : ILibrarySession
         ObjectDisposedException.ThrowIf(_disposed, this);
         cancel.ThrowIfCancellationRequested();
 
-        // Off the interface thread, as today's save runs on a worker
-        // (Form1.LibraryWork.vb:89-99); the await comes back on the caller's
-        // context, where the outcome is published.
-        Task<string> worker;
+        Task<string>? worker = StartWrite<string>(repository =>
+        {
+            List<Manuscript> library = [.. _manuscripts];
+            return () => SaveLibrary(repository, library);
+        });
+        if (worker is null)
+        {
+            return SaveOutcome.Refused;
+        }
+
+        // Today's save catches every exception (Form1.vb:1643); FinishWrite
+        // lets out-of-memory through, as the load does (IsReadFailure), so the
+        // process does not carry on as if the save had merely failed. A
+        // failure sets SaveFailed; only a good save clears it.
+        return await FinishWrite(
+            worker,
+            SaveOutcome.Refused,
+            warning =>
+            {
+                SaveFailed = false;
+                return SaveOutcome.Saved(warning);
+            },
+            ex =>
+            {
+                SaveFailed = true;
+                return SaveOutcome.Failed(ex.Message);
+            });
+    }
+
+    // The manuscript page's way to the disk (build 9's design, 2.2 and 2.5;
+    // IManuscriptStore). Only the kinds that may save can: CanSave is the
+    // same list as IsReadOnly, so a snapshot, and any kind added later until
+    // it is allowed on purpose, refuses every page write (the author write
+    // and Delete included), as start-up's W1a guard "a session that cannot
+    // save" requires.
+    public bool CanSave => !IsReadOnly;
+
+    // The session's one state, seen from the page: a library save, a page
+    // save or a delete runs (IsWorking). Backup, restore and the restore's
+    // hand-over are not built yet (#434; start-up's W2).
+    public bool IsBusy => IsWorking;
+
+    // The #113 flag of the whole library: SaveFailed.
+    public bool LastLibrarySaveFailed => SaveFailed;
+
+    // The page's name for StateChanged: one event, raised as a write starts
+    // and once it has ended.
+    public event EventHandler? SaveStateChanged
+    {
+        add => StateChanged += value;
+        remove => StateChanged -= value;
+    }
+
+    public Manuscript? Find(Guid id) => _manuscripts.FirstOrDefault(manuscript => manuscript.Id == id);
+
+    // A fresh read of the author file, which the caller then owns. Throws
+    // InvalidDataException on a file that cannot be read.
+    public AuthorLibraryData ReadAuthorLibrary()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return new AuthorLibraryRepository(_dataDirectory).Load();
+    }
+
+    // The page's save (2.5, session steps 1 to 6): refused, writing nothing,
+    // while a load or another write runs, for a kind that cannot save, and
+    // before a load has read the library. On a worker: the author file first,
+    // and only when the delta is not empty, the delta added onto a fresh read
+    // of it; then the library, through the repository that loaded it, with
+    // the candidate in the original's place (or after the last record when the
+    // library lacks it). Memory changes only on the caller's context, once
+    // the worker has ended: after both writes, the candidate is copied into
+    // the session's record and SaveFailed clears; after a failure, the records
+    // stay as they were and SaveFailed stays as it was (D-8), and if the
+    // author file was written the session's author library is the one
+    // written and the result says so.
+    public async Task<ManuscriptSaveResult> SaveManuscriptAsync(Manuscript candidate, LibraryChanges delta, CancellationToken cancel)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(candidate);
+        ArgumentNullException.ThrowIfNull(delta);
+        cancel.ThrowIfCancellationRequested();
+
+        Task<PageWrite>? worker = StartWrite<PageWrite>(repository =>
+        {
+            List<Manuscript> library = [.. _manuscripts];
+            int at = library.FindIndex(manuscript => manuscript.Id == candidate.Id);
+            if (at >= 0)
+            {
+                library[at] = candidate;
+            }
+            else
+            {
+                library.Add(candidate);
+            }
+
+            LibraryChanges? added = delta.IsEmpty ? null : Copied(delta);
+            return () => WritePage(repository, library, added);
+        });
+        if (worker is null)
+        {
+            return ManuscriptSaveResult.Refused;
+        }
+
+        return await FinishWrite(worker, ManuscriptSaveResult.Refused, written =>
+        {
+            if (!written.Saved)
+            {
+                return Failed(written);
+            }
+
+            KeepAuthors(written);
+            Manuscript? original = Find(candidate.Id);
+            if (original is null)
+            {
+                _manuscripts = [.. _manuscripts, candidate];
+            }
+            else
+            {
+                ManuscriptCommit.CopyInto(candidate, original);
+            }
+
+            SaveFailed = false;
+            return ManuscriptSaveResult.Saved;
+        });
+    }
+
+    // "Save tries again" with nothing unsaved on the page: the library save
+    // itself (SaveAsync), so a failure keeps SaveFailed set.
+    public async Task<ManuscriptSaveResult> RetryLibrarySaveAsync(CancellationToken cancel)
+    {
+        SaveOutcome outcome = await SaveAsync(cancel);
+        return outcome.Kind switch
+        {
+            SaveOutcomeKind.Saved => ManuscriptSaveResult.Saved,
+            SaveOutcomeKind.Failed => ManuscriptSaveResult.Failed(MessageOf(outcome.Message), authorLibraryWritten: false),
+            _ => ManuscriptSaveResult.Refused,
+        };
+    }
+
+    // Delete Manuscript (D6): the library written without the record first;
+    // the record leaves memory only after that write succeeded. Refused, with
+    // nothing written, when the library does not hold the record, and as a
+    // page save is. A failure keeps the record and leaves SaveFailed as it
+    // was; a delete that wrote the library clears it.
+    public async Task<ManuscriptSaveResult> DeleteManuscriptAsync(Guid id, CancellationToken cancel)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        cancel.ThrowIfCancellationRequested();
+
+        List<Manuscript>? without = null;
+        Task<PageWrite>? worker = StartWrite<PageWrite>(repository =>
+        {
+            if (!_manuscripts.Any(manuscript => manuscript.Id == id))
+            {
+                return null;
+            }
+
+            List<Manuscript> library = [.. _manuscripts.Where(manuscript => manuscript.Id != id)];
+            without = library;
+            return () => WritePage(repository, library, added: null);
+        });
+        if (worker is null || without is not { } remaining)
+        {
+            return ManuscriptSaveResult.Refused;
+        }
+
+        return await FinishWrite(worker, ManuscriptSaveResult.Refused, written =>
+        {
+            if (!written.Saved)
+            {
+                return Failed(written);
+            }
+
+            _manuscripts = remaining;
+            SaveFailed = false;
+            return ManuscriptSaveResult.Saved;
+        });
+    }
+
+    // Starts a piece of library work that writes, under the one state
+    // (IsWorking, StateChanged): refused at once, with nothing written and
+    // nothing raised, for a kind that cannot save, before a load has read the
+    // library or after one that could not (a library that could not be read
+    // is never saved over), while a load or another write runs, and when
+    // prepare has nothing to write (null). Otherwise prepare runs on the
+    // caller's thread under the lock, copying what the worker will write, and
+    // the work runs off the interface thread, as today's save runs on a
+    // worker (Form1.LibraryWork.vb:89-99). Null when refused.
+    private Task<T>? StartWrite<T>(Func<ManuscriptRepository, Func<T>?> prepare)
+    {
         lock (_work)
         {
             if (IsReadOnly || _repository is null || _loading || _saving)
             {
-                return SaveOutcome.Refused;
+                return null;
+            }
+
+            Func<T>? work = prepare(_repository);
+            if (work is null)
+            {
+                return null;
             }
 
             _saving = true;
-            ManuscriptRepository repository = _repository;
-            List<Manuscript> library = [.. _manuscripts];
-            worker = Task.Run(() => SaveOnWorker(repository, library));
+            Task<T> worker = Task.Run(() =>
+            {
+                WorkerStarting?.Invoke();
+                return work();
+            });
             _worker = worker;
+            return worker;
         }
+    }
 
-        // A subscriber that throws here does not end the save: the finally
-        // waits for the worker and ends the save as usual, and the exception
-        // then leaves SaveAsync. The catch below takes only what the worker
-        // threw, so a subscriber's exception never sets SaveFailed.
-        SaveOutcome outcome = SaveOutcome.Refused;
+    // Ends a write started by StartWrite, back on the caller's context. A
+    // subscriber that throws as the write starts does not end it: the finally
+    // waits for the worker and ends the write as usual (EndWork), and the
+    // exception then leaves the call. Only what the worker threw reaches
+    // failed (out-of-memory never does), so a subscriber's exception neither
+    // sets nor clears SaveFailed. Without failed, what the worker threw leaves
+    // the call once the write has ended.
+    private async Task<TOutcome> FinishWrite<T, TOutcome>(
+        Task<T> worker,
+        TOutcome unfinished,
+        Func<T, TOutcome> succeeded,
+        Func<Exception, TOutcome>? failed = null)
+    {
+        TOutcome outcome = unfinished;
         try
         {
             StateChanged?.Invoke(this, EventArgs.Empty);
         }
         finally
         {
+            Action publish = () => { };
             try
             {
-                outcome = SaveOutcome.Saved(await worker);
+                T result = await worker;
+                publish = () => outcome = succeeded(result);
             }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
+            catch (Exception ex) when (failed is { } fail && ex is not OutOfMemoryException)
             {
-                // Today's save catches every exception (Form1.vb:1643). This
-                // one lets out-of-memory through, as the load does
-                // (IsReadFailure), so the process does not carry on as if the
-                // save had merely failed.
-                outcome = SaveOutcome.Failed(ex.Message);
+                publish = () => outcome = fail(ex);
             }
             finally
             {
-                EndSave(outcome);
+                EndWork(publish);
             }
         }
 
         return outcome;
     }
 
-    // Ends a library save once its worker has ended, on the caller's context.
-    // The outcome is Refused here only when the worker ran out of memory,
-    // which leaves SaveFailed as it was. LibraryChanged is raised even when a
-    // subscriber of StateChanged throws, so a render the Board held during the
-    // save is not lost.
-    private void EndSave(SaveOutcome outcome)
+    // Ends a write once its worker has ended, on the caller's context: what
+    // the write changes in memory, then IsWorking false, then StateChanged and
+    // LibraryChanged. LibraryChanged is raised even when a subscriber of
+    // StateChanged throws, so a render the Board held during the write is not
+    // lost.
+    private void EndWork(Action publish)
     {
-        lock (_work)
-        {
-            _saving = false;
-        }
-
-        if (outcome.Kind != SaveOutcomeKind.Refused)
-        {
-            SaveFailed = outcome.Kind == SaveOutcomeKind.Failed;
-        }
-
         try
         {
-            StateChanged?.Invoke(this, EventArgs.Empty);
+            publish();
         }
         finally
         {
-            LibraryChanged?.Invoke(this, EventArgs.Empty);
+            lock (_work)
+            {
+                _saving = false;
+            }
+
+            try
+            {
+                StateChanged?.Invoke(this, EventArgs.Empty);
+            }
+            finally
+            {
+                LibraryChanged?.Invoke(this, EventArgs.Empty);
+            }
         }
     }
 
-    // The save itself, on the worker: the library as the caller's context
-    // copied it, through the repository that loaded it. Returns the
-    // repository's warning of folders a file in use kept in place.
-    private string SaveOnWorker(ManuscriptRepository repository, List<Manuscript> library)
+    // The library write, on the worker: the list the caller's context copied,
+    // through the repository that loaded it. Returns the repository's warning
+    // of folders a file in use kept in place.
+    private string SaveLibrary(ManuscriptRepository repository, List<Manuscript> library)
     {
-        WorkerStarting?.Invoke();
         if (IsReadOnly)
         {
             throw new InvalidOperationException("This library cannot be saved.");
@@ -356,6 +565,103 @@ public sealed class DiskLibrarySession : ILibrarySession
 #pragma warning restore RS0030
         return repository.LastSaveWarning ?? string.Empty;
     }
+
+    // A page save or a delete, on the worker (2.5, steps 3 and 4). Each file
+    // alone is written atomically; no call writes both as one step, so the
+    // author file goes first: a library on disk then never names a person
+    // missing on disk, and a failure between the two leaves only records no
+    // manuscript on disk names (today's order, EditManuscriptForm.vb:4653-4667).
+    // What a write throws comes back as the result, with the author library
+    // written if it was; out-of-memory goes through.
+    private PageWrite WritePage(ManuscriptRepository repository, List<Manuscript> library, LibraryChanges? added)
+    {
+        AuthorLibraryData? authors = null;
+        if (added is not null)
+        {
+            try
+            {
+                authors = WriteAuthors(added);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                return new PageWrite(false, MessageOf(ex.Message), null);
+            }
+        }
+
+        try
+        {
+            SaveLibrary(repository, library);
+            return new PageWrite(true, string.Empty, authors);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return new PageWrite(false, MessageOf(ex.Message), authors);
+        }
+    }
+
+    // The delta onto a fresh read of the author file, written back (2.5 step
+    // 3). Load throws on a file it cannot read, so the delta is never written
+    // over a damaged file as if it were empty; the page's own records are
+    // added only where the file lacks their id, so another writer's record is
+    // never dropped, journals included.
+    private AuthorLibraryData WriteAuthors(LibraryChanges added)
+    {
+        if (IsReadOnly)
+        {
+            throw new InvalidOperationException("This library cannot be saved.");
+        }
+
+        var authors = new AuthorLibraryRepository(_dataDirectory);
+        AuthorLibraryData onDisk = authors.Load();
+        added.ApplyTo(onDisk);
+
+        // The author file's one write (build 9's design 2.5 step 3): only for
+        // a kind that may save, into the data folder this session was given,
+        // which FullPath admits only inside the temporary folder.
+#pragma warning disable RS0030
+        authors.Save(onDisk);
+#pragma warning restore RS0030
+        return onDisk;
+    }
+
+    // A failed page write, on the caller's context: the author file may have
+    // been written first (2.5 step 6).
+    private ManuscriptSaveResult Failed(PageWrite written)
+    {
+        KeepAuthors(written);
+        return ManuscriptSaveResult.Failed(written.Message, written.Authors is not null);
+    }
+
+    // When a page write wrote the author file, the session's author library
+    // becomes the one written, whether the library write after it succeeded
+    // (2.5 step 5) or failed (step 6).
+    private void KeepAuthors(PageWrite written)
+    {
+        if (written.Authors is not null)
+        {
+            AuthorLibrary = written.Authors;
+            SearchIndex = new AuthorLibrarySearchIndex(written.Authors);
+        }
+    }
+
+    // The delta's records copied on the caller's context, so the worker's
+    // write, which normalises what it writes in place, never touches the
+    // page's own objects.
+    private static LibraryChanges Copied(LibraryChanges delta)
+    {
+        var copy = new LibraryChanges();
+        copy.Authors.AddRange(Cloned(delta.Authors));
+        copy.Affiliations.AddRange(Cloned(delta.Affiliations));
+        copy.Journals.AddRange(Cloned(delta.Journals));
+        copy.TagColors.AddRange(Cloned(delta.TagColors));
+        return copy;
+    }
+
+    private static List<T> Cloned<T>(List<T> records) =>
+        JsonSerializer.Deserialize<List<T>>(JsonSerializer.Serialize(records)) ?? [];
+
+    private static string MessageOf(string message) =>
+        string.IsNullOrWhiteSpace(message) ? "The library could not be saved." : message;
 
     public bool WaitForWork()
     {
@@ -535,6 +841,10 @@ public sealed class DiskLibrarySession : ILibrarySession
 
         return full;
     }
+
+    // What a page write did on its worker: Saved when the library was
+    // written; Authors is the author library written, or null when none was.
+    private sealed record PageWrite(bool Saved, string Message, AuthorLibraryData? Authors);
 
     private sealed record LoadResult(
         IReadOnlyList<Manuscript> Manuscripts,
