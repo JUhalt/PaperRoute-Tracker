@@ -67,6 +67,12 @@ public partial class MainWindow : Window
         RailPages.AddHandler(KeyDownEvent, OnRailPagesKeyDown);
         PageHost.RailStop = () => RailPageButtons().FirstOrDefault(item => item.IsTabStop);
         PageHost.OpenPopups = _openPopups;
+        // When a notice button takes away the last notice button, the keyboard
+        // goes to the page's first stop, else to the rail's (shell design 3.2
+        // and 6; the strip handles the other cases).
+        NoticeStrip.NoStopLeft = () =>
+            (PageHost.Children.FirstOrDefault(page => page.IsVisible) is { } shown ? global::Avalonia.Input.FocusManager.FindFirstFocusableElement(shown) : null)
+            ?? RailPageButtons().FirstOrDefault(item => item.IsTabStop);
         DataContextChanged += (_, _) =>
         {
             var shell = DataContext as ShellViewModel;

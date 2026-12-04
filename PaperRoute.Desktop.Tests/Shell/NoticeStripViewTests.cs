@@ -115,6 +115,65 @@ public sealed class NoticeStripViewTests : StorageCheckedTests
         Assert.AreEqual("Loaded 7 manuscripts from local storage.", status, "The status line stays beside a notice and after it.");
     }
 
+    // After a notice button the keyboard stays on the strip (section 6, "Focus
+    // moves"), also when the button takes its own notice away, as a Dismiss
+    // does: it goes to the first button of the notice now in that place, here
+    // the Warning's; when the last notice goes, to the page's first stop (the
+    // rule of section 3.2 for a page with no stop), never to nothing, from
+    // where the next Tab would start again at the rail. A button that moves
+    // the keyboard itself, as one that navigates does, keeps it where it went.
+    [TestMethod]
+    public void AButtonThatTakesItsNoticeAwayLeavesTheKeyboardOnTheStrip()
+    {
+        using DiskLibrarySession session = OpenSession();
+
+        (string afterDismiss, string afterTheLast, bool onThePagesFirstStop, string afterMoving) = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light);
+            var interactions = (IInteractions)board.Shell;
+            interactions.Show(new StandingNotice("settings-unreadable", "Your settings could not be read; PaperRoute started with its defaults.", NoticeKind.Warning,
+                [new NoticeAction("Open the settings folder", new RelayCommand(() => interactions.Withdraw("settings-unreadable")))]));
+            interactions.Show(new StandingNotice("save-failed", "Warning: latest changes were not saved.", NoticeKind.Failure,
+                [new NoticeAction("Try again", new RelayCommand(() => { })), new NoticeAction("Dismiss", new RelayCommand(() => interactions.Withdraw("save-failed")))]));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.IsTrue(Buttons(board.Window)[1].Focus(NavigationMethod.Tab), "The Dismiss button takes the keyboard.");
+            board.Press(Key.Enter);
+            Dispatcher.UIThread.RunJobs();
+            string dismissed = Describe(FocusWalk.Focused(board.Window));
+
+            board.Press(Key.Enter);
+            Dispatcher.UIThread.RunJobs();
+            object? last = FocusWalk.Focused(board.Window);
+            PageHost host = board.Window.FindControl<PageHost>("PageHost") ?? throw new AssertFailedException("The window has no page host.");
+            Control page = host.Children.Single(child => child.IsVisible);
+            bool firstStop = last is not null && ReferenceEquals(last, FocusManager.FindFirstFocusableElement(page));
+            string lastText = Describe(last);
+
+            Control rail = board.Window.FindControl<Border>("Rail") ?? throw new AssertFailedException("The window has no rail.");
+            RadioButton railStop = rail.GetVisualDescendants().OfType<RadioButton>().First(item => item.IsTabStop);
+            interactions.Show(new StandingNotice("update", "PaperRoute 1.1.1 is ready.", NoticeKind.Info,
+                [new NoticeAction("Open", new RelayCommand(() =>
+                {
+                    railStop.Focus(NavigationMethod.Tab);
+                    interactions.Withdraw("update");
+                }))]));
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsTrue(Buttons(board.Window)[0].Focus(NavigationMethod.Tab), "The Open button takes the keyboard.");
+            board.Press(Key.Enter);
+            Dispatcher.UIThread.RunJobs();
+            return (dismissed, lastText, firstStop, Describe(FocusWalk.Focused(board.Window)));
+        });
+
+        Assert.AreEqual("Button 'Open the settings folder'", afterDismiss, "After Dismiss, with the Warning still shown, the keyboard is on the Warning's button.");
+        Assert.AreNotEqual("nothing", afterTheLast, "After the last notice went, the keyboard is on nothing.");
+        Assert.IsTrue(onThePagesFirstStop, $"After the last notice went, the keyboard is on {afterTheLast}, not on the page's first stop.");
+        Assert.AreEqual("RadioButton 'Board'", afterMoving, "A button that moved the keyboard itself does not keep it there.");
+    }
+
+    private static string Describe(object? focused) =>
+        focused is Control control ? $"{control.GetType().Name} '{AutomationProperties.GetName(control)}'" : "nothing";
+
     // Tab reaches the strip's buttons last: after the rail and every stop of
     // the page, the Failure notice's two buttons, then the Warning notice's
     // one, the order the strip shows them in, though the Warning was shown
