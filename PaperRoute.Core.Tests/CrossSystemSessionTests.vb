@@ -24,8 +24,9 @@ Imports ManuscriptPipeline.Services
 ' system, and the same as the golden file recorded from a CI run.
 '
 ' The tests in the category SameDataEverywhere compare with checked-in
-' files recorded in UTC with the en-US culture, so they run only on the two
-' CI runners (design 7.3); Build-ReleaseCandidate.ps1 leaves them out. Each
+' files recorded in UTC with the en-US culture, so they run only on the CI
+' runners (design 7.3): Windows and Linux judge them, the two Macs report
+' them; Build-ReleaseCandidate.ps1 leaves them out. Each
 ' attaches what it made to the test results, which is where a missing
 ' golden file or backup is taken from (Fixtures\CrossSystem\README.md).
 ' RootOverride stands in for every default root, so the class does not run
@@ -171,6 +172,17 @@ Public Class CrossSystemSessionTests
     <TestCategory(SameDataEverywhere)>
     Public Sub ALinuxMadeBackupRestoresToTheGoldenLibrary()
         AssertCheckedInBackupRestoresToTheGoldenLibrary("linux", "the Core on Linux job's artifact PaperRoute-core-linux-results")
+    End Sub
+
+
+    ' Both Mac runners attach a macos-backup.zip. The two are not the same
+    ' bytes (each holds its own run's temporary folder and times), so both
+    ' are checked in, named for the runner, and both must restore.
+    <TestMethod>
+    <TestCategory(SameDataEverywhere)>
+    Public Sub AMacMadeBackupRestoresToTheGoldenLibrary()
+        AssertCheckedInBackupRestoresToTheGoldenLibrary("macos-arm64", "the trial-macos job's artifact PaperRoute-trial-macos-arm64 (where it is named macos-backup.zip)")
+        AssertCheckedInBackupRestoresToTheGoldenLibrary("macos-x64", "the trial-macos job's artifact PaperRoute-trial-macos-x64 (where it is named macos-backup.zip)")
     End Sub
 
 
