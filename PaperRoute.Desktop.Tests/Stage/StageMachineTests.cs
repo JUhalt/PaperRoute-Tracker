@@ -715,6 +715,13 @@ public sealed partial class StageMachineTests
         run.Finish(new FakeResult([new FakeRowSpec("Before the run")], run.Snapshot.Titles));
         panel.WaitFor(() => panel.Machine.Step == StageStep.Review, "The run did not end.");
         Assert.IsEmpty(session.Violations, "The run read the session: " + string.Join("; ", session.Violations));
+
+        // The rule's teeth: an adapter whose run reads the session is caught.
+        var watched = new WatchedSession([new Manuscript { Title = "Read in the run" }]);
+        var broken = new Panel((adapter, _) => adapter.TouchesTheSessionInRun = true, watched);
+        broken.RunToReview(FakeResult.Of(new FakeRowSpec("A row")));
+        CollectionAssert.Contains(watched.Violations.ToArray(), "Manuscripts was read on a thread other than the interface thread",
+            "The watched session did not see a run read it.");
     }
 
     [TestMethod]
@@ -736,6 +743,20 @@ public sealed partial class StageMachineTests
         session.EndSave();
         panel.WaitFor(() => save.IsCompleted, "The other host's save did not end.");
         Assert.IsEmpty(session.Violations, "The run read the session: " + string.Join("; ", session.Violations));
+
+        // The rule's teeth: a run that reads the session while the save runs
+        // is caught.
+        var watched = new WatchedSession([new Manuscript { Title = "Read during the save" }]);
+        var broken = new Panel((adapter, _) => adapter.TouchesTheSessionInRun = true, watched);
+        FakeRun brokenRun = broken.Run();
+        Task<SaveOutcome> brokenSave = broken.Ui.Enter(() => watched.SaveAsync(CancellationToken.None));
+        Assert.IsTrue(watched.WaitUntilNormalised(s_limit), "The second save did not start.");
+        brokenRun.Finish(FakeResult.Of(new FakeRowSpec("A row")));
+        broken.WaitFor(() => broken.Machine.Step == StageStep.Review, "The broken run did not end.");
+        CollectionAssert.Contains(watched.Violations.ToArray(), "Manuscripts was read while a library save ran",
+            "The watched session did not see a run read it during a save.");
+        watched.EndSave();
+        broken.WaitFor(() => brokenSave.IsCompleted, "The second save did not end.");
     }
 
     [TestMethod]
