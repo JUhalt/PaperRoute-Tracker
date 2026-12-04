@@ -19,8 +19,11 @@ and only through the codesign the caller passes in. A broken rule throws a
 message that starts with the rule's name, "Rule '<name>':", and names the input
 that broke it.
 
-ManualCertification/Test-PackRules.ps1 checks every function, with no network
-and no vpk. The packing script, .github/scripts/Pack-PaperRoute.ps1, imports it.
+ManualCertification/Test-PackRules.ps1 checks every function but
+Get-ReleaseRunAssets, which ManualCertification/Test-ReleaseAssetVerifier.ps1
+checks, with no network and no vpk. The packing script,
+.github/scripts/Pack-PaperRoute.ps1, and the release asset verifier,
+.github/scripts/Verify-ReleaseAssets.ps1, import it.
 #>
 Set-StrictMode -Version Latest
 Add-Type -AssemblyName System.Reflection.Metadata

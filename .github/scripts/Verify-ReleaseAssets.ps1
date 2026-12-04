@@ -23,9 +23,12 @@ SHA256SUMS.txt over everything; each uploaded file must have the size and
 SHA-256 its row's record gives, and each uploaded feed must list exactly its
 row's packages with the record's size and SHA-256 and every other field of
 the pack's own feed, which sits beside the record in releases/ with the size
-and SHA-256 the record gives it. The bundled runtime's
-notices are not checked in this way: each row checks them where its runtime
-pack was restored (release design 3.1, row 16).
+and SHA-256 the record gives it. Rows mode does not check the bundled
+runtime's notices: NT1 adds that check to each row's pack (release design
+3.1, row 16), and RW2, which first calls this mode, needs NT1 first. Rows mode
+takes the draft's body and RELEASE_NOTES.md from docs/releases/<version>.md;
+a rehearsal's notes path (packaging/rehearsal-notes.md) comes with RW2
+(release design 2.6).
 #>
 [CmdletBinding(DefaultParameterSetName = 'Windows')]
 param(
@@ -281,8 +284,9 @@ function Assert-NoticesNameRuntime([string] $NoticesPath, [string] $RuntimeVersi
 # Stage records the runtime and, before the draft can be published, checks
 # that the notices the release uploads name it; Verify checks only the draft
 # and the staged assets, so it needs no publish folder. Every row (VF1): the
-# runtime is the one every row record names, and the notices are checked per
-# row, where its runtime pack was restored.
+# runtime is the one every row record names. Rows mode does not check the
+# notices: NT1 adds that check to each row's pack (release design 3.1, row 16),
+# and RW2, which first calls this mode, needs NT1 first.
 if ($rowsMode) {
     $runtimeVersion = $run.RuntimeVersion
 } else {

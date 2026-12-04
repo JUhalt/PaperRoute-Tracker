@@ -589,6 +589,10 @@ Run-Case 'rows-stable-release-keeps-todays-windows-names' {
 } '' @{ Version = '1.1.0' }
 Run-Case 'rows-rehearsal-identity-stage-and-verify' {
     param($c)
+    # The fixture writes docs/releases/1.1.0-rehearsal.12.md, which the
+    # repository never holds: a rehearsal's notes path comes with RW2
+    # (release design 2.6), so this case does not show what a real rehearsal
+    # meets there.
     Assert-RowsDraftPasses $c
 } '' @{ Identity = 'rehearsal'; Version = '1.1.0-rehearsal.12'; Tag = 'rehearsal-12'; PackMode = 'rehearsal' }
 Run-Case 'rows-linux-row-without-appimage' {
