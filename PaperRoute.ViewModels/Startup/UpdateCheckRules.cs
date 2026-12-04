@@ -28,10 +28,10 @@ public static class UpdateCheckRules
 
     // Velopack did not install this copy (a plain build, or a publish run
     // from its folder): the record says installed false. Neither 0, a pass,
-    // nor 4, the exit code of a start that found no usable OpenSSL. It is the
-    // number of a start whose options were refused
-    // (StartupSequence.RefusedExitCode), which writes no record: the record
-    // tells the two apart.
+    // nor 4 (StartupSequence.NoOpenSslExitCode), the exit code of a start that
+    // found no usable OpenSSL. It is the number of a start whose options were
+    // refused (StartupSequence.RefusedExitCode), which writes no record: the
+    // record tells the two apart.
     public const int NotInstalledExitCode = 2;
 
     // Why the update check may not run with these options, or null when it
