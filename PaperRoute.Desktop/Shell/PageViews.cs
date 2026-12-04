@@ -19,6 +19,7 @@ public static class PageViews
         return page switch
         {
             PageBeingBuiltViewModel standIn => new PageBeingBuiltView { DataContext = standIn },
+            ManuscriptStandInViewModel manuscript => new ManuscriptStandInView { DataContext = manuscript },
             _ => null,
         };
     }

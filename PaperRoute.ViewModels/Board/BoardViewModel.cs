@@ -1,4 +1,3 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PaperRoute.ViewModels.Session;
@@ -13,11 +12,12 @@ namespace PaperRoute.ViewModels.Board;
 // today become LibraryChanged and the filter changes here.
 //
 // The cards' commands (step 9) are here, as d1 3.3 lists them: opening a card
-// and viewing its route give the trial's notices (d1 1.2), and the tag strip
-// puts a card's first tag in the search. View in Deadlines and the welcome's
-// two page links open their pages (shell design B6b); the welcome's other
-// buttons and links give the trial's notices. A shelf
-// is realized (its cards made by the view) when it is first shown (d1 4.4).
+// opens its manuscript and View route opens it at its Route section (shell
+// design B10), and the tag strip puts a card's first tag in the search. View
+// in Deadlines and the welcome's two page links open their pages (shell
+// design B6b); the welcome's other buttons and links give the trial's
+// notices. A shelf is realized (its cards made by the view) when it is first
+// shown (d1 4.4).
 // It is a page (shell design 2.3): titled, kept, and never refusing a leave.
 public sealed partial class BoardViewModel : ObservableObject, IPage
 {
@@ -134,10 +134,8 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
         _session.LibraryChanged += OnLibraryChanged;
     }
 
-    // Opening a card and viewing its route (d1 1.2), with the card's title.
-    public const string OpenNoticeFormat = "Opening a manuscript is not part of the trial: {0}.";
-
-    public const string RouteNoticeFormat = "Viewing the route is not part of the trial: {0}.";
+    // The manuscript page's section View route opens (shell design B10).
+    public const string RouteSection = "Route";
 
     // Raised when a card is opened (its body, its title, Enter or bare Space
     // on the title); today the manuscript page opens (Form1.vb:3352-3372).
@@ -160,9 +158,10 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
     // shell is made, and then a notice is dropped.
     public IInteractions? Interactions { get; set; }
 
-    // The one way to switch pages (shell design 2.2), which View in Deadlines
-    // and the welcome's page links take. Null until the shell is made, and
-    // then a link does nothing.
+    // The one way to switch pages (shell design 2.2), which a card, View
+    // route, View in Deadlines and the welcome's page links take. Null until
+    // the shell is made, and then they move nothing (a card still raises
+    // OpenRequested).
     public INavigator? Navigator { get; set; }
 
     // The page host's name while the Board is shown.
@@ -351,9 +350,11 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
         }
     }
 
-    // A card opened (d1 1.2): OpenRequested, and the notice. Nothing else.
+    // A card opened: OpenRequested, then its manuscript's page (today's
+    // OpenManuscript, Form1.ManuscriptPage.vb:96-127; shell design B10),
+    // through the navigator as every page is.
     [RelayCommand]
-    private void OpenCard(CardViewModel? card)
+    private async Task OpenCardAsync(CardViewModel? card)
     {
         if (card is null)
         {
@@ -361,16 +362,20 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
         }
 
         OpenRequested?.Invoke(this, card);
-        Interactions?.Notice(string.Format(CultureInfo.CurrentCulture, OpenNoticeFormat, card.Title));
+        if (Navigator is { } navigator)
+        {
+            await navigator.GoAsync(new PageRequest(PageKey.Manuscript, card.Id));
+        }
     }
 
-    // "View route →" (d1 1.2): the notice only.
+    // "View route →": the card's manuscript at its Route section (shell
+    // design B10). Not an open: OpenRequested is not raised.
     [RelayCommand]
-    private void ViewRoute(CardViewModel? card)
+    private async Task ViewRouteAsync(CardViewModel? card)
     {
-        if (card is not null)
+        if (card is not null && Navigator is { } navigator)
         {
-            Interactions?.Notice(string.Format(CultureInfo.CurrentCulture, RouteNoticeFormat, card.Title));
+            await navigator.GoAsync(new PageRequest(PageKey.Manuscript, card.Id, RouteSection));
         }
     }
 

@@ -76,7 +76,8 @@ public sealed class CallSiteTests : StorageCheckedTests
         Assert.Contains("INavigator.GoAsync", ShellCommands(), "The reader of the shell's commands is broken.");
     }
 
-    // The gate's tooth: it stays shut on today's stand-in and opens on any
+    // The gate's tooth: it stays shut on today's stand-ins (the page being
+    // built, and since B10 the manuscript page's own) and opens on any
     // other manuscript page, the frame itself or a page that holds it and is
     // not the guard (as LeaveQuestionTests' stand-in does), so a V1a page of
     // either shape makes the check read real commands.
@@ -84,6 +85,7 @@ public sealed class CallSiteTests : StorageCheckedTests
     public void TheGateOpensOnAnyRealManuscriptPage()
     {
         Assert.IsFalse(IsAManuscriptPage(new PageBeingBuiltViewModel("Manuscript", "#424")), "The gate opened on the page being built.");
+        Assert.IsFalse(IsAManuscriptPage(new ManuscriptStandInViewModel(new MemorySession([], Papers.Today), "#424")), "The gate opened on the manuscript page's stand-in.");
         Assert.IsTrue(IsAManuscriptPage(new FakePage(PageKey.Manuscript)), "The gate stays shut on a manuscript page that is not itself the guard.");
     }
 
@@ -95,7 +97,7 @@ public sealed class CallSiteTests : StorageCheckedTests
         return IsAManuscriptPage(PageCatalog.Standard.Find(PageKey.Manuscript).Make(navigator.Services));
     }
 
-    private static bool IsAManuscriptPage(IPage page) => page is not PageBeingBuiltViewModel;
+    private static bool IsAManuscriptPage(IPage page) => page is not (PageBeingBuiltViewModel or ManuscriptStandInViewModel);
 
     // The commands the shell declares: its view model's commands and public
     // methods, and its navigator's methods, as "Type.Member".

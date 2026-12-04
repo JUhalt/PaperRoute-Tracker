@@ -75,14 +75,15 @@ public sealed class ShellWindowTests : StorageCheckedTests
     // afresh on each visit, so the host drops its view when it is left.
     // Online opens Settings at its Online section (3.1 row 12), and Settings'
     // item says "Current page" then too; Help gives F1's notice until the Help
-    // panel (B9), and the manuscript page, off the rail, has its view too, so
-    // every page of the catalog has one (PageViews).
+    // panel (B9), and the manuscript page, off the rail, has its view too (its
+    // own stand-in since B10, which ManuscriptRouteTests covers), so every
+    // page of the catalog has one (PageViews).
     [TestMethod]
     public void EveryRailPageOpensItsPage()
     {
         using DiskLibrarySession session = OpenSession();
         Dictionary<PageKey, string> issues = PageCatalog.Standard.Rows
-            .Where(row => row.Key != PageKey.Board)
+            .Where(row => row.Key != PageKey.Board && row.Key != PageKey.Manuscript)
             .ToDictionary(row => row.Key, row => ((PageBeingBuiltViewModel)row.Make(null!)).Issue);
 
         List<string> problems = Headless.Run(() =>
@@ -146,7 +147,12 @@ public sealed class ShellWindowTests : StorageCheckedTests
 
             Assert.IsTrue(board.Shell.Navigator.GoAsync(new PageRequest(PageKey.Manuscript)).GetAwaiter().GetResult(), "The navigator did not show the manuscript page.");
             Dispatcher.UIThread.RunJobs();
-            found.AddRange(Shown(board, host, PageKey.Manuscript, "Manuscript", issues));
+            List<Control> manuscriptViews = [.. host.Children.Where(child => child.IsVisible)];
+            if (manuscriptViews.Count != 1 || manuscriptViews[0] is not ManuscriptStandInView || AutomationProperties.GetName(host) != "Manuscript")
+            {
+                found.Add($"Manuscript: the host, named \"{AutomationProperties.GetName(host)}\", shows {string.Join(", ", manuscriptViews.Select(view => view.GetType().Name))}, not the manuscript's stand-in (ManuscriptRouteTests)");
+            }
+
             return found;
         });
 
