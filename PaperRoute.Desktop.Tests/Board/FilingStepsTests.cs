@@ -136,6 +136,28 @@ public sealed class FilingStepsTests : StorageCheckedTests
         Assert.AreEqual("Restored from File Drawer to active Pipeline (filed Aug 17, 2026).", filed.History[^1].Note);
     }
 
+    // The added event is at the record's current stage (Form1.vb :3839 and
+    // :3892 read manuscript.CurrentStage; the Board design, 3.1 rows 6 and 8,
+    // "stage = current"). Today's records above are all in Draft, so a move
+    // and a restore are taken here at stages that are neither Draft nor the
+    // enum's first value.
+    [TestMethod]
+    [DataRow("move", PaperStage.Submitted)]
+    [DataRow("restore", PaperStage.UnderReview)]
+    public void TheEventIsAtTheRecordsCurrentStage(string action, PaperStage stage)
+    {
+        using var clock = new FixedClock(Instant);
+        Manuscript manuscript = action == "move" ? RejectedThreeTimes(clock.Local.Date) : FiledByImport(Reason);
+        manuscript.CurrentStage = stage;
+
+        UndoToken token = action == "move"
+            ? FilingSteps.File(manuscript, Reason, clock.Local)
+            : FilingSteps.Restore(manuscript, clock.Local);
+
+        Assert.AreEqual(stage, manuscript.CurrentStage, $"The {action} changed the stage.");
+        Assert.AreEqual(stage, token.Added.Stage, $"The {action}'s event is not at the current stage.");
+    }
+
     // Undo puts back the location, the date and the reason and removes the
     // one event the action added: every field, the history list included,
     // equals what it was before (a JSON copy of every property, the form of
