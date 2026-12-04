@@ -15,7 +15,9 @@
 # and Dark, and none that is marked (EveryBridgedKeyExistsInFluent), and every row keeps Fluent's type
 # (EveryBridgedKeyKeepsFluentsType). An upgrade of Avalonia reads the files again and regenerates this list in its own
 # pull request. At tag 12.2.1 the six control files and AdornerLayer.xaml are unchanged, no key is renamed, and
-# ScrollBarButtonBackgroundDisabled gains a definition (Transparent), so its mark goes then.
+# ScrollBarButtonBackgroundDisabled gains a definition (Transparent), so the pull request that takes 12.2.1 removes its
+# "undefined" cell, or EveryBridgedKeyExistsInFluent fails. Separator.xaml's key, SystemControlForegroundBaseMediumLowBrush,
+# is not listed: many of Fluent's parts share it, so Board.axaml draws a menu's separators in the card border instead.
 ComboBoxDropDownBackground	ComboBox.xaml:169
 ComboBoxDropDownBorderBrush	ComboBox.xaml:170
 MenuFlyoutItemBackground	MenuItem.xaml:59

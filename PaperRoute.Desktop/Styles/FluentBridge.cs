@@ -31,6 +31,10 @@ namespace PaperRoute.Desktop.Styles;
 // the selection pair (the accent and the text on it), as Windows draws its
 // own menus: the rows with a contrast token.
 //
+// A menu's separators are not a row: Fluent's Separator reads a key that
+// many of its parts share, so a rule of Board.axaml draws a menu's separators
+// in the card border instead (FluentPopupTests checks them).
+//
 // FluentBridgeTests holds the table to the list and to Fluent, in every
 // variant; the style gallery shows each part so the legibility rules judge it.
 public static class FluentBridge

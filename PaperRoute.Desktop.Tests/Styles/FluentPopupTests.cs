@@ -33,7 +33,8 @@ public sealed class FluentPopupTests : StorageCheckedTests
     // (MenuFlyout.ShowAt on the ⋯ button), against the gallery's hosted menu:
     // the menu's background, an off item's text colour (every item of the
     // trial's card menu is off, d1 1.2, "Delete…" among them, the danger
-    // class over it) and that text's font, which must name Inter first, as
+    // class over it), its separators' colour, which must be the card border's
+    // (Board.axaml), and the off item's font, which must name Inter first, as
     // the window's text does (EveryTextOnTheBoardAndGalleryResolvesToInter).
     // A picture of each real menu, card-menu-<case>.png, is cut from the
     // window's frame around it.
@@ -52,7 +53,7 @@ public sealed class FluentPopupTests : StorageCheckedTests
                 return MenuLook.Of(menu, menu.Items.OfType<MenuItem>().Single(item => item.Name == "MenuItemOff"));
             });
 
-            MenuLook real = Sweep.Show(board, themeCase, (window, _) =>
+            (MenuLook real, Color border) = Sweep.Show(board, themeCase, (window, _) =>
             {
                 Easing.WaitUntilSteady(window);
                 (CardView card, MenuFlyoutPresenter menu) = OpenCardMenu(window);
@@ -66,7 +67,10 @@ public sealed class FluentPopupTests : StorageCheckedTests
                         $"card-menu-{themeCase.Name.ToLowerInvariant()}",
                         TestContext,
                         new PixelRect(around.X - PictureMargin, around.Y - PictureMargin, around.Width + (2 * PictureMargin), around.Height + (2 * PictureMargin)));
-                    return MenuLook.Of(menu, delete);
+                    Color cardBorder = window.TryFindResource("CardBorderBrush", window.ActualThemeVariant, out object? brush) && brush is ISolidColorBrush solid
+                        ? solid.Color
+                        : throw new AssertFailedException($"{themeCase}: the window finds no CardBorderBrush.");
+                    return (MenuLook.Of(menu, delete), cardBorder);
                 }
                 finally
                 {
@@ -75,26 +79,34 @@ public sealed class FluentPopupTests : StorageCheckedTests
                 }
             });
 
-            TestContext.WriteLine($"{themeCase}: hosted {hosted}; real {real}.");
+            TestContext.WriteLine($"{themeCase}: hosted {hosted}; real {real}; card border {MenuLook.Name(border)}.");
             faults.AddRange(hosted.Against(real, themeCase.Name));
             if (real.Family != "Inter")
             {
                 faults.Add($"{themeCase}: the real menu's item text names {real.Family} first, not Inter.");
             }
+
+            if (real.SeparatorInk != border)
+            {
+                faults.Add($"{themeCase}: the real menu's separators are {MenuLook.Name(real.SeparatorInk)}, not the card border's {MenuLook.Name(border)}.");
+            }
         }
 
         Assert.IsEmpty(faults, "The real card menu against the gallery's specimen:" + Environment.NewLine + string.Join(Environment.NewLine, faults));
 
-        // Teeth: the comparison names a menu whose background and ink differ,
-        // as Fluent's own colours did before the bridge.
-        MenuLook light = new(Color.Parse("#FFFFFF"), Color.Parse("#6B7280"), "Inter");
+        // Teeth of the comparison itself, on made-up looks, not on a menu
+        // drawn by Fluent: a real menu in Fluent 12.1.6's own Light colours
+        // (its menu background #F2F2F2, its off ink and separator #66000000)
+        // against a specimen in the tokens' is named on every count.
+        MenuLook light = new(Color.Parse("#FFFFFF"), Color.Parse("#6B7280"), Color.Parse("#DAE4E7"), "Inter");
         CollectionAssert.AreEqual(
             new[]
             {
-                "Light: the real menu's background is #FFF3F3F3, not the specimen's #FFFFFFFF.",
+                "Light: the real menu's background is #FFF2F2F2, not the specimen's #FFFFFFFF.",
                 "Light: the real menu's off item is #66000000, not the specimen's #FF6B7280.",
+                "Light: the real menu's separators are #66000000, not the specimen's #FFDAE4E7.",
             },
-            light.Against(light with { Background = Color.Parse("#F3F3F3"), OffInk = Color.Parse("#66000000") }, "Light").ToArray(),
+            light.Against(light with { Background = Color.Parse("#F2F2F2"), OffInk = Color.Parse("#66000000"), SeparatorInk = Color.Parse("#66000000") }, "Light").ToArray(),
             "A real menu in Fluent's own colours.");
     }
 
@@ -190,15 +202,22 @@ public sealed class FluentPopupTests : StorageCheckedTests
         return new PixelRect(left, top, (int)Math.Ceiling(rect.Right) - left, (int)Math.Ceiling(rect.Bottom) - top);
     }
 
-    // What a menu draws with: its background, an off item's text colour, and
-    // the first family that text's font names.
-    private sealed record MenuLook(Color? Background, Color? OffInk, string Family)
+    // What a menu draws with: its background, an off item's text colour, its
+    // separators' colour (none if it has none, and a fault if they differ),
+    // and the first family the off item's font names.
+    private sealed record MenuLook(Color? Background, Color? OffInk, Color? SeparatorInk, string Family)
     {
         public static MenuLook Of(MenuFlyoutPresenter menu, MenuItem off)
         {
             TextBlock text = off.GetVisualDescendants().OfType<ContentPresenter>().Single(presenter => presenter.Name == "PART_HeaderPresenter")
                 .GetVisualDescendants().OfType<TextBlock>().First(block => !string.IsNullOrEmpty(block.Text));
-            return new MenuLook(ColourOf(menu.Background), ColourOf(text.Foreground), text.FontFamily.FamilyNames.PrimaryFamilyName);
+            Color?[] separators = [.. menu.Items.OfType<Separator>().Select(separator => ColourOf(separator.Background)).Distinct()];
+            if (separators.Length > 1)
+            {
+                throw new AssertFailedException($"The menu's separators differ: {string.Join(", ", separators.Select(Name))}.");
+            }
+
+            return new MenuLook(ColourOf(menu.Background), ColourOf(text.Foreground), separators.SingleOrDefault(), text.FontFamily.FamilyNames.PrimaryFamilyName);
         }
 
         // Where the real menu differs from this, the specimen.
@@ -214,15 +233,20 @@ public sealed class FluentPopupTests : StorageCheckedTests
                 yield return $"{themeCase}: the real menu's off item is {Name(real.OffInk)}, not the specimen's {Name(OffInk)}.";
             }
 
+            if (real.SeparatorInk != SeparatorInk)
+            {
+                yield return $"{themeCase}: the real menu's separators are {Name(real.SeparatorInk)}, not the specimen's {Name(SeparatorInk)}.";
+            }
+
             if (real.Family != Family)
             {
                 yield return $"{themeCase}: the real menu's item text names {real.Family} first, not the specimen's {Family}.";
             }
         }
 
-        public override string ToString() => $"background {Name(Background)}, off item {Name(OffInk)}, font {Family}";
+        public override string ToString() => $"background {Name(Background)}, off item {Name(OffInk)}, separators {Name(SeparatorInk)}, font {Family}";
 
-        private static string Name(Color? colour) => colour is { } c ? $"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}" : "no solid colour";
+        public static string Name(Color? colour) => colour is { } c ? $"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}" : "no solid colour";
 
         private static Color? ColourOf(IBrush? brush) => brush is ISolidColorBrush solid ? solid.Color : null;
     }

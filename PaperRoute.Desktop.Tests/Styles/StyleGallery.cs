@@ -391,7 +391,7 @@ internal sealed class StyleGallery : UserControl
     // Fluent's own parts, which the Fluent bridge colours (FluentBridge;
     // decision 10): a card's menu as a presenter hosted in the page, with an
     // item at rest, one hovered (:selected, as a pointer or the arrow keys
-    // select it) and the card menu's off "Delete…"; a tooltip, open; and a
+    // select it), and the card menu's separator and off "Delete…"; a tooltip, open; and a
     // scroller whose bar never hides, so the expanded bar, its track, thumb
     // and arrows, is drawn. A menu and a tooltip are popups in the app, which
     // only open on a click or a hover the sweeps do not make
@@ -403,7 +403,7 @@ internal sealed class StyleGallery : UserControl
     // foot of the left column, so nothing the gallery showed before moves.
     private static void AddFluentParts(StackPanel host)
     {
-        host.Children.Add(Caption("CaptionFluentParts", "MENU (REST, HOVERED, OFF), TOOLTIP, SCROLL BAR"));
+        host.Children.Add(Caption("CaptionFluentParts", "MENU (REST, HOVERED, SEPARATOR, OFF), TOOLTIP, SCROLL BAR"));
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
 
         var off = new MenuItem { Name = "MenuItemOff", Header = "Delete…", Classes = { "danger" }, IsEnabled = false };
@@ -416,6 +416,7 @@ internal sealed class StyleGallery : UserControl
             {
                 new MenuItem { Name = "MenuItemAtRest", Header = "Move to a stage" },
                 With(new MenuItem { Name = "MenuItemHovered", Header = "Hovered item" }, ":selected"),
+                new Separator { Name = "MenuSeparator" },
                 off,
             },
         };
