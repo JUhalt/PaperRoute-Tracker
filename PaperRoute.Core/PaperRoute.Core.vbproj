@@ -20,7 +20,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Anthropic" Version="13.16.0" />
+    <PackageReference Include="Anthropic" Version="13.17.0" />
     <PackageReference Include="ClosedXML" Version="0.105.1" />
     <!-- No DPAPI package here: the Windows key protection is in PaperRoute.Platform (core stage 2, step 8), which the app references and this library never does. -->
   </ItemGroup>
