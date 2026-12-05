@@ -1,0 +1,57 @@
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:notices="using:PaperRoute.ViewModels.Notices"
+        x:Class="PaperRoute.Desktop.Shell.NoticeStripView"
+        x:DataType="notices:NoticeStripViewModel"
+        Classes="notice-strip"
+        AutomationProperties.Name="Notices"
+        AutomationProperties.LandmarkType="ContentInfo">
+  <!--
+    The notice strip under the page (shell design 2.4 and 6; B11): the
+    notices that stay, above the status line, Failure first, then Warning,
+    then Info, the newest first within a kind (the model keeps that order).
+    Each is a polite group named by its text, with its buttons named by their
+    labels; the status line stays the polite text it was (Form1.vb:42-43,
+    647-664). Nothing here takes the keyboard: the strip is declared after
+    the page, so its buttons come after the page's stops in Tab order. With
+    no notice that stays, the list is hidden and out of the tree.
+  -->
+  <StackPanel>
+    <ItemsControl x:Name="StandingNotices" ItemsSource="{Binding StandingNotices}"
+                  IsVisible="{Binding !!StandingNotices.Count}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="notices:StandingNotice">
+          <Border Classes="notice"
+                  Classes.failure="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static notices:NoticeKind.Failure}}"
+                  Classes.warning="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static notices:NoticeKind.Warning}}"
+                  Classes.info="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static notices:NoticeKind.Info}}"
+                  AutomationProperties.AutomationId="{Binding Key, StringFormat='Notice.{0}'}"
+                  AutomationProperties.Name="{Binding Text}"
+                  AutomationProperties.ControlTypeOverride="Group"
+                  AutomationProperties.AccessibilityView="Control"
+                  AutomationProperties.LiveSetting="Polite">
+            <DockPanel>
+              <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Actions}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="8" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="notices:NoticeAction">
+                    <Button Classes="compact" Content="{Binding Label}" Command="{Binding Command}"
+                            AutomationProperties.Name="{Binding Label}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="notice-text" Text="{Binding Text}" />
+            </DockPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock x:Name="NoticeText" Classes="notice-status" Text="{Binding Status}" TextTrimming="CharacterEllipsis"
+               AutomationProperties.AutomationId="Notice"
+               AutomationProperties.LiveSetting="Polite" />
+  </StackPanel>
+</Border>

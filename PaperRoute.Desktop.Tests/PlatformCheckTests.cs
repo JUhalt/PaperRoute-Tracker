@@ -668,7 +668,7 @@ public sealed class PlatformCheckTests : StorageCheckedTests
             window.Show();
             Dispatcher.UIThread.RunJobs();
             string railBefore = shell.RailSummary;
-            TextBlock notice = window.FindControl<TextBlock>("NoticeText") ?? throw new AssertFailedException("No notice strip.");
+            TextBlock notice = Shell.NoticeStripViewTests.StatusLine(window);
             var shown = new List<string>();
             string railDuringDialog = string.Empty;
             var actions = new StandInActions { Chosen = [ChosenName] };

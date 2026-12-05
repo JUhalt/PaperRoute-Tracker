@@ -82,8 +82,10 @@ internal static class TokenPairs
     // each ink on the board, on a card and on a header, as today's pair list
     // has them, and on its own muted fill, as the success and info pills draw
     // it (Pill.axaml). The info and warning callouts (Card.axaml) put the
-    // page's ink on their muted fills. No view draws any of them yet; the
-    // style gallery does.
+    // page's ink on their muted fills. The style gallery draws them all. Of
+    // the views, only the notice strip draws any yet (Shell.axaml, B11): its
+    // notices put the page's ink on the info, warning or danger fill, the
+    // first two the callouts' pairs, the failure notice's its own.
     private static IEnumerable<TokenPair> TonePairs()
     {
         yield return new("success text on a page (no view yet)", "SuccessBrush", "BoardBackgroundBrush");
@@ -94,7 +96,8 @@ internal static class TokenPairs
         yield return new("info text on a card (no view yet)", "InfoBrush", "CardBackgroundBrush");
         yield return new("info text on a header (no view yet)", "InfoBrush", "HeaderBackgroundBrush");
         yield return new("an info pill (no view yet)", "InfoBrush", "InfoMutedBackgroundBrush");
-        yield return new("an info callout (no view yet)", "PrimaryTextBrush", "InfoMutedBackgroundBrush");
-        yield return new("a warning callout (no view yet)", "PrimaryTextBrush", "WarningMutedBackgroundBrush");
+        yield return new("an info callout (and an info notice in the notice strip)", "PrimaryTextBrush", "InfoMutedBackgroundBrush");
+        yield return new("a warning callout (and a warning notice in the notice strip)", "PrimaryTextBrush", "WarningMutedBackgroundBrush");
+        yield return new("a failure notice in the notice strip", "PrimaryTextBrush", "DangerMutedBackgroundBrush");
     }
 }
