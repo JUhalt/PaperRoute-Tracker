@@ -4,7 +4,7 @@ namespace PaperRoute.ViewModels.Online;
 // 6, 7 and 8; 2.6). The machine never names the core's OnlineAccess: it asks
 // this. The real one wraps the gate the new interface configures (ST7a, over
 // ST1's OnlineGate and FailureWords; ST10 adds the assistant's part); tests
-// give a fake. Every member but FailureWords is used on the interface thread.
+// give a fake. Every member but DescribeFailure is used on the interface thread.
 public interface IOnlineServices
 {
     // Why the service cannot run now, in today's words (Work offline, a
@@ -27,6 +27,9 @@ public interface IOnlineServices
 
     // The words for a run's failure. Called on the worker, before the run
     // returns, because putting a failure into words can read the key store
-    // (rule 3). serviceId is null for a stage that uses no network.
-    string FailureWords(string? serviceId, Exception error);
+    // (rule 3). serviceId is null for a stage that uses no network. Not named
+    // FailureWords: inside the real services that name would hide ST1's
+    // FailureWords class, whose For takes the service's name and gives null
+    // for a failure it has no sentence for, so the real one maps both.
+    string DescribeFailure(string? serviceId, Exception error);
 }

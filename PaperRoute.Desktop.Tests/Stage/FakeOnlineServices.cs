@@ -39,7 +39,7 @@ internal sealed class FakeOnlineServices : IOnlineServices
         return Task.CompletedTask;
     }
 
-    public string FailureWords(string? serviceId, Exception error)
+    public string DescribeFailure(string? serviceId, Exception error)
     {
         WordThreads.Enqueue(Environment.CurrentManagedThreadId);
         return WordsPrefix + error.Message;

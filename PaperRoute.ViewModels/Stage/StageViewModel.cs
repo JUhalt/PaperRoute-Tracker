@@ -523,7 +523,7 @@ public sealed partial class StageViewModel : ObservableObject
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                return RunEnd.Failed(services.FailureWords(serviceId, ex));
+                return RunEnd.Failed(services.DescribeFailure(serviceId, ex));
             }
         });
     }
