@@ -929,3 +929,9 @@ Write-Host $summary
 if ($env:GITHUB_STEP_SUMMARY) { $summary >> $env:GITHUB_STEP_SUMMARY }
 if ($failed.Count -gt 0) { throw ("$summary Failed: " + (@($failed | ForEach-Object { "$($_.Case) ($($_.Detail))" }) -join '; ')) }
 if ($results.Count -lt $definedCases) { throw "$summary This file defines $definedCases cases, so some did not run." }
+
+# A case that runs a script or a tool leaves that program's exit code in
+# $LASTEXITCODE: the class judge's last input is refused with 1, on purpose.
+# The workflow's shell ends a step with whatever is left there, so a run in
+# which every case passed failed its step. Every case passed here: the code is 0.
+$global:LASTEXITCODE = 0
