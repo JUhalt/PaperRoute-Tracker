@@ -189,7 +189,7 @@ public sealed class R2Tests
         Assert.IsEmpty(Rules.R2ContrastFindings("hc1", ContrastTheme.Colors(SystemContrastColors.Hc1), pairs), "Real hc1 passes.");
 
         // Check 1: a token the role table does not know.
-        string[] keys = [.. Tokens, .. ThemeTokens.DerivedKeys, "UnmappedTestBrush"];
+        string[] keys = [.. Tokens, .. ThemeTokens.DerivedKeys, .. Rules.R2BridgeRoles.Keys, "UnmappedTestBrush"];
         Assert.AreEqual(
             "UnmappedTestBrush has no system role",
             string.Join(Environment.NewLine, Rules.R2RoleFindings(keys, Rules.R2Roles())),
@@ -301,8 +301,12 @@ public sealed class R2Tests
                             local.Add(new Finding("R2", themeCase.Name, "the window's variant", $"{where}: the window's variant is {window.ActualThemeVariant}, not {expectedVariant}"));
                         }
 
+                        // A bridge key Fluent defines as a colour resolves to a Color (FluentBridge).
                         local.AddRange(Rules.R2ResolutionFindings(themeCase.Name, where, keys, roles, colors, key =>
-                            window.TryFindResource(key, window.ActualThemeVariant, out object? value) && value is ISolidColorBrush brush ? (Color?)brush.Color : null));
+                            !window.TryFindResource(key, window.ActualThemeVariant, out object? value) ? null
+                            : value is ISolidColorBrush brush ? (Color?)brush.Color
+                            : value is Color colour ? colour
+                            : null));
                     }
                     finally
                     {

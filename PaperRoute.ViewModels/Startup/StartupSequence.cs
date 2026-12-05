@@ -6,11 +6,17 @@ namespace PaperRoute.ViewModels.Startup;
 // DesktopStartupSteps (build 6, G1 and I3).
 //
 // The order, by record name (IStartupSteps):
-//   options, platform, session, data-root, error-reports, single-instance,
+//   openssl, options, platform, session, data-root, error-reports, single-instance,
 //   then avalonia for the copy that holds the library, or
 //   ask-to-come-forward for a second copy, and at the end the hold's release
 //   and end-session.
-// A refused command line stops after options with exit code 2. A data root
+// A Linux system with no OpenSSL library the runtime can use stops first,
+// with the no-window message and exit code 4; like a missing home folder it
+// is not a kind of the start-up failure window (build 6 F2), which offers to
+// recover a library, and no library has been read yet. A copy started again
+// (a restart, build 6 L1) is a new process and passes this step again.
+// A refused command line stops
+// after options with exit code 2. A data root
 // that cannot be found, or that is not a fully qualified path, stops with
 // the no-window message and exit code 1. A
 // second copy stops before any storage step and before the app starts.
@@ -34,6 +40,11 @@ public static class StartupSequence
     // was asked to come forward".
     public const int SecondCopyInACheckModeExitCode = 3;
 
+    // No OpenSSL library that the runtime can use, on Linux (issue #509): in
+    // every mode, before anything else, so that the runtime does not end the
+    // process later with exit code 134 and its own one line.
+    public const int NoOpenSslExitCode = 4;
+
     // How long a second copy waits to reach the copy that holds the library.
     public static readonly TimeSpan ComeForwardLimit = TimeSpan.FromSeconds(2);
 
@@ -42,6 +53,28 @@ public static class StartupSequence
     // crashes with none (start-up design N4).
     public const string NoHomeFolderMessage =
         "PaperRoute could not find your home folder, so it cannot open your library.";
+
+    // What a Linux system with no usable OpenSSL library is told, before any
+    // window can exist (issue #509). What is missing is any OpenSSL library
+    // the runtime can load. The bundled runtime, 10.0.15, takes OpenSSL 3
+    // and OpenSSL 4 alike (and older versions; OpenSslProbe), so the
+    // sentence says that none is there and names both current versions by
+    // their files (TheMessageNamesOnlyLibrariesTheBundledRuntimeTries), so
+    // that a system that offers OpenSSL 4, as Ubuntu 26.10 does, is not sent
+    // to OpenSSL 3. Per system it names the package that system offers, and
+    // only packages whose release was seen: on the distributions' own
+    // package pages, read on 2026-11-28, packages.ubuntu.com (libssl3t64
+    // 3.0.13 in 24.04 and 3.5.5 in 26.04), packages.debian.org (libssl3t64
+    // in trixie, which is Debian 13, in forky and in sid) and
+    // packages.fedoraproject.org (openssl-libs: OpenSSL 3.5.9 in Fedora 43
+    // and 44, OpenSSL 4.0.3 in Fedora 45); and libssl4 4.0.3, which holds
+    // libssl.so.4, installed in the ubuntu:26.10 image of the job "New app
+    // where only OpenSSL 4 is installed (Ubuntu 26.10)" (issue #509).
+    public const string NoOpenSslMessage =
+        "PaperRoute cannot start: this computer has no OpenSSL library that PaperRoute can use. " +
+        "Install the OpenSSL 3 or OpenSSL 4 library (libssl.so.3 or libssl.so.4), then start PaperRoute again: " +
+        "the package is libssl4 on Ubuntu 26.10, libssl3t64 on Ubuntu 24.04 and 26.04 and on Debian 13 and newer, " +
+        "and openssl-libs on Fedora 43, 44 and 45.";
 
     // Runs start-up and returns the process's exit code. The hold is
     // released on the thread that calls Run (the mutex must be released on
@@ -66,6 +99,17 @@ public static class StartupSequence
     {
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(steps);
+
+        // First, before anything could use cryptography: on Linux the
+        // runtime ends the process at that first use when it finds no
+        // OpenSSL (issue #509). Before the options too, so every mode and
+        // every command line gets the same words. No window can exist yet:
+        // the no-window message is standard error off Windows.
+        if (steps.LacksOpenSsl())
+        {
+            steps.NoWindowMessage(NoOpenSslMessage);
+            return NoOpenSslExitCode;
+        }
 
         if (steps.ReadOptions(args) is not { } mode)
         {

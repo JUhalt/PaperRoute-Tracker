@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using ManuscriptPipeline.Services;
+using PaperRoute.Desktop.Startup;
 
 namespace PaperRoute.Desktop.Tests;
 
@@ -34,6 +35,15 @@ public sealed class SessionStartupProcessTests
         }
 
         Assert.Contains("PASS default roots: 0 default root(s) resolved", run.Lines, report);
+
+        // Issue #509: the real start ran the probe for this process as its
+        // first step, and the self-check says what it answered, the same
+        // answer the probe gives in this process (NotLinux on Windows and
+        // macOS; on Linux, Found when this runtime's list was read).
+        Assert.AreEqual(
+            OpenSslProbe.Describe(OpenSslProbe.ForThisProcess(), OpenSslProbe.BundledRuntime()),
+            run.Lines.FirstOrDefault(line => line.StartsWith(OpenSslProbe.LinePrefix, StringComparison.Ordinal)),
+            "The self-check's OpenSSL probe line.\n" + report);
 
         // The example arrives whole: the number the core's own example holds,
         // which is 7 today.

@@ -136,7 +136,10 @@ public sealed class TagStripReuseTests
         list.Select(tag => new TagViewModel(tag.Text, tag.Palette)).ToList();
 
     // What a strip shows and tells: its texts, the chips drawn with their
-    // classes, places and sizes, its own size, and its automation tree.
+    // classes, places and sizes, its own size, and its automation tree. Since
+    // #478 a strip's peer has no parts and takes its type from its name, which
+    // only a card gives it (TagsName; BoardScreenReaderTests holds that), so
+    // here the tree part holds the strip's own type and name only.
     private static string Describe(TagStripPanel strip)
     {
         IEnumerable<string> drawn = strip.Children

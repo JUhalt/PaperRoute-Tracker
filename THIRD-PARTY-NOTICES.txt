@@ -84,7 +84,7 @@ SOFTWARE.
 Components under the Apache License, Version 2.0
 ------------------------------------------------
 
-Anthropic 13.16.0 (the optional AI assistant's Claude requests)
+Anthropic 13.17.0 (the optional AI assistant's Claude requests)
   Copyright 2023 Anthropic, PBC.
   https://www.github.com/anthropics/anthropic-sdk-csharp
   Under the Apache License from version 13.0.0. Third-party contributions

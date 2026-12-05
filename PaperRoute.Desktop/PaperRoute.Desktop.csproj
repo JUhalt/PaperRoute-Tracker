@@ -42,6 +42,11 @@
     <AdditionalFiles Include="..\PaperRoute.ViewModels\BannedSymbols.txt" Link="BannedSymbols.txt" />
   </ItemGroup>
 
+  <!-- The runtime a self-contained publish bundles: the pinned SDK's own (global.json), as no RuntimeFrameworkVersion is set. OpenSslProbe keeps the OpenSSL names each read runtime tries; EveryBundledRuntimeHasItsListRead fails when this one's list was not read (issue #509). -->
+  <ItemGroup>
+    <AssemblyMetadata Include="PaperRoute.BundledRuntime" Value="$(BundledNETCoreAppPackageVersion)" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\PaperRoute.ViewModels\PaperRoute.ViewModels.csproj" />
     <!-- The Windows parts the core asks for (WindowsPlatform: DPAPI keys, the launcher, file identity), registered by DesktopPlatform.Register behind OperatingSystem.IsWindows(). The project targets plain net10.0, so it builds on every runner. -->

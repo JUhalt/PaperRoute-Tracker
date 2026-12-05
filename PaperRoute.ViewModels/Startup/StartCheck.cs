@@ -65,9 +65,10 @@ public static class StartCheckActions
 // L1's actions (2.4b) open no dialog, so no restart or example evidence waits
 // behind one (#439, #451): "restart" hands the hold over and records the
 // form it started from; the replacement records that it waited and then
-// held, in "<record>.replacement.json"; "example" and "example-window" start
-// the example through the relauncher and record its exit code, and the
-// window's copy writes "<record>.window.json" (WindowCheck).
+// held, and the form it runs from, in "<record>.replacement.json"; "example"
+// and "example-window" start the example through the relauncher and record
+// its exit code, and the window's copy writes "<record>.window.json"
+// (WindowCheck).
 public static class StartCheck
 {
     public const string Mode = "start-check";
@@ -143,7 +144,8 @@ public static class StartCheck
 
         var ended = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         string dataRoot = scrubber.Scrub(hold.DataRoot);
-        if (!TryWrite(recordPath, HoldRecord(dataRoot, endedBy: null, action, restartedBy)))
+        RelaunchTarget? ownTarget = restartedBy is null ? null : RelaunchTarget.ForThisProcess();
+        if (!TryWrite(recordPath, HoldRecord(dataRoot, endedBy: null, action, restartedBy, ownTarget)))
         {
             return 1;
         }
@@ -156,7 +158,7 @@ public static class StartCheck
 
         // No synchronization context here, so blocking cannot deadlock.
         string endedBy = ended.Task.GetAwaiter().GetResult();
-        return TryWrite(recordPath, HoldRecord(dataRoot, endedBy, action, restartedBy)) ? 0 : 1;
+        return TryWrite(recordPath, HoldRecord(dataRoot, endedBy, action, restartedBy, ownTarget)) ? 0 : 1;
     }
 
     // The restart action, once start-up's step 6 has taken the hold: writes
@@ -271,9 +273,13 @@ public static class StartCheck
 
     // The record as JSON: the mode, the format's version, the action, whether
     // it holds or has ended, the data root and what ended the hold.
-    public static string ToJson(string dataRoot, string? endedBy) => ToJson(HoldRecord(dataRoot, endedBy, StartCheckAction.Hold, restartedBy: null));
+    public static string ToJson(string dataRoot, string? endedBy) => ToJson(HoldRecord(dataRoot, endedBy, StartCheckAction.Hold, restartedBy: null, ownTarget: null));
 
-    private static List<(string Name, object? Value)> HoldRecord(string dataRoot, string? endedBy, StartCheckAction action, int? restartedBy)
+    // A replacement's record also says what this copy runs from, in the
+    // restart record's words (startedFrom and program, from its own
+    // RelaunchTarget), so a restart from a package is shown from both sides:
+    // the copy that started it and the copy that started (build 6, A1).
+    private static List<(string Name, object? Value)> HoldRecord(string dataRoot, string? endedBy, StartCheckAction action, int? restartedBy, RelaunchTarget? ownTarget)
     {
         List<(string Name, object? Value)> record = Record(StartCheckActions.NameOf(action), endedBy is null ? "holding" : Ended, dataRoot);
         record.Add(("endedBy", endedBy));
@@ -281,6 +287,12 @@ public static class StartCheck
         {
             record.Add(("restartedBy", restartedBy));
             record.Add(("processId", Environment.ProcessId));
+        }
+
+        if (ownTarget is not null)
+        {
+            record.Add(("startedFrom", ownTarget.Source));
+            record.Add(("program", ownTarget.ProgramFile is { } program ? RelaunchTarget.FileNameOf(program) : null));
         }
 
         return record;

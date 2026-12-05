@@ -12,7 +12,7 @@
 
   <ItemGroup>
     <!-- Equal to PaperRoute.Tests.vbproj's; the two move together. -->
-    <PackageReference Include="MSTest" Version="4.5.2" />
+    <PackageReference Include="MSTest" Version="4.5.3" />
     <PackageReference Include="ClosedXML" Version="0.105.1" />
   </ItemGroup>
 
@@ -31,7 +31,7 @@
     <None Include="..\PaperRoute.Tests\Fixtures\Schema4Representative\**\*" Link="Fixtures\Schema4Representative\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- CrossSystemSessionTests' recorded files (core stage 2, step 14): the golden hash list and the backups made on Windows and on Linux, each taken from a CI run's test results. Copied as they are; .gitattributes keeps git from changing their bytes. -->
+  <!-- CrossSystemSessionTests' recorded files (core stage 2, step 14): the golden hash list and the backups made on Windows, on Linux and on both Mac runners, each taken from a CI run's test results. Copied as they are; .gitattributes keeps git from changing their bytes. -->
   <ItemGroup>
     <None Include="Fixtures\CrossSystem\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -84,7 +84,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                 None | name="" | help="" | id="" | tabstop=no | tab=-
                                 Text | name="Help" | help="" | id="" | tabstop=no | tab=-
           None | name="Board" | help="" | id="PageHost" | tabstop=no | tab=-
-            Custom | name="" | help="" | id="BoardView" | tabstop=no | tab=-
+            Group | name="" | help="" | id="BoardView" | tabstop=no | tab=-
               None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                 None | name="" | help="" | id="" | tabstop=no | tab=-
                   None | name="" | help="" | id="BoardBody" | tabstop=no | tab=-
@@ -141,11 +141,11 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                           None | name="" | help="" | id="" | tabstop=no | tab=-
                     None | name="" | help="" | id="ShelfBar" | tabstop=no | tab=-
                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                      List | name="Shelves" | help="" | id="ShelfTabs" | tabstop=no | tab=-
+                      Tab | name="Shelves" | help="" | id="ShelfTabs" | tabstop=no | tab=-
                         None | name="" | help="" | id="" | tabstop=no | tab=-
                           None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
                             None | name="" | help="" | id="" | tabstop=no | tab=-
-                              ListItem | name="Pipeline (5)" | help="" | id="Shelf.Pipeline" | tabstop=yes | tab=11
+                              TabItem | name="Pipeline (5)" | help="" | id="Shelf.Pipeline" | tabstop=yes | tab=11
                                 None | name="" | help="" | id="PART_LayoutRoot" | tabstop=no | tab=-
                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                     None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -153,14 +153,14 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                         Text | name="Pipeline" | help="" | id="" | tabstop=no | tab=-
                                         Text | name="5" | help="" | id="" | tabstop=no | tab=-
                                     None | name="" | help="" | id="PART_SelectedPipe" | tabstop=no | tab=-
-                              ListItem | name="Published (1)" | help="" | id="Shelf.Published" | tabstop=yes | tab=-
+                              TabItem | name="Published (1)" | help="" | id="Shelf.Published" | tabstop=yes | tab=-
                                 None | name="" | help="" | id="PART_LayoutRoot" | tabstop=no | tab=-
                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                     None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                       None | name="" | help="" | id="" | tabstop=no | tab=-
                                         Text | name="Published" | help="" | id="" | tabstop=no | tab=-
                                         Text | name="1" | help="" | id="" | tabstop=no | tab=-
-                              ListItem | name="File Drawer (1)" | help="" | id="Shelf.FileDrawer" | tabstop=yes | tab=-
+                              TabItem | name="File Drawer (1)" | help="" | id="Shelf.FileDrawer" | tabstop=yes | tab=-
                                 None | name="" | help="" | id="PART_LayoutRoot" | tabstop=no | tab=-
                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                     None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -203,21 +203,21 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                             None | name="" | help="" | id="" | tabstop=no | tab=-
                     None | name="" | help="" | id="ShelfHost" | tabstop=no | tab=-
                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                        Custom | name="" | help="" | id="PipelineShelf" | tabstop=no | tab=-
+                        Group | name="" | help="" | id="PipelineShelf" | tabstop=no | tab=-
                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                             ScrollViewer | name="" | help="" | id="Scroller" | tabstop=no | tab=-
                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                 None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                   None | name="" | help="" | id="ShelfPanel" | tabstop=no | tab=-
-                                    List | name="" | help="" | id="Rows" | tabstop=no | tab=-
+                                    List | name="Pipeline (5)" | help="" | id="Rows" | tabstop=no | tab=-
                                       None | name="" | help="" | id="" | tabstop=no | tab=-
                                         None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
                                           None | name="" | help="" | id="" | tabstop=no | tab=-
                                             None | name="" | help="" | id="" | tabstop=no | tab=-
-                                              Custom | name="" | help="" | id="" | tabstop=no | tab=-
+                                              Group | name="" | help="" | id="" | tabstop=no | tab=-
                                                 None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
-                                                    None | name="Example: retrieval practice in an introductory statistics course" | help="" | id="Card[Example: retrieval practice in an introductory statistics course#0]" | tabstop=no | tab=-
+                                                    Group | name="Example: retrieval practice in an introductory statistics course" | help="" | id="Card[Example: retrieval practice in an introductory statistics course#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         Hyperlink | name="Example: retrieval practice in an introductory statistics course" | help="Revision, Revision due in 10 days, Fictional Journal of Research Methods, 1st journal · major revision" | id="Card[Example: retrieval practice in an introductory statistics course#0].Title" | tabstop=yes | tab=14
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -232,13 +232,9 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           Text | name="Fictional Journal of Research Methods" | help="Fictional Journal of Research Methods" | id="Journal" | tabstop=no | tab=-
                                                           Text | name="Tags: teaching" | help="teaching (click to search the board)" | id="TagStrip" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              Text | name="teaching" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              Text | name="+0" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          List | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
+                                                          None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                             None | name="" | help="" | id="" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
                                                                 None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -248,10 +244,10 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                           Hyperlink | name="View route for Example: retrieval practice in an introductory statistics course" | help="" | id="Card[Example: retrieval practice in an introductory statistics course#0].Route" | tabstop=yes | tab=16
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
-                                              Custom | name="" | help="" | id="" | tabstop=no | tab=-
+                                              Group | name="" | help="" | id="" | tabstop=no | tab=-
                                                 None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
-                                                    None | name="Example: sleep and memory consolidation in older adults" | help="" | id="Card[Example: sleep and memory consolidation in older adults#0]" | tabstop=no | tab=-
+                                                    Group | name="Example: sleep and memory consolidation in older adults" | help="" | id="Card[Example: sleep and memory consolidation in older adults#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         Hyperlink | name="Example: sleep and memory consolidation in older adults" | help="Under Review, Waiting 104 days, Fictional Assessment Quarterly, 1st journal" | id="Card[Example: sleep and memory consolidation in older adults#0].Title" | tabstop=yes | tab=17
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -265,12 +261,10 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           Text | name="Fictional Assessment Quarterly" | help="Fictional Assessment Quarterly" | id="Journal" | tabstop=no | tab=-
-                                                          Text | name="" | help="" | id="TagStrip" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              Text | name="+0" | help="" | id="" | tabstop=no | tab=-
+                                                          None | name="" | help="" | id="TagStrip" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          List | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
+                                                          None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                             None | name="" | help="" | id="" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
                                                                 None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -280,10 +274,10 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                           Hyperlink | name="View route for Example: sleep and memory consolidation in older adults" | help="" | id="Card[Example: sleep and memory consolidation in older adults#0].Route" | tabstop=yes | tab=19
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
-                                              Custom | name="" | help="" | id="" | tabstop=no | tab=-
+                                              Group | name="" | help="" | id="" | tabstop=no | tab=-
                                                 None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
-                                                    None | name="Example: measurement invariance of a short grit scale across four countries" | help="" | id="Card[Example: measurement invariance of a short grit scale across four countries#0]" | tabstop=no | tab=-
+                                                    Group | name="Example: measurement invariance of a short grit scale across four countries" | help="" | id="Card[Example: measurement invariance of a short grit scale across four countries#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         Hyperlink | name="Example: measurement invariance of a short grit scale across four countries" | help="Draft, Rejected 6 days ago, Fictional Journal of Research Methods, 1 journal · 1 rejection" | id="Card[Example: measurement invariance of a short grit scale across four countries#0].Title" | tabstop=yes | tab=20
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -297,12 +291,10 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           Text | name="Fictional Journal of Research Methods" | help="Fictional Journal of Research Methods" | id="Journal" | tabstop=no | tab=-
-                                                          Text | name="" | help="" | id="TagStrip" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              Text | name="+0" | help="" | id="" | tabstop=no | tab=-
+                                                          None | name="" | help="" | id="TagStrip" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          List | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
+                                                          None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                             None | name="" | help="" | id="" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
                                                                 None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -313,10 +305,10 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                             None | name="" | help="" | id="" | tabstop=no | tab=-
-                                              Custom | name="" | help="" | id="" | tabstop=no | tab=-
+                                              Group | name="" | help="" | id="" | tabstop=no | tab=-
                                                 None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
-                                                    None | name="Example: open materials in developmental science, a survey" | help="" | id="Card[Example: open materials in developmental science, a survey#0]" | tabstop=no | tab=-
+                                                    Group | name="Example: open materials in developmental science, a survey" | help="" | id="Card[Example: open materials in developmental science, a survey#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         Hyperlink | name="Example: open materials in developmental science, a survey" | help="Draft, 12 days, Fictional Open Psychology, Not yet submitted" | id="Card[Example: open materials in developmental science, a survey#0].Title" | tabstop=yes | tab=23
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -331,20 +323,16 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           Text | name="Fictional Open Psychology" | help="Fictional Open Psychology" | id="Journal" | tabstop=no | tab=-
                                                           Text | name="Tags: open science" | help="open science (click to search the board)" | id="TagStrip" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              Text | name="open science" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              Text | name="+0" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           Text | name="Not yet submitted" | help="" | id="RouteText" | tabstop=no | tab=-
                                                           Hyperlink | name="View route for Example: open materials in developmental science, a survey" | help="" | id="Card[Example: open materials in developmental science, a survey#0].Route" | tabstop=yes | tab=25
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
-                                              Custom | name="" | help="" | id="" | tabstop=no | tab=-
+                                              Group | name="" | help="" | id="" | tabstop=no | tab=-
                                                 None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
-                                                    None | name="Example: pilot notes on reading fluency" | help="" | id="Card[Example: pilot notes on reading fluency#0]" | tabstop=no | tab=-
+                                                    Group | name="Example: pilot notes on reading fluency" | help="" | id="Card[Example: pilot notes on reading fluency#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         Hyperlink | name="Example: pilot notes on reading fluency" | help="Idea, added 3 days ago, no target journal, Not yet submitted" | id="Card[Example: pilot notes on reading fluency#0].Title" | tabstop=yes | tab=26
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -358,9 +346,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           Text | name="No target journal yet" | help="" | id="Journal" | tabstop=no | tab=-
-                                                          Text | name="" | help="" | id="TagStrip" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              Text | name="+0" | help="" | id="" | tabstop=no | tab=-
+                                                          None | name="" | help="" | id="TagStrip" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           Text | name="Not yet submitted" | help="" | id="RouteText" | tabstop=no | tab=-
@@ -381,7 +367,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
 8 | Button | Button | name="1 no target journal" | id="Chip.MissingTargetJournal"
 9 | Button | Button | name="1 rejected in last 30 days" | id="Chip.RecentRejection"
 10 | Button | Hyperlink | name="View in Deadlines" | id="ViewInDeadlines"
-11 | TabStripItem | ListItem | name="Pipeline (5)" | id="Shelf.Pipeline"
+11 | ShelfTabItem | TabItem | name="Pipeline (5)" | id="Shelf.Pipeline"
 12 | ComboBox | ComboBox | name="Filter by stage" | id="StageFilter"
 13 | ComboBox | ComboBox | name="Sort the board" | id="BoardSort"
 14 | Button | Hyperlink | name="Example: retrieval practice in an introductory statistics course" | id="Card[Example: retrieval practice in an introductory statistics course#0].Title"

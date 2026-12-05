@@ -3,7 +3,9 @@
              xmlns:board="using:PaperRoute.ViewModels.Board"
              xmlns:local="using:PaperRoute.Desktop"
              x:Class="PaperRoute.Desktop.ShelfView"
-             x:DataType="board:ShelfViewModel">
+             x:DataType="board:ShelfViewModel"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
   <!--
     One shelf (d1 4.1, 4.4): it scrolls down, never across
     (ManuscriptShelfPanel.vb:8-10, 29-43), with 4 px inside (Form1.vb:1687).
@@ -16,10 +18,14 @@
     CardRowView).
     The empty message, one full-width line, shows when the shelf is empty or
     the filters hide everything (Form1.vb:2806-2878, 3552-3566).
+    For a screen reader (#478) the shelf is a group that is not an element of
+    its own, never a custom control ("unknown" on macOS), and the list of cards
+    is named as its tab is, with the count: "Pipeline (5)".
   -->
   <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel x:Name="ShelfPanel" Margin="4">
-      <local:CardRowList x:Name="Rows" ItemsSource="{Binding RealizedRows}">
+      <local:CardRowList x:Name="Rows" ItemsSource="{Binding RealizedRows}"
+                         AutomationProperties.Name="{Binding TabText}">
         <local:CardRowList.ItemsPanel>
           <ItemsPanelTemplate>
             <VirtualizingStackPanel CacheLength="0.5" />
