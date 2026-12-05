@@ -14,7 +14,9 @@
 # the example window opens and, asked to close, ends with exit code 0; and, when
 # a test library is given, the timed run in the real window ends by itself and
 # writes its rows. The timings themselves and the platform check are recorded,
-# never judged. Without -RequireWindow the script always ends with 0.
+# never judged. Without -RequireWindow the script always ends with 0. The
+# example window's X11 class, xprop's WM_CLASS line, is kept in
+# window-class.txt and recorded, never judged here.
 #
 # -Library must be the 500-manuscript TEST library that the manual test
 # WriteLargeLibraryForMeasurement writes: a folder whose path ends with
@@ -42,6 +44,10 @@ $ErrorActionPreference = 'Continue'
 $MainTitle = '^PaperRoute Tracker( - |$)'
 $DialogTitle = 'platform check: choose any file'
 $LibraryEnding = 'TestResults/v11-trial/large-500'
+# The example window's WM_CLASS line, as xprop prints it, in a file of its own
+# (release design 2.7, build 22 / PK1c). The Linux trial job judges the packed
+# AppImage's (Test-WindowClass.ps1); this script only records it.
+$WindowClassFile = 'window-class.txt'
 
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path -LiteralPath $Out).Path
@@ -64,6 +70,13 @@ function Invoke-Tool([string] $name, [string[]] $arguments) {
 # call in @(...): a function that returns one item hands back the item itself.
 function Find-Windows([string] $pattern) {
     @(Invoke-Tool 'xdotool' @('search', '--onlyvisible', '--name', $pattern) | Where-Object { $_ -match '^\d+$' })
+}
+
+# The WM_CLASS line among xprop's output lines, as it prints it:
+# WM_CLASS(STRING) = "<instance>", "<class>". None when the window has no class
+# ("WM_CLASS:  not found.") or xprop gave nothing.
+function Select-WindowClassLine([string[]] $lines) {
+    @($lines | Where-Object { $_ -cmatch '^WM_CLASS\(STRING\) = ".*", ".*"$' } | Select-Object -First 1)
 }
 
 function Save-Screen([string] $name) {
@@ -232,6 +245,15 @@ try {
         if ($titles.Count -gt 0) { Note 'example window title' ($titles -join '; ') }
         $geometry = @($ids | ForEach-Object { Invoke-Tool 'xdotool' @('getwindowgeometry', "$_") } | Where-Object { $_ -match 'Geometry' } | Select-Object -First 1)
         if ($geometry.Count -gt 0) { Note 'example window size' ($geometry[0].Trim() -replace '^Geometry:\s*', '') }
+        Remove-Item -LiteralPath (Join-Path $Out $WindowClassFile) -ErrorAction SilentlyContinue
+        $classLines = @($ids | ForEach-Object { Select-WindowClassLine @(Invoke-Tool 'xprop' @('-id', "$_", 'WM_CLASS')) } | Select-Object -First 1)
+        $xpropVersion = @(Invoke-Tool 'xprop' @('-version'))
+        Note 'xprop' $(if ($xpropVersion.Count -gt 0) { $xpropVersion -join ' ' } else { 'gave no version (see tools-stderr.txt)' })
+        if ($classLines.Count -gt 0) {
+            Set-Content -LiteralPath (Join-Path $Out $WindowClassFile) -Value $classLines[0] -Encoding utf8NoBOM
+            Note 'example window class (xprop WM_CLASS)' "$($classLines[0]), kept in $WindowClassFile"
+        }
+        else { Note 'example window class (xprop WM_CLASS)' "not read, so $WindowClassFile was not written (see tools-stderr.txt)" }
         Note 'picture of the example window' $(if (Save-Screen 'example-window.png') { 'example-window.png' } else { 'not taken' })
         Close-MainWindow
         if (Wait-Exit $trial 30) {
