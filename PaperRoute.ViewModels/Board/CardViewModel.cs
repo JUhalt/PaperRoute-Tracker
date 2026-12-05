@@ -12,9 +12,10 @@ namespace PaperRoute.ViewModels.Board;
 // The core's reference types carry no null information, so every string
 // and list read from the manuscript goes through ?? here (d1 3.5).
 //
-// Its commands (d1 3.3) go through the Board that made it: Open and View
-// route give the trial's notices (d1 1.2), and a click on the tag strip
-// puts the first tag in the search box, as today (Form1.vb:3285-3289).
+// Its commands (d1 3.3) go through the Board that made it: Open opens its
+// manuscript and View route its Route section (shell design B10), and a
+// click on the tag strip puts the first tag in the search box, as today
+// (Form1.vb:3285-3289).
 public sealed partial class CardViewModel : ObservableObject
 {
     private readonly BoardViewModel _board;

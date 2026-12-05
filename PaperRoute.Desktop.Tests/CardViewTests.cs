@@ -19,6 +19,7 @@ using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Board;
 using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop.Tests;
 
@@ -164,14 +165,16 @@ public sealed class CardViewTests : StorageCheckedTests
 
     // K4. Ports KeyboardAccessTests.vb:538 (the keys): on a card's title,
     // Space with Alt, Ctrl or Shift does nothing; Enter opens the card, and so
-    // does bare Space. Opening raises OpenRequested and gives the trial's
-    // notice (d1 1.2), nothing else.
+    // does bare Space. Opening raises OpenRequested and opens the card's
+    // manuscript (shell design B10; until B10 it gave the trial's notice and
+    // left the keyboard on the title, d1 1.2); Back returns the keyboard to
+    // the title, where bare Space is pressed.
     [TestMethod]
     public void K4_EnterOrBareSpaceOnATitleOpensTheCardAndAModifiedSpaceDoesNot()
     {
         using DiskLibrarySession session = OpenExample();
 
-        (List<string> modified, string afterEnter, string noticeAfterEnter, string afterSpace, bool stillFocused) = Headless.Run(() =>
+        (List<string> modified, string afterEnter, string pageAfterEnter, string afterSpace, string pageAfterSpace, bool backOnTitle, Guid id) = Headless.Run(() =>
         {
             using BoardWindow board = BoardWindow.Show(session);
             var opened = new List<string>();
@@ -179,32 +182,37 @@ public sealed class CardViewTests : StorageCheckedTests
             CardView card = board.Card("PipelineShelf", Sleep);
             Button title = card.Part<Button>("Title");
             title.Focus(NavigationMethod.Tab);
-            string notice = board.Shell.Notice;
+            PageRequest? page = board.Shell.Navigator.Current;
 
             var modified = new List<string>();
             foreach (RawInputModifiers modifier in new[] { RawInputModifiers.Alt, RawInputModifiers.Control, RawInputModifiers.Shift })
             {
                 board.Press(Key.Space, modifier);
-                if (opened.Count > 0 || board.Shell.Notice != notice)
+                if (opened.Count > 0 || board.Shell.Navigator.Current != page)
                 {
-                    modified.Add($"{modifier}+Space opened \"{string.Join(", ", opened)}\" with the notice \"{board.Shell.Notice}\"");
+                    modified.Add($"{modifier}+Space opened \"{string.Join(", ", opened)}\" and showed {board.Shell.Navigator.Current}");
                     opened.Clear();
                 }
             }
 
             board.Press(Key.Enter);
             string afterEnter = string.Join(" | ", opened);
-            string noticeAfterEnter = board.Shell.Notice;
+            string pageAfterEnter = board.Shell.Navigator.Current?.ToString() ?? string.Empty;
             opened.Clear();
+            board.Press(Key.Left, RawInputModifiers.Alt);
+            bool backOnTitle = ReferenceEquals(board.Focused(), title);
             board.Press(Key.Space);
-            return (modified, afterEnter, noticeAfterEnter, string.Join(" | ", opened), ReferenceEquals(board.Focused(), title));
+            return (modified, afterEnter, pageAfterEnter, string.Join(" | ", opened), board.Shell.Navigator.Current?.ToString() ?? string.Empty,
+                    backOnTitle, ((CardViewModel)card.DataContext!).Id);
         });
 
+        string expectedPage = new PageRequest(PageKey.Manuscript, id).ToString();
         Assert.IsEmpty(modified, string.Join(Environment.NewLine, modified));
         Assert.AreEqual(Sleep, afterEnter, "Enter on the title opens that card, once.");
-        Assert.AreEqual(string.Format(CultureInfo.CurrentCulture, BoardViewModel.OpenNoticeFormat, Sleep), noticeAfterEnter);
+        Assert.AreEqual(expectedPage, pageAfterEnter, "Enter on the title opens its manuscript.");
+        Assert.IsTrue(backOnTitle, "Back returns the keyboard to the title that opened the manuscript.");
         Assert.AreEqual(Sleep, afterSpace, "Bare Space on the title opens it, once.");
-        Assert.IsTrue(stillFocused, "Opening moves nothing in the trial: the keyboard stays on the title.");
+        Assert.AreEqual(expectedPage, pageAfterSpace, "Bare Space on the title opens its manuscript.");
     }
 
     // B6. Ports BoardFilterTests.vb:273: Tab to Clear, Space; Clear turns
@@ -374,12 +382,16 @@ public sealed class CardViewTests : StorageCheckedTests
 
     // H2. Ports DashboardShelfLayoutTests.vb:159
     // CardsOpenOnClickAndKeepOtherActionsInAMenu: a click on the card's body
-    // or on one of its labels opens it (OpenRequested and the notice); a click
-    // on the tag strip, ⋯ or View route does not. ⋯ (named "More actions for
-    // <title>") opens a menu of today's items for the card's shelf, every one
-    // off with the tooltip "Not in the trial (read-only)", Delete... in the
-    // danger class; a right-click on the card opens the same menu. View route
-    // gives its notice.
+    // or on one of its labels opens it (OpenRequested and its manuscript's
+    // page, shell design B10); a click on the tag strip, ⋯ or View route does
+    // not raise OpenRequested. ⋯ (named "More actions for <title>") opens a
+    // menu of today's items for the card's shelf, every one off with the
+    // tooltip "Not in the trial (read-only)", Delete... in the danger class; a
+    // right-click on the card opens the same menu. View route opens the
+    // manuscript at its Route section. After each click that opens a page,
+    // Back returns to the Board for the next click. (Until B10 the opens gave
+    // the trial's notices "Opening a manuscript is not part of the trial" and
+    // "Viewing the route is not part of the trial", and the Board stayed.)
     [TestMethod]
     public void H2_ACardOpensOnClickAndKeepsItsOtherActionsInADisabledMenu()
     {
@@ -398,21 +410,42 @@ public sealed class CardViewTests : StorageCheckedTests
                 return result;
             }
 
+            // The page a click showed, as "<page> <id>[ <section>]"; then
+            // Back to the Board.
+            string PageAndBack()
+            {
+                PageRequest shown = board.Shell.Navigator.Current!;
+                string result = $"{shown.Page} {shown.ManuscriptId}{(shown.Section is { } section ? " " + section : string.Empty)}";
+                if (shown.Page != PageKey.Board)
+                {
+                    Assert.IsTrue(board.Shell.Navigator.GoBackAsync().GetAwaiter().GetResult(), "Back did not return to the Board.");
+                    Dispatcher.UIThread.RunJobs();
+                }
+
+                return result;
+            }
+
             CardView sleep = board.Card("PipelineShelf", Sleep);
+            facts["Id"] = ((CardViewModel)sleep.DataContext!).Id.ToString();
             Border body = sleep.Part<Border>("Card");
+            string notice = board.Shell.Notice;
             board.ClickAt(body, new Point(body.Bounds.Width / 2, 5));
             facts["Body"] = Take();
-            facts["BodyNotice"] = board.Shell.Notice;
+            facts["BodyPage"] = PageAndBack();
             board.Click(sleep.Part<TextBlock>("Status"));
             facts["Status"] = Take();
+            facts["StatusPage"] = PageAndBack();
             board.Click(sleep.Part<TextBlock>("Journal"));
             facts["Journal"] = Take();
+            facts["JournalPage"] = PageAndBack();
             board.Click(sleep.Part<Button>("Title"));
             facts["Title"] = Take();
+            facts["TitlePage"] = PageAndBack();
 
             board.Click(sleep.Part<Button>("ViewRoute"));
             facts["Route"] = Take();
-            facts["RouteNotice"] = board.Shell.Notice;
+            facts["RoutePage"] = PageAndBack();
+            facts["NoticeKept"] = (board.Shell.Notice == notice).ToString();
 
             Button more = sleep.Part<Button>("More");
             facts["MoreName"] = AutomationProperties.GetName(more) ?? string.Empty;
@@ -456,12 +489,16 @@ public sealed class CardViewTests : StorageCheckedTests
         const string Off = " (off: Not in the trial (read-only))";
 
         Expect("Body", Sleep);
-        Expect("BodyNotice", "Opening a manuscript is not part of the trial: " + Sleep + ".");
+        Expect("BodyPage", "Manuscript " + facts["Id"]);
         Expect("Status", Sleep);
+        Expect("StatusPage", "Manuscript " + facts["Id"]);
         Expect("Journal", Sleep);
+        Expect("JournalPage", "Manuscript " + facts["Id"]);
         Expect("Title", Sleep);
+        Expect("TitlePage", "Manuscript " + facts["Id"]);
         Expect("Route", string.Empty);
-        Expect("RouteNotice", "Viewing the route is not part of the trial: " + Sleep + ".");
+        Expect("RoutePage", "Manuscript " + facts["Id"] + " Route");
+        Expect("NoticeKept", "True");
         Expect("MoreName", "More actions for " + Sleep);
         Expect("More", string.Empty);
         Expect("MoreOpen", "True");

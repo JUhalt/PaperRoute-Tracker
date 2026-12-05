@@ -9,22 +9,26 @@ namespace PaperRoute.Desktop.Tests.Legibility;
 // measurements go to legibility-r8-<case>.txt beside the pictures, in R7's
 // columns, the margin being over 3:1, the thinnest margin first.
 //
-// The menu item's row (the card menu's disabled "Delete…", which Fluent's
-// own disabled ink may leave under 3:1 in Light) joins in S4, with the
-// Fluent bridge and the gallery's menu specimen; until then no menu is
-// drawn in a window the sweep shows.
+// The menu item's row: the card menu's off "Delete…", which Fluent's own
+// disabled ink left under 3:1 in Light, is drawn by the gallery's menu
+// specimen (MenuItem#MenuItemOff) in the Fluent bridge's ink. A real menu is
+// a popup, which the sweep does not open (HeadlessLimits.md, row 6), so the
+// sweep judges the hosted specimen, and
+// FluentPopupTests.TheRealCardMenuMatchesItsGallerySpecimen holds the real
+// menu to it.
 // Limits of headless: HeadlessLimits.md
 [TestClass]
 public sealed class R8Tests : StorageCheckedTests
 {
     // The gallery's off column (StyleGallery): every button role, the nav
     // toggle, the chip in each size, the text box, the drop-down, the shelf's
-    // tab and the page's tab, each shown disabled.
+    // tab, the page's tab and the menu's item, each shown disabled.
     private static readonly string[] s_offSpecimens =
     [
         "Button#SecondaryOff", "Button#PrimaryOff", "Button#QuietOff", "Button#DangerOff",
         "ToggleButton#NavOff", "Button#ChipOff", "Button#ChipCompactOff", "ToggleButton#TagChipOff",
         "TextBox#TextBoxOff", "ComboBox#ComboOff", "TabStripItem#TabOff", "TabItem#TabItemOff",
+        "MenuItem#MenuItemOff",
     ];
 
     public TestContext TestContext { get; set; } = null!;

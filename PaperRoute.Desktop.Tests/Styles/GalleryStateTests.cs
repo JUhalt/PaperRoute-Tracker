@@ -87,6 +87,11 @@ public sealed partial class GalleryStateTests
         new("ComboOff", ":disabled", "Background", Border.BackgroundProperty, "BoardBackgroundBrush"),
         new("TabOff", ":disabled", "PART_LayoutRoot", TextElement.ForegroundProperty, "MutedTextBrush"),
         new("TabItemOff", ":disabled", "PART_LayoutRoot", TextElement.ForegroundProperty, "MutedTextBrush"),
+
+        // Fluent's menu item, as the Fluent bridge colours it: hovered on the
+        // hover fill, or the selection under contrast; off in the muted ink.
+        new("MenuItemHovered", ":selected", "PART_LayoutRoot", Border.BackgroundProperty, "HoverBackgroundBrush", "AccentBrush"),
+        new("MenuItemOff", ":disabled", "PART_HeaderPresenter", ContentPresenter.ForegroundProperty, "MutedTextBrush"),
     ];
 
     // The token brushes a part may hold, to name the one it holds instead.
@@ -327,11 +332,12 @@ public sealed partial class GalleryStateTests
             }
 
             object? held = part.GetValue(specimen.Property);
-            object? expected = Token(part, specimen.Token);
+            string token = specimen.TokenIn(ContrastTheme.IsContrast(part.ActualThemeVariant));
+            object? expected = Token(part, token);
             if (expected is null || !ReferenceEquals(held, expected))
             {
                 string where = specimen.Part == Itself ? specimen.Name : $"{specimen.Name}'s {specimen.Part}";
-                faults.Add($"{themeCase}: {where} holds {Describe(part, held)} in {specimen.Property.Name}, not {specimen.Token}{Colour(expected)}.");
+                faults.Add($"{themeCase}: {where} holds {Describe(part, held)} in {specimen.Property.Name}, not {token}{Colour(expected)}.");
             }
         }
 
@@ -371,8 +377,12 @@ public sealed partial class GalleryStateTests
 
     // One state specimen: its name, the pseudo-class of its state, the part
     // that shows the state (a template part's name, Itself or FocusRing), and
-    // the property of that part that must hold the token's brush.
-    private sealed record StateSpecimen(string Name, string State, string Part, AvaloniaProperty Property, string Token);
+    // the property of that part that must hold the token's brush; and the
+    // token it holds under a contrast theme, when that is another one.
+    private sealed record StateSpecimen(string Name, string State, string Part, AvaloniaProperty Property, string Token, string? ContrastToken = null)
+    {
+        public string TokenIn(bool contrast) => contrast && ContrastToken is not null ? ContrastToken : Token;
+    }
 
     // Records, from its making until it is disposed, every value a transition
     // writes to a brush of a control named in the set or of one of its
