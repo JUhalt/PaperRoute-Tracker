@@ -12,7 +12,10 @@ namespace PaperRoute.ViewModels.ManuscriptPage;
 // manuscripts, with the candidate in the original's place; only after both
 // succeed, copy the candidate into the session's record (ManuscriptCommit)
 // and clear the library's failed-save flag; a candidate whose record the
-// library lacks is added after the last record (2.7, for unit 4). A failed
+// library lacks is added after the last record (2.7, for unit 4). It is not
+// refused: unit 4's new manuscript is such a record, and a page whose record
+// has left the library never reaches a save, because its load and its
+// Discard show MissingManuscript and leave the page unloaded. A failed
 // page save or delete leaves the flag as it was; a retry is the library's
 // own save, so its failure sets the flag; a save, retry or delete that wrote
 // the library clears it. A failure after the author write returns
