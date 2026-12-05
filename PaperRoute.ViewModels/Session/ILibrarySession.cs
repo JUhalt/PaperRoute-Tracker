@@ -43,7 +43,9 @@ public interface ILibrarySession : IDisposable
     event EventHandler? LibraryChanged;
 
     // True while a library save runs, from the call of SaveAsync until it has
-    // published on the caller's context; a load does not count. While it is
+    // published on the caller's context; a load does not count. The manuscript
+    // page's save and delete (DiskLibrarySession as IManuscriptStore) are
+    // library work of the same kind and count too. While it is
     // true, no reader touches Manuscripts: the save normalises each manuscript
     // in place on its worker (ManuscriptRepository.vb:1058-1076), as today's
     // guard says, "A board search firing mid-save would read the library while
