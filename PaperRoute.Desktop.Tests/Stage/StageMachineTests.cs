@@ -495,6 +495,27 @@ public sealed partial class StageMachineTests
     }
 
     [TestMethod]
+    public void AnAdaptersFaultInItsReviewReturnsThePanelToInput()
+    {
+        var panel = new Panel((adapter, _) =>
+        {
+            adapter.Input = "10.1000/kept";
+            adapter.ReviewFails = new InvalidOperationException("An adapter's fault.");
+        });
+        FakeRun run = panel.Run();
+        Assert.IsTrue(run.Progress("Looking up 1 of 1...").Wait(Limit));
+
+        run.Finish(FakeResult.Of(new FakeRowSpec("Volume")));
+        panel.WaitFor(() => panel.Machine.Step == StageStep.Input, "An adapter's fault in its review left the panel in Running.");
+        Assert.IsTrue(panel.Machine.IsOpen);
+        Assert.IsNull(panel.Machine.Review);
+        Assert.AreEqual(string.Empty, panel.Machine.StatusLine, "The run's last progress sentence stayed after the fault.");
+        Assert.AreEqual("10.1000/kept", panel.Adapter.Input, "The fault lost the input.");
+        Assert.IsTrue(panel.Machine.RunCommand.CanExecute(null), "Run stayed off after the fault.");
+        Assert.IsTrue(panel.Machine.CloseCommand.CanExecute(null), "Close stayed off after the fault.");
+    }
+
+    [TestMethod]
     public void OneRunAtATime()
     {
         var panel = new Panel();

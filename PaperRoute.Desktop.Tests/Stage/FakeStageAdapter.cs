@@ -72,6 +72,9 @@ internal sealed class FakeStageAdapter : StageAdapter<FakeSnapshot, FakeResult>
     // inside RunAsync.
     public bool TouchesTheSessionInRun { get; set; }
 
+    // A broken adapter whose ReviewOf throws this.
+    public Exception? ReviewFails { get; set; }
+
     public Func<StageReview, Task<StageOutcome>> Applies { get; set; } = _ => Task.FromResult(StageOutcome.Done("Filled 1 field."));
 
     public Func<StageReview, Task<StageOutcome>> RecordsWith { get; set; } = _ => Task.FromResult(StageOutcome.Done(null));
@@ -137,6 +140,11 @@ internal sealed class FakeStageAdapter : StageAdapter<FakeSnapshot, FakeResult>
     public override StageReview ReviewOf(FakeResult result)
     {
         ReviewThreads.Enqueue(Environment.CurrentManagedThreadId);
+        if (ReviewFails is { } fault)
+        {
+            throw fault;
+        }
+
         UseRow[] rows = [.. result.Rows.Select(spec => new UseRow(
             id: spec.Text,
             text: spec.Text,

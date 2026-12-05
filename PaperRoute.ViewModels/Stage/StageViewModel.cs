@@ -502,7 +502,25 @@ public sealed partial class StageViewModel : ObservableObject
             return;
         }
 
-        StageReview review = _adapter.ReviewOf(end.Result!);
+        StageReview review;
+        try
+        {
+            review = _adapter.ReviewOf(end.Result!);
+        }
+        catch
+        {
+            // An adapter's fault, not the service's: the panel goes back to
+            // Input, its input kept, instead of staying in Running with every
+            // button off. The fault goes on into this run's task, which
+            // nothing awaits, so the app's report of unobserved faults keeps it.
+            StatusLine = string.Empty;
+            Step = StageStep.Input;
+            ReadInput();
+            ReadBlock();
+            Refresh();
+            throw;
+        }
+
         ShowReview(review, stoppedEarly);
         if (_adapter.RecordsOnArrival)
         {
