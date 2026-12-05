@@ -19,7 +19,8 @@ public sealed class StageRunContext
 
     public object Snapshot { get; }
 
-    // Cancelled by Stop, by Abandon, and by closing the panel.
+    // Cancelled by Stop and by Abandon; a side run's also by Back and by
+    // closing the panel (a run's panel cannot be closed while it runs).
     public CancellationToken Cancel { get; }
 
     // A progress sentence for the run line ("Looking up 2 of 6..."). Called

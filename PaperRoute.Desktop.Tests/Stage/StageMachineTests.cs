@@ -742,6 +742,8 @@ public sealed partial class StageMachineTests
         [
             "        return await Task.Run(() => Lookup(snapshot));",
             "        string why = OnlineAccess.BlockedMessage(\"crossref\");",
+            "        string name = nameof(OnlineAccess);",
+            "    private readonly OnlineAccess _gate;",
             "        Dispatcher.UIThread.Post(() => Changed());",
             "        using var client = new HttpClient();",
             "        MessageBox.Show(\"Done\");",
@@ -958,7 +960,7 @@ public sealed partial class StageMachineTests
         }
     }
 
-    [GeneratedRegex(@"\bTask\.Run\b|\bOnlineAccess\.|Dispatcher|\bHttpClient\b|\bMessageBox\b|\bShowDialog\b|#pragma\s+warning\s+disable(\s*$|.*\bRS0030\b)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\bTask\.Run\b|\bOnlineAccess\b|Dispatcher|\bHttpClient\b|\bMessageBox\b|\bShowDialog\b|#pragma\s+warning\s+disable(\s*$|.*\bRS0030\b)", RegexOptions.CultureInvariant)]
     private static partial Regex ForbiddenInAnAdapter();
 
     // One open panel over the fakes, made on the test's interface thread.

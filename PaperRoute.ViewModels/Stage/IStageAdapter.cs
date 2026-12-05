@@ -11,7 +11,11 @@ namespace PaperRoute.ViewModels.Stage;
 // SideRunAsync; read the session or a working copy inside RunAsync (rule 12);
 // ask before sending or name the gate; write anything outside ApplyAsync,
 // RecordOnArrivalAsync and its row and review actions, each through its door;
-// or open a window. AdaptersKeepToTheirRules scans Stage/Adapters/ for it.
+// or open a window. AdaptersKeepToTheirRules scans Stage/Adapters/ for the
+// uses a line of code shows: Task.Run, the gate's name (OnlineAccess), the
+// dispatcher, HttpClient, a message box, ShowDialog and a pragma that turns
+// off every warning or the banned-API check. The rest (a session read in RunAsync, a timer or
+// a cancellation source of its own) is for review and the machine's tests.
 public interface IStageAdapter
 {
     StageTexts Texts { get; }
