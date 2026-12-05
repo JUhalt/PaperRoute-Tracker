@@ -20,7 +20,8 @@ namespace PaperRoute.Desktop.Tests.Stage;
 [TestClass]
 public sealed partial class StageMachineTests
 {
-    private static readonly TimeSpan s_limit = TimeSpan.FromSeconds(30);
+    // The limit of every wait in the Stage tests: it only bounds a failure.
+    internal static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 
     // Rule 5's one exception, by the name its adapter will have (ST8).
     private const string RecordingAdapter = "CheckForPublicationsStage";
@@ -203,7 +204,7 @@ public sealed partial class StageMachineTests
         Assert.AreNotEqual(ui, run.Thread, "The adapter's RunAsync began on the interface thread.");
         Assert.IsNotInstanceOfType<InterfaceThread>(run.Context, "The run began on the interface thread's context.");
 
-        Assert.IsTrue(run.Progress("Looking up 1 of 1...").Wait(s_limit));
+        Assert.IsTrue(run.Progress("Looking up 1 of 1...").Wait(Limit));
         panel.WaitFor(() => panel.Machine.StatusLine == "Looking up 1 of 1...", "The progress sentence did not reach the panel.");
         run.Finish(FakeResult.Of(new FakeRowSpec("Volume: 12")));
         panel.WaitFor(() => panel.Machine.Step == StageStep.Review, "The result did not reach Review.");
@@ -244,7 +245,7 @@ public sealed partial class StageMachineTests
 
         // The run ignores its token and ends with a result: it is dropped.
         run.Finish(FakeResult.Of(new FakeRowSpec("A late row", StartsChecked: true)));
-        Assert.IsGreaterThan(0, panel.Ui.RunPosted(s_limit), "The late result was not posted back.");
+        Assert.IsGreaterThan(0, panel.Ui.RunPosted(Limit), "The late result was not posted back.");
         Assert.AreEqual(StageStep.Input, panel.Machine.Step, "A late result left Input.");
         Assert.IsNull(panel.Machine.Review, "A late result was shown.");
         Assert.IsEmpty(panel.Adapter.ReviewThreads, "A late result was made into a review.");
@@ -299,9 +300,9 @@ public sealed partial class StageMachineTests
         };
 
         FakeRun run = panel.Run();
-        Assert.IsTrue(run.Progress("Looking up 1 of 3...").Wait(s_limit));
-        Assert.IsTrue(run.Progress("Looking up 2 of 3...").Wait(s_limit));
-        Assert.IsTrue(run.Progress("Looking up 3 of 3...").Wait(s_limit));
+        Assert.IsTrue(run.Progress("Looking up 1 of 3...").Wait(Limit));
+        Assert.IsTrue(run.Progress("Looking up 2 of 3...").Wait(Limit));
+        Assert.IsTrue(run.Progress("Looking up 3 of 3...").Wait(Limit));
         panel.WaitFor(() => panel.Machine.StatusLine == "Looking up 3 of 3...", "The last sentence did not arrive.");
 
         CollectionAssert.AreEqual(new[] { "Looking up 1 of 3...", "Looking up 2 of 3...", "Looking up 3 of 3..." }, lines);
@@ -324,13 +325,13 @@ public sealed partial class StageMachineTests
         panel.Press(panel.Machine.StopCommand);
         FakeRun second = panel.Run();
 
-        Assert.IsTrue(first.Progress("From the stopped run").Wait(s_limit));
-        Assert.IsTrue(second.Progress("From the new run").Wait(s_limit));
+        Assert.IsTrue(first.Progress("From the stopped run").Wait(Limit));
+        Assert.IsTrue(second.Progress("From the new run").Wait(Limit));
         panel.WaitFor(() => panel.Machine.StatusLine == "From the new run", "The new run's sentence did not arrive.");
         CollectionAssert.DoesNotContain(lines, "From the stopped run", "A sentence of a stopped run reached the line.");
 
         first.Finish(FakeResult.Of(new FakeRowSpec("Stopped run's row")));
-        Assert.IsGreaterThan(0, panel.Ui.RunPosted(s_limit));
+        Assert.IsGreaterThan(0, panel.Ui.RunPosted(Limit));
         Assert.AreEqual(StageStep.Running, panel.Machine.Step, "A stopped run's result ended the new run.");
         Assert.AreEqual("From the new run", panel.Machine.StatusLine);
     }
@@ -400,6 +401,7 @@ public sealed partial class StageMachineTests
         panel.Press(panel.Machine.ApplyCommand);
         Assert.AreEqual(StageStep.Applying, panel.Machine.Step);
         Assert.IsTrue(panel.Machine.IsInputBlocked, "Input did not wait while applying.");
+        Assert.AreEqual(TimeSpan.FromMilliseconds(200), StageViewModel.ApplyingHintDelay, "\"Applying...\" shows after 200 ms (rule 9's step table).");
         Assert.AreEqual(StageViewModel.ApplyingHintDelay, panel.Hint.Delay);
         panel.Ui.Do(() => Assert.IsTrue(panel.Hint.Fire()));
         Assert.AreEqual(StageViewModel.ApplyingText, panel.Machine.StatusLine);
@@ -475,7 +477,7 @@ public sealed partial class StageMachineTests
         var closed = new List<StageClosedEventArgs>();
         panel.Machine.Closed += (_, e) => closed.Add(e);
         FakeRun run = panel.Run();
-        Assert.IsTrue(run.Progress("Looking up 1 of 2...").Wait(s_limit));
+        Assert.IsTrue(run.Progress("Looking up 1 of 2...").Wait(Limit));
         panel.WaitFor(() => panel.Machine.StatusLine == "Looking up 1 of 2...", "The progress did not arrive.");
 
         panel.Ui.Do(panel.Machine.Abandon);
@@ -486,7 +488,7 @@ public sealed partial class StageMachineTests
         Assert.IsFalse(panel.Ticker.IsRunning, "Abandon left the ticker going.");
 
         run.Finish(FakeResult.Of(new FakeRowSpec("A late row", StartsChecked: true)));
-        Assert.IsGreaterThan(0, panel.Ui.RunPosted(s_limit));
+        Assert.IsGreaterThan(0, panel.Ui.RunPosted(Limit));
         Assert.IsEmpty(panel.Adapter.ReviewThreads, "An abandoned run's result was shown.");
         Assert.AreEqual(0, panel.Adapter.ApplyCalls, "An abandoned run wrote something.");
         Assert.AreEqual(0, panel.Adapter.RecordCalls);
@@ -512,7 +514,7 @@ public sealed partial class StageMachineTests
                 return "never";
             },
             value => published.Add((Environment.CurrentManagedThreadId, value))));
-        Assert.IsTrue(began.Task.Wait(s_limit), "The side run did not start.");
+        Assert.IsTrue(began.Task.Wait(Limit), "The side run did not start.");
         (int thread, SynchronizationContext? context, StageRunContext sideRun) = began.Task.Result;
         Assert.AreNotEqual(ui, thread, "The side run's work ran on the interface thread.");
         Assert.IsNotInstanceOfType<InterfaceThread>(context);
@@ -701,6 +703,7 @@ public sealed partial class StageMachineTests
     [TestMethod]
     public void TheRunReadsOnlyItsSnapshot()
     {
+        int ui = Environment.CurrentManagedThreadId;
         var session = new WatchedSession([new Manuscript { Title = "Before the run" }]);
         var panel = new Panel(session: session);
 
@@ -708,13 +711,16 @@ public sealed partial class StageMachineTests
 
         // The library changes after Run was pressed: the run must not see it.
         panel.Ui.Do(() => session.Manuscripts[0].Title = "Changed after Run");
-        Assert.AreSame(run.Snapshot, run.Run.Snapshot, "The run was not given the snapshot taken when Run was pressed.");
         CollectionAssert.AreEqual(new[] { "Before the run" }, run.Snapshot.Titles.ToArray(), "The snapshot was not taken when Run was pressed.");
         Assert.AreEqual(1, panel.Adapter.SnapshotCalls);
 
         run.Finish(new FakeResult([new FakeRowSpec("Before the run")], run.Snapshot.Titles));
         panel.WaitFor(() => panel.Machine.Step == StageStep.Review, "The run did not end.");
         Assert.IsEmpty(session.Violations, "The run read the session: " + string.Join("; ", session.Violations));
+
+        // One snapshot for the whole run, taken on the interface thread when
+        // Run was pressed: none was taken again on the worker or at the end.
+        CollectionAssert.AreEqual(new[] { ui }, panel.Adapter.SnapshotThreads.ToArray(), "A snapshot was taken off the interface thread or more than once.");
 
         // The rule's teeth: an adapter whose run reads the session is caught.
         var watched = new WatchedSession([new Manuscript { Title = "Read in the run" }]);
@@ -734,7 +740,7 @@ public sealed partial class StageMachineTests
         // Another host's library save starts while the run waits, and
         // normalises the records in place on its worker.
         Task<SaveOutcome> save = panel.Ui.Enter(() => session.SaveAsync(CancellationToken.None));
-        Assert.IsTrue(session.WaitUntilNormalised(s_limit), "The other host's save did not start.");
+        Assert.IsTrue(session.WaitUntilNormalised(Limit), "The other host's save did not start.");
 
         run.Finish(new FakeResult([new FakeRowSpec("A paper")], run.Snapshot.Titles));
         panel.WaitFor(() => panel.Machine.Step == StageStep.Review, "The run did not end.");
@@ -750,7 +756,7 @@ public sealed partial class StageMachineTests
         var broken = new Panel((adapter, _) => adapter.TouchesTheSessionInRun = true, watched);
         FakeRun brokenRun = broken.Run();
         Task<SaveOutcome> brokenSave = broken.Ui.Enter(() => watched.SaveAsync(CancellationToken.None));
-        Assert.IsTrue(watched.WaitUntilNormalised(s_limit), "The second save did not start.");
+        Assert.IsTrue(watched.WaitUntilNormalised(Limit), "The second save did not start.");
         brokenRun.Finish(FakeResult.Of(new FakeRowSpec("A row")));
         broken.WaitFor(() => broken.Machine.Step == StageStep.Review, "The broken run did not end.");
         CollectionAssert.Contains(watched.Violations.ToArray(), "Manuscripts was read while a library save ran",
@@ -909,7 +915,7 @@ public sealed partial class StageMachineTests
 
         public void Press(ICommand command) => Ui.Do(() => command.Execute(null));
 
-        public void WaitFor(Func<bool> state, string what) => Assert.IsTrue(Ui.RunUntil(state, s_limit), what);
+        public void WaitFor(Func<bool> state, string what) => Assert.IsTrue(Ui.RunUntil(state, Limit), what);
 
         // Presses Run and returns the run it started.
         public FakeRun Run()

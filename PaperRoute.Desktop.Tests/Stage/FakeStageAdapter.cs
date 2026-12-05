@@ -164,7 +164,7 @@ internal sealed class FakeStageAdapter : StageAdapter<FakeSnapshot, FakeResult>
     // worker; the limit only bounds a failure.
     public FakeRun NextRun()
     {
-        Assert.IsTrue(_started.TryTake(out FakeRun? run, TimeSpan.FromSeconds(30)), "The machine started no run.");
+        Assert.IsTrue(_started.TryTake(out FakeRun? run, StageMachineTests.Limit), "The machine started no run.");
         return run!;
     }
 }
