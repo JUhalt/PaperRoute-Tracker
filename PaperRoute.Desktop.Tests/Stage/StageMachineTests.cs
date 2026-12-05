@@ -417,6 +417,48 @@ public sealed partial class StageMachineTests
     }
 
     [TestMethod]
+    public void ApplyingGreysNothingAndAPressWaits()
+    {
+        var held = new TaskCompletionSource<StageOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var panel = new Panel((adapter, _) =>
+        {
+            adapter.Applies = _ => held.Task;
+            adapter.SelectWith = new SelectAction("Select all", "Select none");
+        });
+        panel.RunToReview(FakeResult.Of(new FakeRowSpec("Volume", StartsChecked: true), new FakeRowSpec("Issue")));
+        StageReview review = panel.Machine.Review!;
+        ICommand[] buttons =
+        [
+            panel.Machine.ApplyCommand,
+            panel.Machine.SelectAllCommand,
+            panel.Machine.SelectNoneCommand,
+            panel.Machine.BackCommand,
+            panel.Machine.CloseCommand,
+        ];
+
+        // Rule 9: while the apply waits nothing greys, so the button the
+        // person pressed keeps the keyboard; each press waits with the input.
+        panel.Press(panel.Machine.ApplyCommand);
+        Assert.AreEqual(StageStep.Applying, panel.Machine.Step);
+        Assert.IsTrue(panel.Machine.IsInputBlocked);
+        foreach (ICommand button in buttons)
+        {
+            Assert.IsTrue(button.CanExecute(null), "A review button greyed while the apply waited (rule 9).");
+            panel.Press(button);
+        }
+
+        Assert.AreEqual(StageStep.Applying, panel.Machine.Step, "A press while the apply waited moved the panel.");
+        Assert.IsTrue(panel.Machine.IsOpen, "Close closed the panel while the apply waited.");
+        Assert.AreSame(review, panel.Machine.Review, "Back dropped the review while the apply waited.");
+        Assert.AreEqual(1, panel.Adapter.ApplyCalls, "Apply ran again while the first apply waited.");
+        CollectionAssert.AreEqual(new[] { true, false }, review.Rows.Select(row => row.IsChecked).ToArray(), "Select all or none acted while the apply waited.");
+
+        held.SetResult(StageOutcome.Failed("PaperRoute could not save your data: the disk is full."));
+        panel.WaitFor(() => panel.Machine.Step == StageStep.Review && !panel.Machine.IsInputBlocked, "The refused apply did not go back to Review.");
+        Assert.IsTrue(panel.Machine.ApplyCommand.CanExecute(null), "Apply is off after the refused apply.");
+    }
+
+    [TestMethod]
     public void ASuccessfulApplyClosesAndGivesItsNotice()
     {
         const string notice = "Filled 2 empty fields from Crossref.";
@@ -829,8 +871,15 @@ public sealed partial class StageMachineTests
         Task press = panel.Ui.Enter(() => panel.Machine.PressRowActionAsync(row, row.Actions[0]));
         Assert.AreEqual(StageStep.Applying, panel.Machine.Step, "A row action did not wait as an apply does.");
         Assert.IsTrue(panel.Machine.IsInputBlocked);
-        Assert.IsFalse(panel.Machine.ApplyCommand.CanExecute(null));
-        Assert.IsFalse(panel.Machine.BackCommand.CanExecute(null));
+        foreach (ICommand button in new ICommand[] { panel.Machine.ApplyCommand, panel.Machine.BackCommand, panel.Machine.CloseCommand })
+        {
+            Assert.IsTrue(button.CanExecute(null), "A review button greyed while a row action waited (rule 9).");
+            panel.Press(button);
+        }
+
+        Assert.AreEqual(StageStep.Applying, panel.Machine.Step, "A press while the row action waited moved the panel.");
+        Assert.IsTrue(panel.Machine.IsOpen, "Close closed the panel while a row action waited.");
+        Assert.AreEqual(0, panel.Adapter.ApplyCalls, "Apply ran while a row action waited.");
 
         refused.SetResult(StageOutcome.Failed(failure));
         panel.WaitFor(() => press.IsCompleted, "The row action did not end.");

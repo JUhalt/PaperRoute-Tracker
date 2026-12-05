@@ -148,13 +148,18 @@ public sealed partial class StageViewModel : ObservableObject
 
     private bool CanStop => IsOpen && ((Step == StageStep.Running && _live != 0 && !IsStopping) || IsSideRunning);
 
+    // The review's buttons stay on while an apply waits (rule 9: nothing
+    // greys, so the button the person pressed keeps the keyboard); each one
+    // pressed then does nothing, because it acts only in Review itself.
     private bool InReview => IsOpen && Step == StageStep.Review && Review is not null;
 
-    private bool CanApply => InReview && !IsSideRunning && CheckedCount > 0;
+    private bool ReviewShown => IsOpen && Step is StageStep.Review or StageStep.Applying && Review is not null;
 
-    private bool CanSelect => InReview && _adapter.Select is not null;
+    private bool CanApply => ReviewShown && !IsSideRunning && CheckedCount > 0;
 
-    private bool CanClose => IsOpen && Step is StageStep.Input or StageStep.Review;
+    private bool CanSelect => ReviewShown && _adapter.Select is not null;
+
+    private bool CanClose => IsOpen && Step is StageStep.Input or StageStep.Review or StageStep.Applying;
 
     private int CheckedCount => Review?.Rows.Count(row => row.IsChecked) ?? 0;
 
@@ -260,7 +265,7 @@ public sealed partial class StageViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanApply))]
     private void Apply()
     {
-        if (!CanApply)
+        if (!CanApply || !InReview)
         {
             return;
         }
@@ -270,7 +275,7 @@ public sealed partial class StageViewModel : ObservableObject
     }
 
     // Back to Input, the input kept.
-    [RelayCommand(CanExecute = nameof(InReview))]
+    [RelayCommand(CanExecute = nameof(ReviewShown))]
     private void Back()
     {
         if (!InReview)
@@ -290,7 +295,7 @@ public sealed partial class StageViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanClose))]
     private void Close()
     {
-        if (!CanClose)
+        if (!CanClose || Step == StageStep.Applying)
         {
             return;
         }
@@ -304,7 +309,7 @@ public sealed partial class StageViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanSelect))]
     private void SelectAll()
     {
-        if (!CanSelect)
+        if (!CanSelect || !InReview)
         {
             return;
         }
@@ -319,7 +324,7 @@ public sealed partial class StageViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanSelect))]
     private void SelectNone()
     {
-        if (!CanSelect)
+        if (!CanSelect || !InReview)
         {
             return;
         }
