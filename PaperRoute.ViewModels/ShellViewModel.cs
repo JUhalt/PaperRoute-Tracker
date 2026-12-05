@@ -106,6 +106,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         {
             CheckThePageShown();
             OnPropertyChanged(nameof(CurrentPage));
+            WatchTheSavingPage();
             SavePageCommand.NotifyCanExecuteChanged();
         };
 
@@ -242,6 +243,33 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         CurrentPage is ISavingPage { CanSave: true } page ? page.SaveAsync() : Task.CompletedTask;
 
     private bool CanSavePage() => CurrentPage is ISavingPage { CanSave: true };
+
+    // The saving page whose CanSaveChanged the shell listens to: the page
+    // shown, or none. The listening moves with the page shown, so a page left
+    // no longer reaches the Save command (macOS design MC0).
+    private ISavingPage? _savingPageWatched;
+
+    private void WatchTheSavingPage()
+    {
+        ISavingPage? shown = CurrentPage as ISavingPage;
+        if (ReferenceEquals(shown, _savingPageWatched))
+        {
+            return;
+        }
+
+        if (_savingPageWatched is not null)
+        {
+            _savingPageWatched.CanSaveChanged -= OnSavingPageCanSaveChanged;
+        }
+
+        _savingPageWatched = shown;
+        if (shown is not null)
+        {
+            shown.CanSaveChanged += OnSavingPageCanSaveChanged;
+        }
+    }
+
+    private void OnSavingPageCanSaveChanged(object? sender, EventArgs e) => SavePageCommand.NotifyCanExecuteChanged();
 
     // Alt+Left and Browser Back, Alt+Right and Browser Forward (:2582-2587):
     // with nowhere to go they do nothing, and the key is still consumed.

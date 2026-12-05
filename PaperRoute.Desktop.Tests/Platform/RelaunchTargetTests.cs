@@ -100,10 +100,14 @@ public sealed class RelaunchTargetTests
         Assert.AreEqual(program, actions.Started, "The check did not start the app's own program file.");
     }
 
+    // The extension is found in any case. The upper-case row names a bundle
+    // of its own (Trial.APP), not PaperRoute.APP: a result is named after its
+    // arguments, and two names that differ only in case are one name to a
+    // list that ignores case.
     [TestMethod]
     [DataRow("/Applications/PaperRoute.app/Contents/MacOS/PaperRouteTracker", "/Applications/PaperRoute.app")]
     [DataRow("/Volumes/Trial Disk/My Apps/PaperRoute Tracker.app/Contents/MacOS/PaperRouteTracker", "/Volumes/Trial Disk/My Apps/PaperRoute Tracker.app")]
-    [DataRow("/Applications/PaperRoute.APP/Contents/MacOS/PaperRouteTracker", "/Applications/PaperRoute.APP")]
+    [DataRow("/Applications/Trial.APP/Contents/MacOS/PaperRouteTracker", "/Applications/Trial.APP")]
     [DataRow("/Applications/.app/Contents/MacOS/PaperRouteTracker", null)]
     [DataRow("/Applications/PaperRoute/Contents/MacOS/PaperRouteTracker", null)]
     [DataRow("/Applications/PaperRoute.app/Contents/Resources/PaperRouteTracker", null)]

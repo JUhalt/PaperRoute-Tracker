@@ -370,14 +370,16 @@ public sealed class PlatformCheck
     // What an exit code of the second copy tells, and no more: the trial's
     // self-check exits 0 or 1, the trial exits 2 for a refused command line,
     // and 3 when another copy holds the library it would open (a second copy
-    // in a check mode, StartupSequence); any other code came from elsewhere.
+    // in a check mode, StartupSequence), 4 when a Linux system has no OpenSSL
+    // library it can use (issue #509); any other code came from elsewhere.
     public static string MeaningOfExitCode(int code) => code switch
     {
         0 => "its self-check passed.",
         1 => "it started, but its self-check did not pass.",
         2 => "the trial refused its command line or folder, so its self-check did not run.",
         3 => "another copy holds the library it would open, so it stopped before its self-check ran.",
-        _ => "the trial's self-check exits only 0 or 1 (2 for a refused command line, 3 when another copy holds its library), so this code came from somewhere else, " +
+        4 => "the system has no OpenSSL library it can use, so it stopped before its self-check ran.",
+        _ => "the trial's self-check exits only 0 or 1 (2 for a refused command line, 3 when another copy holds its library, 4 when no OpenSSL library can be used), so this code came from somewhere else, " +
             "for example the AppImage runtime or the .NET runtime, before the self-check finished.",
     };
 

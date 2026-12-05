@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Windows.Input;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -75,6 +76,8 @@ public sealed class TagStripPanel : Panel
     // not fit). For tests.
     public IReadOnlyList<string> ShownTexts =>
         _placed.Select(placed => ((TextBlock)((Border)placed.Chip).Child!).Text ?? string.Empty).ToList();
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new TagStripAutomationPeer(this);
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -331,6 +334,26 @@ public sealed class TagStripPanel : Panel
             }
         }
     }
+}
+
+// The tag strip as a screen reader meets it (#478; the trial report, section
+// 6: tags are read as "Tags: a, b", not focusable): one text, named by the
+// card (TagsName), with no parts of its own. The chips and "+N" are drawn
+// only, so a reader is not offered "teaching" twice, nor a "+0" of no size.
+// A strip with no tags has no name: it is then a plain group that is not an
+// element of its own, as a panel is, not a text that says nothing.
+public sealed class TagStripAutomationPeer(TagStripPanel owner) : ControlAutomationPeer(owner)
+{
+    protected override AutomationControlType GetAutomationControlTypeCore() =>
+        HasTags() ? AutomationControlType.Text : AutomationControlType.None;
+
+    protected override IReadOnlyList<AutomationPeer>? GetChildrenCore() => null;
+
+    protected override bool IsContentElementCore() => HasTags();
+
+    protected override bool IsControlElementCore() => HasTags();
+
+    private bool HasTags() => !string.IsNullOrEmpty(GetName());
 }
 
 // A card's journal line (d1 4.1, row 2; Form1.vb layoutCard :3460-3467): the

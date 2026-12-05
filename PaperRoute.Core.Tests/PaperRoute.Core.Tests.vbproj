@@ -12,7 +12,7 @@
 
   <ItemGroup>
     <!-- Equal to PaperRoute.Tests.vbproj's; the two move together. -->
-    <PackageReference Include="MSTest" Version="4.5.2" />
+    <PackageReference Include="MSTest" Version="4.5.3" />
     <PackageReference Include="ClosedXML" Version="0.105.1" />
   </ItemGroup>
 
