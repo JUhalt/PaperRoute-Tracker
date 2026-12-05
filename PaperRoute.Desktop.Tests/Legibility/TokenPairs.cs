@@ -66,6 +66,16 @@ internal static class TokenPairs
         yield return new("a primary button, pressed", "OnAccentTextBrush", ThemeTokens.AccentPressedBrush);
         yield return new("an off button (filled roles)", "MutedTextBrush", "BoardBackgroundBrush");
         yield return new("an off quiet button on a card", "MutedTextBrush", "CardBackgroundBrush");
+
+        // Fluent's menus and tooltips, as the Fluent bridge colours them
+        // (FluentBridge): pairs the Board already drew, now drawn there too.
+        // Under contrast a hovered item is the primary button's pair, the
+        // text on the accent, listed once above.
+        yield return new("a menu item or a tooltip's text", "PrimaryTextBrush", "CardBackgroundBrush");
+        yield return new("a menu item's shortcut", "SecondaryTextBrush", "CardBackgroundBrush");
+        yield return new("an off menu item", "MutedTextBrush", "CardBackgroundBrush");
+        yield return new("a hovered menu item", "PrimaryTextBrush", "HoverBackgroundBrush");
+        yield return new("a hovered menu item's shortcut", "SecondaryTextBrush", "HoverBackgroundBrush");
     }
 
     // The success and info tones (Appendix C.1, the harness design's part 3.1):

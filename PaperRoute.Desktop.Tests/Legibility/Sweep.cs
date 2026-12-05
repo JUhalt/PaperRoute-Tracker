@@ -257,6 +257,10 @@ internal static class Sweep
     // side, the weakest side), the surface being the commonest colour of the
     // 2 px frame around its bounds, as R7's is. A border on fewer than four
     // sides is a dividing line, not a control's outline, and is not read.
+    // A scroll bar's thumb has no border: its edge is the edge of its fill
+    // (FluentBridge's thumb colour), read the same way, while it is drawn
+    // at its full size (the expanded bar; a collapsed thumb is drawn scaled
+    // down from its bounds, so its bounds' edge is not where it is drawn).
     private static (IReadOnlyList<DrawnEdge> Edges, int Hidden) Edges(Window window, FramePixels frame, string subject, string themeCase)
     {
         var edges = new List<DrawnEdge>();
@@ -268,6 +272,7 @@ internal static class Sweep
             {
                 Border border => (border.BorderThickness, border.BorderBrush),
                 ContentPresenter presenter => (presenter.BorderThickness, presenter.BorderBrush),
+                Thumb thumb when thumb.RenderTransform is null || thumb.RenderTransform.Value.IsIdentity => (new Thickness(1), thumb.Background),
                 _ => (default, null),
             };
             if (brush is null || !Paints(brush) || !control.IsEffectivelyVisible || !thickness.IsUniform || thickness.Left <= 0)

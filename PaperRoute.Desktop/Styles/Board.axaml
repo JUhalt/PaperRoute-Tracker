@@ -150,6 +150,17 @@
   <Style Selector="MenuItem.danger">
     <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
   </Style>
+  <!--
+    A menu's separators (a card menu has one before Delete..., and one more on
+    the Pipeline and File Drawer shelves) in the menu's own border colour, so
+    a menu is drawn as a card in every theme (WindowText under contrast), as
+    the Fluent bridge draws the rest of it. Fluent's Separator reads a key
+    that many of its parts share, so the bridge leaves that key alone and
+    this rule takes menus only.
+  -->
+  <Style Selector="MenuFlyoutPresenter Separator">
+    <Setter Property="Background" Value="{DynamicResource CardBorderBrush}" />
+  </Style>
 
   <!-- Route dots. -->
   <Style Selector="Ellipse.route-dot">
