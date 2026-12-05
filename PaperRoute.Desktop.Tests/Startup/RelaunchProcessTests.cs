@@ -128,6 +128,8 @@ public sealed class RelaunchProcessTests
             Assert.AreEqual("restart", b.RootElement.GetProperty("action").GetString());
             Assert.AreEqual(first.Id, b.RootElement.GetProperty("restartedBy").GetInt32(), "The replacement does not name the copy it replaced.");
             Remember(b.RootElement.GetProperty("processId").GetInt32());
+            Assert.AreEqual(RelaunchTarget.FromProcessPath, b.RootElement.GetProperty("startedFrom").GetString(), "The replacement does not say what it runs from.");
+            Assert.AreEqual(Path.GetFileName(ProgramPath()), b.RootElement.GetProperty("program").GetString(), "The replacement does not name its program.");
         }
 
         Assert.IsTrue(third.AskToComeForward(dataRoot, TimeSpan.FromSeconds(30)), "The replacement could not be reached on its library.");

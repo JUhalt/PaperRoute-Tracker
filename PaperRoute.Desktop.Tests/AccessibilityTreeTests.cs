@@ -171,14 +171,34 @@ public sealed class AccessibilityTreeTests : StorageCheckedTests
                 places[stops[index]] = index + 1;
             }
 
+            // One checked-in tree holds every system. On macOS alone the page's
+            // title is told it is a heading by its control type, Header
+            // (MacScreenReader.MarkHeading), so that one line is written as on
+            // the other systems; BoardScreenReaderTests holds the Header type.
+            // A tree read while another page shows holds no page title (a
+            // hidden page is out of the tree), so the count is held against
+            // the titles that are in this tree, not against one.
+            int titles = 0;
+            int headings = 0;
             var text = new StringBuilder();
             text.Append("# tree\n");
             foreach ((int depth, AutomationPeer peer, Control? owner) in nodes)
             {
                 bool tabStop = owner is not null && owner.Focusable && owner.IsTabStop;
                 string place = owner is not null && places.TryGetValue(owner, out int at) ? at.ToString(CultureInfo.InvariantCulture) : "-";
+                AutomationControlType type = peer.GetAutomationControlType();
+                if (owner is TextBlock { Name: "PageTitle" })
+                {
+                    titles++;
+                    if (MacScreenReader.Applies && type == AutomationControlType.Header)
+                    {
+                        type = AutomationControlType.Text;
+                        headings++;
+                    }
+                }
+
                 text.Append(new string(' ', depth * 2))
-                    .Append(peer.GetAutomationControlType())
+                    .Append(type)
                     .Append(" | name=\"").Append(Clean(peer.GetName())).Append('"')
                     .Append(" | help=\"").Append(Clean(peer.GetHelpText())).Append('"')
                     .Append(" | id=\"").Append(Clean(peer.GetAutomationId())).Append('"')
@@ -186,6 +206,8 @@ public sealed class AccessibilityTreeTests : StorageCheckedTests
                     .Append(" | tab=").Append(place)
                     .Append('\n');
             }
+
+            Assert.AreEqual(MacScreenReader.Applies ? titles : 0, headings, "On macOS every page title in the tree, and nothing else, is written as Text in place of Header.");
 
             text.Append(CultureInfo.InvariantCulture, $"# tab order (up to {limit} stops)\n");
             for (int index = 0; index < stops.Count; index++)

@@ -1,0 +1,111 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace PaperRoute.ViewModels.Stage;
+
+// One review row of the fixed shape (build 7's design, 2.3 (3)): a Use box,
+// one text (read only or editable), up to four facts, a status, a group and
+// its row actions. Id names the record or item the row stands for, never an
+// object of the session: a run reads only its snapshot (rule 12), and the
+// door finds the record by id when it applies.
+//
+// A row that cannot be used stays a row a person reaches and reads; only its
+// box is off, and Reason says why (3.1 row 12). Such a row is never checked:
+// IsChecked refuses true, from the adapter as from the person.
+public sealed class UseRow : ObservableObject
+{
+    // Today's widest review rows show four facts beside the text (2.3 (3)).
+    public const int MostFacts = 4;
+
+    private bool _isChecked;
+    private string _text;
+    private string _status;
+
+    public UseRow(
+        object id,
+        string text,
+        bool canUse = true,
+        string reason = "",
+        bool startsChecked = false,
+        IReadOnlyList<RowFact>? facts = null,
+        string status = "",
+        string group = "",
+        bool textIsEditable = false,
+        IReadOnlyList<RowAction>? actions = null)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(reason);
+        ArgumentNullException.ThrowIfNull(status);
+        ArgumentNullException.ThrowIfNull(group);
+        facts ??= [];
+        if (facts.Count > MostFacts)
+        {
+            throw new ArgumentException($"A review row shows at most {MostFacts} facts.", nameof(facts));
+        }
+
+        if (!canUse && string.IsNullOrWhiteSpace(reason))
+        {
+            throw new ArgumentException("A row that cannot be used says why.", nameof(reason));
+        }
+
+        Id = id;
+        _text = text;
+        CanUse = canUse;
+        Reason = reason;
+        _isChecked = canUse && startsChecked;
+        Facts = facts;
+        _status = status;
+        Group = group;
+        TextIsEditable = textIsEditable;
+        Actions = actions ?? [];
+    }
+
+    public object Id { get; }
+
+    // The row's one text, which also names its Use box.
+    public string Text
+    {
+        get => _text;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (!TextIsEditable)
+            {
+                throw new InvalidOperationException("This row's text is read only.");
+            }
+
+            SetProperty(ref _text, value);
+        }
+    }
+
+    public bool TextIsEditable { get; }
+
+    public bool CanUse { get; }
+
+    // Why the row cannot be used: its help text. Empty for a usable row.
+    public string Reason { get; }
+
+    public bool IsChecked
+    {
+        get => _isChecked;
+        set => SetProperty(ref _isChecked, value && CanUse);
+    }
+
+    public IReadOnlyList<RowFact> Facts { get; }
+
+    // "In the letter", "Ignored. Later checks will not show this match again."
+    public string Status
+    {
+        get => _status;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            SetProperty(ref _status, value);
+        }
+    }
+
+    // A headed section or a tab (ORCID's Profile and Works); empty for none.
+    public string Group { get; }
+
+    public IReadOnlyList<RowAction> Actions { get; }
+}

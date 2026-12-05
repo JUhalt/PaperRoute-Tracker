@@ -44,7 +44,8 @@ public sealed class PageCatalog
     // manuscript page off the rail, and Settings at the rail's foot with no
     // shortcut, made afresh on each visit (#375). The Board is real; every
     // other page is a page being built, naming the issue that builds it (its
-    // "built by" in the harness's target catalog).
+    // "built by" in the harness's target catalog), the manuscript page's a
+    // stand-in of its own that shows the manuscript asked for (B10).
     public static PageCatalog Standard { get; } = new(
     [
         new(PageKey.Board, "Board", "Board", 1, RailPlace.Pages, Kept: true,
@@ -54,7 +55,11 @@ public sealed class PageCatalog
         BeingBuilt(PageKey.Deadlines, "Deadlines", 4, RailPlace.Pages, "#432"),
         BeingBuilt(PageKey.Insights, "Insights", 5, RailPlace.Pages, "#433"),
         BeingBuilt(PageKey.ImportExport, "Import & Export", 6, RailPlace.Pages, "#434"),
-        BeingBuilt(PageKey.Manuscript, "Manuscript", digit: null, RailPlace.None, "#424"),
+        // The manuscript page, off the rail, reached from a card or history:
+        // a stand-in until #424, whose V1a puts the real page's factory here
+        // (ManuscriptStandInViewModel says what it reads). Kept, as today's.
+        new(PageKey.Manuscript, "Manuscript", null, null, RailPlace.None, Kept: true,
+            services => new ManuscriptStandInViewModel(services.Session, "#424")),
         BeingBuilt(PageKey.Settings, "Settings", digit: null, RailPlace.Foot, "#435", kept: false),
     ]);
 

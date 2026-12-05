@@ -15,6 +15,9 @@ internal sealed class FakeStartupSteps : IStartupSteps
 
     public IReadOnlyList<string> Calls => _calls;
 
+    // What step 0 answers: true when the system has no usable OpenSSL.
+    public bool NoOpenSsl { get; set; }
+
     // What step 1 answers: a kind of start, or null to refuse the command line.
     public StartupMode? Mode { get; set; } = StartupMode.Person;
 
@@ -52,6 +55,12 @@ internal sealed class FakeStartupSteps : IStartupSteps
     public int? HoldThread { get; private set; }
 
     public int? ReleaseThread { get; private set; }
+
+    public bool LacksOpenSsl()
+    {
+        Record("openssl");
+        return NoOpenSsl;
+    }
 
     public StartupMode? ReadOptions(IReadOnlyList<string> args)
     {

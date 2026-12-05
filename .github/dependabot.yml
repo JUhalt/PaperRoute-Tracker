@@ -7,6 +7,13 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # The Avalonia packages share one version and cannot restore apart (NuGet
+    # reports a downgrade, NU1605), so they come as one pull request.
+    groups:
+      avalonia:
+        patterns:
+          - "Avalonia"
+          - "Avalonia.*"
 
   - package-ecosystem: github-actions
     directory: /

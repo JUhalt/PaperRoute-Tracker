@@ -68,10 +68,14 @@ internal static partial class Rules
             [ThemeTokens.AccentChipHoverBrush] = SystemColorRole.Window,
         };
 
-    // The Fluent bridge's keys and roles (decision 10). The bridge does not
-    // exist yet; when it lands, its keys join check 1 here.
+    // The Fluent bridge's keys and roles (decision 10): every key the bridge
+    // writes, with the role of the token it takes under contrast (its
+    // contrast-only token where it has one: the hovered menu item's
+    // Highlight and HighlightText). A key left as Fluent has it is written
+    // nowhere, so it has no role here.
     public static IReadOnlyDictionary<string, SystemColorRole> R2BridgeRoles { get; } =
-        new Dictionary<string, SystemColorRole>(StringComparer.Ordinal);
+        FluentBridge.Rows.Where(row => row.Kind != FluentBridgeKind.SameAsFluent)
+            .ToDictionary(row => row.FluentKey, row => ContrastTheme.TokenRoles[row.TokenIn(contrast: true)!], StringComparer.Ordinal);
 
     // Every role R2 knows: the tokens', the derived brushes' and the bridge's.
     public static IReadOnlyDictionary<string, SystemColorRole> R2Roles() =>

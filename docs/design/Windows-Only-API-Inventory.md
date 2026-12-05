@@ -135,7 +135,7 @@ AffiliationRecord.vb, AppAppearance.vb, AppSettings.vb, AppUpdateChannel.vb, Ass
 
 | Package | Version | Platforms | Note |
 |---|---|---|---|
-| Anthropic | 13.3.0 | Windows, macOS, Linux | nuget.org: targets netstandard2.0, net8.0, net9.0; managed dependencies only. |
+| Anthropic | 13.17.0 | Windows, macOS, Linux | nuget.org: targets netstandard2.0, net8.0, net9.0; managed dependencies only. |
 | ClosedXML | 0.105.1 | Windows, macOS, Linux | nuget.org: targets netstandard2.0 and 2.1; managed dependencies only (DocumentFormat.OpenXml, SixLabors.Fonts, ...). Text measurement for column widths goes through SixLabors.Fonts, so fonts on Linux matter (not checked). |
 | Velopack | 1.2.161 | Windows, macOS, Linux | Velopack docs (packaging overview) apply to all three; Windows gets Setup.exe, Linux a self-updating .AppImage with no installer, macOS an .app bundle. UpdateService also uses its update UI flow through WinForms dialogs, which stays in the UI. |
 

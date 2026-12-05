@@ -4,7 +4,9 @@
              xmlns:services="using:ManuscriptPipeline.Services"
              xmlns:local="using:PaperRoute.Desktop"
              x:Class="PaperRoute.Desktop.CardView"
-             x:DataType="board:CardViewModel">
+             x:DataType="board:CardViewModel"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
   <!--
     One card (d1 4.1, "Card template"; Form1.vb CreateManuscriptCard :3131-3483),
     top to bottom: the stage pill, the status line and the ⋯ button; the title,
@@ -19,9 +21,22 @@
     A left click on the card opens it unless it lands on a button, a link or
     the tag strip (CardView.axaml.cs). The ⋯ menu and the right-click menu are
     filled when first opened, as today's menu is built when first needed.
+
+    For a screen reader (#478) the card is the border named by its title: a
+    group that is an element of its own on every system (a named group for
+    UI Automation, a panel for AT-SPI, a group for macOS), so that a reader
+    walking only the elements meets one item per card in the shelf's list,
+    with the card's parts inside it. A border is otherwise no element at all.
+    The view around it is a group that is not an element of its own, as a
+    panel is, never a custom control, which macOS would give the role
+    "unknown" and VoiceOver would not go into. Inside, the stage, the status,
+    the journal, the tags (one text, TagStripPanel) and the route are read in
+    that order; the route dots are drawn only.
   -->
   <Panel x:Name="CardHost" Classes="card-host">
     <Border x:Name="Card" Classes="card interactive"
+            AutomationProperties.ControlTypeOverride="Group"
+            AutomationProperties.AccessibilityView="Control"
             AutomationProperties.Name="{Binding Title}"
             AutomationProperties.AutomationId="{Binding AutomationKey}">
       <Border.ContextFlyout>
@@ -73,8 +88,7 @@
                                Tags="{Binding Tags}"
                                Command="{Binding ApplyFirstTagCommand}"
                                ToolTip.Tip="{Binding TagStripToolTip}"
-                               AutomationProperties.Name="{Binding TagsName}"
-                               AutomationProperties.ControlTypeOverride="Text" />
+                               AutomationProperties.Name="{Binding TagsName}" />
         </local:JournalLinePanel>
 
         <!-- Row 3: the divider (Form1.vb:3296-3301). -->
@@ -86,6 +100,7 @@
                         Focusable="False" IsTabStop="False"
                         ItemsSource="{Binding RouteDots}"
                         IsVisible="{Binding HasRouteDots}"
+                        AutomationProperties.ControlTypeOverride="None"
                         AutomationProperties.AccessibilityView="Raw">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>

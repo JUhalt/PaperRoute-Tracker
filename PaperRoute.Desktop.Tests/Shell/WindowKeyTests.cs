@@ -307,6 +307,122 @@ public sealed partial class WindowKeyTests : StorageCheckedTests
         Assert.AreEqual(1, saves, "The page was not saved once.");
     }
 
+    // The Save command follows the page's CanSave with no change of page
+    // (macOS design MC0, 5.1). A key asks CanExecute at the press, but the
+    // Mac menu bar's Save item shows the state it was last told, which only
+    // CanExecuteChanged refreshes. Without the shell's forwarding a flip of
+    // CanSave raises nothing.
+    [TestMethod]
+    public void SaveCommandFollowsThePagesCanSave()
+    {
+        using DiskLibrarySession session = OpenSession();
+        var page = new SavingPage(PageKey.Library);
+
+        List<string> problems = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            ShellViewModel shell = ShellWithSavingPages(session, page);
+            ShowPage(shell, PageKey.Library);
+            int raised = 0;
+            shell.SavePageCommand.CanExecuteChanged += (_, _) => raised++;
+            foreach (bool canSave in new[] { true, false, true })
+            {
+                raised = 0;
+                page.CanSave = canSave;
+                if (raised != 1)
+                {
+                    found.Add($"With CanSave set to {canSave} and no change of page, the Save command raised CanExecuteChanged {raised} times, not once.");
+                }
+
+                if (shell.SavePageCommand.CanExecute(null) != canSave)
+                {
+                    found.Add($"With CanSave set to {canSave}, the Save command's CanExecute was {!canSave}.");
+                }
+            }
+
+            return found;
+        });
+
+        Assert.IsEmpty(problems, string.Join(Environment.NewLine, problems));
+    }
+
+    // The shell listens only to the saving page shown (macOS design MC0,
+    // 5.1): after a page change the old page's signal raises nothing, the
+    // old page keeps no listener of the shell's, and a page shown again is
+    // listened to once.
+    [TestMethod]
+    public void TheSubscriptionMovesWithThePage()
+    {
+        using DiskLibrarySession session = OpenSession();
+        var library = new SavingPage(PageKey.Library);
+        var journals = new SavingPage(PageKey.Journals);
+
+        List<string> problems = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            ShellViewModel shell = ShellWithSavingPages(session, library, journals);
+            int raised = 0;
+            shell.SavePageCommand.CanExecuteChanged += (_, _) => raised++;
+
+            // Each saving page's listeners, and the raises a flip of its
+            // CanSave gives, against one for the page shown and none else.
+            void Check(string when, int libraryExpected, int journalsExpected)
+            {
+                foreach ((SavingPage page, int expected) in new[] { (library, libraryExpected), (journals, journalsExpected) })
+                {
+                    if (page.Listeners != expected)
+                    {
+                        found.Add($"{when}: {page.Title}'s CanSaveChanged had {page.Listeners} listeners, not {expected}.");
+                    }
+
+                    raised = 0;
+                    page.CanSave = !page.CanSave;
+                    if (raised != expected)
+                    {
+                        found.Add($"{when}: a flip of {page.Title}'s CanSave raised the Save command's CanExecuteChanged {raised} times, not {expected}.");
+                    }
+                }
+            }
+
+            Check("The Board shown first", 0, 0);
+            ShowPage(shell, PageKey.Library);
+            Check("Library shown", 1, 0);
+            ShowPage(shell, PageKey.Journals);
+            Check("Journals shown after Library", 0, 1);
+            ShowPage(shell, PageKey.Board);
+            Check("The Board shown after Journals", 0, 0);
+            ShowPage(shell, PageKey.Library);
+            Check("Library shown again", 1, 0);
+
+            // The page shown, asked for again with a section, stays shown:
+            // the navigator only takes the new section, yet raises
+            // CurrentChanged, as the manuscript page's sections will. The
+            // shell must not listen to the same page twice.
+            PageRequest before = shell.Navigator.Current!;
+            Task<bool> again = shell.Navigator.GoAsync(new PageRequest(PageKey.Library, Section: "Probe"));
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsTrue(again.IsCompletedSuccessfully && again.Result, "The navigator refused Library with a section.");
+            Assert.AreNotEqual(before, shell.Navigator.Current, "Library with a section did not change the navigator's Current, so CurrentChanged was not raised.");
+            Assert.AreSame(library, shell.CurrentPage, "Library with a section did not keep the same page shown.");
+            Check("Library asked again for a section", 1, 0);
+
+            // Back and Forward raise CurrentChanged on their own path.
+            Task<bool> back = shell.Navigator.GoBackAsync();
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsTrue(back.IsCompletedSuccessfully && back.Result, "Back did not move.");
+            Assert.AreEqual<PageKey?>(PageKey.Board, shell.Navigator.Current?.Page, "Back from Library did not show the Board.");
+            Check("The Board shown by Back", 0, 0);
+            Task<bool> forward = shell.Navigator.GoForwardAsync();
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsTrue(forward.IsCompletedSuccessfully && forward.Result, "Forward did not move.");
+            Assert.AreSame(library, shell.CurrentPage, "Forward from the Board did not show Library.");
+            Check("Library shown by Forward", 1, 0);
+            return found;
+        });
+
+        Assert.IsEmpty(problems, string.Join(Environment.NewLine, problems));
+    }
+
     // Avalonia walks key bindings from the focused element up to the window
     // (KeyboardDevice), so a page's own binding for one of the window's keys
     // wins inside that page (shell design 2.3): with a binding for F1 on the
@@ -644,6 +760,20 @@ public sealed partial class WindowKeyTests : StorageCheckedTests
     private static ShellViewModel ShellWithSavingLibrary(ILibrarySession session, SavingPage page) =>
         App.CreateShell(session, new PageCatalog(PageCatalog.Standard.Rows.Select(row => row.Key == PageKey.Library ? row with { Make = _ => page } : row)));
 
+    // The standard catalog with each given page made as its own row's page.
+    private static ShellViewModel ShellWithSavingPages(ILibrarySession session, params SavingPage[] pages) =>
+        App.CreateShell(session, new PageCatalog(PageCatalog.Standard.Rows.Select(row => pages.FirstOrDefault(candidate => candidate.Key == row.Key) is SavingPage page ? row with { Make = _ => page } : row)));
+
+    // Shows a page through the shell's navigator, with no window: the move
+    // ends at once, as the shell's first move to the Board does.
+    private static void ShowPage(ShellViewModel shell, PageKey key)
+    {
+        Task<bool> go = shell.Navigator.GoAsync(new PageRequest(key));
+        Dispatcher.UIThread.RunJobs();
+        Assert.IsTrue(go.IsCompletedSuccessfully && go.Result, $"The navigator did not show {key.Name}.");
+        Assert.AreEqual<PageKey?>(key, shell.Navigator.Current?.Page, $"The navigator did not show {key.Name}.");
+    }
+
     // The window over a shell whose library is loaded already, as
     // BoardWindow.Show makes it.
     private static MainWindow ShowShell(ShellViewModel shell, ILibrarySession session)
@@ -680,11 +810,33 @@ public sealed partial class WindowKeyTests : StorageCheckedTests
 
     // A page Ctrl+S can save (shell design 2.3), standing for the manuscript
     // page until build 9; it has no view, so the host shows nothing for it.
+    // Its CanSave raises CanSaveChanged when it changes, as the interface
+    // asks of a saving page (macOS design MC0).
     private sealed class SavingPage(PageKey key) : IPage, ISavingPage
     {
+        private bool _canSave;
+
+        public event EventHandler? CanSaveChanged;
+
+        public PageKey Key => key;
+
         public string Title => key.Name;
 
-        public bool CanSave { get; set; }
+        public bool CanSave
+        {
+            get => _canSave;
+            set
+            {
+                if (_canSave != value)
+                {
+                    _canSave = value;
+                    CanSaveChanged?.Invoke(this, EventArgs.Empty);
+                }
+            }
+        }
+
+        // How many listen to CanSaveChanged now.
+        public int Listeners => CanSaveChanged?.GetInvocationList().Length ?? 0;
 
         public int Saves { get; private set; }
 

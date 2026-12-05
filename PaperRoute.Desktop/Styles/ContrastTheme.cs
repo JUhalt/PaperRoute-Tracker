@@ -10,7 +10,8 @@ namespace PaperRoute.Desktop.Styles;
 // so the trial makes two of its own, HighContrastDark (inheriting Dark) and
 // HighContrastLight (inheriting Light), chosen by the window colour as today's
 // IsDark test reads it. Fluent's own parts, which take no custom palette
-// (r2 4.1), fall back to the variant each inherits.
+// (r2 4.1), are pointed at the tokens by the Fluent bridge (FluentBridge),
+// in these variants as in Light and Dark.
 //
 // Each variant's dictionary is made in code and added to the ThemeDictionaries
 // of Tokens.axaml, beside Light and Dark, before any control looks a token up.
@@ -121,6 +122,10 @@ public static class ContrastTheme
         }
 
         FillDictionary(dictionary, colors);
+
+        // The Fluent bridge's colour rows are values, not the tokens' brushes:
+        // they take the new colours here (FluentBridge).
+        FluentBridge.Refresh(dictionary);
         return variant;
     }
 
@@ -139,7 +144,10 @@ public static class ContrastTheme
         }
     }
 
-    private static IResourceDictionary? FindTokens(IResourceDictionary resources)
+    // The dictionary of Tokens.axaml, the one whose theme dictionaries hold
+    // Light (and Dark, and the contrast variants once registered): the given
+    // resources or one merged into them.
+    internal static IResourceDictionary? FindTokens(IResourceDictionary resources)
     {
         if (resources.ThemeDictionaries.ContainsKey(ThemeVariant.Light))
         {

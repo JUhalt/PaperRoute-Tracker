@@ -106,6 +106,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         {
             CheckThePageShown();
             OnPropertyChanged(nameof(CurrentPage));
+            WatchTheSavingPage();
             SavePageCommand.NotifyCanExecuteChanged();
         };
 
@@ -243,6 +244,33 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
     private bool CanSavePage() => CurrentPage is ISavingPage { CanSave: true };
 
+    // The saving page whose CanSaveChanged the shell listens to: the page
+    // shown, or none. The listening moves with the page shown, so a page left
+    // no longer reaches the Save command (macOS design MC0).
+    private ISavingPage? _savingPageWatched;
+
+    private void WatchTheSavingPage()
+    {
+        ISavingPage? shown = CurrentPage as ISavingPage;
+        if (ReferenceEquals(shown, _savingPageWatched))
+        {
+            return;
+        }
+
+        if (_savingPageWatched is not null)
+        {
+            _savingPageWatched.CanSaveChanged -= OnSavingPageCanSaveChanged;
+        }
+
+        _savingPageWatched = shown;
+        if (shown is not null)
+        {
+            shown.CanSaveChanged += OnSavingPageCanSaveChanged;
+        }
+    }
+
+    private void OnSavingPageCanSaveChanged(object? sender, EventArgs e) => SavePageCommand.NotifyCanExecuteChanged();
+
     // Alt+Left and Browser Back, Alt+Right and Browser Forward (:2582-2587):
     // with nowhere to go they do nothing, and the key is still consumed.
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -281,17 +309,20 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         }
     }
 
-    // The rail checks the page shown, and nothing while a page off its pages
-    // shows (Settings, a manuscript). Its pages are one Tab stop: the checked
-    // one, or the Board while none is checked (shell design 6). While
-    // Settings shows, its item says "Current page" (the Settings row).
+    // The rail checks the page shown, and while a manuscript shows the page
+    // it was opened from (the navigator's Origin, 3.1 row 8; today's
+    // Form1.Shell.vb:393-416); nothing while Settings, off its pages, shows.
+    // Its pages are one Tab stop: the checked one, or the Board while none
+    // is checked (shell design 6). While Settings shows, its item says
+    // "Current page" (the Settings row).
     private void CheckThePageShown()
     {
         PageKey? shown = _navigator.Current?.Page;
-        bool any = RailPages.Any(item => item.Page == shown);
+        PageKey? railPage = shown == PageKey.Manuscript ? _navigator.Origin : shown;
+        bool any = RailPages.Any(item => item.Page == railPage);
         foreach (RailItemViewModel item in RailPages)
         {
-            item.IsSelected = item.Page == shown;
+            item.IsSelected = item.Page == railPage;
             item.IsTabStop = any ? item.IsSelected : item.Page == PageKey.Board;
         }
 
