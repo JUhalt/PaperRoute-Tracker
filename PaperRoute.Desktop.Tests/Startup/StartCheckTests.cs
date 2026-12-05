@@ -72,6 +72,39 @@ public sealed class StartCheckTests
         Assert.AreEqual(TimeSpan.FromSeconds(60), StartCheck.HoldLimit, "The start check holds 60 s when nothing ends it (design 2.4b).");
     }
 
+    // Build 6 / A1: the replacement of a restart says what it runs from, in
+    // the restart record's words, so CI can show that a restart from the
+    // AppImage or the app bundle started its replacement from there too. A
+    // plain hold's record says nothing of it.
+    [TestMethod]
+    public void AReplacementsRecordSaysWhatItRunsFrom()
+    {
+        var instances = new FakeSingleInstance();
+        using IInstanceHold hold = instances.TryHold(Path.Combine(_folder, "home", "current-data"))!;
+        string record = Path.Combine(_folder, "restart.replacement.json");
+
+        int exit = StartCheck.Hold(hold, record, TimeSpan.Zero, CancellationToken.None, TextWriter.Null, Scrubber(), StartCheckAction.Restart, restartedBy: 4321);
+
+        Assert.AreEqual(0, exit);
+        RelaunchTarget own = RelaunchTarget.ForThisProcess();
+        using (JsonDocument document = JsonDocument.Parse(File.ReadAllText(record)))
+        {
+            JsonElement root = document.RootElement;
+            Assert.AreEqual("restart", root.GetProperty("action").GetString());
+            Assert.AreEqual(4321, root.GetProperty("restartedBy").GetInt32());
+            Assert.AreEqual(own.Source, root.GetProperty("startedFrom").GetString(), "The replacement does not say what it runs from.");
+            Assert.AreEqual(own.ProgramFile is { } program ? RelaunchTarget.FileNameOf(program) : null, root.GetProperty("program").GetString(),
+                "The replacement does not name the file it runs from.");
+        }
+
+        // A hold listens once, so the plain hold takes a hold of its own.
+        using IInstanceHold plainHold = new FakeSingleInstance().TryHold(Path.Combine(_folder, "home", "current-data"))!;
+        string plain = Path.Combine(_folder, "hold.json");
+        Assert.AreEqual(0, StartCheck.Hold(plainHold, plain, TimeSpan.Zero, CancellationToken.None, TextWriter.Null, Scrubber()));
+        using JsonDocument plainRecord = JsonDocument.Parse(File.ReadAllText(plain));
+        Assert.IsFalse(plainRecord.RootElement.TryGetProperty("startedFrom", out _), "A plain hold's record says what it runs from.");
+    }
+
     [TestMethod]
     public void TheRecordNeverReplacesAFile()
     {
