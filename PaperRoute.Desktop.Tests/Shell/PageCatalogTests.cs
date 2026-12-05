@@ -99,7 +99,15 @@ public sealed class PageCatalogTests
 
         PageCatalogRow[] standIns = [.. PageCatalog.Standard.Rows.Where(row => row.Key != PageKey.Board)];
         CollectionAssert.AreEquivalent(issues.Keys.ToArray(), standIns.Select(row => row.Key).ToArray(), "Every page but the Board is a page being built.");
-        foreach (PageCatalogRow row in standIns)
+
+        // The manuscript page's stand-in shows the manuscript asked for (B10),
+        // and still names the issue that builds the page.
+        var manuscript = PageCatalog.Standard.Find(PageKey.Manuscript).Make(services) as ManuscriptStandInViewModel;
+        Assert.IsNotNull(manuscript, "The manuscript page is its stand-in in build 5.");
+        Assert.AreEqual("Manuscript", manuscript.Title, "The manuscript page's stand-in is titled as the page.");
+        Assert.AreEqual(issues[PageKey.Manuscript], manuscript.Issue, "The manuscript page's stand-in names the issue that builds it.");
+
+        foreach (PageCatalogRow row in standIns.Where(row => row.Key != PageKey.Manuscript))
         {
             var standIn = row.Make(services) as PageBeingBuiltViewModel;
             Assert.IsNotNull(standIn, $"{row.Key} is a page being built in build 5.");

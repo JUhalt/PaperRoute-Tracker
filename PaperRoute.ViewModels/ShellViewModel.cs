@@ -309,17 +309,20 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         }
     }
 
-    // The rail checks the page shown, and nothing while a page off its pages
-    // shows (Settings, a manuscript). Its pages are one Tab stop: the checked
-    // one, or the Board while none is checked (shell design 6). While
-    // Settings shows, its item says "Current page" (the Settings row).
+    // The rail checks the page shown, and while a manuscript shows the page
+    // it was opened from (the navigator's Origin, 3.1 row 8; today's
+    // Form1.Shell.vb:393-416); nothing while Settings, off its pages, shows.
+    // Its pages are one Tab stop: the checked one, or the Board while none
+    // is checked (shell design 6). While Settings shows, its item says
+    // "Current page" (the Settings row).
     private void CheckThePageShown()
     {
         PageKey? shown = _navigator.Current?.Page;
-        bool any = RailPages.Any(item => item.Page == shown);
+        PageKey? railPage = shown == PageKey.Manuscript ? _navigator.Origin : shown;
+        bool any = RailPages.Any(item => item.Page == railPage);
         foreach (RailItemViewModel item in RailPages)
         {
-            item.IsSelected = item.Page == shown;
+            item.IsSelected = item.Page == railPage;
             item.IsTabStop = any ? item.IsSelected : item.Page == PageKey.Board;
         }
 

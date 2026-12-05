@@ -53,6 +53,10 @@ internal sealed class MemorySession : ILibrarySession
 
     public void RaiseChanged() => LibraryChanged?.Invoke(this, EventArgs.Empty);
 
+    // How many handlers listen to LibraryChanged: a page that is left must
+    // not stay among them (IPage.Hidden).
+    public int ChangedHandlers => LibraryChanged?.GetInvocationList().Length ?? 0;
+
     public Task<bool> LoadAsync(CancellationToken cancel)
     {
         RaiseChanged();
@@ -62,7 +66,8 @@ internal sealed class MemorySession : ILibrarySession
     // Nothing is written: the library and its settings live in memory only.
     public Task<bool> SaveSettingsAsync() => Task.FromResult(false);
 
-    public bool IsWorking => false;
+    // A library save runs: set by a test that shows what a page does then.
+    public bool IsWorking { get; set; }
 
     public bool SaveFailed => false;
 
