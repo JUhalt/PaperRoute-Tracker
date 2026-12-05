@@ -74,6 +74,17 @@ jobs:
         shell: pwsh
         run: ./ManualCertification/Test-ReleaseAssetVerifier.ps1 -RunName ci
 
+      # Build 6 / A1: the judging part of Test-AppImageStart.ps1, which the
+      # Linux and macOS trial jobs run on the packed program, checked here on
+      # canned records (a pass, a record from "process path", a missing
+      # replacement record, a wrong title, a non-zero exit, each field rule
+      # of every record on its own wrong value, the extracted fallback with
+      # and without APPIMAGE). It prints each case and the
+      # count, and fails on a failed case or on fewer cases than it defines.
+      - name: Test the packed start's judging on canned records
+        shell: pwsh
+        run: ./ManualCertification/Test-AppImageStartRecords.ps1
+
       # Build 22 / PK1a: the release's packing rules (ReleaseRules.psm1), pure
       # functions checked with no network and no vpk. The script prints the
       # PowerShell that ran it and the number of cases, and fails on a failed
@@ -458,6 +469,31 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # Build 6 / A1: the packed AppImage itself shows a restart and the
+      # example (start-up design 2.4b; #421's acceptance line 3, its restart
+      # and example halves). Test-AppImageStart.ps1 takes the AppImage the
+      # pack step made, by the name its record row-linux-x64.json gives, and
+      # runs it with --start-check in a test root: --action restart (the
+      # replacement starts from the AppImage, waits for the hold and takes
+      # it, and is then ended with SIGTERM), --action example (the example's
+      # self-check as a second copy) and --action example-window (the
+      # example's real window, which xdotool must see by its title within
+      # 30 s), under xvfb-run. Every record must say startedFrom APPIMAGE,
+      # every start-check record must name the AppImage as its program, every
+      # copy must end with exit code 0, and no copy and no mount may be left.
+      # When the pack found that this runner cannot mount the AppImage, it
+      # runs extracted and passes only if APPIMAGE still names the AppImage
+      # file. It judges, as this job does; the
+      # records, the copies' output and summary.md are in
+      # TestResults/appimage-start, which the upload below carries.
+      - name: Start the restart and the example from the packed AppImage
+        if: steps.pack_linux.outcome == 'success'
+        timeout-minutes: 5
+        env:
+          TZ: Etc/UTC
+          LANG: en_US.UTF-8
+        run: xvfb-run -a pwsh -NoProfile -File ./.github/scripts/Test-AppImageStart.ps1 -PackedRow "$GITHUB_WORKSPACE/artifacts/packed-linux-x64" -Out "$GITHUB_WORKSPACE/TestResults/appimage-start"
+
       # Report-only, until start-up G1's read is done: the end of Velopack's
       # own log, which the tests' child processes write outside the results,
       # printed here and copied into the artifact. It never fails the job.
@@ -661,9 +697,9 @@ jobs:
   trial-macos:
     name: Avalonia Board trial (macOS, ${{ matrix.machine }})
     runs-on: ${{ matrix.runner }}
-    # More than the steps' limits added up (222 minutes), so that a step that
+    # More than the steps' limits added up (227 minutes), so that a step that
     # runs out of time is recorded and the job goes on to its summary.
-    timeout-minutes: 225
+    timeout-minutes: 230
     strategy:
       fail-fast: false
       matrix:
@@ -1143,6 +1179,24 @@ jobs:
             artifacts/packed-${{ matrix.rid }}/logs/
           if-no-files-found: error
           retention-days: 14
+
+      # Build 6 / A1: a restart from the packed bundle. Test-AppImageStart.ps1
+      # takes the bundle the pack unpacked from its zip,
+      # bundle/<title>.app by the title row-<rid>.json gives, and starts its
+      # program Contents/MacOS/PaperRouteTracker with --start-check in a test
+      # root and --action restart: the program restarts through open -n on
+      # its own bundle, the replacement takes the hold and is then ended with
+      # SIGTERM, and both records must say startedFrom "app bundle". The
+      # Intel runner is about four times slower (#451), so the script waits
+      # up to 90 s for the restarting copy and 120 s for the replacement's
+      # record. Like every step here it only reports; the records and
+      # summary.md are in $OUT/bundle-start.
+      - name: Restart the packed Mac row through open -n
+        if: steps.pack_mac.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: pwsh
+        run: ./.github/scripts/Test-AppImageStart.ps1 -PackedRow "$env:GITHUB_WORKSPACE/artifacts/packed-${{ matrix.rid }}" -Out "$env:OUT/bundle-start"
 
       # Until start-up G1's read is done: the end of Velopack's own log, which
       # every start above writes outside the results, printed here and copied
