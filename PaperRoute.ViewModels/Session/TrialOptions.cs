@@ -53,6 +53,16 @@ namespace PaperRoute.ViewModels.Session;
 //                              the Online services choices the example is
 //                              seeded with, as today's app passes them (#86);
 //                              kept as given, and read by SessionStart
+// and the release design's update check (2.7; build 22, U1):
+//   --update-check --test-root <folder> --feed <folder> --record <file>.json
+//   --track preview|stable     a check mode with no window and no library: an
+//                              installed copy checks the feed folder for a
+//                              newer version of its own channel, downloads it,
+//                              writes what it did into the record and lets
+//                              Velopack apply it and start the new version
+//                              with --update-check-after (UpdateCheckRules)
+//   --update-check-after       the same arguments: the copy Velopack started
+//                              after the update adds what it is to the record
 // "--snapshot" (the real profile, d1 step 14) is not built, and says so.
 // "--measure" and "--self-check" do not go together: one opens a window, the
 // other none. "--platform-check" goes with none of "--self-check", "--measure"
@@ -61,10 +71,14 @@ namespace PaperRoute.ViewModels.Session;
 // "--example" chooses the library as "--test-root" and "--snapshot-from" do,
 // so it goes with neither. "--window-check" opens the example's window, so it
 // goes with none of the other modes and neither "--test-root" nor
-// "--snapshot-from", and it needs "--example". Whether the file named may be written is checked after parsing
+// "--snapshot-from", and it needs "--example". "--update-check" and
+// "--update-check-after" go with none of the other modes, nor "--example" or
+// "--snapshot-from", and each needs "--test-root", "--feed", "--record" and
+// "--track", which go with nothing else. Whether the file named may be written is checked after parsing
 // (BoardMeasurementReport.RefusalFor for "--measure", PlatformCheckReport.RefusalFor
 // for "--platform-check", StartCheck.RefusalFor for "--start-check",
-// WindowCheck.RefusalFor for "--window-check"), and the
+// WindowCheck.RefusalFor for "--window-check", UpdateCheckRules.RefusalFor for
+// the update check's feed and record), and the
 // test root by TestRoot.RefusalFor, before any session starts.
 // Arguments the trial does not know are left to Avalonia, as before.
 // Parsing reads no file and calls nothing in the core.
@@ -84,6 +98,11 @@ public sealed class TrialOptions
     public const string ActionArgument = "--action";
     public const string RestartedByArgument = HandOver.RestartedByArgument;
     public const string WindowCheckArgument = "--window-check";
+    public const string UpdateCheckArgument = "--update-check";
+    public const string UpdateCheckAfterArgument = "--update-check-after";
+    public const string FeedArgument = "--feed";
+    public const string RecordArgument = "--record";
+    public const string TrackArgument = "--track";
     public const string TodayFormat = "yyyy-MM-dd";
 
     private readonly List<string> _online = [];
@@ -127,6 +146,21 @@ public sealed class TrialOptions
 
     // The JSON record named after --window-check, or null.
     public string? WindowCheckFile { get; private set; }
+
+    // --update-check: the first copy of the update check.
+    public bool UpdateCheck { get; private set; }
+
+    // --update-check-after: the copy Velopack started after the update.
+    public bool UpdateCheckAfter { get; private set; }
+
+    // The folder named after --feed, or null.
+    public string? Feed { get; private set; }
+
+    // The JSON record named after --record, or null.
+    public string? UpdateRecordFile { get; private set; }
+
+    // The track named after --track, or null.
+    public AppUpdateChannel? Track { get; private set; }
 
     // "--work-offline" and "--services-off=..." as given, in order: the
     // example's Online services choices, which SessionStart reads through the
@@ -333,6 +367,64 @@ public sealed class TrialOptions
 
                 parsed.WindowCheckFile = args[++index];
             }
+            else if (Is(argument, UpdateCheckArgument))
+            {
+                parsed.UpdateCheck = true;
+            }
+            else if (Is(argument, UpdateCheckAfterArgument))
+            {
+                parsed.UpdateCheckAfter = true;
+            }
+            else if (Is(argument, FeedArgument))
+            {
+                if (parsed.Feed is not null)
+                {
+                    error = "\"--feed\" is given twice.";
+                    return false;
+                }
+
+                if (!HasValue(args, index))
+                {
+                    error = "\"--feed\" needs the full path of the folder that holds the update feed after it.";
+                    return false;
+                }
+
+                parsed.Feed = args[++index];
+            }
+            else if (Is(argument, RecordArgument))
+            {
+                if (parsed.UpdateRecordFile is not null)
+                {
+                    error = "\"--record\" is given twice.";
+                    return false;
+                }
+
+                if (!HasValue(args, index))
+                {
+                    error = "\"--record\" needs the full path of the JSON file to write after it.";
+                    return false;
+                }
+
+                parsed.UpdateRecordFile = args[++index];
+            }
+            else if (Is(argument, TrackArgument))
+            {
+                if (parsed.Track is not null)
+                {
+                    error = "\"--track\" is given twice.";
+                    return false;
+                }
+
+                AppUpdateChannel? track = index + 1 < args.Count ? TrackNamed(args[index + 1]) : null;
+                if (track is null)
+                {
+                    error = "\"--track\" needs preview or stable after it.";
+                    return false;
+                }
+
+                parsed.Track = track;
+                index++;
+            }
             else if (Is(argument, ExampleLibraryService.WorkOfflineArgument) ||
                 argument.StartsWith(ExampleLibraryService.ServicesOffArgument, StringComparison.OrdinalIgnoreCase))
             {
@@ -356,6 +448,12 @@ public sealed class TrialOptions
         if (parsed.WindowCheckFile is not null && !parsed.Example)
         {
             error = "\"--window-check\" needs \"--example\": it never opens your own library.";
+            return false;
+        }
+
+        if (UpdateCheckRefusal(parsed) is { } updateError)
+        {
+            error = updateError;
             return false;
         }
 
@@ -403,9 +501,9 @@ public sealed class TrialOptions
                 return false;
             }
 
-            if (parsed.TestRoot is not null)
+            if (parsed.TestRoot is not null && !parsed.UpdateCheck && !parsed.UpdateCheckAfter)
             {
-                error = "\"--test-root\" is accepted only with \"--start-check\" in this build.";
+                error = "\"--test-root\" is accepted only with \"--start-check\", \"--update-check\" or \"--update-check-after\" in this build.";
                 return false;
             }
         }
@@ -441,6 +539,56 @@ public sealed class TrialOptions
         error = null;
         return true;
     }
+
+    // Why the update check's arguments cannot run together, or null. The
+    // check never opens a library or a window (release design 2.7): it names
+    // a test root, and the folders it reads and the record it writes must lie
+    // in that root (UpdateCheckRules.RefusalFor, after parsing). Both of its
+    // copies take the same four arguments, so that the copy Velopack starts
+    // after the update stays in the same test root.
+    private static string? UpdateCheckRefusal(TrialOptions parsed)
+    {
+        if (!parsed.UpdateCheck && !parsed.UpdateCheckAfter)
+        {
+            return parsed.Feed is not null || parsed.UpdateRecordFile is not null || parsed.Track is not null
+                ? "\"--feed\", \"--record\" and \"--track\" are accepted only with \"--update-check\" or \"--update-check-after\"."
+                : null;
+        }
+
+        string mode = parsed.UpdateCheck ? UpdateCheckArgument : UpdateCheckAfterArgument;
+        if (parsed.UpdateCheck && parsed.UpdateCheckAfter)
+        {
+            return "\"--update-check\" starts the update check and \"--update-check-after\" is its copy after the update: give one or the other.";
+        }
+
+        if (parsed.SelfCheck || parsed.MeasureFile is not null || parsed.PlatformCheckFile is not null || parsed.StartCheckFile is not null ||
+            parsed.WindowCheckFile is not null || parsed.SnapshotFrom is not null || parsed.Example || parsed.Action is not null)
+        {
+            return $"\"{mode}\" runs its own check with no window and no library: leave out \"--self-check\", \"--measure\", " +
+                "\"--platform-check\", \"--start-check\", \"--action\", \"--window-check\", \"--example\" and \"--snapshot-from\".";
+        }
+
+        if (parsed.TestRoot is null)
+        {
+            return $"\"{mode}\" needs \"--test-root <folder>\": it never opens your own library, and its feed and record lie in the test root.";
+        }
+
+        if (parsed.Feed is null || parsed.UpdateRecordFile is null || parsed.Track is null)
+        {
+            return $"\"{mode}\" needs \"--feed <folder>\", \"--record <file>.json\" and \"--track preview\" or \"--track stable\".";
+        }
+
+        return null;
+    }
+
+    // The track a word names: preview or stable, as the release matrix names
+    // the tracks; null for any other word.
+    private static AppUpdateChannel? TrackNamed(string? word) => word?.Trim().ToLowerInvariant() switch
+    {
+        "preview" => AppUpdateChannel.Preview,
+        "stable" => AppUpdateChannel.Stable,
+        _ => null,
+    };
 
     // True when a value follows args[index]: not blank, and not another argument.
     private static bool HasValue(IReadOnlyList<string> args, int index) =>

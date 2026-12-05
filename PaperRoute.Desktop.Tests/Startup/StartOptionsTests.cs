@@ -143,6 +143,54 @@ public sealed class StartOptionsTests
         }
     }
 
+    // The update check's arguments (release design 2.7; build 22, U1): both
+    // copies take a test root, a feed, a record and a track, which go with
+    // nothing else; where the feed and record may lie is UpdateCheckModeTests'.
+    [TestMethod]
+    public void TheUpdateCheckArgumentsAreReadAndRefusedWhenTheyCannotRun()
+    {
+        string[] check = ["--update-check", "--test-root", "T", "--feed", "C:/f", "--record", "C:/r.json", "--track", "Stable"];
+        Assert.IsTrue(TrialOptions.TryParse(check, out TrialOptions? first, out string? error), error);
+        Assert.IsTrue(first.UpdateCheck);
+        Assert.IsFalse(first.UpdateCheckAfter);
+        Assert.AreEqual("T", first.TestRoot);
+        Assert.AreEqual("C:/f", first.Feed);
+        Assert.AreEqual("C:/r.json", first.UpdateRecordFile);
+        Assert.AreEqual(ManuscriptPipeline.Models.AppUpdateChannel.Stable, first.Track);
+        Assert.IsNull(first.StartCheckFile);
+
+        Assert.IsTrue(TrialOptions.TryParse(["--update-check-after", .. check[1..^1], "preview"], out TrialOptions? after, out error), error);
+        Assert.IsTrue(after.UpdateCheckAfter);
+        Assert.IsFalse(after.UpdateCheck);
+        Assert.AreEqual(ManuscriptPipeline.Models.AppUpdateChannel.Preview, after.Track);
+
+        foreach ((string[] args, string expected) in new (string[], string)[]
+        {
+            (["--update-check", "--feed", "C:/f", "--record", "C:/r.json", "--track", "preview"], "\"--update-check\" needs \"--test-root <folder>\""),
+            (["--update-check", "--test-root", "T", "--record", "C:/r.json", "--track", "preview"], "needs \"--feed <folder>\", \"--record <file>.json\" and \"--track preview\""),
+            (["--update-check-after", "--test-root", "T", "--feed", "C:/f", "--track", "preview"], "\"--update-check-after\" needs \"--feed <folder>\""),
+            (["--update-check", "--test-root", "T", "--feed", "C:/f", "--record", "C:/r.json"], "needs \"--feed <folder>\""),
+            (["--update-check", "--update-check-after", .. check[1..]], "give one or the other"),
+            ([.. check, "--self-check"], "leave out \"--self-check\""),
+            ([.. check, "--example"], "leave out \"--self-check\""),
+            ([.. check, "--start-check", "C:/s.json", "--action", "hold"], "leave out \"--self-check\""),
+            ([.. check, "--snapshot-from", "C:/library"], "leave out \"--self-check\""),
+            ([.. check[..^2], "--track", "beta"], "\"--track\" needs preview or stable"),
+            ([.. check, "--track", "preview"], "\"--track\" is given twice."),
+            ([.. check, "--feed", "C:/g"], "\"--feed\" is given twice."),
+            ([.. check, "--record", "C:/s.json"], "\"--record\" is given twice."),
+            (["--update-check", "--test-root", "T", "--feed", "--record", "C:/r.json", "--track", "preview"], "\"--feed\" needs the full path"),
+            (["--feed", "C:/f"], "\"--feed\", \"--record\" and \"--track\" are accepted only with \"--update-check\""),
+            (["--self-check", "--track", "preview"], "are accepted only with \"--update-check\""),
+            (["--example", "--record", "C:/r.json"], "are accepted only with \"--update-check\""),
+        })
+        {
+            Assert.IsFalse(TrialOptions.TryParse(args, out TrialOptions? refused, out error), string.Join(' ', args));
+            Assert.IsNull(refused);
+            StringAssert.Contains(error, expected, string.Join(' ', args));
+        }
+    }
+
     private static string TestRootName() => TestRoot.Prefix + Guid.NewGuid().ToString("N")[..8];
 
     private string MakeTestRoot(string name)
