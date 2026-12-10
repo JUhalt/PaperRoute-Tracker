@@ -70,6 +70,13 @@ jobs:
         shell: pwsh
         run: ./ManualCertification/Test-ReleaseTagChecks.ps1 -RunName ci
 
+      # Build 22 / U1: the judging part of the update rehearsal, over canned
+      # records (one that passes, one per fault), so that a change to it is
+      # caught here and not first on the Linux job's real update.
+      - name: Test the update rehearsal's judgement
+        shell: pwsh
+        run: ./.github/scripts/Test-UpdateRehearsal.ps1 -SelfTest
+
       - name: Verify release asset checks with synthetic fixtures
         shell: pwsh
         run: ./ManualCertification/Test-ReleaseAssetVerifier.ps1 -RunName ci
@@ -327,7 +334,13 @@ jobs:
   trial-linux:
     name: Avalonia Board trial (Linux)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # More than the limits of the steps that have one added up (45 minutes:
+    # the apt tools 10, the pack 12, the OpenSSL probe 1, the packed start 5,
+    # Velopack's log 2 and U1's update rehearsal 15), so that a step that
+    # runs out of time fails on its own limit and names itself. Master's run
+    # 47225100147 took 7.5 minutes in all before U1's update rehearsal, which
+    # packs twice more and waits up to 2 minutes for the update.
+    timeout-minutes: 50
     env:
       # Avalonia.BuildServices reports build telemetry unless this is set.
       AVALONIA_TELEMETRY_OPTOUT: "1"
@@ -503,6 +516,99 @@ jobs:
         timeout-minutes: 2
         shell: pwsh
         run: ./.github/scripts/Show-VelopackLog.ps1 -Out "$env:GITHUB_WORKSPACE/TestResults/velopack"
+
+      # Build 22 / U1: an install updates itself in place (release design
+      # 2.7 and section 5, Line 2's "now" half). The packing script packs the
+      # publish above twice more, as N-1 = 1.1.0-ci.<run>.1 and N = ….2, N
+      # with N-1's full package as its delta base, into a feed folder in a
+      # test root (a direct child of the temporary folder named
+      # PaperRoute-Test- and 8 hex digits). Velopack's packages folder for the
+      # rehearsal id holds N-1's full package only, as on a copy that has
+      # updated before, so that the delta can be applied. Test-UpdateRehearsal.ps1
+      # starts N-1's AppImage, copied into the test root, with --update-check
+      # under xvfb-run -a and waits up to 120 s for the copy Velopack starts
+      # after the update. It passes when that copy is version N by Velopack,
+      # started from the AppImage file at the same path, a delta was applied,
+      # and the file's hash now equals N's AppImage. This step judges.
+      - name: Update N-1 to N in place from a local feed
+        id: update_linux
+        if: steps.pack_linux.outcome == 'success'
+        timeout-minutes: 15
+        shell: pwsh
+        env:
+          TZ: Etc/UTC
+          LANG: en_US.UTF-8
+        run: |
+          $id = 'JUhalt.PaperRouteTracker.Rehearsal'
+          $channel = 'linux-x64-preview'
+          $older = "1.1.0-ci.$env:GITHUB_RUN_NUMBER.1"
+          $newer = "1.1.0-ci.$env:GITHUB_RUN_NUMBER.2"
+          $publish = "$env:GITHUB_WORKSPACE/artifacts/packed-linux-x64/publish/linux-x64"
+          $work = "$env:GITHUB_WORKSPACE/artifacts/update-linux-x64"
+          $root = Join-Path ([IO.Path]::GetTempPath()) ('PaperRoute-Test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+          New-Item -ItemType Directory -Path $root, $work | Out-Null
+          "UPDATE_TEST_ROOT=$root" >> $env:GITHUB_ENV
+          ./.github/scripts/Pack-PaperRoute.ps1 -Rid linux-x64 -Mode ci -Identity rehearsal -Track preview `
+              -Version $older -OutputDirectory "$work/older" -PublishDirectory $publish
+          $olderFull = "$work/older/releases/$id-$older-$channel-full.nupkg"
+          New-Item -ItemType Directory -Path "$root/newer/releases" | Out-Null
+          Copy-Item -LiteralPath $olderFull -Destination "$root/newer/releases/"
+          ./.github/scripts/Pack-PaperRoute.ps1 -Rid linux-x64 -Mode ci -Identity rehearsal -Track preview `
+              -Version $newer -OutputDirectory "$root/newer" -PublishDirectory $publish
+          New-Item -ItemType Directory -Path "$work/n-minus-1" | Out-Null
+          Copy-Item -LiteralPath "$work/older/releases/$id-$channel.AppImage" -Destination "$work/n-minus-1/"
+          $program = "$root/$id-$channel.AppImage"
+          Copy-Item -LiteralPath "$work/older/releases/$id-$channel.AppImage" -Destination $program
+          chmod +x $program
+          $packages = "/var/tmp/velopack/$id/packages"
+          Remove-Item -LiteralPath $packages -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $packages | Out-Null
+          Copy-Item -LiteralPath $olderFull -Destination "$packages/"
+          # The AppImage runs as the row's pack found it can: mounted, or
+          # extracted when the runner cannot mount it.
+          $row = Get-Content -LiteralPath "$env:GITHUB_WORKSPACE/artifacts/packed-linux-x64/row-linux-x64.json" -Raw | ConvertFrom-Json
+          if ("$($row.packedStart.appImageRun)" -like 'extracted*') { $env:APPIMAGE_EXTRACT_AND_RUN = '1' }
+          ./.github/scripts/Test-UpdateRehearsal.ps1 -Program $program -NewProgram "$root/newer/releases/$id-$channel.AppImage" `
+              -Feed "$root/newer/releases" -TestRoot $root -Version $newer -Out "$work/rehearsal" -WaitSeconds 120
+          $code = $LASTEXITCODE
+          Copy-Item -LiteralPath "/tmp/velopack_$id.log" -Destination "$work/rehearsal/" -ErrorAction SilentlyContinue
+          exit $code
+
+      # N-1's AppImage, the feed folder (N's full and delta packages, N-1's
+      # full package and the feed files) and the records, in a tar file that
+      # keeps the mark that makes the AppImage runnable; also after a failure,
+      # with whatever the step made.
+      - name: Keep the update rehearsal as a download
+        if: always() && steps.update_linux.outcome != 'skipped'
+        run: |
+          mkdir -p artifacts/update-linux-x64-download
+          # Absolute, because tar takes each -C after the first from the folder
+          # the one before it went to.
+          work="$PWD/artifacts/update-linux-x64"
+          set --
+          for item in n-minus-1 rehearsal; do
+            if [ -e "$work/$item" ]; then set -- "$@" -C "$work" "$item"; else echo "Not kept, because the step did not make it: $item"; fi
+          done
+          if [ -n "${UPDATE_TEST_ROOT:-}" ] && [ -d "$UPDATE_TEST_ROOT/newer/releases" ]; then
+            set -- "$@" -C "$UPDATE_TEST_ROOT/newer" releases
+          else
+            echo "Not kept, because the step did not make it: the feed folder"
+          fi
+          if [ "$#" -eq 0 ]; then
+            echo "::warning title=Update rehearsal::The step made no files to keep."
+            exit 0
+          fi
+          tar -czf artifacts/update-linux-x64-download/paperroute-update-linux-x64.tar.gz "$@"
+          tar -tzvf artifacts/update-linux-x64-download/paperroute-update-linux-x64.tar.gz
+
+      - name: Upload the update rehearsal
+        if: always() && steps.update_linux.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PaperRoute-update-linux-x64
+          path: artifacts/update-linux-x64-download/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload trial test results
         if: always()
@@ -697,9 +803,9 @@ jobs:
   trial-macos:
     name: Avalonia Board trial (macOS, ${{ matrix.machine }})
     runs-on: ${{ matrix.runner }}
-    # More than the steps' limits added up (227 minutes), so that a step that
+    # More than the steps' limits added up (282 minutes), so that a step that
     # runs out of time is recorded and the job goes on to its summary.
-    timeout-minutes: 230
+    timeout-minutes: 287
     strategy:
       fail-fast: false
       matrix:
@@ -1207,6 +1313,98 @@ jobs:
         timeout-minutes: 2
         shell: pwsh
         run: ./.github/scripts/Show-VelopackLog.ps1 -Out "$env:OUT/velopack"
+
+      # Build 22 / U1, report-only: the Mac row updates itself in place
+      # (release design 2.7, Line 3's update half). As in the Linux job, the
+      # packing script packs the publish above twice more, N-1 and N with
+      # N-1's full package as the delta base, into a feed folder in a test
+      # root, and Velopack's packages folder for the rehearsal id holds N-1's
+      # full package. N-1's zip is unpacked with ditto into the test root and
+      # opened with open -n and the update check's arguments. After the swap
+      # Test-UpdateRehearsal.ps1 records xattr -l on the bundle and its
+      # program and codesign --verify on each Mach-O file, and the restarted
+      # copy's record shows whether the updated bundle starts. Records in
+      # update/ of the results.
+      - name: Update N-1 to N in place from a local feed
+        id: update_mac
+        if: steps.pack_mac.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 40
+        shell: pwsh
+        env:
+          TZ: Etc/UTC
+          LANG: en_US.UTF-8
+        run: |
+          $id = 'JUhalt.PaperRouteTracker.Rehearsal'
+          $channel = '${{ matrix.rid }}-preview'
+          $older = "1.1.0-ci.$env:GITHUB_RUN_NUMBER.1"
+          $newer = "1.1.0-ci.$env:GITHUB_RUN_NUMBER.2"
+          $publish = "$env:GITHUB_WORKSPACE/artifacts/packed-${{ matrix.rid }}/publish/${{ matrix.rid }}"
+          $work = "$env:GITHUB_WORKSPACE/artifacts/update-${{ matrix.rid }}"
+          $root = Join-Path ([IO.Path]::GetTempPath()) ('PaperRoute-Test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+          New-Item -ItemType Directory -Path $root, $work | Out-Null
+          "UPDATE_TEST_ROOT=$root" >> $env:GITHUB_ENV
+          ./.github/scripts/Pack-PaperRoute.ps1 -Rid ${{ matrix.rid }} -Mode ci -Identity rehearsal -Track preview `
+              -Version $older -OutputDirectory "$work/older" -PublishDirectory $publish
+          $olderFull = "$work/older/releases/$id-$older-$channel-full.nupkg"
+          New-Item -ItemType Directory -Path "$root/newer/releases" | Out-Null
+          Copy-Item -LiteralPath $olderFull -Destination "$root/newer/releases/"
+          ./.github/scripts/Pack-PaperRoute.ps1 -Rid ${{ matrix.rid }} -Mode ci -Identity rehearsal -Track preview `
+              -Version $newer -OutputDirectory "$root/newer" -PublishDirectory $publish
+          ditto -x -k "$work/older/releases/$id-$channel-Portable.zip" $root
+          $bundle = @(Get-ChildItem -LiteralPath $root -Directory -Filter '*.app')
+          if ($bundle.Count -ne 1) { throw "N-1's zip holds $($bundle.Count) bundles, not one." }
+          $packages = Join-Path $HOME 'Library' 'Caches' 'velopack' $id 'packages'
+          Remove-Item -LiteralPath $packages -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $packages | Out-Null
+          Copy-Item -LiteralPath $olderFull -Destination "$packages/"
+          ./.github/scripts/Test-UpdateRehearsal.ps1 -Program $bundle[0].FullName -Feed "$root/newer/releases" -TestRoot $root `
+              -Version $newer -Out "$env:OUT/update" -WaitSeconds 120
+          $code = $LASTEXITCODE
+          Copy-Item -LiteralPath (Join-Path $HOME 'Library' 'Logs' "velopack_$id.log") -Destination "$env:OUT/update/" -ErrorAction SilentlyContinue
+          exit $code
+
+      # The files a hands-on update on a Mac needs (release design, GM2): N-1's
+      # Portable.zip, and the feed folder (N's full and delta packages, N-1's
+      # full package and the feed file). Also after a failure, with whatever
+      # the step made. The records are in update/ of the macOS results.
+      - name: Keep the update rehearsal's files
+        if: always() && steps.update_mac.outcome != 'skipped'
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $keep = "$env:GITHUB_WORKSPACE/artifacts/update-${{ matrix.rid }}-download"
+          New-Item -ItemType Directory -Force -Path $keep | Out-Null
+          $zip = @(Get-ChildItem -Path "$env:GITHUB_WORKSPACE/artifacts/update-${{ matrix.rid }}/older/releases" -Filter '*-Portable.zip' -File -ErrorAction SilentlyContinue)
+          if ($zip.Count -eq 1) {
+              New-Item -ItemType Directory -Path "$keep/n-minus-1" | Out-Null
+              Copy-Item -LiteralPath $zip[0].FullName -Destination "$keep/n-minus-1/"
+          } else {
+              Write-Host "Not kept, because the step did not make it: N-1's Portable.zip ($($zip.Count) found)"
+          }
+          if ($env:UPDATE_TEST_ROOT -and (Test-Path -LiteralPath "$env:UPDATE_TEST_ROOT/newer/releases" -PathType Container)) {
+              Copy-Item -LiteralPath "$env:UPDATE_TEST_ROOT/newer/releases" -Destination $keep -Recurse
+          } else {
+              Write-Host 'Not kept, because the step did not make it: the feed folder'
+          }
+          $kept = @(Get-ChildItem -LiteralPath $keep -Recurse -File)
+          if ($kept.Count -eq 0) {
+              Write-Host '::warning title=Update rehearsal on macOS::The step made no files to keep.'
+              exit 0
+          }
+          $kept | ForEach-Object { Write-Host ('{0,12:N0}  {1}' -f $_.Length, [IO.Path]::GetRelativePath($keep, $_.FullName)) }
+
+      - name: Upload the update rehearsal's files
+        if: always() && steps.update_mac.outcome != 'skipped'
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PaperRoute-update-${{ matrix.rid }}
+          path: artifacts/update-${{ matrix.rid }}-download/
+          if-no-files-found: warn
+          retention-days: 14
 
       # summary.md: for each step above, whether it worked, then the test
       # counts. The details are in the other files of the artifact.
