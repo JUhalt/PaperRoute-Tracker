@@ -1,0 +1,138 @@
+using System.Collections.Specialized;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using PaperRoute.ViewModels.Notices;
+
+namespace PaperRoute.Desktop.Shell;
+
+// The notice strip (shell design B11). Its data context is the shell's
+// NoticeStripViewModel. It is the strip's Border itself, so the strip's
+// classes (Styles/Shell.axaml, Border.notice-strip) reach it as they reach
+// the style gallery's strip, and the tree keeps one node for the strip.
+//
+// After a notice button the keyboard stays on the strip (shell design 6,
+// "Focus moves"). A button that withdraws its own notice (a Dismiss, a
+// draft's Discard) takes its control out of the window, and Avalonia then
+// gives the keyboard to nothing, so the next Tab would start again at the
+// rail. So when the notice that had the keyboard goes, the keyboard goes to
+// the first button of the notice now in its place, else of the nearest one
+// before it, else of one after it; with no notice button left, to the place
+// the window gives (NoStopLeft: the page's first stop, else the rail's, the
+// rule of section 3.2 for a page with no stop). A button that moved the
+// keyboard itself (one that navigates) keeps it where it went.
+public partial class NoticeStripView : Border
+{
+    // The notice whose button had the keyboard last, while it stays there;
+    // the keyboard going anywhere else clears it.
+    private StandingNotice? _keyboardNotice;
+    private bool _keyboardShowedFocus;
+    private TopLevel? _topLevel;
+    private INotifyCollectionChanged? _notices;
+
+    public NoticeStripView()
+    {
+        InitializeComponent();
+    }
+
+    // Where the keyboard goes when the notice that had it goes and no notice
+    // button is left; the window gives it.
+    public Func<IInputElement?>? NoStopLeft { get; set; }
+
+    // Styled as the Border it is: a type selector names one type exactly.
+    protected override Type StyleKeyOverride => typeof(Border);
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _topLevel = TopLevel.GetTopLevel(this);
+        _topLevel?.AddHandler(GotFocusEvent, OnFocusMoved, handledEventsToo: true);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _topLevel?.RemoveHandler(GotFocusEvent, OnFocusMoved);
+        _topLevel = null;
+        _keyboardNotice = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_notices is not null)
+        {
+            _notices.CollectionChanged -= OnNoticesChanged;
+        }
+
+        _notices = (DataContext as NoticeStripViewModel)?.StandingNotices;
+        if (_notices is not null)
+        {
+            _notices.CollectionChanged += OnNoticesChanged;
+        }
+
+        _keyboardNotice = null;
+    }
+
+    private void OnFocusMoved(object? sender, FocusChangedEventArgs e)
+    {
+        _keyboardNotice = e.Source is Visual visual && this.IsVisualAncestorOf(visual)
+            ? visual.GetSelfAndVisualAncestors().OfType<Border>().FirstOrDefault(border => border.Classes.Contains("notice"))?.DataContext as StandingNotice
+            : null;
+        _keyboardShowedFocus = e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional;
+    }
+
+    private void OnNoticesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_keyboardNotice is not { } gone || DataContext is not NoticeStripViewModel strip || strip.StandingNotices.Contains(gone))
+        {
+            return;
+        }
+
+        int place = e.OldItems is { } old && old.Contains(gone) ? Math.Max(e.OldStartingIndex, 0) : 0;
+        bool showFocus = _keyboardShowedFocus;
+        _keyboardNotice = null;
+
+        // After the change is whole (a notice shown again under its key goes
+        // and comes back in two steps) and its controls are made.
+        Dispatcher.UIThread.Post(() => GiveTheKeyboardBack(strip, place, showFocus));
+    }
+
+    private void GiveTheKeyboardBack(NoticeStripViewModel strip, int place, bool showFocus)
+    {
+        if (!ReferenceEquals(DataContext, strip) || _topLevel?.FocusManager is not { } focus)
+        {
+            return;
+        }
+
+        // A button that moved the keyboard keeps it where it went.
+        if (focus.GetFocusedElement() is Visual { } holder && global::Avalonia.VisualTree.VisualExtensions.IsAttachedToVisualTree(holder))
+        {
+            return;
+        }
+
+        UpdateLayout();
+        IInputElement? target = null;
+        int count = strip.StandingNotices.Count;
+        if (count > 0)
+        {
+            // The notice now in its place, then those before it, nearest
+            // first, then those after it.
+            int start = Math.Min(place, count - 1);
+            foreach (int index in Enumerable.Range(0, start + 1).Reverse().Concat(Enumerable.Range(start + 1, count - start - 1)))
+            {
+                target = StandingNotices.ContainerFromIndex(index)?.GetVisualDescendants().OfType<Button>()
+                    .FirstOrDefault(button => button.Focusable && button.IsEffectivelyEnabled && button.IsEffectivelyVisible);
+                if (target is not null)
+                {
+                    break;
+                }
+            }
+        }
+
+        target ??= NoStopLeft?.Invoke();
+        target?.Focus(showFocus ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+    }
+}

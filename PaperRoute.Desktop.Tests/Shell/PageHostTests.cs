@@ -189,8 +189,10 @@ public sealed class PageHostTests : StorageCheckedTests
 
     // Tab from the window's start goes through the rail's stops, then the
     // page's, then the strip's, and never back (section 6; the guide's Tab
-    // route, 5.2). The strip holds no stop until its notices have buttons
-    // (B11), so the test puts one button in it, standing for those.
+    // route, 5.2). The strip's real notice buttons come after the page in
+    // NoticeStripViewTests.TheStripsButtonsComeAfterThePageInTabOrder (B11);
+    // this test keeps a stand-in button in the strip, so that it pins the
+    // window's layout order alone, whatever the notices do.
     [TestMethod]
     public void TheTabOrderIsRailThenPageThenStrip()
     {

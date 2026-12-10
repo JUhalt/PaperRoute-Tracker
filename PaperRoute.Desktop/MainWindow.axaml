@@ -105,12 +105,8 @@
       <local:BoardView x:Name="BoardView" DataContext="{Binding Board}" />
     </shell:PageHost>
 
-    <!-- The status line under the page (Form1.vb:42-43, 647-664): read out as it changes, without taking focus. -->
-    <Border x:Name="NoticeStrip" Grid.Row="2" Grid.Column="1" Classes="notice-strip">
-      <TextBlock x:Name="NoticeText" Text="{Binding Notice}" TextTrimming="CharacterEllipsis"
-                 AutomationProperties.AutomationId="Notice"
-                 AutomationProperties.LiveSetting="Polite" />
-    </Border>
+    <!-- The notice strip under the page (shell design B11): the notices that stay, then the status line (Form1.vb:42-43, 647-664), read out as they change, without taking focus. -->
+    <shell:NoticeStripView x:Name="NoticeStrip" Grid.Row="2" Grid.Column="1" DataContext="{Binding NoticeStrip}" />
 
   </Grid>
 </Window>
