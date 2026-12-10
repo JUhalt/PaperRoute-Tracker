@@ -334,12 +334,13 @@ jobs:
   trial-linux:
     name: Avalonia Board trial (Linux)
     runs-on: ubuntu-latest
-    # More than the limits of the steps that have one added up (45 minutes:
-    # the apt tools 10, the pack 12, the OpenSSL probe 1, the packed start 5,
-    # Velopack's log 2 and U1's update rehearsal 15), so that a step that
-    # runs out of time fails on its own limit and names itself. Master's run
-    # 47225100147 took 7.5 minutes in all before U1's update rehearsal, which
-    # packs twice more and waits up to 2 minutes for the update.
+    # More than the limits of the steps that have one added up (46 minutes:
+    # the apt tools 10, the pack 12, the OpenSSL probe 1, PK1c's window class
+    # check 1, the packed start 5, Velopack's log 2 and U1's update rehearsal
+    # 15), so that a step that runs out of time fails on its own limit and
+    # names itself. Master's run 47225100147 took 7.5 minutes in all before
+    # U1's update rehearsal, which packs twice more and waits up to 2 minutes
+    # for the update.
     timeout-minutes: 50
     env:
       # Avalonia.BuildServices reports build telemetry unless this is set.
