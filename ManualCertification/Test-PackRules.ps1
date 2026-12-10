@@ -7,17 +7,19 @@ dry run (.github/scripts/Pack-PaperRoute.ps1) without packing anything.
 pwsh -NoProfile -File .\ManualCertification\Test-PackRules.ps1
 .NOTES
 Release design 5.2, build 22 / PK1a, with PK1b's cases for the packing script,
-PK2's for the Mac rows (Info.plist, ad hoc signing, the Mac dry run) and PK1c's
-for the packed window's class (the Linux window script's xprop line and
+PK2's for the Mac rows (Info.plist, ad hoc signing, the Mac dry run), U1's for
+the update rehearsal's packs (an earlier publish and the delta bases) and
+PK1c's for the packed window's class (the Linux window script's xprop line and
 Test-WindowClass.ps1).
 No network, no vpk, no codesign, no xprop: every case calls the module's
 functions on packaging/release-matrix.json, packaging/macos/Info.plist.template,
 today's release.yml, the WinGet manifests and this PowerShell's own assemblies,
 or on doctored copies held in memory, or runs the packing script with -DryRun,
-which runs and writes nothing. Two cases write, each in a new folder under the
+which runs and writes nothing. Three cases write, each in a new folder under the
 temporary folder that it removes at its end: the ad hoc signing case (four
-small files, signed by a stand-in for codesign) and the class judge's case
-(one small class file per input). A case that could pass by reading nothing is
+small files, signed by a stand-in for codesign), U1's delta base case (empty
+stand-ins for packages in the dry run's output folder) and the class judge's
+case (one small class file per input). A case that could pass by reading nothing is
 run again on a doctored copy and must report the fault.
 
 The first line names the PowerShell that ran the cases and the last line counts
