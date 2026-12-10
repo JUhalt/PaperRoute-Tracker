@@ -4,14 +4,16 @@ using PaperRoute.ViewModels.ManuscriptPage;
 
 namespace PaperRoute.Desktop.Tests.ManuscriptPage;
 
-// The manuscript page's store in memory (build 9's design, section 5): the
-// only implementation of IManuscriptStore until the session saves (S1). It
-// keeps the save contract of 2.5 as far as memory goes: a save is refused
-// while busy or for a snapshot; on success the page's records join the author
-// "file", the candidate is copied into the session's record
-// (ManuscriptCommit), the library's failed-save flag clears, and
-// LibraryChanged is raised; a failure after the author write keeps the
-// records written and leaves the flag as it was. Results are scripted, the
+// The manuscript page's store in memory (build 9's design, section 5), the
+// page tests' stand-in for the session (DiskLibrarySession, SV2). It keeps
+// the save contract of 2.5 as far as memory goes, and
+// ManuscriptStoreContractTests holds it and the session to the same rules: a
+// save, a retry and a delete are refused while busy or when the library
+// cannot save; on success the page's records join the author "file", the
+// candidate is copied into the session's record (ManuscriptCommit) and the
+// library's failed-save flag clears; a failure after the author write keeps
+// the records written and leaves the flag as it was; every write that ran
+// ends with SaveStateChanged and LibraryChanged. Results are scripted, the
 // author "file" is JSON read afresh on each read, and every read and write is
 // counted. Nothing touches a disk.
 internal sealed class FakeManuscriptStore : IManuscriptStore
@@ -146,6 +148,8 @@ internal sealed class FakeManuscriptStore : IManuscriptStore
         gate.SetResult();
     }
 
+    // The library's own save: a failure keeps the flag set, a good one
+    // clears it.
     public Task<ManuscriptSaveResult> RetryLibrarySaveAsync(CancellationToken cancel)
     {
         Retries++;
@@ -155,21 +159,36 @@ internal sealed class FakeManuscriptStore : IManuscriptStore
         }
 
         ManuscriptSaveResult result = Results.Count > 0 ? Results.Dequeue() : ManuscriptSaveResult.Saved;
-        if (result.Outcome == ManuscriptSaveOutcome.Saved)
+        SetBusy(true);
+        if (result.Outcome != ManuscriptSaveOutcome.Refused)
         {
-            LastLibrarySaveFailed = false;
-            LibraryChanged?.Invoke(this, EventArgs.Empty);
+            _lastLibrarySaveFailed = result.Outcome == ManuscriptSaveOutcome.Failed;
         }
 
+        EndWrite();
         return Task.FromResult(result);
     }
 
+    // Refused, with nothing changed, as a save is, and for a record the
+    // library lacks; the record leaves only when the delete succeeds (D6).
     public Task<ManuscriptSaveResult> DeleteManuscriptAsync(Guid id, CancellationToken cancel)
     {
         Deletes++;
-        _manuscripts.RemoveAll(item => item.Id == id);
-        LibraryChanged?.Invoke(this, EventArgs.Empty);
-        return Task.FromResult(ManuscriptSaveResult.Saved);
+        if (IsBusy || !CanSave || Find(id) is null)
+        {
+            return Task.FromResult(ManuscriptSaveResult.Refused);
+        }
+
+        ManuscriptSaveResult result = Results.Count > 0 ? Results.Dequeue() : ManuscriptSaveResult.Saved;
+        SetBusy(true);
+        if (result.Outcome == ManuscriptSaveOutcome.Saved)
+        {
+            _manuscripts.RemoveAll(item => item.Id == id);
+            _lastLibrarySaveFailed = false;
+        }
+
+        EndWrite();
+        return Task.FromResult(result);
     }
 
     private async Task<ManuscriptSaveResult> FinishAfter(Task gate, Manuscript candidate, LibraryChanges delta, ManuscriptSaveResult result)
@@ -188,7 +207,6 @@ internal sealed class FakeManuscriptStore : IManuscriptStore
             _authorFile = JsonSerializer.Serialize(file);
         }
 
-        IsBusy = false;
         if (result.Outcome == ManuscriptSaveOutcome.Saved)
         {
             Manuscript? original = Find(candidate.Id);
@@ -204,12 +222,16 @@ internal sealed class FakeManuscriptStore : IManuscriptStore
             _lastLibrarySaveFailed = false;
         }
 
-        SaveStateChanged?.Invoke(this, EventArgs.Empty);
-        if (result.Outcome == ManuscriptSaveOutcome.Saved)
-        {
-            LibraryChanged?.Invoke(this, EventArgs.Empty);
-        }
-
+        EndWrite();
         return result;
+    }
+
+    // As the session ends every write that ran, whatever it ended in: not
+    // busy, then SaveStateChanged and LibraryChanged.
+    private void EndWrite()
+    {
+        IsBusy = false;
+        SaveStateChanged?.Invoke(this, EventArgs.Empty);
+        LibraryChanged?.Invoke(this, EventArgs.Empty);
     }
 }
