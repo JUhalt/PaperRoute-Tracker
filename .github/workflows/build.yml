@@ -467,6 +467,25 @@ jobs:
           tar -czf artifacts/packed-linux-x64-download/paperroute-packed-linux-x64.tar.gz -C artifacts/packed-linux-x64 "${kept[@]}"
           tar -tzvf artifacts/packed-linux-x64-download/paperroute-packed-linux-x64.tar.gz
 
+      # The packed window's X11 class (release design 2.7, build 22 / PK1c).
+      # Inside an AppImage the app sets its class to the package id, the
+      # StartupWMClass of the desktop entry vpk writes, so an installed copy of
+      # that entry (in an applications folder, as the install guide will give)
+      # ties the window to it. GNOME does not read the entry inside the
+      # AppImage itself. The pack's window
+      # start kept xprop's WM_CLASS line of the packed window in
+      # window/window-class.txt; its class must be the rehearsal id of the
+      # matrix. A missing file fails as well. The pack's own checks do not
+      # judge it yet, so release packs do not either; a later pull request may
+      # move it there.
+      - name: Check the packed window's class
+        if: steps.pack_linux.outcome == 'success'
+        timeout-minutes: 1
+        shell: pwsh
+        run: |
+          $expected = (Get-Content -LiteralPath packaging/release-matrix.json -Raw | ConvertFrom-Json).identities.rehearsal.packId
+          ./.github/scripts/Test-WindowClass.ps1 -ClassFile "$env:GITHUB_WORKSPACE/artifacts/packed-linux-x64/window/window-class.txt" -Expected $expected
+
       # Also when a check failed: the record names the failed step, and the
       # window's pictures and the programs' logs show why.
       - name: Upload the packed Linux row
