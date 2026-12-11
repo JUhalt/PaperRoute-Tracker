@@ -419,8 +419,9 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     public bool CanSave => !IsReadOnly;
 
     // The session's one state, seen from the page: a library save, a page
-    // save or a delete runs (IsWorking). Backup, restore and the restore's
-    // hand-over are not built yet (#434; start-up's W2).
+    // save, a delete, a backup, a backup's inspection or a restore runs
+    // (IsWorking). After a restore has gone through, the session writes
+    // nothing more until PaperRoute restarts (RestoreAsync, #434).
     public bool IsBusy => IsWorking;
 
     // The #113 flag of the whole library: SaveFailed.

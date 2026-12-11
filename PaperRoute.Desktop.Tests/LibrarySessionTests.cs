@@ -122,8 +122,9 @@ public sealed class LibrarySessionTests
             LargeLibraryFixture.Today));
     }
 
-    // Lock 3 of d1 1.3: the session has no member that could back up or
-    // restore the library (those come with #434), and no save beyond the
+    // Lock 3 of d1 1.3: the session's only members that back up or restore
+    // the library are #434's (BackupAsync, InspectBackupAsync, RestoreAsync
+    // and CanRestore), and there is no save beyond the
     // library save of shell design 2.6, exactly as 2.6 gives it:
     // SaveAsync(CancellationToken) returning Task<SaveOutcome>, IsWorking and
     // SaveFailed to read only, and StateChanged; and, on DiskLibrarySession
@@ -174,7 +175,8 @@ public sealed class LibrarySessionTests
     }
 
     // The session's writes, by name (shell design 2.5 and 2.6; build 9's
-    // design 2.2): no member named Backup, Restore, Recover or Write, and the
+    // design 2.2): no member named Recover or Write (#434's backup and
+    // restore members are pinned in the test above), and the
     // members with Save or Delete in their names (property and event
     // accessors aside) are exactly these, and nothing more: on both the
     // interface and the session, the settings save, the library save and its
