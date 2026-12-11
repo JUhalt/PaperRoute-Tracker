@@ -189,6 +189,48 @@ public sealed class JournalsSessionTests : StorageCheckedTests
         Assert.HasCount(held.Authors.Count, session.AuthorLibrary.Authors);
     }
 
+    // The two writers of the author file keep each other's records: a person
+    // a manuscript page's save added with "This is me" (the delta, which
+    // clears the mark on everyone else) is kept by a journal saved on the
+    // page after it, and a manuscript page's save after that keeps the
+    // journal's change, as SaveKeepingJournals guards today.
+    [TestMethod]
+    public void TheJournalSaveAndTheManuscriptPagesSaveKeepEachOthersRecords()
+    {
+        string root = WriteExample();
+        using DiskLibrarySession session = Open(root, LibraryKind.Example);
+        Manuscript paper = session.Manuscripts.First(manuscript => manuscript.Location == ManuscriptLocation.Pipeline);
+        var me = new AuthorRecord { GivenName = "Morgan", FamilyName = "Self", IsMe = true };
+        var first = new PaperRoute.ViewModels.ManuscriptPage.LibraryChanges();
+        first.Authors.Add(me);
+        Assert.AreEqual(
+            PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveOutcome.Saved,
+            session.SaveManuscriptAsync(Cloned(paper), first, CancellationToken.None).GetAwaiter().GetResult().Outcome);
+
+        var harness = new JournalsHarness(session);
+        harness.Select("Fictional Assessment Quarterly");
+        harness.Page.Editor.Notes = "Kept by the page's save.";
+        harness.Save();
+        Assert.IsFalse(harness.Page.Editor.IsEdited, "The journal's save did not go through.");
+
+        var affiliation = new AffiliationRecord { Institution = "Fictional Institute" };
+        var second = new PaperRoute.ViewModels.ManuscriptPage.LibraryChanges();
+        second.Affiliations.Add(affiliation);
+        Assert.AreEqual(
+            PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveOutcome.Saved,
+            session.SaveManuscriptAsync(Cloned(paper), second, CancellationToken.None).GetAwaiter().GetResult().Outcome);
+
+        using DiskLibrarySession again = Open(root, LibraryKind.Example);
+        AuthorLibraryData read = again.AuthorLibrary!;
+        Assert.AreEqual(me.Id, read.Authors.Single(author => author.IsMe).Id, "This is me was not kept by the journal's save.");
+        Assert.AreEqual("Kept by the page's save.", read.Journals.Single(journal => journal.Name == "Fictional Assessment Quarterly").Notes);
+        Assert.IsTrue(read.Affiliations.Any(record => record.Id == affiliation.Id));
+    }
+
+    private static Manuscript Cloned(Manuscript manuscript) =>
+        System.Text.Json.JsonSerializer.Deserialize<Manuscript>(System.Text.Json.JsonSerializer.Serialize(manuscript))
+        ?? throw new AssertFailedException("The manuscript could not be copied.");
+
     private string WriteExample()
     {
         string root = Path.Combine(_root, "example-" + Guid.NewGuid().ToString("N"));
