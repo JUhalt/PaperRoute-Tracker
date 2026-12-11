@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -14,6 +15,7 @@ using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.Desktop.Tests.Legibility;
+using PaperRoute.Desktop.Tests.Release;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Notices;
@@ -275,6 +277,151 @@ public sealed class LibrarySaveWindowTests : StorageCheckedTests
 
         Assert.AreEqual("rail click: Board, Board item checked True; direct False; forward False; shown Board", during);
         Assert.AreEqual("forward True; shown Library", after);
+    }
+
+    // Two more inputs of design W-2's list: a button pressed before a save
+    // and released while it runs does not act, then or after, and does not
+    // stay pressed; an arrow on the rail while a save runs moves neither the
+    // keyboard nor the page, and moves both once the save has ended.
+    [TestMethod]
+    public void ARailArrowAndAPressHeldAcrossASaveDoNothing()
+    {
+        using DiskLibrarySession session = OpenExample();
+
+        (string press, string rail, string railAfter) = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light);
+            Button title = board.Cards("PipelineShelf")[0].Part<Button>("Title");
+            Point centre = title.TranslatePoint(new Point(title.Bounds.Width / 2, title.Bounds.Height / 2), board.Window)
+                ?? throw new AssertFailedException("The card's title is not in the window.");
+            board.Window.MouseMove(centre, RawInputModifiers.None);
+            board.Window.MouseDown(centre, MouseButton.Left, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            bool pressedBefore = title.IsPressed;
+            string pressed;
+            using (var held = new HeldWork(session))
+            {
+                Task<SaveOutcome> save = StartSave(board, session, held);
+                board.Window.MouseUp(centre, MouseButton.Left, RawInputModifiers.None);
+                Dispatcher.UIThread.RunJobs();
+                string during = board.Shell.CurrentPage.Title;
+                Finish(held, save);
+                pressed = $"pressed before {pressedBefore}; shown during {during}; shown after {board.Shell.CurrentPage.Title}; still pressed {title.IsPressed}";
+            }
+
+            RadioButton boardItem = RailItem(board, PageKey.Board);
+            Assert.IsTrue(boardItem.Focus(NavigationMethod.Tab), "The rail's Board item took no keyboard.");
+            Dispatcher.UIThread.RunJobs();
+            string arrow;
+            using (var held = new HeldWork(session))
+            {
+                Task<SaveOutcome> save = StartSave(board, session, held);
+                board.Press(Key.Down);
+                arrow = $"shown {board.Shell.CurrentPage.Title}; keyboard on the Board item {ReferenceEquals(board.Focused(), boardItem)}";
+                Finish(held, save);
+            }
+
+            board.Press(Key.Down);
+            return (pressed, arrow, $"shown {board.Shell.CurrentPage.Title}; keyboard on the Board item {ReferenceEquals(board.Focused(), boardItem)}");
+        });
+
+        Assert.AreEqual("pressed before True; shown during Board; shown after Board; still pressed False", press);
+        Assert.AreEqual("shown Board; keyboard on the Board item True", rail, "An arrow on the rail acted while the library was saving.");
+        Assert.AreEqual("shown Library; keyboard on the Board item False", railAfter, "The rail's arrow does not act after the save.");
+    }
+
+    // A move whose page question is still open when a save starts (the
+    // page's own Save among the answers) waits, after the answer, for that
+    // save, and moves once it has ended, right after a check that no work
+    // runs (design W-3; today's disabled window held the move the same way).
+    [TestMethod]
+    public void APageChangeWaitsForASaveThatStartedDuringItsQuestion()
+    {
+        using DiskLibrarySession session = OpenExample();
+        var page = new FakePage(PageKey.Library) { HeldAnswer = new TaskCompletionSource<bool>() };
+
+        (string asked, string answered, string ended) = Headless.Run(() =>
+        {
+            ShellViewModel shell = ShellShowing(session, page);
+            using var held = new HeldWork(session);
+            try
+            {
+                Task<bool> move = shell.Navigator.GoAsync(new PageRequest(PageKey.Deadlines));
+                Dispatcher.UIThread.RunJobs();
+                string question = $"asked {page.LeaveQuestions}; shown {shell.Navigator.Current?.Page.Name}";
+                Task<SaveOutcome> save = LibrarySaveReport.SaveAndReportAsync(session, shell, CancellationToken.None);
+                held.WaitUntilHeld();
+                Dispatcher.UIThread.RunJobs();
+                page.HeldAnswer.SetResult(true);
+                Dispatcher.UIThread.RunJobs();
+                string answer = $"move ended {move.IsCompleted}; shown {shell.Navigator.Current?.Page.Name}; hidden {page.HiddenCount}";
+
+                held.Release();
+                Assert.IsTrue(BoardWindow.WaitFor(() => move.IsCompleted && save.IsCompleted, TimeSpan.FromSeconds(60)), "The move or the save did not end.");
+                Dispatcher.UIThread.RunJobs();
+                return (question, answer, $"moved {move.Result}; shown {shell.Navigator.Current?.Page.Name}; saved {save.Result.Kind}; asked {page.LeaveQuestions}");
+            }
+            finally
+            {
+                page.HeldAnswer.TrySetResult(true);
+                held.Release();
+                BoardWindow.WaitFor(() => !session.IsWorking, TimeSpan.FromSeconds(60));
+            }
+        });
+
+        Assert.AreEqual("asked 1; shown Library", asked);
+        Assert.AreEqual("move ended False; shown Library; hidden 0", answered, "The page changed while the save started during its question still ran.");
+        Assert.AreEqual("moved True; shown Deadlines; saved Saved; asked 1", ended);
+    }
+
+    // No production view acts on an input the wait cannot hold (design W-2):
+    // a gesture (Tapped, DoubleTapped, Holding and the like, raised by the
+    // toolkit after a pointer route even when the window has handled it) or
+    // a handler of a held event that runs for handled events too, except
+    // those listed with their reasons. The app's own views and code only;
+    // comments and string literals are skipped.
+    [TestMethod]
+    public void NoViewActsOnAGestureTheWaitCannotHold()
+    {
+        var allowed = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["PaperRoute.Desktop/ArrowChoiceKeeper.cs"] = "notes the item the keyboard is on; acts on nothing",
+            ["PaperRoute.Desktop/HiddenShelfPreparer.cs"] = "arms its preparation timer only",
+        };
+        var gesture = new Regex(@"\b(?:Double|Right)?Tapped(?:Event)?\b|\bHolding(?:Event)?\b|\bPinch(?:Ended)?(?:Event)?\b|\bPullGesture(?:Ended)?(?:Event)?\b|\bScrollGesture\w*\b|\bGestureRecognizers\b|\bGestures\.", RegexOptions.CultureInvariant);
+        var handledToo = new Regex(@"AddHandler\s*\((?<arguments>[^;]*?(?:KeyDown|KeyUp|TextInput|PointerPressed|PointerReleased|PointerWheelChanged)Event[^;]*?(?:handledEventsToo\s*:\s*true|,\s*true\s*\)))", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+        string root = ReleaseMatrix.RepositoryRoot();
+        string desktop = Path.Combine(root, "PaperRoute.Desktop");
+        var found = new List<string>();
+        int read = 0;
+        foreach (string file in Directory.EnumerateFiles(desktop, "*.*", SearchOption.AllDirectories)
+            .Where(file => file.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".axaml", StringComparison.OrdinalIgnoreCase)))
+        {
+            string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+            if (relative.Contains("/bin/", StringComparison.Ordinal) || relative.Contains("/obj/", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            read++;
+            string text = File.ReadAllText(file);
+            text = file.EndsWith(".axaml", StringComparison.OrdinalIgnoreCase)
+                ? Regex.Replace(text, "<!--.*?-->", string.Empty, RegexOptions.Singleline | RegexOptions.CultureInvariant)
+                : Regex.Replace(Regex.Replace(text, "\"(?:\\\\.|[^\"\\\\])*\"", "\"\"", RegexOptions.CultureInvariant), "//[^\n]*", string.Empty, RegexOptions.CultureInvariant);
+            found.AddRange(gesture.Matches(text).Select(match => $"{relative}: {match.Value}"));
+            if (!allowed.ContainsKey(relative))
+            {
+                found.AddRange(handledToo.Matches(text).Select(match => $"{relative}: a held input handled too, AddHandler({match.Groups["arguments"].Value.Trim()})"));
+            }
+        }
+
+        Assert.IsGreaterThan(20, read, "The scan read too few of the app's files.");
+        foreach (string file in allowed.Keys)
+        {
+            Assert.IsTrue(File.Exists(Path.Combine(root, file)), $"An allowed file no longer exists: {file}.");
+        }
+
+        Assert.IsEmpty(found, "Views act on input the library save's wait cannot hold:\n" + string.Join("\n", found));
     }
 
     // A close while a save runs is refused at once (design W-4;
@@ -684,6 +831,40 @@ public sealed class LibrarySaveWindowTests : StorageCheckedTests
         Assert.IsFalse(busy, "The busy flag stayed up after the save.");
         StringAssert.StartsWith(line, "Saved locally - ", "The line from the session's state.");
         Assert.AreEqual("q", typed, "Input is still held after the save.");
+    }
+
+    // The same fault after a save that failed (design W-10): the line is the
+    // failure's first line, read from the session's SaveFailed, and the
+    // standing warning shows though the shell missed StateChanged.
+    [TestMethod]
+    public void ASaveThatFaultsInAListenerStillShowsItsLine()
+    {
+        using DiskLibrarySession session = OpenExample();
+        BlockTheSave();
+        var thrown = new InvalidOperationException("A listener failed.");
+        session.StateChanged += (_, _) =>
+        {
+            if (!session.IsWorking)
+            {
+                throw thrown;
+            }
+        };
+
+        (Exception? fault, bool failed, bool busy, string line, string[] notices) = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light);
+            Task<SaveOutcome> save = LibrarySaveReport.SaveAndReportAsync(session, board.Shell, CancellationToken.None);
+            Assert.IsTrue(BoardWindow.WaitFor(() => save.IsCompleted, TimeSpan.FromSeconds(60)), "The save did not end.");
+            Dispatcher.UIThread.RunJobs();
+            return (save.Exception?.InnerException, session.SaveFailed, board.Shell.Busy.IsLibraryBusy, board.Shell.Notice,
+                board.Shell.NoticeStrip.StandingNotices.Select(notice => $"{notice.Kind} {notice.Key}").ToArray());
+        });
+
+        Assert.AreSame(thrown, fault, "The listener's fault did not reach the writer.");
+        Assert.IsTrue(failed, "The blocked save did not fail.");
+        Assert.IsFalse(busy, "The busy flag stayed up after the save.");
+        Assert.AreEqual(LibrarySaveReport.CouldNotSaveText, line, "The line from the session's state.");
+        CollectionAssert.AreEqual(new[] { "Failure save-failed" }, notices);
     }
 
     // The example over a temporary copy, loaded.
