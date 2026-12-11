@@ -644,6 +644,59 @@ public sealed class SubmissionsSectionTests : StorageCheckedTests
         Assert.AreEqual("Set / Edit...", section.DeadlineButtonText);
     }
 
+    // While the deadline editor is open, as today's modal window was, the
+    // list and Record, Edit and Delete are off: none of them can drop a
+    // deadline typed and not kept yet. Its Cancel turns them on again.
+    [TestMethod]
+    public async Task TheDeadlineEditorKeepsTheOtherEditorsOff()
+    {
+        Manuscript paper = Paper(PaperStage.Revision, Lancet);
+        paper.StageEnteredDate = new DateTime(2026, 4, 1);
+        JournalSubmission submission = Submission(FirstId, Lancet, new DateTime(2026, 3, 2));
+        submission.Decisions.Add(new EditorialDecisionEvent { Id = DecisionId, Decision = EditorialDecision.MajorRevision, DecisionDate = new DateTime(2026, 4, 1), RevisionDeadline = new DateTime(2026, 6, 1) });
+        paper.Submissions.Add(submission);
+        SubmissionsTestPage page = await SubmissionsTestPage.Open(paper);
+        SubmissionsSection section = page.Section;
+
+        section.EditDeadlineCommand.Execute(null);
+        DeadlineEditor editor = section.Deadline ?? throw new AssertFailedException("The deadline editor did not open.");
+        editor.Date = new DateTime(2026, 7, 15);
+
+        Assert.IsFalse(section.IsListEnabled, "The list can change while the deadline editor is open.");
+        Assert.IsFalse(section.RecordCommand.CanExecute(null), "Record is on while the deadline editor is open.");
+        Assert.IsFalse(section.EditCommand.CanExecute(null), "Edit is on while the deadline editor is open.");
+        Assert.IsFalse(section.DeleteCommand.CanExecute(null), "Delete is on while the deadline editor is open.");
+        section.RecordCommand.Execute(null);
+        section.EditCommand.Execute(null);
+        Assert.IsNull(section.Editor, "An editor opened over the deadline editor.");
+        Assert.AreSame(editor, section.Deadline, "The typed deadline was dropped.");
+        Assert.IsTrue(editor.HasInput);
+
+        editor.CancelCommand.Execute(null);
+        Assert.IsTrue(section.IsListEnabled);
+        Assert.IsTrue(section.RecordCommand.CanExecute(null));
+        Assert.AreEqual(new DateTime(2026, 6, 1), page.Working.Submissions.Single().Decisions.Single().RevisionDeadline);
+    }
+
+    // A stage chosen again while Record and Save is open is the one saved:
+    // the button holds the stage the person holds then.
+    [TestMethod]
+    public async Task RecordAndSaveSavesTheStageHeldWhenItIsPressed()
+    {
+        SubmissionsTestPage page = await SubmissionsTestPage.Open(Paper(PaperStage.Draft, Lancet), Library());
+        page.ChooseStage(PaperStage.UnderReview);
+        Assert.IsFalse(await page.Frame.SaveAsync());
+        SubmissionEditor editor = page.Section.Editor ?? throw new AssertFailedException("The new submission did not open.");
+
+        page.ChooseStage(PaperStage.Submitted);
+        await editor.SaveCommand.ExecuteAsync(null);
+
+        Assert.AreEqual(1, page.Store.Saves, "Record and Save did not save once.");
+        Assert.AreEqual(PaperStage.Submitted, page.Saved.CurrentStage, "The stage Save first stopped on was saved over the one held.");
+        Assert.HasCount(1, page.Saved.Submissions);
+        Assert.IsFalse(page.Frame.HasUnsavedWork);
+    }
+
     // Off the Revision stage, today's line and Set / Edit... off; on it with
     // no decision yet, off with the line that wave 4 builds the decision.
     [TestMethod]

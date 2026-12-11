@@ -166,7 +166,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
                 return;
             }
 
-            if (value is null && Rows.Count > 0 && IsEditing)
+            if (value is null && Rows.Count > 0 && !IsListEnabled)
             {
                 // The list keeps its row while an editor is open.
                 OnPropertyChanged();
@@ -213,8 +213,9 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
 
     public bool IsEditing => Editor is not null;
 
-    // The list is not changed while an editor is open, as today's dialog was modal.
-    public bool IsListEnabled => !IsEditing;
+    // The list is not changed while an editor is open, as today's dialogs
+    // were modal: the submission editor or the revision deadline's.
+    public bool IsListEnabled => !IsEditing && !IsEditingDeadline;
 
     // The revision deadline editor open, if any.
     public DeadlineEditor? Deadline
@@ -237,6 +238,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
 
                 OnPropertyChanged(nameof(IsEditingDeadline));
                 OnPropertyChanged(nameof(ShowsDeadlineButton));
+                OnPropertyChanged(nameof(IsListEnabled));
             }
         }
     }
@@ -594,14 +596,17 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         }
 
         Deadline = new DeadlineEditor(this, latest.Id, decision.Id, decision.RevisionDeadline, Today);
+        NotifyCommands();
         RequestFocus(SubmissionFocus.Deadline);
     }
 
     private bool CanEditDeadline() =>
-        CanChange && !IsEditing && ShowsDeadline && StageShown() == PaperStage.Revision &&
+        CanChange && !IsEditing && !IsEditingDeadline && ShowsDeadline && StageShown() == PaperStage.Revision &&
         ManuscriptAttentionService.GetLatestDecision(LatestSubmission()) is not null;
 
-    private bool CanOpenEditor() => CanChange && !IsEditing;
+    // Off while either editor is open, so that opening one never drops what
+    // was typed into the other.
+    private bool CanOpenEditor() => CanChange && !IsEditing && !IsEditingDeadline;
 
     private bool CanUseSelected() => CanOpenEditor() && SelectedRow is not null;
 
@@ -706,6 +711,11 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
             }
         }
 
+        // The stage held now, which a step that changes the stage drops
+        // (WorkingCopy.FollowAStepsStage): Record and Save holds it again.
+        // It is the one the person holds when they press the button, which
+        // may not be the one Save stopped on, if they chose another meanwhile.
+        PaperStage? held = _frame.Copy.HeldStage;
         Guid builtId = built.Id;
         bool kept = existing is null
             ? _frame.Copy.Edit(working =>
@@ -735,9 +745,13 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         }
 
         RequestFocus(SubmissionFocus.List);
-        if (editor.RequestedStage is PaperStage stage)
+        if (editor.IsRequired)
         {
-            _frame.Copy.HoldStage(stage);
+            if (held is PaperStage stage)
+            {
+                _frame.Copy.HoldStage(stage);
+            }
+
             await _frame.SaveAsync();
         }
     }
