@@ -181,6 +181,12 @@ public sealed class DesktopWindowStartup : IWindowStartupSteps
     public void CheckForUpdates()
     {
         // == The automatic update check after start (#435, build 20, UPDATENOTICE) ==
+        // Once the main window has rendered (Form1.vb:4949-4955: 1.5 s after
+        // start); the offer itself keeps today's rules (CheckAtStartAsync).
+        if (Shell?.Updates is { } updates)
+        {
+            DispatcherTimer.RunOnce(() => _ = updates.CheckAtStartAsync(), TimeSpan.FromMilliseconds(1500));
+        }
     }
 
     public void EndStartup(int exitCode) => _host.Shutdown(exitCode);

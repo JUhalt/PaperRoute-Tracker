@@ -367,6 +367,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     private void ShowHelp() => NoticeStrip.Notice(HelpNotice);
 
     // == Update offer (#435, build 20, UPDATENOTICE): UpdateCommand and the offer's notice ==
+    // Updates, OfferUpdatesFrom and UpdateCommand are in Updates/ShellViewModel.Updates.cs.
 
     // == Backup and Restore (#434, build 19, IEBACKUP): only what must live on the shell ==
 

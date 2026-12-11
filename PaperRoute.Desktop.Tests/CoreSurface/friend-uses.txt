@@ -27,6 +27,7 @@ M:ManuscriptPipeline.Services.ExampleLibraryService.OnlineSettingsFrom(System.St
 M:ManuscriptPipeline.Services.ExampleLibraryService.Seed(System.DateTime,ManuscriptPipeline.Models.OnlineServicesSettings);PaperRoute.Core/Services/ExampleLibraryService.vb:89;make Public (#421)
 M:ManuscriptPipeline.Services.ExampleLibraryService.StartSession;PaperRoute.Core/Services/ExampleLibraryService.vb:80;make Public (#421)
 M:ManuscriptPipeline.Services.ManuscriptRepository.#ctor(System.String,System.String,ManuscriptPipeline.Services.ManagedLibraryService,System.Func{System.String,System.IO.Stream});PaperRoute.Core/Services/ManuscriptRepository.vb:52;make Public (#421)
+M:ManuscriptPipeline.Services.OnlineAccess.CreateClient(System.String,System.TimeSpan);PaperRoute.Core/Services/OnlineAccess.vb:380;make Public (#435)
 M:ManuscriptPipeline.Services.ReminderService.SafeManuscriptTitle(ManuscriptPipeline.Models.Manuscript);PaperRoute.Core/Services/ReminderService.vb:465;make Public (#436)
 M:ManuscriptPipeline.Services.StorageEnvironment.ConfigureIsolatedSessionRoot(System.String);PaperRoute.Core/Services/StorageEnvironment.vb:77;trial-only: goes with --snapshot-from (#421)
 M:ManuscriptPipeline.Services.StorageEnvironment.get_IsIsolatedSession;PaperRoute.Core/Services/StorageEnvironment.vb:111;trial-only: goes with --self-check (#421)

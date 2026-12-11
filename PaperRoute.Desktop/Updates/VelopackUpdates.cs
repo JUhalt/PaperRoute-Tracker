@@ -108,6 +108,10 @@ public sealed class VelopackUpdates
     // Velopack can, or else the full package.
     public Task DownloadAsync(UpdateInfo update) => _manager.DownloadUpdatesAsync(update);
 
+    // The same, reporting how far it got (0 to 100), for the update offer's
+    // notice (#435, build 20, UPDATENOTICE).
+    public Task DownloadAsync(UpdateInfo update, Action<int> progress) => _manager.DownloadUpdatesAsync(update, progress);
+
     // Starts Velopack's updater, which waits for this process to end, puts
     // the downloaded version in place of this copy and starts it with the
     // arguments given. Velopack shows nothing (silent). The caller then ends

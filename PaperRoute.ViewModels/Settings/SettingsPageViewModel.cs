@@ -215,6 +215,22 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
     public AppUpdateChannel UpdateChannel => UpdateChannelIndex == 1 ? AppUpdateChannel.Preview : AppUpdateChannel.Stable;
 
     // == General: Check for Updates (#435, build 20, UPDATENOTICE): works on a read-only library too ==
+    // Check for Updates (today's Settings menu item, Form1.Shell.vb:373) asks the
+    // window's update offer (the shell's, through IUpdateOfferHost) for the
+    // channel saved, and the line under it says what the check found. It
+    // writes nothing, so IsEditable does not turn it off; a window given no
+    // updater has no offer, and the button is off with this hint.
+    public const string CheckForUpdatesUnavailable = "Checking for updates is not available in this window.";
+
+    public PaperRoute.ViewModels.Updates.UpdateOfferViewModel? UpdateOffer =>
+        (_services.Interactions as PaperRoute.ViewModels.Updates.IUpdateOfferHost)?.Updates;
+
+    public string? CheckForUpdatesHint => UpdateOffer is null ? CheckForUpdatesUnavailable : null;
+
+    [RelayCommand(CanExecute = nameof(CanCheckForUpdates))]
+    private Task CheckForUpdatesAsync() => UpdateOffer?.CheckForUpdatesCommand.ExecuteAsync(null) ?? Task.CompletedTask;
+
+    private bool CanCheckForUpdates() => UpdateOffer is not null;
 
     // Save's tooltip, with the key the window binds to it.
     public string SaveToolTip { get; }

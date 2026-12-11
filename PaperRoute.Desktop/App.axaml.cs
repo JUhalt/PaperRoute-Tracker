@@ -171,6 +171,7 @@ public partial class App : Application
                     shell.Board.Relauncher = ProcessRelauncher.ForThisProcess();
 
                     // == What the shell is given for the update offer (#435, build 20, UPDATENOTICE) ==
+                    shell.OfferUpdatesFrom(new Updates.GitHubSourceUpdates(), () => desktop.Shutdown());
 
                     // == What the shell is given for Restore's restart (#434, build 19, IEBACKUP) ==
                 };
