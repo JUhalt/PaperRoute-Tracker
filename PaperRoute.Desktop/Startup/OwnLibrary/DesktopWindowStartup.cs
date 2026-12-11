@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
-using ManuscriptPipeline.Models;
 using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Styles;
 using PaperRoute.ViewModels;
@@ -70,15 +69,6 @@ public sealed class DesktopWindowStartup : IWindowStartupSteps
     // The app's theme, which takes the library's stored appearance before the
     // main window shows (build 6 W1b); null leaves the theme as it is.
     public AppTheme? Theme { get; set; }
-
-    // The stored appearance (AppSettings.Appearance, default System) as the
-    // theme names it; settings that could not be read give System.
-    public static Appearance AppearanceOf(AppSettings? settings) => settings?.Appearance switch
-    {
-        AppAppearance.Light => Appearance.Light,
-        AppAppearance.Dark => Appearance.Dark,
-        _ => Appearance.System,
-    };
 
     // The library read, once step 12 has opened it.
     public ILibrarySession? Session { get; private set; }
@@ -149,7 +139,7 @@ public sealed class DesktopWindowStartup : IWindowStartupSteps
         // the first window (ApplicationEvents.vb:15-22).
         if (Theme is { } theme)
         {
-            theme.Appearance = AppearanceOf(session.Settings);
+            theme.TakeStored(session.Settings?.Appearance);
         }
 
         var window = new MainWindow();

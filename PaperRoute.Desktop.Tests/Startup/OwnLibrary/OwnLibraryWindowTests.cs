@@ -262,9 +262,49 @@ public sealed class OwnLibraryWindowTests : StorageCheckedTests
             opened?.Dispose();
         }
 
-        Assert.AreEqual(Appearance.Light, DesktopWindowStartup.AppearanceOf(new AppSettings { Appearance = AppAppearance.Light }));
-        Assert.AreEqual(Appearance.System, DesktopWindowStartup.AppearanceOf(new AppSettings()), "The default is System.");
-        Assert.AreEqual(Appearance.System, DesktopWindowStartup.AppearanceOf(null), "Settings that could not be read give System.");
+        Assert.AreEqual(Appearance.Light, AppTheme.AppearanceOf(AppAppearance.Light));
+        Assert.AreEqual(Appearance.System, AppTheme.AppearanceOf(new AppSettings().Appearance), "The default is System.");
+        Assert.AreEqual(Appearance.System, AppTheme.AppearanceOf(null), "Settings that could not be read give System.");
+    }
+
+    // The example's start takes its library's stored appearance through the
+    // same step as the own library's (AppTheme.TakeStored), before its window
+    // shows.
+    [TestMethod]
+    public void TheExampleWindowTakesTheStoredAppearance()
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.Empty();
+        string exampleRoot = Path.Combine(folder.Root, "example");
+        LargeLibraryFixture.WriteExample(exampleRoot);
+        File.WriteAllText(Path.Combine(exampleRoot, "settings.json"), "{\"Appearance\":\"Light\"}");
+        using var example = new DiskLibrarySession(
+            Path.Combine(exampleRoot, "data"), Path.Combine(exampleRoot, "library"), exampleRoot, LibraryKind.Example, LargeLibraryFixture.Today);
+        var host = new RecordingHost();
+
+        (Appearance before, Appearance shown) = Headless.Run(() =>
+        {
+            AppTheme theme = AppTheme.Of(Application.Current!);
+            Appearance start = theme.Appearance;
+            try
+            {
+                var steps = new DesktopWindowStartup(host, folder.Hold, _ => example, folder.Step(),
+                    failure => throw new AssertFailedException(failure.Heading), () => false) { Theme = theme };
+                Task<bool> run = WindowStartup.RunAsync(steps, isExample: true);
+                Assert.IsTrue(BoardWindow.WaitFor(() => run.IsCompleted, s_limit), "Start-up did not end.");
+                Appearance taken = theme.Appearance;
+                host.Shown?.Close();
+                Dispatcher.UIThread.RunJobs();
+                return (start, taken);
+            }
+            finally
+            {
+                theme.Appearance = Appearance.System;
+                Dispatcher.UIThread.RunJobs();
+            }
+        });
+
+        Assert.AreEqual(Appearance.System, before, "The theme was not at System before the start.");
+        Assert.AreEqual(Appearance.Light, shown, "The example's window did not take the stored appearance.");
     }
 
     // The example opens as a copy of its own with today's banner, whose

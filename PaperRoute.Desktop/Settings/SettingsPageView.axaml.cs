@@ -64,14 +64,6 @@ public partial class SettingsPageView : UserControl
         }
     }
 
-    // The appearance of the core's settings as the theme's.
-    public static Appearance AppearanceFor(AppAppearance appearance) => appearance switch
-    {
-        AppAppearance.Light => Appearance.Light,
-        AppAppearance.Dark => Appearance.Dark,
-        _ => Appearance.System,
-    };
-
     private void Watch(SettingsPageViewModel? model)
     {
         if (ReferenceEquals(model, _model))
@@ -97,7 +89,7 @@ public partial class SettingsPageView : UserControl
     {
         if (Application.Current is { } application)
         {
-            AppTheme.Of(application).Appearance = AppearanceFor(appearance);
+            AppTheme.Of(application).TakeStored(appearance);
         }
     }
 
