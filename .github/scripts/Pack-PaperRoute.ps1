@@ -461,10 +461,12 @@ function Invoke-Waited([string] $File, [string[]] $Arguments, [int] $Seconds) {
 # program once, VELOPACK_FIRSTRUN, even when silent). Gives back how many.
 function Stop-InstalledCopies([int] $WaitSeconds) {
     $prefix = $installRoot.TrimEnd('\') + '\'
-    $find = { @(Get-Process | Where-Object { $path = try { $_.Path } catch { $null }; $path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) }) }
+    $find = { Get-Process | Where-Object { $path = try { $_.Path } catch { $null }; $path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) } }
     $deadline = [DateTime]::UtcNow.AddSeconds($WaitSeconds)
-    $copies = & $find
-    while ($copies.Count -eq 0 -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 500; $copies = & $find }
+    # A script block hands back nothing for no copy and the bare process for
+    # one, and strict mode refuses .Count on both: the list is made here.
+    $copies = @(& $find)
+    while ($copies.Count -eq 0 -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 500; $copies = @(& $find) }
     foreach ($copy in $copies) {
         Write-Host "Stopping $(Split-Path -Leaf $copy.Path) (process $($copy.Id)), started by the install."
         try { $copy.Kill($true); [void] $copy.WaitForExit(10000) } catch { Write-Host "  it could not be stopped: $($_.Exception.Message)" }

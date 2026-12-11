@@ -208,6 +208,45 @@ public sealed partial class WindowsRowTests
         }
     }
 
+    // The packing script runs under strict mode, where a script block's
+    // result is nothing for no item and the bare item for one, and .Count on
+    // either throws. The first CI run of the Windows row failed so: the
+    // install passed, then counting the installed program's running copies
+    // threw, in the packed start and again in the uninstall. A result that
+    // is counted must be made a list where it is taken: @(& $block).
+    [TestMethod]
+    public void ThePackingScriptCountsABlocksResultOnlyAsAList()
+    {
+        string script = ReleaseMatrix.ReadRepositoryFile(PackScript);
+        Assert.IsEmpty(BlockResultProblems(script), string.Join(" ", BlockResultProblems(script)));
+        Assert.IsTrue(ListedBlockResult().IsMatch(script), "The packing script no longer takes a block's result as a list, so this test checks nothing.");
+        (string What, string Script)[] faults =
+        [
+            ("the first count on a bare result", script.Replace("$copies = @(& $find)\r\n", "$copies = & $find\r\n", StringComparison.Ordinal).Replace("$copies = @(& $find)\n", "$copies = & $find\n", StringComparison.Ordinal)),
+            ("the wait's count on a bare result", script.Replace("; $copies = @(& $find) }", "; $copies = & $find }", StringComparison.Ordinal)),
+        ];
+        foreach ((string what, string doctored) in faults)
+        {
+            Assert.AreNotEqual(script, doctored, $"The doctored copy with {what} is the script itself.");
+            Assert.IsNotEmpty(BlockResultProblems(doctored), $"A packing script with {what} is not reported.");
+        }
+    }
+
+    private static List<string> BlockResultProblems(string script)
+    {
+        List<string> problems = [];
+        foreach (Match taken in BareBlockResult().Matches(script))
+        {
+            string name = taken.Groups["name"].Value;
+            if (Regex.IsMatch(script, @"\$" + Regex.Escape(name) + @"\.Count\b"))
+            {
+                problems.Add($"{PackScript} takes '{taken.Value.Trim()}' and reads ${name}.Count; under strict mode that throws for no item and for one, so take it as @(& ...).");
+            }
+        }
+
+        return problems;
+    }
+
     private static List<string> WindowScriptProblems(string script)
     {
         List<string> problems = [];
@@ -475,4 +514,12 @@ public sealed partial class WindowsRowTests
     // or $result.x (or $platform.$step).
     [GeneratedRegex(@"\$(?:record|platform|result)\.\$?[A-Za-z]+")]
     private static partial Regex RecordMemberRead();
+
+    // A script block's result taken bare into a variable: $name = & $block.
+    [GeneratedRegex(@"\$(?<name>[A-Za-z]+) = & \$[A-Za-z]+")]
+    private static partial Regex BareBlockResult();
+
+    // The same taken as a list: $name = @(& $block).
+    [GeneratedRegex(@"\$[A-Za-z]+ = @\(& \$[A-Za-z]+\)")]
+    private static partial Regex ListedBlockResult();
 }
