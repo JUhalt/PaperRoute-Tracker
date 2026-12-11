@@ -69,6 +69,7 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Page/Manuscript/Missing", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.Missing),
 
         // == Manuscript, new manuscript (#425): Page/Manuscript/New/... ==
+        new TargetSurface("Page/Manuscript/New", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.NewManuscript.NewManuscriptSurfaces.Filled) { State = "filled" },
 
         // == Manuscript, Overview (#424): Page/Manuscript/Overview/... ==
         new TargetSurface("Page/Manuscript/Overview", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.StageMessage) { State = "stage-message" },

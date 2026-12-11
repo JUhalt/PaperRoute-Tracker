@@ -367,6 +367,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         ArgumentNullException.ThrowIfNull(request);
         Listen();
         _requestedSection = request.Section;
+        NoteNewRequest(request); // NEWMS (#425): a new manuscript's request
         UpdateInputBlocked();
         OnPropertyChanged(nameof(BackText));
         OnPropertyChanged(nameof(BackName));
@@ -446,6 +447,11 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
             return true;
         }
 
+        if (IsNewRequest(id))
+        {
+            return OpenNew(id); // NEWMS (#425): a new manuscript the library does not hold yet
+        }
+
         _shownId = id;
         foreach (IManuscriptSection section in Sections)
         {
@@ -496,6 +502,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     }
 
     // == New manuscript: Add opens the page in a new state (#425, build 10, NEWMS) ==
+    // OpenNew, IsNewManuscript and the rest are in NewManuscript/ManuscriptEditorViewModel.NewManuscript.cs.
 
     // Save (2.5), from the bar, Ctrl+S and the guard's Yes. True when
     // nothing is left to save; false when the edits stay unsaved.
@@ -576,6 +583,11 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         _stageMessageFor = null;
         StageMessage = string.Empty;
         Manuscript candidate = attempt.Candidate;
+        if (Copy.IsNew)
+        {
+            return await CreateAsync(candidate); // NEWMS (#425): Save creates the record
+        }
+
         return await WriteAsync(() => _store.SaveManuscriptAsync(candidate, Copy.Delta, CancellationToken.None), candidate);
     }
 
@@ -592,6 +604,12 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     {
         if (!IsLoaded || !CanSaveOrDiscard() || _shownId is not Guid id)
         {
+            return;
+        }
+
+        if (Copy.IsNew)
+        {
+            DiscardNew(id); // NEWMS (#425): back to an empty new page, nothing written
             return;
         }
 
@@ -976,7 +994,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
             return;
         }
 
-        if (_shownId is Guid id && IsLoaded && !HasUnsavedWork && _store.Find(id) is null)
+        if (_shownId is Guid id && IsLoaded && !HasUnsavedWork && !Copy.IsNew /* NEWMS (#425) */ && _store.Find(id) is null)
         {
             ShowHeader(null);
             ShowProblem(MissingManuscript);

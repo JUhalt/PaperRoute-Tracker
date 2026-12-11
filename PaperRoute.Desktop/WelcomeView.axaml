@@ -10,8 +10,9 @@
     (Form1.Welcome.vb:37-221): it replaces the whole Board, header included,
     while the library has no manuscripts. Its texts are today's. Import
     Existing Work opens Import & Export and ORCID works the Library, as today
-    (shell design B6b); Add is disabled and every other button and link gives
-    the trial's notice (d1 1.2);
+    (shell design B6b); Add Manuscript opens the new-manuscript page (#425),
+    and is off, saying why, on a library that cannot be saved now; every
+    other button and link gives the trial's notice (d1 1.2);
     the example link is left out of the example window (:215), so the trial
     never shows it.
   -->
@@ -28,11 +29,11 @@
 
       <WrapPanel Margin="0,0,0,14">
         <Button x:Name="WelcomeAdd" Classes="primary" MinHeight="36" Margin="0,0,10,0" Content="+ Add Manuscript"
-                IsEnabled="False"
-                ToolTip.Tip="{x:Static vm:RailItemViewModel.NotInTrial}"
+                Command="{Binding AddManuscriptCommand}"
+                ToolTip.Tip="{Binding AddManuscriptHelp}"
                 ToolTip.ShowOnDisabled="True"
                 AutomationProperties.Name="Add Manuscript"
-                AutomationProperties.HelpText="{x:Static vm:RailItemViewModel.NotInTrial}"
+                AutomationProperties.HelpText="{Binding AddManuscriptHelp}"
                 AutomationProperties.AutomationId="WelcomeAddManuscript" />
         <Button x:Name="WelcomeImport" MinHeight="36" Content="Import Existing Work"
                 Command="{Binding OpenPageCommand}" CommandParameter="{x:Static shell:PageKey.ImportExport}"

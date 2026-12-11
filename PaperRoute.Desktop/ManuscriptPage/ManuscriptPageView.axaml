@@ -43,6 +43,15 @@
       </StackPanel>
 
       <!-- == New manuscript: the header and breadcrumb of a record not saved yet (#425, build 10, NEWMS) == -->
+      <!-- A new manuscript's header, in row 1 while the saved header has no record to show: the dialog's caption as the page's heading, and its note under it (AddManuscriptForm.vb:78, 174-179). The breadcrumb names no shelf until it is saved. -->
+      <StackPanel x:Name="NewHeader" Grid.Row="1" Spacing="6" Margin="0,0,0,12"
+                  IsVisible="{Binding IsNewManuscript}">
+        <TextBlock x:Name="NewTitle" Classes="page-title" TextWrapping="Wrap"
+                   Text="{x:Static vm:ManuscriptEditorViewModel.NewManuscriptTitle}"
+                   AutomationProperties.HeadingLevel="1" />
+        <TextBlock x:Name="NewHelp" Classes="new-manuscript-help"
+                   Text="{x:Static vm:ManuscriptEditorViewModel.NewManuscriptHelp}" />
+      </StackPanel>
 
       <!-- Row 1, the header (Form1.ManuscriptPage.vb:721-905, 1050-1073). -->
       <Grid x:Name="Header" Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,12"

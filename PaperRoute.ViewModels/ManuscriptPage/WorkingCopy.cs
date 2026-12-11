@@ -226,6 +226,80 @@ public sealed class WorkingCopy
 
     // == New manuscript: StartNew and IsNew (#425, build 10, NEWMS) ==
 
+    // A new manuscript the library does not hold yet (Add Manuscript,
+    // AddManuscriptForm.vb): StartNew was the last start, which alone leaves
+    // Original null once a start has run (Token). Load and Discard set
+    // Original, and Adopt after the first save, so either ends it. No state
+    // of its own, so nothing here escapes the unsaved check.
+    public bool IsNew => Original is null && Token > 0;
+
+    // Starts a new manuscript under the id given, as today's Add Manuscript
+    // dialog opens (AddManuscriptForm.vb:88-160): an empty title and target
+    // journal, Draft, in the Pipeline. The library is a fresh read of the
+    // author file, which becomes Library. The baseline is taken here, so an
+    // untouched new page has nothing unsaved and is left without a question.
+    public void StartNew(Guid id, AuthorLibraryData libraryOnDisk)
+    {
+        ArgumentNullException.ThrowIfNull(libraryOnDisk);
+        if (IsFrozen)
+        {
+            throw new InvalidOperationException("No new manuscript can start while a save writes this one.");
+        }
+
+        Original = null;
+        Working = new Manuscript
+        {
+            Id = id,
+            Title = string.Empty,
+            TargetJournal = string.Empty,
+            CurrentStage = PaperStage.Draft,
+            Location = ManuscriptLocation.Pipeline,
+        };
+        Delta = new LibraryChanges();
+        Library = libraryOnDisk;
+        IsRecovered = false;
+        Baseline = Snapshot();
+        HeldStage = null;
+        Stamps = HeldValues.Of(Working);
+        Loaded = TypedValues.Of(Working);
+        Token++;
+        OnChanged();
+    }
+
+    // What a new manuscript's first save adds to its candidate, as today's
+    // AddManuscript does (AddManuscriptForm.vb:427-450): the Pipeline, the
+    // stage entered now, and one history event at the starting stage, stamped
+    // as created. Only for a new manuscript's candidate; nothing else.
+    public static void StampNew(Manuscript candidate, DateTime now)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+        candidate.Location = ManuscriptLocation.Pipeline;
+        candidate.StageEnteredDate = now;
+        var added = new HistoryEvent
+        {
+            EventDate = now,
+            Stage = candidate.CurrentStage,
+            Note = AddedNote,
+        };
+        ChronologyProvenanceService.StampCreated(added);
+        candidate.History.Add(added);
+    }
+
+    // The created event's note (AddManuscriptForm.vb:441).
+    public const string AddedNote = "Manuscript added to PaperRoute.";
+
+    // After a new manuscript's first save: the session's record, which the
+    // save added, becomes Original, so the next save is an ordinary one and
+    // IsNew is false. A record with another id changes nothing.
+    public void Adopt(Manuscript stored)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+        if (IsNew && stored.Id == Working.Id)
+        {
+            Original = stored;
+        }
+    }
+
     // Something is unsaved: a held stage, a page-made library record, or a
     // working copy that differs from its baseline. Pending input is not in
     // the copy; the page counts it on top.
