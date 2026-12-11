@@ -222,6 +222,15 @@ public sealed partial class UpdateOfferViewModel : ObservableObject
             }
 
             UpdateRelease? release = await _updates.CheckAsync(track);
+
+            // Download & Restart, taken while this check ran, keeps its
+            // progress notice: the check's answer changes nothing shown.
+            if (IsUpdating)
+            {
+                Report(interactive, string.Empty);
+                return;
+            }
+
             string current = _updates.CurrentVersion;
             if (release is null || !ReleaseVersions.IsNewer(release.Version, current))
             {

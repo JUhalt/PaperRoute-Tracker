@@ -220,6 +220,38 @@ public sealed class UpdateNoticeTests : StorageCheckedTests
         Assert.AreEqual(1, harness.ShutDowns);
     }
 
+    // A check that was running when Download & Restart was taken, from
+    // Settings while the offer showed, changes nothing shown when it ends:
+    // the progress notice stays, neither withdrawn nor turned back into the
+    // offer, and the update goes on to the restart.
+    [TestMethod]
+    public void ACheckEndingDuringAnUpdateLeavesItsNotice()
+    {
+        foreach (bool foundNothing in new[] { true, false })
+        {
+            var harness = new OfferHarness();
+            Run(harness.Offer.CheckAsync(interactive: false));
+            var check = new TaskCompletionSource<UpdateRelease?>();
+            harness.Updates.HeldCheck = check;
+            Task asked = harness.Offer.CheckAsync(interactive: true);
+            var download = new TaskCompletionSource();
+            harness.Updates.HeldDownload = download;
+            Task update = harness.Offer.DownloadAndRestartAsync();
+
+            check.SetResult(foundNothing ? null : new UpdateRelease("1.3.0", string.Empty));
+            Run(asked);
+
+            StandingNotice shown = harness.Notice() ?? throw new AssertFailedException($"Found nothing {foundNothing}: the check withdrew the progress notice.");
+            Assert.AreEqual("Installing PaperRoute 1.2.0: Downloading update... 0%", shown.Text, $"Found nothing {foundNothing}.");
+            Assert.IsEmpty(shown.Actions, $"Found nothing {foundNothing}: the offer's buttons came back while the update runs.");
+            Assert.AreEqual(string.Empty, harness.Offer.CheckResult, $"Found nothing {foundNothing}.");
+
+            download.SetResult();
+            Run(update);
+            Assert.AreEqual(1, harness.ShutDowns, $"Found nothing {foundNothing}: the update did not reach the restart.");
+        }
+    }
+
     // Once accepted, a failure is always shown, in today's words with the
     // step's own, in a Failure notice that Dismiss withdraws; a check that
     // fails says so only when the person asked for it.
@@ -664,10 +696,18 @@ internal sealed class FakeUpdates : IAppUpdates
     // The progress callback of the last download.
     public Action<int>? Progress { get; private set; }
 
+    // A check held until the test answers it.
+    public TaskCompletionSource<UpdateRelease?>? HeldCheck { get; set; }
+
     public Task<UpdateRelease?> CheckAsync(AppUpdateChannel track)
     {
         Checks.Add(track);
         Steps.Add("check");
+        if (HeldCheck is { } held)
+        {
+            return held.Task;
+        }
+
         return CheckFailure is { } failure ? Task.FromException<UpdateRelease?>(failure) : Task.FromResult(Release);
     }
 
