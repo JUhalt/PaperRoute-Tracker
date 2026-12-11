@@ -202,7 +202,8 @@ $recordedPage = @(
     New-Release 'v0.9.0' 'stable'
     New-Release 'v0.9.0-rc.1' 'preview'
 )
-$previewFeeds = @('preview', 'linux-x64-preview', 'osx-arm64-preview', 'osx-x64-preview')
+# Master's Previews: the Windows Preview has its own channel from RW2A on.
+$previewFeeds = @('win-x64-preview', 'linux-x64-preview', 'osx-arm64-preview', 'osx-x64-preview')
 $stableFeeds = @('stable', 'linux-x64-stable', 'osx-arm64-stable', 'osx-x64-stable')
 # Previews from master, newest first, published after the given page.
 function Get-Previews([string] $Line, [int] $Count, [int] $DraftAt = 0) {
@@ -225,13 +226,26 @@ $windowCases = @(
     @{ Name = 'newest Stable already off the page'; Version = '1.1.0-preview.11'; Releases = @(Get-Previews '1.1.0' 10) + $recordedPage; Refused = @('stable') }
     @{ Name = 'a Stable tag from master carries every feed'; Version = '1.1.0'; Releases = @(Get-Previews '1.1.0' 10) + $recordedPage
        Lines = @('stable: the new release v1.1.0 carries this feed', 'osx-x64-stable: the new release v1.1.0 carries this feed') }
-    @{ Name = 'one channel pushed out while another stays'; Version = '1.2.0-preview.9'; Releases = $oneLeftOut; Refused = @('linux-x64-stable') }
+    # v1.0.3, first in the list, is not stable's newest: v1.1.0 is, at place ten.
+    @{ Name = 'one channel pushed out while another stays'; Version = '1.2.0-preview.9'; Releases = $oneLeftOut; Refused = @('stable', 'linux-x64-stable') }
+    # 1.0.4 is below v1.1.0, so it does not become stable's newest either.
     @{ Name = 'a Windows-only patch pushes the other rows out'; Version = '1.0.4'; Rid = @('win-x64'); Releases = $patchedOut
-       Refused = @('linux-x64-stable', 'osx-arm64-stable', 'osx-x64-stable') }
+       Refused = $stableFeeds }
     @{ Name = 'the first page alone, a channel missing from it'; Version = '1.1.0-preview.11'; Releases = @(Get-Previews '1.1.0' 10); Complete = $false
-       Error = "stable is not among the releases given. Give every release (gh api --paginate) with -Complete, or use -Repository." }
+       Error = "The releases given may be the first page only, and a channel's newest Stable release is its highest version, which may be on a later page. Give every release (gh api --paginate) with -Complete, or use -Repository." }
     @{ Name = 'every release, a channel with no Stable yet'; Version = '1.1.0-preview.11'; Releases = @(Get-Previews '1.1.0' 10)
        Lines = @('stable: no published Stable release yet; nothing to guard.') }
+    # WG1's open point, settled by RW2A: a channel's newest Stable release is
+    # the highest version carrying its feed (Velopack offers the highest), not
+    # the first in GitHub's list.
+    @{ Name = 'a 1.0.x patch after v1.1.0 leaves v1.1.0 the newest'; Version = '1.0.4'; Rid = @('win-x64'); Releases = @(Get-Previews '1.2.0' 3) + @(New-Release 'v1.1.0' $stableFeeds) + $recordedPage
+       Lines = @('stable: newest Stable release v1.1.0 at place 4 of the page; 6 more', 'linux-x64-stable: newest Stable release v1.1.0 at place 4 of the page; 6 more') }
+    @{ Name = 'the highest version at place ten, a later patch at place one'; Version = '1.2.0-preview.9'; Releases = @(New-Release 'v1.0.4' 'stable') + @(Get-Previews '1.2.0' 8) + @(New-Release 'v1.1.0' $stableFeeds) + $recordedPage
+       Refused = $stableFeeds }
+    @{ Name = 'the highest version off the page, a later patch on it'; Version = '1.2.0-preview.10'; Releases = @(New-Release 'v1.0.4' 'stable') + @(Get-Previews '1.2.0' 9) + @(New-Release 'v1.1.0' $stableFeeds) + $recordedPage
+       Refused = $stableFeeds }
+    @{ Name = 'a Stable tag above every published one becomes the newest'; Version = '1.1.1'; Releases = @(Get-Previews '1.2.0' 9) + @(New-Release 'v1.1.0' $stableFeeds) + $recordedPage
+       Lines = @('stable: the new release v1.1.1 carries this feed', 'osx-x64-stable: the new release v1.1.1 carries this feed') }
 )
 foreach ($case in $windowCases) {
     $name = "update window: $($case.Name)"
