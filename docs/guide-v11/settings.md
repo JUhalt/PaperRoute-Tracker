@@ -31,7 +31,7 @@ A number typed above or below a box's range is brought into the range. If a box 
 - **About PaperRoute** shows the version, the licence and a short description. **Copy Version Info** copies the version, the .NET version and your system's name and version, to paste into a bug report.
 - **Diagnostics** shows a report of safe technical facts for troubleshooting: the version, the update channel, the online services turned off, whether keys are added (never the keys themselves), the storage version, your system, PaperRoute's folders, and the time and file name of the last error report. It holds no manuscript titles, notes, reviewer comments or document contents, and your user name, your computer's name and your home folder are replaced by `<user>`, `<computer>` and `<home>`. **Copy Report** copies it, **Save Report...** saves it as a text file where you choose, and **Open Data Folder** opens the folder that holds your library's data.
 
-A line beside the buttons says what each did, or why it could not.
+A line by the buttons says what the last one did, or why it could not.
 
 ### Attention & reminders
 
