@@ -1,0 +1,157 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage"
+             xmlns:desktop="using:PaperRoute.Desktop"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.ManuscriptPageView"
+             x:DataType="vm:ManuscriptEditorViewModel">
+  <!--
+    The manuscript page's frame (build 9's design 2.2 and 6; V1a), today's
+    page (Form1.ManuscriptPage.vb:650-1011) in its order: the breadcrumb back
+    to the page it was opened from with the manuscript's shelf; the header
+    (the saved title, the stage pill, the target journal and route line, Copy
+    Citation and the more menu); the section strip; the section shown; and,
+    under the page, the Unsaved changes bar with Discard and Save.
+
+    A manuscript the library no longer holds shows today's one line
+    (Form1.ManuscriptPage.vb:153-162) in a card, the page's empty state, under
+    the Back link, so the page can be left from it; an author file that
+    cannot be read keeps the breadcrumb and header too, and says in the same
+    card why nothing can be edited (critique N7).
+
+    While a save writes or library work runs, a transparent panel lies over
+    the section and the view drops the keys and text meant for it
+    (IsInputBlocked): nothing is disabled, so the keyboard stays where it is
+    (2.5, step 7). Each section's view comes from ManuscriptSectionViews.
+  -->
+  <Grid x:Name="PageRoot" RowDefinitions="*,Auto">
+
+    <Grid x:Name="Frame" Grid.Row="0" Margin="22,14,22,8" RowDefinitions="Auto,Auto,Auto,*">
+
+      <!-- Row 0, the breadcrumb (Form1.ManuscriptPage.vb:681-719). -->
+      <StackPanel x:Name="Breadcrumb" Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,6"
+                  AutomationProperties.LandmarkType="Navigation">
+        <Button x:Name="BackLink" Classes="link manuscript-back"
+                Content="{Binding BackText}"
+                Command="{Binding GoBackCommand}"
+                ToolTip.Tip="{Binding BackName}"
+                AutomationProperties.Name="{Binding BackName}"
+                AutomationProperties.AutomationId="Manuscript.Back" />
+        <TextBlock x:Name="Shelf" Classes="manuscript-shelf"
+                   IsVisible="{Binding ShowsHeader}"
+                   Text="{Binding ShelfText}"
+                   AutomationProperties.Name="{Binding ShelfName}" />
+      </StackPanel>
+
+      <!-- Row 1, the header (Form1.ManuscriptPage.vb:721-905, 1050-1073). -->
+      <Grid x:Name="Header" Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,12"
+            IsVisible="{Binding ShowsHeader}">
+        <StackPanel x:Name="Identity" Grid.Column="0" Spacing="6">
+          <TextBlock x:Name="PageTitle" Classes="page-title" TextWrapping="Wrap"
+                     Text="{Binding HeaderTitle}"
+                     AutomationProperties.HeadingLevel="1" />
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Border x:Name="StagePill" Classes="pill"
+                    AutomationProperties.Name="{Binding StageName}">
+              <TextBlock x:Name="StageText" Text="{Binding StageText}"
+                         AutomationProperties.AccessibilityView="Raw" />
+            </Border>
+            <TextBlock x:Name="Meta" Classes="meta manuscript-meta" VerticalAlignment="Center"
+                       Text="{Binding MetaText}" />
+          </StackPanel>
+        </StackPanel>
+        <StackPanel x:Name="Actions" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+          <Button x:Name="CopyCitation" Margin="0,0,8,0"
+                  Content="{x:Static vm:ManuscriptEditorViewModel.CopyCitationText}"
+                  Command="{Binding CopyCitationCommand}"
+                  AutomationProperties.Name="{x:Static vm:ManuscriptEditorViewModel.CopyCitationText}"
+                  AutomationProperties.HelpText="{x:Static vm:ManuscriptEditorViewModel.CopyCitationHelp}"
+                  AutomationProperties.AutomationId="Manuscript.CopyCitation" />
+          <Button x:Name="More" Classes="quiet icon" Content="&#xB7;&#xB7;&#xB7;"
+                  ToolTip.Tip="{x:Static vm:ManuscriptEditorViewModel.MoreActionsName}"
+                  AutomationProperties.Name="{x:Static vm:ManuscriptEditorViewModel.MoreActionsName}"
+                  AutomationProperties.AutomationId="Manuscript.More">
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <!-- Today's three items (Form1.ManuscriptPage.vb:815-828), off until their builds: Route Report (#429), Check for Publication (#422), Delete Manuscript (#423, X1). -->
+                <MenuItem x:Name="RouteReport" Header="Route Report..." IsEnabled="False"
+                          AutomationProperties.AutomationId="Manuscript.More.RouteReport" />
+                <MenuItem x:Name="CheckForPublication" Header="Check for Publication..." IsEnabled="False"
+                          AutomationProperties.AutomationId="Manuscript.More.CheckForPublication" />
+                <Separator />
+                <MenuItem x:Name="DeleteManuscript" Header="Delete Manuscript..." IsEnabled="False"
+                          AutomationProperties.AutomationId="Manuscript.More.Delete" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
+      </Grid>
+
+      <!-- Row 2, the section strip (EditManuscriptForm.vb:1705-1760): one Tab stop, the arrows move. -->
+      <Grid x:Name="SectionBar" Grid.Row="2" Margin="0,0,0,10" IsVisible="{Binding IsLoaded}">
+        <Border Classes="hairline" />
+        <desktop:ShelfTabStrip x:Name="SectionTabs" VerticalAlignment="Bottom"
+                               ItemsSource="{Binding Sections}"
+                               SelectedItem="{Binding SelectedSection, Mode=TwoWay}"
+                               KeyboardNavigation.TabNavigation="Once"
+                               AutomationProperties.Name="Manuscript sections"
+                               AutomationProperties.ControlTypeOverride="Tab"
+                               AutomationProperties.AutomationId="Manuscript.Sections">
+          <desktop:ShelfTabStrip.Styles>
+            <Style Selector="TabStripItem" x:DataType="vm:IManuscriptSection">
+              <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+              <Setter Property="AutomationProperties.AutomationId" Value="{Binding Key, StringFormat='Manuscript.Section.{0}'}" />
+            </Style>
+          </desktop:ShelfTabStrip.Styles>
+          <desktop:ShelfTabStrip.ItemTemplate>
+            <DataTemplate x:DataType="vm:IManuscriptSection">
+              <TextBlock Text="{Binding Title}" />
+            </DataTemplate>
+          </desktop:ShelfTabStrip.ItemTemplate>
+        </desktop:ShelfTabStrip>
+      </Grid>
+
+      <!-- Row 3, the section shown, or why there is none. -->
+      <Panel x:Name="Body" Grid.Row="3">
+        <ScrollViewer x:Name="SectionScroll" IsVisible="{Binding IsLoaded}"
+                      HorizontalScrollBarVisibility="Disabled">
+          <ContentControl x:Name="SectionHost" />
+        </ScrollViewer>
+        <Border x:Name="InputBlock" Classes="manuscript-input-block"
+                IsVisible="{Binding IsInputBlocked}"
+                AutomationProperties.AccessibilityView="Raw" />
+        <Border x:Name="LoadProblemCard" Classes="card" VerticalAlignment="Top"
+                IsVisible="{Binding HasLoadProblem}">
+          <TextBlock x:Name="LoadProblem" Classes="manuscript-problem"
+                     Text="{Binding LoadProblem}"
+                     AutomationProperties.LiveSetting="Assertive" />
+        </Border>
+      </Panel>
+    </Grid>
+
+    <!-- The Unsaved changes bar (Form1.ManuscriptPage.vb:923-1011). -->
+    <Border x:Name="SaveBar" Grid.Row="1" Classes="manuscript-save-bar"
+            IsVisible="{Binding ShowsSaveBar}"
+            AutomationProperties.Name="Unsaved changes">
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+        <TextBlock x:Name="SaveDot" Grid.Column="0" Classes="save-dot" Text="&#x25CF;"
+                   AutomationProperties.AccessibilityView="Raw" />
+        <TextBlock x:Name="SaveTitle" Grid.Column="1" Classes="save-title" Text="Unsaved changes" />
+        <TextBlock x:Name="SaveHint" Grid.Column="2" Classes="save-hint"
+                   Text="{Binding SaveBarHint}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="12,0,0,0">
+          <Button x:Name="Discard" Content="Discard" MinWidth="88" Margin="0,0,8,0"
+                  Command="{Binding DiscardCommand}"
+                  AutomationProperties.Name="Discard unsaved changes"
+                  AutomationProperties.AutomationId="Manuscript.Discard" />
+          <Button x:Name="Save" Classes="primary" Content="Save" MinWidth="88"
+                  Command="{Binding SaveCommand}"
+                  ToolTip.Tip="{Binding SaveName}"
+                  AutomationProperties.Name="{Binding SaveName}"
+                  AutomationProperties.AcceleratorKey="{Binding SaveKey}"
+                  AutomationProperties.AutomationId="Manuscript.Save" />
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

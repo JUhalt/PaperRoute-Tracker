@@ -1,0 +1,25 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="PaperRoute.Desktop.Modal.Question.QuestionWindow"
+        Width="460" SizeToContent="Height" CanResize="False" CanMinimize="False" CanMaximize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Icon="/Assets/PaperRoute.png"
+        Background="{DynamicResource BoardBackgroundBrush}">
+  <!--
+    The owned question window (build 9's design 3.3 and 6; V1a, V1b): a
+    message box's frame, neither resized, minimized nor maximized, named by
+    its caption. The asker gives the caption, the text, the choices (each
+    with its access key, "_Yes"), the default and the one Esc means
+    (AskedQuestion); the window composes nothing. The default button has the
+    keyboard when it opens, and its help text is the question, so a screen
+    reader that reads the focused button hears it (critique S6). The text
+    itself is shown above the buttons. A plain letter (Y, N, C) answers as
+    its access key does; a close with no answer, the owner's included, is
+    the Esc choice (QuestionWindow.AskAsync).
+  -->
+  <StackPanel Margin="20">
+    <TextBlock x:Name="Message" TextWrapping="Wrap"
+               FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource PrimaryTextBrush}" />
+    <StackPanel x:Name="Choices" Margin="0,18,0,0" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8" />
+  </StackPanel>
+</Window>

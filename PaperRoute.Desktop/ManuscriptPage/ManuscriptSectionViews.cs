@@ -8,8 +8,8 @@ namespace PaperRoute.Desktop.ManuscriptPage;
 // page's frame (#424) shows each section through it. Each section puts its
 // one arm under its own line "== <Section> (#issue) ==",
 // XSection section => new XSectionView { DataContext = section }, so builds
-// of two sections never change the same lines. Until the frame is built,
-// nothing calls it.
+// of two sections never change the same lines. The frame's view calls it
+// once per section and keeps the view it makes (ManuscriptPageView).
 public static class ManuscriptSectionViews
 {
     // A new view for the section, its data context the section; null for a
@@ -20,6 +20,7 @@ public static class ManuscriptSectionViews
         return section switch
         {
             // == Overview (#424) ==
+            ViewModels.ManuscriptPage.Overview.OverviewSection overview => new OverviewView { DataContext = overview },
 
             // == Authors (#424) ==
 

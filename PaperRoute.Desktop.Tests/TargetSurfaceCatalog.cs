@@ -65,10 +65,13 @@ internal static class TargetSurfaceCatalog
         // == Import & Export (#434): Page/ImportExport/... ==
 
         // == Manuscript, the frame (#424): Page/Manuscript, Page/Manuscript/Missing ==
+        new TargetSurface("Page/Manuscript", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.Edited) { State = "edited" },
+        new TargetSurface("Page/Manuscript/Missing", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.Missing),
 
         // == Manuscript, new manuscript (#425): Page/Manuscript/New/... ==
 
         // == Manuscript, Overview (#424): Page/Manuscript/Overview/... ==
+        new TargetSurface("Page/Manuscript/Overview", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.StageMessage) { State = "stage-message" },
 
         // == Manuscript, Authors (#424): Page/Manuscript/Authors/... ==
 

@@ -36,8 +36,7 @@ public static class PageViews
             // == Import & Export (#434) ==
 
             // == Manuscript (#424) ==
-            // The stand-in's arm, which the page's frame replaces with its own.
-            ManuscriptStandInViewModel manuscript => new ManuscriptStandInView { DataContext = manuscript },
+            ViewModels.ManuscriptPage.ManuscriptEditorViewModel manuscript => new ManuscriptPage.ManuscriptPageView { DataContext = manuscript },
 
             // == Settings (#435) ==
             PaperRoute.ViewModels.Settings.SettingsPageViewModel settings => new PaperRoute.Desktop.Settings.SettingsPageView { DataContext = settings },

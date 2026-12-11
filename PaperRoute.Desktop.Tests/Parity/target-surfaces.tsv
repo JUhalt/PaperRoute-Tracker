@@ -33,11 +33,11 @@ Page/Deadlines/Reminder	50	#432	planned	5b: Add / Edit Reminder (50) becomes an 
 Page/Insights	8,14	#433	planned	5a: Insights (8), Your Citations (14) become the Insights page
 Page/ImportExport	9	#434	planned	5a: Import & Export (9) stays the Import & Export page
 Page/ImportExport/Export	41,43	#434	planned	5b: Publication & CV Export (43) becomes one Export panel; 5c: Choose manuscripts to export (41) merges into it
-Page/Manuscript	10	#424	planned	5a: Manuscript page (10), the page's frame
-Page/Manuscript/Missing	11	#424	planned	5a: Missing manuscript (11) becomes the manuscript page's empty state	Reached only through back and forward: the WinForms catalog has no key for it.
+Page/Manuscript	10	#424	built	5a: Manuscript page (10), the page's frame
+Page/Manuscript/Missing	11	#424	built	5a: Missing manuscript (11) becomes the manuscript page's empty state	Reached only through back and forward: the WinForms catalog has no key for it.
 Page/Manuscript/New	35	#425	planned	5c: Add Manuscript (35) becomes the manuscript page in a "new manuscript" state, which #425 builds
 Page/Manuscript/New/TitlePage	36	#425	planned	5b: Paste a Title Page (36) becomes a panel of the new-manuscript page
-Page/Manuscript/Overview	15,62	#424	planned	5a: the manuscript page's Overview (15); 5c: Journal, Preprint & Links (62) merges into the Overview
+Page/Manuscript/Overview	15,62	#424	built	5a: the manuscript page's Overview (15); 5c: Journal, Preprint & Links (62) merges into the Overview
 Page/Manuscript/Overview/Links	63	#424	planned	5b: Add / Edit Link (63) becomes each related link row edited in place on the Overview's Links card
 Page/Manuscript/Overview/ShortlistEditor	70	#424	planned	5b: Shortlist journal (70) becomes an editor that expands under the shortlist row
 Page/Manuscript/Authors	16	#424	planned	5a: the manuscript page's Authors section (16)	The catalog keys this section's editor (ManuscriptAuthorForm, to Page/Manuscript/Authors/AuthorRow), not the section.

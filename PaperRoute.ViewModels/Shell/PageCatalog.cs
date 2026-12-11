@@ -74,10 +74,9 @@ public sealed class PageCatalog
 
         // == Manuscript (#424) ==
         // The manuscript page, off the rail, reached from a card or history:
-        // a stand-in until #424, whose V1a puts the real page's factory here
-        // (ManuscriptStandInViewModel says what it reads). Kept, as today's.
+        // the page's frame with its sections (#424, V1a). Kept, as today's.
         new(PageKey.Manuscript, "Manuscript", null, null, RailPlace.None, Kept: true,
-            services => new ManuscriptStandInViewModel(services.Session, "#424")),
+            services => ManuscriptPage.ManuscriptEditorViewModel.ForShell(services)),
 
         // == Settings (#435) ==
         new(PageKey.Settings, "Settings", "Settings", null, RailPlace.Foot, Kept: false,
