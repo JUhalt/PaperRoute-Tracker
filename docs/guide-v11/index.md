@@ -12,4 +12,6 @@ The guide for the new interface, one file per page. Each page's build adds its l
 
 <!-- == Deadlines (#432, build 17, DEADLINES): deadlines.md == -->
 
+- [Deadlines](deadlines.md)
+
 <!-- == Settings, About and Diagnostics (#435, build 20, ABOUTDIAG): in settings.md == -->

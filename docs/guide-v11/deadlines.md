@@ -1,0 +1,77 @@
+## Deadlines
+
+Deadlines lists everything that needs action, by date: revision deadlines, journal follow-ups, your own reminders, unfinished submission preparation, and possible publications a publication check found. Open it from **Deadlines** on the rail. The number on the rail is how many items are overdue or due today.
+
+The page builds its list from your manuscripts each time it shows, so it always agrees with the manuscript pages. It stores nothing of its own.
+
+### At a glance
+
+Four counts across the top show the open items that are overdue, due today, due in the next 7 days, and without a date. They count every open item, whatever the chips and the filter show.
+
+### The list
+
+Items are grouped in this order: **Overdue**, **Today**, **Next 7 days**, **Later**, and **No date**. Each heading shows how many items it holds. Within a group the soonest comes first.
+
+Each row shows:
+
+- the month and day, and how far away it is ("4 days ago", "today", "in 3 days"), or "no date";
+- a badge for the kind of item: a pencil for a revision, an envelope for a follow-up, a bell for a reminder, a checked box for preparation, and a book for a possible publication;
+- what is due, and for which manuscript (and journal, when the title does not name it);
+- for a revision, how many reviewer comments are addressed and how many are in progress; for preparation, how many required checklist items are resolved;
+- the row's actions.
+
+An overdue row has a red stripe at its left, and a row due today an amber one.
+
+Under the list, **Done in the last 30 days** shows how many reminders you marked done in that time. Click **Show** to list them, and **Hide** to put them away.
+
+### Chips and filter
+
+The chips under the counts show one kind at a time: **Revisions**, **Follow-ups**, **Reminders**, **Preparation**, or **Publications**. Each shows how many open items it holds. Click a chip again, or click **All**, to show every kind. **Publications** appears only when a possible publication is waiting.
+
+Type in the **Filter** box at the top right to show only the items whose manuscript, journal or title contains what you typed, ignoring capitals. The list updates as you type. When nothing matches, the list says so.
+
+Each visit begins with an empty filter and the list at its top. The chip you chose, and whether done items show, stay as you left them.
+
+### Actions
+
+Each kind of row has its own actions. The first is also what Enter does, and the rest are in the row's menu (**⋯**, a right-click, or the menu key).
+
+| Row | Actions |
+| --- | --- |
+| Revision | **Open**, **Postpone...** |
+| Revision with no deadline | **Set Deadline...**, **Open** |
+| Follow-up | **Open**, **Postpone...**; in the menu, **Clear Follow-up...** |
+| Reminder | **Done**, **Postpone...**; in the menu, **Edit Reminder...** and **Open Manuscript** |
+| Preparation | **Open Readiness** |
+| Possible publication | **Review Match**, **Mark Published...**; in the menu, **Ignore Match** and **Open Manuscript** |
+| Done reminder | in the menu, **Open Manuscript** |
+
+- **Open** opens the manuscript's page. For a revision or a follow-up it goes to the page's Submissions section.
+- **Postpone...** and **Set Deadline...** open the date choices inside the row: **Tomorrow**, **In 1 week**, **In 2 weeks**, or **Pick a date**. A note says which record the date belongs to. The button at the bottom says exactly what will happen, for example **Postpone to Oct 23**. Press Enter to apply it, or Esc (or **Cancel**) to close the choices and change nothing. The new date is saved on the record that owns it (the submission's follow-up date, the editorial decision's revision deadline, or the reminder), so the manuscript page shows the same date.
+- **Clear Follow-up...** asks first, then removes the follow-up date. The submission itself stays as it is.
+- **Done** marks a reminder done today. It moves to the done items.
+
+Each of these changes is saved at once, and the status line says what was done, for example: Moved "Draft the cover letter" to Oct 23. If the library could not be saved, the status line says so.
+
+When the library cannot be saved (a read-only library, or while PaperRoute is busy saving it), **Postpone...**, **Set Deadline...**, **Clear Follow-up...** and **Done** stay on screen but are turned off, and their tooltip says why.
+
+**+ Add Reminder**, **Edit Reminder...**, **Export Calendar...**, **Review Match**, **Mark Published...** and **Ignore Match** are still being built for this version. Until they are, they are turned off and say so.
+
+### Keyboard
+
+The list is one stop for Tab: Tab reaches the row you were last on, and the next Tab leaves the list.
+
+| Key | What it does |
+| --- | --- |
+| Up, Down | The row above or below. |
+| Left, Right | The previous or next stop, the **Show** link too, going round at either end. |
+| Home, End | The first or last stop. |
+| Enter | The row's first action (or the **Show** link). |
+| Space | Marks a reminder done. |
+| Menu key, Shift+F10 | The row's menu, with every action. |
+
+When the list changes, the keyboard stays on the same place in the list.
+
+### Screen readers
+
+Each row is read as one line: its group (Overdue, Today, No date or Done), how far away it is, what is due, the manuscript, the journal, and any progress. Each group's heading is a heading. The four counts are read as, for example, "1 overdue". Each turned-off button says why it is off.
