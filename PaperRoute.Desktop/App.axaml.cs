@@ -9,6 +9,7 @@ using PaperRoute.Desktop.Platform;
 using PaperRoute.Desktop.Styles;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Board;
+using PaperRoute.ViewModels.Keys;
 using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
@@ -76,13 +77,21 @@ public partial class App : Application
 
     // The same over another catalog: tests hand in pages of their own, as the
     // navigator's tests do. Its Board row gives the shell's Board.
-    public static ShellViewModel CreateShell(ILibrarySession session, PageCatalog catalog)
+    public static ShellViewModel CreateShell(ILibrarySession session, PageCatalog catalog) =>
+        CreateShell(session, catalog, KeyStyle.Pc);
+
+    // The same in a key style (macOS design MC4b): the shell names its
+    // shortcuts in that style, and its window binds that style's keys
+    // (ShellKeys). The running app takes the system's style; the two
+    // overloads above stay in the PC style, so every test, picture and
+    // checked-in tree keeps its meaning on every system.
+    public static ShellViewModel CreateShell(ILibrarySession session, PageCatalog catalog, KeyStyle style)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(catalog);
         var dispatcher = new UiThreadDispatcher(Dispatcher.UIThread);
         var board = new BoardViewModel(session, new UiThreadDebouncer(Dispatcher.UIThread), dispatcher);
-        return new ShellViewModel(session, board, catalog, dispatcher, new UiThreadDebouncer(Dispatcher.UIThread));
+        return new ShellViewModel(session, board, catalog, dispatcher, new UiThreadDebouncer(Dispatcher.UIThread), ShortcutNames.For(style));
     }
 
     // The computed brushes (ThemeTokens) join Tokens.axaml's Light and Dark
@@ -136,7 +145,9 @@ public partial class App : Application
                 return;
             }
 
-            ShellViewModel? shell = _session is null ? null : CreateShell(_session);
+            // The window's shortcuts in the system's key style: the Command
+            // keys on macOS, Ctrl and Alt elsewhere (macOS design MC4b).
+            ShellViewModel? shell = _session is null ? null : CreateShell(_session, PageCatalog.Standard, KeyStyles.ForThisSystem());
             if (shell is not null)
             {
                 // The welcome's example link starts a second copy of this
