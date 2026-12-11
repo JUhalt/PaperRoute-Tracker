@@ -503,7 +503,7 @@ public sealed class NewManuscriptModelTests : StorageCheckedTests
         ManuscriptEditorViewModel page = await shell.Add();
         shell.Overview.TitleText.Text = "A Study Saved at the Second Try";
         shell.Overview.RemindMe = true;
-        session.Store.Results.Enqueue(ManuscriptSaveResult.Failed("PaperRoute could not save your data: the disk is full.", authorLibraryWritten: false));
+        session.Store.Results.Enqueue(ManuscriptSaveResult.Failed("There is not enough space on the disk.", authorLibraryWritten: false));
 
         Assert.IsFalse(await page.SaveAsync(), "A failed save reported success.");
 
@@ -514,7 +514,7 @@ public sealed class NewManuscriptModelTests : StorageCheckedTests
         Assert.AreEqual("A Study Saved at the Second Try", page.Copy.Working.Title);
         Assert.HasCount(1, page.Copy.Working.Reminders, "A failed save dropped the first deadline.");
         Assert.IsEmpty(page.Copy.Working.History, "A failed save left the created event in the working copy.");
-        Assert.AreEqual("PaperRoute could not save your data: the disk is full.", shell.Notices.Notices[^1]);
+        Assert.AreEqual(LibrarySaveReport.CouldNotSave("There is not enough space on the disk."), shell.Notices.Notices[^1]);
 
         Assert.IsTrue(await page.SaveAsync(), "The second save did not go through.");
 
