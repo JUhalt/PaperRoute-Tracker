@@ -107,8 +107,9 @@ public sealed partial class NoticesTests
         }
 
         // Teeth of the graph's reading: a library under "runtime", a native
-        // file of one system, a file for the macOS family, a placeholder and a
-        // build-only package each give the systems they serve.
+        // file of one system, a file for the macOS family, a placeholder, a
+        // build-only package and a file for unix-x64 each give the systems
+        // they serve.
         const string Graph = """
             {
               "targets": { "net10.0": {
@@ -117,24 +118,27 @@ public sealed partial class NoticesTests
                 "C/1.0.0": { "type": "package", "runtimeTargets": { "runtimes/osx/native/c.dylib": { "assetType": "native", "rid": "osx" } } },
                 "D/1.0.0": { "type": "package", "runtime": { "lib/net10.0/_._": {} }, "build": { "build/D.targets": {} } },
                 "E/1.0.0": { "type": "package", "runtimeTargets": { "runtimes/unix/lib/net10.0/E.dll": { "assetType": "runtime", "rid": "unix" } } },
+                "F/1.0.0": { "type": "package", "runtimeTargets": { "runtimes/unix-x64/native/f.so": { "assetType": "native", "rid": "unix-x64" } } },
                 "P/1.0.0": { "type": "project", "runtime": { "bin/placeholder/P.dll": {} } }
               } },
-              "libraries": { "A/1.0.0": { "type": "package" }, "B/1.0.0": { "type": "package" }, "C/1.0.0": { "type": "package" }, "D/1.0.0": { "type": "package" }, "E/1.0.0": { "type": "package" }, "P/1.0.0": { "type": "project" } }
+              "libraries": { "A/1.0.0": { "type": "package" }, "B/1.0.0": { "type": "package" }, "C/1.0.0": { "type": "package" }, "D/1.0.0": { "type": "package" }, "E/1.0.0": { "type": "package" }, "F/1.0.0": { "type": "package" }, "P/1.0.0": { "type": "project" } }
             }
             """;
         Dictionary<string, string> read = RestoredPackages(Graph, rids).ToDictionary(package => package.Name, package => SystemsText(package.Systems), StringComparer.Ordinal);
-        Assert.AreEqual("A, B, C, D, E", string.Join(", ", read.Keys.Order(StringComparer.Ordinal)), "A project, not a package, was read, or a package was missed.");
+        Assert.AreEqual("A, B, C, D, E, F", string.Join(", ", read.Keys.Order(StringComparer.Ordinal)), "A project, not a package, was read, or a package was missed.");
         Assert.AreEqual("Windows, Linux, macOS", read["A"]);
         Assert.AreEqual("Windows", read["B"]);
         Assert.AreEqual("macOS", read["C"]);
         Assert.AreEqual(NoSystem, read["D"]);
         Assert.AreEqual("Linux, macOS", read["E"]);
+        Assert.AreEqual("Linux, macOS", read["F"], "A file for unix-x64 ships in the x64 rows of Linux and macOS, whose runtime identifiers fall back to it.");
     }
 
     // Fails when the notices lack the licence texts the new parts need: the
     // OFL-1.1 text after the Inter copyright, the LGPL-2.1 text with where
     // libfuse's source is, the AppImage type-2 runtime's copyright in the MIT
-    // list above the MIT text, ANGLE's licence, UpdateNix and UpdateMac, or
+    // list above the MIT text, squashfuse's licence with its note on
+    // squashfs_fs.h, ANGLE's licence, UpdateNix and UpdateMac, or
     // the notices of SkiaSharp and HarfBuzzSharp, of the Community Toolkit and
     // ANGLE's licence as their restored packages carry them.
     [TestMethod]
@@ -156,6 +160,7 @@ public sealed partial class NoticesTests
             ("the type-2 runtime's copyright", "Copyright (c) 2004-23 probonopd"),
             ("the MIT text", "Permission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction"),
             ("UpdateMac", "UpdateMac from vpk"),
+            ("squashfuse's note on squashfs_fs.h", "The file squashfs_fs.h is copyright Phillip Lougher"),
             ("a line of the SkiaSharp notices", "SkiaSharp and HarfBuzzSharp incorporate third party material from the projects"),
             ("a line of the Toolkit notices", "%% PedroLamas/DeferredEvents NOTICES AND INFORMATION BEGIN HERE"),
             ("a line of ANGLE's licence", "// Copyright 2018 The ANGLE Project Authors."),
@@ -280,7 +285,8 @@ public sealed partial class NoticesTests
     // Every package of a restore graph (project.assets.json), with the
     // systems of the rows whose publish holds a file of it: a library or
     // native file of every runtime, or a file under a runtime identifier a
-    // row's runtime takes (itself, its system, unix but on Windows, any). A
+    // row's runtime takes (itself, its system, unix-<arch> and unix but on
+    // Windows, any). A
     // package whose files are only placeholders (_._) or build files ships
     // on no system.
     internal static List<NamedPackage> RestoredPackages(string assetsJson, IReadOnlyList<string> rids)
@@ -431,6 +437,8 @@ public sealed partial class NoticesTests
             "The AppImage type-2 runtime, with its copyright, is not in the MIT list above the MIT text.");
         Need(text.Contains("  UpdateNix from vpk 1.2.161: Linux\n", StringComparison.Ordinal), "UpdateNix is not named for Linux.");
         Need(text.Contains("  UpdateMac from vpk 1.2.161: macOS\n", StringComparison.Ordinal), "UpdateMac is not named for macOS.");
+        Need(text.Contains("The file squashfs_fs.h is copyright Phillip Lougher and, with his permission,\nsubject to the same license.\n\n\nCopyright (c) 2012 Dave Vasilevsky <dave@vasilevsky.ca>\n                   Phillip Lougher <phillip@squashfs.org.uk>\n", StringComparison.Ordinal),
+            "squashfuse's licence is not reproduced whole, with its note on squashfs_fs.h.");
 
         foreach (string key in new[] { "SkiaSharp and HarfBuzzSharp notices", "Community Toolkit notices", "ANGLE licence" })
         {
@@ -494,7 +502,8 @@ public sealed partial class NoticesTests
         }
 
         string os = rid[..rid.IndexOf('-', StringComparison.Ordinal)];
-        string[] taken = os == "win" ? [rid, os, "any"] : [rid, os, "unix", "any"];
+        string arch = rid[(rid.IndexOf('-', StringComparison.Ordinal) + 1)..];
+        string[] taken = os == "win" ? [rid, os, "any"] : [rid, os, $"unix-{arch}", "unix", "any"];
         return package.TryGetProperty("runtimeTargets", out JsonElement targets)
             && targets.EnumerateObject().Any(file => Real(file.Name) && taken.Contains(file.Value.GetProperty("rid").GetString() ?? "", StringComparer.Ordinal));
     }
