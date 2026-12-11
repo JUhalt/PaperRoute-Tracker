@@ -24,6 +24,7 @@ public partial class AuthorsView : UserControl
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble, handledEventsToo: false);
+        AddHandler(DoubleTappedEvent, OnDoubleTapped, RoutingStrategies.Bubble, handledEventsToo: false);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -45,6 +46,18 @@ public partial class AuthorsView : UserControl
     {
         if (e.Source is not Visual source)
         {
+            return;
+        }
+
+        // The context-menu key (and its Shift with F10) on a row opens the
+        // row's more menu, as its button does (D12).
+        if ((e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None) || (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift))
+        {
+            if (Within(source, "authors-row-header") is { } header && OpenMenu(header))
+            {
+                e.Handled = true;
+            }
+
             return;
         }
 
@@ -82,6 +95,41 @@ public partial class AuthorsView : UserControl
             Run(e.Key == Key.Enter ? editor.DoneCommand : editor.CancelCommand);
             e.Handled = true;
         }
+    }
+
+    // A double-click on a row's line opens its editor, as a double-click on
+    // today's list opens Edit (EditManuscriptForm.vb:1511); one on its
+    // buttons is theirs.
+    private void OnDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (e.Source is not Visual source || Within(source, "authors-row-header") is not { DataContext: AuthorRow row } header)
+        {
+            return;
+        }
+
+        for (Visual? at = source; at is not null && !ReferenceEquals(at, header); at = at.GetVisualParent())
+        {
+            if (at is Button)
+            {
+                return;
+            }
+        }
+
+        Run(row.EditCommand);
+        e.Handled = true;
+    }
+
+    // The row's more menu, opened at its button while the button is on.
+    private static bool OpenMenu(Control header)
+    {
+        Button? more = header.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "MoreButton");
+        if (more is not { IsEffectivelyEnabled: true, IsEffectivelyVisible: true, Flyout: { } menu })
+        {
+            return false;
+        }
+
+        menu.ShowAt(more);
+        return true;
     }
 
     // The section asked for the keyboard: after the rows are laid out, the

@@ -94,6 +94,10 @@
     <Setter Property="BorderThickness" Value="0,1,0,0" />
     <Setter Property="Padding" Value="0,8" />
   </Style>
+  <!-- The row's header takes a double-click anywhere on it, as today's list line did; it draws nothing. -->
+  <Style Selector="Grid.authors-row-header">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
   <!-- The row's line, as today's list line, and its affiliations under it in muted text. -->
   <Style Selector="TextBlock.authors-line">
     <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />

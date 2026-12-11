@@ -133,6 +133,57 @@ public sealed class AuthorsViewTests : StorageCheckedTests
         Assert.IsFalse(question, "Remove asked a question.");
     }
 
+    // The context-menu key on a row opens the row's more menu (D12).
+    [TestMethod]
+    public void TheMenuKeyOpensTheRowsMenu()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = ThreeAuthors(session);
+
+        (bool before, bool opened) = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper);
+            Button edit = Shown<Button>(window, "EditButton")[1];
+            Button more = Shown<Button>(window, "MoreButton")[1];
+            edit.Focus(NavigationMethod.Tab);
+            Dispatcher.UIThread.RunJobs();
+            bool wasOpen = more.Flyout!.IsOpen;
+
+            window.Press(Key.Apps);
+            bool isOpen = more.Flyout.IsOpen;
+            more.Flyout.Hide();
+            Dispatcher.UIThread.RunJobs();
+            return (wasOpen, isOpen);
+        });
+
+        Assert.IsFalse(before);
+        Assert.IsTrue(opened, "The context-menu key did not open the row's menu.");
+    }
+
+    // A double-click on a row's line opens its editor, as today's list did.
+    [TestMethod]
+    public void ADoubleClickOnARowOpensItsEditor()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = ThreeAuthors(session);
+
+        (bool afterOne, string editing) = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper);
+            AuthorsSection section = window.Page.Sections.OfType<AuthorsSection>().Single();
+            TextBlock line = Shown<TextBlock>(window, "AuthorLine")[1];
+            window.Click(line);
+            Dispatcher.UIThread.RunJobs();
+            bool one = section.Editor is not null;
+            window.Click(line);
+            Dispatcher.UIThread.RunJobs();
+            return (one, section.Editor?.Row.Line ?? string.Empty);
+        });
+
+        Assert.IsFalse(afterOne, "One click opened the editor.");
+        Assert.AreEqual("2. Jordan Sample", editing);
+    }
+
     // Add Author opens the empty row with the keyboard in it (every person
     // is on this manuscript, so on New person...); Esc takes the row out and
     // the keyboard goes back to Add Author.
