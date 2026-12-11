@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using PaperRoute.ViewModels.Settings.About;
 
 namespace PaperRoute.Desktop.Settings.About;
@@ -12,6 +13,17 @@ public partial class AboutSectionView : UserControl
     public AboutSectionView()
     {
         InitializeComponent();
+
+        // Opened, the section is scrolled into view, as today's window opened
+        // in front: below the General tab's other cards it would otherwise
+        // open out of sight. After the layout that shows it, so its height is known.
+        AboutBody.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && AboutBody.IsVisible)
+            {
+                Dispatcher.UIThread.Post(() => this.BringIntoView(), DispatcherPriority.Background);
+            }
+        };
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
