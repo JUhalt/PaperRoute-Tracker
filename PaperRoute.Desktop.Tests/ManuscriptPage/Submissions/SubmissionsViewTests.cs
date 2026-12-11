@@ -1,0 +1,258 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using ManuscriptPipeline.Models;
+using PaperRoute.Desktop.Tests.Board;
+using PaperRoute.TestFixtures;
+using PaperRoute.ViewModels.ManuscriptPage.Submissions;
+using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Shell;
+using static PaperRoute.Desktop.Tests.LibrarySaveTests;
+
+namespace PaperRoute.Desktop.Tests.ManuscriptPage.Submissions;
+
+// Build 12 (#427) in the window: the Submissions section shown by the app's
+// own shell over the example library, written to a folder of the test's own
+// and read through the session (DiskLibrarySession). Its main parts and
+// names, the detail pane's three dimmed tabs, an edit kept with Save Changes
+// and saved, then read back from the disk by a new session, Esc in the
+// editor, and the off controls of a person's own library. A save writes that
+// folder only, under the assembly's storage guard.
+[TestClass]
+public sealed class SubmissionsViewTests : StorageCheckedTests
+{
+    private string _root = string.Empty;
+
+    [TestInitialize]
+    public void CreateRoot()
+    {
+        _root = Path.Combine(Path.GetTempPath(), "PaperRoute-TrialSubmissions-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_root);
+    }
+
+    [TestCleanup]
+    public void DeleteRoot()
+    {
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException)
+        {
+            // Left for the system's temporary-file clean-up.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Left for the system's temporary-file clean-up.
+        }
+    }
+
+    // The section's tab, its info line and buttons, a list row per
+    // submission named as today's list reads it, the selected one's header,
+    // and the detail pane's tab list: three named tabs, each dimmed, with
+    // the line that says where they are built.
+    [TestMethod]
+    public void TheExampleShowsItsSubmissions()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = WithSubmissions(session);
+
+        (string tab, string info, int rows, string[] names, string journal, string[] tabs, bool[] tabsOn, string tabsLine, string tabsName, bool recordOn) = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper);
+            ListBox list = window.Part<ListBox>("SubmissionList");
+            TabStrip strip = window.Part<TabStrip>("DetailTabs");
+            TabStripItem[] items = [.. strip.GetVisualDescendants().OfType<TabStripItem>()];
+            return (
+                AutomationProperties.GetName(window.SelectedTab()) ?? string.Empty,
+                window.Part<TextBlock>("SubmissionInfo").Text ?? string.Empty,
+                list.ItemCount,
+                list.GetVisualDescendants().OfType<StackPanel>().Where(panel => panel.DataContext is SubmissionRow).Select(panel => AutomationProperties.GetName(panel) ?? string.Empty).Where(name => name.Length > 0).ToArray(),
+                window.Part<TextBlock>("DetailJournal").Text ?? string.Empty,
+                items.Select(item => item.Content as string ?? string.Empty).ToArray(),
+                items.Select(item => item.IsEffectivelyEnabled).ToArray(),
+                window.Part<TextBlock>("DetailTabsLine").Text ?? string.Empty,
+                AutomationProperties.GetName(strip) ?? string.Empty,
+                window.Part<Button>("RecordButton").IsEffectivelyEnabled);
+        });
+
+        Assert.AreEqual("Submissions", tab);
+        Assert.AreEqual(SubmissionsSection.SelectToSee, info);
+        Assert.AreEqual(paper.Submissions.Count, rows);
+        CollectionAssert.AreEqual(paper.Submissions.Select(SubmissionRow.Text).ToArray(), names);
+        Assert.AreEqual(paper.Submissions.OrderBy(item => item.SubmittedDate).Last().JournalName, journal);
+        CollectionAssert.AreEqual(new[] { "Editorial History", "Reviewer Responses", "Correspondence & Files" }, tabs);
+        CollectionAssert.AreEqual(new[] { false, false, false }, tabsOn, "A tab wave 4 builds is on.");
+        Assert.AreEqual("This is being built in issue #427.", tabsLine);
+        Assert.AreEqual("Submission details", tabsName);
+        Assert.IsTrue(recordOn);
+    }
+
+    // Edit, a changed ID and notes kept with Save Changes, then the page's
+    // Save: a new session reads the submission back from the disk as changed,
+    // its decisions as they were.
+    [TestMethod]
+    public void AnEditIsSavedAndReadBackFromTheDisk()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = WithSubmissions(session);
+        JournalSubmission latest = paper.Submissions.OrderBy(item => item.SubmittedDate).Last();
+        int decisions = latest.Decisions.Count;
+
+        Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper);
+            window.Click(window.Part<Button>("EditButton"));
+            Dispatcher.UIThread.RunJobs();
+            TextBox id = window.Part<TextBox>("IdBox");
+            id.Text = "RT-2026-0042";
+            window.Part<TextBox>("NotesBox").Text = "Read back from the disk.";
+            Dispatcher.UIThread.RunJobs();
+            window.Click(window.Part<Button>("EditorSave"));
+            Dispatcher.UIThread.RunJobs();
+            window.Click(window.Part<Button>("Save"));
+            window.WaitForSave();
+            Dispatcher.UIThread.RunJobs();
+            return 0;
+        });
+
+        JournalSubmission back = ReadBack(paper.Id).Submissions.Single(item => item.Id == latest.Id);
+        Assert.AreEqual("RT-2026-0042", back.ManuscriptNumber);
+        Assert.AreEqual("Read back from the disk.", back.Notes);
+        Assert.AreEqual(latest.JournalName, back.JournalName);
+        Assert.HasCount(decisions, back.Decisions);
+        Assert.IsNotNull(back.LastModifiedAtUtc);
+    }
+
+    // Esc in the editor is its Cancel: nothing is kept, and the header is
+    // shown again.
+    [TestMethod]
+    public void EscCancelsTheEditor()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = WithSubmissions(session);
+
+        (bool opened, bool closed, bool headerBack, bool unsaved) = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper);
+            window.Click(window.Part<Button>("RecordButton"));
+            Dispatcher.UIThread.RunJobs();
+            bool open = window.Part<Border>("EditorHost").IsEffectivelyVisible;
+            TextBox journal = window.Part<TextBox>("JournalBox");
+            journal.Focus();
+            journal.Text = "A Journal Typed and Dropped";
+            Dispatcher.UIThread.RunJobs();
+            window.Press(Key.Escape);
+            Dispatcher.UIThread.RunJobs();
+            var section = (SubmissionsSection)window.Page.SelectedSection!;
+            return (open, section.Editor is null, window.Part<StackPanel>("DetailHeader").IsEffectivelyVisible, window.Page.HasUnsavedWork);
+        });
+
+        Assert.IsTrue(opened, "Record Submission... did not open the editor.");
+        Assert.IsTrue(closed, "Esc did not cancel the editor.");
+        Assert.IsTrue(headerBack, "The header did not come back.");
+        Assert.IsFalse(unsaved, "Esc kept what was typed.");
+    }
+
+    // A person's own library, which this build opens to look at: Record,
+    // Edit and Delete are off and say why in the frame's line.
+    [TestMethod]
+    public void APersonsOwnLibraryOffersNoWrite()
+    {
+        using DiskLibrarySession session = OpenOwn();
+        Manuscript paper = WithSubmissions(session);
+
+        string[] shown = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper);
+            Button record = window.Part<Button>("RecordButton");
+            return new[]
+            {
+                record.IsEffectivelyEnabled + "|" + ToolTip.GetTip(record) + "|" + AutomationProperties.GetHelpText(record),
+                window.Part<Button>("EditButton").IsEffectivelyEnabled.ToString(),
+                window.Part<Button>("DeleteButton").IsEffectivelyEnabled.ToString(),
+            };
+        });
+
+        CollectionAssert.AreEqual(
+            new[] { "False|" + LibraryWrites.LookOnlyLine + "|" + LibraryWrites.LookOnlyLine, "False", "False" },
+            shown);
+    }
+
+    // A read-only snapshot: the controls that write are off with the frame's
+    // line, the section's own line says so, and a Record run anyway and the
+    // page's Save write no file.
+    [TestMethod]
+    public void ASnapshotOffersNoWriteAndWritesNothing()
+    {
+        string source = Path.Combine(_root, "source");
+        string standIn = Path.Combine(_root, "session");
+        LargeLibraryFixture.WriteExample(source);
+        SnapshotCopy copy = ReadOnlySnapshot.Copy(source, Path.Combine(standIn, "current-data"), standIn);
+        using var session = new DiskLibrarySession(copy, Path.Combine(standIn, "managed-library"), LargeLibraryFixture.Today);
+        session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+        Manuscript paper = WithSubmissions(session);
+        IReadOnlyDictionary<string, string> before = FileState(_root);
+
+        (bool recordOn, string tip, string line, bool editorOpened) = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper);
+            var section = (SubmissionsSection)window.Page.SelectedSection!;
+            Button record = window.Part<Button>("RecordButton");
+            section.RecordCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            window.Page.SaveAsync().GetAwaiter().GetResult();
+            return (
+                record.IsEffectivelyEnabled,
+                ToolTip.GetTip(record) as string ?? string.Empty,
+                window.Part<TextBlock>("ReadOnlyLine").Text ?? string.Empty,
+                section.Editor is not null);
+        });
+
+        Assert.IsFalse(recordOn, "Record Submission... is on over a snapshot.");
+        Assert.AreEqual(LibraryWrites.ReadOnlyLine, tip);
+        Assert.AreEqual(LibraryWrites.ReadOnlyLine, line);
+        Assert.IsFalse(editorOpened, "The editor opened over a snapshot.");
+        Assert.IsEmpty(Changed(before, FileState(_root)), "The page over a snapshot wrote a file.");
+    }
+
+    private static PageWindow Show(ILibrarySession session, Manuscript paper)
+    {
+        PageWindow window = PageWindow.Show(session);
+        window.Go(new PageRequest(PageKey.Manuscript, paper.Id, SubmissionsSection.SectionKey));
+        Dispatcher.UIThread.RunJobs();
+        return window;
+    }
+
+    private static Manuscript WithSubmissions(ILibrarySession session) =>
+        session.Manuscripts.FirstOrDefault(item => item.Location == ManuscriptLocation.Pipeline && item.Submissions.Count > 0)
+        ?? throw new AssertFailedException("The example has no Pipeline manuscript with a submission.");
+
+    private DiskLibrarySession OpenExample()
+    {
+        LargeLibraryFixture.WriteExample(_root);
+        var session = new DiskLibrarySession(Path.Combine(_root, "data"), Path.Combine(_root, "library"), _root, LibraryKind.Example, LargeLibraryFixture.Today);
+        session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+        return session;
+    }
+
+    private DiskLibrarySession OpenOwn()
+    {
+        LargeLibraryFixture.WriteExample(_root);
+        var session = new DiskLibrarySession(Path.Combine(_root, "data"), Path.Combine(_root, "library"), _root, LibraryKind.Own, LargeLibraryFixture.Today, prepare: null, snapshot: null);
+        session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+        Assert.IsTrue(session.IsReadOnly, "The own library could be saved.");
+        return session;
+    }
+
+    // The record as a new session reads it from the disk.
+    private Manuscript ReadBack(Guid id)
+    {
+        using var again = new DiskLibrarySession(Path.Combine(_root, "data"), Path.Combine(_root, "library"), _root, LibraryKind.Example, LargeLibraryFixture.Today);
+        again.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+        return again.Manuscripts.Single(manuscript => manuscript.Id == id);
+    }
+}
