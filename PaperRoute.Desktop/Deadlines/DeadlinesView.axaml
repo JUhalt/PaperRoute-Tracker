@@ -1,0 +1,161 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:dl="using:PaperRoute.ViewModels.Deadlines"
+             xmlns:view="using:PaperRoute.Desktop.Deadlines"
+             x:Class="PaperRoute.Desktop.Deadlines.DeadlinesView"
+             x:DataType="dl:DeadlinesViewModel"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
+  <!--
+    The Deadlines page (#432), laid out as today's is (BuildDeadlinesPage and
+    CreatePageFrame, Form1.Deadlines.vb:73-152): the title with the filter,
+    Export Calendar... and + Add Reminder at its right; the date and one line
+    under it; the four counts; the kind chips; the list. The list is one tab
+    stop that roves among its rows and the Done line (DeadlineList.vb:64-75,
+    issue #432's "single roving tab stop"): Up and Down move between rows,
+    Left and Right through every stop, Home and End to the first and last,
+    Enter runs a row's first action, Space marks a reminder done, and the
+    menu key or Shift+F10 opens the row's every action (DeadlinesView.axaml.cs).
+    For a screen reader the page is a group that is not an element of its own,
+    as the Board is; the title is a level-1 heading, each group's heading a
+    level-2 one, the list a list and each row an item of it.
+  -->
+  <Grid x:Name="DeadlinesBody" RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="22,14,22,8">
+
+    <!-- Row 0, the page header: the title, the filter, Export Calendar..., + Add Reminder. -->
+    <Grid x:Name="Header" Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto">
+      <TextBlock x:Name="PageTitle" Classes="page-title" VerticalAlignment="Center"
+                 Text="{Binding Title}"
+                 AutomationProperties.HeadingLevel="1" />
+      <TextBox x:Name="DeadlinesFilter" Grid.Column="1" Classes="deadlines-filter" VerticalAlignment="Center"
+               Text="{Binding FilterText, Mode=TwoWay}"
+               PlaceholderText="{Binding FilterPlaceholder}"
+               AutomationProperties.Name="{Binding FilterName}"
+               AutomationProperties.AutomationId="DeadlinesFilter">
+        <TextBox.InnerLeftContent>
+          <Path Margin="10,0,0,0" Width="14" Height="14" VerticalAlignment="Center"
+                Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.6" StrokeLineCap="Round"
+                Data="M 10.5,6 A 4.5,4.5 0 1 1 1.5,6 A 4.5,4.5 0 1 1 10.5,6 Z M 9.4,9.4 L 13,13"
+                AutomationProperties.AccessibilityView="Raw" />
+        </TextBox.InnerLeftContent>
+      </TextBox>
+      <Button x:Name="ExportCalendar" Grid.Column="2" Classes="deadlines-header-button"
+              Content="{Binding ExportCalendarText}"
+              IsEnabled="False"
+              ToolTip.Tip="{Binding BeingBuilt}"
+              ToolTip.ShowOnDisabled="True"
+              AutomationProperties.HelpText="{Binding BeingBuilt}"
+              AutomationProperties.AutomationId="Deadlines.ExportCalendar" />
+      <Button x:Name="AddReminder" Grid.Column="3" Classes="primary deadlines-header-button"
+              Content="{Binding AddReminderText}"
+              IsEnabled="False"
+              ToolTip.Tip="{Binding BeingBuilt}"
+              ToolTip.ShowOnDisabled="True"
+              AutomationProperties.Name="{Binding AddReminderName}"
+              AutomationProperties.HelpText="{Binding BeingBuilt}"
+              AutomationProperties.AutomationId="Deadlines.AddReminder" />
+    </Grid>
+
+    <!-- Row 1, the page's line: the date, then what the page lists. -->
+    <TextBlock x:Name="PageDescription" Grid.Row="1" Classes="deadlines-description" TextWrapping="Wrap"
+               Text="{Binding Description}" />
+
+    <!-- Row 2, the four counts; they ignore the filters (DeadlineGlance.vb). -->
+    <ItemsControl x:Name="Glance" Grid.Row="2" Classes="deadlines-glance"
+                  ItemsSource="{Binding Glance}"
+                  Focusable="False" IsTabStop="False"
+                  AutomationProperties.Name="{Binding GlanceName}"
+                  AutomationProperties.ControlTypeOverride="Group"
+                  AutomationProperties.AutomationId="Deadlines.Glance">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="dl:DeadlineGlanceTileViewModel">
+          <Border Classes="card compact deadlines-tile"
+                  AutomationProperties.Name="{Binding Text}"
+                  AutomationProperties.AutomationId="{Binding AutomationId}"
+                  AutomationProperties.ControlTypeOverride="Text"
+                  AutomationProperties.AccessibilityView="Control">
+            <StackPanel>
+              <TextBlock Classes="deadlines-count"
+                         Classes.overdue="{Binding IsOverdue}"
+                         Classes.today="{Binding IsToday}"
+                         Classes.undated="{Binding IsUndated}"
+                         Text="{Binding CountText}" />
+              <TextBlock Classes="deadlines-caption" Text="{Binding Caption}" />
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <!-- Row 3, the kind chips (Form1.Deadlines.vb:155-194). -->
+    <ItemsControl x:Name="Chips" Grid.Row="3" Classes="deadlines-chips"
+                  ItemsSource="{Binding Chips}"
+                  KeyboardNavigation.TabNavigation="Continue"
+                  AutomationProperties.Name="{Binding ChipsName}"
+                  AutomationProperties.ControlTypeOverride="Group"
+                  AutomationProperties.AutomationId="Deadlines.Chips">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="dl:DeadlineChipViewModel">
+          <Button Classes="chip deadlines-chip"
+                  Classes.active="{Binding IsActive}"
+                  IsVisible="{Binding IsShown}"
+                  Content="{Binding Text}"
+                  Command="{Binding ToggleCommand}"
+                  CommandParameter="{Binding}"
+                  AutomationProperties.Name="{Binding Text}"
+                  AutomationProperties.AutomationId="{Binding AutomationId}" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <!-- Row 4, the list, in one scroller. -->
+    <ScrollViewer x:Name="ListScroller" Grid.Row="4"
+                  HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+      <ItemsControl x:Name="EntriesList" Classes="deadlines-list"
+                    ItemsSource="{Binding Entries}"
+                    KeyboardNavigation.TabNavigation="Continue"
+                    AutomationProperties.Name="{Binding ListName}"
+                    AutomationProperties.ControlTypeOverride="List"
+                    AutomationProperties.AutomationId="Deadlines.List">
+        <ItemsControl.DataTemplates>
+          <DataTemplate x:DataType="dl:DeadlineHeadingViewModel">
+            <TextBlock Classes="deadlines-heading"
+                       Classes.overdue="{Binding IsOverdue}"
+                       Classes.today="{Binding IsToday}"
+                       Text="{Binding Text}"
+                       AutomationProperties.HeadingLevel="2" />
+          </DataTemplate>
+          <DataTemplate x:DataType="dl:DeadlineRowViewModel">
+            <view:DeadlineRowView />
+          </DataTemplate>
+          <DataTemplate x:DataType="dl:DeadlineMessageViewModel">
+            <TextBlock Classes="empty deadlines-message" Text="{Binding Text}" />
+          </DataTemplate>
+          <DataTemplate x:DataType="dl:DeadlineDoneLineViewModel">
+            <StackPanel Classes="deadlines-done-line" Orientation="Horizontal">
+              <TextBlock Classes="deadlines-done-text" VerticalAlignment="Center" Text="{Binding Text}" />
+              <Button x:Name="DoneLink" Classes="link deadlines-done-link" VerticalAlignment="Center"
+                      Content="{Binding LinkText}"
+                      Command="{Binding ToggleCommand}"
+                      IsTabStop="{Binding IsCurrent}"
+                      AutomationProperties.Name="{Binding LinkName}"
+                      AutomationProperties.ControlTypeOverride="Hyperlink"
+                      AutomationProperties.AutomationId="Deadlines.DoneLink" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.DataTemplates>
+      </ItemsControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

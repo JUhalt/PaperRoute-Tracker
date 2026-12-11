@@ -64,7 +64,7 @@ public sealed class PageCatalog
         BeingBuilt(PageKey.Journals, "Journals", 3, RailPlace.Pages, "#431"),
 
         // == Deadlines (#432) ==
-        BeingBuilt(PageKey.Deadlines, "Deadlines", 4, RailPlace.Pages, "#432"),
+        new(PageKey.Deadlines, "Deadlines", PageKey.Deadlines.Name, 4, RailPlace.Pages, Kept: true, services => new Deadlines.DeadlinesViewModel(services)),
 
         // == Insights (#433) ==
         BeingBuilt(PageKey.Insights, "Insights", 5, RailPlace.Pages, "#433"),

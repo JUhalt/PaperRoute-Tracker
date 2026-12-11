@@ -1,0 +1,115 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:dl="using:PaperRoute.ViewModels.Deadlines"
+             xmlns:view="using:PaperRoute.Desktop.Deadlines"
+             x:Class="PaperRoute.Desktop.Deadlines.DeadlineRowView"
+             x:DataType="dl:DeadlineRowViewModel"
+             Classes="deadline-row"
+             Focusable="True"
+             IsTabStop="{Binding IsCurrent}"
+             AutomationProperties.Name="{Binding AccessibleName}"
+             AutomationProperties.ControlTypeOverride="ListItem"
+             AutomationProperties.AutomationId="{Binding AutomationKey}">
+  <!--
+    One row (DeadlineRow.vb:308-434): a card, with a 3 px danger or warning
+    stripe on an overdue or due-today row and a 2 px accent edge while the row
+    has the keyboard; when (month, day and how far away); the kind's badge;
+    what, and for which manuscript; any progress; the buttons, and ⋯ when the
+    menu holds more than the buttons show (its place stays empty otherwise, so
+    buttons line up down the list). The row itself is the stop: its buttons
+    are no tab stops, and the menu key opens every action. The date choices
+    of Postpone open under the row's line, inside the card.
+  -->
+  <Panel>
+    <Border x:Name="Card" Classes="card striped deadline-card">
+      <Panel>
+        <Border x:Name="Stripe" Classes="card-stripe"
+                Classes.danger="{Binding IsOverdue}"
+                Classes.warning="{Binding IsDueToday}"
+                IsVisible="{Binding HasStripe}" />
+        <StackPanel>
+          <Grid x:Name="Line" ColumnDefinitions="62,Auto,*,Auto,Auto">
+
+            <!-- When: month, day, and how far away. -->
+            <StackPanel x:Name="When" Grid.Column="0" VerticalAlignment="Center">
+              <TextBlock Classes="deadline-month" Text="{Binding MonthText}" IsVisible="{Binding HasDate}" />
+              <TextBlock Classes="deadline-day"
+                         Classes.overdue="{Binding IsOverdue}"
+                         Classes.today="{Binding IsDueToday}"
+                         Classes.primary="{Binding DayIsPrimary}"
+                         Classes.nodate="{Binding !HasDate}"
+                         Text="{Binding DayText}" />
+              <TextBlock Classes="deadline-when"
+                         Classes.overdue="{Binding IsOverdue}"
+                         Classes.today="{Binding IsDueToday}"
+                         Text="{Binding WhenText}" />
+            </StackPanel>
+
+            <!-- The kind's badge, in the board's stage colours. -->
+            <Border x:Name="KindBadge" Grid.Column="1" Classes="pill icon deadline-kind" Margin="8,0,12,0">
+              <Path x:Name="KindGlyph" Classes="deadline-glyph"
+                    Data="{Binding KindGlyph, Converter={x:Static view:DeadlineGlyphs.ToGeometry}}" />
+            </Border>
+
+            <!-- What, for which manuscript, and any progress. -->
+            <StackPanel x:Name="What" Grid.Column="2" VerticalAlignment="Center" Margin="0,0,14,0">
+              <TextBlock x:Name="RowTitle" Classes="deadline-title" Classes.done="{Binding IsDone}" Text="{Binding Title}"
+                         ToolTip.Tip="{Binding Title}" />
+              <TextBlock x:Name="RowContext" Classes="deadline-context" Text="{Binding Context}"
+                         ToolTip.Tip="{Binding Context}" />
+              <StackPanel x:Name="Progress" Orientation="Horizontal" Margin="0,5,0,0" IsVisible="{Binding HasProgress}">
+                <Border Classes="deadline-progress-track" VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal">
+                    <Border Classes="deadline-progress-done" Width="{Binding ProgressDoneWidth}" />
+                    <Border Classes="deadline-progress-active" Width="{Binding ProgressActiveWidth}" />
+                  </StackPanel>
+                </Border>
+                <TextBlock Classes="deadline-progress-text" Margin="8,0,0,0" VerticalAlignment="Center" Text="{Binding ProgressText}" />
+              </StackPanel>
+            </StackPanel>
+
+            <!-- The buttons, 6 px apart; the first is Enter's. -->
+            <ItemsControl x:Name="Buttons" Grid.Column="3" VerticalAlignment="Center"
+                          ItemsSource="{Binding Buttons}"
+                          Focusable="False" IsTabStop="False">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="6" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="dl:DeadlineActionViewModel">
+                  <Button Classes="deadline-action"
+                          Focusable="False" IsTabStop="False"
+                          Content="{Binding Text}"
+                          Command="{Binding RunCommand}"
+                          ToolTip.Tip="{Binding Tip}"
+                          ToolTip.ShowOnDisabled="True"
+                          AutomationProperties.Name="{Binding Text}"
+                          AutomationProperties.HelpText="{Binding HelpText}"
+                          AutomationProperties.AutomationId="{Binding AutomationId}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- ⋯, in a slot that stays when the row has no more actions. -->
+            <Panel Grid.Column="4" Width="32" Margin="4,0,0,0" VerticalAlignment="Center">
+              <Button x:Name="More" Classes="quiet icon" Content="···"
+                      Focusable="False" IsTabStop="False"
+                      IsVisible="{Binding HasMore}"
+                      AutomationProperties.Name="{Binding MoreName}"
+                      AutomationProperties.AutomationId="{Binding AutomationKey, StringFormat='{}{0}.More'}" />
+            </Panel>
+          </Grid>
+
+          <!-- Postpone or Set Deadline: the date choices, inline. -->
+          <Panel IsVisible="{Binding IsPostponing}">
+            <view:DeadlinePostponeView x:Name="PostponeChoices" DataContext="{Binding Postpone}" />
+          </Panel>
+        </StackPanel>
+      </Panel>
+    </Border>
+    <!-- The accent edge while the row has the keyboard (DeadlineRow.vb:341-343). -->
+    <Border x:Name="FocusRing" Classes="deadline-focus" IsVisible="{Binding $parent[view:DeadlineRowView].IsFocused}" />
+  </Panel>
+</UserControl>

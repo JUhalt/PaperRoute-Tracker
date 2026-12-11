@@ -30,6 +30,7 @@ public static class PageViews
             // == Journals (#431) ==
 
             // == Deadlines (#432) ==
+            PaperRoute.ViewModels.Deadlines.DeadlinesViewModel deadlines => new PaperRoute.Desktop.Deadlines.DeadlinesView { DataContext = deadlines },
 
             // == Insights (#433) ==
 
