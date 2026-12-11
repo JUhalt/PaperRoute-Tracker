@@ -38,7 +38,7 @@ Write-Host ('Pack rules self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTab
 
 # The number of Invoke-Case calls below. A run that counts fewer has skipped
 # cases, and fails.
-$definedCases = 41
+$definedCases = 42
 $results = [Collections.Generic.List[object]]::new()
 
 # A case's body may return text, which its PASS line shows in brackets.
@@ -848,7 +848,7 @@ Invoke-Case 'pack script: every rule it applies refuses before anything runs' {
     Assert-Throws 'stand-in host only in a dry run' "-HostSystem 'Linux'" { & $packScript @real }
     Assert-Throws 'known mode' 'nightly' { Invoke-DryRun @{ Mode = 'nightly' } }
     Assert-Throws 'known mode' "'CI'" { Invoke-DryRun @{ Mode = 'CI' } }
-    foreach ($mode in 'candidate', 'rehearsal', 'release') { Assert-Throws 'not built yet' "Mode '$mode'" { Invoke-DryRun @{ Mode = $mode } } }
+    Assert-Throws 'not built yet' "Mode 'candidate'" { Invoke-DryRun @{ Mode = 'candidate' } }
     Assert-Throws 'known runtime' 'linux-arm64' { Invoke-DryRun @{ Rid = 'linux-arm64' } }
     foreach ($other in 'Linux', 'macOS') { Assert-Throws 'runs on its own system' "this host is $other" { Invoke-DryRun @{ Rid = 'win-x64' } -HostName $other } }
     foreach ($rid in 'osx-arm64', 'osx-x64') {
@@ -884,6 +884,61 @@ Invoke-Case 'pack script: every rule it applies refuses before anything runs' {
     }
     Assert-True (-not (Test-Path -LiteralPath $dryOut)) "A refused run made its output folder '$dryOut'."
     "this host is $(Get-HostSystem); " + $(switch (Get-HostSystem) { 'Linux' { 'it packs the Linux row and refuses the Windows and the Mac rows' } 'macOS' { 'it packs the Mac rows and refuses the Windows and the Linux row' } default { 'it packs the Windows row and refuses the Linux and the Mac rows' } })
+}
+
+# RW2A: the release workflow's two modes. A rehearsal packs its run's version
+# with the notes the workflow gives and sets every assembly's numeric version
+# (the core and Platform pin 1.1.0.0 in their project files); a release packs a
+# tag's version with the release identity, which on the Windows Preview is its
+# own (JUhalt.PaperRouteTracker.Preview). Fails when a line changes, when a mode
+# packs without the workflow's notes, or when release mode takes the rehearsal
+# identity or a CI or rehearsal version, or rehearsal mode a version not of its
+# form.
+Invoke-Case 'pack script: rehearsal and release mode print their publish and vpk lines and refuse what they must not pack' {
+    $project = Join-Path $repoRoot 'PaperRoute.Desktop' 'PaperRoute.Desktop.csproj'
+    $notes = Join-Path $repoRoot 'packaging' 'rehearsal-notes.md'
+    Assert-True (Test-Path -LiteralPath $notes -PathType Leaf) "There are no rehearsal notes at '$notes'."
+    $icon = Join-Path $repoRoot 'ManuscriptPipeline' 'Assets' 'PaperRoute.png'
+    $ico = Join-Path $repoRoot 'ManuscriptPipeline' 'Assets' 'PaperRoute.ico'
+    $readme = Join-Path $repoRoot 'README.md'
+    $releases = Join-Path $dryOut 'releases'
+    $linuxPublish = Join-Path $dryOut 'publish' 'linux-x64'
+    $windowsPublish = Join-Path $dryOut 'publish' 'win-x64'
+    $cases = @(
+        @{ Changes = @{ Mode = 'rehearsal'; Version = '1.1.0-rehearsal.12'; ReleaseNotes = $notes }; Host = 'Linux'
+            Lines = @(
+                'row: linux-x64 (Linux); mode: rehearsal; identity: rehearsal (JUhalt.PaperRouteTracker.Rehearsal); track: preview; channel: linux-x64-preview; version: 1.1.0-rehearsal.12 (1.1.0.0)'
+                "publish: dotnet publish $(Format-Word $project) --configuration Release --runtime linux-x64 --self-contained true -p:PaperRouteShipName=true -p:Version=1.1.0-rehearsal.12 -p:ContinuousIntegrationBuild=true -p:PublishSingleFile=false -p:DebugType=None $(Format-Word "-p:PublishDir=$linuxPublish/") -p:AssemblyVersion=1.1.0.0 -p:FileVersion=1.1.0.0"
+                "pack: dnx vpk --version 1.2.161 pack --packId JUhalt.PaperRouteTracker.Rehearsal --packVersion 1.1.0-rehearsal.12 --packDir $(Format-Word $linuxPublish) --mainExe PaperRouteTracker --packTitle ""PaperRoute Tracker Rehearsal"" --packAuthors ""Joshua Uhalt"" --icon $(Format-Word $icon) --releaseNotes $(Format-Word $notes) --channel linux-x64-preview --outputDir $(Format-Word $releases) --runtime linux-x64 --categories Office") }
+        @{ Changes = @{ Mode = 'rehearsal'; Track = 'stable'; Version = '1.1.12'; ReleaseNotes = $notes }; Host = 'Linux'
+            Lines = @(
+                'row: linux-x64 (Linux); mode: rehearsal; identity: rehearsal (JUhalt.PaperRouteTracker.Rehearsal); track: stable; channel: linux-x64-stable; version: 1.1.12 (1.1.12.0)'
+                "publish: dotnet publish $(Format-Word $project) --configuration Release --runtime linux-x64 --self-contained true -p:PaperRouteShipName=true -p:Version=1.1.12 -p:ContinuousIntegrationBuild=true -p:PublishSingleFile=false -p:DebugType=None $(Format-Word "-p:PublishDir=$linuxPublish/") -p:AssemblyVersion=1.1.12.0 -p:FileVersion=1.1.12.0") }
+        @{ Changes = @{ Rid = 'win-x64'; Mode = 'release'; Identity = 'release'; Version = '1.1.0-preview.1'; ReleaseNotes = $readme }; Host = 'Windows'
+            Lines = @(
+                'row: win-x64 (Windows); mode: release; identity: release (JUhalt.PaperRouteTracker.Preview); track: preview; channel: win-x64-preview; version: 1.1.0-preview.1 (1.1.0.0)'
+                "publish: dotnet publish $(Format-Word $project) --configuration Release --runtime win-x64 --self-contained true -p:PaperRouteShipName=true -p:Version=1.1.0-preview.1 -p:ContinuousIntegrationBuild=true -p:PublishSingleFile=false -p:DebugType=None $(Format-Word "-p:PublishDir=$windowsPublish/")"
+                "pack: dnx vpk --version 1.2.161 pack --packId JUhalt.PaperRouteTracker.Preview --packVersion 1.1.0-preview.1 --packDir $(Format-Word $windowsPublish) --mainExe PaperRouteTracker.exe --packTitle ""PaperRoute Tracker Preview"" --packAuthors ""Joshua Uhalt"" --icon $(Format-Word $ico) --releaseNotes $(Format-Word $readme) --channel win-x64-preview --outputDir $(Format-Word $releases) --runtime win-x64 --noPortable true"
+                "install: $(Format-Word (Join-Path $releases 'JUhalt.PaperRouteTracker.Preview-win-x64-preview-Setup.exe')) --silent into $(Format-Word (Join-Path $(if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { '%LOCALAPPDATA%' }) 'JUhalt.PaperRouteTracker.Preview'))") }
+        @{ Changes = @{ Rid = 'win-x64'; Mode = 'release'; Identity = 'release'; Track = 'stable'; Version = '1.1.0'; ReleaseNotes = $readme }; Host = 'Windows'
+            Lines = @('row: win-x64 (Windows); mode: release; identity: release (JUhalt.PaperRouteTracker); track: stable; channel: stable; version: 1.1.0 (1.1.0.0)') }
+    )
+    foreach ($case in $cases) {
+        $actual = @(Invoke-DryRun $case.Changes -HostName $case.Host)
+        for ($i = 0; $i -lt $case.Lines.Count; $i++) { Assert-Same $case.Lines[$i] $actual[$i] "line $($i + 1) of the $($case.Changes.Mode) dry run of $($case.Lines[0])" }
+    }
+    # The refusals, each before anything runs.
+    Assert-Throws 'release notes' 'rehearsal mode' { Invoke-DryRun @{ Mode = 'rehearsal'; Version = '1.1.0-rehearsal.12' } }
+    Assert-Throws 'release notes' 'release mode' { Invoke-DryRun @{ Mode = 'release'; Identity = 'release'; Version = '1.1.0-preview.1' } }
+    Assert-Throws 'release mode' "identity 'rehearsal'" { Invoke-DryRun @{ Mode = 'release'; Version = '1.1.0-preview.1'; ReleaseNotes = $readme } }
+    Assert-Throws 'release mode' "'1.1.0-ci.42'" { Invoke-DryRun @{ Mode = 'release'; Identity = 'release'; ReleaseNotes = $readme } }
+    Assert-Throws 'release mode' "'1.1.0-rehearsal.12'" { Invoke-DryRun @{ Mode = 'release'; Identity = 'release'; Version = '1.1.0-rehearsal.12'; ReleaseNotes = $readme } }
+    Assert-Throws 'rehearsal version' "'1.1.0-ci.42'" { Invoke-DryRun @{ Mode = 'rehearsal'; ReleaseNotes = $notes } }
+    # ci mode keeps writing its own notes and passes no assembly version.
+    $ci = @(Invoke-DryRun)
+    Assert-True (-not $ci[1].Contains('AssemblyVersion', [StringComparison]::Ordinal)) "A ci publish sets the assembly version: $($ci[1])"
+    Assert-True (-not (Test-Path -LiteralPath $dryOut)) "A dry run made its output folder '$dryOut'."
+    "$($cases.Count) dry runs as written here; 6 refusals"
 }
 
 # U1 (build 22): the update rehearsal packs N-1 and N from one publish, and N
