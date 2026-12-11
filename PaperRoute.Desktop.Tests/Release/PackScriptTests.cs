@@ -56,9 +56,11 @@ public sealed partial class PackScriptTests
     ];
 
     // The packing script's parameters as the release design names them, and
-    // the dry run and host stand-in its tests use: none can skip a step.
+    // the dry run and host stand-in its tests use, and SkipFileDialog (macOS
+    // design MC2, #451), which only leaves the file dialog out of the Mac
+    // platform check's window call and skips no step: none can skip a step.
     private static readonly string[] PackScriptParameters =
-        ["Rid", "Mode", "Identity", "Track", "Version", "OutputDirectory", "ReleaseNotes", "PublishDirectory", "DryRun", "HostSystem"];
+        ["Rid", "Mode", "Identity", "Track", "Version", "OutputDirectory", "ReleaseNotes", "PublishDirectory", "DryRun", "HostSystem", "SkipFileDialog"];
 
     private static readonly string[] ScriptExtensions = [".yml", ".yaml", ".ps1", ".psm1", ".sh", ".cmd", ".bat"];
     private static readonly string[] ProjectExtensions = [".csproj", ".vbproj", ".fsproj", ".props", ".targets"];
@@ -238,6 +240,10 @@ public sealed partial class PackScriptTests
             ("a Linux window call that does not require the window", script.Replace(", '-RequireWindow'))", "))", StringComparison.Ordinal)),
             ("Mac window calls without the example window", script.Replace(MacParts, "    foreach ($part in 'PlatformCheck') {", StringComparison.Ordinal)),
             ("Mac window calls on the publish instead of the packed bundle", script.Replace("'-Program', $bundle,", "'-Program', $publishDirectory,", StringComparison.Ordinal)),
+            ("a skipped file dialog on every Mac part", script.Replace("$SkipFileDialog -and $part -ceq 'PlatformCheck'", "$SkipFileDialog", StringComparison.Ordinal)),
+            ("a skipped file dialog whatever the switch says", script.Replace("$SkipFileDialog -and $part -ceq 'PlatformCheck'", "$part -ceq 'PlatformCheck'", StringComparison.Ordinal)),
+            ("a Windows window call on the publish instead of the installed program", script.Replace("'Show-TrialWindowOnWindows.ps1'), '-Program', $packedProgram,", "'Show-TrialWindowOnWindows.ps1'), '-Program', $publishDirectory,", StringComparison.Ordinal)),
+            ("a Windows row started from its publish", script.Replace("{ Join-Path $installRoot 'current' $programFile }", "{ Join-Path $publishDirectory $programFile }", StringComparison.Ordinal)),
             ("a window loop over nothing", script.Replace(windowBlock, windowBlock.Replace(Loop, "    foreach ($windowCall in @()) {", StringComparison.Ordinal), StringComparison.Ordinal)),
             ("window calls cleared before the steps", script.Replace("\nif ($DryRun) {", "\n$windowCalls.Clear()\nif ($DryRun) {", StringComparison.Ordinal)),
             ("a parameter that could skip it", script.Replace("    [switch] $DryRun,", "    [switch] $DryRun,\n    [switch] $SkipWindow,", StringComparison.Ordinal)),
@@ -784,6 +790,16 @@ public sealed partial class PackScriptTests
             problems.Add("The packing script has no window calls of Show-TrialWindowOnMac.ps1 on the packed bundle ($bundle) for both its example window and its platform check.");
         }
 
+        if (!MacDialogSwitch().IsMatch(script) || script.Split("$dialogSwitch").Length != 3)
+        {
+            problems.Add("The packing script's -SkipFileDialog does not reach the Mac platform check's window call only, through one $dialogSwitch (#451).");
+        }
+
+        if (!WindowsWindowCall().IsMatch(script) || !WindowsPackedProgram().IsMatch(script))
+        {
+            problems.Add("The packing script has no window call of Show-TrialWindowOnWindows.ps1 on the program Setup installed ($packedProgram, current\\ under the install root).");
+        }
+
         string block = Block(script, lines[steps[window].Line]);
         if (!block.Contains("\n    foreach ($windowCall in $windowCalls) {\n", StringComparison.Ordinal) || !WindowScriptCall().IsMatch(block))
         {
@@ -1135,8 +1151,21 @@ public sealed partial class PackScriptTests
     [GeneratedRegex(@"(?m)^\s*\$windowCalls\.Add\(\[string\[\]\] @\('-NoProfile', '-File', \(Join-Path \$PSScriptRoot 'Show-TrialWindowOnLinux\.ps1'\), '-Program', \$download, '-Out', \$windowDirectory, '-RequireWindow'\)\)\s*$")]
     private static partial Regex LinuxWindowCall();
 
-    [GeneratedRegex(@"(?m)^\s*\$windowCalls\.Add\(\[string\[\]\] @\('-NoProfile', '-File', \(Join-Path \$PSScriptRoot 'Show-TrialWindowOnMac\.ps1'\), '-Part', \$part, '-Program', \$bundle, '-Out', \$windowDirectory\)\)\s*$")]
+    [GeneratedRegex(@"(?m)^\s*\$windowCalls\.Add\(\[string\[\]\] \(@\('-NoProfile', '-File', \(Join-Path \$PSScriptRoot 'Show-TrialWindowOnMac\.ps1'\), '-Part', \$part, '-Program', \$bundle, '-Out', \$windowDirectory\) \+ \$dialogSwitch\)\)\s*$")]
     private static partial Regex MacWindowCall();
+
+    // The Mac platform check's only extra: -SkipFileDialog (MC2, #451), for
+    // the PlatformCheck part and only with the switch.
+    [GeneratedRegex(@"(?m)^\s*\$dialogSwitch = if \(\$SkipFileDialog -and \$part -ceq 'PlatformCheck'\) \{ @\('-SkipFileDialog'\) \} else \{ @\(\) \}\s*$")]
+    private static partial Regex MacDialogSwitch();
+
+    // PK3: the Windows window script on the program Setup installed.
+    [GeneratedRegex(@"(?m)^\s*\$windowCalls\.Add\(\[string\[\]\] @\('-NoProfile', '-File', \(Join-Path \$PSScriptRoot 'Show-TrialWindowOnWindows\.ps1'\), '-Program', \$packedProgram, '-Out', \$windowDirectory\)\)\s*$")]
+    private static partial Regex WindowsWindowCall();
+
+    // PK3: the installed program is current\<program>.exe under the install root.
+    [GeneratedRegex(@"(?m)^\$packedProgram = .*elseif \(\$system -ceq 'Windows'\) \{ Join-Path \$installRoot 'current' \$programFile \}")]
+    private static partial Regex WindowsPackedProgram();
 
     // A PowerShell keyword that leaves a script block or the script, where a
     // statement starts: at the start of a line or after "{" or ";".

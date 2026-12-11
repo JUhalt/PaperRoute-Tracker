@@ -77,8 +77,27 @@ delta rule allows (never below 1.1.0-0). vpk then makes a delta from the highest
 of them, the expected assets include it, and the feed lists those packages, this
 build's full package and its delta.
 
-The modes candidate, rehearsal and release and the Windows row belong to later
-pull requests (CS1, RW2, PK3) and are refused until then.
+For the Windows row, win-x64 (build 22 / PK3), on Windows, it packs with the
+.ico (ManuscriptPipeline/Assets/PaperRoute.ico) and --noPortable true, so that
+the Setup is the one download. Its checks: the Setup is a Windows program, and
+the full package's lib/app holds every published file vpk keeps, unchanged,
+none of those it leaves out (createdump and the native .pdb files), the
+program, Squirrel.exe and sq.version. The start: Setup --silent installs per
+user into %LOCALAPPDATA%\<package id> (a root already there is refused), the
+copy Setup starts on its own is stopped, the installed program runs
+--self-check, then Show-TrialWindowOnWindows.ps1 opens its window
+(--window-check) and runs --platform-check, and Velopack's log, copied into
+logs/, shows that the installed program found its own package. The step
+'uninstall' then removes it with Update.exe --uninstall --silent, which a failed
+step also does. CI judges this row's steps up to the packed signature checks
+and reports the rest (Get-PackRecordVerdict).
+
+-SkipFileDialog, for a Mac row only (macOS design MC2, #451), passes
+-SkipFileDialog to the platform check's window call: GitHub's hosted Intel Mac
+never draws the file panel, so the check leaves the dialog out and says so.
+
+The modes candidate, rehearsal and release belong to later pull requests (CS1,
+RW2) and are refused until then.
 .EXAMPLE
 pwsh -NoProfile -File ./.github/scripts/Pack-PaperRoute.ps1 -Rid linux-x64 -Mode ci -Identity rehearsal -Track preview -Version 1.1.0-ci.7 -OutputDirectory ./artifacts/packed-linux-x64
 .EXAMPLE
@@ -95,7 +114,8 @@ param(
     [string] $ReleaseNotes,
     [string] $PublishDirectory,
     [switch] $DryRun,
-    [string] $HostSystem
+    [string] $HostSystem,
+    [switch] $SkipFileDialog
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -123,7 +143,9 @@ if ($Mode -cne 'ci') { throw (New-PackError 'not built yet' "Mode '$Mode' is not
 $matrix = Read-ReleaseMatrix
 $row = Get-ReleaseRow -Matrix $matrix -Rid $Rid
 $system = Get-ReleaseSystem -Rid $Rid
-if ($system -ceq 'Windows') { throw (New-PackError 'not built yet' "The row '$Rid' is not packed by this script yet; it packs linux-x64, osx-arm64 and osx-x64.") }
+if ($SkipFileDialog -and $system -cne 'macOS') {
+    throw (New-PackError 'file dialog left out on a Mac only' "-SkipFileDialog is for a Mac row on GitHub's hosted Intel Mac (#451); the row '$Rid' always tries its file dialog.")
+}
 $reusedPublish = if ($PublishDirectory) { [IO.Path]::GetFullPath($PublishDirectory) } else { $null }
 if ($reusedPublish -and -not (Test-Path -LiteralPath $reusedPublish -PathType Container)) {
     throw (New-PackError 'earlier publish' "-PublishDirectory names no folder: '$reusedPublish'.")
@@ -183,16 +205,26 @@ $recordPath = Join-Path $out "row-$Rid.json"
 $project = Join-Path $repoRoot 'PaperRoute.Desktop' 'PaperRoute.Desktop.csproj'
 # The artwork every system's icon comes from; a Mac pack makes its .icns from it.
 $iconSource = Join-Path $repoRoot 'ManuscriptPipeline' 'Assets' 'PaperRoute.png'
-$icon = if ($system -ceq 'macOS') { Join-Path $out 'icon' 'PaperRoute.icns' } else { $iconSource }
+$icon = if ($system -ceq 'macOS') { Join-Path $out 'icon' 'PaperRoute.icns' } elseif ($system -ceq 'Windows') { Join-Path $repoRoot 'ManuscriptPipeline' 'Assets' 'PaperRoute.ico' } else { $iconSource }
 $plistTemplate = Join-Path $repoRoot 'packaging' 'macos' 'Info.plist.template'
 $infoPlist = if ($system -ceq 'macOS') { Join-Path $out 'Info.plist' } else { '' }
 $assets = @(Get-ExpectedAssets -Matrix $matrix -Rid $Rid -Identity $Identity -Track $Track -Version $Version -DeltaBase $deltaBase)
-# The row's one download: the AppImage on Linux, the zip of the bundle on macOS;
-# then the full package and, with a base, the delta package.
+# The row's one download: the Setup on Windows, the AppImage on Linux, the zip
+# of the bundle on macOS; then the full package and, with a base, the delta
+# package.
 $download = Join-Path $releaseDirectory $assets[0]
 # The bundle as a person gets it, unpacked from the zip.
 $bundle = Join-Path $out 'bundle' "$($identityValues.title).app"
-$packedProgram = if ($system -ceq 'macOS') { Join-Path $bundle 'Contents' 'MacOS' $program } else { $download }
+# The program's file name in the publish: Windows adds .exe.
+$programFile = if ($system -ceq 'Windows') { "$program.exe" } else { $program }
+# Where Setup installs the Windows row, per user: the program in current\,
+# Velopack's Update.exe in the root, and the uninstall entry under the package
+# id. A dry run off Windows names the folder by its variable.
+$localAppData = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { '%LOCALAPPDATA%' }
+$installRoot = if ($system -ceq 'Windows') { Join-Path $localAppData $identityValues.packId } else { '' }
+$updateExe = if ($system -ceq 'Windows') { Join-Path $installRoot 'Update.exe' } else { '' }
+$uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$($identityValues.packId)"
+$packedProgram = if ($system -ceq 'macOS') { Join-Path $bundle 'Contents' 'MacOS' $program } elseif ($system -ceq 'Windows') { Join-Path $installRoot 'current' $programFile } else { $download }
 $packArguments = @(Get-PackArguments -Matrix $matrix -Rid $Rid -Identity $Identity -Track $Track -Version $Version `
         -PackDirectory $publishDirectory -OutputDirectory $releaseDirectory -ReleaseNotes $notes -Icon $icon -InfoPlist $infoPlist)
 $publishCall = @('dotnet', 'publish', $project, '--configuration', 'Release', '--runtime', $Rid, '--self-contained', 'true',
@@ -204,12 +236,17 @@ $vpkCall = @('dnx', 'vpk', '--version', $velopack, 'pack') + $packArguments
 # system, each call judged by its exit code: on Linux the AppImage with
 # -RequireWindow (the window opens and closes, and the platform check runs); on
 # macOS the bundle, which the script opens with open -n, once for the example
-# window and once for the platform check.
+# window and once for the platform check (with -SkipFileDialog only that call
+# leaves the file dialog out); on Windows the installed program, whose window
+# closes itself (--window-check), then the platform check.
 $windowCalls = [Collections.Generic.List[string[]]]::new()
 if ($system -ceq 'macOS') {
     foreach ($part in 'Window', 'PlatformCheck') {
-        $windowCalls.Add([string[]] @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'Show-TrialWindowOnMac.ps1'), '-Part', $part, '-Program', $bundle, '-Out', $windowDirectory))
+        $dialogSwitch = if ($SkipFileDialog -and $part -ceq 'PlatformCheck') { @('-SkipFileDialog') } else { @() }
+        $windowCalls.Add([string[]] (@('-NoProfile', '-File', (Join-Path $PSScriptRoot 'Show-TrialWindowOnMac.ps1'), '-Part', $part, '-Program', $bundle, '-Out', $windowDirectory) + $dialogSwitch))
     }
+} elseif ($system -ceq 'Windows') {
+    $windowCalls.Add([string[]] @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'Show-TrialWindowOnWindows.ps1'), '-Program', $packedProgram, '-Out', $windowDirectory))
 } else {
     $windowCalls.Add([string[]] @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'Show-TrialWindowOnLinux.ps1'), '-Program', $download, '-Out', $windowDirectory, '-RequireWindow'))
 }
@@ -227,8 +264,10 @@ if ($DryRun) {
         Write-Output ('plist: ' + (Format-CommandLine @($plistTemplate)) + ' filled for ' + $identityValues.bundleId + ' into ' + (Format-CommandLine @($infoPlist)))
     }
     Write-Output ('pack: ' + (Format-CommandLine $vpkCall))
+    if ($system -ceq 'Windows') { Write-Output ('install: ' + (Format-CommandLine @($download, '--silent')) + ' into ' + (Format-CommandLine @($installRoot))) }
     Write-Output ('start: ' + (Format-CommandLine @($packedProgram, '--self-check')))
     foreach ($windowCall in $windowCalls) { Write-Output ('window: ' + (Format-CommandLine (@('pwsh') + $windowCall))) }
+    if ($system -ceq 'Windows') { Write-Output ('uninstall: ' + (Format-CommandLine @($updateExe, '--uninstall', '--silent'))) }
     Write-Output "record: $recordPath"
     return
 }
@@ -261,8 +300,9 @@ $record = [ordered] @{
     passed         = $false
 }
 # A failed step is an error where the job judges (Linux), and a warning in the
-# report-only macOS job, whose problems are written as warnings.
-$annotation = if ($system -ceq 'macOS') { 'warning' } else { 'error' }
+# report-only macOS job, whose problems are written as warnings, and on Windows,
+# whose next step judges the record (Get-PackRecordVerdict) and writes the errors.
+$annotation = if ($system -ceq 'Linux') { 'error' } else { 'warning' }
 # The judged signature checks that failed on macOS, held until the packed
 # start has run (the step 'signature verdict' then fails the run with them).
 $signingFailures = [Collections.Generic.List[string]]::new()
@@ -281,6 +321,11 @@ function Invoke-Step([string] $Name, [scriptblock] $Body) {
         $detail = (@(& $Body) | ForEach-Object { "$_" }) -join ' '
     } catch {
         $message = $_.Exception.Message
+        # A failed step never leaves the Windows row installed.
+        if ($windowsInstall.Installed) {
+            try { Write-Host "Uninstalling after the failed step: $(Invoke-WindowsUninstall)" }
+            catch { Write-Host "::warning title=Packing $Rid::The uninstall after the failed step '$Name' failed too: $($_.Exception.Message)" }
+        }
         $record.failedStep = $Name
         $record.checks[$Name] = "failed: $message"
         Save-Record
@@ -382,6 +427,101 @@ function Test-EachSignature([string] $Folder, [string] $What) {
     return [pscustomobject] @{ Files = $files; Failed = $failed.ToArray() }
 }
 
+# ------------------------------------------------- the Windows row's install
+
+# Whether this run installed the Windows row, and when it began to.
+$windowsInstall = @{ Installed = $false; Started = $null }
+
+# A path as the record keeps it: the runner's per-user folders by their
+# variables, so that no user name is kept.
+function Hide-UserFolders([string] $Path) {
+    foreach ($pair in @(@($env:LOCALAPPDATA, '%LOCALAPPDATA%'), @($env:APPDATA, '%APPDATA%'), @([IO.Path]::GetTempPath().TrimEnd('\', '/'), '%TEMP%'), @($env:USERPROFILE, '%USERPROFILE%'))) {
+        if ($pair[0] -and $Path.StartsWith($pair[0], [StringComparison]::OrdinalIgnoreCase)) { return $pair[1] + $Path.Substring($pair[0].Length) }
+    }
+    return $Path
+}
+
+# Runs a Windows program that writes to no console (Setup, Update.exe) with a
+# time limit; a program still running at the limit is stopped with its
+# children. Its own exit code is given back, not judged.
+function Invoke-Waited([string] $File, [string[]] $Arguments, [int] $Seconds) {
+    Write-Host ('Running: ' + (Format-CommandLine (@($File) + $Arguments)))
+    $start = [Diagnostics.ProcessStartInfo]::new($File)
+    foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
+    $start.UseShellExecute = $false
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $process = [Diagnostics.Process]::Start($start)
+    $ended = $process.WaitForExit($Seconds * 1000)
+    if (-not $ended) { try { $process.Kill($true) } catch { } }
+    return [pscustomobject] @{ Ended = $ended; ExitCode = $(if ($ended) { $process.ExitCode } else { $null }); Seconds = [Math]::Round($watch.Elapsed.TotalSeconds, 1) }
+}
+
+# Stops every process that runs a program under the install root, after
+# waiting up to $WaitSeconds for one to appear (Setup starts the installed
+# program once, VELOPACK_FIRSTRUN, even when silent). Gives back how many.
+function Stop-InstalledCopies([int] $WaitSeconds) {
+    $prefix = $installRoot.TrimEnd('\') + '\'
+    $find = { @(Get-Process | Where-Object { $path = try { $_.Path } catch { $null }; $path -and $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) }) }
+    $deadline = [DateTime]::UtcNow.AddSeconds($WaitSeconds)
+    $copies = & $find
+    while ($copies.Count -eq 0 -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 500; $copies = & $find }
+    foreach ($copy in $copies) {
+        Write-Host "Stopping $(Split-Path -Leaf $copy.Path) (process $($copy.Id)), started by the install."
+        try { $copy.Kill($true); [void] $copy.WaitForExit(10000) } catch { Write-Host "  it could not be stopped: $($_.Exception.Message)" }
+    }
+    return $copies.Count
+}
+
+# Velopack's log files of the Windows row, written since the install began:
+# in the install root (Update.exe and the program write velopack.log there),
+# the per-user program data folder and the temporary folder. Each is copied
+# into logs/ and its place recorded with the folders' variables (for
+# PRIVACY.md). Gives back the one that says Velopack located the package, or
+# else the first, or $null.
+function Find-VelopackLogs {
+    $places = @($installRoot, (Join-Path $installRoot 'current'), $env:LOCALAPPDATA, (Join-Path $env:LOCALAPPDATA 'velopack'), [IO.Path]::GetTempPath()) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) }
+    $found = @(foreach ($place in $places) {
+            Get-ChildItem -LiteralPath $place -Filter 'velopack*.log' -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTimeUtc -ge $windowsInstall.Started }
+        })
+    $record.packedStart.velopackLogsFound = if ($found.Count -gt 0) { @($found | ForEach-Object { Hide-UserFolders $_.FullName }) -join ', ' } else { "none in $(@($places | ForEach-Object { Hide-UserFolders $_ }) -join ', ')" }
+    $index = 0
+    foreach ($file in $found) {
+        $index++
+        Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $logDirectory "velopack-windows-$index-$($file.Name)") -Force
+    }
+    $located = @($found | Where-Object { Select-String -LiteralPath $_.FullName -SimpleMatch 'Located valid manifest file at:' -Quiet })
+    if ($located.Count -gt 0) { return $located[0].FullName }
+    if ($found.Count -gt 0) { return $found[0].FullName }
+    return $null
+}
+
+# Update.exe --uninstall --silent, the uninstall entry's QuietUninstallString.
+# Judged: exit code 0, and current\ and the uninstall entry gone; the root
+# folder (Velopack removes its Update.exe after it ends) and the shortcuts
+# are recorded. Gives back one line.
+function Invoke-WindowsUninstall {
+    $windowsInstall.Installed = $false
+    [void] (Stop-InstalledCopies 0)
+    if (-not (Test-Path -LiteralPath $updateExe -PathType Leaf)) { throw "There is no $(Hide-UserFolders $updateExe) to uninstall with." }
+    $run = Invoke-Waited $updateExe @('--uninstall', '--silent') 300
+    if (-not $run.Ended) { throw 'Update.exe --uninstall --silent did not end within 300 s.' }
+    if ($run.ExitCode -ne 0) { throw "Update.exe --uninstall --silent ended with exit code $($run.ExitCode)." }
+    $current = Join-Path $installRoot 'current'
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    while ((Test-Path -LiteralPath $current) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 500 }
+    $left = @()
+    if (Test-Path -LiteralPath $current) { $left += 'current\' }
+    if (Test-Path -LiteralPath $uninstallKey) { $left += "the uninstall entry $uninstallKey" }
+    $shortcuts = @(foreach ($folder in [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('StartMenu'), (Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs')) {
+            $link = Join-Path $folder "$($identityValues.title).lnk"
+            if (Test-Path -LiteralPath $link) { Hide-UserFolders $link }
+        })
+    $line = "exit code 0 in $($run.Seconds) s; the root folder $(if (Test-Path -LiteralPath $installRoot) { 'is still there' } else { 'is gone' }); shortcuts left: $(if ($shortcuts.Count -gt 0) { $shortcuts -join ', ' } else { 'none' })"
+    $record.packedStart.uninstall = $line
+    if ($left.Count -gt 0) { throw "Update.exe --uninstall --silent left $($left -join ' and '): $line." }
+    "Update.exe --uninstall --silent: $line"
+}
+
 New-Item -ItemType Directory -Force -Path $out, $logDirectory | Out-Null
 if ($writeNotes) {
     Set-Content -LiteralPath $notes -Encoding utf8NoBOM -Value "A build of $($identityValues.title) $Version made by CI to test the packing. It is never released."
@@ -433,7 +573,7 @@ Invoke-Step 'payload checks' {
 }
 
 Invoke-Step 'self-check of the publish' {
-    $run = Invoke-Program (Join-Path $publishDirectory $program) @('--self-check') 'self-check-publish' 120
+    $run = Invoke-Program (Join-Path $publishDirectory $programFile) @('--self-check') 'self-check-publish' 120
     if (-not $run.Ended) { throw "The published program's --self-check did not end within 120 s ($($run.Logs))." }
     if ($run.ExitCode -ne 0) { throw "The published program's --self-check ended with exit code $($run.ExitCode) ($($run.Logs))." }
     "exit code 0: $($run.LastLine)"
@@ -629,6 +769,20 @@ Invoke-Step 'packed checks' {
         }
         Remove-Item -LiteralPath $extractDirectory -Recurse -Force
         "assets as expected; the feed names $($identityValues.packId) $Version; the full package holds the AppImage; the AppImage holds the $keptCount published files vpk keeps unchanged and not the $($leftOut.Count) it leaves out ($($record.checks['left out by vpk'])), UpdateNix, sq.version and the desktop entry (Exec=$program, StartupWMClass=$($identityValues.packId), Categories=$categories;)"
+    } elseif ($system -ceq 'Windows') {
+        # The Setup is a Windows program; the full package's lib/app, which
+        # Setup installs as current\, holds the publish as vpk packs it, the
+        # program and Velopack's own files.
+        $head = [byte[]]::new(2)
+        $stream = [IO.File]::OpenRead($download)
+        try { $count = $stream.Read($head, 0, 2) } finally { $stream.Dispose() }
+        if ($count -ne 2 -or $head[0] -ne 0x4D -or $head[1] -ne 0x5A) { throw "$($assets[0]) is not a Windows program: it does not start with MZ." }
+        $package = Get-WindowsPackageProblems -FullPackage $full -PublishDirectory $publishDirectory -PackId $identityValues.packId -Version $Version -MainExe $programFile
+        $leftOut = @($package.LeftOut)
+        $record.checks['left out by vpk'] = if ($leftOut.Count -gt 0) { $leftOut -join ', ' } else { 'nothing' }
+        Write-Host "Left out by vpk, as its patterns say: $($record.checks['left out by vpk'])."
+        if (@($package.Problems).Count -gt 0) { throw (@($package.Problems) -join ' ') }
+        "assets as expected; the feed names $($identityValues.packId) $Version; $($assets[0]) is a Windows program of $([Math]::Round((Get-Item -LiteralPath $download).Length / 1MB, 1)) MB; the full package's lib/app holds the $($package.Kept) published files vpk keeps unchanged and not the $($leftOut.Count) it leaves out ($($record.checks['left out by vpk'])), $programFile, Squirrel.exe and sq.version"
     } else {
         # The zip, unpacked with ditto as Archive Utility unpacks it, holds
         # one bundle named after the identity's title.
@@ -825,6 +979,29 @@ Invoke-Step 'packed start with a window' {
             throw "The packed program $packedProgram --self-check $(if ($run.Ended) { "ended with exit code $($run.ExitCode)" } else { 'did not end within 180 s' }) ($($run.Logs)); on Apple silicon a refused signature ends it at once."
         }
         Remove-Item -LiteralPath $velopackLog -Force -ErrorAction SilentlyContinue
+    } elseif ($system -ceq 'Windows') {
+        # Setup installs per user and silently, then starts the installed
+        # program once on its own (VELOPACK_FIRSTRUN): that copy is stopped,
+        # and the installed program runs --self-check. A root already there is
+        # refused, so that an earlier install is neither judged nor removed.
+        if (Test-Path -LiteralPath $installRoot) { throw "$(Hide-UserFolders $installRoot) already exists: an earlier install of $($identityValues.packId) is there, and this run neither judges nor removes it." }
+        $windowsInstall.Started = [DateTime]::UtcNow
+        $windowsInstall.Installed = $true
+        $setup = Invoke-Waited $download @('--silent') 300
+        if (-not $setup.Ended) { throw "$($assets[0]) --silent did not end within 300 s." }
+        if ($setup.ExitCode -ne 0) { throw "$($assets[0]) --silent ended with exit code $($setup.ExitCode)." }
+        $firstRun = Stop-InstalledCopies 20
+        foreach ($path in $packedProgram, $updateExe) {
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Setup ended with exit code 0 but installed no $(Hide-UserFolders $path)." }
+        }
+        $entry = Get-ItemProperty -LiteralPath $uninstallKey -ErrorAction SilentlyContinue
+        $quiet = if ($entry -and $entry.PSObject.Properties['QuietUninstallString']) { Hide-UserFolders ([string] $entry.QuietUninstallString).Trim('"') } else { 'none' }
+        $record.packedStart.install = "$($assets[0]) --silent: exit code 0 in $($setup.Seconds) s into $(Hide-UserFolders $installRoot); first-run copies stopped: $firstRun; uninstall entry: $(if ($entry) { 'there' } else { 'MISSING' }), QuietUninstallString $quiet"
+        $velopackLog = $null
+        $run = Invoke-Program $packedProgram @('--self-check') 'self-check-packed' 180
+        if (-not ($run.Ended -and $run.ExitCode -eq 0)) {
+            throw "The installed program's --self-check $(if ($run.Ended) { "ended with exit code $($run.ExitCode)" } else { 'did not end within 180 s' }) ($($run.Logs))."
+        }
     } else {
         # The packed program's own self-check first. When it fails because the
         # host cannot mount the AppImage (no FUSE), the AppImage runs extracted.
@@ -862,7 +1039,7 @@ Invoke-Step 'packed start with a window' {
         }
         $record.packedStart["window script $(Split-Path -Leaf $windowCall[2]) $(if ($windowCall[3] -ceq '-Part') { $windowCall[4] })".TrimEnd()] = 'exit code 0'
     }
-    $platformFile = Join-Path $windowDirectory $(if ($system -ceq 'macOS') { 'platform-check-macos.json' } else { 'platform-check-xvfb.json' })
+    $platformFile = Join-Path $windowDirectory $(if ($system -ceq 'macOS') { 'platform-check-macos.json' } elseif ($system -ceq 'Windows') { 'platform-check-windows.json' } else { 'platform-check-xvfb.json' })
     if (-not (Test-Path -LiteralPath $platformFile -PathType Leaf)) { throw "The packed program wrote no platform check (window/$(Split-Path -Leaf $platformFile))." }
     $platform = Get-Content -LiteralPath $platformFile -Raw | ConvertFrom-Json
     if (Get-Field $platform 'error') { throw "The packed program's platform check broke: $(Get-Field $platform 'error')." }
@@ -875,7 +1052,13 @@ Invoke-Step 'packed start with a window' {
     }
 
     # Velopack found the package the program runs from: only then does it
-    # write its log under the package id, with the manifest's path.
+    # write its log under the package id, with the manifest's path. On
+    # Windows its log is looked for where Velopack may write it.
+    if ($system -ceq 'Windows') {
+        $velopackLog = Find-VelopackLogs
+        if (-not $velopackLog) { throw "Velopack wrote no velopack*.log since the install: $($record.packedStart.velopackLogsFound)." }
+        $logName = Split-Path -Leaf $velopackLog
+    }
     if (-not (Test-Path -LiteralPath $velopackLog -PathType Leaf)) {
         if ($system -ceq 'macOS') { throw "Velopack wrote no $logName in ~/Library/Logs: the bundle opened with open -n did not find the package it runs from (Contents/MacOS/UpdateMac and sq.version), so it could never update itself." }
         throw "Velopack wrote no $logName in the temporary folder: the packed program did not find the package it runs from (APPIMAGE did not name the AppImage file), so it could never update itself."
@@ -883,7 +1066,7 @@ Invoke-Step 'packed start with a window' {
     Copy-Item -LiteralPath $velopackLog -Destination (Join-Path $logDirectory $logName) -Force
     $located = @(Select-String -LiteralPath $velopackLog -SimpleMatch 'Located valid manifest file at:')
     if ($located.Count -eq 0) { throw "Velopack's $logName never says 'Located valid manifest file at:': the packed program did not find its own package." }
-    $record.packedStart.velopackLog = "$velopackLog, $($located.Count) starts located the package"
+    $record.packedStart.velopackLog = "$(Hide-UserFolders $velopackLog), $($located.Count) starts located the package"
 
     # What the starts left on disk besides the log, recorded and not judged.
     if ($system -ceq 'macOS') {
@@ -893,6 +1076,8 @@ Invoke-Step 'packed start with a window' {
         # open -n hands the bundle launchd's environment, not this step's.
         $record.packedStart.environment = "the --self-check ran with this step's TZ '$env:TZ' and LANG '$env:LANG'; the two starts through open -n ran in launchd's environment, without them (recorded, not judged)"
         "the packed program's --self-check passed; the bundle opened with open -n showed its example window and closed, and ran the platform check to its end; Velopack located the package ($logName)"
+    } elseif ($system -ceq 'Windows') {
+        "Setup installed it silently; the installed program's --self-check passed; its window opened and closed itself, and the platform check ran to its end; Velopack located the package ($(Hide-UserFolders $velopackLog))"
     } else {
         $cacheFolder = "/var/tmp/velopack/$($identityValues.packId)"
         $record.packedStart.velopackCacheFolder = "$cacheFolder $(if (Test-Path -LiteralPath $cacheFolder) { 'exists' } else { 'does not exist' })"
@@ -907,6 +1092,13 @@ Invoke-Step 'packed start with a window' {
 Invoke-Step 'signature verdict' {
     if ($signingFailures.Count -gt 0) { throw "$($signingFailures.Count) judged signature check(s) failed before the packed start, which ran anyway: $($signingFailures -join ' | ')" }
     if ($system -ceq 'macOS') { 'every judged signature check passed' } else { "none: a $system package carries no signature" }
+}
+# The Windows row is removed again as a person removes it (Apps, Uninstall),
+# through the uninstall entry's QuietUninstallString.
+if ($system -ceq 'Windows') {
+    Invoke-Step 'uninstall' {
+        Invoke-WindowsUninstall
+    }
 }
 Invoke-Step 'row record' {
     $record.files = @(foreach ($name in $assets) {
