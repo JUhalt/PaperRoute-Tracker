@@ -34,6 +34,7 @@ public static class ManuscriptSectionViews
             // == Readiness and Packets (#428) ==
 
             // == Route (#429) ==
+            ViewModels.ManuscriptPage.Route.RouteSection route => new Route.RouteView { DataContext = route },
 
             // == Stage panel (#422) ==
 
