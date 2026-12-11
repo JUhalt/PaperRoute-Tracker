@@ -129,11 +129,11 @@ public sealed class CardMenuTests : StorageCheckedTests
 
     // The writing items are off on a library that cannot be saved, and while
     // library work runs, each with the read-only rule's line (LibraryWrites);
-    // Move and Restore, not built yet, are off on a library that may be
-    // written with the trial's line. Open and View Route are off only while
-    // library work runs (the navigator refuses every move then).
+    // Move and Restore (FILING) are on, as Delete is, on a library that may
+    // be written. Open and View Route are off only while library work runs
+    // (the navigator refuses every move then).
     [TestMethod]
-    [DataRow("example", false, false, "", "", "Not in the trial (read-only)")]
+    [DataRow("example", false, false, "", "", "")]
     [DataRow("snapshot", true, false, "", LibraryWrites.ReadOnlyLine, LibraryWrites.ReadOnlyLine)]
     [DataRow("own", true, false, "", LibraryWrites.LookOnlyLine, LibraryWrites.LookOnlyLine)]
     [DataRow("example busy", false, true, LibrarySaveReport.SavingText, LibrarySaveReport.SavingText, LibrarySaveReport.SavingText)]
@@ -159,7 +159,8 @@ public sealed class CardMenuTests : StorageCheckedTests
         Assert.AreEqual(filing, pipeline.OffReason(CardAction.MoveToFileDrawer), "Move to File Drawer...");
         Assert.AreEqual(filing, drawer.OffReason(CardAction.RestoreToPipeline), "Restore to Pipeline");
         Assert.AreEqual(delete.Length == 0, pipeline.CanAct(CardAction.Delete));
-        Assert.IsFalse(pipeline.CanAct(CardAction.MoveToFileDrawer), "Move to File Drawer... is not built yet.");
+        Assert.AreEqual(filing.Length == 0, pipeline.CanAct(CardAction.MoveToFileDrawer), "Move to File Drawer...");
+        Assert.AreEqual(filing.Length == 0, drawer.CanAct(CardAction.RestoreToPipeline), "Restore to Pipeline");
     }
 
     // ---- Delete (BD9a, BD9b) ----
@@ -480,7 +481,7 @@ public sealed class CardMenuTests : StorageCheckedTests
                 "Down: keyboard on MenuItem View Route",
                 "Esc: open False, keyboard on More",
                 "Menu key on the title: open True, keyboard on MenuItem Open",
-                "Move: on False, tip \"Not in the trial (read-only)\", help \"Not in the trial (read-only)\"",
+                "Move: on True, tip \"\", help \"\"",
                 "Esc: open False, keyboard on Title",
                 "Enter on Open: menu open False, page Manuscript",
             },

@@ -312,6 +312,7 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
         ManuscriptCount = library.Count;
         DeadlinesDueCount = DeadlineService.CountDueNow(all, today);
         RenderCount++;
+        FilingRendered();
     }
 
     // The attention snapshot this render made for a record.
@@ -475,6 +476,7 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
     {
         CardActionsWriteStateChanged();
         AddManuscriptWriteStateChanged();
+        FilingWriteStateChanged();
     }
 
     // == Card actions: the More menu, Open, View Route, Delete Manuscript... (#423, build 8, CARDMENU) ==
@@ -482,6 +484,12 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
 
     // == Add Manuscript, on the Board and on the welcome (#425, build 10, NEWMS) ==
     partial void AddManuscriptWriteStateChanged();
+
+    // == Move to File Drawer and Restore to Pipeline (#423, build 8, FILING) ==
+    partial void FilingWriteStateChanged();
+
+    // After each render: the open filing panel follows its card's slot, or closes.
+    partial void FilingRendered();
 
     // Form1.vb BoardSearchTextChanged (:1890-1902): each change restarts the
     // wait; the render runs when it ends (BoardSearchDebounceElapsed).

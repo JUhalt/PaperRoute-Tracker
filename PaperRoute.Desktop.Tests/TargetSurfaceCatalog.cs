@@ -40,6 +40,10 @@ internal static class TargetSurfaceCatalog
             }),
 
         // == Board, Move to File Drawer (#423, build 8, FILING): Page/Board/MoveToFileDrawer ==
+        // The Board over the example with the filing panel open on its first
+        // Pipeline card and a reason typed (board design BD6).
+        new TargetSurface("Page/Board/MoveToFileDrawer", ExampleLibrary, typeof(BoardView), session =>
+            Board.FilingPanelSurfaces.Board(session ?? throw new InvalidOperationException("Page/Board/MoveToFileDrawer needs a library."))),
 
         // Each page and each section of the manuscript page puts its entries
         // under its own line "== <Page> (#issue): <keys> ==", so builds of two

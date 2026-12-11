@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
@@ -43,13 +44,28 @@ namespace PaperRoute.Desktop;
 //   keeps the keyboard; a render that takes the focused card view out puts
 //   the keyboard back on its card if the card is still shown
 //   (FocusedCardWasTakenOut).
+//
+// == Move to File Drawer and Restore to Pipeline (#423, build 8, FILING) ==
+// A card's open filing panel (board design BD6): its stops (box, Move,
+// Cancel) stand in for the card's in the Tab route, and the arrow keys, Home
+// and End stand aside for keys from inside it. After a card holding the
+// keyboard leaves the shelf (moved, restored, deleted), the keyboard goes to
+// the card now at its place, else the one before, else the selected shelf
+// tab (board design 3.2 row 7; CardLeft).
 public partial class ShelfView : UserControl
 {
+    // The part name FocusedPartOf gives for a card's open filing panel.
+    public const string FilingPart = "Filing";
+
     private static readonly string[] s_cardStops = ["Title", "More", "ViewRoute"];
 
     private ShelfViewModel? _shelf;
     private TopLevel? _topLevel;
     private bool _tabFromOutside;
+
+    // The place in the shelf of the card that holds the keyboard, as last
+    // seen (FILING).
+    private int _keyboardPlace = -1;
 
     public ShelfView()
     {
@@ -94,10 +110,11 @@ public partial class ShelfView : UserControl
         return target >= 0 && target < count ? target : index;
     }
 
-    // The name of the card part that has the keyboard (Title, More or
-    // ViewRoute), Title if none does.
+    // The name of the card part that has the keyboard (Title, More,
+    // ViewRoute, or Filing for its open filing panel), Title if none does.
     public static string FocusedPartOf(CardView card) =>
-        s_cardStops.FirstOrDefault(name => card.FindControl<Button>(name)?.IsKeyboardFocusWithin == true) ?? "Title";
+        card.FilingPanel?.IsKeyboardFocusWithin == true ? FilingPart
+        : s_cardStops.FirstOrDefault(name => card.FindControl<Button>(name)?.IsKeyboardFocusWithin == true) ?? "Title";
 
     // The card views made so far that show a card, in shelf order: the cards
     // of the rows made (on screen, a margin, and a row kept for the keyboard).
@@ -183,29 +200,126 @@ public partial class ShelfView : UserControl
 
     // A render took the card view holding the keyboard out of its row
     // (CardRowView): once laid out, the keyboard goes back to the same part
-    // of that card, if the card is still on the shelf.
+    // of that card, if the card is still on the shelf (its panel's box if its
+    // filing panel is open); a card that left is CardLeft's.
     internal void FocusedCardWasTakenOut(CardViewModel card, string part) =>
         Dispatcher.UIThread.Post(() =>
         {
             if (DataContext is ShelfViewModel shelf && shelf.Cards.IndexOf(card) is int index and >= 0)
             {
-                BringCardIntoView(index)?.FindControl<Button>(part)?.Focus(NavigationMethod.Directional);
+                FocusCard(BringCardIntoView(index), part);
             }
         }, DispatcherPriority.Loaded);
+
+    // The keyboard on a card's part, or in its open filing panel's box.
+    private static void FocusCard(CardView? view, string part)
+    {
+        if (view is null)
+        {
+            return;
+        }
+
+        if (view.FilingPanel is { } panel)
+        {
+            panel.FocusReason();
+            return;
+        }
+
+        view.FindControl<Button>(part == FilingPart ? "Title" : part)?.Focus(NavigationMethod.Directional);
+    }
 
     private void OnShelfChanged()
     {
         if (_shelf is not null)
         {
             _shelf.PropertyChanged -= OnShelfPropertyChanged;
+            _shelf.Cards.CollectionChanged -= OnCardsChanged;
         }
 
         _shelf = DataContext as ShelfViewModel;
+        _keyboardPlace = -1;
         if (_shelf is not null)
         {
             _shelf.PropertyChanged += OnShelfPropertyChanged;
+            _shelf.Cards.CollectionChanged += OnCardsChanged;
             _shelf.SetWidth(Scroller.Bounds.Width);
         }
+    }
+
+    // A render changed the shelf's cards (before the rows follow): if the
+    // card holding the keyboard left, CardLeft at its place; else its place
+    // as it now is. Nothing to do while no card of the shelf has the keyboard.
+    private void OnCardsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_shelf is not { } shelf || KeyboardCard() is not { } card)
+        {
+            return;
+        }
+
+        if (e.Action == NotifyCollectionChangedAction.Remove && e.OldItems is { Count: 1 } removed && ReferenceEquals(removed[0], card))
+        {
+            CardLeft(e.OldStartingIndex);
+            return;
+        }
+
+        int place = shelf.Cards.IndexOf(card);
+        if (place < 0)
+        {
+            CardLeft(_keyboardPlace);
+            return;
+        }
+
+        _keyboardPlace = place;
+    }
+
+    // The card of this shelf whose view holds the keyboard, if any.
+    private CardViewModel? KeyboardCard() =>
+        CardOf(_topLevel?.FocusManager?.GetFocusedElement())?.DataContext as CardViewModel;
+
+    // The card holding the keyboard left the shelf at place: once the rows
+    // are laid out, and if the keyboard has not gone elsewhere meanwhile,
+    // it goes to the card now at that place, else the one before (the last),
+    // else, on a shelf left empty, the selected shelf tab.
+    private void CardLeft(int place)
+    {
+        _keyboardPlace = -1;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (DataContext is not ShelfViewModel { IsRealized: true } shelf || !KeyboardIsLost(shelf))
+            {
+                return;
+            }
+
+            if (shelf.Cards.Count > 0)
+            {
+                FocusCard(BringCardIntoView(Math.Clamp(place, 0, shelf.Cards.Count - 1)), "Title");
+                return;
+            }
+
+            if (this.FindAncestorOfType<BoardView>()?.FindControl<ShelfTabStrip>("ShelfTabs") is { } tabs
+                && tabs.ContainerFromIndex(tabs.SelectedIndex) is Control tab)
+            {
+                tab.Focus(NavigationMethod.Directional);
+            }
+        }, DispatcherPriority.Loaded);
+    }
+
+    // The keyboard is on nothing, on a control no longer in the window, on
+    // the window itself, or left inside the shelf but on no card it shows.
+    private bool KeyboardIsLost(ShelfViewModel shelf)
+    {
+        object? focused = _topLevel?.FocusManager?.GetFocusedElement();
+        if (focused is not Visual visual || !visual.IsAttachedToVisualTree() || focused is TopLevel)
+        {
+            return true;
+        }
+
+        if (!IsInside(visual))
+        {
+            return false;
+        }
+
+        return CardOf(visual) is not { DataContext: CardViewModel card } || shelf.Cards.IndexOf(card) < 0;
     }
 
     // A new card width (with the same column count) lays the made rows out again.
@@ -236,7 +350,8 @@ public partial class ShelfView : UserControl
         if (e.Handled
             || e.KeyModifiers != KeyModifiers.None
             || DataContext is not ShelfViewModel { IsRealized: true } shelf
-            || CardOf(e.Source) is not { DataContext: CardViewModel card })
+            || CardOf(e.Source) is not { DataContext: CardViewModel card } from
+            || from.IsInFilingPanel(e.Source))
         {
             return;
         }
@@ -257,11 +372,11 @@ public partial class ShelfView : UserControl
         // list not have made it yet, once laid out (d1 4.5).
         if (BringCardIntoView(target) is CardView view)
         {
-            view.FindControl<Button>("Title")?.Focus(NavigationMethod.Directional);
+            FocusCard(view, "Title");
         }
         else
         {
-            Dispatcher.UIThread.Post(() => BringCardIntoView(target)?.FindControl<Button>("Title")?.Focus(NavigationMethod.Directional), DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(() => FocusCard(BringCardIntoView(target), "Title"), DispatcherPriority.Loaded);
         }
     }
 
@@ -278,7 +393,7 @@ public partial class ShelfView : UserControl
         }
 
         bool back = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        List<Button> stops = Stops(from);
+        List<Control> stops = Stops(from);
         int at = stops.FindIndex(stop => ReferenceEquals(stop, e.Source) || stop.IsKeyboardFocusWithin);
         if (at < 0 || (back ? at > 0 : at < stops.Count - 1))
         {
@@ -297,7 +412,7 @@ public partial class ShelfView : UserControl
             return;
         }
 
-        List<Button> its = BringCardIntoView(target) is CardView view ? Stops(view) : [];
+        List<Control> its = BringCardIntoView(target) is CardView view ? Stops(view) : [];
         if (its.Count > 0)
         {
             e.Handled = true;
@@ -353,13 +468,13 @@ public partial class ShelfView : UserControl
         _tabFromOutside = false;
         bool back = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         int expected = back ? shelf.Cards.Count - 1 : 0;
-        List<Button> stops = Stops(to);
+        List<Control> stops = Stops(to);
         if (shelf.Cards.IndexOf(card) == expected && stops.Count > 0 && ReferenceEquals(e.NewFocusedElement, back ? stops[^1] : stops[0]))
         {
             return;
         }
 
-        List<Button> its = BringCardIntoView(expected) is CardView view ? Stops(view) : [];
+        List<Control> its = BringCardIntoView(expected) is CardView view ? Stops(view) : [];
         if (its.Count > 0)
         {
             e.TrySetNewFocusedElement(back ? its[^1] : its[0]);
@@ -375,17 +490,27 @@ public partial class ShelfView : UserControl
             if (visual is CardRowView row && ReferenceEquals(row.GetVisualParent(), Rows.ItemsPanelRoot))
             {
                 KeyboardNavigation.SetTabOnceActiveElement(Rows, row);
+                if (_shelf is { } shelf && CardOf(e.Source)?.DataContext is CardViewModel card)
+                {
+                    _keyboardPlace = shelf.Cards.IndexOf(card);
+                }
+
                 return;
             }
         }
     }
 
-    // A card's tab stops in Tab order: its title, ⋯ and View route, those that can take the keyboard.
-    private static List<Button> Stops(CardView card) =>
-        s_cardStops.Select(name => card.FindControl<Button>(name))
-            .OfType<Button>()
-            .Where(stop => stop.IsEffectivelyVisible && stop.IsEffectivelyEnabled && stop.Focusable && stop.IsTabStop)
-            .ToList();
+    // A card's tab stops in Tab order: its title, ⋯ and View route, those
+    // that can take the keyboard; while its filing panel is open, the
+    // panel's (box, Move, Cancel).
+    private static List<Control> Stops(CardView card) =>
+        card.FilingPanel is { IsEffectivelyVisible: true } panel
+            ? panel.Stops()
+            : s_cardStops.Select(name => card.FindControl<Button>(name))
+                .OfType<Button>()
+                .Where(stop => stop.IsEffectivelyVisible && stop.IsEffectivelyEnabled && stop.Focusable && stop.IsTabStop)
+                .Cast<Control>()
+                .ToList();
 
     private bool IsInside(Visual visual)
     {

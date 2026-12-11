@@ -184,5 +184,29 @@
   </Style>
 
   <!-- == Move to File Drawer panel on a card (#423, build 8, FILING) == -->
+  <!--
+    The filing panel (Board/FilingPanel) inside a card's border, at the
+    height of the card's parts it hides: the question in the body font, bold,
+    at most two lines; the reason box in the middle; the two buttons at the
+    bottom right, a little apart.
+  -->
+  <Style Selector="Border.filing-panel">
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="TextBlock.filing-heading">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="2" />
+  </Style>
+  <Style Selector="TextBox.filing-reason">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,6" />
+  </Style>
+  <Style Selector="Button.filing-cancel">
+    <Setter Property="Margin" Value="0,0,8,0" />
+  </Style>
 
 </Styles>

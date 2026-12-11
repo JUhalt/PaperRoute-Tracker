@@ -69,6 +69,7 @@ public partial class CardView : UserControl
 
         MoreMenu.Items.Clear();
         RightClickMenu.Items.Clear();
+        FilingCardChanged();
     }
 
     private void OnCardPressed(object? sender, PointerPressedEventArgs e) =>
@@ -94,7 +95,7 @@ public partial class CardView : UserControl
     {
         for (Visual? visual = source as Visual; visual is not null && !ReferenceEquals(visual, Card); visual = visual.GetVisualParent())
         {
-            if (visual is Button or TagStripPanel)
+            if (visual is Button or TagStripPanel || ReferenceEquals(visual, FilingHost))
             {
                 return true;
             }
@@ -259,7 +260,7 @@ public partial class CardView : UserControl
     // so nothing under the card acts on it. A text box keeps its own menu.
     private void OnHostKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Handled || e.Source is TextBox)
+        if (e.Handled || e.Source is TextBox || IsInFilingPanel(e.Source))
         {
             return;
         }
@@ -277,7 +278,7 @@ public partial class CardView : UserControl
 
     private void OnHostKeyUp(object? sender, KeyEventArgs e)
     {
-        if (!e.Handled && e.Source is not TextBox && e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None)
+        if (!e.Handled && e.Source is not TextBox && !IsInFilingPanel(e.Source) && e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = true;
             OpenMoreMenu();
