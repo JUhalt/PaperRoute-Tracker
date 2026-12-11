@@ -359,7 +359,9 @@ try {
             Note 'program signature' $(if ($script:ToolExitCode -eq 0) { 'valid' } else { "not valid (codesign exit code $script:ToolExitCode; see the tools log)" })
 
             $watch = [Diagnostics.Stopwatch]::StartNew()
-            $trial = Start-Trial 'example' @()
+            # A plain start opens the person's own library, an empty profile
+            # on a runner: the example is named.
+            $trial = Start-Trial 'example' @('--example')
             $windows = @(Wait-MainWindow $trial 90)
             $opened = $windows.Count -gt 0
             Note 'windows listed by' $(if ($script:WindowSource) { $script:WindowSource } else { 'nothing: neither System Events nor the window server answered' })

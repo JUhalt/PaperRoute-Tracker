@@ -68,8 +68,9 @@ try {
     & chmod +x $Program 2>$null
     Note 'program' (Split-Path -Leaf $Program)
 
-    # The example library, as the window step opens it.
-    $trial = Start-Process -FilePath $Program -PassThru `
+    # The example library, as the window step opens it (a plain start opens
+    # the person's own library, an empty profile on a runner).
+    $trial = Start-Process -FilePath $Program -ArgumentList '--example' -PassThru `
         -RedirectStandardOutput (Join-Path $Out 'accessibility-stdout.txt') `
         -RedirectStandardError (Join-Path $Out 'accessibility-stderr.txt')
     $watch = [Diagnostics.Stopwatch]::StartNew()

@@ -122,6 +122,29 @@ public sealed partial class PackScriptTests
             script, matrix.Program, buildFiles), "A project of after the switch that sets the name back in a conditional group is not reported.");
     }
 
+    // A plain start opens a person's own library (start-up design W1a; build
+    // 6), on a runner an empty profile that shows the welcome, so every script
+    // start that expects the example's window names "--example": the window
+    // scripts' example starts, which the packed AppImage and the packed bundle
+    // go through too, and the Mac's accessibility read. Fails when one of
+    // them starts the program without it.
+    [TestMethod]
+    public void EveryScriptedExampleWindowNamesTheExample()
+    {
+        (string Script, string Start)[] starts =
+        [
+            (".github/scripts/Show-TrialWindowOnLinux.ps1", "$trial = Start-Trial 'example' @('--example')"),
+            (".github/scripts/Show-TrialWindowOnMac.ps1", "$trial = Start-Trial 'example' @('--example')"),
+            (".github/scripts/Read-TrialAccessibilityOnMac.ps1", "$trial = Start-Process -FilePath $Program -ArgumentList '--example' -PassThru"),
+        ];
+        foreach ((string script, string start) in starts)
+        {
+            string text = ReleaseMatrix.ReadRepositoryFile(script);
+            Assert.Contains(start, text, $"{script} does not start the example with --example.");
+            Assert.IsFalse(NoArgumentStart().IsMatch(text), $"{script} starts the program with no arguments, which opens the runner's own empty profile.");
+        }
+    }
+
     // Fails when a vpk pack call appears outside Pack-PaperRoute.ps1 and the
     // shrinking allow list, when the packing script does not hold exactly one,
     // or when a file on the allow list no longer packs.
@@ -1130,6 +1153,11 @@ public sealed partial class PackScriptTests
 
     [GeneratedRegex(@"['""]vpk['""]\s*,\s*(?:['""]--version['""]\s*,\s*(?<version>[^,\s]+)\s*,\s*)?['""](?<verb>[A-Za-z][\w-]*)['""]")]
     private static partial Regex VpkArgumentList();
+
+    // A start with no arguments in the window scripts: Start-Trial with an
+    // empty list, or Start-Process on the program with no -ArgumentList.
+    [GeneratedRegex(@"Start-Trial '\w+' @\(\)|Start-Process -FilePath \$Program -PassThru")]
+    private static partial Regex NoArgumentStart();
 
     [GeneratedRegex(@"^\$\w+\.velopack$")]
     private static partial Regex MatrixRead();
