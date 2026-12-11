@@ -34,7 +34,7 @@ public sealed class ManuscriptPageModelTests : StorageCheckedTests
         ManuscriptEditorViewModel page = await shell.Open(shell.First.Id);
 
         Assert.AreEqual("Manuscript", page.Title);
-        CollectionAssert.AreEqual(new[] { "Overview" }, page.Sections.Select(section => section.Key).ToArray(), "Only built sections are in the strip (D13).");
+        CollectionAssert.AreEqual(new[] { "Overview", "Authors" }, page.Sections.Select(section => section.Key).ToArray(), "Only built sections are in the strip (D13).");
         Assert.IsInstanceOfType<OverviewSection>(page.SelectedSection);
         Assert.IsTrue(page.IsLoaded);
         Assert.AreEqual(FirstTitle, page.HeaderTitle);
