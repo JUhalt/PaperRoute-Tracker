@@ -165,7 +165,10 @@ public sealed class ManuscriptPageModelTests : StorageCheckedTests
     // While library work runs (MemorySession.IsWorking): input is blocked
     // by the one rule, Save and Copy Citation are off, nothing is read for
     // a manuscript asked for until the work has ended, and a page with
-    // unsaved work stays with no question, one without may be left.
+    // unsaved work stays with no question, one without may be left. The
+    // navigator refuses the move itself while the work runs (library save
+    // window design W-3), so the request is handed to the page as the
+    // navigator hands it one.
     [TestMethod]
     public async Task WhileLibraryWorkRunsThePageReadsNothingAndBlocksInput()
     {
@@ -174,7 +177,9 @@ public sealed class ManuscriptPageModelTests : StorageCheckedTests
         page.PageInteractions = new ScriptedInteractions();
 
         shell.Session.IsWorking = true;
-        await shell.Open(shell.Session.Library[1].Id);
+        var second = new PageRequest(PageKey.Manuscript, shell.Session.Library[1].Id);
+        Assert.IsFalse(await shell.Navigator.GoAsync(second), "The navigator moved while library work ran.");
+        page.Shown(second);
         (bool blocked, bool loaded, bool header, string problem, bool canSave, bool copy) =
             (page.IsInputBlocked, page.IsLoaded, page.ShowsHeader, page.LoadProblem, page.CanSave, page.CopyCitationCommand.CanExecute(null));
         shell.Session.IsWorking = false;
