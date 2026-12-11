@@ -72,8 +72,11 @@ internal static class TargetSurfaceCatalog
 
         // == Manuscript, Overview (#424): Page/Manuscript/Overview/... ==
         new TargetSurface("Page/Manuscript/Overview", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.StageMessage) { State = "stage-message" },
+        new TargetSurface("Page/Manuscript/Overview", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.OverviewCardSurfaces.FileDrawer) { State = "file-drawer" },
 
         // == Part/JournalChooser, the Journal Library chooser (#424, OVERVIEW) ==
+        new TargetSurface("Part/JournalChooser", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.OverviewCardSurfaces.ChooserList) { State = "list" },
+        new TargetSurface("Part/JournalChooser", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.OverviewCardSurfaces.ChooserForm) { State = "add" },
 
         // == Manuscript, Authors (#424): Page/Manuscript/Authors/... ==
 

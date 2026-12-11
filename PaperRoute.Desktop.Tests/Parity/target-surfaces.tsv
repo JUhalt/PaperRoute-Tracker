@@ -67,7 +67,7 @@ Page/Settings/OnlineServices	29	#435	planned	#375: the tab Online services holds
 Page/Settings/AiAssistant	30	#435	planned	#375: the tab AI assistant holds AI assistant (30)	The catalog keys the whole Preferences window (SettingsForm, to Page/Settings), not its sections.
 Page/Settings/KeyEntry	52,53	#435	planned	5b: Add OpenAlex Key (52), Add Claude / Server Key (53) become a masked key field in the Online services and AI assistant panels
 # == The journal chooser (#424, build 9, OVERVIEW) ==
-Part/JournalChooser	72	#424	planned	5b: Choose from Library (72) becomes a searchable chooser in the journal field itself (target journal, submission editor, readiness)
+Part/JournalChooser	72	#424	built	5b: Choose from Library (72) becomes a searchable chooser in the journal field itself (target journal, submission editor, readiness)
 Part/MarkPublished	46	#432	planned	5b: Mark Published (46) becomes the publication result expanded (Check for Publications panel, Deadlines row)
 Part/Report	47	#433	planned	5b: Pipeline Report / Route Report (47) becomes a panel on the Insights page and in the manuscript page's Route section
 Stage/DecisionLetter	87	#422	planned	5c Stage panel: Read Decision Letter (87), in Editorial History or Reviewer Responses
