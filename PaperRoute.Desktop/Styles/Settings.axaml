@@ -84,6 +84,11 @@
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
   </Style>
 
+  <!-- Under a contrast theme a check box's frame is the window text, as Contrast.axaml outlines a control: Fluent's checked frame, the highlight colour, is under 3:1 on the card in some contrast themes (R9). -->
+  <Style Selector=":is(TopLevel).contrast CheckBox.settings-choice /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.settings-choice:checked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.settings-choice:unchecked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.settings-choice:pointerover /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.settings-choice:checked:pointerover /template/ Border#NormalRectangle">
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+
   <!-- Save and Cancel, at the right under the tabs; Save last, as today's (FlowDirection.RightToLeft, :311-342). -->
   <Style Selector="StackPanel.settings-buttons">
     <Setter Property="Orientation" Value="Horizontal" />

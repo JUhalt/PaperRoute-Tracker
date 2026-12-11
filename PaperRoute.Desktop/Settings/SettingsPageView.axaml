@@ -21,7 +21,7 @@
   <UserControl.DataTemplates>
     <!-- One number (AddSettingRow, SettingsForm.vb:1756-1793): the words, the box, the unit, and the problem beside them. -->
     <DataTemplate DataType="settings:NumberSetting">
-      <Grid Classes="settings-row" ColumnDefinitions="260,96,Auto,*">
+      <Grid Classes="settings-row" ColumnDefinitions="260,150,Auto,*">
         <TextBlock Grid.Column="0" Classes="settings-label" Text="{Binding Label}" />
         <NumericUpDown Grid.Column="1" Classes="settings-number"
                        Value="{Binding Value}" Minimum="{Binding Lowest}" Maximum="{Binding Highest}"
