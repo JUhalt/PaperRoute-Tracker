@@ -499,7 +499,7 @@ public sealed class FilingPanelTests : StorageCheckedTests
             Dispatcher.UIThread.RunJobs();
             ChooseMove(board, card);
             TextBox reason = card.FilingPanel!.FindControl<TextBox>("Reason")!;
-            found.Add($"Move...: parts shown {card.Part<Grid>("CardContent").IsVisible}, keyboard on {NameOf(board.Focused())}, same height {Math.Abs(card.Part<Border>("Card").Bounds.Height - height) < 0.5}");
+            found.Add($"Move...: parts shown {card.ShowsCardParts}, keyboard on {NameOf(board.Focused())}, same height {Math.Abs(card.Part<Border>("Card").Bounds.Height - height) < 0.5}");
 
             Keyboard.Type(board.Window, "Not worth it");
             foreach (Key key in new[] { Key.Left, Key.Home, Key.Right, Key.Up, Key.Down, Key.End })
@@ -518,7 +518,7 @@ public sealed class FilingPanelTests : StorageCheckedTests
             board.Press(Key.Left);
             found.Add($"Left: keyboard on {NameOf(board.Focused())}");
             board.Press(Key.Escape);
-            found.Add($"Esc: panel {card.FilingPanel is not null}, parts shown {card.Part<Grid>("CardContent").IsVisible}, keyboard on {NameOf(board.Focused())}");
+            found.Add($"Esc: panel {card.FilingPanel is not null}, parts shown {card.ShowsCardParts}, keyboard on {NameOf(board.Focused())}");
 
             title.Focus(NavigationMethod.Tab);
             Dispatcher.UIThread.RunJobs();
@@ -802,7 +802,7 @@ public sealed class FilingPanelTests : StorageCheckedTests
                 panel.FindControl<TextBox>("Reason")!.PlaceholderText,
                 panel.FindControl<Button>("Move")!.Content,
                 panel.FindControl<Button>("Cancel")!.Content,
-                "parts shown " + card.Part<Grid>("CardContent").IsVisible);
+                "parts shown " + card.ShowsCardParts);
             window.Close();
             return found;
         });

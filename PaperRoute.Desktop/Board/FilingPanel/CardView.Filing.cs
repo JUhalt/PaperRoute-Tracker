@@ -11,12 +11,14 @@ using PaperRoute.ViewModels.Board.Filing;
 namespace PaperRoute.Desktop;
 
 // A card's filing panel in its view (#423, build 8; board design BD6, 3.3).
-// While the card's Filing is set, the card's own parts are hidden and the
-// panel (FilingPanelView) takes their place at their height, so the card and
-// its row keep their height. Opened from the card's menu, the panel takes the
-// keyboard in its reason box; closed while the keyboard is in it (Cancel,
-// Esc), the keyboard goes back to the control that had it as the panel
-// opened (⋯, or the title), else the title. A view given another card shows
+// While the card's Filing is set, the panel (FilingPanelView), in a border at
+// the height of the card's own parts, takes the parts' place as the card's
+// child, so the card and its row keep their height and the tree holds the
+// panel alone; closed, the parts are the card's child again, so the closed
+// card's tree is as it was (AccessibilityTreeTests). Opened from the card's
+// menu, the panel takes the keyboard in its reason box; closed while the
+// keyboard is in it (Cancel, Esc), the keyboard goes back to the control
+// that had it as the panel opened (⋯, or the title), else the title. A view given another card shows
 // that card's panel, or none, and takes no keyboard: a recycled view never
 // shows another card's panel. The view follows its card only while it is in
 // the window, so a view the row has taken out holds no card's events.
@@ -27,12 +29,27 @@ public partial class CardView
     private CardViewModel? _filingCard;
     private IInputElement? _filingOpener;
 
+    // While the panel shows: its border, the card's child, and the card's
+    // own parts, set aside.
+    private Border? _filingHost;
+    private Control? _cardParts;
+
     // The panel shown, or null while the card's own parts are.
-    public FilingPanelView? FilingPanel => FilingHost.Child as FilingPanelView;
+    public FilingPanelView? FilingPanel => _filingHost?.Child as FilingPanelView;
+
+    // The card's own parts are its child (no panel shows).
+    public bool ShowsCardParts => _cardParts is null;
+
+    private Border? FilingHost => _filingHost;
 
     // The control a key or a press went to is inside the open panel.
     public bool IsInFilingPanel(object? source)
     {
+        if (_filingHost is null)
+        {
+            return false;
+        }
+
         for (Visual? visual = source as Visual; visual is not null && !ReferenceEquals(visual, this); visual = visual.GetVisualParent())
         {
             if (ReferenceEquals(visual, FilingHost))
@@ -111,12 +128,24 @@ public partial class CardView
             _filingOpener = focused is Visual visual && IsInside(visual) && !IsInFilingPanel(visual) ? focused as IInputElement : null;
         }
 
-        double height = PartsHeight();
-        CardContent.IsVisible = false;
         var view = new FilingPanelView { DataContext = panel };
-        FilingHost.Height = height;
-        FilingHost.Child = view;
-        FilingHost.IsVisible = true;
+        if (_filingHost is { } host)
+        {
+            host.Child = view;
+        }
+        else if (Card.Child is Control parts)
+        {
+            double height = PartsHeight(parts);
+            _cardParts = parts;
+            Card.Child = null;
+            _filingHost = new Border { Height = height, Child = view };
+            Card.Child = _filingHost;
+        }
+        else
+        {
+            return;
+        }
+
         if (takeKeyboard && !view.FocusReason())
         {
             Dispatcher.UIThread.Post(
@@ -133,18 +162,18 @@ public partial class CardView
 
     private void HideFiling(bool giveKeyboardBack)
     {
-        if (FilingHost.Child is null)
+        if (_filingHost is not { } host || _cardParts is not { } parts)
         {
             return;
         }
 
-        bool hadKeyboard = FilingHost.IsKeyboardFocusWithin;
+        bool hadKeyboard = host.IsKeyboardFocusWithin;
         IInputElement? opener = _filingOpener;
         _filingOpener = null;
-        FilingHost.Child = null;
-        FilingHost.IsVisible = false;
-        FilingHost.Height = double.NaN;
-        CardContent.IsVisible = true;
+        host.Child = null;
+        _filingHost = null;
+        _cardParts = null;
+        Card.Child = parts;
         if (!giveKeyboardBack || !hadKeyboard)
         {
             return;
@@ -160,19 +189,16 @@ public partial class CardView
 
     // The height of the card's own parts: as laid out, or, for a view that
     // has not laid them out yet, as they measure.
-    private double PartsHeight()
+    private static double PartsHeight(Control parts)
     {
-        if (CardContent.IsVisible && CardContent.Bounds.Height > 0)
+        if (parts.Bounds.Height > 0)
         {
-            return CardContent.Bounds.Height;
+            return parts.Bounds.Height;
         }
 
-        bool visible = CardContent.IsVisible;
-        CardContent.IsVisible = true;
-        double width = CardContent.Bounds.Width > 0 ? CardContent.Bounds.Width : double.PositiveInfinity;
-        CardContent.Measure(new Size(width, double.PositiveInfinity));
-        double height = CardContent.DesiredSize.Height;
-        CardContent.IsVisible = visible;
+        double width = parts.Bounds.Width > 0 ? parts.Bounds.Width : double.PositiveInfinity;
+        parts.Measure(new Size(width, double.PositiveInfinity));
+        double height = parts.DesiredSize.Height;
         return height > 0 ? height : double.NaN;
     }
 
