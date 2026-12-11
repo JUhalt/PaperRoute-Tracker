@@ -100,6 +100,12 @@ public sealed class DesktopWindowStartup : IWindowStartupSteps
     public void HookInterfaceErrors()
     {
         // == Unexpected errors (#421, build 6, ERRORS; E1): Dispatcher.UIThread.UnhandledException here ==
+        // A running app's start only (the classic lifetime's host): the tests'
+        // recording hosts leave the interface thread's errors to the test.
+        if (_host is ClassicDesktopHost)
+        {
+            _ = Errors.InterfaceErrors.Hook(() => Window, () => Shell, () => Session, () => _hold?.DataRoot, _host.Shutdown);
+        }
     }
 
     public Task<StorageReady?> PrepareStorageAsync() => _storage.RunAsync(_showFailure);

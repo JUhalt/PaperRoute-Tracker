@@ -194,6 +194,11 @@ public sealed class DesktopStartupSteps : IStartupSteps
         var reports = new ErrorReportService(VersionText);
         AppDomain.CurrentDomain.UnhandledException += reports.OnUnhandledException;
         TaskScheduler.UnobservedTaskException += reports.OnUnobservedTaskException;
+
+        // From here a SIGTERM on Linux and macOS closes a person's window as a
+        // shutdown once it shows (Errors.ShutdownSignals); before it shows, and
+        // in every check mode, the process ends as before.
+        Errors.ShutdownSignals.ListenForThisProcess();
     }
 
     // 6 "single-instance". Null when another copy holds the library. An

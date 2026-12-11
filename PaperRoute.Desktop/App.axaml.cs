@@ -155,6 +155,14 @@ public partial class App : Application
             theme.FollowPlatform();
 
             // == Unexpected errors: the handler for every start of the app (#421, build 6, ERRORS); a person's start hooks it in DesktopWindowStartup.HookInterfaceErrors ==
+            // The other person's start, a read-only snapshot's plain window, is
+            // hooked here; the check modes are not (Errors.InterfaceErrors).
+            if (_personStart is null && _session is { } plainSession && _measureFile is null && _platformCheckFile is null &&
+                Errors.WindowedMessages.IsAPersonsStart([.. Environment.GetCommandLineArgs().Skip(1)]))
+            {
+                _ = Errors.InterfaceErrors.Hook(() => desktop.MainWindow, () => desktop.MainWindow?.DataContext as ShellViewModel, () => plainSession,
+                    Errors.InterfaceErrors.CurrentDataRoot, desktop.Shutdown);
+            }
 
             if (_personStart is { } start)
             {

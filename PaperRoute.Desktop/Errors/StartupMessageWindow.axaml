@@ -1,0 +1,23 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="PaperRoute.Desktop.Errors.StartupMessageWindow"
+        Title="PaperRoute could not start"
+        Width="460" SizeToContent="Height" CanResize="False" CanMinimize="False" CanMaximize="False"
+        WindowStartupLocation="CenterScreen"
+        Icon="/Assets/PaperRoute.png"
+        Background="{DynamicResource BoardBackgroundBrush}">
+  <!--
+    The no-window message as a window (the maintainer's answer of December 4,
+    2026; build 6 E1): on Linux, where a window can be shown, the sentence that
+    start-up stops with (no home folder, no usable OpenSSL) is shown here as
+    well as on standard error, with the system box's frame and caption
+    (NoWindowMessages.Title) and one button, OK, which is Enter and Esc and
+    has the keyboard. Its name is the caption and its help text the sentence.
+  -->
+  <StackPanel Margin="20">
+    <SelectableTextBlock x:Name="Sentence" TextWrapping="Wrap"
+                         FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource PrimaryTextBrush}" />
+    <Button x:Name="OkButton" Margin="0,18,0,0" HorizontalAlignment="Right" MinWidth="88"
+            Content="OK" IsDefault="True" IsCancel="True" Click="OnOk" />
+  </StackPanel>
+</Window>
