@@ -22,15 +22,10 @@ public sealed record ErrorScene(ILibrarySession? Session, IPage? Page, string? L
     // or a library save failed since the last good one.
     public bool HasUnsavedChanges => Page is IPageGuard { HasUnsavedWork: true } || Session is { SaveFailed: true };
 
-    // What can give the page's unsaved work as a draft: the page itself once
-    // it is a draft source (#424's R1), the manuscript page until then, and
-    // nothing on any other page, which holds no unsaved edits.
-    public IDraftSource? DraftSource => Page switch
-    {
-        IDraftSource source => source,
-        ManuscriptEditorViewModel manuscript => new ManuscriptPageDraft(manuscript),
-        _ => null,
-    };
+    // What can give the page's unsaved work as a draft: the page itself, the
+    // manuscript page being a draft source since #424's R1 (build 9, DRAFTS),
+    // and nothing on any other page, which holds no unsaved edits.
+    public IDraftSource? DraftSource => Page as IDraftSource;
 
     // A draft is written only into the data folder of a library this build
     // may save (the example): a draft is a file PaperRoute 1.0.x reads and
