@@ -88,6 +88,55 @@ public sealed class DeadlinesDiskTests : StorageCheckedTests
         Assert.AreEqual(LargeLibraryFixture.Today, done.CompletedDate);
     }
 
+    // The two other records a row's date lives on: Postpone on a revision
+    // writes the editorial decision's deadline, and Clear Follow-up, answered
+    // Yes, removes the submission's follow-up date; a new session reading the
+    // folder back finds both.
+    [TestMethod]
+    public void ARevisionAndAFollowUpAreSavedAndReadBack()
+    {
+        string root = WriteExample();
+        Guid decisionId = Guid.Empty;
+        Guid submissionId = Guid.Empty;
+        using (DiskLibrarySession session = Open(root, LibraryKind.Example))
+        {
+            Headless.Run(() =>
+            {
+                ShellViewModel shell = App.CreateShell(session);
+                shell.WindowDialogs = new AnswerYes();
+                DeadlinesViewModel page = Visit(shell);
+
+                DeadlineRowViewModel revision = page.Rows.First(row => row.Kind == DeadlineKind.Revision && row.Item.DueDate.HasValue);
+                decisionId = revision.Item.DecisionId!.Value;
+                string title = revision.Title;
+                Run(revision.Action(DeadlineActionKind.Postpone).RunCommand.ExecuteAsync(null));
+                DeadlinePostponeViewModel choices = page.Rows.Single(row => row.Key == revision.Key).Postpone!;
+                choices.Choices[2].IsChecked = true;
+                Run(choices.ApplyCommand.ExecuteAsync(null));
+                Assert.AreEqual("Moved \"" + title + "\" to Oct 30.", shell.Notice);
+
+                DeadlineRowViewModel followUp = page.Rows.First(row => row.Kind == DeadlineKind.FollowUp);
+                submissionId = followUp.Item.SubmissionId!.Value;
+                Run(followUp.Action(DeadlineActionKind.ClearFollowUp).RunCommand.ExecuteAsync(null));
+                Assert.AreEqual(DeadlineWords.ClearedFollowUp(followUp.Item.JournalName), shell.Notice);
+                Assert.IsFalse(page.Rows.Any(row => row.Kind == DeadlineKind.FollowUp && row.Item.SubmissionId == submissionId), "The follow-up left the list.");
+                return true;
+            });
+        }
+
+        using DiskLibrarySession again = Open(root, LibraryKind.Example);
+        List<JournalSubmission> submissions = [.. again.Manuscripts.SelectMany(manuscript => manuscript.Submissions)];
+        EditorialDecisionEvent decision = submissions.SelectMany(submission => submission.Decisions).Single(candidate => candidate.Id == decisionId);
+        Assert.AreEqual(LargeLibraryFixture.Today.AddDays(14), decision.RevisionDeadline, "The decision's new deadline was written to the disk.");
+        Assert.IsNull(submissions.Single(submission => submission.Id == submissionId).FollowUpDate, "The cleared follow-up was written to the disk.");
+    }
+
+    // Answers Yes to every question.
+    private sealed class AnswerYes : IWindowDialogs
+    {
+        public Task<int> AskAsync(WindowQuestion question) => Task.FromResult(0);
+    }
+
     private static void Run(Task task) =>
         Assert.IsTrue(BoardWindow.WaitFor(() => task.IsCompleted, TimeSpan.FromSeconds(30)) && task.IsCompletedSuccessfully, "The action ended.");
 

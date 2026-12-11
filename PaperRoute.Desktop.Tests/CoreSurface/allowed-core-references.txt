@@ -151,6 +151,7 @@ T:ManuscriptPipeline.Services.StorageFileInUseException;in memory only: an IOExc
 # == Versions tab: managed copies (#426, build 11, VERSIONS) ==
 #
 # == Route section and its map (#429, build 14, ROUTE) ==
+#
 # == Deadlines page (#432, build 17, DEADLINES) ==
 M:ManuscriptPipeline.Services.DeadlineService.Build(System.Collections.Generic.IEnumerable{ManuscriptPipeline.Models.Manuscript},System.DateTime);builds the Deadlines page's items from the manuscripts in memory (revision deadlines, follow-ups, reminders, unfinished preparation, possible publications, each grouped by date); no I/O (Services\DeadlineService.vb)
 M:ManuscriptPipeline.Services.DeadlineService.Complete(ManuscriptPipeline.Models.Manuscript,ManuscriptPipeline.Models.DeadlineItem,System.DateTime);marks a reminder done on the record in memory (Done); the page saves it only through LibrarySaveReport.ChangeAndSaveAsync, which refuses a library that cannot be saved and takes the change back on a refusal; no I/O
