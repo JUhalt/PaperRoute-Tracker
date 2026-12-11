@@ -75,6 +75,20 @@ function Test-SamePath([string] $Left, [string] $Right, [switch] $IgnoreCase) {
     return $a -ceq $b -or "/private$a" -ceq $b -or $a -ceq "/private$b"
 }
 
+# On Windows a copy names its install root as the place it started from
+# (Velopack's root folder, which holds current\ and Update.exe), not its
+# program file: the root is two folders above <root>\current\<program>. Cut
+# as text, so that the self-test gives the same answer on every system.
+function Get-WindowsInstallRoot([string] $ProgramPath) {
+    $path = $ProgramPath.TrimEnd('/', '\')
+    foreach ($step in 1, 2) {
+        $cut = $path.LastIndexOfAny([char[]] @('\', '/'))
+        if ($cut -le 0) { return $path }
+        $path = $path.Substring(0, $cut)
+    }
+    return $path
+}
+
 <#
 .SYNOPSIS
 The judgement of one rehearsal: Passed, and Problems as sentences.
@@ -84,7 +98,9 @@ The record's entries, as read from its JSON array.
 Linux, macOS or Windows; on Linux the file's hash is judged too, on Windows
 the path is compared without case.
 .PARAMETER Program
-The path N-1 was started from, where the restarted copy must have started.
+The path N-1 was started from, where the restarted copy must have started. On
+Windows the copy names its install root, so the root above this path's
+current\ folder is what the record is compared with.
 #>
 function Get-RehearsalVerdict {
     param(
@@ -124,7 +140,8 @@ function Get-RehearsalVerdict {
         $after = $restarts[0]
         if ((Get-Field $after 'installed') -ne $true) { $problems.Add('The restarted copy says Velopack did not install it.') }
         if ([string] (Get-Field $after 'velopackVersion') -cne $Version) { $problems.Add("The restarted copy is version '$(Get-Field $after 'velopackVersion')' by Velopack, not $Version.") }
-        if (-not (Test-SamePath ([string] (Get-Field $after 'startedFrom')) $Program -IgnoreCase:($System -ceq 'Windows'))) { $problems.Add("The restarted copy started from '$(Get-Field $after 'startedFrom')', not from '$Program', where N-1 was.") }
+        $place = if ($System -ceq 'Windows') { Get-WindowsInstallRoot $Program } else { $Program }
+        if (-not (Test-SamePath ([string] (Get-Field $after 'startedFrom')) $place -IgnoreCase:($System -ceq 'Windows'))) { $problems.Add("The restarted copy started from '$(Get-Field $after 'startedFrom')', not from '$place', where N-1 was.") }
         if ($null -ne $first -and (Get-Field $after 'processId') -eq (Get-Field $first 'processId')) { $problems.Add('The restarted copy has the first copy''s process id.') }
         if ((Get-Field $after 'exitCode') -ne 0) { $problems.Add("The restarted copy ended with exit code $(Get-Field $after 'exitCode'): $(Get-Field $after 'outcome').") }
     }
@@ -179,8 +196,10 @@ if ($SelfTest) {
         @{ Name = 'an entry of neither copy'; Change = { param($e) $e.Extra = [ordered] @{ copy = 'other'; processId = 300; exitCode = 0 } }; System = 'Linux'; File = $hash; Expect = 'neither the first copy''s nor the restarted copy''s' }
         @{ Name = 'a second restarted copy'; Change = { param($e) $e.Extra = $e.After }; System = 'Linux'; File = $hash; Expect = '2 entries of a restarted copy, not one' }
         @{ Name = 'a restarted copy Velopack did not install'; Change = { param($e) $e.After.installed = $false }; System = 'Linux'; File = $hash; Expect = 'restarted copy says Velopack did not install' }
-        @{ Name = 'a Windows update in place, the path in other case'; Program = 'C:\Users\runner\AppData\Local\JUhalt.PaperRouteTracker.Rehearsal\current\PaperRouteTracker.exe'; Change = { param($e) $e.After.startedFrom = 'C:\Users\runner\AppData\Local\juhalt.paperroutetracker.rehearsal\current\PaperRouteTracker.exe' }; System = 'Windows'; File = $null; Expect = $null }
-        @{ Name = 'a Windows copy restarted elsewhere'; Program = 'C:\Users\runner\AppData\Local\JUhalt.PaperRouteTracker.Rehearsal\current\PaperRouteTracker.exe'; Change = { param($e) $e.After.startedFrom = 'C:\Users\runner\AppData\Local\Other\current\PaperRouteTracker.exe' }; System = 'Windows'; File = $null; Expect = 'started from' }
+        @{ Name = 'a Windows update in place, the install root as Velopack names it'; Program = 'C:\Users\runner\AppData\Local\JUhalt.PaperRouteTracker.Rehearsal\current\PaperRouteTracker.exe'; Change = { param($e) $e.After.startedFrom = 'C:\Users\runner\AppData\Local\JUhalt.PaperRouteTracker.Rehearsal' }; System = 'Windows'; File = $null; Expect = $null }
+        @{ Name = 'a Windows update in place, the install root in other case'; Program = 'C:\Users\runner\AppData\Local\JUhalt.PaperRouteTracker.Rehearsal\current\PaperRouteTracker.exe'; Change = { param($e) $e.After.startedFrom = 'C:\Users\runner\AppData\Local\juhalt.paperroutetracker.rehearsal\' }; System = 'Windows'; File = $null; Expect = $null }
+        @{ Name = 'a Windows copy restarted elsewhere'; Program = 'C:\Users\runner\AppData\Local\JUhalt.PaperRouteTracker.Rehearsal\current\PaperRouteTracker.exe'; Change = { param($e) $e.After.startedFrom = 'C:\Users\runner\AppData\Local\Other' }; System = 'Windows'; File = $null; Expect = 'started from' }
+        @{ Name = 'a Windows copy that names its program file, not its install root'; Program = 'C:\Users\runner\AppData\Local\JUhalt.PaperRouteTracker.Rehearsal\current\PaperRouteTracker.exe'; Change = { param($e) $e.After.startedFrom = 'C:\Users\runner\AppData\Local\JUhalt.PaperRouteTracker.Rehearsal\current\PaperRouteTracker.exe' }; System = 'Windows'; File = $null; Expect = 'started from' }
         @{ Name = 'a Linux path in other case'; Change = { param($e) $e.After.startedFrom = $cannedProgram.ToUpperInvariant() }; System = 'Linux'; File = $hash; Expect = 'started from' }
         @{ Name = 'a first copy that is N already'; Change = { param($e) $e.First.velopackVersion = $n }; System = 'Linux'; File = $hash; Expect = 'not a version before 1.1.0-ci.7.2' }
     )

@@ -62,8 +62,9 @@ public sealed partial class WindowsRowTests
 
     // Fails when U1's Windows update rehearsal can fail the job (it is
     // report-only until it has run green), when it does not install N-1
-    // through its Setup and remove it again, or when the update rehearsal
-    // script still refuses Windows.
+    // through its Setup and remove it again, when the update rehearsal
+    // script still refuses Windows, or when it compares the place a Windows
+    // copy started from with the program file and not with the install root.
     [TestMethod]
     public void TheWindowsUpdateRehearsalIsReportOnly()
     {
@@ -79,6 +80,7 @@ public sealed partial class WindowsRowTests
             ("no Setup of N-1", workflow.Replace(update, update.Replace("-Setup.exe\", '--silent')", "-Setup.exe\", '--help')", StringComparison.Ordinal), StringComparison.Ordinal), rehearsal),
             ("no uninstall", workflow.Replace(update, update.Replace("'--uninstall --silent'", "'--help'", StringComparison.Ordinal), StringComparison.Ordinal), rehearsal),
             ("a rehearsal script that refuses Windows", workflow, rehearsal.Replace("elseif ($IsMacOS) { 'macOS' } else { 'Windows' }", "elseif ($IsMacOS) { 'macOS' } else { throw 'not on Windows' }", StringComparison.Ordinal)),
+            ("a Windows copy's place compared with its program file", workflow, rehearsal.Replace("{ Get-WindowsInstallRoot $Program } else", "{ $Program } else", StringComparison.Ordinal)),
         ];
         foreach ((string what, string doctoredWorkflow, string doctoredRehearsal) in faults)
         {
@@ -367,6 +369,14 @@ public sealed partial class WindowsRowTests
         if (!rehearsal.Contains("$system = if ($IsLinux) { 'Linux' } elseif ($IsMacOS) { 'macOS' } else { 'Windows' }", StringComparison.Ordinal))
         {
             problems.Add("Test-UpdateRehearsal.ps1 does not run on Windows.");
+        }
+
+        // An installed copy on Windows names its install root as the place it
+        // started from; compared with the program file, a good update is
+        // reported as failed (the first run of the rehearsal on Windows).
+        if (!rehearsal.Contains("$place = if ($System -ceq 'Windows') { Get-WindowsInstallRoot $Program } else { $Program }", StringComparison.Ordinal))
+        {
+            problems.Add("Test-UpdateRehearsal.ps1 does not compare a Windows copy's place with its install root.");
         }
 
         return problems;

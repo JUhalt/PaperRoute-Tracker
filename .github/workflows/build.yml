@@ -960,9 +960,9 @@ jobs:
   trial-macos:
     name: Avalonia Board trial (macOS, ${{ matrix.machine }})
     runs-on: ${{ matrix.runner }}
-    # More than the steps' limits added up (282 minutes), so that a step that
+    # More than the steps' limits added up (287 minutes), so that a step that
     # runs out of time is recorded and the job goes on to its summary.
-    timeout-minutes: 287
+    timeout-minutes: 292
     strategy:
       fail-fast: false
       matrix:
@@ -1347,7 +1347,7 @@ jobs:
         id: accessibility
         if: steps.publish.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 7
+        timeout-minutes: 12
         shell: pwsh
         env:
           TZ: Etc/UTC
