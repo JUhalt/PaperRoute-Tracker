@@ -6,7 +6,12 @@ using PaperRoute.ViewModels.Startup;
 namespace PaperRoute.ViewModels.Session;
 
 // The trial's command line (d1 1.3 Modes), as far as this step builds it:
-//   (none)                     the example
+//   (none)                     the person's own library (start-up design
+//                              question 4; build 6 W1a): read, behind its
+//                              guards (OwnLibraryGuard); the trial's checks
+//                              below that name no library still open the
+//                              example, since no check opens the person's
+//                              library (SessionStart)
 //   --snapshot-from <folder>   a read-only snapshot of the library in <folder>
 //   --today yyyy-MM-dd         the session's day; only with --snapshot-from
 //   --self-check               no window: load, check, exit 0 or 1
@@ -26,9 +31,8 @@ namespace PaperRoute.ViewModels.Session;
 //                              its file panel). Without it the check waits
 //                              for the dialog as long as a person takes.
 // and the start-up design's first arguments (2.1, 2.4a, 2.4b; build 6, I3):
-//   --example                  the example, as a plain start opens it until
-//                              W1a makes a plain start open the person's own
-//                              library
+//   --example                  the example, in a session of its own that is
+//                              deleted at the end, as today's app opens it
 //   --test-root <folder>       every storage root inside <folder>, an existing
 //                              direct child of the temporary folder named
 //                              PaperRoute-Test- and 8 hex digits (TestRoot)
@@ -69,7 +73,9 @@ namespace PaperRoute.ViewModels.Session;
 //                              with --update-check-after (UpdateCheckRules)
 //   --update-check-after       the same arguments: the copy Velopack started
 //                              after the update adds what it is to the record
-// "--snapshot" (the real profile, d1 step 14) is not built, and says so.
+// "--snapshot" (a snapshot of the real profile, d1 step 14) is gone: a plain
+// start opens the real profile itself (W1a), so the trial no longer refuses
+// it by name, and like any word it does not know it is left to Avalonia.
 // "--measure" and "--self-check" do not go together: one opens a window, the
 // other none. "--platform-check" goes with none of "--self-check", "--measure"
 // and "--snapshot-from". "--start-check" goes with none of the trial's modes
@@ -92,7 +98,6 @@ public sealed class TrialOptions
 {
     public const string SnapshotFromArgument = "--snapshot-from";
     public const string TodayArgument = "--today";
-    public const string SnapshotArgument = "--snapshot";
     public const string MeasureArgument = "--measure";
     public const string PlatformCheckArgument = "--platform-check";
     public const string SkipFileDialogArgument = "--skip-file-dialog";
@@ -118,7 +123,7 @@ public sealed class TrialOptions
     {
     }
 
-    // The folder named after --snapshot-from, or null for the example.
+    // The folder named after --snapshot-from, or null for none.
     public string? SnapshotFrom { get; private set; }
 
     // The day after --today, or null for the computer's date.
@@ -192,12 +197,6 @@ public sealed class TrialOptions
             if (Is(argument, TrialStartup.SelfCheckArgument))
             {
                 parsed.SelfCheck = true;
-            }
-            else if (Is(argument, SnapshotArgument))
-            {
-                error = "\"--snapshot\" (a copy of your own PaperRoute library) is not part of this trial build. " +
-                    "Use \"--snapshot-from <folder>\" with a library folder made for testing.";
-                return false;
             }
             else if (Is(argument, SnapshotFromArgument))
             {

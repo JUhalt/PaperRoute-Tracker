@@ -83,7 +83,7 @@
       <StackPanel Grid.Column="2" Margin="8,0,0,0" Orientation="Horizontal" Spacing="8">
         <Button x:Name="CopyDetails" Content="Copy Details" IsEnabled="{Binding !IsWorking}" Click="OnCopyDetails" />
         <Button x:Name="OpenDataFolder" Content="Open Data Folder" IsEnabled="{Binding !IsWorking}" Click="OnOpenDataFolder" />
-        <Button x:Name="CloseButton" Content="Close" IsDefault="True" IsCancel="True" IsEnabled="{Binding CanClose}" Click="OnClose" />
+        <Button x:Name="CloseButton" Content="{Binding CloseButtonText}" IsDefault="True" IsCancel="True" IsEnabled="{Binding CanClose}" Click="OnClose" />
       </StackPanel>
     </Grid>
 

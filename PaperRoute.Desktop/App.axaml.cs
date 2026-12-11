@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Measurement;
 using PaperRoute.Desktop.Platform;
+using PaperRoute.Desktop.Startup.OwnLibrary;
 using PaperRoute.Desktop.Styles;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Board;
@@ -37,6 +38,23 @@ public partial class App : Application
         ArgumentNullException.ThrowIfNull(session);
         _session = session;
     }
+
+    // A person's start (start-up design 2.4 steps 8 to 13; build 6 W1a): the
+    // person's own library, or the example, with this copy's hold. The app
+    // runs the window steps (WindowStartup) once Avalonia is up: the storage
+    // step, then the library read and its window, or "PaperRoute could not
+    // start" in its place.
+    public App(PersonStart start)
+    {
+        ArgumentNullException.ThrowIfNull(start);
+        _personStart = start;
+    }
+
+    private readonly PersonStart? _personStart;
+
+    // The window steps of a person's start, once the app has begun them:
+    // start-up ends the session they opened (DesktopStartupSteps.EndSession).
+    public DesktopWindowStartup? PersonWindowSteps { get; private set; }
 
     // "--measure" (d1 7.3): the app measures the Board in its own window,
     // writes the JSON to measureFile and shuts down with the run's exit code.
@@ -135,6 +153,26 @@ public partial class App : Application
             // between two contrast themes that Avalonia might not report.
             AppTheme theme = AppTheme.Of(this);
             theme.FollowPlatform();
+
+            if (_personStart is { } start)
+            {
+                // Start-up's own failure windows must not end the app when
+                // they close: the host lets the main window's close end it
+                // once that window shows.
+                desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                DesktopWindowStartup steps = DesktopWindowStartup.For(start, new ClassicDesktopHost(desktop));
+                PersonWindowSteps = steps;
+                steps.Theme = theme;
+                steps.Prepare = (window, shell) =>
+                {
+                    window.Activated += (_, _) => theme.Refresh();
+                    shell.Board.Relauncher = ProcessRelauncher.ForThisProcess();
+                };
+                bool isExample = start.Example is not null;
+                Dispatcher.UIThread.Post(async () => await ViewModels.Startup.OwnLibrary.WindowStartup.RunAsync(steps, isExample));
+                base.OnFrameworkInitializationCompleted();
+                return;
+            }
 
             if (_session is not null && _measureFile is not null)
             {
