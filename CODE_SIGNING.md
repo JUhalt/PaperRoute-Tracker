@@ -24,6 +24,8 @@ The signing step is added to the release workflow if a signing application is ap
 
 <!-- == The release's jobs after the build job (#437, RW2B) == -->
 
+The same workflow can be started by hand as a rehearsal, by someone with write access to the repository: it builds every system's files from the branch it is started on, under a test identity unless the maintainer chooses the release identity from `master`, uploads them into one draft release named `rehearsal-<run number>`, checks the draft as it would check a release, and then deletes the draft, unless the person who started a test-identity rehearsal asked to keep it. A rehearsal never publishes and never makes a git tag: only the run of a pushed `v*` tag reaches the publish step, and a rehearsal is never a substitute for that run.
+
 ## Team and roles
 
 | Role | Members |
