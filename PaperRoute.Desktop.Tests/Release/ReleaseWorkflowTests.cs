@@ -2,11 +2,11 @@ using System.Text.RegularExpressions;
 
 namespace PaperRoute.Desktop.Tests.Release;
 
-// Today's release workflow, read as text (release design 4 and 5.1, build 22
-// / RW1). These tests moved here from PaperRoute.Tests/RepositoryDocsTests.vb,
-// which runs on Windows only, with the same assertions against the same
-// files, so they run on all four runners; RW2 then rewrites them for the new
-// job shape. Pull requests never run release.yml, and a release tag can be
+// The release workflow, read as text (release design 2.6, 4 and 5.1, build 22
+// / RW1 and RW2A): a prepare job, then one build job per row of the matrix.
+// RW1 moved the first tests here from PaperRoute.Tests/RepositoryDocsTests.vb,
+// which runs on Windows only, so they run on all four runners; RW2A adds the
+// job shape's. Pull requests never run release.yml, and a release tag can be
 // neither moved nor deleted, so a check dropped or moved later would
 // otherwise show only on a real tag, or in a run nobody meant to start. Each
 // test reads repository files only, so it runs the same on every system and
@@ -23,8 +23,32 @@ public sealed partial class ReleaseWorkflowTests
     private const string TagCheckCall = "./.github/scripts/Assert-ReleaseTagBranch.ps1 -Tag $env:GITHUB_REF_NAME -Commit $env:GITHUB_SHA";
     private const string TagCheckTestsRun = "run: ./ManualCertification/Test-ReleaseTagChecks.ps1 -RunName ci";
 
-    // The one condition a job of release.yml carries, as its line reads.
-    private const string ReleaseJobCondition = "    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')";
+    // prepare's one condition, as its line reads: a pushed v tag or a
+    // rehearsal started by hand (release design 2.6).
+    private const string PrepareCondition = "    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || github.event_name == 'workflow_dispatch'";
+
+    // A step's condition that it runs for a pushed v tag only.
+    private const string TagRunCondition = "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')";
+
+    // The metadata step, after which no step reads the ref's name, and the
+    // publish step (RW2B), whose comparison may.
+    private const string MetadataStep = "Resolve release metadata";
+    private const string PublishStep = "Publish the verified release";
+
+    // A build job's runner and rows, both from the matrix through prepare.
+    private const string MatrixRunner = "${{ matrix.runner }}";
+    private const string MatrixInclude = "include: ${{ fromJSON(needs.prepare.outputs.rows) }}";
+
+    // The Windows display step and its condition.
+    private const string DisplayCall = "./.github/scripts/Set-RunnerDisplay.ps1";
+    private const string WindowsOnly = "if: runner.os == 'Windows'";
+
+    // The test projects every build job runs through Invoke-RowTests.ps1.
+    private static readonly string[] RowTestProjects =
+    [
+        "PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj",
+        "PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj",
+    ];
 
     // The words of each assertion, which a doctored copy must bring back.
     private const string NoStepAfterTheCheck = "release.yml has a step after the tag check.";
@@ -110,32 +134,192 @@ public sealed partial class ReleaseWorkflowTests
         TestContext.WriteLine($"release.yml's tag check and its {TagScriptLines.Length} script lines held; {doctored} doctored copies reported.");
     }
 
-    // #437, the release design's RW0: release.yml can be started by hand,
-    // which the rehearsals will use, and until they exist such a run must do
-    // nothing. So every job runs only for a pushed v tag, whatever started the
-    // run and from whichever branch. Fails when a job of release.yml has no
-    // condition of its own, another, or more than one, or when a line sits
-    // where a job's name does and is not a plain name. Moved whole from
-    // RepositoryDocsTests.TheReleaseWorkflowsJobsRunOnlyForAPushedVersionTag.
+    // #437, the release design's RW0 and 2.6: release.yml runs for a pushed v
+    // tag, or by hand as a rehearsal, and for nothing else; every job but
+    // prepare waits for prepare, so nothing is built, packed or uploaded
+    // before the tag check, the metadata and the draft guards have passed.
+    // Fails when prepare is not the first job, has no condition of its own,
+    // another, or more than one; when another job does not need prepare, or
+    // runs even when prepare did not pass (always(), cancelled(), failure());
+    // or when a line sits where a job's name does and is not a plain name.
+    // Replaces RW0's TheReleaseWorkflowsJobsRunOnlyForAPushedVersionTag, whose
+    // rule (no job runs by hand) the rehearsals end.
     [TestMethod]
-    public void TheReleaseWorkflowsJobsRunOnlyForAPushedVersionTag()
+    public void TheReleaseWorkflowsJobsRunOnlyForAVersionTagOrARehearsal()
     {
         string workflow = ReleaseMatrix.ReadRepositoryFile(ReleaseWorkflow);
 
         List<string> jobs = [];
-        List<string> problems = ReleaseJobConditionProblems(workflow, jobs);
-        Assert.AreEqual(string.Empty, string.Join(" ", problems), "No job of release.yml can run for anything but a pushed v tag.");
+        List<string> problems = JobConditionProblems(workflow, jobs);
+        Assert.AreEqual(string.Empty, string.Join(" ", problems), "Every job of release.yml runs only for a pushed v tag or a rehearsal, after prepare.");
         Assert.IsNotEmpty(jobs, "release.yml's jobs were read.");
         TestContext.WriteLine("release.yml's jobs: " + string.Join(", ", jobs));
-        AssertJobConditionTeeth(workflow);
 
-        // The teeth hold on any file the check passes, not only on today's
-        // text: here each job's condition ends in spaces, which the check
-        // sets aside.
-        string written = string.Join('\n', workflow.Split('\n').Select(line =>
-            string.Equals(line.TrimEnd(), ReleaseJobCondition, StringComparison.Ordinal) ? line.TrimEnd() + "  " : line));
-        Assert.AreEqual(string.Empty, string.Join(" ", ReleaseJobConditionProblems(written, [])), "Written another way.");
-        AssertJobConditionTeeth(written);
+        string[] lines = workflow.Split('\n');
+        List<WorkflowJob> read = Jobs(lines, []);
+        WorkflowJob prepare = read[0];
+        WorkflowJob other = read[^1];
+        int condition = JobLine(lines, prepare, "if");
+        int needs = JobLine(lines, other, "needs");
+        int jobsLine = Array.IndexOf(lines, "jobs:");
+        string[] another = ["  another:", "    runs-on: windows-latest", "    steps:", "      - run: echo"];
+        Dictionary<string, string> doctored = new(StringComparer.Ordinal)
+        {
+            ["no condition on prepare"] = WithLines(lines, condition, 1),
+            ["prepare for any push"] = WithLines(lines, condition, 1, "    if: github.event_name == 'push'"),
+            ["prepare for a pull request too"] = WithLines(lines, condition, 1, lines[condition].TrimEnd() + " || github.event_name == 'pull_request'"),
+            ["the condition on a step"] = WithLines(lines, condition, 1, "    " + lines[condition]),
+            ["two conditions on prepare"] = WithLines(lines, condition + 1, 0, "    if: always()"),
+            ["a job that does not need prepare"] = WithLines(lines, needs, 1),
+            ["a job that needs another job"] = WithLines(lines, needs, 1, "    needs: other"),
+            ["a job that runs always"] = WithLines(lines, needs + 1, 0, "    if: always()"),
+            ["a job that runs when prepare failed"] = WithLines(lines, needs + 1, 0, "    if: ${{ !cancelled() }}"),
+            ["a second job without needs"] = WithLines(lines, lines.Length, 0, another),
+            ["a job before prepare"] = WithLines(lines, jobsLine + 1, 0, [another[0], "    needs: prepare", .. another[1..]]),
+            ["a job whose name line is not plain"] = WithLines(lines, lines.Length, 0, ["  another: # as a rehearsal", "    needs: prepare", .. another[1..]]),
+            ["no job under the jobs line"] = string.Join('\n', lines[..(jobsLine + 1)]) + "\n",
+            ["the jobs line written another way"] = WithLines(lines, jobsLine, 1, "jobs: # every job"),
+        };
+        foreach ((string name, string text) in doctored)
+        {
+            Assert.AreNotEqual(workflow, text, "The file was doctored: " + name);
+            Assert.IsNotEmpty(JobConditionProblems(text, []), "Not reported: " + name);
+        }
+
+        // Written another way: prepare's condition ends in spaces, and a job
+        // needs prepare in a list.
+        string written = WithLines(WithLines(lines, condition, 1, lines[condition] + "  ").Split('\n'), needs, 1, "    needs: [prepare]");
+        Assert.AreEqual(string.Empty, string.Join(" ", JobConditionProblems(written, [])), "Written another way.");
+    }
+
+    // The release design's 5.1 and RW2: the release workflow takes its rows
+    // from packaging/release-matrix.json. Fails when release.yml names a
+    // row's runtime, runner or channel, or a package id of the matrix (the
+    // release, rehearsal and Windows Preview ids), outside its triggers and
+    // comments; when it passes --channel, --packId, --packTitle or --runtime
+    // itself (Pack-PaperRoute.ps1 does, from the matrix; this also keeps out
+    // the channels "stable" and "preview", which are track names too); or when
+    // no build job runs on the matrix's runner with prepare's rows. A runner
+    // may stand on a job's own runs-on line of a job that is not a build job:
+    // prepare runs on windows-latest by the design (2.6).
+    [TestMethod]
+    public void TheReleaseWorkflowTakesItsRowsFromTheMatrix()
+    {
+        string workflow = ReleaseMatrix.ReadRepositoryFile(ReleaseWorkflow);
+        ReleaseMatrix matrix = ReleaseMatrix.Load();
+        List<(string Kind, string Value)> literals = MatrixLiterals(matrix);
+        List<string> problems = MatrixLiteralProblems(workflow, literals);
+        Assert.IsEmpty(problems, string.Join(" ", problems));
+        TestContext.WriteLine($"release.yml names none of the matrix's {literals.Count} literals: " + string.Join(", ", literals.Select(literal => literal.Value)));
+
+        string[] lines = workflow.Split('\n');
+        WorkflowJob build = Jobs(lines, []).First(job => JobValue(lines, job, "runs-on") == MatrixRunner);
+        int end = build.End;
+        string[] Inserted(string run) => [StepPrefix + "Inserted step", "        run: " + run];
+        ReleaseIdentity windowsPreview = matrix.Rows.Select(row => row.PreviewIdentity).OfType<ReleaseIdentity>().First();
+        (string Name, string Text)[] doctored =
+        [
+            ("a runtime", WithLines(lines, end, 0, Inserted("echo " + matrix.Rows[^1].Rid))),
+            ("a runner in a step", WithLines(lines, end, 0, Inserted("echo " + matrix.Rows[^1].Runner))),
+            ("a channel", WithLines(lines, end, 0, Inserted("echo " + matrix.Rows[1].Preview))),
+            ("the release id", WithLines(lines, end, 0, Inserted("echo " + matrix.Release.PackId))),
+            ("the Windows Preview's id", WithLines(lines, end, 0, Inserted("echo " + windowsPreview.PackId))),
+            ("a --channel option", WithLines(lines, end, 0, Inserted("./pack.ps1 --channel stable"))),
+            ("the build job on a runner of its own", WithLines(lines, JobLine(lines, build, "runs-on"), 1, "    runs-on: " + matrix.Rows[0].Runner)),
+            ("the rows written out", string.Join('\n', lines.Select(line => line.Trim() == MatrixInclude ? line.Replace(MatrixInclude, "include: [{ rid: x }]", StringComparison.Ordinal) : line))),
+        ];
+        foreach ((string name, string text) in doctored)
+        {
+            Assert.AreNotEqual(workflow, text, "The file was doctored: " + name);
+            Assert.IsNotEmpty(MatrixLiteralProblems(text, literals), "Not reported: " + name);
+        }
+
+        // A comment may name them.
+        Assert.IsEmpty(MatrixLiteralProblems(WithLines(lines, end, 0, "      # " + matrix.Rows[^1].Rid + " on " + matrix.Rows[^1].Runner), literals), "A comment is reported.");
+    }
+
+    // The release design's 2.6 (the critic's M2): only three places read the
+    // ref's name (the branch check, the metadata step, and the publish step's
+    // comparison, which comes with RW2B), because in a rehearsal it is the
+    // branch's name. Fails when release.yml has no metadata step, when a line
+    // after it (in prepare's later steps or in any later job) reads
+    // GITHUB_REF_NAME or github.ref_name outside a comment and outside the
+    // publish step, or when a step passes --verify-tag without the condition
+    // that the run is a pushed v tag.
+    [TestMethod]
+    public void NoStepAfterPrepareReadsTheRefName()
+    {
+        string workflow = ReleaseMatrix.ReadRepositoryFile(ReleaseWorkflow);
+        List<string> problems = RefNameProblems(workflow);
+        Assert.IsEmpty(problems, string.Join(" ", problems));
+
+        string[] lines = workflow.Split('\n');
+        List<int> steps = StepLines(lines);
+        int meta = steps.First(index => StepName(lines[index]) == MetadataStep);
+        int afterMeta = steps.First(index => index > meta);
+        (string Name, string Text)[] doctored =
+        [
+            ("prepare's next step reading the variable", WithLines(lines, afterMeta, 0, StepPrefix + "Inserted step", "        run: echo $env:GITHUB_REF_NAME")),
+            ("a later job's step reading the expression", WithLines(lines, lines.Length, 0, StepPrefix + "Inserted step", "        run: echo ${{ github.ref_name }}")),
+            ("a later job's env reading it", WithLines(lines, lines.Length, 0, StepPrefix + "Inserted step", "        env:", "          TAG: ${{ github.REF_NAME }}", "        run: echo")),
+            ("--verify-tag without a condition", WithLines(lines, lines.Length, 0, StepPrefix + "Inserted step", "        run: gh release create x --verify-tag")),
+            ("--verify-tag on any push", WithLines(lines, lines.Length, 0, StepPrefix + "Inserted step", "        if: github.event_name == 'push'", "        run: gh release create x --verify-tag")),
+            ("--verify-tag on a tag or a rehearsal", WithLines(lines, lines.Length, 0, StepPrefix + "Inserted step", "        if: " + TagRunCondition + " || github.event_name == 'workflow_dispatch'", "        run: gh release create x --verify-tag")),
+            ("no metadata step", WithLines(lines, meta, 1, StepPrefix + "Resolve the metadata another way")),
+        ];
+        foreach ((string name, string text) in doctored)
+        {
+            Assert.AreNotEqual(workflow, text, "The file was doctored: " + name);
+            Assert.IsNotEmpty(RefNameProblems(text), "Not reported: " + name);
+        }
+
+        // Allowed: a comment, the publish step's comparison, and --verify-tag
+        // on a tag run.
+        string allowed = WithLines(lines, lines.Length, 0,
+            "      # The publish step compares the draft's tag with GITHUB_REF_NAME.",
+            StepPrefix + PublishStep, "        if: " + TagRunCondition, "        run: if ('${{ steps.x.outputs.tag }}' -cne $env:GITHUB_REF_NAME) { exit 1 }",
+            StepPrefix + "Attach the documents", "        if: " + TagRunCondition, "        run: gh release upload x --verify-tag");
+        Assert.IsEmpty(RefNameProblems(allowed), "Allowed lines are reported: " + string.Join(" ", RefNameProblems(allowed)));
+    }
+
+    // The release design's 2.6 (the critic's S10) and RT1: each build job
+    // tests its row as CI does, through Invoke-RowTests.ps1, for both test
+    // projects, and on Windows gives the runner its display first. Fails when
+    // no job runs on the matrix's runner, when a build job does not call the
+    // script for a test project with the row's own runtime, runs dotnet test
+    // itself, or has no display step before its first test step that runs on
+    // Windows only.
+    [TestMethod]
+    public void EveryReleaseBuildJobRunsTheRowTestScript()
+    {
+        string workflow = ReleaseMatrix.ReadRepositoryFile(ReleaseWorkflow);
+        List<string> problems = RowTestProblems(workflow);
+        Assert.IsEmpty(problems, string.Join(" ", problems));
+
+        string[] lines = workflow.Split('\n');
+        WorkflowJob build = Jobs(lines, []).First(job => JobValue(lines, job, "runs-on") == MatrixRunner);
+        List<int> steps = [.. StepLines(lines).Where(index => index > build.Start && index < build.End)];
+        int StepWith(string text) => steps.First(index => StepText(lines, index, build.End).Contains(text, StringComparison.Ordinal));
+        int StepEnd(int step) => steps.FirstOrDefault(index => index > step, build.End);
+        int core = StepWith(RowTestCall(RowTestProjects[0]));
+        int desktop = StepWith(RowTestCall(RowTestProjects[1]));
+        int display = StepWith(DisplayCall);
+        string[] displayStep = lines[display..StepEnd(display)];
+        (string Name, string Text)[] doctored =
+        [
+            ("no core tests", WithLines(lines, core, StepEnd(core) - core)),
+            ("the Desktop tests for a runtime written out", string.Join('\n', lines.Select((line, index) => index >= desktop && index < StepEnd(desktop) ? line.Replace("-Rid ${{ matrix.rid }}", "-Rid win-x64", StringComparison.Ordinal) : line))),
+            ("dotnet test run by the job itself", WithLines(lines, build.End, 0, StepPrefix + "Inserted step", "        run: dotnet test PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj")),
+            ("no display step", WithLines(lines, display, displayStep.Length)),
+            ("the display after the tests", WithLines(WithLines(lines, build.End, 0, displayStep).Split('\n'), display, displayStep.Length)),
+            ("a display on every system", string.Join('\n', lines.Select((line, index) => index >= display && index < StepEnd(display) && line.Trim() == WindowsOnly ? "        if: always()" : line))),
+            ("no build job", string.Join('\n', lines.Select(line => line.TrimEnd() == "    runs-on: " + MatrixRunner ? "    runs-on: windows-latest" : line))),
+        ];
+        foreach ((string name, string text) in doctored)
+        {
+            Assert.AreNotEqual(workflow, text, "The file was doctored: " + name);
+            Assert.IsNotEmpty(RowTestProblems(text), "Not reported: " + name);
+        }
     }
 
     // #437, RW0, the release design's part 2.6: the hand-started trigger
@@ -208,41 +392,6 @@ public sealed partial class ReleaseWorkflowTests
         }
 
         return doctored.Length;
-    }
-
-    // Teeth of the job condition: each copy lets a job run for something
-    // else, or hides the rule from the check, and each must be reported. The
-    // condition is edited on every job's own condition line; the last two
-    // leave no job to read (added with the move, for the assertion that jobs
-    // were read).
-    private static void AssertJobConditionTeeth(string workflow)
-    {
-        string[] lines = workflow.Split('\n');
-        int jobsLine = Array.IndexOf(lines, "jobs:");
-        string[] another = ["  another:", "    runs-on: windows-latest", "    steps:", "      - run: echo"];
-        string EachCondition(Func<string, string[]> edit) => string.Join('\n', lines.SelectMany(line =>
-            string.Equals(line.TrimEnd(), ReleaseJobCondition, StringComparison.Ordinal) ? edit(ReleaseJobCondition) : new[] { line }));
-
-        Dictionary<string, string> doctored = new(StringComparer.Ordinal)
-        {
-            ["no condition"] = EachCondition(_ => []),
-            ["either half is enough"] = EachCondition(condition => [condition.Replace("&&", "||", StringComparison.Ordinal)]),
-            ["any push"] = EachCondition(_ => ["    if: github.event_name == 'push'"]),
-            ["any tag"] = EachCondition(condition => [condition.Replace("refs/tags/v", "refs/tags/", StringComparison.Ordinal)]),
-            ["a run started by hand too"] = EachCondition(condition => [condition + " || github.event_name == 'workflow_dispatch'"]),
-            ["the condition on a step"] = EachCondition(condition => ["    " + condition]),
-            ["two conditions"] = EachCondition(condition => [condition, "    if: always()"]),
-            ["a second job without it"] = WithLines(lines, SectionEnd(lines, jobsLine), 0, another),
-            ["a second job whose name line is not plain"] = WithLines(lines, SectionEnd(lines, jobsLine), 0, ["  another: # as a rehearsal", .. another[1..]]),
-            ["no job under the jobs line"] = string.Join('\n', lines[..(jobsLine + 1)]) + "\n",
-            ["the jobs line written another way"] = WithLines(lines, jobsLine, 1, "jobs: # every job"),
-        };
-
-        foreach ((string name, string text) in doctored)
-        {
-            Assert.AreNotEqual(workflow, text, "The file was doctored: " + name);
-            Assert.IsNotEmpty(ReleaseJobConditionProblems(text, []), "Not reported: " + name);
-        }
     }
 
     // Teeth of the triggers: one doctored copy per assertion, each reported
@@ -356,64 +505,48 @@ public sealed partial class ReleaseWorkflowTests
         return problems;
     }
 
-    // What lets a job of release.yml run for anything but a pushed v tag: a
-    // job without the one condition, with another, or with more than one. A
-    // job is a key two spaces in under "jobs:", and its own condition is an
-    // "if:" four spaces in; a step's condition sits deeper and does not count.
-    // Each job's name is added to jobs.
-    private static List<string> ReleaseJobConditionProblems(string workflow, List<string> jobs)
+    // A job under "jobs:": its key, the line of its key, and the line after
+    // its last.
+    private sealed record WorkflowJob(string Key, int Start, int End);
+
+    // release.yml's jobs, each a key two spaces in under "jobs:". A line that
+    // sits where a job's name does and is not a plain name (with a comment
+    // after it, in quotes, as an alias) would otherwise be read as a line of
+    // the job before it, and its job never judged; it is a problem.
+    private static List<WorkflowJob> Jobs(string[] lines, List<string> problems)
     {
-        List<string> problems = [];
-        string[] lines = workflow.Split('\n');
+        List<WorkflowJob> jobs = [];
         int start = Array.IndexOf(lines, "jobs:");
         if (start < 0)
         {
             problems.Add("release.yml has no \"jobs:\" line.");
-            return problems;
+            return jobs;
         }
 
-        string? current = null;
-        List<string> conditions = [];
-
-        // One line past the end closes the last job.
-        for (int index = start + 1; index <= lines.Length; index++)
+        int end = SectionEnd(lines, start);
+        (string Key, int Start)? open = null;
+        for (int index = start + 1; index < end; index++)
         {
-            string line = index < lines.Length ? lines[index] : "end:";
+            string line = lines[index];
             Match key = JobKey().Match(line);
-            bool topLevel = line.Length > 0 && !char.IsWhiteSpace(line[0]) && !line.StartsWith('#');
-
-            if (key.Success || topLevel)
+            if (key.Success)
             {
-                if (current is not null && (conditions.Count != 1 || !string.Equals(conditions[0], ReleaseJobCondition, StringComparison.Ordinal)))
+                if (open is (string openKey, int openStart))
                 {
-                    problems.Add($"The job '{current}' has " +
-                        (conditions.Count == 0
-                            ? "no condition of its own"
-                            : "the condition " + string.Join(" and ", conditions.Select(found => "'" + found.Trim() + "'"))) +
-                        $", not '{ReleaseJobCondition.Trim()}'.");
+                    jobs.Add(new WorkflowJob(openKey, openStart, index));
                 }
 
-                conditions.Clear();
-                current = null;
-                if (topLevel)
-                {
-                    break;
-                }
-
-                current = key.Groups[1].Value;
-                jobs.Add(current);
+                open = (key.Groups[1].Value, index);
             }
             else if (line.Length > 2 && line.StartsWith("  ", StringComparison.Ordinal) && !char.IsWhiteSpace(line[2]) && line[2] != '#')
             {
-                // A job's name written another way (with a comment after it,
-                // in quotes, as an alias) would otherwise be read as a line of
-                // the job before it, and its job never judged.
                 problems.Add($"The line '{line.Trim()}' sits where a job's name does and is not a plain name.");
             }
-            else if (current is not null && line.StartsWith("    if:", StringComparison.Ordinal))
-            {
-                conditions.Add(line.TrimEnd());
-            }
+        }
+
+        if (open is (string lastKey, int lastStart))
+        {
+            jobs.Add(new WorkflowJob(lastKey, lastStart, end));
         }
 
         if (jobs.Count == 0)
@@ -421,8 +554,263 @@ public sealed partial class ReleaseWorkflowTests
             problems.Add("release.yml has no job under \"jobs:\".");
         }
 
+        return jobs;
+    }
+
+    // The lines of a job's own key (four spaces in, so not a step's).
+    private static List<int> JobLines(string[] lines, WorkflowJob job, string key) =>
+        [.. Enumerable.Range(job.Start + 1, job.End - job.Start - 1).Where(index => lines[index].StartsWith("    " + key + ":", StringComparison.Ordinal))];
+
+    // The line of a job's own key; the job must have it.
+    private static int JobLine(string[] lines, WorkflowJob job, string key) => JobLines(lines, job, key).First();
+
+    // The value of a job's own key, trimmed; empty when the job has none.
+    private static string JobValue(string[] lines, WorkflowJob job, string key) =>
+        JobLines(lines, job, key).Select(index => lines[index][(key.Length + 5)..].Trim()).FirstOrDefault() ?? "";
+
+    // The jobs a job needs: "needs: a", "needs: [a, b]" or a list below.
+    private static List<string> Needs(string[] lines, WorkflowJob job)
+    {
+        List<string> needs = [];
+        foreach (int index in JobLines(lines, job, "needs"))
+        {
+            string value = lines[index]["    needs:".Length..].Trim();
+            if (value.Length > 0)
+            {
+                needs.AddRange(value.Trim('[', ']').Split(',').Select(name => name.Trim().Trim('\'', '"')).Where(name => name.Length > 0));
+                continue;
+            }
+
+            for (int next = index + 1; next < job.End && lines[next].StartsWith("      - ", StringComparison.Ordinal); next++)
+            {
+                needs.Add(lines[next]["      - ".Length..].Trim().Trim('\'', '"'));
+            }
+        }
+
+        return needs;
+    }
+
+    // The name of a step from its first line.
+    private static string StepName(string line) => line[StepPrefix.Length..].Trim();
+
+    // A step's text: its first line up to the next step or the end.
+    private static string StepText(string[] lines, int step, int end)
+    {
+        int next = StepLines(lines).FirstOrDefault(index => index > step && index < end, end);
+        return string.Join('\n', lines[step..next]);
+    }
+
+    // What lets a job of release.yml run for anything but a pushed v tag or a
+    // rehearsal, or before prepare: prepare is not the first job, or has not
+    // exactly the one condition; another job does not need prepare, or has a
+    // condition that runs it when prepare did not pass. Each job's name is
+    // added to jobs.
+    private static List<string> JobConditionProblems(string workflow, List<string> jobs)
+    {
+        List<string> problems = [];
+        string[] lines = workflow.Split('\n');
+        List<WorkflowJob> read = Jobs(lines, problems);
+        jobs.AddRange(read.Select(job => job.Key));
+        if (read.Count == 0)
+        {
+            return problems;
+        }
+
+        if (read[0].Key != "prepare")
+        {
+            problems.Add($"The first job is '{read[0].Key}', not 'prepare'.");
+        }
+
+        foreach (WorkflowJob job in read)
+        {
+            List<string> conditions = [.. JobLines(lines, job, "if").Select(index => lines[index].TrimEnd())];
+            if (job.Key == "prepare")
+            {
+                if (conditions.Count != 1 || conditions[0] != PrepareCondition)
+                {
+                    problems.Add($"The job 'prepare' has " +
+                        (conditions.Count == 0 ? "no condition of its own" : "the condition " + string.Join(" and ", conditions.Select(found => "'" + found.Trim() + "'"))) +
+                        $", not '{PrepareCondition.Trim()}'.");
+                }
+
+                continue;
+            }
+
+            if (!Needs(lines, job).Contains("prepare"))
+            {
+                problems.Add($"The job '{job.Key}' does not need prepare, so it could run before the tag check and the draft guards.");
+            }
+
+            foreach (string condition in conditions.Where(found => RunsAfterFailure().IsMatch(found)))
+            {
+                problems.Add($"The job '{job.Key}' has the condition '{condition.Trim()}', which runs it when prepare did not pass.");
+            }
+        }
+
         return problems;
     }
+
+    // The matrix's runtimes, runners, channels and package ids; a channel that
+    // is also a track's name is left out (the option rule covers it).
+    private static List<(string Kind, string Value)> MatrixLiterals(ReleaseMatrix matrix)
+    {
+        List<(string, string)> literals = [];
+        foreach (ReleaseMatrixRow row in matrix.Rows)
+        {
+            literals.Add(("the runtime", row.Rid));
+            literals.Add(("the runner", row.Runner));
+            literals.AddRange(new[] { row.Stable, row.Preview }.Where(channel => channel is not "stable" and not "preview").Select(channel => ("the channel", channel)));
+            if (row.PreviewIdentity is ReleaseIdentity preview)
+            {
+                literals.Add(("the package id", preview.PackId));
+            }
+        }
+
+        literals.Add(("the package id", matrix.Release.PackId));
+        literals.Add(("the package id", matrix.Rehearsal.PackId));
+        return [.. literals.Distinct()];
+    }
+
+    // What release.yml names that only the matrix may: see
+    // TheReleaseWorkflowTakesItsRowsFromTheMatrix.
+    private static List<string> MatrixLiteralProblems(string workflow, List<(string Kind, string Value)> literals)
+    {
+        List<string> problems = [];
+        string[] lines = workflow.Split('\n');
+        List<WorkflowJob> jobs = Jobs(lines, problems);
+        List<WorkflowJob> builds = [.. jobs.Where(job => JobValue(lines, job, "runs-on") == MatrixRunner)];
+        HashSet<int> hostLines = [.. jobs.Except(builds).SelectMany(job => JobLines(lines, job, "runs-on"))];
+        int on = Array.IndexOf(lines, "on:");
+        int onEnd = on < 0 ? on : SectionEnd(lines, on);
+        for (int index = 0; index < lines.Length; index++)
+        {
+            string line = lines[index];
+            if ((index > on && index < onEnd) || line.TrimStart().StartsWith('#'))
+            {
+                continue;
+            }
+
+            foreach ((string kind, string value) in literals)
+            {
+                bool named = Regex.IsMatch(line, @"(?<![\w.-])" + Regex.Escape(value) + @"(?![\w-])");
+                if (named && !(kind == "the runner" && hostLines.Contains(index)))
+                {
+                    problems.Add($"Line {index + 1} names {kind} {value}, which only the matrix may: \"{line.Trim()}\".");
+                }
+            }
+
+            Match option = PackOptionByHand().Match(line);
+            if (option.Success)
+            {
+                problems.Add($"Line {index + 1} passes {option.Value} itself; Pack-PaperRoute.ps1 takes it from the matrix: \"{line.Trim()}\".");
+            }
+        }
+
+        if (builds.Count == 0)
+        {
+            problems.Add($"No job of release.yml runs on '{MatrixRunner}', so no build job takes its runner from the matrix.");
+        }
+
+        foreach (WorkflowJob build in builds.Where(build => !lines[build.Start..build.End].Any(line => line.Trim() == MatrixInclude)))
+        {
+            problems.Add($"The build job '{build.Key}' does not take its rows from prepare ('{MatrixInclude}').");
+        }
+
+        return problems;
+    }
+
+    // What reads the ref's name where it must not, or verifies a tag outside
+    // a tag run: see NoStepAfterPrepareReadsTheRefName.
+    private static List<string> RefNameProblems(string workflow)
+    {
+        List<string> problems = [];
+        string[] lines = workflow.Split('\n');
+        List<int> steps = StepLines(lines);
+        int meta = steps.FindIndex(index => StepName(lines[index]) == MetadataStep);
+        if (meta < 0)
+        {
+            problems.Add($"release.yml has no step \"{MetadataStep}\", after which no step may read the ref's name.");
+            return problems;
+        }
+
+        for (int k = meta + 1; k < steps.Count; k++)
+        {
+            string name = StepName(lines[steps[k]]);
+            int end = k + 1 < steps.Count ? steps[k + 1] : lines.Length;
+            string[] body = [.. lines[steps[k]..end].Where(line => !line.TrimStart().StartsWith('#'))];
+            if (name != PublishStep && body.Any(line => line.Contains("GITHUB_REF_NAME", StringComparison.OrdinalIgnoreCase) || line.Contains("github.ref_name", StringComparison.OrdinalIgnoreCase)))
+            {
+                problems.Add($"\"{name}\" (or a line after it before the next step) reads the ref's name, which in a rehearsal is the branch's.");
+            }
+
+            if (body.Any(line => line.Contains("--verify-tag", StringComparison.Ordinal)) &&
+                !body.Any(line => line.Trim() == "if: " + TagRunCondition))
+            {
+                problems.Add($"\"{name}\" passes --verify-tag without the condition '{TagRunCondition}'; a rehearsal's tag does not exist in git.");
+            }
+        }
+
+        return problems;
+    }
+
+    // What keeps a build job from testing its row as CI does: see
+    // EveryReleaseBuildJobRunsTheRowTestScript.
+    private static List<string> RowTestProblems(string workflow)
+    {
+        List<string> problems = [];
+        string[] lines = workflow.Split('\n');
+        List<WorkflowJob> builds = [.. Jobs(lines, problems).Where(job => JobValue(lines, job, "runs-on") == MatrixRunner)];
+        if (builds.Count == 0)
+        {
+            problems.Add($"No job of release.yml runs on '{MatrixRunner}', so no build job tests a row.");
+        }
+
+        foreach (WorkflowJob build in builds)
+        {
+            List<int> steps = [.. StepLines(lines).Where(index => index > build.Start && index < build.End)];
+            List<string> texts = [.. steps.Select(step => StepText(lines, step, build.End))];
+            List<int> testSteps = [];
+            foreach (string project in RowTestProjects)
+            {
+                int step = texts.FindIndex(text => text.Contains(RowTestCall(project), StringComparison.Ordinal));
+                if (step < 0)
+                {
+                    problems.Add($"The build job '{build.Key}' does not run \"{RowTestCall(project)}\".");
+                }
+                else
+                {
+                    testSteps.Add(step);
+                }
+            }
+
+            foreach (string text in texts.Where(text => text.Split('\n').Any(line => !line.TrimStart().StartsWith('#') && line.Contains("dotnet test", StringComparison.Ordinal))))
+            {
+                problems.Add($"The build job '{build.Key}' runs dotnet test itself in \"{StepName(text.Split('\n')[0])}\"; its tests go through the row-test script.");
+            }
+
+            int display = texts.FindIndex(text => text.Contains(DisplayCall, StringComparison.Ordinal));
+            if (display < 0)
+            {
+                problems.Add($"The build job '{build.Key}' gives the Windows runner no display ({DisplayCall}).");
+                continue;
+            }
+
+            if (!texts[display].Split('\n').Any(line => line.Trim() == WindowsOnly))
+            {
+                problems.Add($"The build job's display step does not run on Windows only ('{WindowsOnly}').");
+            }
+
+            if (testSteps.Count > 0 && display > testSteps.Min())
+            {
+                problems.Add($"The build job's display step comes after its first test step.");
+            }
+        }
+
+        return problems;
+    }
+
+    // The row-test script's call for a test project on the job's own row.
+    private static string RowTestCall(string project) => $"./.github/scripts/Invoke-RowTests.ps1 -Project {project} -Rid ${{{{ matrix.rid }}}}";
 
     // What is wrong with release.yml's triggers: every line under "on:" but
     // blank lines, comments and the inputs' descriptions must be the
@@ -484,4 +872,12 @@ public sealed partial class ReleaseWorkflowTests
 
     [GeneratedRegex(@"^  ([A-Za-z_][A-Za-z0-9_-]*):\s*$")]
     private static partial Regex JobKey();
+
+    // A job condition that runs the job when a job it needs did not pass.
+    [GeneratedRegex(@"\b(?:always|cancelled|failure)\(\)", RegexOptions.IgnoreCase)]
+    private static partial Regex RunsAfterFailure();
+
+    // An option that names a channel, a package id, a title or a runtime.
+    [GeneratedRegex(@"--(?:channel|packId|packTitle|runtime)\b")]
+    private static partial Regex PackOptionByHand();
 }

@@ -383,7 +383,7 @@ if ($Mode -eq 'Stage' -and $rowsMode) {
             $name = [string] (Get-JsonValue $entry 'FileName')
             $file = @($row.Files | Where-Object Name -ceq $name)[0]
             $wanted = [ordered]@{
-                PackageId = $run.PackId; Version = $run.Version
+                PackageId = $row.PackId; Version = $run.Version
                 Type = $(if ($name -cmatch '-full\.nupkg$') { 'Full' } else { 'Delta' })
                 SHA256 = $file.Sha256; Size = [string] $file.Bytes
             }

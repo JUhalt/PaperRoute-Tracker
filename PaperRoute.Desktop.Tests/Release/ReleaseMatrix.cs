@@ -9,7 +9,10 @@ namespace PaperRoute.Desktop.Tests.Release;
 // too, never a quiet default.
 internal sealed record ReleaseIdentity(string PackId, string Title, string BundleId);
 
-internal sealed record ReleaseMatrixRow(string Rid, string Runner, string Stable, string Preview, string Download);
+// PreviewIdentity is the row's own identity on the Preview track, when it
+// has one (the Windows Preview of 1.1, which installs beside 1.0.x): its
+// packId and title, with the release identity's bundle id.
+internal sealed record ReleaseMatrixRow(string Rid, string Runner, string Stable, string Preview, string Download, ReleaseIdentity? PreviewIdentity);
 
 internal sealed record ReleaseMatrix(
     ReleaseIdentity Release,
@@ -28,14 +31,18 @@ internal sealed record ReleaseMatrix(
         using JsonDocument document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
         JsonElement identities = root.GetProperty("identities");
+        ReleaseIdentity release = Identity(identities.GetProperty("release"));
         return new ReleaseMatrix(
-            Identity(identities.GetProperty("release")),
+            release,
             Identity(identities.GetProperty("rehearsal")),
             Text(root, "packAuthors"),
             Text(root, "program"),
             Text(root, "velopack"),
             [.. root.GetProperty("rows").EnumerateArray().Select(row => new ReleaseMatrixRow(
-                Text(row, "rid"), Text(row, "runner"), Text(row, "stable"), Text(row, "preview"), Text(row, "download")))]);
+                Text(row, "rid"), Text(row, "runner"), Text(row, "stable"), Text(row, "preview"), Text(row, "download"),
+                row.TryGetProperty("previewIdentity", out JsonElement preview)
+                    ? new ReleaseIdentity(Text(preview, "packId"), Text(preview, "title"), release.BundleId)
+                    : null))]);
     }
 
     // A file of the repository, by its path from the root, with plain line

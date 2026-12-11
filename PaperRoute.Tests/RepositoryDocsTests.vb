@@ -2,6 +2,7 @@
 Imports System.Collections.Generic
 Imports System.IO
 Imports System.Linq
+Imports System.Text.Json
 Imports System.Text.RegularExpressions
 Imports Microsoft.VisualStudio.TestTools.UnitTesting
 
@@ -343,26 +344,34 @@ Public Class RepositoryDocsTests
 
 
     ' #343: WinGet knows an installed PaperRoute by the Apps entry that
-    ' Velopack's Setup writes. Its key is release.yml's --packId, its name
-    ' --packTitle and its publisher --packAuthors. Each manifest version
-    ' in packaging\winget names the same three, so a rename on either side
-    ' fails here instead of in "winget upgrade".
+    ' Velopack's Setup writes. Its key is the pack's --packId, its name
+    ' --packTitle and its publisher --packAuthors, which every Stable pack
+    ' takes from the release identity of packaging\release-matrix.json
+    ' (Pack-PaperRoute.ps1; release.yml names none of them from RW2 on).
+    ' Each manifest version in packaging\winget names the same three, so a
+    ' rename on either side fails here instead of in "winget upgrade".
     <TestMethod>
     Public Sub TheWinGetManifestMatchesTheVelopackPackMetadata()
 
-        Dim workflow As String =
-            ReadDocument(
-                Path.Combine(".github", "workflows", "release.yml")
+        Dim packId As String
+        Dim packTitle As String
+        Dim packAuthors As String
+
+        Using matrix As JsonDocument =
+            JsonDocument.Parse(
+                ReadDocument(
+                    Path.Combine("packaging", "release-matrix.json")
+                )
             )
 
-        Dim packId As String =
-            PackOption(workflow, "packId")
+            Dim release As JsonElement =
+                matrix.RootElement.GetProperty("identities").GetProperty("release")
 
-        Dim packTitle As String =
-            PackOption(workflow, "packTitle")
+            packId = release.GetProperty("packId").GetString()
+            packTitle = release.GetProperty("title").GetString()
+            packAuthors = matrix.RootElement.GetProperty("packAuthors").GetString()
 
-        Dim packAuthors As String =
-            PackOption(workflow, "packAuthors")
+        End Using
 
         For Each version As String In WinGetManifestVersions()
 
@@ -613,31 +622,6 @@ Public Class RepositoryDocsTests
             key.Length + 1
         ).Trim().Trim(
             "'"c,
-            """"c
-        )
-
-    End Function
-
-
-    ' The value release.yml's vpk pack step gives an option, without its
-    ' quotes.
-    Private Shared Function PackOption(
-        workflow As String,
-        name As String
-    ) As String
-
-        Dim found As Match =
-            Regex.Match(
-                workflow,
-                "--" & name & " +(""[^""]*""|\S+)"
-            )
-
-        Assert.IsTrue(
-            found.Success,
-            "release.yml's pack step sets --" & name & "."
-        )
-
-        Return found.Groups(1).Value.Trim(
             """"c
         )
 

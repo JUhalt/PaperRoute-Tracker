@@ -18,14 +18,19 @@ public sealed record ReleaseChannelRow(
 }
 
 // The channel each copy of the new app asks its updates for (release
-// design 2.3, build 22 / MT1). Windows keeps today's "stable" and
-// "preview", so the first v1.1 Preview reaches people on today's Preview
-// channel (the maintainer's answer R3); Linux and both Macs get channels of
-// their own, so no Windows package is ever offered to them. The names are
-// written here by hand, because the view models read no repository file at
-// run time; ReleaseChannelsMatchTheReleaseMatrix ties every name to
-// packaging/release-matrix.json, which the release workflow will read once
-// it is rewritten (RW2).
+// design 2.3, build 22 / MT1). Windows keeps today's "stable", so the final
+// 1.1.0 updates an installed 1.0.x in place. The Windows Preview of 1.1 has
+// a channel of its own, "win-x64-preview", not 1.0.x's "preview": it is
+// packed under an identity of its own (the matrix's previewIdentity) and
+// installs beside 1.0.x, so no 1.0.x Preview copy is ever offered it. (This
+// replaces the answer R3, which put it on today's Preview channel; the
+// maintainer has been asked and not yet confirmed. Setting "preview" back
+// here and in the matrix, and removing its previewIdentity, undoes it.)
+// Linux and both Macs get channels of their own, so no Windows package is
+// ever offered to them. The names are written here by hand, because the
+// view models read no repository file at run time;
+// ReleaseChannelsMatchTheReleaseMatrix ties every name to
+// packaging/release-matrix.json, which the release workflow reads.
 //
 // The channel follows the process, not the machine: an Intel build run by
 // Rosetta on Apple silicon keeps asking for the Intel files it already has.
@@ -35,7 +40,7 @@ public static class ReleaseChannels
 {
     public static IReadOnlyList<ReleaseChannelRow> Rows { get; } =
     [
-        new("win-x64", OSPlatform.Windows, Architecture.X64, "stable", "preview"),
+        new("win-x64", OSPlatform.Windows, Architecture.X64, "stable", "win-x64-preview"),
         new("linux-x64", OSPlatform.Linux, Architecture.X64, "linux-x64-stable", "linux-x64-preview"),
         new("osx-arm64", OSPlatform.OSX, Architecture.Arm64, "osx-arm64-stable", "osx-arm64-preview"),
         new("osx-x64", OSPlatform.OSX, Architecture.X64, "osx-x64-stable", "osx-x64-preview"),

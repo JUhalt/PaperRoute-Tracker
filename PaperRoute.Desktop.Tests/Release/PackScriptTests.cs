@@ -23,12 +23,12 @@ public sealed partial class PackScriptTests
     private const string SignatureLine = "Invoke-Step 'packed signature checks' {";
     private const string VerdictLine = "Invoke-Step 'signature verdict' {";
 
-    // Files that may still hold a pack call until the pull requests that move
-    // them onto the packing script (CS1: the candidate script; RW2: the
-    // release workflow). A file that no longer packs must leave the list.
+    // Files that may still hold a pack call until the pull request that moves
+    // them onto the packing script (CS1: the candidate script). A file that no
+    // longer packs must leave the list; release.yml left it with RW2A, whose
+    // build jobs pack through Pack-PaperRoute.ps1.
     private static readonly string[] ShrinkingAllowList =
     [
-        ".github/workflows/release.yml",
         "ManualCertification/Build-ReleaseCandidate.ps1",
     ];
 
@@ -169,8 +169,8 @@ public sealed partial class PackScriptTests
             .Any(problem => problem.Contains("New-Pack.ps1", StringComparison.Ordinal)), "A pack argument list in a new script is not reported.");
         Assert.IsEmpty(PackingProblems(With(scripts, BuildYml, scripts[BuildYml] + "\n      # dnx vpk --version 1.2.161 pack\n")),
             "A comment that names a pack is reported as a pack.");
-        Assert.IsTrue(PackingProblems(With(scripts, ShrinkingAllowList[1], "Write-Host 'This script packs through Pack-PaperRoute.ps1 now.'\n"))
-            .Any(problem => problem.Contains(ShrinkingAllowList[1], StringComparison.Ordinal)), "A file on the allow list that no longer packs is not reported.");
+        Assert.IsTrue(PackingProblems(With(scripts, ShrinkingAllowList[0], "Write-Host 'This script packs through Pack-PaperRoute.ps1 now.'\n"))
+            .Any(problem => problem.Contains(ShrinkingAllowList[0], StringComparison.Ordinal)), "A file on the allow list that no longer packs is not reported.");
         Assert.IsNotEmpty(PackingProblems(With(scripts, PackScript, "Write-Host 'nothing'\n")), "A packing script that does not pack is not reported.");
         Assert.IsNotEmpty(PackingProblems(With(scripts, HistoricalScripts[1].Path, scripts[HistoricalScripts[1].Path]
             .Replace(HistoricalScripts[1].VersionRule, @"[ValidatePattern('^\d+\.\d+\.\d+", StringComparison.Ordinal))),
@@ -191,18 +191,17 @@ public sealed partial class PackScriptTests
             string.Join(" ", problems));
         TestContext.WriteLine("Found: " + string.Join("; ", found));
 
-        // Teeth: another version in release.yml, a call with no version, a
+        // Teeth: a call in release.yml with another version, a call with no version, a
         // variable with another version, another version in the packing
         // script and in the Desktop project are each reported.
         const string ReleaseYml = ".github/workflows/release.yml";
         const string Candidate = "ManualCertification/Build-ReleaseCandidate.ps1";
-        string pinned = "--version " + matrix.Velopack;
-        Assert.IsTrue(scripts[ReleaseYml].Contains(pinned, StringComparison.Ordinal), "release.yml has no pinned vpk call to doctor.");
+        Assert.IsTrue(scripts.ContainsKey(ReleaseYml), "release.yml was not read.");
         Assert.IsTrue(scripts[Candidate].Contains($"$velopackVersion = '{matrix.Velopack}'", StringComparison.Ordinal), "The candidate script has no version variable to doctor.");
         Assert.IsTrue(projects[DesktopProject].Contains($"Include=\"Velopack\" Version=\"{matrix.Velopack}\"", StringComparison.Ordinal), "The Desktop project has no Velopack reference to doctor.");
         (string What, Dictionary<string, string> Scripts, Dictionary<string, string> Projects)[] faults =
         [
-            ("another version in release.yml", With(scripts, ReleaseYml, scripts[ReleaseYml].Replace(pinned, "--version 1.2.160", StringComparison.Ordinal)), projects),
+            ("another version in release.yml", With(scripts, ReleaseYml, scripts[ReleaseYml] + "\n          dnx vpk --version 1.2.160 download github --channel x\n"), projects),
             ("a vpk call with no version", With(scripts, ReleaseYml, scripts[ReleaseYml] + "\n          dnx vpk download github --channel x\n"), projects),
             ("another version in a variable", With(scripts, Candidate, scripts[Candidate].Replace($"$velopackVersion = '{matrix.Velopack}'", "$velopackVersion = '1.2.160'", StringComparison.Ordinal)), projects),
             ("a literal version in the packing script", With(scripts, PackScript, scripts[PackScript].Replace("'--version', $velopack,", "'--version', '1.2.160',", StringComparison.Ordinal)), projects),
