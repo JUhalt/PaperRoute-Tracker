@@ -11,16 +11,24 @@ namespace PaperRoute.ViewModels.Startup;
 //   --test-root   every root inside the test root (StorageEnvironment.
 //                 RootOverride), for the start check; no library session
 //   --snapshot-from  the trial's read-only snapshot (TrialStartup.StartSnapshot)
-//   otherwise     the example's own session (TrialStartup.StartExample),
-//                 seeded with the command line's Online services choices: a
-//                 plain start and --example alike, as today, until W1a makes
-//                 a plain start open the person's own library behind its
-//                 three guards. Nothing here opens a person's library.
+//   --example, or a check mode
+//                 the example's own session (TrialStartup.StartExample),
+//                 seeded with the command line's Online services choices, as
+//                 today (Program.vb:49-50, 117). A check mode never opens the
+//                 person's library (start-up design 2.4b), so the trial's
+//                 checks that name no library keep the example
+//   otherwise     nothing: a plain start of a person's opens the person's own
+//                 library (start-up design question 4; build 6 W1a). Its
+//                 roots are the core's defaults, and the app opens it only
+//                 later, with this copy's hold and a storage step that passed
+//                 (DiskLibrarySession.OpenOwn), behind its guards
+//                 (OwnLibraryGuard).
 public static class SessionStart
 {
     // Begins the session the options ask for, and returns the library
-    // session the app shows, or null for a test root. The options step has
-    // accepted the test root (TestRoot.RefusalFor) and the snapshot's folder.
+    // session the app shows, or null for a test root and for a person's own
+    // library (OpensTheOwnLibrary). The options step has accepted the test
+    // root (TestRoot.RefusalFor) and the snapshot's folder.
     public static ILibrarySession? Begin(TrialOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -37,8 +45,27 @@ public static class SessionStart
             return TrialStartup.StartSnapshot(folder, options.Today ?? DateTime.Today);
         }
 
+        if (OpensTheOwnLibrary(options))
+        {
+            return null;
+        }
+
         return TrialStartup.StartExample(DateTime.Today, OnlineSettingsFrom(options));
     }
+
+    // A plain start of a person's: no library named, no test root and no
+    // check mode. Its library is the person's own.
+    public static bool OpensTheOwnLibrary(TrialOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return !options.Example && options.TestRoot is null && options.SnapshotFrom is null && !IsACheck(options);
+    }
+
+    // The trial's check modes, which run a fixed task with no person: none of
+    // them opens the person's library.
+    private static bool IsACheck(TrialOptions options) =>
+        options.SelfCheck || options.MeasureFile is not null || options.PlatformCheckFile is not null || options.StartCheckFile is not null ||
+        options.WindowCheckFile is not null || options.UpdateCheck || options.UpdateCheckAfter;
 
     // The Online services choices the command line names ("--work-offline",
     // "--services-off=<id>,<id>"), read back by the core's own reader
