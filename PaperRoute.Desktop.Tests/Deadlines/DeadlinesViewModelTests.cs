@@ -119,7 +119,18 @@ public sealed class DeadlinesViewModelTests : StorageCheckedTests
 
         public string Last => Notices.Count > 0 ? Notices[^1] : string.Empty;
 
-        public void Notice(string text) => Notices.Add(text);
+        // A line that faults as it is shown, as a listener of the window may.
+        public Predicate<string>? Faults { get; set; }
+
+        public void Notice(string text)
+        {
+            if (Faults?.Invoke(text) == true)
+            {
+                throw new InvalidOperationException("The line could not be shown.");
+            }
+
+            Notices.Add(text);
+        }
 
         public void Show(StandingNotice notice)
         {
@@ -526,6 +537,29 @@ public sealed class DeadlinesViewModelTests : StorageCheckedTests
         Assert.AreEqual(LibrarySaveReport.CouldNotSave("The disk is full."), harness.Log.Last);
     }
 
+    // A reminder gone from its record since the list was filled: the core's
+    // refusal is an in-window notice (map rows 10 and 12), nothing is saved.
+    // A fault after the save is no refusal: it goes on to the error path
+    // (LibrarySaveReport), and the saved change stays.
+    [TestMethod]
+    public void OnlyTheChangesOwnRefusalIsANotice()
+    {
+        var harness = new Harness(Library()).Saving(SaveOutcome.Saved(null));
+        harness.Show();
+        DeadlineActionViewModel done = harness.Row("Draft the cover letter").Action(DeadlineActionKind.Done);
+        Find(harness, "Letter paper").Reminders.RemoveAt(0);
+        harness.Page.RunAsync(done).GetAwaiter().GetResult();
+        Assert.AreEqual("This reminder no longer exists.", harness.Log.Last);
+        Assert.AreEqual(0, harness.Session.SavesAsked);
+
+        harness.Log.Faults = text => text.StartsWith("Saved locally", StringComparison.Ordinal);
+        DeadlineActionViewModel pilot = harness.Row("Outline the pilot study").Action(DeadlineActionKind.Done);
+        Assert.ThrowsExactly<InvalidOperationException>(() => harness.Page.RunAsync(pilot).GetAwaiter().GetResult());
+        Assert.AreEqual(1, harness.Session.SavesAsked);
+        Assert.IsTrue(Find(harness, "Pilot paper").Reminders[0].IsCompleted, "The saved change stays.");
+        Assert.IsFalse(harness.Log.Notices.Contains("The line could not be shown."), "The fault is not shown as a refusal.");
+    }
+
     // Set Deadline on a revision with no date writes the latest decision's deadline.
     [TestMethod]
     public void SetDeadlineWritesTheLatestDecision()
@@ -637,6 +671,28 @@ public sealed class DeadlinesViewModelTests : StorageCheckedTests
 
         Assert.AreEqual(PageRequest.ManuscriptAt(Find(harness, "Waiting paper").Id), harness.Navigator.Current);
         Assert.AreEqual(PageKey.Manuscript, harness.Made.Last().Key);
+    }
+
+    // OpenDeadline (:367-371): a follow-up opens the real manuscript page at
+    // its Submissions section when the page has that section (ShowSection;
+    // another item of the port builds it), else at the page's first.
+    [TestMethod]
+    public void OpenAFollowUpLandsOnTheSubmissionsSection()
+    {
+        var harness = new Harness(Library());
+        var catalog = new PageCatalog(PageCatalog.Standard.Rows.Select(row => row.Key == PageKey.Deadlines || row.Key == PageKey.Manuscript ? row : row with { Make = _ => new FakePage(row.Key) }));
+        var navigator = new Navigator(catalog, harness.Session, harness.Log, new QueuedUiDispatcher(), new ManualDebouncer());
+        Assert.IsTrue(navigator.GoAsync(PageRequest.ForPage(PageKey.Deadlines)).GetAwaiter().GetResult());
+        var page = (DeadlinesViewModel)navigator.CurrentPage!;
+
+        page.Rows.Single(row => row.Title == "Follow up with Journal of Tests").Action(DeadlineActionKind.Open).RunCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+
+        var manuscript = (PaperRoute.ViewModels.ManuscriptPage.ManuscriptEditorViewModel)navigator.CurrentPage!;
+        Assert.AreEqual(Find(harness, "Waiting paper").Id, navigator.Current?.ManuscriptId);
+        bool hasSubmissions = manuscript.Sections.Any(section => section.Key == PaperRoute.ViewModels.ManuscriptPage.ManuscriptSectionKeys.Submissions);
+        Assert.AreEqual(
+            hasSubmissions ? PaperRoute.ViewModels.ManuscriptPage.ManuscriptSectionKeys.Submissions : manuscript.Sections[0].Key,
+            manuscript.SelectedSection?.Key);
     }
 
     // The list's stops (DeadlineList.vb:772-793): Up and Down between rows,

@@ -557,23 +557,33 @@ public sealed partial class DeadlinesViewModel : ObservableObject, IPage
             return;
         }
 
-        SaveOutcome outcome;
-        try
-        {
-            outcome = await LibrarySaveReport.ChangeAndSaveAsync(
-                _session,
-                _services.Interactions,
-                () =>
+        // The record no longer has the item (map row 10: an in-window notice).
+        // Only the change's own refusal is caught: a fault of the save, or of
+        // a listener after it, goes on to the error path.
+        string? refused = null;
+        SaveOutcome outcome = await LibrarySaveReport.ChangeAndSaveAsync(
+            _session,
+            _services.Interactions,
+            () =>
+            {
+                DateTime? previous;
+                try
                 {
-                    DateTime? previous = DeadlineService.SetDate(manuscript, item, newDate);
-                    return () => DeadlineService.SetDate(manuscript, item, previous);
-                },
-                CancellationToken.None);
-        }
-        catch (InvalidOperationException refused)
+                    previous = DeadlineService.SetDate(manuscript, item, newDate);
+                }
+                catch (InvalidOperationException refusal)
+                {
+                    refused = refusal.Message;
+                    return null;
+                }
+
+                return () => DeadlineService.SetDate(manuscript, item, previous);
+            },
+            CancellationToken.None);
+
+        if (refused is not null)
         {
-            // The record no longer has the item (map row 10: an in-window notice).
-            _services.Interactions.Notice(refused.Message);
+            _services.Interactions.Notice(refused);
             Fill();
             return;
         }
@@ -590,27 +600,35 @@ public sealed partial class DeadlinesViewModel : ObservableObject, IPage
             return;
         }
 
-        SaveOutcome outcome;
-        try
-        {
-            outcome = await LibrarySaveReport.ChangeAndSaveAsync(
-                _session,
-                _services.Interactions,
-                () =>
+        // Map row 12: the change's own refusal is an in-window notice.
+        string? refused = null;
+        SaveOutcome outcome = await LibrarySaveReport.ChangeAndSaveAsync(
+            _session,
+            _services.Interactions,
+            () =>
+            {
+                ManuscriptReminder reminder;
+                try
                 {
-                    ManuscriptReminder reminder = DeadlineService.Complete(manuscript, item, _session.Today);
-                    return () =>
-                    {
-                        reminder.IsCompleted = false;
-                        reminder.CompletedDate = null;
-                    };
-                },
-                CancellationToken.None);
-        }
-        catch (InvalidOperationException refused)
+                    reminder = DeadlineService.Complete(manuscript, item, _session.Today);
+                }
+                catch (InvalidOperationException refusal)
+                {
+                    refused = refusal.Message;
+                    return null;
+                }
+
+                return () =>
+                {
+                    reminder.IsCompleted = false;
+                    reminder.CompletedDate = null;
+                };
+            },
+            CancellationToken.None);
+
+        if (refused is not null)
         {
-            // Map row 12: an in-window notice.
-            _services.Interactions.Notice(refused.Message);
+            _services.Interactions.Notice(refused);
             Fill();
             return;
         }
