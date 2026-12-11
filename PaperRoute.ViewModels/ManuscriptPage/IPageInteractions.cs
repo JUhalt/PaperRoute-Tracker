@@ -39,6 +39,18 @@ public interface IPageInteractions
     Task<bool> ConfirmDeleteManuscriptAsync(string title) => Task.FromResult(false);
 
     // == Versions: Browse... and Open file (#426, build 11, VERSIONS) ==
+    // Browse... in a version's edit mode: the system's file picker, titled
+    // and filtered as VersionTexts says; the local path chosen, or null for
+    // Cancel. With no window to open it from, null.
+    Task<string?> ChooseVersionFileAsync() => Task.FromResult<string?>(null);
+
+    // Open File: the file in the program the system opens it with; true when
+    // the system took it. With no window to open it from, false.
+    Task<bool> OpenVersionFileAsync(string path) => Task.FromResult(false);
+
+    // Delete Version's question (caption VersionTexts.DeleteCaption, Yes and
+    // No, No by default): true only for Yes. With no window to ask in, false.
+    Task<bool> ConfirmDeleteVersionAsync(string question) => Task.FromResult(false);
 
     // == Submissions: its questions and file choosers (#427, build 12, SUBMISSIONS) ==
 }
