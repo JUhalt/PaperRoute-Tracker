@@ -15,9 +15,19 @@ Developer builds, including the CI smoke-test artifact, intentionally do not rep
 
 ## Supported versions
 
-PaperRoute supports Windows 11 on x64 computers. Windows 10 and Windows on ARM may work, but they are not tested.
+PaperRoute 1.1 supports Windows 11 on x64 computers; Ubuntu 24.04 or later on x64 computers; and macOS 15 Sequoia or later on Macs with Apple silicon or an Intel processor. Windows 10 and Windows on ARM may work, but they are not tested. Other Linux distributions may work, but they are not tested. PaperRoute 1.0.x supports Windows 11 on x64 computers only. The oldest macOS is the newer of the oldest that PaperRoute's runtime, .NET 10, supports (macOS 15) and the oldest that its interface library, Avalonia 12.1.6, supports (macOS 14).
 
-Only the 0.9 releases are supported for updating straight to 1.0. An older version's update check offers 1.0 as well: the migration tests cover that update, but no release certification does, so create a backup with **Settings → Backup Library...** first.
+Only the 0.9 releases are supported for updating straight to 1.0. An older version's update check offers 1.0 as well: the migration tests cover that update, but no release certification does, so create a backup with **Settings → Backup Library...** first. A 1.1 Preview installs on Windows beside 1.0.x and reads and writes the same Schema 9 library, so make a backup with 1.0.x before you try one.
+
+## Trying the 1.1 Preview
+
+PaperRoute 1.1 has a new interface, and runs on Windows, Linux and macOS. Its Previews come before the Stable 1.1, and the first Preview's release notes list what works in it and what does not yet.
+
+- **Make a backup with 1.0.x first** (**Settings → Backup Library...**), and keep it until 1.1 is Stable.
+- **The Preview uses the same Schema 9 library as 1.0.x** and migrates no data, so 1.0.x still opens a library the Preview has used, and a change saved in one shows in the other. They share their settings too. Close one before you open the other.
+- **On Windows, the Preview installs beside 1.0.x**, as a separate app, **PaperRoute Tracker Preview**, in `%LocalAppData%\JUhalt.PaperRouteTracker.Preview`, with its own update channel. It does not update or remove 1.0.x, and 1.0.x is never offered it. Uninstalling the Preview leaves 1.0.x and the library as they were.
+- **On Linux and macOS** there is no 1.0.x. To bring your library from Windows, restore a backup made by 1.0.x with **Import & Export > Restore Backup...** in the Preview. The [privacy policy](PRIVACY.md) names the data folder on each system.
+- The User Guide's [Installing](docs/guide-v11/installing.md) page says which file is yours, what each system shows the first time, and how to go back.
 
 ## Before upgrading
 
