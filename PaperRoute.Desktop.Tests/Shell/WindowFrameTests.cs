@@ -308,7 +308,7 @@ public sealed class WindowFrameTests : StorageCheckedTests
     // held during that load is not written by the close: it would write the
     // settings that load read (or the defaults it fell back to), so its loss
     // loses nothing a person changed; it is written only if the interface thread
-    // runs again. The window maps the shutdown's reason, and only it, to
+    // runs again. The window maps the shutdown's reasons, and only them, to
     // this step (WindowClosingEventArgs cannot be made outside Avalonia).
     //
     // The worker is released from a thread of the test's own, which has
@@ -374,10 +374,20 @@ public sealed class WindowFrameTests : StorageCheckedTests
         Assert.IsTrue(saveLater, "The held save was not written when the interface thread ran again.");
         Assert.IsTrue(writtenLater, "The held save wrote no settings.json when the interface thread ran again.");
 
-        Assert.AreEqual(CloseKind.Shutdown, MainWindow.KindOf(WindowCloseReason.OSShutdown));
-        foreach (WindowCloseReason reason in Enum.GetValues<WindowCloseReason>().Where(reason => reason != WindowCloseReason.OSShutdown))
+        // The reasons a shutdown close comes with (library save window design
+        // W-5): OSShutdown everywhere, and on Windows a log-off, which the
+        // platform asks for as ApplicationShutdown; every other close is
+        // ordinary (LibrarySaveWindowTests.AWindowsLogOffClosesAsAShutdown).
+        foreach (bool programmatic in new[] { false, true })
         {
-            Assert.AreEqual(CloseKind.Ordinary, MainWindow.KindOf(reason), $"{reason} is an ordinary close.");
+            foreach (bool onWindows in new[] { false, true })
+            {
+                Assert.AreEqual(CloseKind.Shutdown, MainWindow.KindOf(WindowCloseReason.OSShutdown, programmatic, onWindows));
+                foreach (WindowCloseReason reason in Enum.GetValues<WindowCloseReason>().Where(reason => reason is not WindowCloseReason.OSShutdown and not WindowCloseReason.ApplicationShutdown))
+                {
+                    Assert.AreEqual(CloseKind.Ordinary, MainWindow.KindOf(reason, programmatic, onWindows), $"{reason} is an ordinary close.");
+                }
+            }
         }
     }
 
