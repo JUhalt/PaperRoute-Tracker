@@ -362,6 +362,42 @@ public sealed partial class ReleaseJobTests
         AssertTeeth(doctored.Select(item => (item.Name, DocumentProblems(item.Workflow, item.Verifier), item.Workflow + item.Verifier != workflow + verifier)));
     }
 
+    // #437, RW2B: a rehearsal can neither publish nor tag through a script
+    // that release.yml runs, since the release job's token may write and
+    // the text tests above read only the workflow. Fails when a script under
+    // .github/scripts writes to GitHub's API (POST, PATCH, PUT or DELETE),
+    // sends draft=false or make_latest, runs gh release create, edit, delete
+    // or upload, runs git tag or git push, or gives vpk --publish true; the
+    // workflow's own steps are judged by the tests above. A comment line is
+    // not code.
+    [TestMethod]
+    public void NoScriptTheReleaseRunsCanPublishOrTag()
+    {
+        string root = ReleaseMatrix.RepositoryRoot();
+        Dictionary<string, string> scripts = Directory.GetFiles(Path.Combine(root, ".github", "scripts"))
+            .Select(path => ".github/scripts/" + Path.GetFileName(path))
+            .ToDictionary(path => path, ReleaseMatrix.ReadRepositoryFile, StringComparer.Ordinal);
+        Assert.IsTrue(scripts.ContainsKey(Verifier) && scripts.ContainsKey(RulesFile), "The release scripts were not found under .github/scripts.");
+        Assert.IsEmpty(ScriptProblems(scripts), string.Join(" ", ScriptProblems(scripts)));
+
+        (string Name, string Script, string What, string With)[] doctored =
+        [
+            ("the verifier publishes", Verifier, "function Get-DraftRelease {", "function Get-DraftRelease {\n    gh api --method PATCH \"repos/$Repository/releases/1\" -F draft=false"),
+            ("the verifier sets Latest", Verifier, "function Get-DraftRelease {", "function Get-DraftRelease {\n    $x = @{ make_latest = 'true' }"),
+            ("the rules push a tag", RulesFile, "function Get-DraftId {", "function Get-DraftId {\n    git push origin --tags"),
+            ("the rules make a tag", RulesFile, "function Get-DraftId {", "function Get-DraftId {\n    & git tag rehearsal-1"),
+            ("the rules make a release", RulesFile, "function Get-DraftId {", "function Get-DraftId {\n    gh release create v1.1.0"),
+            ("the rules let vpk publish", RulesFile, NeverPublish, "'--publish', 'true'"),
+            ("a REST write", RulesFile, "function Get-DraftId {", "function Get-DraftId {\n    Invoke-RestMethod -Method Delete -Uri $uri"),
+        ];
+        AssertTeeth(doctored.Select(item =>
+        {
+            Dictionary<string, string> copy = new(scripts, StringComparer.Ordinal) { [item.Script] = Changed(scripts[item.Script], item.What, item.With) };
+            return (item.Name, ScriptProblems(copy), copy[item.Script] != scripts[item.Script]);
+        }));
+        TestContext.WriteLine($"{scripts.Count} scripts read; {doctored.Length} doctored copies reported.");
+    }
+
     // Each doctored copy must differ from the file and be reported.
     private static void AssertTeeth(IEnumerable<(string Name, List<string> Problems, bool Doctored)> doctored)
     {
@@ -760,6 +796,23 @@ public sealed partial class ReleaseJobTests
         return problems;
     }
 
+    private static List<string> ScriptProblems(Dictionary<string, string> scripts)
+    {
+        List<string> problems = [];
+        foreach ((string path, string text) in scripts.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            foreach (string line in text.Split('\n').Where(line => !line.TrimStart().StartsWith('#')))
+            {
+                if (ScriptWrite().IsMatch(line))
+                {
+                    problems.Add($"{path} can publish or tag: \"{line.Trim()}\".");
+                }
+            }
+        }
+
+        return problems;
+    }
+
     // ---------------------------------------------------------------- reading
 
     // A job under "jobs:", from its key's line to the line after its last.
@@ -902,4 +955,10 @@ public sealed partial class ReleaseJobTests
     // made by gh.
     [GeneratedRegex(@"(?:^\s*|[;&|(]\s*)git\s+(?:tag|push)\b|--method\s+(?:POST|PATCH|PUT|DELETE)\b[^\n]*git/(?:refs|tags)|gh\s+release\s+create\b", RegexOptions.IgnoreCase)]
     private static partial Regex TagWriting();
+
+    // A script line that can publish a release or make a tag: a write to
+    // GitHub's API, draft=false or make_latest, a gh release command that
+    // changes a release, git tag or git push, or vpk's --publish true.
+    [GeneratedRegex(@"(?:--method|-X|-Method)\s+['""]?(?:POST|PATCH|PUT|DELETE)\b|draft\s*[=:]\s*['""]?false|make_latest|gh\s+release\s+(?:create|edit|delete|delete-asset|upload)\b|(?:^|[\s;&|(])git\s+(?:tag|push)\b|--publish['"",\s]+true\b", RegexOptions.IgnoreCase)]
+    private static partial Regex ScriptWrite();
 }
