@@ -109,6 +109,18 @@
                 </Grid>
 
                 <!-- == Check for Updates (#435, build 20, UPDATENOTICE): on in every library, a read-only one too == -->
+                <Grid Classes="settings-row" ColumnDefinitions="260,Auto">
+                  <Button x:Name="CheckForUpdatesButton" Grid.Column="1" Content="Check for Updates"
+                          Command="{Binding CheckForUpdatesCommand}"
+                          ToolTip.Tip="{Binding CheckForUpdatesHint}"
+                          AutomationProperties.AutomationId="Settings.CheckForUpdates"
+                          AutomationProperties.HelpText="{Binding CheckForUpdatesHint}" />
+                </Grid>
+                <TextBlock x:Name="UpdateCheckResult" Classes="settings-help" TextWrapping="Wrap"
+                           Text="{Binding UpdateOffer.CheckResult}"
+                           IsVisible="{Binding UpdateOffer.CheckResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           AutomationProperties.AutomationId="Settings.UpdateCheckResult"
+                           AutomationProperties.LiveSetting="Polite" />
               </StackPanel>
             </Border>
 
