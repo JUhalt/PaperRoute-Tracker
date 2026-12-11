@@ -1,4 +1,5 @@
 using PaperRoute.ViewModels.ManuscriptPage.Authors;
+using PaperRoute.ViewModels.ManuscriptPage.Overview;
 using PaperRoute.ViewModels.Recovery;
 using PaperRoute.ViewModels.Shell;
 
@@ -38,7 +39,8 @@ public sealed partial class ManuscriptEditorViewModel : IDraftSource
     // on the draft's own clone, so nothing on the page changes), and the
     // Authors section's open New person and New affiliation forms as records
     // of the draft's library. A journal typed in the Overview's Add a journal
-    // form cannot go: the core's draft holds no journals.
+    // form cannot go as a journal (the core's draft holds none): its name
+    // goes in as the target journal's text, unlinked.
     public RecoveryDraft? DraftForRecovery(string reason)
     {
         if (!HasUnsavedWork)
@@ -84,6 +86,19 @@ public sealed partial class ManuscriptEditorViewModel : IDraftSource
         foreach (IManuscriptSection section in Sections)
         {
             section.ApplyPending(target, PendingUse.Draft);
+        }
+
+        // The Overview's open Add a journal form: its Add would make the
+        // journal and choose it as the target. A draft holds no journals, so
+        // the typed name goes in as the target journal's text, unlinked, as a
+        // journal added on the page does (L-10).
+        foreach (OverviewSection overview in Sections.OfType<OverviewSection>())
+        {
+            if (overview.HasPendingInput() && overview.Chooser is { HasFormInput: true } chooser && !string.IsNullOrWhiteSpace(chooser.NewName))
+            {
+                target.TargetJournal = chooser.NewName.Trim();
+                target.TargetJournalId = null;
+            }
         }
     }
 

@@ -24,6 +24,7 @@ using PaperRoute.ViewModels.Notices;
 using PaperRoute.ViewModels.Recovery;
 using PaperRoute.ViewModels.Recovery.Notices;
 using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Shared;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop.Tests.Recovery;
@@ -375,6 +376,60 @@ public sealed class DraftNoticeTests : StorageCheckedTests
         Assert.AreEqual(0, rig.Session.Store.Writes, "Nothing was saved.");
     }
 
+    // R-8 with the Overview's open Add a journal form: Add would make the
+    // journal and choose it as the target, but a draft holds no journals, so
+    // the typed name goes in as the target journal's text, unlinked (as
+    // L-10's journal added on the page), and the page keeps its form.
+    [TestMethod]
+    public async Task ADraftHoldsTheOpenAddAJournalFormsNameAsTheTargetJournal()
+    {
+        Manuscript paper = Papers.Paper("A Study of Tests", journal: "J. Tests");
+        paper.TargetJournalId = s_journal;
+        var rig = await Rig.Start(_data, paper);
+        ManuscriptEditorViewModel page = await rig.Open(paper.Id);
+        JournalChooserViewModel chooser = rig.Overview.Chooser;
+        chooser.OpenCommand.Execute(null);
+        chooser.StartAddingCommand.Execute(null);
+        chooser.NewName = "  A Review Typed Here  ";
+        Assert.IsTrue(chooser.HasFormInput, "The form holds no typed text.");
+
+        Assert.IsTrue(rig.Drafts.WriteFrom(page, RecoveryReasons.Error));
+
+        RecoveryDraft draft = ReadMain() ?? throw new AssertFailedException("No draft was written.");
+        Assert.AreEqual(("A Review Typed Here", (Guid?)null), (draft.Manuscript.TargetJournal, draft.Manuscript.TargetJournalId));
+        Assert.IsNull(draft.UnsavedLibrary, "The typed journal made a library part.");
+        Assert.AreEqual(("J. Tests", (Guid?)s_journal, "  A Review Typed Here  "), (page.Copy.Working.TargetJournal, page.Copy.Working.TargetJournalId, chooser.NewName),
+            "The page's copy or its form changed.");
+    }
+
+    // A new page's draft is keyed by its new id: a later start keeps it and
+    // does not offer it (the library does not hold that id), and the page's
+    // first save, which creates the record, deletes it.
+    [TestMethod]
+    public async Task ANewPagesDraftIsKeyedByItsNewId()
+    {
+        Manuscript other = Papers.Paper("Another Study");
+        var rig = await Rig.Start(_data, other);
+        rig.Shell.OfferRecoveryDrafts();
+        PageRequest request = PageRequest.NewManuscript();
+        Assert.IsTrue(await rig.Shell.Navigator.GoAsync(request), "The new page did not show.");
+        ManuscriptEditorViewModel page = rig.Page;
+        rig.Overview.TitleText.Text = "A Study Begun Here";
+
+        Assert.IsTrue(rig.ErrorPath().WriteDraft(RecoveryReasons.Error), "The new page gave no draft.");
+
+        RecoveryDraft draft = ReadMain() ?? throw new AssertFailedException("No draft was written.");
+        Assert.AreEqual((request.ManuscriptId, request.ManuscriptId, "A Study Begun Here"), (draft.ManuscriptId, draft.Manuscript.Id, draft.Manuscript.Title));
+        var next = new RecoveryDrafts(_data);
+        next.ReadAtStart([other.Id]);
+        next.OpenWith(_ => Task.FromResult(true));
+        Assert.IsEmpty(next.Offers, "A later start offered a draft of a record the library does not hold.");
+
+        Assert.IsTrue(await page.SaveAsync(), "The new manuscript's save did not go through.");
+        Assert.AreEqual("A Study Begun Here", rig.Session.Store.Find(request.ManuscriptId)?.Title);
+        Assert.IsFalse(File.Exists(MainFile), "The first save left the new page's draft.");
+    }
+
     // R-9: every route that opens a manuscript (a request, a waypoint's
     // section, a card, the notice's Open) offers its waiting draft first.
     [TestMethod]
@@ -429,6 +484,8 @@ public sealed class DraftNoticeTests : StorageCheckedTests
         page.PageInteractions = new DeleteAnswers(confirm: false);
         await page.DeleteManuscriptCommand.ExecuteAsync(null);
         Assert.IsTrue(File.Exists(MainFile), "A cancelled delete took the draft.");
+        Assert.AreEqual(("A Study of Tests", true, (Guid?)paper.Id), (rig.Session.Store.Find(paper.Id)?.Title, page.HasUnsavedWork, rig.Shell.Navigator.Current?.ManuscriptId),
+            "A cancelled delete changed the record or left the page.");
 
         page.PageInteractions = new DeleteAnswers(confirm: true);
         await page.DeleteManuscriptCommand.ExecuteAsync(null);
