@@ -45,8 +45,8 @@ Page/Manuscript/Overview	15,62	#424	built	5a: the manuscript page's Overview (15
 Page/Manuscript/Overview/Links	63	#424	planned	5b: Add / Edit Link (63) becomes each related link row edited in place on the Overview's Links card
 Page/Manuscript/Overview/ShortlistEditor	70	#424	planned	5b: Shortlist journal (70) becomes an editor that expands under the shortlist row
 # == Authors (#424, build 9, AUTHORS) ==
-Page/Manuscript/Authors	16	#424	planned	5a: the manuscript page's Authors section (16)	The catalog keys this section's editor (ManuscriptAuthorForm, to Page/Manuscript/Authors/AuthorRow), not the section.
-Page/Manuscript/Authors/AuthorRow	64	#424	planned	5b: Add / Edit Author, manuscript (64) becomes an expanded author row in the Authors section
+Page/Manuscript/Authors	16	#424	built	5a: the manuscript page's Authors section (16)	The catalog keys this section's editor (ManuscriptAuthorForm, to Page/Manuscript/Authors/AuthorRow), not the section.
+Page/Manuscript/Authors/AuthorRow	64	#424	built	5b: Add / Edit Author, manuscript (64) becomes an expanded author row in the Authors section
 Page/Manuscript/Versions	17	#426	planned	5a: the manuscript page's Versions section (17)	The catalog keys this section's editor (ManuscriptVersionEditForm, to Page/Manuscript/Versions/VersionEditor), not the section.
 Page/Manuscript/Versions/VersionEditor	61	#426	planned	5b: Add / Edit Version (61) becomes the edit mode of the Versions section's details pane
 Page/Manuscript/Submissions	18,19,20,21,22	#427	planned	5a: the manuscript page's Submissions section (18); the submission detail pane (19) and its tabs (20-22) become native panels in it

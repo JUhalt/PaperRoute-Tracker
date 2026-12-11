@@ -76,6 +76,8 @@ internal static class TargetSurfaceCatalog
         // == Part/JournalChooser, the Journal Library chooser (#424, OVERVIEW) ==
 
         // == Manuscript, Authors (#424): Page/Manuscript/Authors/... ==
+        new TargetSurface("Page/Manuscript/Authors", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Authors.AuthorsSurfaces.Rows) { State = "rows" },
+        new TargetSurface("Page/Manuscript/Authors/AuthorRow", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Authors.AuthorsSurfaces.Editing) { State = "editing" },
 
         // == Manuscript, Versions (#426): Page/Manuscript/Versions/... ==
 
