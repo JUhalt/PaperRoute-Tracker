@@ -615,9 +615,16 @@ jobs:
         shell: pwsh
         run: |
           Import-Module ./.github/scripts/ReleaseRules.psm1
+          # A list that fails once is read again: without the id, no step
+          # deletes a rehearsal's draft.
           for ($try = 1; ; $try++) {
               $json = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --paginate --slurp
-              if ($LASTEXITCODE -ne 0) { throw 'Cannot list the releases to find the draft.' }
+              if ($LASTEXITCODE -ne 0) {
+                  if ($try -ge 5) { throw 'Cannot list the releases to find the draft.' }
+                  Write-Host "Listing the releases failed (try $try); reading again in 5 s."
+                  Start-Sleep -Seconds 5
+                  continue
+              }
               $releases = @(($json | Out-String) | ConvertFrom-Json -NoEnumerate | ForEach-Object { $_ } | ForEach-Object { $_ })
               if ($try -ge 5 -or @($releases | Where-Object { $null -ne $_ -and [string] $_.tag_name -ceq $env:TAG }).Count -gt 0) { break }
               Write-Host "No release carries $env:TAG yet (try $try); reading again in 5 s."
