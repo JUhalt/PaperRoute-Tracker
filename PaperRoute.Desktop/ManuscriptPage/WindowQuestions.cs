@@ -133,6 +133,25 @@ internal sealed class WindowQuestions(Control view) : IPageInteractions
         return await QuestionWindow.AskAsync(owner, asked) == 0;
     }
 
+    // Open File on a program or script: today's question, Yes and No, No by
+    // default and for Esc (FileOpenService.vb:59-77).
+    public async Task<bool> ConfirmOpenProgramAsync(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (TopLevel.GetTopLevel(view) is not Window { IsVisible: true } owner)
+        {
+            return false;
+        }
+
+        var asked = new AskedQuestion(
+            ViewModels.ManuscriptPage.Versions.VersionTexts.OpenProgramCaption,
+            ViewModels.ManuscriptPage.Versions.VersionTexts.OpenProgramQuestion(path),
+            [new QuestionChoice("_Yes"), new QuestionChoice("_No")],
+            DefaultChoice: 1,
+            CancelChoice: 1);
+        return await QuestionWindow.AskAsync(owner, asked) == 0;
+    }
+
     // == Submissions: its questions and file choosers (#427, build 12, SUBMISSIONS) ==
 
     private static int IndexOf(IReadOnlyList<SaveChoice> choices, SaveChoice choice)

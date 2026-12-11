@@ -582,6 +582,38 @@ public sealed partial class VersionsSectionTests : StorageCheckedTests
         Assert.HasCount(2, page.Frame.Copy.Working.Versions);
     }
 
+    // A version whose file is a program or script opens only after today's
+    // question (FileOpenService, #117) says Yes; No leaves it closed, and a
+    // document is opened without the question.
+    [TestMethod]
+    public async Task OpenFileAsksBeforeAProgramOrScript()
+    {
+        string program = WriteFile("letter.exe");
+        string document = WriteFile("letter.docx");
+        Manuscript paper = Paper(Version(Draft, "Program", new DateTime(2026, 3, 5), program, managed: false), Version(Sent, "Document", new DateTime(2026, 4, 1), document, managed: false));
+        paper.CurrentVersionId = Draft;
+        Page page = await Page.Open(paper);
+
+        await page.Section.OpenFileCommand.ExecuteAsync(null);
+        CollectionAssert.AreEqual(new[] { program }, page.Questions.ProgramsAsked);
+        Assert.IsEmpty(page.Questions.Opened, "A program was opened after No.");
+        Assert.AreEqual(string.Empty, page.Section.Message);
+        Assert.AreEqual(
+            "This file is a program or script, not a document:" + Environment.NewLine + Environment.NewLine + program +
+            Environment.NewLine + Environment.NewLine + "Windows will run it if you open it. Open it anyway?",
+            VersionTexts.OpenProgramQuestion(program));
+        Assert.AreEqual("Open a Program?", VersionTexts.OpenProgramCaption);
+
+        page.Questions.ProgramAnswer = true;
+        await page.Section.OpenFileCommand.ExecuteAsync(null);
+        CollectionAssert.AreEqual(new[] { program }, page.Questions.Opened);
+
+        page.Section.SelectedRow = page.Section.Rows[1];
+        await page.Section.OpenFileCommand.ExecuteAsync(null);
+        Assert.HasCount(2, page.Questions.ProgramsAsked, "A document asked the program question.");
+        CollectionAssert.AreEqual(new[] { program, document }, page.Questions.Opened);
+    }
+
     // The page's Save applies an edit mode that passes its checks, as Add
     // Version would, and stops on one that does not, beside its field.
     [TestMethod]

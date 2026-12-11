@@ -64,6 +64,13 @@ public static class VersionTexts
 
     public const string CouldNotOpen = "PaperRoute could not open this file.";
 
+    // The question before a program or script is opened (FileOpenService.AskToOpen, #117).
+    public const string OpenProgramCaption = "Open a Program?";
+
+    public static string OpenProgramQuestion(string path) =>
+        "This file is a program or script, not a document:" + Environment.NewLine + Environment.NewLine + path +
+        Environment.NewLine + Environment.NewLine + "Windows will run it if you open it. Open it anyway?";
+
     // The Delete confirmation, which stays a question (target map: destructive confirmation).
     public const string DeleteCaption = "Delete Manuscript Version?";
 

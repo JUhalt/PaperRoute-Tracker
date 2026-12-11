@@ -254,7 +254,9 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
     }
 
     // Open File: the file in the system's own program, through the page.
-    // A file that is not there says so, and the record stays.
+    // A file that is not there says so, and the record stays. A program or
+    // script is opened only after the person says Yes (FileOpenService,
+    // #117): a restored backup can put any path behind the button.
     [RelayCommand(CanExecute = nameof(CanOpen))]
     private async Task OpenFileAsync()
     {
@@ -267,6 +269,12 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
         if (!File.Exists(path))
         {
             Message = VersionTexts.FileNotFound + Environment.NewLine + Environment.NewLine + path + Environment.NewLine + Environment.NewLine + VersionTexts.RecordPreserved;
+            return;
+        }
+
+        if (ProgramFileRule.IsProgramOrScript(path) && !await _frame.PageInteractions.ConfirmOpenProgramAsync(path))
+        {
+            Message = string.Empty;
             return;
         }
 

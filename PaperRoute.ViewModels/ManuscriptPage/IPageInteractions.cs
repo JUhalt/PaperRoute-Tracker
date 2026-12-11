@@ -52,6 +52,12 @@ public interface IPageInteractions
     // No, No by default): true only for Yes. With no window to ask in, false.
     Task<bool> ConfirmDeleteVersionAsync(string question) => Task.FromResult(false);
 
+    // Open File on a program or script (ProgramFileRule): today's question
+    // (FileOpenService.AskToOpen; caption VersionTexts.OpenProgramCaption,
+    // Yes and No, No by default): true only for Yes. With no window to ask
+    // in, false, and the file stays closed.
+    Task<bool> ConfirmOpenProgramAsync(string path) => Task.FromResult(false);
+
     // == Submissions: its questions and file choosers (#427, build 12, SUBMISSIONS) ==
 }
 

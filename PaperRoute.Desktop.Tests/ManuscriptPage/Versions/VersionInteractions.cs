@@ -39,4 +39,15 @@ internal sealed class VersionInteractions : IPageInteractions
         Questions.Add(question);
         return Task.FromResult(DeleteAnswer);
     }
+
+    // The answer to Open File's question before a program or script.
+    public bool ProgramAnswer { get; set; }
+
+    public List<string> ProgramsAsked { get; } = [];
+
+    public Task<bool> ConfirmOpenProgramAsync(string path)
+    {
+        ProgramsAsked.Add(path);
+        return Task.FromResult(ProgramAnswer);
+    }
 }
