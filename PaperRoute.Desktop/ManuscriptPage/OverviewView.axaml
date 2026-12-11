@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:overview="using:PaperRoute.ViewModels.ManuscriptPage.Overview"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.OverviewView"
+             x:DataType="overview:OverviewSection">
+  <!--
+    The Overview section (build 9's design 2.2 and 6; V1a): today's cards
+    (EditManuscriptForm.vb:1167-1706) in today's order, each card's builds
+    under its own line below, so builds of two cards never change the same
+    lines. V1a builds the Manuscript card's Title and Current stage
+    (EditManuscriptForm.vb:1196-1217): the title's problem under its box, read
+    once when Save stops on it, and what a held stage needs first under the
+    stage list.
+  -->
+  <StackPanel x:Name="Cards" Spacing="12">
+
+    <!-- The Manuscript card (EditManuscriptForm.vb:1167-1220). -->
+    <Border x:Name="ManuscriptCard" Classes="card titled">
+      <StackPanel>
+        <TextBlock Classes="card-title" Text="Manuscript" AutomationProperties.HeadingLevel="2" />
+        <Grid x:Name="ManuscriptFields" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto">
+
+          <TextBlock x:Name="TitleLabel" Grid.Row="0" Grid.Column="0" Classes="overview-label" Text="Title" />
+          <StackPanel Grid.Row="0" Grid.Column="1" Classes="overview-field">
+            <TextBox x:Name="TitleBox"
+                     Text="{Binding TitleText.Text, Mode=TwoWay}"
+                     IsReadOnly="{Binding IsReadOnly}"
+                     AutomationProperties.Name="Title"
+                     AutomationProperties.HelpText="{Binding TitleProblem}"
+                     AutomationProperties.LabeledBy="{Binding #TitleLabel}"
+                     AutomationProperties.AutomationId="Manuscript.Title" />
+            <TextBlock x:Name="TitleProblem" Classes="overview-problem"
+                       Text="{Binding TitleProblem}"
+                       IsVisible="{Binding HasTitleProblem}"
+                       AutomationProperties.LiveSetting="Assertive" />
+          </StackPanel>
+
+          <!-- == Manuscript card: Target journal (O1, J1) == -->
+
+          <TextBlock x:Name="StageLabel" Grid.Row="2" Grid.Column="0" Classes="overview-label" Text="Current stage" />
+          <StackPanel Grid.Row="2" Grid.Column="1" Classes="overview-field">
+            <ComboBox x:Name="StageBox" HorizontalAlignment="Stretch"
+                      ItemsSource="{Binding Stages}"
+                      SelectedItem="{Binding SelectedStage, Mode=TwoWay}"
+                      IsEnabled="{Binding IsEditable}"
+                      AutomationProperties.Name="Current stage"
+                      AutomationProperties.HelpText="{Binding StageMessage}"
+                      AutomationProperties.AutomationId="Manuscript.Stage">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="overview:StageChoice">
+                  <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock x:Name="StageMessage" Classes="overview-message"
+                       Text="{Binding StageMessage}"
+                       IsVisible="{Binding HasStageMessage}"
+                       AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+
+          <!-- == Manuscript card: Revision deadline (O1) == -->
+
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <!-- == Links card (O3) == -->
+
+    <!-- == Journal shortlist card (O4) == -->
+
+    <!-- == Type and tags card (O2) == -->
+
+    <!-- == File Drawer card (O1) == -->
+
+    <!-- == Notes for the target journal card (O1) == -->
+
+  </StackPanel>
+</UserControl>

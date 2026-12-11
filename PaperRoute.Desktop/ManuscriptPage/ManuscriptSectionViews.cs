@@ -20,6 +20,7 @@ public static class ManuscriptSectionViews
         return section switch
         {
             // == Overview (#424) ==
+            ViewModels.ManuscriptPage.Overview.OverviewSection overview => new OverviewView { DataContext = overview },
 
             // == Authors (#424) ==
 

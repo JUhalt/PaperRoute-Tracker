@@ -44,7 +44,6 @@ internal static class StandInPages
     public static string? IssueOf(IPage page) => page switch
     {
         PageBeingBuiltViewModel standIn => standIn.Issue,
-        ManuscriptStandInViewModel manuscript => manuscript.Issue,
         _ => null,
     };
 }
