@@ -94,9 +94,16 @@ internal sealed class OwnLibraryFolder : IDisposable
         }
     }
 
+    // How many times a storage step over the folder has run.
+    public int StorageRuns { get; private set; }
+
     // The storage step over the folder's four roots.
     public StorageStep Step() => new(
-        () => StorageMigrationService.EnsureCurrentStorage(DataRoot, LegacyDataRoot, ManagedLibraryRoot, LegacyManagedLibraryRoot),
+        () =>
+        {
+            StorageRuns++;
+            StorageMigrationService.EnsureCurrentStorage(DataRoot, LegacyDataRoot, ManagedLibraryRoot, LegacyManagedLibraryRoot);
+        },
         () => SchemaFilePath);
 
     // The storage step run to its end, failing the test on a failure.

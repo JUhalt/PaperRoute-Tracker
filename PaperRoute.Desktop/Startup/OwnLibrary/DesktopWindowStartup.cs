@@ -1,7 +1,9 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
+using ManuscriptPipeline.Models;
 using ManuscriptPipeline.Services;
+using PaperRoute.Desktop.Styles;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Session;
@@ -18,7 +20,9 @@ namespace PaperRoute.Desktop.Startup.OwnLibrary;
 // form is first shown (Form1.vb:187-215): a library that cannot be read shows
 // that window in its place, never an empty Board, and after a recovery
 // ("Open PaperRoute") it is read again in this process, which still holds it
-// and has shown nothing of it, where today's restarts (EndFailedStartup).
+// and has shown nothing of it, where today's restarts (EndFailedStartup). As
+// today's restart does, the storage step runs again first: a recovery leaves
+// the storage marker for the next start to check (StartupRecoveryService).
 public sealed class DesktopWindowStartup : IWindowStartupSteps
 {
     private readonly IWindowStartupHost _host;
@@ -60,6 +64,19 @@ public sealed class DesktopWindowStartup : IWindowStartupSteps
     // What the window and its shell get before the window shows: the app adds
     // the theme's refresh and the example link's relauncher.
     public Action<MainWindow, ShellViewModel>? Prepare { get; set; }
+
+    // The app's theme, which takes the library's stored appearance before the
+    // main window shows (build 6 W1b); null leaves the theme as it is.
+    public AppTheme? Theme { get; set; }
+
+    // The stored appearance (AppSettings.Appearance, default System) as the
+    // theme names it; settings that could not be read give System.
+    public static Appearance AppearanceOf(AppSettings? settings) => settings?.Appearance switch
+    {
+        AppAppearance.Light => Appearance.Light,
+        AppAppearance.Dark => Appearance.Dark,
+        _ => Appearance.System,
+    };
 
     // The library read, once step 12 has opened it.
     public ILibrarySession? Session { get; private set; }
@@ -112,6 +129,22 @@ public sealed class DesktopWindowStartup : IWindowStartupSteps
             {
                 return false;
             }
+
+            // Today's restart after a recovery runs start-up again from the
+            // storage step (Program.vb:110-115), which checks or upgrades
+            // the marker the recovery left; a failure there closed without a
+            // recovery ends start-up as at step 9.
+            if (await _storage.RunAsync(_showFailure) is null)
+            {
+                return false;
+            }
+        }
+
+        // The person's stored appearance, as today's start applies it before
+        // the first window (ApplicationEvents.vb:15-22).
+        if (Theme is { } theme)
+        {
+            theme.Appearance = AppearanceOf(session.Settings);
         }
 
         var window = new MainWindow();

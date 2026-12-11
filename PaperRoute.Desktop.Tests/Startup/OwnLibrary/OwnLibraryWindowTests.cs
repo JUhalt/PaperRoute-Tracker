@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -5,9 +6,11 @@ using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ManuscriptPipeline.Models;
 using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Startup;
 using PaperRoute.Desktop.Startup.OwnLibrary;
+using PaperRoute.Desktop.Styles;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels;
@@ -48,6 +51,7 @@ public sealed class OwnLibraryWindowTests : StorageCheckedTests
 
         try
         {
+            int storageRunsBefore = folder.StorageRuns;
             (StartupFailureKind kind, bool mainWindowBefore, string closeBefore, string closeAfter, bool shown, string[] titles, string[] pictures) = Headless.Run(() =>
             {
                 StartupFailureWindow? failureWindow = null;
@@ -89,6 +93,8 @@ public sealed class OwnLibraryWindowTests : StorageCheckedTests
             Assert.AreEqual("Close", closeBefore, "Before a recovery the button is Close.");
             Assert.AreEqual("Open PaperRoute", closeAfter, "After a recovery the button reads Open PaperRoute.");
             Assert.AreEqual(1, recovery.Uses, "The previous save was put in place once.");
+            Assert.AreEqual(2, folder.StorageRuns - storageRunsBefore,
+                "The storage step runs once at start and again after the recovery, as today's restart runs it (Program.vb:110-115).");
             Assert.IsTrue(shown, "Start-up ended without its main window.");
             Assert.IsNull(host.ExitCode, "Start-up ended the app.");
             CollectionAssert.AreEquivalent(OwnLibraryFolder.Titles, titles, "The Board shows the mended library.");
@@ -210,6 +216,55 @@ public sealed class OwnLibraryWindowTests : StorageCheckedTests
         }
 
         Assert.AreEqual(ShellViewModel.ExampleWindowTitle, LibraryWindowIdentity.For(LibraryKind.Example, () => true).Title, "The example's title names the example in any profile.");
+    }
+
+    // The window takes the library's stored appearance before it shows, as
+    // today's start applies it before the first window
+    // (ApplicationEvents.vb:15-22): a person who chose Dark in PaperRoute
+    // 1.0.x opens in Dark. Settings that could not be read give System.
+    [TestMethod]
+    public void TheWindowTakesTheStoredAppearance()
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.WithLibrary();
+        File.WriteAllText(Path.Combine(folder.DataRoot, "settings.json"), "{\"Appearance\":\"Dark\"}");
+        var host = new RecordingHost();
+        DiskLibrarySession? opened = null;
+        try
+        {
+            (Appearance before, Appearance shown) = Headless.Run(() =>
+            {
+                AppTheme theme = AppTheme.Of(Application.Current!);
+                Appearance start = theme.Appearance;
+                try
+                {
+                    DesktopWindowStartup steps = Steps(folder, host, failure => throw new AssertFailedException(failure.Heading));
+                    steps.Theme = theme;
+                    Task<bool> run = WindowStartup.RunAsync(steps, isExample: false);
+                    Assert.IsTrue(BoardWindow.WaitFor(() => run.IsCompleted, s_limit), "Start-up did not end.");
+                    opened = steps.Session as DiskLibrarySession;
+                    Appearance taken = theme.Appearance;
+                    host.Shown?.Close();
+                    Dispatcher.UIThread.RunJobs();
+                    return (start, taken);
+                }
+                finally
+                {
+                    theme.Appearance = Appearance.System;
+                    Dispatcher.UIThread.RunJobs();
+                }
+            });
+
+            Assert.AreEqual(Appearance.System, before, "The theme was not at System before the start.");
+            Assert.AreEqual(Appearance.Dark, shown, "The window did not take the stored appearance.");
+        }
+        finally
+        {
+            opened?.Dispose();
+        }
+
+        Assert.AreEqual(Appearance.Light, DesktopWindowStartup.AppearanceOf(new AppSettings { Appearance = AppAppearance.Light }));
+        Assert.AreEqual(Appearance.System, DesktopWindowStartup.AppearanceOf(new AppSettings()), "The default is System.");
+        Assert.AreEqual(Appearance.System, DesktopWindowStartup.AppearanceOf(null), "Settings that could not be read give System.");
     }
 
     // The example opens as a copy of its own with today's banner, whose

@@ -150,6 +150,7 @@ public partial class App : Application
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 DesktopWindowStartup steps = DesktopWindowStartup.For(start, new ClassicDesktopHost(desktop));
                 PersonWindowSteps = steps;
+                steps.Theme = theme;
                 steps.Prepare = (window, shell) =>
                 {
                     window.Activated += (_, _) => theme.Refresh();
