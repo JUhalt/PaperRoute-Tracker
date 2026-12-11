@@ -61,7 +61,18 @@ internal static class TargetSurfaceCatalog
         // == Journals (#431): Page/Journals/... ==
 
         // == Deadlines (#432): Page/Deadlines/... ==
-
+        // The page as a visit begins on the example (its four groups); and the
+        // date choices of Postpone open in the reminder due today.
+        new TargetSurface("Page/Deadlines", ExampleLibrary, typeof(PaperRoute.Desktop.Deadlines.DeadlinesView), session =>
+            Deadlines.DeadlinesSurfaces.Page(session ?? throw new InvalidOperationException("Page/Deadlines needs a library.")))
+        {
+            State = "example",
+        },
+        new TargetSurface("Page/Deadlines/Postpone", ExampleLibrary, typeof(PaperRoute.Desktop.Deadlines.DeadlinesView), session =>
+            Deadlines.DeadlinesSurfaces.Postponing(session ?? throw new InvalidOperationException("Page/Deadlines/Postpone needs a library.")))
+        {
+            State = "open",
+        },
         // == Insights (#433): Page/Insights ==
 
         // == Import & Export (#434): Page/ImportExport/... ==

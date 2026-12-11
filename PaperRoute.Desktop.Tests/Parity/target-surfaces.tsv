@@ -31,8 +31,8 @@ Page/Journals	6	#431	planned	5a: Journals (6) becomes the Journals page: list an
 Page/Journals/Detail	31,32,33,74	#431	planned	5b: Edit journal (74) and its tabs (31-33) become the Journals page detail panel
 Page/Journals/Detail/ListRows	75,76	#431	planned	5b: Add / Edit Requirement (75), Add / Edit Metric (76) become rows of the detail panel's two lists
 # == Deadlines (#432, build 17, DEADLINES) ==
-Page/Deadlines	7	#432	planned	5a: Deadlines (7) stays the Deadlines page
-Page/Deadlines/Postpone	49	#432	planned	5b: Postpone / Set Deadline (49) becomes inline editing in the Deadlines row
+Page/Deadlines	7	#432	built	5a: Deadlines (7) stays the Deadlines page
+Page/Deadlines/Postpone	49	#432	built	5b: Postpone / Set Deadline (49) becomes inline editing in the Deadlines row
 Page/Deadlines/Reminder	50	#432	planned	5b: Add / Edit Reminder (50) becomes an add row and in-row editing on the Deadlines page
 Page/Insights	8,14	#433	planned	5a: Insights (8), Your Citations (14) become the Insights page
 # == Import & Export (#434, build 19, IEBACKUP) ==
