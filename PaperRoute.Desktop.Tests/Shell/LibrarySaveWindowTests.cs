@@ -1,11 +1,11 @@
 using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Globalization;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -745,13 +745,14 @@ public sealed class LibrarySaveWindowTests : StorageCheckedTests
             .First(item => item.DataContext is RailItemViewModel { Page: { } key } && key == page);
 
     // The platform's close request as a session end or a title bar's close
-    // reaches the window (not programmatic), through the window's platform
-    // object. True when the close was refused.
+    // reaches the window (not programmatic): Window.HandleClosing, the
+    // handler of the platform object's Closing, which Avalonia keeps to
+    // itself, so it is reached by reflection. True when the close was refused.
     private static bool PlatformClose(Window window, WindowCloseReason reason)
     {
-        IWindowImpl platform = window.PlatformImpl ?? throw new AssertFailedException("The window has no platform object.");
-        Func<WindowCloseReason, bool> closing = platform.Closing ?? throw new AssertFailedException("The window does not hear the platform's close.");
-        return closing(reason);
+        MethodInfo handler = typeof(Window).GetMethod("HandleClosing", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, [typeof(WindowCloseReason)])
+            ?? throw new AssertFailedException("Window has no HandleClosing(WindowCloseReason).");
+        return handler.Invoke(window, [reason]) is true;
     }
 
     // A thread of the test's own that releases the held work once the
