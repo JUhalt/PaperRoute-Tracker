@@ -144,7 +144,19 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         session.StateChanged += OnLibraryStateChanged;
         session.LibraryChanged += OnLibraryStateChanged;
         ReadLibraryState();
+
+        // A person's own library opens to look at until its guard is lifted
+        // (OwnLibraryGuard): one standing line says so for every page, whose
+        // fields cannot be edited there.
+        if (session.Kind == LibraryKind.Own && session.IsReadOnly)
+        {
+            NoticeStrip.Show(new StandingNotice(LookOnlyNoticeKey, LookOnlyNotice, NoticeKind.Info, []));
+        }
     }
+
+    // The standing line over a person's own library that cannot be saved.
+    public const string LookOnlyNoticeKey = "Library.LookOnly";
+    public const string LookOnlyNotice = "This build opens your library to look at. It cannot save changes yet.";
 
     // The status text the busy line replaced, while the busy line is up.
     private string? _statusBeforeWork;

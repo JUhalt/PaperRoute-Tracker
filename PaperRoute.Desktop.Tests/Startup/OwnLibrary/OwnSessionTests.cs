@@ -4,10 +4,15 @@ using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Fixtures.Recovery;
 using PaperRoute.Desktop.Tests.Platform;
+using PaperRoute.Desktop.Tests.Shell;
 using PaperRoute.TestFixtures;
+using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.ManuscriptPage;
+using PaperRoute.ViewModels.ManuscriptPage.Overview;
 using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Settings;
+using PaperRoute.ViewModels.Shell;
 using PaperRoute.ViewModels.Startup;
 using PaperRoute.ViewModels.Startup.OwnLibrary;
 
@@ -78,6 +83,42 @@ public sealed class OwnSessionTests : StorageCheckedTests
         Assert.AreEqual(ManuscriptSaveOutcome.Refused, session.RetryLibrarySaveAsync(CancellationToken.None).GetAwaiter().GetResult().Outcome, "The own library's retry saved.");
         Assert.AreEqual(ManuscriptSaveOutcome.Refused, session.DeleteManuscriptAsync(first.Id, CancellationToken.None).GetAwaiter().GetResult().Outcome, "A manuscript of the own library was deleted.");
         StorageFixture.AssertSame(before, folder.Hashes(), "A refused save of the own library wrote a file.");
+    }
+
+    // An own session that cannot save traps no one: one standing line says
+    // the library is opened to look at; the manuscript page's fields cannot
+    // be edited and its Save is off; the Settings page's fields cannot be
+    // edited and its Save is off; and either page may be left. The example
+    // keeps saving, with no such line.
+    [TestMethod]
+    public async Task AnOwnSessionsPagesSayTheyCannotSaveAndLetThePersonLeave()
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.WithLibrary();
+        using DiskLibrarySession session = folder.Open(folder.Ready());
+        Assert.IsTrue(await session.LoadAsync(CancellationToken.None), "The own library did not load.");
+        ShellViewModel shell = LibrarySessionTests.ShellOver(session);
+
+        CollectionAssert.AreEqual(new[] { ShellViewModel.LookOnlyNotice }, shell.NoticeStrip.StandingNotices.Select(notice => notice.Text).ToArray(), "Not one standing line.");
+
+        Assert.IsTrue(await shell.Navigator.GoAsync(new PageRequest(PageKey.Manuscript, session.Manuscripts[0].Id)), "The manuscript page did not show.");
+        var page = (ManuscriptEditorViewModel)shell.CurrentPage;
+        Assert.IsTrue(page.IsLoaded);
+        Assert.IsTrue(page.IsReadOnly && ((OverviewSection)page.SelectedSection!).IsReadOnly, "The manuscript page's fields can be edited.");
+        Assert.IsFalse(page.CanSave, "The manuscript page offers Save.");
+        Assert.IsFalse(await page.SaveAsync(), "The manuscript page saved.");
+        Assert.IsTrue(await shell.Navigator.GoAsync(new PageRequest(PageKey.Settings)), "The manuscript page could not be left.");
+
+        var settings = (SettingsPageViewModel)shell.CurrentPage;
+        Assert.IsTrue(settings.IsLoaded);
+        Assert.IsFalse(settings.IsEditable, "The Settings page's fields can be edited.");
+        Assert.IsFalse(settings.CanSave, "The Settings page offers Save.");
+        Assert.IsTrue(await shell.Navigator.GoAsync(new PageRequest(PageKey.Board)), "The Settings page could not be left.");
+        CollectionAssert.AreEqual(new[] { ShellViewModel.LookOnlyNotice }, shell.NoticeStrip.StandingNotices.Select(notice => notice.Text).ToArray(), "The standing line did not stay, alone.");
+
+        var example = new MemorySession([], LargeLibraryFixture.Today);
+        Assert.IsEmpty(LibrarySessionTests.ShellOver(example).NoticeStrip.StandingNotices, "The example says it cannot save.");
+        Assert.IsTrue(new SettingsPageViewModel(new Navigator(PageCatalog.Standard, example, new NoticeLog(), new QueuedUiDispatcher(), new ManualDebouncer()).Services).IsEditable,
+            "The example's Settings cannot be edited.");
     }
 
     // The own session's save works today, shown over a copy in the temporary

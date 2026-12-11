@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ManuscriptPipeline.Models;
 using PaperRoute.ViewModels.Notices;
+using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.ViewModels.Settings;
@@ -219,6 +220,11 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
     // Save may run: the copy is read, no save runs, and no library work runs
     // (the busy flag; shell design 2.6).
     public bool CanSave => _canSave;
+
+    // The fields can be edited, unless the library is a person's own that
+    // cannot be saved yet (OwnLibraryGuard): the shell's standing line then
+    // says so, and Save is off.
+    public bool IsEditable => !(_services.Session.Kind == LibraryKind.Own && _services.Session.IsReadOnly);
 
     public void Shown(PageRequest request)
     {
@@ -548,7 +554,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
 
     private void UpdateCanSave()
     {
-        bool can = IsLoaded && !IsSaving && !_services.Busy.IsLibraryBusy;
+        bool can = IsLoaded && IsEditable && !IsSaving && !_services.Busy.IsLibraryBusy;
         if (can != _canSave)
         {
             _canSave = can;

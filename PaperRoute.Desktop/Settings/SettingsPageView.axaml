@@ -57,7 +57,7 @@
           <AccessText Text="{Binding Tabs[0].Header}" />
         </TabItem.Header>
         <ScrollViewer x:Name="GeneralScroller" Classes="settings-scroller">
-          <StackPanel Classes="settings-tab">
+          <StackPanel Classes="settings-tab" IsEnabled="{Binding IsEditable}">
 
             <!-- Appearance (SettingsForm.vb:363-411). -->
             <Border x:Name="AppearanceCard" Classes="card titled settings-card">
@@ -122,7 +122,7 @@
           <AccessText Text="{Binding Tabs[1].Header}" />
         </TabItem.Header>
         <ScrollViewer x:Name="AttentionScroller" Classes="settings-scroller">
-          <StackPanel Classes="settings-tab">
+          <StackPanel Classes="settings-tab" IsEnabled="{Binding IsEditable}">
 
             <!-- Needs Attention (SettingsForm.vb:414-470). -->
             <Border x:Name="NeedsAttentionCard" Classes="card titled settings-card">
