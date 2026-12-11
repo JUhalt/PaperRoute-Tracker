@@ -66,7 +66,7 @@
                   AutomationProperties.Name="{x:Static vm:ManuscriptEditorViewModel.CopyCitationText}"
                   AutomationProperties.HelpText="{x:Static vm:ManuscriptEditorViewModel.CopyCitationHelp}"
                   AutomationProperties.AutomationId="Manuscript.CopyCitation" />
-          <Button x:Name="More" Classes="quiet icon" Content="&#x22EF;"
+          <Button x:Name="More" Classes="quiet icon" Content="&#xB7;&#xB7;&#xB7;"
                   ToolTip.Tip="{x:Static vm:ManuscriptEditorViewModel.MoreActionsName}"
                   AutomationProperties.Name="{x:Static vm:ManuscriptEditorViewModel.MoreActionsName}"
                   AutomationProperties.AutomationId="Manuscript.More">
