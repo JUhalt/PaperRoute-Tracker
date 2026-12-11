@@ -136,6 +136,9 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     // CanSave as CanSaveChanged last told it.
     private bool _canSaveSaid;
 
+    // The bar's Save and Discard as their buttons were last told.
+    private bool _barSaid;
+
     // The saved record's route text, for the meta line.
     private string _routeText = string.Empty;
 
@@ -160,9 +163,9 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     [ObservableProperty]
     private string _saveBarHint = EditedHint;
 
+    // Save and Discard are told of its changes with library work's, once
+    // (UpdateCanSave).
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
-    [NotifyCanExecuteChangedFor(nameof(DiscardCommand))]
     private bool _isSaving;
 
     // Input to the section content stops while a save writes or library
@@ -228,6 +231,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
 
         Listen();
         _canSaveSaid = CanSave;
+        _barSaid = CanSaveOrDiscard();
     }
 
     // Raised when Save stops on problems, with the first: the view focuses
@@ -542,11 +546,14 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     // question (Form1.ManuscriptPage.vb:1183-1193): the edits, the held
     // stage, the page's own records and pending input go. The library's
     // failed-save flag is left as it is. When the author file cannot be read
-    // now, the library read before is kept and the notice says so.
+    // now, the library read before is kept and the notice says so. Refused
+    // while library work runs, which may be writing the record and the
+    // author file it reads (today the window is disabled then,
+    // Form1.LibraryWork.vb:86-90).
     [RelayCommand(CanExecute = nameof(CanSaveOrDiscard))]
     public void Discard()
     {
-        if (!IsLoaded || IsSaving || _shownId is not Guid id)
+        if (!IsLoaded || !CanSaveOrDiscard() || _shownId is not Guid id)
         {
             return;
         }
@@ -667,7 +674,9 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     [RelayCommand(CanExecute = nameof(CanSaveOrDiscard))]
     private Task Save() => SaveAsync();
 
-    private bool CanSaveOrDiscard() => !IsSaving;
+    // The bar's Save and Discard: off while a save writes or library work
+    // runs, as today's disabled window (Form1.LibraryWork.vb:86-90).
+    private bool CanSaveOrDiscard() => !IsSaving && !IsLibraryBusy && !_store.IsBusy;
 
     // Back to the page the manuscript was opened from (the breadcrumb).
     [RelayCommand]
@@ -860,6 +869,14 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         {
             _canSaveSaid = now;
             CanSaveChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        bool bar = CanSaveOrDiscard();
+        if (bar != _barSaid)
+        {
+            _barSaid = bar;
+            SaveCommand.NotifyCanExecuteChanged();
+            DiscardCommand.NotifyCanExecuteChanged();
         }
     }
 

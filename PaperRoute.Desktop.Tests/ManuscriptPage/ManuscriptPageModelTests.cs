@@ -220,6 +220,36 @@ public sealed class ManuscriptPageModelTests : StorageCheckedTests
         CollectionAssert.AreEqual(new[] { "blocked True", "CanSave False", "blocked False", "CanSave True" }, said);
     }
 
+    // While library work runs, the bar's Save and Discard are off, as
+    // today's disabled window (Form1.LibraryWork.vb:86-90), and a Discard
+    // that comes anyway reads nothing and keeps the edits; both come back
+    // once the work has ended.
+    [TestMethod]
+    public async Task SaveAndDiscardWaitForLibraryWork()
+    {
+        Manuscript paper = Paper(FirstTitle);
+        using var session = new WorkingSession([paper]);
+        var notices = new NoticeLog();
+        var navigator = new Navigator(PageCatalog.Standard, session, notices, new QueuedUiDispatcher(), new ManualDebouncer());
+        Assert.IsTrue(await navigator.GoAsync(new PageRequest(PageKey.Manuscript, paper.Id)));
+        var page = (ManuscriptEditorViewModel)navigator.CurrentPage!;
+        Overview(page).TitleText.Text = "Typed";
+        int told = 0;
+        page.DiscardCommand.CanExecuteChanged += (_, _) => told++;
+
+        session.SetWorking(true);
+        (bool save, bool discard) = (page.SaveCommand.CanExecute(null), page.DiscardCommand.CanExecute(null));
+        page.Discard();
+        string during = page.Copy.Working.Title;
+        session.SetWorking(false);
+
+        Assert.AreEqual((false, false, "Typed"), (save, discard, during));
+        Assert.IsTrue(page.SaveCommand.CanExecute(null), "Save stayed off after the work ended.");
+        Assert.IsTrue(page.DiscardCommand.CanExecute(null), "Discard stayed off after the work ended.");
+        Assert.AreEqual(2, told, "Discard's button was not told when the work started and ended.");
+        Assert.IsEmpty(notices.Notices, "A Discard ran while library work ran.");
+    }
+
     // The status line after a save that went through: "Saved locally - "
     // and the time, then the store's warning when it has one.
     [TestMethod]
