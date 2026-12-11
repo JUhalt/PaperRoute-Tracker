@@ -48,7 +48,7 @@ public sealed class ImportExportDiskTests : StorageCheckedTests
 
     // A backup writes one ZIP at the chosen path in the test root, with
     // today's parts, and changes nothing in the library it read; it runs as
-    // library work (IsWorking, StateChanged), and in a read-only library too.
+    // library work (IsWorking, StateChanged).
     [TestMethod]
     public async Task ABackupWritesTheZipIntoTheTestRoot()
     {
@@ -56,7 +56,6 @@ public sealed class ImportExportDiskTests : StorageCheckedTests
         using DiskLibrarySession session = Open(_root, LibraryKind.Example);
         Assert.IsTrue(await session.LoadAsync(CancellationToken.None));
         Dictionary<string, string> before = Hashes(_root);
-        Assert.IsTrue(session.IsReadOnly, "The example is read-only until its saves are built; a backup only reads.");
         var states = new List<bool>();
         session.StateChanged += (_, _) => states.Add(session.IsWorking);
 
@@ -172,9 +171,9 @@ public sealed class ImportExportDiskTests : StorageCheckedTests
         Assert.IsTrue(File.Exists(Path.Combine(target, "data", "manuscripts.json")));
     }
 
-    // A person's own library may be restored although the session's own
-    // saves are still refused there (OwnLibraryGuard), as 1.0.x and the
-    // start-up recovery window restore it; a snapshot never may.
+    // A person's own library may be backed up and restored although the
+    // session's own saves are still refused there (OwnLibraryGuard), as 1.0.x
+    // and the start-up recovery window restore it: the read-only case.
     [TestMethod]
     public async Task AnOwnLibraryIsRestoredWhileItsSavesAreRefused()
     {
@@ -193,6 +192,8 @@ public sealed class ImportExportDiskTests : StorageCheckedTests
         Assert.IsTrue(await session.LoadAsync(CancellationToken.None));
         Assert.IsTrue(session.IsReadOnly && session.CanRestore);
         Assert.AreEqual(SaveOutcome.Refused, await session.SaveAsync(CancellationToken.None), "The own library saved before its guard was lifted.");
+        ArchiveOutcome<string> copy = await session.BackupAsync(Path.Combine(_root, "own-before.zip"), CancellationToken.None);
+        Assert.AreEqual(ArchiveOutcomeKind.Done, copy.Kind, "A read-only library was not backed up: " + copy.Message);
 
         ArchiveOutcome<RestoreResult> restored = await session.RestoreAsync(zip, CancellationToken.None);
 

@@ -64,12 +64,12 @@ public sealed class CallSiteTests : StorageCheckedTests
     [TestMethod]
     public void TheCheckFindsACommandWithoutItsTest()
     {
-        IReadOnlyList<PageGuardSite> found = PageGuardSites.Untested(["INavigator.GoBackAsync", "ShellViewModel.BackupCommand"], _ => false);
+        IReadOnlyList<PageGuardSite> found = PageGuardSites.Untested(["INavigator.GoBackAsync", "ImportExportViewModel.BackupCommand"], _ => false);
         CollectionAssert.AreEqual(
             new[] { "Navigation: the rail, the section shortcuts, Back and Forward", "Backup" },
             found.Select(row => row.Site).ToArray());
 
-        Assert.IsEmpty(PageGuardSites.Untested(["INavigator.GoBackAsync", "ShellViewModel.BackupCommand"], _ => true), "A site with its test was found.");
+        Assert.IsEmpty(PageGuardSites.Untested(["INavigator.GoBackAsync", "ImportExportViewModel.BackupCommand"], _ => true), "A site with its test was found.");
         Assert.IsEmpty(PageGuardSites.Untested([], _ => false), "A site the shell does not have yet was found.");
         Assert.IsTrue(PageGuardSites.Rows.Single(row => row.Site == "The appearance restart").IsGone);
 
