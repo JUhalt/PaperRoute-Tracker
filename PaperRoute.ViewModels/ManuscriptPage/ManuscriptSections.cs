@@ -23,6 +23,7 @@ public static class ManuscriptSections
         yield return new OverviewSection(frame);
 
         // == Authors (#424) ==
+        yield return new Authors.AuthorsSection(frame);
 
         // == Versions (#426) ==
 

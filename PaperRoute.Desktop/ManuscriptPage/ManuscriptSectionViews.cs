@@ -25,6 +25,7 @@ public static class ManuscriptSectionViews
             ViewModels.ManuscriptPage.Overview.OverviewSection overview => new OverviewView { DataContext = overview },
 
             // == Authors (#424) ==
+            ViewModels.ManuscriptPage.Authors.AuthorsSection authors => new Authors.AuthorsView { DataContext = authors },
 
             // == Versions (#426) ==
 

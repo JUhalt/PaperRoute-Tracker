@@ -81,6 +81,87 @@
   </Style>
 
   <!-- == Authors (#424) == -->
+  <!-- The info line and the editor's hints (EditManuscriptForm.vb:1424-1431, ManuscriptAuthorForm.vb:186-188): today's grey text, wrapped. -->
+  <Style Selector="TextBlock.authors-info">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,0,0,6" />
+  </Style>
+  <!-- A row group (D12): a 1 px card-border rule above each, 8 px inside. -->
+  <Style Selector="Border.authors-row">
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="0,8" />
+  </Style>
+  <!-- The row's line, as today's list line, and its affiliations under it in muted text. -->
+  <Style Selector="TextBlock.authors-line">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.authors-affiliations">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- The editor under a row (D11), and a New person or New affiliation form inside it: a 1 px card-border outline on the header's fill, 12 px inside. -->
+  <Style Selector="Border.authors-editor, Border.authors-form">
+    <Setter Property="Background" Value="{DynamicResource HeaderBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="12" />
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
+  <Style Selector="Border.authors-form">
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <!-- The editor's field rows: as the Overview's (label in secondary text, 12 px before its field; 8 px between rows). -->
+  <Style Selector="TextBlock.authors-label">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Margin" Value="0,8,12,8" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="StackPanel.authors-field">
+    <Setter Property="Margin" Value="0,0,0,8" />
+    <Setter Property="Spacing" Value="4" />
+  </Style>
+  <Style Selector="TextBox.authors-box">
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <Style Selector="TextBox.authors-notes">
+    <Setter Property="MinHeight" Value="60" />
+  </Style>
+  <!-- A field's inline problem (D4): danger ink; why there is no one to pick: warning ink. -->
+  <Style Selector="TextBlock.authors-problem">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.authors-message">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- Cancel then the primary button, at the left, 8 px apart. -->
+  <Style Selector="StackPanel.authors-buttons">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="8" />
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+  <!-- The check boxes: as Settings' (the window text in every state; under a contrast theme the frame too, R9). -->
+  <Style Selector="CheckBox.authors-choice">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,2" />
+  </Style>
+  <Style Selector="CheckBox.authors-choice:checked, CheckBox.authors-choice:unchecked">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast CheckBox.authors-choice /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.authors-choice:checked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.authors-choice:unchecked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.authors-choice:pointerover /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.authors-choice:checked:pointerover /template/ Border#NormalRectangle">
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
 
   <!-- == Versions (#426) == -->
 

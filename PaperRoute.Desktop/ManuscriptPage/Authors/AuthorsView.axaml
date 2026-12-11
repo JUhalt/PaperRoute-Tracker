@@ -1,0 +1,286 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:authors="using:PaperRoute.ViewModels.ManuscriptPage.Authors"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Authors.AuthorsView"
+             x:DataType="authors:AuthorsSection">
+  <!--
+    The Authors section (build 9's design 3.4, A1a and A1b; D11, D12), in
+    place of today's Authors card (EditManuscriptForm.vb:1393-1516): the info
+    line, Add Author, then one row group per author, each with Edit and a more
+    menu (Move Up, Move Down, Remove), in an items control with no selection.
+    Edit opens the row's editor under it, today's Add / Edit Author window
+    (ManuscriptAuthorForm.vb) in place: the person, New person..., the
+    affiliations, New affiliation..., Corresponding author, Cancel and Done.
+    New person... and New affiliation... open today's two windows of the
+    reusable library (AuthorEditForm.vb, AffiliationEditForm.vb) as forms
+    inside the editor. The keys (Enter, Esc, and the two that move a row) are
+    the view's code (AuthorsView.axaml.cs).
+  -->
+  <StackPanel x:Name="Cards" Spacing="12">
+
+    <Border x:Name="AuthorsCard" Classes="card titled">
+      <StackPanel>
+        <TextBlock Classes="card-title" Text="Authors" AutomationProperties.HeadingLevel="2" />
+
+        <TextBlock x:Name="AuthorInfo" Classes="authors-info"
+                   Text="{Binding InfoText}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="ReadOnlyLine" Classes="authors-info"
+                   Text="{Binding ReadOnlyLine}"
+                   IsVisible="{Binding HasReadOnlyLine}" />
+
+        <StackPanel x:Name="AuthorButtons" Orientation="Horizontal" Margin="0,0,0,6">
+          <Button x:Name="AddAuthor" Content="Add Author"
+                  Command="{Binding AddAuthorCommand}"
+                  AutomationProperties.HelpText="{Binding ReadOnlyLine}"
+                  AutomationProperties.AutomationId="Manuscript.Authors.Add" />
+        </StackPanel>
+
+        <ItemsControl x:Name="AuthorRows" ItemsSource="{Binding Rows}"
+                      AutomationProperties.Name="Authors">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="authors:AuthorRow">
+              <Border Classes="authors-row"
+                      AutomationProperties.Name="{Binding AutomationName}">
+                <StackPanel>
+                  <Grid Classes="authors-row-header" ColumnDefinitions="*,Auto,Auto">
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                      <TextBlock x:Name="AuthorLine" Classes="authors-line" Text="{Binding Line}" />
+                      <TextBlock x:Name="AuthorAffiliations" Classes="authors-affiliations"
+                                 Text="{Binding AffiliationsText}"
+                                 IsVisible="{Binding HasAffiliations}" />
+                    </StackPanel>
+                    <Button x:Name="EditButton" Grid.Column="1" Content="Edit" Margin="8,0,0,0"
+                            VerticalAlignment="Center"
+                            IsVisible="{Binding IsJoined}"
+                            Command="{Binding EditCommand}"
+                            AutomationProperties.Name="{Binding EditName}"
+                            AutomationProperties.AutomationId="Manuscript.Authors.Edit" />
+                    <Button x:Name="MoreButton" Grid.Column="2" Classes="quiet icon" Content="&#xB7;&#xB7;&#xB7;" Margin="4,0,0,0"
+                            VerticalAlignment="Center"
+                            IsVisible="{Binding IsJoined}"
+                            IsEnabled="{Binding CanOpenMenu}"
+                            ToolTip.Tip="{Binding MoreName}"
+                            AutomationProperties.Name="{Binding MoreName}"
+                            AutomationProperties.AutomationId="Manuscript.Authors.More">
+                      <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                          <MenuItem x:Name="MoveUpItem" Header="Move Up" Command="{Binding MoveUpCommand}"
+                                    AutomationProperties.AutomationId="Manuscript.Authors.MoveUp" />
+                          <MenuItem x:Name="MoveDownItem" Header="Move Down" Command="{Binding MoveDownCommand}"
+                                    AutomationProperties.AutomationId="Manuscript.Authors.MoveDown" />
+                          <Separator />
+                          <MenuItem x:Name="RemoveItem" Header="Remove" Command="{Binding RemoveCommand}"
+                                    AutomationProperties.AutomationId="Manuscript.Authors.Remove" />
+                        </MenuFlyout>
+                      </Button.Flyout>
+                    </Button>
+                  </Grid>
+
+                  <ContentControl x:Name="EditorHost" Content="{Binding Editor}" IsVisible="{Binding IsEditing}">
+                    <ContentControl.ContentTemplate>
+                      <DataTemplate x:DataType="authors:AuthorEditor">
+                        <Border Classes="authors-editor" AutomationProperties.Name="Author editor">
+                          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+
+                            <!-- Author (ManuscriptAuthorForm.vb:191-201): the person, or why there is no one to pick, and New person... -->
+                            <TextBlock x:Name="PersonLabel" Grid.Row="0" Grid.Column="0" Classes="authors-label" Text="Author" />
+                            <StackPanel Grid.Row="0" Grid.Column="1" Classes="authors-field">
+                              <ComboBox x:Name="PersonBox" HorizontalAlignment="Stretch"
+                                        IsVisible="{Binding HasPeople}"
+                                        ItemsSource="{Binding People}"
+                                        SelectedItem="{Binding SelectedPerson, Mode=TwoWay}"
+                                        AutomationProperties.Name="Author"
+                                        AutomationProperties.HelpText="{Binding PersonProblem}"
+                                        AutomationProperties.LabeledBy="{Binding #PersonLabel}"
+                                        AutomationProperties.AutomationId="Manuscript.Authors.Person">
+                                <ComboBox.ItemTemplate>
+                                  <DataTemplate x:DataType="authors:PersonChoice">
+                                    <TextBlock Text="{Binding Text}" />
+                                  </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                              </ComboBox>
+                              <TextBlock x:Name="PeopleMessage" Classes="authors-message"
+                                         Text="{Binding PeopleMessage}"
+                                         IsVisible="{Binding HasPeopleMessage}"
+                                         AutomationProperties.LiveSetting="Polite" />
+                              <TextBlock x:Name="PersonProblem" Classes="authors-problem"
+                                         Text="{Binding PersonProblem}"
+                                         IsVisible="{Binding HasPersonProblem}"
+                                         AutomationProperties.LiveSetting="Assertive" />
+                              <Button x:Name="NewPersonButton" Content="New person..." HorizontalAlignment="Left"
+                                      Command="{Binding StartNewPersonCommand}"
+                                      AutomationProperties.AutomationId="Manuscript.Authors.NewPerson" />
+                            </StackPanel>
+
+                            <!-- New person... (AuthorEditForm.vb:148-203), in today's order. -->
+                            <ContentControl x:Name="NewPersonHost" Grid.Row="1" Grid.Column="1"
+                                            Content="{Binding NewPerson}" IsVisible="{Binding IsAddingPerson}">
+                              <ContentControl.ContentTemplate>
+                                <DataTemplate x:DataType="authors:NewPersonForm">
+                                  <Border Classes="authors-form" AutomationProperties.Name="New person">
+                                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+                                      <TextBlock x:Name="GivenNameLabel" Grid.Row="0" Classes="authors-label" Text="Given name" />
+                                      <StackPanel Grid.Row="0" Grid.Column="1" Classes="authors-field">
+                                        <TextBox x:Name="GivenNameBox" Text="{Binding GivenName, Mode=TwoWay}"
+                                                 AutomationProperties.Name="Given name"
+                                                 AutomationProperties.HelpText="{Binding NameProblem}"
+                                                 AutomationProperties.LabeledBy="{Binding #GivenNameLabel}" />
+                                        <TextBlock x:Name="NameProblem" Classes="authors-problem"
+                                                   Text="{Binding NameProblem}" IsVisible="{Binding HasNameProblem}"
+                                                   AutomationProperties.LiveSetting="Assertive" />
+                                      </StackPanel>
+                                      <TextBlock x:Name="MiddleNameLabel" Grid.Row="1" Classes="authors-label" Text="Middle name" />
+                                      <TextBox x:Name="MiddleNameBox" Grid.Row="1" Grid.Column="1" Classes="authors-box"
+                                               Text="{Binding MiddleName, Mode=TwoWay}"
+                                               AutomationProperties.Name="Middle name"
+                                               AutomationProperties.LabeledBy="{Binding #MiddleNameLabel}" />
+                                      <TextBlock x:Name="FamilyNameLabel" Grid.Row="2" Classes="authors-label" Text="Family name" />
+                                      <TextBox x:Name="FamilyNameBox" Grid.Row="2" Grid.Column="1" Classes="authors-box"
+                                               Text="{Binding FamilyName, Mode=TwoWay}"
+                                               AutomationProperties.Name="Family name"
+                                               AutomationProperties.LabeledBy="{Binding #FamilyNameLabel}" />
+                                      <TextBlock x:Name="SuffixLabel" Grid.Row="3" Classes="authors-label" Text="Suffix" />
+                                      <TextBox x:Name="SuffixBox" Grid.Row="3" Grid.Column="1" Classes="authors-box"
+                                               Text="{Binding Suffix, Mode=TwoWay}"
+                                               AutomationProperties.Name="Suffix"
+                                               AutomationProperties.LabeledBy="{Binding #SuffixLabel}" />
+                                      <TextBlock x:Name="DisplayOverrideLabel" Grid.Row="4" Classes="authors-label" Text="Display override" />
+                                      <TextBox x:Name="DisplayOverrideBox" Grid.Row="4" Grid.Column="1" Classes="authors-box"
+                                               Text="{Binding DisplayOverride, Mode=TwoWay}"
+                                               AutomationProperties.Name="Display override"
+                                               AutomationProperties.LabeledBy="{Binding #DisplayOverrideLabel}" />
+                                      <TextBlock x:Name="OrcidLabel" Grid.Row="5" Classes="authors-label" Text="ORCID iD" />
+                                      <StackPanel Grid.Row="5" Grid.Column="1" Classes="authors-field">
+                                        <TextBox x:Name="OrcidBox" Text="{Binding Orcid, Mode=TwoWay}"
+                                                 AutomationProperties.Name="ORCID iD"
+                                                 AutomationProperties.HelpText="{Binding OrcidProblem}"
+                                                 AutomationProperties.LabeledBy="{Binding #OrcidLabel}" />
+                                        <TextBlock x:Name="OrcidProblem" Classes="authors-problem"
+                                                   Text="{Binding OrcidProblem}" IsVisible="{Binding HasOrcidProblem}"
+                                                   AutomationProperties.LiveSetting="Assertive" />
+                                      </StackPanel>
+                                      <TextBlock x:Name="IdentityLabel" Grid.Row="6" Classes="authors-label" Text="Identity" />
+                                      <CheckBox x:Name="IsMeBox" Grid.Row="6" Grid.Column="1" Classes="authors-choice"
+                                                Content="This is me" IsChecked="{Binding IsMe, Mode=TwoWay}" />
+                                      <TextBlock x:Name="PersonNotesLabel" Grid.Row="7" Classes="authors-label" Text="Notes" />
+                                      <TextBox x:Name="PersonNotesBox" Grid.Row="7" Grid.Column="1" Classes="authors-box authors-notes"
+                                               Text="{Binding Notes, Mode=TwoWay}"
+                                               AcceptsReturn="True" TextWrapping="Wrap"
+                                               AutomationProperties.Name="Notes"
+                                               AutomationProperties.LabeledBy="{Binding #PersonNotesLabel}" />
+                                      <StackPanel Grid.Row="8" Grid.Column="1" Classes="authors-buttons">
+                                        <Button x:Name="CancelPerson" Content="Cancel" Command="{Binding CancelCommand}" />
+                                        <Button x:Name="AddPerson" Classes="primary" Content="Add Person" Command="{Binding AddCommand}"
+                                                AutomationProperties.AutomationId="Manuscript.Authors.AddPerson" />
+                                      </StackPanel>
+                                    </Grid>
+                                  </Border>
+                                </DataTemplate>
+                              </ContentControl.ContentTemplate>
+                            </ContentControl>
+
+                            <!-- Affiliations (ManuscriptAuthorForm.vb:203-219): the hint, the checklist, New affiliation.... -->
+                            <TextBlock x:Name="AffiliationsLabel" Grid.Row="2" Grid.Column="0" Classes="authors-label" Text="Affiliations" />
+                            <StackPanel Grid.Row="2" Grid.Column="1" Classes="authors-field">
+                              <TextBlock Classes="authors-info" Text="{x:Static authors:AuthorEditor.AffiliationsHint}" />
+                              <ItemsControl x:Name="AffiliationList" ItemsSource="{Binding Affiliations}"
+                                            IsVisible="{Binding HasAffiliations}"
+                                            AutomationProperties.Name="Affiliations">
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate x:DataType="authors:AffiliationChoice">
+                                    <CheckBox Classes="authors-choice" Content="{Binding Text}"
+                                              IsChecked="{Binding IsChecked, Mode=TwoWay}" />
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                              <TextBlock x:Name="NoAffiliations" Classes="authors-message"
+                                         Text="{x:Static authors:AuthorEditor.NoAffiliations}"
+                                         IsVisible="{Binding !HasAffiliations}" />
+                              <Button x:Name="NewAffiliationButton" Content="New affiliation..." HorizontalAlignment="Left"
+                                      Command="{Binding StartNewAffiliationCommand}"
+                                      AutomationProperties.AutomationId="Manuscript.Authors.NewAffiliation" />
+                            </StackPanel>
+
+                            <!-- New affiliation... (AffiliationEditForm.vb:130-179), in today's order. -->
+                            <ContentControl x:Name="NewAffiliationHost" Grid.Row="3" Grid.Column="1"
+                                            Content="{Binding NewAffiliation}" IsVisible="{Binding IsAddingAffiliation}">
+                              <ContentControl.ContentTemplate>
+                                <DataTemplate x:DataType="authors:NewAffiliationForm">
+                                  <Border Classes="authors-form" AutomationProperties.Name="New affiliation">
+                                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+                                      <TextBlock x:Name="InstitutionLabel" Grid.Row="0" Classes="authors-label" Text="Institution" />
+                                      <StackPanel Grid.Row="0" Grid.Column="1" Classes="authors-field">
+                                        <TextBox x:Name="InstitutionBox" Text="{Binding Institution, Mode=TwoWay}"
+                                                 AutomationProperties.Name="Institution"
+                                                 AutomationProperties.HelpText="{Binding InstitutionProblem}"
+                                                 AutomationProperties.LabeledBy="{Binding #InstitutionLabel}" />
+                                        <TextBlock x:Name="InstitutionProblem" Classes="authors-problem"
+                                                   Text="{Binding InstitutionProblem}" IsVisible="{Binding HasInstitutionProblem}"
+                                                   AutomationProperties.LiveSetting="Assertive" />
+                                      </StackPanel>
+                                      <TextBlock x:Name="DepartmentLabel" Grid.Row="1" Classes="authors-label" Text="Department" />
+                                      <TextBox x:Name="DepartmentBox" Grid.Row="1" Grid.Column="1" Classes="authors-box"
+                                               Text="{Binding Department, Mode=TwoWay}"
+                                               AutomationProperties.Name="Department"
+                                               AutomationProperties.LabeledBy="{Binding #DepartmentLabel}" />
+                                      <TextBlock x:Name="CityLabel" Grid.Row="2" Classes="authors-label" Text="City" />
+                                      <TextBox x:Name="CityBox" Grid.Row="2" Grid.Column="1" Classes="authors-box"
+                                               Text="{Binding City, Mode=TwoWay}"
+                                               AutomationProperties.Name="City"
+                                               AutomationProperties.LabeledBy="{Binding #CityLabel}" />
+                                      <TextBlock x:Name="RegionLabel" Grid.Row="3" Classes="authors-label" Text="State / region" />
+                                      <TextBox x:Name="RegionBox" Grid.Row="3" Grid.Column="1" Classes="authors-box"
+                                               Text="{Binding Region, Mode=TwoWay}"
+                                               AutomationProperties.Name="State / region"
+                                               AutomationProperties.LabeledBy="{Binding #RegionLabel}" />
+                                      <TextBlock x:Name="CountryLabel" Grid.Row="4" Classes="authors-label" Text="Country" />
+                                      <TextBox x:Name="CountryBox" Grid.Row="4" Grid.Column="1" Classes="authors-box"
+                                               Text="{Binding Country, Mode=TwoWay}"
+                                               AutomationProperties.Name="Country"
+                                               AutomationProperties.LabeledBy="{Binding #CountryLabel}" />
+                                      <TextBlock x:Name="AffiliationNotesLabel" Grid.Row="5" Classes="authors-label" Text="Notes" />
+                                      <TextBox x:Name="AffiliationNotesBox" Grid.Row="5" Grid.Column="1" Classes="authors-box authors-notes"
+                                               Text="{Binding Notes, Mode=TwoWay}"
+                                               AcceptsReturn="True" TextWrapping="Wrap"
+                                               AutomationProperties.Name="Notes"
+                                               AutomationProperties.LabeledBy="{Binding #AffiliationNotesLabel}" />
+                                      <StackPanel Grid.Row="6" Grid.Column="1" Classes="authors-buttons">
+                                        <Button x:Name="CancelAffiliation" Content="Cancel" Command="{Binding CancelCommand}" />
+                                        <Button x:Name="AddAffiliation" Classes="primary" Content="Add Affiliation" Command="{Binding AddCommand}"
+                                                AutomationProperties.AutomationId="Manuscript.Authors.AddAffiliation" />
+                                      </StackPanel>
+                                    </Grid>
+                                  </Border>
+                                </DataTemplate>
+                              </ContentControl.ContentTemplate>
+                            </ContentControl>
+
+                            <!-- Role (ManuscriptAuthorForm.vb:221-231). -->
+                            <TextBlock x:Name="RoleLabel" Grid.Row="4" Grid.Column="0" Classes="authors-label" Text="Role" />
+                            <StackPanel Grid.Row="4" Grid.Column="1" Classes="authors-field">
+                              <CheckBox x:Name="CorrespondingBox" Classes="authors-choice" Content="Corresponding author"
+                                        IsChecked="{Binding IsCorresponding, Mode=TwoWay}"
+                                        AutomationProperties.AutomationId="Manuscript.Authors.Corresponding" />
+                              <StackPanel Classes="authors-buttons">
+                                <Button x:Name="CancelEdit" Content="Cancel" Command="{Binding CancelCommand}"
+                                        AutomationProperties.AutomationId="Manuscript.Authors.Cancel" />
+                                <Button x:Name="DoneEdit" Classes="primary" Content="Done" Command="{Binding DoneCommand}"
+                                        AutomationProperties.AutomationId="Manuscript.Authors.Done" />
+                              </StackPanel>
+                            </StackPanel>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                  </ContentControl>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+  </StackPanel>
+</UserControl>

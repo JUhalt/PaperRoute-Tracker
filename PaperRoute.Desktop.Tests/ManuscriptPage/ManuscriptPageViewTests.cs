@@ -173,7 +173,7 @@ public sealed class ManuscriptPageViewTests : StorageCheckedTests
                 KeyboardNavigation.GetTabNavigation(strip));
         });
 
-        CollectionAssert.AreEqual(new[] { "Overview" }, tabs);
+        CollectionAssert.AreEqual(new[] { "Overview", "Authors" }, tabs);
         Assert.AreEqual("Manuscript sections", stripName);
         Assert.AreEqual(KeyboardNavigationMode.Once, mode);
     }
