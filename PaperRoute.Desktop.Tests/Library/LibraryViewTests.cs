@@ -146,7 +146,8 @@ public sealed class LibraryViewTests : StorageCheckedTests
                 TextBlock empty = Find<TextBlock>(view, "EmptyMessage");
                 Assert.IsTrue(empty.IsEffectivelyVisible, "The empty line shows.");
                 Assert.AreEqual(LibraryViewModel.NoManuscriptsText, empty.Text);
-                Assert.AreEqual(0, Find<ListBox>(view, "ManuscriptTable").ItemCount);
+                Assert.AreEqual(Avalonia.Media.TextAlignment.Center, empty.TextAlignment, "Centred across the table, as EmptyHint draws it (Controls\\EmptyHint.vb:31-34).");
+                Assert.AreEqual(0,Find<ListBox>(view, "ManuscriptTable").ItemCount);
                 Assert.AreEqual("Manuscripts (0)", AutomationProperties.GetName(Find<TabStrip>(view, "ViewTabs").GetVisualDescendants().OfType<TabStripItem>().First()));
                 Easing.WaitUntilSteady(window.Window);
                 Pictures.Save(window.Window, picture, TestContext);
@@ -222,6 +223,41 @@ public sealed class LibraryViewTests : StorageCheckedTests
             window.Click(row);
             Dispatcher.UIThread.RunJobs();
             Assert.AreEqual(new PageRequest(PageKey.Manuscript, id), window.Shell.Navigator.Current, "The double-click opened the row's manuscript.");
+            return true;
+        });
+    }
+
+    // A change of the library while the keyboard is in the table fills it
+    // again (RefreshOpenPage, :1917-1929) and leaves the keyboard on the
+    // selected manuscript's row, as the grid kept its focus and made that
+    // row's cell current again (FillLibraryGrid, :1815-1817): Down then moves
+    // on from it.
+    [TestMethod]
+    public void ARefillKeepsTheKeyboardOnTheSelectedRow()
+    {
+        using var session = new MemorySession([Papers.Paper("Alpha"), Papers.Paper("Beta"), Papers.Paper("Gamma")], Papers.Today);
+        Headless.Run(() =>
+        {
+            using BoardWindow window = BoardWindow.Show(session);
+            LibraryView view = ShowLibrary(window);
+            var page = (LibraryViewModel)view.DataContext!;
+            ListBox table = Find<ListBox>(view, "ManuscriptTable");
+            page.SelectedRow = page.Rows[1];
+            Dispatcher.UIThread.RunJobs();
+            ((ListBoxItem)table.ContainerFromIndex(1)!).Focus(NavigationMethod.Tab);
+            Dispatcher.UIThread.RunJobs();
+
+            session.Library.Insert(0, Papers.Paper("Aardvark"));
+            session.RaiseChanged();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.AreEqual(4, table.ItemCount, "The change filled the table.");
+            Assert.AreEqual("Beta", page.SelectedRow?.Title, "The selected manuscript's row stays selected.");
+            Assert.IsInstanceOfType<ListBoxItem>(window.Focused(), "The keyboard stays in the table.");
+            Assert.AreSame(page.SelectedRow, ((ListBoxItem)window.Focused()!).DataContext, "On the selected row.");
+            Assert.IsTrue(((ListBoxItem)window.Focused()!).Classes.Contains(":focus-visible"), "With its focus ring, as the keyboard brought it there.");
+            window.Press(Key.Down);
+            Assert.AreEqual("Gamma", page.SelectedRow?.Title, "Down moves on from the selected row.");
             return true;
         });
     }

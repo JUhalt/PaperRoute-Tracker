@@ -16,8 +16,10 @@ namespace PaperRoute.Desktop.Library;
 // Form1.Shell.vb:1855-1889), the filter box's width (:1512), Enter and a
 // double-click on a row (:1724-1735), the first row taking the selection
 // when Tab brings the keyboard to a table with none (DataGridView makes its
-// first cell current on entry), Left and Right along the headings, and the
-// table back at its top as each visit begins (:1463-1469).
+// first cell current on entry), Left and Right along the headings, the
+// keyboard kept on the selected row when a fill replaces the rows under it
+// (:1815-1817), and the table back at its top as each visit begins
+// (:1463-1469).
 //
 // Where the window is too narrow for every column, today's grid scrolls
 // across; this table never does: the shared columns shrink to the grid's
@@ -35,6 +37,12 @@ public partial class LibraryView : UserControl
 
     private readonly TextBlock _probe = new();
     private LibraryViewModel? _page;
+
+    // Whether the keyboard was in the table as its rows were replaced, and
+    // whether its focus ring showed: the rows' containers go with the rows,
+    // and the keyboard with them.
+    private bool _keyboardWasInTable;
+    private bool _ringShowed;
 
     public LibraryView()
     {
@@ -62,6 +70,7 @@ public partial class LibraryView : UserControl
     {
         if (_page is not null)
         {
+            _page.PropertyChanging -= OnPagePropertyChanging;
             _page.PropertyChanged -= OnPagePropertyChanged;
             _page.VisitStarted -= OnVisitStarted;
         }
@@ -69,6 +78,7 @@ public partial class LibraryView : UserControl
         _page = page;
         if (_page is not null)
         {
+            _page.PropertyChanging += OnPagePropertyChanging;
             _page.PropertyChanged += OnPagePropertyChanged;
             _page.VisitStarted += OnVisitStarted;
         }
@@ -76,11 +86,58 @@ public partial class LibraryView : UserControl
         FitColumns();
     }
 
+    private void OnPagePropertyChanging(object? sender, PropertyChangingEventArgs e)
+    {
+        if (e.PropertyName == nameof(LibraryViewModel.Rows) && !_keyboardWasInTable && ManuscriptTable.IsKeyboardFocusWithin)
+        {
+            _keyboardWasInTable = true;
+            _ringShowed = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is StyledElement focused
+                && focused.Classes.Contains(":focus-visible");
+        }
+    }
+
     private void OnPagePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(LibraryViewModel.Rows))
         {
             FitColumns();
+            if (_keyboardWasInTable)
+            {
+                // After the fill has selected its row again.
+                Avalonia.Threading.Dispatcher.UIThread.Post(KeepKeyboardInTable);
+            }
+        }
+    }
+
+    // A fill keeps the keyboard in the table, on the selected manuscript's
+    // row, shown, as the grid kept its focus and made that row's cell current
+    // again (FillLibraryGrid, Form1.Shell.vb:1815-1817); with no row selected,
+    // on the table.
+    private void KeepKeyboardInTable()
+    {
+        if (!_keyboardWasInTable)
+        {
+            return;
+        }
+
+        _keyboardWasInTable = false;
+        if (!ManuscriptTable.IsEffectivelyVisible)
+        {
+            return;
+        }
+
+        NavigationMethod method = _ringShowed ? NavigationMethod.Directional : NavigationMethod.Unspecified;
+        if (_page is { SelectedRow: { } row } page && page.Rows.Contains(row))
+        {
+            ManuscriptTable.ScrollIntoView(row);
+            if (ManuscriptTable.ContainerFromItem(row) is { } container && !container.IsFocused)
+            {
+                container.Focus(method);
+            }
+        }
+        else if (!ManuscriptTable.IsKeyboardFocusWithin)
+        {
+            ManuscriptTable.Focus(method);
         }
     }
 
