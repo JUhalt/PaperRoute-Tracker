@@ -36,13 +36,18 @@ public sealed partial class ShellViewModel : IUpdateOfferHost
 
         // Once the release is handed to the updater, the app's end is a
         // hand-over: the close it sends through the window asks nothing more.
+        // The update's own close steps are the window's ordinary one, which
+        // CloseAsync refuses while the update installs.
         var offer = new UpdateOfferViewModel(_session, this, services.Online, services.Dispatcher, updates,
-            () => CloseAsync(CloseKind.Ordinary), () =>
+            CloseWhenAllowedAsync, () =>
             {
                 HandOver();
                 shutDown();
             }, UpdateCommand, channelOf);
         offer.CanUpdateChanged += (_, _) => UpdateCommand.NotifyCanExecuteChanged();
+
+        // No page changes while the update installs (IsWindowHeld).
+        _navigator.Held = () => offer.IsInstalling;
 
         // An update that ends without its restart leaves the window to the
         // person: the next close asks again after a failed save.

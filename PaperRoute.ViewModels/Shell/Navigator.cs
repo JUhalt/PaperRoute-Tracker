@@ -62,6 +62,10 @@ public sealed class Navigator : INavigator
 
     public PageKey Origin { get; private set; } = PageKey.Board;
 
+    // Whatever else holds the window, read live: the shell's update while it
+    // installs. Every move is refused then, as while library work runs.
+    public Func<bool>? Held { get; set; }
+
     public PageRequest? BackTarget => _back.FirstOrDefault(IsHeld);
 
     // Whether the page is one the navigator made and keeps, to show again on
@@ -74,7 +78,7 @@ public sealed class Navigator : INavigator
     public async Task<bool> GoAsync(PageRequest request, bool recordHistory = true)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (_moving || _session.IsWorking)
+        if (_moving || _session.IsWorking || Held?.Invoke() == true)
         {
             return false;
         }
@@ -115,7 +119,7 @@ public sealed class Navigator : INavigator
     // against the library's manuscripts, which a save is changing.
     private async Task<bool> WalkAsync(Stack<PageRequest> from, Stack<PageRequest> to)
     {
-        if (_moving || _session.IsWorking)
+        if (_moving || _session.IsWorking || Held?.Invoke() == true)
         {
             return false;
         }

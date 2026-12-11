@@ -299,8 +299,9 @@ public partial class MainWindow : Window
         Height = start.Height;
     }
 
-    // Whether library work runs now, read live at each event.
-    private bool LibraryIsBusy => DataContext is ShellViewModel { Busy.IsLibraryBusy: true };
+    // Whether the window is held now, read live at each event: while library
+    // work runs, and while an update installs (ShellViewModel.IsWindowHeld).
+    private bool LibraryIsBusy => DataContext is ShellViewModel { IsWindowHeld: true };
 
     private void HoldWhileTheLibraryIsBusy(RoutedEventArgs e)
     {

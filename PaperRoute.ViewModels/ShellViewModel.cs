@@ -254,6 +254,13 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     // save runs (library save window design W-2).
     public LibraryBusy Busy => _navigator.Services.Busy;
 
+    // The window holds keys, clicks and the wheel (MainWindow), the navigator
+    // refuses to move and an ordinary close is refused: while library work
+    // runs, and while an update downloads and installs, as today's window
+    // was disabled then (UpdateService.vb:240-263; target map row 356).
+    // Read live.
+    public bool IsWindowHeld => Busy.IsLibraryBusy || Updates?.IsInstalling == true;
+
     // The one way to switch pages (shell design 2.3): the rail and the Board's
     // links reach it, and the keys from B7 on.
     public INavigator Navigator => _navigator;
@@ -593,7 +600,11 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
         // A window handing over to another copy closes at once, asking
         // nothing and saving nothing (Form1.ManuscriptPage.vb:1441-1446).
-        return IsHandingOver ? ValueTask.FromResult(true) : CloseWhenAllowedAsync();
+        // While an update installs, a close is refused, as while library work
+        // runs; the update's own close steps do not come through here.
+        return IsHandingOver ? ValueTask.FromResult(true)
+            : Updates?.IsInstalling == true ? ValueTask.FromResult(false)
+            : CloseWhenAllowedAsync();
     }
 
     // This copy is handing over to another (today's handingOverAfterRestore,

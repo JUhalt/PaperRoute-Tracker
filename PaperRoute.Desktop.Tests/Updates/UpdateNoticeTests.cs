@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -8,6 +9,7 @@ using ManuscriptPipeline.Models;
 using PaperRoute.Desktop.Settings;
 using PaperRoute.Desktop.Shell;
 using PaperRoute.Desktop.Tests.Board;
+using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.Desktop.Tests.Shell;
 using PaperRoute.Desktop.Updates;
 using PaperRoute.TestFixtures;
@@ -543,6 +545,52 @@ public sealed class UpdateNoticeTests : StorageCheckedTests
             Assert.AreEqual(UpdateOfferViewModel.OfferText("1.1.0", "1.2.0", "Stable"), name, $"{variant}: the notice's name.");
             Assert.AreEqual(0, afterLater, $"{variant}: Later left buttons in the strip.");
         }
+    }
+
+    // While the update downloads and installs the window is held, as today's
+    // was disabled (UpdateService.vb:240-263; target map row 356): a letter
+    // typed in the search, the window's page key, a move asked of the
+    // navigator and a close do nothing. A download that fails shows today's
+    // failure and gives the window back.
+    [TestMethod]
+    public void TheWindowIsHeldWhileTheUpdateInstalls()
+    {
+        LargeLibraryFixture.WriteExample(_root);
+        using DiskLibrarySession session = OpenSession();
+
+        (string during, string failure, string after) = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light);
+            TextBox search = board.Find<TextBox>("SearchBox");
+            Assert.IsTrue(search.Focus(NavigationMethod.Tab), "The search box took no keyboard.");
+            var held = new TaskCompletionSource();
+            var updates = new FakeUpdates { HeldDownload = held };
+            UpdateOfferViewModel offer = board.Shell.OfferUpdatesFrom(updates, () => { });
+            Run(offer.CheckAsync(interactive: false));
+            Task update = board.Shell.UpdateCommand.ExecuteAsync(null);
+            Dispatcher.UIThread.RunJobs();
+
+            Keyboard.Type(board.Window, "q");
+            board.Press(Key.D2, RawInputModifiers.Control);
+            Task<bool> move = board.Shell.Navigator.GoAsync(new PageRequest(PageKey.Library));
+            ValueTask<bool> close = board.Shell.CloseAsync(CloseKind.Ordinary);
+            Dispatcher.UIThread.RunJobs();
+            string shownDuring = $"held {board.Shell.IsWindowHeld}; search '{board.Board.SearchText}'; shown {board.Shell.CurrentPage.Title}; moved {move.IsCompleted && move.Result}; " +
+                $"closes {close.IsCompleted && close.Result}";
+
+            held.SetException(new UpdateStepException("PaperRoute couldn't reach GitHub. Check your internet connection and try again."));
+            Assert.IsTrue(BoardWindow.WaitFor(() => update.IsCompleted, TimeSpan.FromSeconds(10)), "The update did not end after its download failed.");
+            Dispatcher.UIThread.RunJobs();
+            string shownFailure = board.Shell.NoticeStrip.StandingNotices.SingleOrDefault(notice => notice.Key == UpdateOfferViewModel.NoticeKey)?.Text ?? "(none)";
+
+            Keyboard.Type(board.Window, "q");
+            Dispatcher.UIThread.RunJobs();
+            return (shownDuring, shownFailure, $"held {board.Shell.IsWindowHeld}; search '{board.Board.SearchText}'");
+        });
+
+        Assert.AreEqual("held True; search ''; shown Board; moved False; closes False", during);
+        Assert.AreEqual("PaperRoute could not finish the update. PaperRoute couldn't reach GitHub. Check your internet connection and try again.", failure);
+        Assert.AreEqual("held False; search 'q'", after, "The failed update did not give the window back.");
     }
 
     // Settings > General > Updates: Check for Updates is on, a click checks

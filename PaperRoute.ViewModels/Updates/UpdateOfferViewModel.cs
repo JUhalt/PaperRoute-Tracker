@@ -37,9 +37,9 @@ namespace PaperRoute.ViewModels.Updates;
 // New: a system for which no release is built (no row of ReleaseChannels) is
 // offered nothing, and a check asked for says so (release design 2.3). A
 // version not newer than this copy's is never offered (ReleaseVersions, beside
-// Velopack's own rule). The window is not held while the update downloads,
-// where today's was disabled; the close step before the restart asks again
-// about anything changed meanwhile.
+// Velopack's own rule). While the update downloads and installs (IsInstalling)
+// the window is held, as today's was disabled (UpdateService.vb:240-263): the
+// shell's IsWindowHeld; a failure frees it.
 public sealed partial class UpdateOfferViewModel : ObservableObject
 {
     // The key of the offer's notice, and of its progress and failure.
@@ -103,6 +103,11 @@ public sealed partial class UpdateOfferViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand))]
     private bool _isUpdating;
+
+    // An accepted update downloads and installs, from the download to the
+    // restart or a failure: the window is held (ShellViewModel.IsWindowHeld).
+    [ObservableProperty]
+    private bool _isInstalling;
 
     // What the last check the person asked for found, for Settings' line.
     [ObservableProperty]
@@ -327,6 +332,7 @@ public sealed partial class UpdateOfferViewModel : ObservableObject
             }
 
             _shownPercent = -1;
+            IsInstalling = true;
             _downloading = true;
             ShowProgress(release, DownloadingText, 0);
             try
@@ -356,6 +362,7 @@ public sealed partial class UpdateOfferViewModel : ObservableObject
         }
         finally
         {
+            IsInstalling = false;
             IsUpdating = false;
         }
     }
