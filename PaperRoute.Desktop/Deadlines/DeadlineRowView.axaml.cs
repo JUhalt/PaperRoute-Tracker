@@ -40,8 +40,7 @@ public partial class DeadlineRowView : UserControl
 
         AddHandler(KeyDownEvent, OnRowKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnRowKeyUp, RoutingStrategies.Tunnel);
-        AddHandler(PointerPressedEvent, OnRowPointerPressed, RoutingStrategies.Bubble, handledEventsToo: true);
-        DoubleTapped += OnDoubleTapped;
+        AddHandler(PointerPressedEvent, OnRowPointerPressed, RoutingStrategies.Bubble);
         DataContextChanged += (_, _) =>
         {
             ShowKind();
@@ -235,28 +234,32 @@ public partial class DeadlineRowView : UserControl
             OpenMenu();
         }
     }
-    private void OnRowPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (!IsInChoices(e.Source) && !IsFocused)
-        {
-            Focus(NavigationMethod.Pointer);
-        }
-    }
 
-    private void OnDoubleTapped(object? sender, TappedEventArgs e)
+    // A press focuses the row; the second press of a double-click runs its
+    // first action (DeadlineList.vb:883-893), there rather than on the
+    // toolkit's double tap, so that the library save's wait holds it (design
+    // W-2). A press on the row's buttons or in its date choices is theirs.
+    private void OnRowPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (IsInChoices(e.Source) || (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null)
         {
             return;
         }
 
-        if (Row?.Primary is { } primary && primary.RunCommand.CanExecute(null))
+        if (!IsFocused)
+        {
+            Focus(NavigationMethod.Pointer);
+        }
+
+        if (e.ClickCount % 2 == 0
+            && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
+            && Row?.Primary is { } primary
+            && primary.RunCommand.CanExecute(null))
         {
             e.Handled = true;
             primary.RunCommand.Execute(null);
         }
     }
-
     private static bool IsInChoices(object? source) =>
         source is Visual visual && visual.FindAncestorOfType<DeadlinePostponeView>(includeSelf: true) is not null;
 }
