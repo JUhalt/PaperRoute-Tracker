@@ -37,8 +37,9 @@
 
           <!-- == Manuscript card: Target journal (O1, J1) == -->
 
-          <TextBlock x:Name="StageLabel" Grid.Row="2" Grid.Column="0" Classes="overview-label" Text="Current stage" />
-          <StackPanel Grid.Row="2" Grid.Column="1" Classes="overview-field">
+          <TextBlock x:Name="StageLabel" Grid.Row="2" Grid.Column="0" Classes="overview-label" Text="Current stage"
+                     IsVisible="{Binding ShowsCurrentStage}" />
+          <StackPanel Grid.Row="2" Grid.Column="1" Classes="overview-field" IsVisible="{Binding ShowsCurrentStage}">
             <ComboBox x:Name="StageBox" HorizontalAlignment="Stretch"
                       ItemsSource="{Binding Stages}"
                       SelectedItem="{Binding SelectedStage, Mode=TwoWay}"
@@ -61,6 +62,66 @@
           <!-- == Manuscript card: Revision deadline (O1) == -->
 
           <!-- == Manuscript card: a new manuscript's first deadline (#425, NEWMS), only if it is shown on this card == -->
+          <!--
+            A new manuscript's rows, in the Add Manuscript dialog's order
+            (AddManuscriptForm.vb:88-160), shown only while the page is new:
+            the target journal as plain text in row 1 (the journal chooser of
+            O1/J1 takes its place when its build joins), the starting stage,
+            Idea or Draft, in row 2 in place of Current stage, and the first
+            deadline in row 3: Remind me, its label and its due date, the two
+            on only while Remind me is checked.
+          -->
+          <TextBlock x:Name="NewJournalLabel" Grid.Row="1" Grid.Column="0" Classes="overview-label" Text="Target journal"
+                     IsVisible="{Binding IsNewManuscript}" />
+          <StackPanel Grid.Row="1" Grid.Column="1" Classes="overview-field" IsVisible="{Binding IsNewManuscript}">
+            <TextBox x:Name="NewJournalBox"
+                     Text="{Binding NewTargetJournal.Text, Mode=TwoWay}"
+                     IsReadOnly="{Binding IsReadOnly}"
+                     AutomationProperties.Name="Target journal"
+                     AutomationProperties.LabeledBy="{Binding #NewJournalLabel}"
+                     AutomationProperties.AutomationId="Manuscript.New.TargetJournal" />
+          </StackPanel>
+
+          <TextBlock x:Name="StartingStageLabel" Grid.Row="2" Grid.Column="0" Classes="overview-label"
+                     Text="{x:Static overview:OverviewSection.StartingStageLabel}"
+                     IsVisible="{Binding IsNewManuscript}" />
+          <StackPanel Grid.Row="2" Grid.Column="1" Classes="overview-field" IsVisible="{Binding IsNewManuscript}">
+            <ComboBox x:Name="StartingStageBox" HorizontalAlignment="Stretch"
+                      ItemsSource="{Binding StartingStages}"
+                      SelectedItem="{Binding SelectedStartingStage, Mode=TwoWay}"
+                      IsEnabled="{Binding IsEditable}"
+                      AutomationProperties.Name="{x:Static overview:OverviewSection.StartingStageLabel}"
+                      AutomationProperties.AutomationId="Manuscript.New.StartingStage">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="overview:StageChoice">
+                  <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+
+          <TextBlock x:Name="FirstDeadlineLabel" Grid.Row="3" Grid.Column="0" Classes="overview-label"
+                     Text="{x:Static overview:OverviewSection.FirstDeadlineLabel}"
+                     IsVisible="{Binding IsNewManuscript}" />
+          <WrapPanel x:Name="FirstDeadline" Grid.Row="3" Grid.Column="1" Classes="new-manuscript-deadline"
+                     IsVisible="{Binding IsNewManuscript}">
+            <CheckBox x:Name="RemindMeBox"
+                      Content="{x:Static overview:OverviewSection.RemindMeText}"
+                      IsChecked="{Binding RemindMe, Mode=TwoWay}"
+                      IsEnabled="{Binding IsEditable}"
+                      AutomationProperties.AutomationId="Manuscript.New.RemindMe" />
+            <TextBox x:Name="DeadlineBox" Width="220"
+                     Text="{Binding DeadlineText, Mode=TwoWay}"
+                     PlaceholderText="{x:Static overview:OverviewSection.DeadlinePlaceholder}"
+                     IsEnabled="{Binding CanEditDeadline}"
+                     AutomationProperties.Name="{x:Static overview:OverviewSection.FirstDeadlineLabel}"
+                     AutomationProperties.AutomationId="Manuscript.New.Deadline" />
+            <CalendarDatePicker x:Name="DeadlineDateBox"
+                                SelectedDate="{Binding DeadlineDate, Mode=TwoWay}"
+                                IsEnabled="{Binding CanEditDeadline}"
+                                AutomationProperties.Name="{x:Static overview:OverviewSection.DeadlineDateName}"
+                                AutomationProperties.AutomationId="Manuscript.New.DeadlineDate" />
+          </WrapPanel>
 
         </Grid>
       </StackPanel>

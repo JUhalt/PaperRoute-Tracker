@@ -38,7 +38,7 @@ Page/ImportExport/Export	41,43	#434	planned	5b: Publication & CV Export (43) bec
 Page/Manuscript	10	#424	built	5a: Manuscript page (10), the page's frame
 Page/Manuscript/Missing	11	#424	built	5a: Missing manuscript (11) becomes the manuscript page's empty state	Reached only through back and forward: the WinForms catalog has no key for it.
 # == New manuscript (#425, build 10, NEWMS) ==
-Page/Manuscript/New	35	#425	planned	5c: Add Manuscript (35) becomes the manuscript page in a "new manuscript" state, which #425 builds
+Page/Manuscript/New	35	#425	built	5c: Add Manuscript (35) becomes the manuscript page in a "new manuscript" state, which #425 builds
 Page/Manuscript/New/TitlePage	36	#425	planned	5b: Paste a Title Page (36) becomes a panel of the new-manuscript page
 # == Overview cards (#424, build 9, OVERVIEW) ==
 Page/Manuscript/Overview	15,62	#424	built	5a: the manuscript page's Overview (15); 5c: Journal, Preprint & Links (62) merges into the Overview

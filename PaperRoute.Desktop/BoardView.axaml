@@ -44,12 +44,13 @@
                     AutomationProperties.AccessibilityView="Raw" />
             </TextBox.InnerLeftContent>
           </TextBox>
+          <!-- NEWMS (#425): the new-manuscript page; off, saying why, on a library that cannot be saved now. -->
           <Button x:Name="AddButton" Classes="primary" Margin="10,0,0,0" Content="+ Add Manuscript"
-                  IsEnabled="False"
-                  ToolTip.Tip="{x:Static vm:RailItemViewModel.NotInTrial}"
+                  Command="{Binding AddManuscriptCommand}"
+                  ToolTip.Tip="{Binding AddManuscriptHelp}"
                   ToolTip.ShowOnDisabled="True"
                   AutomationProperties.Name="Add Manuscript"
-                  AutomationProperties.HelpText="{x:Static vm:RailItemViewModel.NotInTrial}"
+                  AutomationProperties.HelpText="{Binding AddManuscriptHelp}"
                   AutomationProperties.AutomationId="AddManuscript" />
         </StackPanel>
       </Grid>

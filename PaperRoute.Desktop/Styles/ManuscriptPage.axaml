@@ -54,6 +54,20 @@
   </Style>
 
   <!-- == New manuscript (#425) == -->
+  <!-- The new page's note under its heading (AddManuscriptForm.vb:174-179): secondary text, wrapped, as today's. -->
+  <Style Selector="TextBlock.new-manuscript-help">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- The first deadline's row (AddManuscriptForm.vb:313-345): Remind me, its label and its date on one line that wraps, 8 px apart, as a field row. -->
+  <Style Selector="WrapPanel.new-manuscript-deadline">
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <Style Selector="WrapPanel.new-manuscript-deadline > :is(Control)">
+    <Setter Property="Margin" Value="0,0,8,4" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
 
   <!-- == Overview (#424) == -->
   <!-- A card's field rows (EditManuscriptForm.vb:1174-1217, CreateFieldLabel): the label in secondary text, 12 px before its field and level with it; 8 px between rows. -->
