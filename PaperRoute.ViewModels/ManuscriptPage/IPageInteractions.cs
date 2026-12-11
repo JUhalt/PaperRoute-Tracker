@@ -41,6 +41,10 @@ public interface IPageInteractions
     // == Versions: Browse... and Open file (#426, build 11, VERSIONS) ==
 
     // == Submissions: its questions and file choosers (#427, build 12, SUBMISSIONS) ==
+    // Delete Journal Submission (EditManuscriptForm.vb:4068-4080): the
+    // destructive confirmation with the question given, Yes and No, No the
+    // default: true only for Yes. With no window to ask in, false.
+    Task<bool> ConfirmDeleteSubmissionAsync(string question) => Task.FromResult(false);
 }
 
 // The save question as today's message box asks it

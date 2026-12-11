@@ -30,6 +30,7 @@ public static class ManuscriptSectionViews
             // == Versions (#426) ==
 
             // == Submissions (#427) ==
+            ViewModels.ManuscriptPage.Submissions.SubmissionsSection submissions => new Submissions.SubmissionsView { DataContext = submissions },
 
             // == Readiness and Packets (#428) ==
 
