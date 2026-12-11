@@ -46,6 +46,14 @@
     <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
   </Style>
+  <!-- On that accent fill the accent's own ring may not show (the fallback set's highlight is its link colour), so the chosen row's focus ring takes the window's text colour, which every contrast set draws at 3:1 or more on the window. -->
+  <Style Selector=":is(TopLevel).contrast ListBox.journal-chooser-list ListBoxItem:selected">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource PrimaryTextBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
   <Style Selector="TextBlock.journal-chooser-name">
     <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
   </Style>

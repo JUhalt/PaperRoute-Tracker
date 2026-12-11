@@ -28,6 +28,7 @@
               Content="{x:Static sharedvm:JournalChooserViewModel.OpenText}"
               Command="{Binding Chooser.OpenCommand}"
               ToolTip.Tip="{Binding Chooser.WhyOff}"
+              ToolTip.ServiceEnabled="{Binding Chooser.WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
               ToolTip.ShowOnDisabled="True"
               AutomationProperties.HelpText="{Binding Chooser.WhyOff}"
               AutomationProperties.AutomationId="Manuscript.ChooseJournal" />
@@ -36,6 +37,7 @@
               Command="{Binding ClearLinkCommand}"
               IsVisible="{Binding IsLinked}"
               ToolTip.Tip="{Binding ClearLinkHint}"
+              ToolTip.ServiceEnabled="{Binding ClearLinkHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
               ToolTip.ShowOnDisabled="True"
               AutomationProperties.HelpText="{Binding ClearLinkHint}"
               AutomationProperties.AutomationId="Manuscript.ClearJournalLink" />
@@ -44,6 +46,7 @@
               Command="{Binding OpenHomepageCommand}"
               IsVisible="{Binding HasLinkedJournal}"
               ToolTip.Tip="{Binding HomepageHint}"
+              ToolTip.ServiceEnabled="{Binding HomepageHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
               ToolTip.ShowOnDisabled="True"
               AutomationProperties.HelpText="{Binding HomepageHint}"
               AutomationProperties.AutomationId="Manuscript.OpenJournalHomepage" />
@@ -52,6 +55,7 @@
               Command="{Binding OpenPortalCommand}"
               IsVisible="{Binding HasLinkedJournal}"
               ToolTip.Tip="{Binding PortalHint}"
+              ToolTip.ServiceEnabled="{Binding PortalHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
               ToolTip.ShowOnDisabled="True"
               AutomationProperties.HelpText="{Binding PortalHint}"
               AutomationProperties.AutomationId="Manuscript.OpenJournalPortal" />

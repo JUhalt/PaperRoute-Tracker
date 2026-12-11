@@ -56,6 +56,7 @@
                   Content="{x:Static shared:JournalChooserViewModel.ChooseText}"
                   Command="{Binding ChooseCommand}"
                   ToolTip.Tip="{Binding ChooseHint}"
+                  ToolTip.ServiceEnabled="{Binding ChooseHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                   ToolTip.ShowOnDisabled="True"
                   AutomationProperties.HelpText="{Binding ChooseHint}"
                   AutomationProperties.AutomationId="JournalChooser.Choose" />
@@ -63,6 +64,7 @@
                   Content="{x:Static shared:JournalChooserViewModel.AddText}"
                   Command="{Binding StartAddingCommand}"
                   ToolTip.Tip="{Binding WhyOff}"
+                  ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                   ToolTip.ShowOnDisabled="True"
                   AutomationProperties.HelpText="{Binding WhyOff}"
                   AutomationProperties.AutomationId="JournalChooser.StartAdding" />
@@ -130,6 +132,7 @@
                   Content="{x:Static shared:JournalChooserViewModel.AddButtonText}"
                   Command="{Binding AddCommand}"
                   ToolTip.Tip="{Binding WhyOff}"
+                  ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                   ToolTip.ShowOnDisabled="True"
                   AutomationProperties.Name="{x:Static shared:JournalChooserViewModel.AddText}"
                   AutomationProperties.HelpText="{Binding WhyOff}"
