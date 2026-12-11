@@ -1,0 +1,193 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:PaperRoute.ViewModels.Settings"
+             x:Class="PaperRoute.Desktop.Settings.SettingsPageView"
+             x:DataType="settings:SettingsPageViewModel"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
+  <!--
+    The Settings page (#375, #435): today's Preferences window
+    (SettingsForm.vb:188-360) as a page, its title, the four tabs in the page
+    tab look (Tabs.axaml), and Save and Cancel under them for every tab, Save
+    at the right as today's (FlowDirection.RightToLeft, :311-342). Each of
+    today's group boxes is a titled card (SectionCard), in today's order:
+    General holds Appearance, File Drawer and Updates; Attention & reminders
+    holds Needs Attention and Reminders & Windows Notifications. Each tab
+    scrolls if the window is made small, and fits the default window with no
+    scroll bar. Enter saves and Escape cancels, as the window's AcceptButton
+    and CancelButton did (:356-357). The keys between tabs and each tab's
+    access key are the view's (SettingsPageView.axaml.cs).
+  -->
+  <UserControl.DataTemplates>
+    <!-- One number (AddSettingRow, SettingsForm.vb:1756-1793): the words, the box, the unit, and the problem beside them. A number typed outside the range is brought into it, as today's NumericUpDown did on leaving the box. -->
+    <DataTemplate DataType="settings:NumberSetting">
+      <Grid Classes="settings-row" ColumnDefinitions="260,150,Auto,*">
+        <TextBlock Grid.Column="0" Classes="settings-label" Text="{Binding Label}" />
+        <NumericUpDown Grid.Column="1" Classes="settings-number"
+                       Value="{Binding Value}" Minimum="{Binding Lowest}" Maximum="{Binding Highest}"
+                       Increment="1" FormatString="0" ParsingNumberStyle="Integer" ClipValueToMinMax="True"
+                       AutomationProperties.AutomationId="{Binding AutomationId}"
+                       AutomationProperties.Name="{Binding AccessibleName}"
+                       AutomationProperties.HelpText="{Binding Problem}" />
+        <TextBlock Grid.Column="2" Classes="settings-label settings-suffix" Text="{Binding Suffix}" />
+        <TextBlock Grid.Column="3" Classes="settings-problem" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Grid x:Name="SettingsBody" RowDefinitions="Auto,*,Auto" Margin="22,14,22,8">
+
+    <TextBlock x:Name="SettingsTitle" Grid.Row="0" Classes="page-title" Margin="0,0,0,10"
+               Text="{Binding Title}"
+               AutomationProperties.AutomationId="Settings.Title"
+               AutomationProperties.HeadingLevel="1" />
+
+    <TabControl x:Name="SettingsTabs" Grid.Row="1" Classes="settings-tabs"
+                SelectedIndex="{Binding SelectedTabIndex}"
+                IsEnabled="{Binding IsLoaded}"
+                AutomationProperties.AutomationId="Settings.Tabs"
+                AutomationProperties.Name="Settings">
+
+      <!-- General: Appearance, File Drawer and Updates. -->
+      <TabItem x:Name="GeneralTab"
+               AutomationProperties.AutomationId="{Binding Tabs[0].AutomationId}"
+               AutomationProperties.Name="{Binding Tabs[0].Name}"
+               AutomationProperties.PositionInSet="1" AutomationProperties.SizeOfSet="4">
+        <TabItem.Header>
+          <AccessText Text="{Binding Tabs[0].Header}" />
+        </TabItem.Header>
+        <ScrollViewer x:Name="GeneralScroller" Classes="settings-scroller">
+          <StackPanel Classes="settings-tab">
+
+            <!-- Appearance (SettingsForm.vb:363-411). -->
+            <Border x:Name="AppearanceCard" Classes="card titled settings-card">
+              <StackPanel>
+                <TextBlock Classes="card-title" Text="Appearance" AutomationProperties.HeadingLevel="2" />
+                <RadioButton x:Name="FollowSystemChoice" Classes="settings-choice" GroupName="SettingsAppearance"
+                             Content="{x:Static settings:SettingsPageViewModel.FollowSystemText}"
+                             IsChecked="{Binding IsFollowSystem}"
+                             AutomationProperties.AutomationId="Settings.Appearance.System" />
+                <RadioButton x:Name="LightChoice" Classes="settings-choice" GroupName="SettingsAppearance"
+                             Content="Light"
+                             IsChecked="{Binding IsLight}"
+                             AutomationProperties.AutomationId="Settings.Appearance.Light" />
+                <RadioButton x:Name="DarkChoice" Classes="settings-choice" GroupName="SettingsAppearance"
+                             Content="Dark"
+                             IsChecked="{Binding IsDark}"
+                             AutomationProperties.AutomationId="Settings.Appearance.Dark" />
+                <TextBlock Classes="settings-help" Text="{x:Static settings:SettingsPageViewModel.AppearanceHelp}" />
+              </StackPanel>
+            </Border>
+
+            <!-- File Drawer (SettingsForm.vb:584-643). -->
+            <Border x:Name="FileDrawerCard" Classes="card titled settings-card">
+              <StackPanel>
+                <TextBlock Classes="card-title" Text="File Drawer" AutomationProperties.HeadingLevel="2" />
+                <ContentControl Content="{Binding FileDrawerThreshold}" />
+              </StackPanel>
+            </Border>
+
+            <!-- Updates (SettingsForm.vb:646-738). -->
+            <Border x:Name="UpdatesCard" Classes="card titled settings-card">
+              <StackPanel>
+                <TextBlock Classes="card-title" Text="Updates" AutomationProperties.HeadingLevel="2" />
+                <Grid Classes="settings-row" ColumnDefinitions="260,Auto">
+                  <TextBlock Grid.Column="0" Classes="settings-label" Text="Update channel" />
+                  <ComboBox x:Name="UpdateChannelBox" Grid.Column="1" Classes="settings-channel"
+                            ItemsSource="{Binding UpdateChannels}"
+                            SelectedIndex="{Binding UpdateChannelIndex}"
+                            AutomationProperties.AutomationId="Settings.UpdateChannel"
+                            AutomationProperties.Name="Update channel" />
+                </Grid>
+                <Grid Classes="settings-row" ColumnDefinitions="260,Auto">
+                  <TextBlock Grid.Column="0" Classes="settings-label" Text="Automatic checks" />
+                  <CheckBox x:Name="CheckAtStartBox" Grid.Column="1" Classes="settings-choice"
+                            Content="Check for updates when PaperRoute starts"
+                            IsChecked="{Binding CheckForUpdatesAutomatically}"
+                            AutomationProperties.AutomationId="Settings.CheckForUpdatesAutomatically" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- Attention & reminders: Needs Attention, and Reminders & Windows Notifications. -->
+      <TabItem x:Name="AttentionTab"
+               AutomationProperties.AutomationId="{Binding Tabs[1].AutomationId}"
+               AutomationProperties.Name="{Binding Tabs[1].Name}"
+               AutomationProperties.PositionInSet="2" AutomationProperties.SizeOfSet="4">
+        <TabItem.Header>
+          <AccessText Text="{Binding Tabs[1].Header}" />
+        </TabItem.Header>
+        <ScrollViewer x:Name="AttentionScroller" Classes="settings-scroller">
+          <StackPanel Classes="settings-tab">
+
+            <!-- Needs Attention (SettingsForm.vb:414-470). -->
+            <Border x:Name="NeedsAttentionCard" Classes="card titled settings-card">
+              <StackPanel>
+                <TextBlock Classes="card-title" Text="Needs Attention" AutomationProperties.HeadingLevel="2" />
+                <ContentControl Content="{Binding LongReview}" />
+                <ContentControl Content="{Binding RevisionWarning}" />
+                <ContentControl Content="{Binding RecentRejection}" />
+              </StackPanel>
+            </Border>
+
+            <!-- Reminders & Windows Notifications (SettingsForm.vb:473-581). -->
+            <Border x:Name="RemindersCard" Classes="card titled settings-card">
+              <StackPanel>
+                <TextBlock Classes="card-title" Text="Reminders &amp; Windows Notifications" AutomationProperties.HeadingLevel="2" />
+                <CheckBox x:Name="ReminderNotificationsBox" Classes="settings-choice"
+                          Content="Show a Windows reminder notification when PaperRoute starts"
+                          IsChecked="{Binding ReminderNotificationsEnabled}"
+                          AutomationProperties.AutomationId="Settings.ReminderNotifications" />
+                <ContentControl Content="{Binding ReminderDaysAhead}" />
+                <TextBlock Classes="settings-help" Text="{x:Static settings:SettingsPageViewModel.RemindersHelp}" />
+              </StackPanel>
+            </Border>
+
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- Online services and the AI assistant: what their build adds. -->
+      <TabItem x:Name="OnlineTab"
+               AutomationProperties.AutomationId="{Binding Tabs[2].AutomationId}"
+               AutomationProperties.Name="{Binding Tabs[2].Name}"
+               AutomationProperties.PositionInSet="3" AutomationProperties.SizeOfSet="4">
+        <TabItem.Header>
+          <AccessText Text="{Binding Tabs[2].Header}" />
+        </TabItem.Header>
+        <ScrollViewer x:Name="OnlineScroller" Classes="settings-scroller">
+          <TextBlock x:Name="OnlineComing" Classes="settings-coming" Text="{Binding Tabs[2].ComingText}" />
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem x:Name="AssistantTab"
+               AutomationProperties.AutomationId="{Binding Tabs[3].AutomationId}"
+               AutomationProperties.Name="{Binding Tabs[3].Name}"
+               AutomationProperties.PositionInSet="4" AutomationProperties.SizeOfSet="4">
+        <TabItem.Header>
+          <AccessText Text="{Binding Tabs[3].Header}" />
+        </TabItem.Header>
+        <ScrollViewer x:Name="AssistantScroller" Classes="settings-scroller">
+          <TextBlock x:Name="AssistantComing" Classes="settings-coming" Text="{Binding Tabs[3].ComingText}" />
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+
+    <!-- Save and Cancel, for every tab. -->
+    <StackPanel x:Name="SettingsButtons" Grid.Row="2" Classes="settings-buttons">
+      <Button x:Name="CancelButton" Content="Cancel" IsCancel="True"
+              Command="{Binding CancelCommand}"
+              AutomationProperties.AutomationId="Settings.Cancel" />
+      <Button x:Name="SaveButton" Classes="primary" Content="Save" IsDefault="True"
+              Command="{Binding SaveSettingsCommand}"
+              IsEnabled="{Binding CanSave}"
+              ToolTip.Tip="{Binding SaveToolTip}"
+              AutomationProperties.AutomationId="Settings.Save"
+              AutomationProperties.HelpText="{Binding SaveToolTip}" />
+    </StackPanel>
+  </Grid>
+</UserControl>

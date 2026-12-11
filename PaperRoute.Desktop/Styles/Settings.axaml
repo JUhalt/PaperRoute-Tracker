@@ -1,6 +1,108 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-  <!-- The rules of the Settings page (#435) alone, empty until it is built. The shared families (Button, Card, Pill, Chip, Tabs, Inputs; page-title) come first; brushes only as DynamicResource tokens. -->
+  <!-- The rules of the Settings page (#435) alone. The shared families (Button, Card, Pill, Chip, Tabs, Inputs; page-title) come first; brushes only as DynamicResource tokens. -->
+
+  <!-- The strip sits on the hairline of the page's tabs; each tab's content starts a step below it. -->
+  <Style Selector="TabControl.settings-tabs">
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="ScrollViewer.settings-scroller">
+    <Setter Property="Margin" Value="0,12,0,0" />
+    <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+  </Style>
+
+  <!-- A tab's cards, one under the other, as today's group boxes stood (SettingsForm.vb:219-305), at most as wide as today's window. -->
+  <Style Selector="StackPanel.settings-tab">
+    <Setter Property="MaxWidth" Value="760" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Spacing" Value="10" />
+  </Style>
+  <Style Selector="Border.settings-card">
+    <Setter Property="MinWidth" Value="640" />
+  </Style>
+
+  <!-- A row: the words, the box and the unit, as AddSettingRow's grid (:1756-1793). -->
+  <Style Selector="Grid.settings-row">
+    <Setter Property="Margin" Value="0,3" />
+  </Style>
+  <Style Selector="TextBlock.settings-label">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,0,8,0" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.settings-suffix">
+    <Setter Property="Margin" Value="8,0,0,0" />
+  </Style>
+  <Style Selector="NumericUpDown.settings-number">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="MinHeight" Value="{DynamicResource ControlMinHeight}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- The keyboard lands on the box's own text box, which a screen reader names: it says the box's name and its problem. -->
+  <Style Selector="NumericUpDown.settings-number /template/ TextBox">
+    <Setter Property="AutomationProperties.Name" Value="{Binding $parent[NumericUpDown].(AutomationProperties.Name)}" />
+    <Setter Property="AutomationProperties.HelpText" Value="{Binding $parent[NumericUpDown].(AutomationProperties.HelpText)}" />
+  </Style>
+  <Style Selector="ComboBox.settings-channel">
+    <Setter Property="MinWidth" Value="190" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- A value Save refuses, named beside its box. -->
+  <Style Selector="TextBlock.settings-problem">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="12,0,0,0" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <!-- Today's grey help lines (SystemColors.GrayText). -->
+  <Style Selector="TextBlock.settings-help">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,6,0,0" />
+  </Style>
+
+  <!-- A tab whose settings come with a later build: one sentence, as a page being built says its issue. -->
+  <Style Selector="TextBlock.settings-coming">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="MaxWidth" Value="560" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+
+  <!-- The radio buttons and check boxes: the page's text in its own ink, in every state. -->
+  <Style Selector="RadioButton.settings-choice, CheckBox.settings-choice">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,2" />
+  </Style>
+  <Style Selector="RadioButton.settings-choice:checked, CheckBox.settings-choice:checked, RadioButton.settings-choice:unchecked, CheckBox.settings-choice:unchecked">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+
+  <!-- Under a contrast theme a check box's frame is the window text, as Contrast.axaml outlines a control: Fluent's checked frame, the highlight colour, is under 3:1 on the card in some contrast themes (R9). -->
+  <Style Selector=":is(TopLevel).contrast CheckBox.settings-choice /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.settings-choice:checked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.settings-choice:unchecked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.settings-choice:pointerover /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.settings-choice:checked:pointerover /template/ Border#NormalRectangle">
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+
+  <!-- Save and Cancel, at the right under the tabs; Save last, as today's (FlowDirection.RightToLeft, :311-342). -->
+  <Style Selector="StackPanel.settings-buttons">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Spacing" Value="10" />
+    <Setter Property="Margin" Value="0,10,0,0" />
+  </Style>
+  <Style Selector="StackPanel.settings-buttons > Button">
+    <Setter Property="MinWidth" Value="95" />
+  </Style>
 
 </Styles>

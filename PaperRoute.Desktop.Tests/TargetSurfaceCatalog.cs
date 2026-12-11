@@ -72,6 +72,18 @@ internal static class TargetSurfaceCatalog
         // == Stage panels (#422): Stage/... ==
 
         // == Settings (#435): Page/Settings/... ==
+        // The Settings page on each tab built: General, and Attention &
+        // reminders (#375), at the main window's own height.
+        new TargetSurface("Page/Settings/General", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView),
+            session => Settings.SettingsSurfaces.View(session, PaperRoute.ViewModels.Settings.SettingsPageViewModel.GeneralSection))
+        {
+            Height = 840,
+        },
+        new TargetSurface("Page/Settings/AttentionReminders", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView),
+            session => Settings.SettingsSurfaces.View(session, PaperRoute.ViewModels.Settings.SettingsPageViewModel.AttentionSection))
+        {
+            Height = 840,
+        },
 
         // "PaperRoute could not start" before start-up (build 6 F2), at
         // today's frame (StartupFailureWindow): the storage step's failure
