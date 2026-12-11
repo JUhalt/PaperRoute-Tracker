@@ -17,11 +17,15 @@
     what, and for which manuscript; any progress; the buttons, and ⋯ when the
     menu holds more than the buttons show (its place stays empty otherwise, so
     buttons line up down the list). The row itself is the stop: its buttons
-    are no tab stops, and the menu key opens every action. The date choices
+    and ⋯ are no tab stops, and the menu key opens every action. The menus are
+    declared here, as the Board's card declares its own (CardView.axaml). The date choices
     of Postpone open under the row's line, inside the card.
   -->
   <Panel>
     <Border x:Name="Card" Classes="card striped deadline-card">
+      <Border.ContextFlyout>
+        <MenuFlyout Placement="Pointer" />
+      </Border.ContextFlyout>
       <Panel>
         <Border x:Name="Stripe" Classes="card-stripe"
                 Classes.danger="{Binding IsOverdue}"
@@ -95,10 +99,14 @@
             <!-- ⋯, in a slot that stays when the row has no more actions. -->
             <Panel Grid.Column="4" Width="32" Margin="4,0,0,0" VerticalAlignment="Center">
               <Button x:Name="More" Classes="quiet icon" Content="···"
-                      Focusable="False" IsTabStop="False"
+                      IsTabStop="False"
                       IsVisible="{Binding HasMore}"
                       AutomationProperties.Name="{Binding MoreName}"
-                      AutomationProperties.AutomationId="{Binding AutomationKey, StringFormat='{}{0}.More'}" />
+                      AutomationProperties.AutomationId="{Binding AutomationKey, StringFormat='{}{0}.More'}">
+                <Button.Flyout>
+                  <MenuFlyout Placement="BottomEdgeAlignedRight" />
+                </Button.Flyout>
+              </Button>
             </Panel>
           </Grid>
 

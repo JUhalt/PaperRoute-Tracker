@@ -9,14 +9,15 @@ using PaperRoute.ViewModels.Deadlines;
 
 namespace PaperRoute.Desktop.Deadlines;
 
-// One row of the Deadlines page. The row is the list's stop; its menu holds
+// One row of the Deadlines page. The row is the list's stop; its menus hold
 // every action of the row (DeadlineList.vb:1034-1070), each off with its
-// reason as tooltip and help text while it cannot act. ⋯ opens it below ⋯;
-// a right-click at the pointer; the menu key (on its release) and Shift+F10
-// below ⋯, or at the row when it has no ⋯. An item runs once the menu has
-// closed and given the keyboard back to the row, as the Board's card menus
-// do (CardView). A click focuses the row; a double-click runs its first
-// action (DeadlineList.vb:883-893).
+// reason as tooltip and help text while it cannot act: ⋯'s menu below ⋯, and
+// the card's at the pointer on a right-click, as the Board's card has them
+// (CardView). The menu key (on its release) and Shift+F10 open ⋯'s menu, or
+// the card's below the row's right end when the row has no ⋯. An item runs
+// once its menu has closed and given the keyboard back to the row. A click
+// focuses the row; a double-click runs its first action
+// (DeadlineList.vb:883-893).
 public partial class DeadlineRowView : UserControl
 {
     private static readonly string[] s_kindClasses =
@@ -27,39 +28,56 @@ public partial class DeadlineRowView : UserControl
     public DeadlineRowView()
     {
         InitializeComponent();
-        Menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
-        Menu.Opening += (_, _) => Fill();
-        Menu.Opened += (_, _) => OnMenuOpened();
-        Menu.Closing += (_, _) => _giveKeyboardBack = KeyboardIsInOrNowhere();
-        Menu.Closed += (_, _) => OnMenuClosed();
-        More.Click += (_, e) =>
+        MoreMenu = (MenuFlyout)More.Flyout!;
+        RightClickMenu = (MenuFlyout)Card.ContextFlyout!;
+        foreach (MenuFlyout menu in new[] { MoreMenu, RightClickMenu })
         {
-            e.Handled = true;
-            OpenMenu(fromKeyboard: false);
-        };
+            menu.Opening += (_, _) => ShowItems(menu);
+            menu.Opened += (_, _) => OnMenuOpened(menu);
+            menu.Closing += (_, _) => _giveKeyboardBack = KeyboardIsInOrNowhere(menu);
+            menu.Closed += (_, _) => OnMenuClosed(menu);
+        }
+
         AddHandler(KeyDownEvent, OnRowKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnRowKeyUp, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, OnRowPointerPressed, RoutingStrategies.Bubble, handledEventsToo: true);
-        ContextRequested += OnContextRequested;
         DoubleTapped += OnDoubleTapped;
-        DataContextChanged += (_, _) => ShowKind();
+        DataContextChanged += (_, _) =>
+        {
+            ShowKind();
+            Fill(MoreMenu);
+            Fill(RightClickMenu);
+        };
     }
 
-    // The row's menu: every action.
-    public MenuFlyout Menu { get; }
+    // ⋯'s menu, and the one a right-click opens.
+    public MenuFlyout MoreMenu { get; }
+
+    public MenuFlyout RightClickMenu { get; }
+
+    // The menu that is open, if one is.
+    public MenuFlyout? OpenMenuFlyout => MoreMenu.IsOpen ? MoreMenu : RightClickMenu.IsOpen ? RightClickMenu : null;
 
     public DeadlineRowViewModel? Row => DataContext as DeadlineRowViewModel;
 
-    // The menu, below ⋯ when the row has it, else at the row.
-    public void OpenMenu(bool fromKeyboard)
+    // The keys' menu: ⋯'s below ⋯; on a row with no ⋯, the card's below the
+    // row's right end.
+    public void OpenMenu()
     {
-        if (Menu.IsOpen)
+        if (OpenMenuFlyout is not null)
         {
             return;
         }
 
-        Menu.Placement = PlacementMode.BottomEdgeAlignedRight;
-        Menu.ShowAt(More.IsEffectivelyVisible ? More : (Control)Card, showAtPointer: !fromKeyboard && !More.IsEffectivelyVisible);
+        if (More.IsEffectivelyVisible)
+        {
+            MoreMenu.ShowAt(More);
+        }
+        else
+        {
+            RightClickMenu.Placement = PlacementMode.BottomEdgeAlignedRight;
+            RightClickMenu.ShowAt(Card);
+        }
     }
 
     private void ShowKind()
@@ -71,9 +89,12 @@ public partial class DeadlineRowView : UserControl
         }
     }
 
-    private void Fill()
+    // The row's items, made as the row is: a menu's first showing does not
+    // show items added as it opens (seen on Avalonia 12.1.6 headless), so they
+    // are there before it. Each opening shows them on or off as they are then.
+    private void Fill(MenuFlyout menu)
     {
-        Menu.Items.Clear();
+        menu.Items.Clear();
         if (Row is not { } row)
         {
             return;
@@ -86,7 +107,18 @@ public partial class DeadlineRowView : UserControl
             Show(item, action);
             AutomationProperties.SetAutomationId(item, action.AutomationId + ".Menu");
             item.Click += (_, _) => Act(action);
-            Menu.Items.Add(item);
+            menu.Items.Add(item);
+        }
+    }
+
+    private static void ShowItems(MenuFlyout menu)
+    {
+        foreach (MenuItem item in menu.Items.OfType<MenuItem>())
+        {
+            if (item.Tag is DeadlineActionViewModel action)
+            {
+                Show(item, action);
+            }
         }
     }
 
@@ -111,26 +143,27 @@ public partial class DeadlineRowView : UserControl
 
     // The menu takes the keyboard on its first item that can act, and
     // follows library work while it is open.
-    private void OnMenuOpened()
+    private void OnMenuOpened(MenuFlyout menu)
     {
         foreach (DeadlineActionViewModel action in Row?.Actions ?? [])
         {
             action.PropertyChanged += OnActionChanged;
         }
 
-        if (!FocusFirstItem())
+        if (!FocusFirstItem(menu))
         {
-            Dispatcher.UIThread.Post(() => FocusFirstItem(), DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(() => FocusFirstItem(menu), DispatcherPriority.Loaded);
         }
     }
 
-    private void OnMenuClosed()
+    private void OnMenuClosed(MenuFlyout menu)
     {
         foreach (DeadlineActionViewModel action in Row?.Actions ?? [])
         {
             action.PropertyChanged -= OnActionChanged;
         }
 
+        RightClickMenu.Placement = PlacementMode.Pointer;
         bool giveBack = _giveKeyboardBack;
         _giveKeyboardBack = false;
         if (!giveBack)
@@ -141,7 +174,7 @@ public partial class DeadlineRowView : UserControl
         Dispatcher.UIThread.Post(
             () =>
             {
-                if (!Menu.IsOpen && this.IsAttachedToVisualTree() && IsEffectivelyVisible && KeyboardIsInOrNowhere())
+                if (!menu.IsOpen && this.IsAttachedToVisualTree() && IsEffectivelyVisible && KeyboardIsInOrNowhere(menu))
                 {
                     Focus(NavigationMethod.Directional);
                 }
@@ -151,27 +184,24 @@ public partial class DeadlineRowView : UserControl
 
     private void OnActionChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        foreach (MenuItem item in Menu.Items.OfType<MenuItem>())
-        {
-            if (item.Tag is DeadlineActionViewModel action)
-            {
-                Show(item, action);
-            }
-        }
+        ShowItems(MoreMenu);
+        ShowItems(RightClickMenu);
     }
 
-    private bool FocusFirstItem() =>
-        Menu.Items.OfType<MenuItem>().FirstOrDefault(item => item.IsEffectivelyEnabled && item.IsEffectivelyVisible) is { } first
+    private static bool FocusFirstItem(MenuFlyout menu) =>
+        menu.Items.OfType<MenuItem>().FirstOrDefault(item => item.IsEffectivelyEnabled && item.IsEffectivelyVisible) is { } first
         && first.Focus(NavigationMethod.Directional);
 
-    private bool KeyboardIsInOrNowhere()
+    // The keyboard is on an item of the menu, on the row or ⋯, on a control
+    // no longer shown, or on nothing.
+    private bool KeyboardIsInOrNowhere(MenuFlyout menu)
     {
         object? focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
         return focused switch
         {
             null => true,
-            MenuItem item => Menu.Items.Contains(item),
-            Visual visual => ReferenceEquals(visual, this) || !visual.IsAttachedToVisualTree() || visual.FindAncestorOfType<MenuFlyoutPresenter>() is not null,
+            MenuItem item => menu.Items.Contains(item),
+            Visual visual => ReferenceEquals(visual, this) || ReferenceEquals(visual, More) || !visual.IsAttachedToVisualTree() || visual.FindAncestorOfType<MenuFlyoutPresenter>() is not null,
             _ => false,
         };
     }
@@ -193,7 +223,7 @@ public partial class DeadlineRowView : UserControl
         else if (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift)
         {
             e.Handled = true;
-            OpenMenu(fromKeyboard: true);
+            OpenMenu();
         }
     }
 
@@ -202,27 +232,9 @@ public partial class DeadlineRowView : UserControl
         if (!e.Handled && ReferenceEquals(e.Source, this) && e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = true;
-            OpenMenu(fromKeyboard: true);
+            OpenMenu();
         }
     }
-
-    // A right-click opens the menu at the pointer; outside the date choices.
-    private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
-    {
-        if (e.Handled || IsInChoices(e.Source))
-        {
-            return;
-        }
-
-        e.Handled = true;
-        Focus(NavigationMethod.Pointer);
-        if (!Menu.IsOpen)
-        {
-            Menu.Placement = PlacementMode.Pointer;
-            Menu.ShowAt(this, showAtPointer: true);
-        }
-    }
-
     private void OnRowPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (!IsInChoices(e.Source) && !IsFocused)

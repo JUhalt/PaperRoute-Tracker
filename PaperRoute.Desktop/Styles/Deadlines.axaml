@@ -179,7 +179,7 @@
     <Setter Property="Margin" Value="0,2,0,0" />
   </Style>
 
-  <!-- Progress: a 120 by 6 track, done in Success, in progress in AccentSecondary (DeadlineRow.vb:394-414). -->
+  <!-- Progress: a 120 by 6 track. Today's draws done in Success and in progress in AccentSecondary (DeadlineRow.vb:394-414); Success is too light for a part in Dark (R5) and neither is a surface of an R1 pair, so done is the accent and in progress the accent's muted fill. -->
   <Style Selector="Border.deadline-progress-track">
     <Setter Property="Width" Value="120" />
     <Setter Property="Height" Value="6" />
@@ -187,10 +187,10 @@
     <Setter Property="ClipToBounds" Value="True" />
   </Style>
   <Style Selector="Border.deadline-progress-done">
-    <Setter Property="Background" Value="{DynamicResource SuccessBrush}" />
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
   </Style>
   <Style Selector="Border.deadline-progress-active">
-    <Setter Property="Background" Value="{DynamicResource AccentSecondaryBrush}" />
+    <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
   </Style>
   <Style Selector="TextBlock.deadline-progress-text">
     <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
