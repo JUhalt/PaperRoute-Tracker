@@ -312,7 +312,7 @@ public sealed class DesktopStartupSteps : IStartupSteps
     // has opened it.
     public void EndSession()
     {
-        _ownSession?.Dispose();
+        SessionStart.EndLibrary(_ownSession);
         _ownSession = null;
         SessionStart.End(_session);
     }

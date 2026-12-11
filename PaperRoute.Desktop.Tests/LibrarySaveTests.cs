@@ -8,6 +8,7 @@ using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Board;
 using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Startup;
 
 namespace PaperRoute.Desktop.Tests;
 
@@ -121,6 +122,31 @@ public sealed class LibrarySaveTests
             new[] { "StateChanged on " + caller, "StateChanged on " + caller, "LibraryChanged on " + caller },
             raised,
             "The save's end was not published on the caller's thread.");
+    }
+
+    // The end of the session waits for a save still running on its worker
+    // before it disposes the session (the save design's W-8), as today's
+    // shutdown waits for library work (Form1.LibraryWork.vb:180-190): the
+    // library is written when the end returns.
+    [TestMethod]
+    public async Task TheSessionEndWaitsForARunningSave()
+    {
+        LargeLibraryFixture.WriteExample(_root);
+        using DiskLibrarySession session = await LoadedSession();
+        using var held = new HeldWork(session);
+        var ui = new InterfaceThread();
+        string unsaved = Hash(LibraryFile);
+        session.Manuscripts[0].Title = "Saved before the end";
+
+        _ = ui.Enter(() => session.SaveAsync(CancellationToken.None));
+        held.WaitUntilHeld();
+        var ending = new Thread(() => SessionStart.End(session)) { IsBackground = true, Name = "SessionStart.End" };
+        ending.Start();
+
+        Assert.IsFalse(ending.Join(TimeSpan.FromMilliseconds(300)), "The session's end did not wait for the running save.");
+        held.Release();
+        Assert.IsTrue(ending.Join(TimeSpan.FromSeconds(60)), "The session's end did not return once the save had ended.");
+        Assert.AreNotEqual(unsaved, Hash(LibraryFile), "The save was cut off by the session's end.");
     }
 
     // One piece of library work at a time (shell design 2.6 rule 3): while a

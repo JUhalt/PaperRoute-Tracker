@@ -83,7 +83,16 @@ public static class SessionStart
     // failed partway. A test root is the test's to delete.
     public static void End(ILibrarySession? session)
     {
-        session?.Dispose();
+        EndLibrary(session);
         TrialStartup.End();
+    }
+
+    // Ends one library session: waits first for a save or load still running
+    // on its worker, as today's shutdown waits for library work
+    // (Form1.LibraryWork.vb:180-190; the save design's W-8), then disposes it.
+    public static void EndLibrary(ILibrarySession? session)
+    {
+        session?.WaitForWork();
+        session?.Dispose();
     }
 }
