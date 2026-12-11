@@ -263,6 +263,43 @@ public sealed class DeadlinesViewTests : StorageCheckedTests
         });
     }
 
+    // Enter in the date field applies the date typed there, as the window's
+    // AcceptButton did over its date picker (DeadlineDateForm.vb:120-142);
+    // text that is no date applies nothing.
+    [TestMethod]
+    public void EnterInTheDateFieldAppliesTheTypedDate()
+    {
+        using MemorySession session = Session();
+        session.Writable();
+        session.SaveAnswer = SaveOutcome.Saved(null);
+        Headless.Run(() =>
+        {
+            using BoardWindow window = BoardWindow.Show(session);
+            DeadlinesView view = ShowDeadlines(window);
+            var page = (DeadlinesViewModel)view.DataContext!;
+            page.OpenPostpone(page.Rows.Single(candidate => candidate.Title == "Draft the cover letter"));
+            Dispatcher.UIThread.RunJobs();
+            DeadlineRowView row = Rows(view).Single(candidate => ((DeadlineRowViewModel)candidate.DataContext!).Title == "Draft the cover letter");
+            TextBox field = Part<CalendarDatePicker>(row.GetVisualDescendants().OfType<DeadlinePostponeView>().Single(), "PickedDate")
+                .GetVisualDescendants().OfType<TextBox>().First();
+
+            Assert.IsTrue(field.Focus(NavigationMethod.Tab), "The date field takes the keyboard.");
+            field.Text = "no date at all";
+            window.Press(Key.Enter);
+            Dispatcher.UIThread.RunJobs();
+            Assert.AreEqual(0, session.SavesAsked, "Text that is no date applies nothing.");
+            Assert.IsTrue(page.Rows.Single(candidate => candidate.Title == "Draft the cover letter").IsPostponing, "The choices stay open.");
+
+            field.Text = "12/1/2026";
+            window.Press(Key.Enter);
+            Assert.IsTrue(BoardWindow.WaitFor(() => session.SavesAsked == 1, TimeSpan.FromSeconds(10)), "Enter in the field applied the date and saved.");
+            Dispatcher.UIThread.RunJobs();
+            Assert.AreEqual(new DateTime(2026, 12, 1), session.Library[1].Reminders[0].DueDate);
+            Assert.AreEqual("Moved \"Draft the cover letter\" to Dec 1.", window.Shell.Notice);
+            return true;
+        });
+    }
+
     // On a library that cannot be saved the buttons that write are off,
     // shown, and say why.
     [TestMethod]

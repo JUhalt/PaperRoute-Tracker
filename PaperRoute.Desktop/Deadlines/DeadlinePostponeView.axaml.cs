@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PaperRoute.ViewModels.Deadlines;
 
@@ -12,11 +14,15 @@ namespace PaperRoute.Desktop.Deadlines;
 // button keeps its own Enter, and an open calendar its own keys.
 public partial class DeadlinePostponeView : UserControl
 {
+    // What was typed in the date field on Enter was no date.
+    private bool _typedNoDate;
+
     public DeadlinePostponeView()
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnChoicesKeyDown, RoutingStrategies.Bubble);
         AddHandler(KeyDownEvent, OnDateKeyDown, RoutingStrategies.Tunnel);
+        PickedDate.DateValidationError += (_, _) => _typedNoDate = true;
     }
 
     // The control the keyboard goes to as the choices open: the chosen date.
@@ -24,17 +30,36 @@ public partial class DeadlinePostponeView : UserControl
         this.GetVisualDescendants().OfType<RadioButton>().FirstOrDefault(radio => radio.IsChecked == true) ?? PickChoice;
 
     // Enter on a date applies it: taken before the radio button, which would
-    // only check itself.
+    // only check itself. Enter in the date field first lets the field read
+    // what was typed, as it does on Enter, then applies that date; text that
+    // is no date applies nothing (today's field held only dates).
     private void OnDateKeyDown(object? sender, KeyEventArgs e)
     {
-        if (!e.Handled && e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && e.Source is RadioButton
-            && DataContext is DeadlinePostponeViewModel choices)
+        if (e.Handled || e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None || DataContext is not DeadlinePostponeViewModel choices)
+        {
+            return;
+        }
+
+        if (e.Source is RadioButton)
         {
             e.Handled = true;
             if (choices.ApplyCommand.CanExecute(null))
             {
                 choices.ApplyCommand.Execute(null);
             }
+        }
+        else if (InDateField(e.Source) && !PickedDate.IsDropDownOpen)
+        {
+            _typedNoDate = false;
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (!_typedNoDate && ReferenceEquals(DataContext, choices) && choices.ApplyCommand.CanExecute(null))
+                    {
+                        choices.ApplyCommand.Execute(null);
+                    }
+                },
+                DispatcherPriority.Input);
         }
     }
 
@@ -50,7 +75,7 @@ public partial class DeadlinePostponeView : UserControl
             e.Handled = true;
             choices.CancelCommand.Execute(null);
         }
-        else if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && e.Source is not Button)
+        else if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && e.Source is not Button && !InDateField(e.Source))
         {
             e.Handled = true;
             if (choices.ApplyCommand.CanExecute(null))
@@ -59,4 +84,7 @@ public partial class DeadlinePostponeView : UserControl
             }
         }
     }
+
+    private bool InDateField(object? source) =>
+        source is Visual visual && (ReferenceEquals(visual, PickedDate) || PickedDate.IsVisualAncestorOf(visual));
 }
