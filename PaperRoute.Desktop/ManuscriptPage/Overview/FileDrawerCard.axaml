@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:overview="using:PaperRoute.ViewModels.ManuscriptPage.Overview"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Overview.FileDrawerCard"
+             x:DataType="overview:OverviewSection">
+  <!--
+    The File Drawer card (build 9's design O1 and 6; EditManuscriptForm.vb:
+    1316-1386): "Filed on" read-only, in secondary text as today's grey
+    label, and the Reason box, several lines, typed into the working copy.
+    The Overview shows the card only while the record is filed
+    (OverviewSection.ShowsFileDrawer).
+  -->
+  <Border x:Name="FileDrawerPanel" Classes="card titled">
+    <StackPanel>
+      <TextBlock Classes="card-title" Text="File Drawer" AutomationProperties.HeadingLevel="2" />
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+        <TextBlock x:Name="FiledOnLabel" Grid.Row="0" Grid.Column="0" Classes="overview-label" Text="Filed on" />
+        <TextBlock x:Name="FiledOn" Grid.Row="0" Grid.Column="1" Classes="overview-value"
+                   Text="{Binding FiledOnText}"
+                   AutomationProperties.LabeledBy="{Binding #FiledOnLabel}" />
+        <TextBlock x:Name="ReasonLabel" Grid.Row="1" Grid.Column="0" Classes="overview-label" Text="Reason" />
+        <StackPanel Grid.Row="1" Grid.Column="1" Classes="overview-field">
+          <TextBox x:Name="FileDrawerReasonBox" Classes="overview-reason"
+                   Text="{Binding FileDrawerReasonText.Text, Mode=TwoWay}"
+                   IsReadOnly="{Binding IsReadOnly}"
+                   AcceptsReturn="True"
+                   TextWrapping="Wrap"
+                   AutomationProperties.Name="File Drawer reason"
+                   AutomationProperties.LabeledBy="{Binding #ReasonLabel}"
+                   AutomationProperties.AutomationId="Manuscript.FileDrawerReason" />
+        </StackPanel>
+      </Grid>
+    </StackPanel>
+  </Border>
+</UserControl>

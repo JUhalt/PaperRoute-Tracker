@@ -6,6 +6,82 @@
   <!-- == Delete Manuscript, the typed-word window (#423, build 8, CARDMENU) == -->
 
   <!-- == The Journal Library chooser (#424, build 9, OVERVIEW) == -->
+  <!-- Not a window: a panel under a journal field (Desktop/Shared/JournalChooserView), on the card's own fill inside a subtle outline, 12 px inside. -->
+  <Style Selector="Border.journal-chooser">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+    <Setter Property="Padding" Value="12" />
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+  <!-- The list, as the Library's table draws its rows: the card's fill, the chosen row in the accent's muted fill (Library.axaml). -->
+  <Style Selector="ListBox.journal-chooser-list">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="ListBox.journal-chooser-list ListBoxItem">
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource AccentSecondaryBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ListBox.journal-chooser-list ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, ListBox.journal-chooser-list ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.journal-chooser-list ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="ListBox.journal-chooser-list ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.journal-chooser-list ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.journal-chooser-list ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, ListBox.journal-chooser-list ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <!-- Under a contrast theme AccentMutedBackground is the window colour, so the chosen row takes the selection pair, as the Library's does. -->
+  <Style Selector=":is(TopLevel).contrast ListBox.journal-chooser-list ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.journal-chooser-list ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.journal-chooser-list ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.journal-chooser-list ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.journal-chooser-name">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+  </Style>
+  <Style Selector="TextBlock.journal-chooser-publisher">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast ListBox.journal-chooser-list ListBoxItem:selected TextBlock.journal-chooser-publisher">
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
+  </Style>
+  <!-- The empty and no-match lines, and the form's heading, labels and problems (the Overview's field rows). -->
+  <Style Selector="TextBlock.journal-chooser-line">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.journal-chooser-heading">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.journal-chooser-label">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Margin" Value="0,8,12,8" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="StackPanel.journal-chooser-field">
+    <Setter Property="Margin" Value="0,0,0,6" />
+    <Setter Property="Spacing" Value="4" />
+  </Style>
+  <Style Selector="TextBlock.journal-chooser-problem">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
 
   <!-- == Restore confirmation from the main window, typed RESTORE (#434, build 19, IEBACKUP) == -->
 

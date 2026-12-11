@@ -200,6 +200,29 @@ public sealed class WorkingCopy
     // == Authors: new person and affiliation in place (#424, build 9, AUTHORS) ==
 
     // == Overview: a journal added inline from the chooser (#424, build 9, OVERVIEW) ==
+    // A journal chosen from the Journal Library as the target journal: its
+    // name and id through the edit door, and the name as the text the link is
+    // made under (Stamps.TargetJournal), so typing that name back keeps the
+    // link and other text drops it at Save (TargetJournalIdFor, C-6), as
+    // today's chooser writes the box and the link together
+    // (ManuscriptLinksForm.vb:653-659). A journal added inline joins the
+    // delta first (EditLibrary). Refused, changing nothing, while frozen.
+    public bool ChooseTargetJournal(JournalRecord journal)
+    {
+        ArgumentNullException.ThrowIfNull(journal);
+        if (IsFrozen)
+        {
+            return Refuse("a journal choice");
+        }
+
+        string name = (journal.Name ?? string.Empty).Trim();
+        Stamps = Stamps with { TargetJournal = name };
+        return Edit(working =>
+        {
+            working.TargetJournal = name;
+            working.TargetJournalId = journal.Id;
+        });
+    }
 
     // == New manuscript: StartNew and IsNew (#425, build 10, NEWMS) ==
 

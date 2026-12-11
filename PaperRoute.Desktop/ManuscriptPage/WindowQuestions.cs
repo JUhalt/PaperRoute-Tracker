@@ -39,6 +39,25 @@ internal sealed class WindowQuestions(Control view) : IPageInteractions
     }
 
     // == Opening a journal's homepage or portal (#424, build 9, OVERVIEW; J1) ==
+    // The system's launcher of the page's window; false with no window shown
+    // or when the system refuses the address.
+    public async Task<bool> OpenLinkAsync(Uri address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        if (TopLevel.GetTopLevel(view) is not Window { IsVisible: true } owner)
+        {
+            return false;
+        }
+
+        try
+        {
+            return await owner.Launcher.LaunchUriAsync(address);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     // == Delete Manuscript from the More menu (#423, build 8, CARDMENU; X1) ==
 

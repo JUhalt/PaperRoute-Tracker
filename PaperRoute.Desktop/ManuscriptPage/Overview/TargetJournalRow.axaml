@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:overview="using:PaperRoute.ViewModels.ManuscriptPage.Overview"
+             xmlns:sharedvm="using:PaperRoute.ViewModels.Shared"
+             xmlns:shared="using:PaperRoute.Desktop.Shared"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Overview.TargetJournalRow"
+             x:DataType="overview:OverviewSection">
+  <!--
+    The Manuscript card's Target journal field (build 9's design O1 and J1):
+    the free text (EditManuscriptForm.vb:1197-1215), the Journal Library link
+    of today's Journal, Preprint & Links window under it
+    (ManuscriptLinksForm.vb:204-302) with Clear link, Open homepage and Open
+    portal, and the shared chooser under the field while it is open. A
+    control that writes is off, never hidden, and its tooltip says why.
+  -->
+  <StackPanel x:Name="TargetJournalField" Classes="overview-field">
+    <TextBox x:Name="TargetJournalBox"
+             Text="{Binding TargetJournalText.Text, Mode=TwoWay}"
+             IsReadOnly="{Binding IsReadOnly}"
+             AutomationProperties.Name="Target journal"
+             AutomationProperties.HelpText="{Binding LinkLine}"
+             AutomationProperties.AutomationId="Manuscript.TargetJournal" />
+    <TextBlock x:Name="LinkLine" Classes="overview-link-line"
+               Text="{Binding LinkLine}"
+               AutomationProperties.LiveSetting="Polite" />
+    <WrapPanel x:Name="JournalActions" Classes="overview-actions">
+      <Button x:Name="ChooseFromLibrary"
+              Content="{x:Static sharedvm:JournalChooserViewModel.OpenText}"
+              Command="{Binding Chooser.OpenCommand}"
+              ToolTip.Tip="{Binding Chooser.WhyOff}"
+              ToolTip.ShowOnDisabled="True"
+              AutomationProperties.HelpText="{Binding Chooser.WhyOff}"
+              AutomationProperties.AutomationId="Manuscript.ChooseJournal" />
+      <Button x:Name="ClearLink"
+              Content="{x:Static overview:OverviewSection.ClearLinkText}"
+              Command="{Binding ClearLinkCommand}"
+              IsVisible="{Binding IsLinked}"
+              ToolTip.Tip="{Binding ClearLinkHint}"
+              ToolTip.ShowOnDisabled="True"
+              AutomationProperties.HelpText="{Binding ClearLinkHint}"
+              AutomationProperties.AutomationId="Manuscript.ClearJournalLink" />
+      <Button x:Name="OpenHomepage"
+              Content="{x:Static overview:OverviewSection.OpenHomepageText}"
+              Command="{Binding OpenHomepageCommand}"
+              IsVisible="{Binding HasLinkedJournal}"
+              ToolTip.Tip="{Binding HomepageHint}"
+              ToolTip.ShowOnDisabled="True"
+              AutomationProperties.HelpText="{Binding HomepageHint}"
+              AutomationProperties.AutomationId="Manuscript.OpenJournalHomepage" />
+      <Button x:Name="OpenPortal"
+              Content="{x:Static overview:OverviewSection.OpenPortalText}"
+              Command="{Binding OpenPortalCommand}"
+              IsVisible="{Binding HasLinkedJournal}"
+              ToolTip.Tip="{Binding PortalHint}"
+              ToolTip.ShowOnDisabled="True"
+              AutomationProperties.HelpText="{Binding PortalHint}"
+              AutomationProperties.AutomationId="Manuscript.OpenJournalPortal" />
+    </WrapPanel>
+    <TextBlock x:Name="LinkMessage" Classes="overview-message"
+               Text="{Binding LinkMessage}"
+               IsVisible="{Binding HasLinkMessage}"
+               AutomationProperties.LiveSetting="Polite" />
+    <Panel x:Name="ChooserHost" IsVisible="{Binding Chooser.IsOpen}">
+      <shared:JournalChooserView x:Name="Chooser"
+                                 DataContext="{Binding Chooser}"
+                                 Opener="{Binding #ChooseFromLibrary}" />
+    </Panel>
+  </StackPanel>
+</UserControl>

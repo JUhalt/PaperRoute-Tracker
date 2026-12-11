@@ -28,6 +28,9 @@ public interface IPageInteractions
     // ask goes to IWindowDialogs (services.Interactions.Dialogs) instead.
 
     // == Opening a journal's homepage or portal (#424, build 9, OVERVIEW; J1) ==
+    // Opens an http or https address in the system's browser: true when the
+    // system took it. With no window to open it from, false.
+    Task<bool> OpenLinkAsync(Uri address) => Task.FromResult(false);
 
     // == Delete Manuscript from the More menu (#423, build 8, CARDMENU; X1) ==
 }

@@ -79,6 +79,32 @@
     <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
+  <!-- The target journal's link line and the read-only values (revision deadline, Filed on): today's grey labels (ManuscriptLinksForm.vb:213; EditManuscriptForm.vb:1236, 1354) in secondary text. -->
+  <Style Selector="TextBlock.overview-link-line">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.overview-value">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Margin" Value="0,8,0,8" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- The target journal's buttons, 8 px apart, wrapping on a narrow page. -->
+  <Style Selector="WrapPanel.overview-actions > Button">
+    <Setter Property="Margin" Value="0,0,8,4" />
+  </Style>
+  <!-- The File Drawer reason, several lines (EditManuscriptForm.vb:1356-1360). -->
+  <Style Selector="TextBox.overview-reason">
+    <Setter Property="MinHeight" Value="58" />
+  </Style>
+  <!-- The target journal notes (EditManuscriptForm.vb:1151-1163). -->
+  <Style Selector="TextBlock.overview-notes">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
 
   <!-- == Authors (#424) == -->
 

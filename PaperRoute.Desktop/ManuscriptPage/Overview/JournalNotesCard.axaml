@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:overview="using:PaperRoute.ViewModels.ManuscriptPage.Overview"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Overview.JournalNotesCard"
+             x:DataType="overview:OverviewSection">
+  <!--
+    The target journal notes card (build 9's design O1; EditManuscriptForm.vb:
+    650-695, 1140-1163): "Notes for <journal>", the linked Journal Library
+    record's notes cut at 700 characters and its checklist count, read-only.
+    The Overview shows it only for a linked record with notes or a checklist
+    (OverviewSection.ShowsJournalNotes).
+  -->
+  <Border x:Name="JournalNotesPanel" Classes="card titled">
+    <StackPanel>
+      <TextBlock x:Name="JournalNotesTitle" Classes="card-title"
+                 Text="{Binding JournalNotesTitle}"
+                 AutomationProperties.HeadingLevel="2" />
+      <TextBlock x:Name="JournalNotes" Classes="overview-notes"
+                 Text="{Binding JournalNotesText}" />
+    </StackPanel>
+  </Border>
+</UserControl>
