@@ -38,7 +38,7 @@ Write-Host ('Pack rules self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTab
 
 # The number of Invoke-Case calls below. A run that counts fewer has skipped
 # cases, and fails.
-$definedCases = 37
+$definedCases = 40
 $results = [Collections.Generic.List[object]]::new()
 
 # A case's body may return text, which its PASS line shows in brackets.
@@ -542,11 +542,12 @@ Invoke-Case "payload: a folder without the app's files is reported, and a wrong 
 
 Invoke-Case "packed payload: vpk's left-out files must be absent, every other published file present and unchanged" {
     # vpk 1.2.161's own pattern, case ignored: createdump anywhere below the
-    # folder, *.vshost.*, *.nupkg; an ordinary file is kept.
-    foreach ($name in 'createdump', 'CreateDump', 'runtimes/linux-x64/native/createdump', 'PaperRouteTracker.vshost.exe', 'old.nupkg', 'sub\Old.NuPkg') {
+    # folder, *.vshost.*, *.nupkg; and its --exclude default, *.pdb (a Windows
+    # publish holds libSkiaSharp.pdb); an ordinary file is kept.
+    foreach ($name in 'createdump', 'CreateDump', 'runtimes/linux-x64/native/createdump', 'PaperRouteTracker.vshost.exe', 'old.nupkg', 'sub\Old.NuPkg', 'libSkiaSharp.pdb', 'runtimes\win-x64\native\X.PDB') {
         Assert-True (Test-VpkLeavesOut -RelativePath $name) "vpk leaves '$name' out, but the rules say it keeps it."
     }
-    foreach ($name in 'PaperRouteTracker', 'PaperRouteTracker.dll', 'libcoreclr.so', 'dump.txt', 'nupkg.txt', 'my.nupkg.json', 'vshost.dll') {
+    foreach ($name in 'PaperRouteTracker', 'PaperRouteTracker.dll', 'libcoreclr.so', 'dump.txt', 'nupkg.txt', 'my.nupkg.json', 'vshost.dll', 'pdb.txt') {
         Assert-True (-not (Test-VpkLeavesOut -RelativePath $name)) "vpk keeps '$name', but the rules say it leaves it out."
     }
     $published = @{ 'PaperRouteTracker' = 'aa'; 'createdump' = 'bb'; 'PaperRouteTracker.dll' = 'cc'; 'runtimes/linux-x64/native/libSkiaSharp.so' = 'dd' }
@@ -600,6 +601,7 @@ Invoke-Case "Info.plist: the template fills to every key a bundle needs, for bot
                 NSHumanReadableCopyright      = $copyright
                 LSMinimumSystemVersion        = '15.0'
                 NSAppleEventsUsageDescription = 'PaperRoute Tracker uses this only to ask for your password when an update needs it.'
+                NSDocumentsFolderUsageDescription = 'PaperRoute Tracker opens your library when you keep it in your Documents folder.'
             }
             Assert-Same (@($expected.Keys) -join ' ') (@($keys.Keys) -join ' ') "the keys of the $rid $identity Info.plist"
             foreach ($key in $expected.Keys) { Assert-Same $expected[$key] $keys[$key] "$key of the $rid $identity Info.plist" }
@@ -618,7 +620,7 @@ Invoke-Case 'Info.plist: a placeholder it does not fill, one left out, a missing
     Assert-Throws 'Info.plist placeholders' '{{packId}}' { & $fill $plistTemplate.Replace('{{bundleId}}', '{{packId}}') }
     # The release id written in: a rehearsal bundle would carry the real id.
     Assert-Throws 'Info.plist placeholders' '{{bundleId}}' { & $fill $plistTemplate.Replace('{{bundleId}}', $matrix.identities.release.bundleId) }
-    foreach ($key in 'LSMinimumSystemVersion', 'NSAppleEventsUsageDescription', 'CFBundleSignature') {
+    foreach ($key in 'LSMinimumSystemVersion', 'NSAppleEventsUsageDescription', 'NSDocumentsFolderUsageDescription', 'CFBundleSignature') {
         $without = [regex]::Replace($plistTemplate, "\s*<key>$key</key>\s*<string>[^<]*</string>", '')
         Assert-True ($without -cne $plistTemplate) "The template has no $key to remove."
         Assert-Throws 'Info.plist keys' $key { & $fill $without }
@@ -799,7 +801,7 @@ Invoke-Case 'pack script: every rule it applies refuses before anything runs' {
     Assert-Throws 'known mode' "'CI'" { Invoke-DryRun @{ Mode = 'CI' } }
     foreach ($mode in 'candidate', 'rehearsal', 'release') { Assert-Throws 'not built yet' "Mode '$mode'" { Invoke-DryRun @{ Mode = $mode } } }
     Assert-Throws 'known runtime' 'linux-arm64' { Invoke-DryRun @{ Rid = 'linux-arm64' } }
-    Assert-Throws 'not built yet' "'win-x64'" { Invoke-DryRun @{ Rid = 'win-x64' } }
+    foreach ($other in 'Linux', 'macOS') { Assert-Throws 'runs on its own system' "this host is $other" { Invoke-DryRun @{ Rid = 'win-x64' } -HostName $other } }
     foreach ($rid in 'osx-arm64', 'osx-x64') {
         foreach ($other in 'Linux', 'Windows') { Assert-Throws 'Mac rows pack on a Mac' "'$rid'" { Invoke-DryRun @{ Rid = $rid } -HostName $other } }
     }
@@ -826,8 +828,13 @@ Invoke-Case 'pack script: every rule it applies refuses before anything runs' {
     } else {
         Assert-Throws 'Mac rows pack on a Mac' "this host is $(Get-HostSystem)" { Invoke-DryRun @{ Rid = 'osx-arm64' } -HostName '' }
     }
+    if ((Get-HostSystem) -ceq 'Windows') {
+        Assert-Same 8 (Invoke-DryRun @{ Rid = 'win-x64' } -HostName '').Count 'the lines of a Windows dry run on this Windows host'
+    } else {
+        Assert-Throws 'runs on its own system' "this host is $(Get-HostSystem)" { Invoke-DryRun @{ Rid = 'win-x64' } -HostName '' }
+    }
     Assert-True (-not (Test-Path -LiteralPath $dryOut)) "A refused run made its output folder '$dryOut'."
-    "this host is $(Get-HostSystem); " + $(switch (Get-HostSystem) { 'Linux' { 'it packs the Linux row and refuses the Mac rows' } 'macOS' { 'it packs the Mac rows and refuses the Linux row' } default { 'it refuses the Linux and the Mac rows' } })
+    "this host is $(Get-HostSystem); " + $(switch (Get-HostSystem) { 'Linux' { 'it packs the Linux row and refuses the Windows and the Mac rows' } 'macOS' { 'it packs the Mac rows and refuses the Windows and the Linux row' } default { 'it packs the Windows row and refuses the Linux and the Mac rows' } })
 }
 
 # U1 (build 22): the update rehearsal packs N-1 and N from one publish, and N
@@ -915,6 +922,143 @@ Invoke-Case 'pack script: the Mac dry run prints the icon, signing, Info.plist, 
     }
     Assert-True (-not (Test-Path -LiteralPath $dryOut)) "The Mac dry run made its output folder '$dryOut'."
     'both Mac rows as written here; nothing written'
+}
+
+# PK3 (build 22): the Windows row packs with the .ico and --noPortable, Setup
+# installs it under %LOCALAPPDATA%\<package id>, the installed program starts,
+# and Update.exe removes it. MC2: -SkipFileDialog reaches only the Mac
+# platform check's window call. Fails when a line changes, when the Windows
+# row loses its install or uninstall, or when the switch reaches another call.
+Invoke-Case 'pack script: the Windows dry run prints the vpk, install, start, window and uninstall lines; -SkipFileDialog reaches the Mac platform check only' {
+    $project = Join-Path $repoRoot 'PaperRoute.Desktop' 'PaperRoute.Desktop.csproj'
+    $ico = Join-Path $repoRoot 'ManuscriptPipeline' 'Assets' 'PaperRoute.ico'
+    Assert-True (Test-Path -LiteralPath $ico -PathType Leaf) "There is no icon '$ico' for the Windows row."
+    $windowsScript = Join-Path $repoRoot '.github' 'scripts' 'Show-TrialWindowOnWindows.ps1'
+    $publish = Join-Path $dryOut 'publish' 'win-x64'
+    $releases = Join-Path $dryOut 'releases'
+    $root = Join-Path $(if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { '%LOCALAPPDATA%' }) 'JUhalt.PaperRouteTracker.Rehearsal'
+    $installed = Join-Path $root 'current' 'PaperRouteTracker.exe'
+    $expected = @(
+        'row: win-x64 (Windows); mode: ci; identity: rehearsal (JUhalt.PaperRouteTracker.Rehearsal); track: preview; channel: preview; version: 1.1.0-ci.42 (1.1.0.0)'
+        "publish: dotnet publish $(Format-Word $project) --configuration Release --runtime win-x64 --self-contained true -p:PaperRouteShipName=true -p:Version=1.1.0-ci.42 -p:ContinuousIntegrationBuild=true -p:PublishSingleFile=false -p:DebugType=None $(Format-Word "-p:PublishDir=$publish/")"
+        "pack: dnx vpk --version 1.2.161 pack --packId JUhalt.PaperRouteTracker.Rehearsal --packVersion 1.1.0-ci.42 --packDir $(Format-Word $publish) --mainExe PaperRouteTracker.exe --packTitle ""PaperRoute Tracker Rehearsal"" --packAuthors ""Joshua Uhalt"" --icon $(Format-Word $ico) --releaseNotes $(Format-Word (Join-Path $dryOut 'ci-release-notes.md')) --channel preview --outputDir $(Format-Word $releases) --runtime win-x64 --noPortable true"
+        "install: $(Format-Word (Join-Path $releases 'JUhalt.PaperRouteTracker.Rehearsal-preview-Setup.exe')) --silent into $(Format-Word $root)"
+        "start: $(Format-Word $installed) --self-check"
+        "window: pwsh -NoProfile -File $(Format-Word $windowsScript) -Program $(Format-Word $installed) -Out $(Format-Word (Join-Path $dryOut 'window'))"
+        "uninstall: $(Format-Word (Join-Path $root 'Update.exe')) --uninstall --silent"
+        "record: $(Join-Path $dryOut 'row-win-x64.json')"
+    )
+    $actual = Invoke-DryRun @{ Rid = 'win-x64' } -HostName 'Windows'
+    Assert-Same $expected.Count $actual.Count "the number of lines of the win-x64 dry run ($($actual -join ' / '))"
+    for ($i = 0; $i -lt $expected.Count; $i++) { Assert-Same $expected[$i] $actual[$i] "line $($i + 1) of the win-x64 dry run" }
+
+    # -SkipFileDialog: the Mac platform check's call ends with it, the example
+    # window's does not; every other row refuses it.
+    $mac = Invoke-DryRun @{ Rid = 'osx-x64'; SkipFileDialog = $true } -HostName 'macOS'
+    $windowLines = @($mac | Where-Object { $_.StartsWith('window: ', [StringComparison]::Ordinal) })
+    Assert-Same 2 $windowLines.Count 'the window lines of the Mac dry run with -SkipFileDialog'
+    Assert-True ($windowLines[0].Contains(' -Part Window ', [StringComparison]::Ordinal) -and -not $windowLines[0].Contains('SkipFileDialog', [StringComparison]::Ordinal)) "The example window's call takes -SkipFileDialog: $($windowLines[0])"
+    Assert-True ($windowLines[1].Contains(' -Part PlatformCheck ', [StringComparison]::Ordinal) -and $windowLines[1].EndsWith(' -SkipFileDialog', [StringComparison]::Ordinal)) "The platform check's call lacks -SkipFileDialog: $($windowLines[1])"
+    Assert-True (-not (@(Invoke-DryRun @{ Rid = 'osx-x64' } -HostName 'macOS') -join "`n").Contains('SkipFileDialog', [StringComparison]::Ordinal)) 'A Mac dry run without the switch passes it.'
+    Assert-Throws 'file dialog left out on a Mac only' "'linux-x64'" { Invoke-DryRun @{ SkipFileDialog = $true } }
+    Assert-Throws 'file dialog left out on a Mac only' "'win-x64'" { Invoke-DryRun @{ Rid = 'win-x64'; SkipFileDialog = $true } -HostName 'Windows' }
+    Assert-True (-not (Test-Path -LiteralPath $dryOut)) "The Windows dry run made its output folder '$dryOut'."
+    'the Windows row as written here; the switch on the Mac platform check only; nothing written'
+}
+
+# PK3: the Windows full package's lib/app against the publish, read from a
+# zip made here as vpk 1.2.161 made one on 2026-12-10. Fails when a published
+# file is missing or changed, when a left-out file (createdump, a .pdb) is in
+# it, or when the program, Squirrel.exe or sq.version is missing or wrong.
+Invoke-Case 'Windows package: lib/app must hold the publish as vpk packs it, the program, Squirrel.exe and sq.version' {
+    $folder = Join-Path ([IO.Path]::GetTempPath()) ('PaperRoute-winpkg-' + [guid]::NewGuid().ToString('N'))
+    try {
+        $publish = Join-Path $folder 'publish'
+        New-Item -ItemType Directory -Force -Path (Join-Path $publish 'runtimes') | Out-Null
+        $files = [ordered] @{ 'PaperRouteTracker.exe' = 'exe'; 'PaperRouteTracker.dll' = 'dll'; 'runtimes/a.dll' = 'a'; 'createdump.exe' = 'dump'; 'libSkiaSharp.pdb' = 'pdb' }
+        foreach ($name in $files.Keys) { Set-Content -LiteralPath (Join-Path $publish $name) -Value $files[$name] -NoNewline }
+        $manifest = '<package><metadata><id>JUhalt.PaperRouteTracker.Rehearsal</id><version>1.1.0-ci.42</version></metadata></package>'
+        $make = {
+            param([hashtable] $Entries)
+            $zipPath = Join-Path $folder ([guid]::NewGuid().ToString('N') + '.nupkg')
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $zip = [IO.Compression.ZipFile]::Open($zipPath, 'Create')
+            try {
+                foreach ($key in $Entries.Keys) {
+                    $writer = [IO.StreamWriter]::new($zip.CreateEntry($key).Open())
+                    try { $writer.Write($Entries[$key]) } finally { $writer.Dispose() }
+                }
+            } finally { $zip.Dispose() }
+            $zipPath
+        }
+        $good = @{ 'lib/app/PaperRouteTracker.exe' = 'exe'; 'lib/app/PaperRouteTracker.dll' = 'dll'; 'lib/app/runtimes/a.dll' = 'a'; 'lib/app/Squirrel.exe' = 'sq'
+            'lib/app/sq.version' = $manifest; 'lib/app/PaperRoute Tracker Rehearsal_ExecutionStub.exe' = 'stub'; 'setup.ico' = 'ico'; 'JUhalt.PaperRouteTracker.Rehearsal.nuspec' = 'x' }
+        $judge = { param([hashtable] $Entries) Get-WindowsPackageProblems -FullPackage (& $make $Entries) -PublishDirectory $publish -PackId 'JUhalt.PaperRouteTracker.Rehearsal' -Version '1.1.0-ci.42' -MainExe 'PaperRouteTracker.exe' }
+        $result = & $judge $good
+        Assert-Same '' (@($result.Problems) -join ' ') 'the problems of a package as vpk makes it'
+        Assert-Same 'createdump.exe, libSkiaSharp.pdb' (@($result.LeftOut | Sort-Object) -join ', ') 'the files vpk left out'
+        Assert-Same 3 $result.Kept 'the published files vpk keeps'
+        $faults = @(
+            @{ What = 'a missing published file'; Change = { param($e) $e.Remove('lib/app/runtimes/a.dll') }; Says = 'runtimes/a.dll' }
+            @{ What = 'a changed published file'; Change = { param($e) $e['lib/app/PaperRouteTracker.dll'] = 'other' }; Says = 'PaperRouteTracker.dll' }
+            @{ What = 'a kept createdump'; Change = { param($e) $e['lib/app/createdump.exe'] = 'dump' }; Says = 'createdump.exe' }
+            @{ What = 'a kept .pdb'; Change = { param($e) $e['lib/app/libSkiaSharp.pdb'] = 'pdb' }; Says = 'libSkiaSharp.pdb' }
+            @{ What = 'no Squirrel.exe'; Change = { param($e) $e.Remove('lib/app/Squirrel.exe') }; Says = 'Squirrel.exe' }
+            @{ What = 'no sq.version'; Change = { param($e) $e.Remove('lib/app/sq.version') }; Says = 'sq.version' }
+            @{ What = 'another version in sq.version'; Change = { param($e) $e['lib/app/sq.version'] = $manifest.Replace('1.1.0-ci.42', '1.1.0-ci.41') }; Says = '<version>1.1.0-ci.42</version>' }
+            @{ What = 'the files outside lib/app'; Change = { param($e) foreach ($k in @($e.Keys | Where-Object { $_ -like 'lib/app/*' -and $_ -notlike '*sq.version' })) { $e[$k.Replace('lib/app/', 'lib/other/')] = $e[$k]; $e.Remove($k) } }; Says = 'PaperRouteTracker.exe' }
+        )
+        foreach ($fault in $faults) {
+            $entries = $good.Clone()
+            & $fault.Change $entries
+            $said = @((& $judge $entries).Problems) -join ' '
+            Assert-True ($said.Contains($fault.Says, [StringComparison]::Ordinal)) "A package with $($fault.What) is not reported with '$($fault.Says)': '$said'."
+        }
+    } finally {
+        Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Assert-True (-not (Test-Path -LiteralPath $folder)) "The Windows package case left its folder '$folder'."
+    "the package as vpk makes it passes; $($faults.Count) faults reported"
+}
+
+# PK3: the Windows job judges the row record's steps before the packed start
+# and only reports the start, the uninstall and the record (Get-PackRecordVerdict).
+# Fails when a judged step's failure or absence passes, when a report-only
+# step's failure fails the job, or when the judged steps differ from the
+# script's steps before its packed start.
+Invoke-Case 'pack record verdict: the steps before the packed start are judged, the start, the uninstall and the record only reported' {
+    $judged = @(Get-StepsBeforeThePackedStart -Rid 'win-x64')
+    Assert-Same 'publish, payload checks, self-check of the publish, pack, packed checks, packed signature checks' ($judged -join ', ') 'the judged steps of the Windows row'
+    Assert-Same 9 @(Get-StepsBeforeThePackedStart -Rid 'osx-x64').Count 'the judged steps of a Mac row'
+    # The script's own steps, in its order, up to the packed start.
+    $text = Read-RepositoryText '.github/scripts/Pack-PaperRoute.ps1'
+    $scriptSteps = @([regex]::Matches($text, "(?m)^\s*Invoke-Step '(?<name>[^']+)' \{") | ForEach-Object { $_.Groups['name'].Value })
+    $before = @($scriptSteps[0..([Array]::IndexOf($scriptSteps, 'packed start with a window') - 1)] | Where-Object { $_ -cnotin 'icon', 'ad hoc signing', 'Info.plist' })
+    Assert-Same ($before -join ', ') ($judged -join ', ') "the script's steps before its packed start, but the Mac ones"
+    $checks = [ordered] @{}
+    foreach ($step in $judged) { $checks[$step] = 'passed in 1 s: fine' }
+    $record = { param($Checks, $FailedStep = $null, $Passed = $false, $Row = 'win-x64') [pscustomobject] @{ row = $Row; checks = [pscustomobject] $Checks; failedStep = $FailedStep; passed = $Passed } }
+    $with = { param($Base, $More) $joined = [ordered] @{}; foreach ($key in $Base.Keys) { $joined[$key] = $Base[$key] }; foreach ($key in $More.Keys) { $joined[$key] = $More[$key] }; $joined }
+    $all = & $with $checks ([ordered] @{ 'packed start with a window' = 'passed in 90 s: fine'; 'signature verdict' = 'passed in 0 s: none'; 'uninstall' = 'passed in 5 s: fine'; 'row record' = 'passed in 0 s: fine' })
+    $verdict = Get-PackRecordVerdict -Record (& $record $all $null $true) -Rid 'win-x64'
+    Assert-True ($verdict.Passed -and $verdict.Problems.Count -eq 0 -and $verdict.Notes.Count -eq 0) "A row that passed is judged: $($verdict.Problems + $verdict.Notes -join ' | ')"
+    foreach ($late in 'packed start with a window', 'uninstall') {
+        $failing = & $with $checks ([ordered] @{ $late = 'failed: no window' })
+        $verdict = Get-PackRecordVerdict -Record (& $record $failing $late) -Rid 'win-x64'
+        Assert-True ($verdict.Passed -and @($verdict.Notes)[0].Contains("'$late' failed: no window", [StringComparison]::Ordinal)) "A failed '$late' is not only reported: passed $($verdict.Passed), notes '$($verdict.Notes -join ' | ')'."
+    }
+    $verdict = Get-PackRecordVerdict -Record (& $record $checks) -Rid 'win-x64'
+    Assert-True ($verdict.Passed -and @($verdict.Notes)[0].Contains('names no failed step', [StringComparison]::Ordinal)) 'A record cut off after the judged steps is not only reported.'
+    foreach ($step in $judged) {
+        $failing = [ordered] @{}; foreach ($key in $checks.Keys) { if ($key -ceq $step) { $failing[$key] = 'failed: broken'; break } else { $failing[$key] = $checks[$key] } }
+        $verdict = Get-PackRecordVerdict -Record (& $record $failing $step) -Rid 'win-x64'
+        Assert-True (-not $verdict.Passed -and @($verdict.Problems)[0].Contains("'$step' failed: broken", [StringComparison]::Ordinal)) "A failed '$step' passes the job: '$($verdict.Problems -join ' | ')'."
+        $missing = [ordered] @{}; foreach ($key in $checks.Keys) { if ($key -cne $step) { $missing[$key] = $checks[$key] } }
+        Assert-True (-not (Get-PackRecordVerdict -Record (& $record $missing) -Rid 'win-x64').Passed) "A record without '$step' passes the job."
+    }
+    Assert-True (-not (Get-PackRecordVerdict -Record $null -Rid 'win-x64').Passed) 'No record passes the job.'
+    Assert-True (-not (Get-PackRecordVerdict -Record (& $record $all $null $true 'linux-x64') -Rid 'win-x64').Passed) "Another row's record passes the job."
+    "$($judged.Count) judged steps, each failed and missing refused; the start, the uninstall and a cut-off record only reported"
 }
 
 # Each variable a step of the packing script reads that is set neither by the

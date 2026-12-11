@@ -113,6 +113,29 @@ function Get-DialogWaitAction {
     }
 }
 
+# The dialog's detail the program writes with --skip-file-dialog (macOS
+# design MC2): PlatformCheck.SkippedDialogDetail in
+# PaperRoute.ViewModels/Platform/PlatformCheck.cs holds the same words.
+$SkippedDialogDetail = 'Left out on this runner: its file panel never draws (#451).'
+
+# What is wrong with the platform check's fileDialog record when the program
+# was started with --skip-file-dialog (Show-TrialWindowOnMac.ps1
+# -SkipFileDialog, on the hosted Intel runner only), or $null when nothing is:
+# the dialog must be recorded as not tried, ok null, with the #451 detail. A
+# dialog that was tried means the program never got the option, so the check
+# waited for a panel that runner never draws.
+function Get-SkippedDialogProblem($FileDialog) {
+    if ($null -eq $FileDialog) { return 'the platform check wrote no fileDialog record, so whether it left the dialog out (#451) is not known' }
+    $read = { param($Name) $property = $FileDialog.PSObject.Properties[$Name]; if ($property) { $property.Value } }
+    $tried = & $read 'tried'
+    $ok = & $read 'ok'
+    $detail = [string] (& $read 'detail')
+    if ($tried -isnot [bool] -or $tried -or $null -ne $ok -or $detail -cne $SkippedDialogDetail) {
+        return "the platform check did not leave its file dialog out as --skip-file-dialog asks (#451): tried $tried, ok $(if ($null -eq $ok) { 'null' } else { $ok }), detail '$detail'"
+    }
+    return $null
+}
+
 # osascript's arguments for each list: the script, the trial's process id,
 # then the service names.
 function Get-WindowServerArguments([string] $ScriptPath, [int] $ProcessId) {

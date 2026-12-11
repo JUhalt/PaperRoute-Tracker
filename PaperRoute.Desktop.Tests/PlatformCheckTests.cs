@@ -82,6 +82,8 @@ public sealed class PlatformCheckTests : StorageCheckedTests
     [DataRow(new[] { "--platform-check", "/tmp/a.json", "--measure", "/tmp/b.json" }, "\"--platform-check\" and \"--measure\" each run their own check in the window: give one or the other.")]
     [DataRow(new[] { "--snapshot-from", "/tmp/library", "--platform-check", "/tmp/a.json" }, "\"--platform-check\" runs on the example library only: leave out \"--snapshot-from\".")]
     [DataRow(new[] { "--platform-check", "/tmp/a.json", "--today", "2026-10-16" }, "\"--today\" is accepted only with \"--snapshot-from\".")]
+    [DataRow(new[] { "--skip-file-dialog" }, "\"--skip-file-dialog\" is accepted only with \"--platform-check\".")]
+    [DataRow(new[] { "--example", "--skip-file-dialog" }, "\"--skip-file-dialog\" is accepted only with \"--platform-check\".")]
     public void PlatformCheckRefusesACommandLineItCannotRun(string[] args, string message)
     {
         Assert.IsFalse(TrialOptions.TryParse(args, out TrialOptions? options, out string? error), string.Join(" ", args));
@@ -263,6 +265,67 @@ public sealed class PlatformCheckTests : StorageCheckedTests
         Assert.AreEqual(false, outcomes.Restart.StoppedAfterLimit);
         Assert.AreEqual("PaperRoute.Desktop", outcomes.Restart.Program);
         Assert.IsTrue(actions.Disposed, "The started program is let go.");
+    }
+
+    // MC2 (#451): with "--skip-file-dialog", which CI passes only on GitHub's
+    // hosted Intel Mac, the dialog is never asked for and its outcome says
+    // why, and the launcher and the restart are tried in today's order.
+    // Fails when the dialog is opened, when its outcome is not "not tried,
+    // ok null" with the #451 detail, or when either later step is not tried.
+    [TestMethod]
+    public void SkippingTheDialogRecordsItAndGoesOn()
+    {
+        string file = Path.Combine(_root, "platform.json");
+        Assert.IsTrue(TrialOptions.TryParse(["--platform-check", file, "--skip-file-dialog"], out TrialOptions? options, out string? error), error);
+        Assert.IsTrue(options.SkipFileDialog, "\"--skip-file-dialog\" is not read.");
+        Assert.IsTrue(TrialOptions.TryParse(["--platform-check", file], out TrialOptions? plain, out error), error);
+        Assert.IsFalse(plain.SkipFileDialog, "A plain platform check leaves its dialog out.");
+
+        var actions = new StandInActions { Chosen = [Path.Combine(_root, ChosenName)] };
+        (PlatformCheckOutcomes outcomes, List<string> said) = Run(actions, Target(), skipFileDialog: true);
+
+        CollectionAssert.AreEqual(
+            new[] { "say: " + PlatformCheck.LauncherNotice, "launch https://example.org/", "say: " + PlatformCheck.RestartNotice, "start PaperRoute.Desktop --self-check", "wait", "say: " + PlatformCheck.DoneNotice },
+            actions.Log,
+            string.Join(Environment.NewLine, actions.Log));
+        Assert.DoesNotContain(PlatformCheck.DialogNotice, said, "The person is told of a dialog that never opens.");
+        Assert.IsFalse(outcomes.Dialog.Tried, "The left-out dialog is recorded as tried.");
+        Assert.IsNull(outcomes.Dialog.Ok, "The left-out dialog is judged.");
+        Assert.AreEqual(PlatformCheck.SkippedDialogDetail, outcomes.Dialog.Detail);
+        Assert.AreEqual("Left out on this runner: its file panel never draws (#451).", PlatformCheck.SkippedDialogDetail,
+            "The detail is not the macOS design's words, which .github/scripts/MacWindowEvidence.ps1 looks for.");
+        Assert.IsTrue(outcomes.Launcher.Tried && outcomes.Restart.Tried, "The launcher or the restart was not tried after the left-out dialog.");
+        Assert.AreEqual(true, outcomes.Restart.Ok);
+
+        using JsonDocument document = JsonDocument.Parse(Json(outcomes));
+        JsonElement dialog = document.RootElement.GetProperty("fileDialog");
+        Assert.IsFalse(dialog.GetProperty("tried").GetBoolean());
+        Assert.AreEqual(JsonValueKind.Null, dialog.GetProperty("ok").ValueKind);
+        Assert.AreEqual(PlatformCheck.SkippedDialogDetail, dialog.GetProperty("detail").GetString());
+    }
+
+    // Without the option nothing changes: a dialog that comes back late is
+    // still awaited, however long, and judged ok. Fails on any time limit
+    // hidden in the dialog's step.
+    [TestMethod]
+    public void WithoutTheOptionTheDialogIsAwaitedAsBefore()
+    {
+        var pending = new TaskCompletionSource<IReadOnlyList<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var actions = new StandInActions { PendingDialog = pending };
+        var check = new PlatformCheck(actions, Target(), new PrivacyScrubber(null, null, null, null, null), text => actions.Note("say: " + text), TimeSpan.FromSeconds(5));
+        Task<PlatformCheckOutcomes> running = check.RunAsync();
+
+        Assert.IsFalse(running.Wait(TimeSpan.FromMilliseconds(300)), "The check went on before its dialog came back.");
+        Assert.AreEqual(PlatformCheck.DialogStep, check.RunningStep);
+        CollectionAssert.AreEqual(new[] { "say: " + PlatformCheck.DialogNotice, "dialog" }, actions.Log, string.Join(Environment.NewLine, actions.Log));
+
+        pending.SetResult([]);
+        Assert.IsTrue(running.Wait(TimeSpan.FromSeconds(30)), "The check did not go on once its dialog came back.");
+        PlatformCheckOutcomes outcomes = running.Result;
+        Assert.IsTrue(outcomes.Dialog.Tried);
+        Assert.AreEqual(true, outcomes.Dialog.Ok, outcomes.Dialog.Detail);
+        Assert.AreEqual("The file dialog opened and came back with nothing chosen (cancelled).", outcomes.Dialog.Detail);
+        Assert.IsTrue(outcomes.Launcher.Tried && outcomes.Restart.Tried);
     }
 
     [TestMethod]
@@ -1031,14 +1094,14 @@ public sealed class PlatformCheckTests : StorageCheckedTests
     // Runs the flow with no synchronization context: the stand-ins answer
     // at once, so nothing waits.
     private static (PlatformCheckOutcomes Outcomes, List<string> Said) Run(
-        StandInActions actions, RelaunchTarget target, TimeSpan? limit = null, PrivacyScrubber? scrubber = null)
+        StandInActions actions, RelaunchTarget target, TimeSpan? limit = null, PrivacyScrubber? scrubber = null, bool skipFileDialog = false)
     {
         var said = new List<string>();
         var check = new PlatformCheck(actions, target, scrubber ?? new PrivacyScrubber(null, null, null, null, null), text =>
         {
             said.Add(text);
             actions.Note("say: " + text);
-        }, limit ?? TimeSpan.FromSeconds(5));
+        }, limit ?? TimeSpan.FromSeconds(5), skipFileDialog);
         PlatformCheckOutcomes outcomes = check.RunAsync().GetAwaiter().GetResult();
         return (outcomes, said);
     }

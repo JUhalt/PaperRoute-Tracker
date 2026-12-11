@@ -5,7 +5,8 @@ Updates a packed copy of version N-1 to version N from a feed folder, and judges
 the record it leaves (release design 2.7 and section 5; build 22 / U1).
 .DESCRIPTION
 The run: starts the packed program of N-1 (-Program: on Linux the AppImage file,
-on macOS the .app bundle) with --update-check, its test root, the feed folder
+on macOS the .app bundle, on Windows the program Setup installed,
+%LOCALAPPDATA%\<package id>\current\PaperRouteTracker.exe; build 22 / PK3) with --update-check, its test root, the feed folder
 that holds N, a new record file and the track. On Linux the AppImage is started
 under xvfb-run -a when the host has it; on macOS the bundle is opened with
 open -n, as a person opens it. The program checks the feed, downloads,
@@ -64,11 +65,13 @@ function Get-Field([object] $Object, [string] $Name) {
 }
 
 # Two paths name the same place: equal, or equal once macOS's /private
-# prefix (where /var and /tmp lead) and a trailing separator are set aside.
-function Test-SamePath([string] $Left, [string] $Right) {
+# prefix (where /var and /tmp lead) and a trailing separator are set aside;
+# on Windows, whose paths ignore case, equal but for case.
+function Test-SamePath([string] $Left, [string] $Right, [switch] $IgnoreCase) {
     if (-not $Left -or -not $Right) { return $false }
     $a = $Left.TrimEnd('/', '\')
     $b = $Right.TrimEnd('/', '\')
+    if ($IgnoreCase) { return $a -ieq $b }
     return $a -ceq $b -or "/private$a" -ceq $b -or $a -ceq "/private$b"
 }
 
@@ -78,14 +81,15 @@ The judgement of one rehearsal: Passed, and Problems as sentences.
 .PARAMETER Entries
 The record's entries, as read from its JSON array.
 .PARAMETER System
-Linux or macOS; on Linux the file's hash is judged too.
+Linux, macOS or Windows; on Linux the file's hash is judged too, on Windows
+the path is compared without case.
 .PARAMETER Program
 The path N-1 was started from, where the restarted copy must have started.
 #>
 function Get-RehearsalVerdict {
     param(
         [AllowEmptyCollection()] [object[]] $Entries,
-        [Parameter(Mandatory)] [ValidateSet('Linux', 'macOS')] [string] $System,
+        [Parameter(Mandatory)] [ValidateSet('Linux', 'macOS', 'Windows')] [string] $System,
         [Parameter(Mandatory)] [string] $Version,
         [Parameter(Mandatory)] [string] $Program,
         [string] $FileSha256,
@@ -120,7 +124,7 @@ function Get-RehearsalVerdict {
         $after = $restarts[0]
         if ((Get-Field $after 'installed') -ne $true) { $problems.Add('The restarted copy says Velopack did not install it.') }
         if ([string] (Get-Field $after 'velopackVersion') -cne $Version) { $problems.Add("The restarted copy is version '$(Get-Field $after 'velopackVersion')' by Velopack, not $Version.") }
-        if (-not (Test-SamePath ([string] (Get-Field $after 'startedFrom')) $Program)) { $problems.Add("The restarted copy started from '$(Get-Field $after 'startedFrom')', not from '$Program', where N-1 was.") }
+        if (-not (Test-SamePath ([string] (Get-Field $after 'startedFrom')) $Program -IgnoreCase:($System -ceq 'Windows'))) { $problems.Add("The restarted copy started from '$(Get-Field $after 'startedFrom')', not from '$Program', where N-1 was.") }
         if ($null -ne $first -and (Get-Field $after 'processId') -eq (Get-Field $first 'processId')) { $problems.Add('The restarted copy has the first copy''s process id.') }
         if ((Get-Field $after 'exitCode') -ne 0) { $problems.Add("The restarted copy ended with exit code $(Get-Field $after 'exitCode'): $(Get-Field $after 'outcome').") }
     }
@@ -175,6 +179,9 @@ if ($SelfTest) {
         @{ Name = 'an entry of neither copy'; Change = { param($e) $e.Extra = [ordered] @{ copy = 'other'; processId = 300; exitCode = 0 } }; System = 'Linux'; File = $hash; Expect = 'neither the first copy''s nor the restarted copy''s' }
         @{ Name = 'a second restarted copy'; Change = { param($e) $e.Extra = $e.After }; System = 'Linux'; File = $hash; Expect = '2 entries of a restarted copy, not one' }
         @{ Name = 'a restarted copy Velopack did not install'; Change = { param($e) $e.After.installed = $false }; System = 'Linux'; File = $hash; Expect = 'restarted copy says Velopack did not install' }
+        @{ Name = 'a Windows update in place, the path in other case'; Program = 'C:\Users\runner\AppData\Local\JUhalt.PaperRouteTracker.Rehearsal\current\PaperRouteTracker.exe'; Change = { param($e) $e.After.startedFrom = 'C:\Users\runner\AppData\Local\juhalt.paperroutetracker.rehearsal\current\PaperRouteTracker.exe' }; System = 'Windows'; File = $null; Expect = $null }
+        @{ Name = 'a Windows copy restarted elsewhere'; Program = 'C:\Users\runner\AppData\Local\JUhalt.PaperRouteTracker.Rehearsal\current\PaperRouteTracker.exe'; Change = { param($e) $e.After.startedFrom = 'C:\Users\runner\AppData\Local\Other\current\PaperRouteTracker.exe' }; System = 'Windows'; File = $null; Expect = 'started from' }
+        @{ Name = 'a Linux path in other case'; Change = { param($e) $e.After.startedFrom = $cannedProgram.ToUpperInvariant() }; System = 'Linux'; File = $hash; Expect = 'started from' }
         @{ Name = 'a first copy that is N already'; Change = { param($e) $e.First.velopackVersion = $n }; System = 'Linux'; File = $hash; Expect = 'not a version before 1.1.0-ci.7.2' }
     )
     $failed = 0
@@ -186,7 +193,8 @@ if ($SelfTest) {
         $json = ConvertTo-Json -Depth 5 -InputObject @(@($pair.First, $pair.After, $pair.Extra) | Where-Object { $null -ne $_ })
         $entries = @(ConvertFrom-Json -InputObject $json)
         $newSha = if ($case.ContainsKey('NoNew')) { '' } else { $hash }
-        $verdict = Get-RehearsalVerdict -Entries $entries -System $case.System -Version $n -Program $cannedProgram -FileSha256 $case.File -NewSha256 $newSha
+        $program = if ($case.ContainsKey('Program')) { $case.Program } else { $cannedProgram }
+        $verdict = Get-RehearsalVerdict -Entries $entries -System $case.System -Version $n -Program $program -FileSha256 $case.File -NewSha256 $newSha
         $said = $verdict.Problems -join ' '
         $ok = if ($null -eq $case.Expect) { $verdict.Passed } else { -not $verdict.Passed -and $said.Contains($case.Expect, [StringComparison]::Ordinal) }
         if ($ok) { Write-Host "PASS  $($case.Name)$(if ($said) { ": $said" })" } else { $failed++; Write-Host "FAIL  $($case.Name): passed $($verdict.Passed); $said" }
@@ -218,7 +226,7 @@ if ($SelfTest) {
 # ------------------------------------------------------------------ the run
 
 Import-Module (Join-Path $PSScriptRoot 'ReleaseRules.psm1') -Force
-$system = if ($IsLinux) { 'Linux' } elseif ($IsMacOS) { 'macOS' } else { throw 'The update rehearsal runs on Linux and macOS; on Windows it waits for PK3 (the installed Setup).' }
+$system = if ($IsLinux) { 'Linux' } elseif ($IsMacOS) { 'macOS' } else { 'Windows' }
 $root = [IO.Path]::GetFullPath($TestRoot)
 $programPath = [IO.Path]::GetFullPath($Program).TrimEnd('/')
 $feedPath = [IO.Path]::GetFullPath($Feed)
@@ -301,7 +309,7 @@ if ($system -ceq 'Linux') {
     $fileSha = if (Test-Path -LiteralPath $programPath -PathType Leaf) { (Get-FileHash -LiteralPath $programPath -Algorithm SHA256).Hash.ToLowerInvariant() } else { '' }
     $report.fileSha256 = $fileSha
     $report.newSha256 = $newSha
-} else {
+} elseif ($system -ceq 'macOS') {
     # After the swap: the extended attributes (a quarantine mark would make
     # Gatekeeper ask) and each Mach-O file's own signature. Recorded only.
     $ErrorActionPreference = 'Continue'
