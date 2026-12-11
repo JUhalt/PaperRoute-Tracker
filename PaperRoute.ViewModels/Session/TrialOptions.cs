@@ -19,6 +19,12 @@ namespace PaperRoute.ViewModels.Session;
 //   --platform-check <file>.json  a real window on the example: try the file
 //                              dialog, the launcher and a restart once each,
 //                              write the outcomes as JSON, exit (step 15)
+//   --skip-file-dialog         with --platform-check only, for CI: leave the
+//                              file dialog out and say so, then try the
+//                              launcher and the restart (macOS design MC2,
+//                              #451: GitHub's hosted Intel Mac never draws
+//                              its file panel). Without it the check waits
+//                              for the dialog as long as a person takes.
 // and the start-up design's first arguments (2.1, 2.4a, 2.4b; build 6, I3):
 //   --example                  the example, as a plain start opens it until
 //                              W1a makes a plain start open the person's own
@@ -89,6 +95,7 @@ public sealed class TrialOptions
     public const string SnapshotArgument = "--snapshot";
     public const string MeasureArgument = "--measure";
     public const string PlatformCheckArgument = "--platform-check";
+    public const string SkipFileDialogArgument = "--skip-file-dialog";
     public const string AfterIdleArgument = "--after-idle";
     // The core's own word, which today's app opens the example with; a
     // constant, so naming it calls nothing in the core.
@@ -127,6 +134,9 @@ public sealed class TrialOptions
 
     // The JSON file named after --platform-check, or null.
     public string? PlatformCheckFile { get; private set; }
+
+    // --skip-file-dialog: the platform check leaves its file dialog out.
+    public bool SkipFileDialog { get; private set; }
 
     // --example: the example library, by name.
     public bool Example { get; private set; }
@@ -278,6 +288,10 @@ public sealed class TrialOptions
                 }
 
                 parsed.PlatformCheckFile = args[++index];
+            }
+            else if (Is(argument, SkipFileDialogArgument))
+            {
+                parsed.SkipFileDialog = true;
             }
             else if (Is(argument, ExampleArgument))
             {
@@ -490,6 +504,12 @@ public sealed class TrialOptions
         if (parsed.PlatformCheckFile is not null && parsed.SnapshotFrom is not null)
         {
             error = "\"--platform-check\" runs on the example library only: leave out \"--snapshot-from\".";
+            return false;
+        }
+
+        if (parsed.SkipFileDialog && parsed.PlatformCheckFile is null)
+        {
+            error = "\"--skip-file-dialog\" is accepted only with \"--platform-check\".";
             return false;
         }
 

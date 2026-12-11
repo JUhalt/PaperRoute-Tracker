@@ -25,6 +25,7 @@ public partial class App : Application
     private readonly string _daySource = string.Empty;
     private readonly string? _afterIdle;
     private readonly string? _platformCheckFile;
+    private readonly bool _skipFileDialog;
 
     public App()
     {
@@ -53,8 +54,9 @@ public partial class App : Application
     // tries the system's file dialog, launcher and a restart once each
     // (PlatformCheckWindow), writes the JSON to platformCheckFile and shuts
     // down with the check's exit code. The bool only tells this constructor
-    // from the measurement's.
-    public App(ILibrarySession session, string platformCheckFile, bool platformCheck)
+    // from the measurement's. skipFileDialog is "--skip-file-dialog" (MC2,
+    // #451): the check leaves its file dialog out.
+    public App(ILibrarySession session, string platformCheckFile, bool platformCheck, bool skipFileDialog = false)
         : this(session)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(platformCheckFile);
@@ -64,6 +66,7 @@ public partial class App : Application
         }
 
         _platformCheckFile = platformCheckFile;
+        _skipFileDialog = skipFileDialog;
     }
 
     // The shell over a session, made on the interface thread: the Board's
@@ -167,7 +170,8 @@ public partial class App : Application
                     Console.Out,
                     PlatformCheck.DefaultRestartLimit,
                     Environment.GetEnvironmentVariable,
-                    SystemTextSettings.Read);
+                    SystemTextSettings.Read,
+                    _skipFileDialog);
                 desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 window.Closed += (_, _) =>
                 {

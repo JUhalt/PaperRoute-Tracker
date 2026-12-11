@@ -286,7 +286,7 @@ public sealed class DesktopStartupSteps : IStartupSteps
 
         if (options.PlatformCheckFile is { } platformFile)
         {
-            return Program.Configure(AppBuilder.Configure(() => new App(session, platformFile, platformCheck: true))).StartWithClassicDesktopLifetime(_args);
+            return Program.Configure(AppBuilder.Configure(() => new App(session, platformFile, platformCheck: true, options.SkipFileDialog))).StartWithClassicDesktopLifetime(_args);
         }
 
         return Program.Configure(AppBuilder.Configure(() => new App(session))).StartWithClassicDesktopLifetime(_args);
