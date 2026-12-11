@@ -26,16 +26,20 @@ public sealed partial class SettingsPageViewModel
 
     private DiagnosticsSectionViewModel MakeDiagnostics()
     {
-        var diagnostics = new DiagnosticsSectionViewModel(() => _services.Session.Settings);
+        var diagnostics = new DiagnosticsSectionViewModel(() => _services.Session.Settings, workingOffline: () => _services.Online.IsWorkingOffline);
         PropertyChanged += RefreshAfterSave;
         return diagnostics;
     }
 
+    // IsSaving falls before a save that failed puts the settings back
+    // (SaveAsync's finally runs first), so the report is built again once
+    // that has run, from the interface's queue: a failed save leaves it
+    // naming the settings still saved, never the copy that was refused.
     private void RefreshAfterSave(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(IsSaving) && !IsSaving)
         {
-            _diagnostics?.Refresh();
+            _services.Dispatcher.Post(() => _diagnostics?.Refresh());
         }
     }
 }

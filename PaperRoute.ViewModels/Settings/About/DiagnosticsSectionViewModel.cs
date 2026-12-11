@@ -31,6 +31,7 @@ public sealed partial class DiagnosticsSectionViewModel : ObservableObject
     public const string SavedText = "The diagnostic report was saved successfully.";
     public const string CouldNotSaveText = "PaperRoute could not save the diagnostic report.";
     public const string CouldNotOpenText = "PaperRoute could not open the data folder.";
+    public const string HeldText = " is open in another program. Close it there, then try again.";
     public const string PickerTitle = "Save PaperRoute Diagnostic Report";
     public const string FileNameStart = "PaperRoute_Diagnostics_";
 
@@ -40,6 +41,7 @@ public sealed partial class DiagnosticsSectionViewModel : ObservableObject
     private readonly Func<AppSettings> _settings;
     private readonly Func<DiagnosticsFacts> _readFacts;
     private readonly Func<DateTime> _now;
+    private readonly Func<bool>? _workingOffline;
     private DiagnosticsFacts? _facts;
     private string _reportText = string.Empty;
     private string _note = string.Empty;
@@ -55,12 +57,15 @@ public sealed partial class DiagnosticsSectionViewModel : ObservableObject
     // page's unsaved copy, as today's window read appSettings); readFacts:
     // what the report reads of this copy and its system
     // (DiagnosticsFacts.ForThisProcess unless a test gives its own); now: the
-    // clock that names a saved report.
-    public DiagnosticsSectionViewModel(Func<AppSettings> settings, Func<DiagnosticsFacts>? readFacts = null, Func<DateTime>? now = null)
+    // clock that names a saved report; workingOffline: whether Work offline is
+    // on as the online gate holds it now (the page's OnlineGate), today's
+    // OnlineAccess.IsWorkingOffline; without it the settings say.
+    public DiagnosticsSectionViewModel(Func<AppSettings> settings, Func<DiagnosticsFacts>? readFacts = null, Func<DateTime>? now = null, Func<bool>? workingOffline = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _readFacts = readFacts ?? DiagnosticsFacts.ForThisProcess;
         _now = now ?? (() => DateTime.Now);
+        _workingOffline = workingOffline;
         Refresh();
     }
 
@@ -120,14 +125,16 @@ public sealed partial class DiagnosticsSectionViewModel : ObservableObject
     public void Refresh()
     {
         _facts = _readFacts();
-        ReportText = DiagnosticsReport.Build(_facts, _settings());
+        ReportText = DiagnosticsReport.Build(_facts, _settings(), _workingOffline?.Invoke());
         OnPropertyChanged(nameof(DataFolder));
     }
 
     [RelayCommand]
     private void Toggle() => IsOpen = !IsOpen;
 
-    // Copy Report (DiagnosticsForm.vb:286-322). Never throws.
+    // Copy Report (DiagnosticsForm.vb:286-322). Never throws. Each command
+    // first clears what the last one said, as today's message box was gone
+    // by then, so an old failure never stands beside a later success.
     [RelayCommand(CanExecute = nameof(HasPlatform))]
     private async Task CopyReportAsync()
     {
@@ -136,6 +143,7 @@ public sealed partial class DiagnosticsSectionViewModel : ObservableObject
             return;
         }
 
+        Note = string.Empty;
         try
         {
             await platform.CopyTextAsync(ReportText);
@@ -160,6 +168,7 @@ public sealed partial class DiagnosticsSectionViewModel : ObservableObject
             return;
         }
 
+        Note = string.Empty;
         string? path;
         try
         {
@@ -182,7 +191,7 @@ public sealed partial class DiagnosticsSectionViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            Note = CouldNotSaveText + " " + ex.Message;
+            Note = CouldNotSaveText + " " + WriteFailureText(path, ex);
             return;
         }
 
@@ -199,6 +208,7 @@ public sealed partial class DiagnosticsSectionViewModel : ObservableObject
             return;
         }
 
+        Note = string.Empty;
         bool opened;
         try
         {
@@ -214,6 +224,37 @@ public sealed partial class DiagnosticsSectionViewModel : ObservableObject
         {
             Note = CouldNotOpenText;
         }
+    }
+
+    // What a save that failed says after "PaperRoute could not save the
+    // diagnostic report.", as today's StorageFile.WriteFailureText (a Friend
+    // of the core): for a file another program holds, its name and what to
+    // do; otherwise the error's own words. Held means the low word 32 or 33
+    // on Windows, and elsewhere the system's EWOULDBLOCK (11 on Linux, 35 on
+    // macOS), the advisory lock .NET keeps for FileShare there
+    // (StorageFile.vb:114-160).
+    public static string WriteFailureText(string path, Exception ex)
+    {
+        ArgumentNullException.ThrowIfNull(ex);
+        return IsHeldByAnotherProgram(ex)
+            ? Path.GetFileName(path) + HeldText
+            : ex.Message;
+    }
+
+    private static bool IsHeldByAnotherProgram(Exception ex)
+    {
+        if (ex is not IOException || ex is FileNotFoundException || ex is DirectoryNotFoundException)
+        {
+            return false;
+        }
+
+        int code = ex.HResult & 0xFFFF;
+        if (code is 32 or 33)
+        {
+            return true;
+        }
+
+        return !OperatingSystem.IsWindows() && ex.HResult == (OperatingSystem.IsMacOS() || OperatingSystem.IsFreeBSD() ? 35 : 11);
     }
 
     private bool HasPlatform() => Platform is not null;

@@ -42,7 +42,10 @@ public static partial class DiagnosticsReport
         : OperatingSystem.IsLinux() ? "Linux"
         : RuntimeInformation.OSDescription;
 
-    public static string Build(DiagnosticsFacts facts, AppSettings? settings)
+    // workingOffline: whether Work offline is on as the online gate holds it
+    // now, today's OnlineAccess.IsWorkingOffline (DiagnosticsForm.vb:235);
+    // null: as the settings say.
+    public static string Build(DiagnosticsFacts facts, AppSettings? settings, bool? workingOffline = null)
     {
         ArgumentNullException.ThrowIfNull(facts);
         settings ??= new AppSettings();
@@ -56,7 +59,7 @@ public static partial class DiagnosticsReport
         builder.AppendLine("Installed build: " + (facts.InstalledBuild switch { true => "Yes", false => "No (developer/portable)", null => NotKnownText }));
         builder.AppendLine("Storage profile: " + facts.StorageProfile);
         builder.AppendLine("Automatic update checks: " + OnOff(settings.CheckForUpdatesAutomatically));
-        builder.AppendLine("Work offline: " + OnOff(settings.OnlineServices?.WorkOffline == true));
+        builder.AppendLine("Work offline: " + OnOff(workingOffline ?? settings.OnlineServices?.WorkOffline == true));
         builder.AppendLine("Online services turned off: " + TurnedOffServices(settings));
         builder.AppendLine("OpenAlex key: " + Added(facts.OpenAlexKeyStored));
         foreach (string line in AssistantLines(settings.OnlineServices?.Assistant, facts.ClaudeKeyStored, facts.ServerKeyStored))

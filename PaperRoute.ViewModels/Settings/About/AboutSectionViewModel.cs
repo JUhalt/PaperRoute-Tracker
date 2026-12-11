@@ -139,6 +139,7 @@ public sealed partial class AboutSectionViewModel : ObservableObject
             return;
         }
 
+        Note = string.Empty;
         try
         {
             await platform.CopyTextAsync(VersionInfo);

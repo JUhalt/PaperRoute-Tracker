@@ -15,6 +15,7 @@ using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Settings;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.TestFixtures;
+using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Settings;
@@ -406,17 +407,111 @@ public sealed class AboutDiagnosticsTests : StorageCheckedTests
     public void TheReportIsBuiltAgainAfterTheSettingsAreSaved()
     {
         var session = new SettingsSession();
-        SettingsPageViewModel page = new SettingsHarness(session).Page;
+        var harness = new SettingsHarness(session);
+        SettingsPageViewModel page = harness.Page;
         Assert.Contains("Update channel: Stable" + Environment.NewLine, page.Diagnostics.ReportText);
 
         page.UpdateChannelIndex = 1;
         page.CheckForUpdatesAutomatically = false;
         Assert.Contains("Update channel: Stable" + Environment.NewLine, page.Diagnostics.ReportText, "The unsaved copy is not the report's.");
         page.SaveAsync().GetAwaiter().GetResult();
+        ((QueuedUiDispatcher)harness.Navigator.Services.Dispatcher).RunAll();
 
         Assert.HasCount(1, session.Saves);
         Assert.Contains("Update channel: Preview" + Environment.NewLine, page.Diagnostics.ReportText);
         Assert.Contains("Automatic update checks: Off" + Environment.NewLine, page.Diagnostics.ReportText);
+    }
+
+    // A save of the preferences that fails puts the settings back after
+    // IsSaving has fallen: the report built again names the settings still
+    // saved, never the copy the save refused.
+    [TestMethod]
+    public void AFailedSettingsSaveLeavesTheReportNamingTheSavedSettings()
+    {
+        var session = new SettingsSession { SaveAnswer = false };
+        var harness = new SettingsHarness(session);
+        SettingsPageViewModel page = harness.Page;
+
+        page.UpdateChannelIndex = 1;
+        page.CheckForUpdatesAutomatically = false;
+        page.SaveAsync().GetAwaiter().GetResult();
+        ((QueuedUiDispatcher)harness.Navigator.Services.Dispatcher).RunAll();
+
+        Assert.HasCount(1, session.Saves, "The save was not tried.");
+        Assert.AreEqual(AppUpdateChannel.Stable, session.Settings.UpdateChannel, "The failed save did not put the settings back.");
+        Assert.Contains("Update channel: Stable" + Environment.NewLine, page.Diagnostics.ReportText);
+        Assert.Contains("Automatic update checks: On" + Environment.NewLine, page.Diagnostics.ReportText);
+    }
+
+    // "Work offline:" says what the online gate holds now, as today's report
+    // read OnlineAccess.IsWorkingOffline; with no gate, the settings say.
+    [TestMethod]
+    public void WorkOfflineIsWhatTheGateHoldsNow()
+    {
+        var settings = new AppSettings();
+        settings.OnlineServices.WorkOffline = false;
+        Assert.Contains("Work offline: On" + Environment.NewLine, DiagnosticsReport.Build(Facts(), settings, workingOffline: true));
+        Assert.Contains("Work offline: Off" + Environment.NewLine, DiagnosticsReport.Build(Facts(), settings));
+
+        bool offline = true;
+        var diagnostics = new DiagnosticsSectionViewModel(() => settings, Facts, workingOffline: () => offline);
+        Assert.Contains("Work offline: On" + Environment.NewLine, diagnostics.ReportText);
+        offline = false;
+        settings.OnlineServices.WorkOffline = true;
+        diagnostics.Refresh();
+        Assert.Contains("Work offline: Off" + Environment.NewLine, diagnostics.ReportText);
+    }
+
+    // Each command first clears what the last one said: a folder that opened
+    // after one that could not leaves no failure standing, and a save the
+    // person cancelled leaves no earlier "saved".
+    [TestMethod]
+    public void EachCommandClearsTheLastNoteFirst()
+    {
+        SettingsPageViewModel page = Page(new MemorySession([], Papers.Today));
+        DiagnosticsSectionViewModel diagnostics = page.Diagnostics;
+        var platform = new RecordingAboutPlatform { OpenAnswer = false, Chosen = Path.Combine(_root, "report.txt") };
+        diagnostics.Platform = platform;
+
+        diagnostics.OpenDataFolderCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        Assert.AreEqual(DiagnosticsSectionViewModel.CouldNotOpenText, diagnostics.Note);
+        platform.OpenAnswer = true;
+        diagnostics.OpenDataFolderCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        Assert.AreEqual(string.Empty, diagnostics.Note, "The failure stands beside a folder that opened.");
+
+        diagnostics.SaveReportCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        Assert.AreEqual(DiagnosticsSectionViewModel.SavedText, diagnostics.Note);
+        platform.Chosen = null;
+        diagnostics.SaveReportCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        Assert.AreEqual(string.Empty, diagnostics.Note, "A cancelled save still says the report was saved.");
+
+        platform.CopyFailure = new InvalidOperationException("The clipboard is held by another program.");
+        page.About.Platform = platform;
+        page.About.CopyVersionInfoCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        StringAssert.StartsWith(page.About.Note, AboutSectionViewModel.CouldNotCopyText);
+        platform.CopyFailure = null;
+        page.About.CopyVersionInfoCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        Assert.AreEqual(AboutSectionViewModel.CopiedText, page.About.Note);
+    }
+
+    // A report file another program holds is said as today's
+    // StorageFile.WriteFailureText says it: its name and what to do.
+    [TestMethod]
+    public void AReportFileAnotherProgramHoldsIsNamedWithWhatToDo()
+    {
+        DiagnosticsSectionViewModel diagnostics = Page(new MemorySession([], Papers.Today)).Diagnostics;
+        string held = Path.Combine(_root, "held-report.txt");
+        File.WriteAllText(held, "before");
+        diagnostics.Platform = new RecordingAboutPlatform { Chosen = held };
+
+        using (new FileStream(held, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            diagnostics.SaveReportCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        }
+
+        Assert.AreEqual(DiagnosticsSectionViewModel.CouldNotSaveText + " held-report.txt is open in another program. Close it there, then try again.", diagnostics.Note);
+        Assert.AreEqual("before", File.ReadAllText(held));
+        Assert.AreEqual("Access is denied here.", DiagnosticsSectionViewModel.WriteFailureText(held, new UnauthorizedAccessException("Access is denied here.")));
     }
 
     // A link to About or Diagnostics opens Settings on General, where both are.
