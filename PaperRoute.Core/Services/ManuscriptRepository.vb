@@ -1079,11 +1079,6 @@ Namespace Services
                 _dataDirectory
             )
 
-            ' Finish pending managed-library copies first.
-            _managedLibrary.CommitManagedCopies(
-                manuscripts
-            )
-
             Dim tempFilePath As String =
                 Path.Combine(
                     _dataDirectory,
@@ -1096,7 +1091,20 @@ Namespace Services
             Dim packetDeletionTransaction As ManagedPacketDeletionService.ManagedPacketDeletionTransaction =
                 Nothing
 
+            ' The managed copies this save made, until the library file
+            ' that names them replaces the old one: a save that fails
+            ' before then takes them back, so no copy is left behind
+            ' that no record names (#426, build 11).
+            Dim copies As ManagedLibraryService.ManagedCopyCommit =
+                Nothing
+
             Try
+
+                ' Finish pending managed-library copies first.
+                copies =
+                    _managedLibrary.CommitManagedCopiesForSave(
+                        manuscripts
+                    )
 
                 ' Managed version directories removed from the working model
                 ' are moved into reversible staging before authoritative JSON
@@ -1176,6 +1184,9 @@ Namespace Services
 
                 End If
 
+                copies =
+                    Nothing
+
                 ' The saved library is now the authority, so it is the next
                 ' save's baseline, together with the folders left in place
                 ' this time, which the next save tries again.
@@ -1225,6 +1236,10 @@ Namespace Services
 
                     End Try
 
+                End If
+
+                If copies IsNot Nothing Then
+                    copies.Rollback()
                 End If
 
                 If rollbackFailures.Count > 0 Then
