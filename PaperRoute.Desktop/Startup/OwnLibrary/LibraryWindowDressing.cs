@@ -7,13 +7,11 @@ using PaperRoute.ViewModels.Startup.OwnLibrary;
 
 namespace PaperRoute.Desktop.Startup.OwnLibrary;
 
-// The main window of a person's start, named for its library (build 6 W1b):
-// the title names the profile (Form1.vb:294-303), a person's own library has
-// no banner, and the example's banner carries "Return to My Library", which
-// closes the example's window through its normal close path
-// (Form1.Example.vb:36-82). Applied to a new MainWindow before its data
-// context is set, so the shell's bindings for the title and the banner,
-// which name only the example and a snapshot, never run for an own library.
+// The main window of a person's start (build 6 W1b): the example's banner
+// carries "Return to My Library", which closes the example's window through
+// its normal close path (Form1.Example.vb:36-82). The title, which names the
+// profile (Form1.vb:294-303), and the banner, which a person's own library
+// does not have, are the shell's (ShellViewModel.WindowTitle, ShowsBanner).
 public static class LibraryWindowDressing
 {
     public const string ReturnButtonName = "ReturnToMyLibrary";
@@ -26,21 +24,8 @@ public static class LibraryWindowDressing
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(identity);
 
-        window.Title = identity.Title;
         Border banner = window.FindControl<Border>("Banner")
             ?? throw new InvalidOperationException("The main window has no banner.");
-        if (!identity.ShowsBanner)
-        {
-            banner.IsVisible = false;
-            AutomationProperties.SetName(banner, string.Empty);
-            if (banner.Child is TextBlock hiddenText)
-            {
-                hiddenText.Text = string.Empty;
-            }
-
-            return;
-        }
-
         if (identity.OffersReturn && banner.Child is TextBlock text)
         {
             banner.Child = null;

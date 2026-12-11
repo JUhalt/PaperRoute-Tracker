@@ -263,6 +263,40 @@ public sealed class ShellViewTests
         Assert.AreEqual(ShellViewModel.HelpNotice, shown, "The notice strip shows the notice.");
     }
 
+    // A person's own library's window (Form1.vb:294-303): the title names the
+    // profile, PaperRoute Tracker or PaperRoute Tracker [Development], and
+    // there is no banner, as today.
+    [TestMethod]
+    [DataRow(false, "PaperRoute Tracker", DisplayName = "the standard profile")]
+    [DataRow(true, "PaperRoute Tracker [Development]", DisplayName = "the development profile")]
+    public void TheShellNamesAnOwnLibrary(bool development, string expected)
+    {
+        var session = new PaperRoute.Desktop.Tests.Board.MemorySession([], LargeLibraryFixture.Today) { Kind = LibraryKind.Own };
+        ShellViewModel shell = LibrarySessionTests.ShellOver(session);
+        shell.DevelopmentProfile = () => development;
+
+        Assert.AreEqual(expected, shell.WindowTitle);
+        Assert.IsFalse(shell.ShowsBanner, "An own library has a banner.");
+        Assert.AreEqual(string.Empty, shell.BannerName);
+        Assert.AreEqual(string.Empty, shell.BannerText);
+        (string title, bool bannerShown) = Headless.Run(() =>
+        {
+            MainWindow window = Show(shell);
+            try
+            {
+                Border banner = window.FindControl<Border>("Banner") ?? throw new AssertFailedException("The window has no banner.");
+                return (window.Title ?? string.Empty, banner.IsEffectivelyVisible);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.AreEqual(expected, title, "The window does not show the shell's title.");
+        Assert.IsFalse(bannerShown, "The own library's window shows a banner.");
+    }
+
     // The example window's title and banner (d1 3.3; Form1.Example.vb:36-60):
     // today's title, and the banner is named "Example library" and holds
     // today's text, the trial's sentence gone (shell design B5).

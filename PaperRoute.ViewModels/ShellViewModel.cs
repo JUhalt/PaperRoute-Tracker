@@ -7,6 +7,7 @@ using PaperRoute.ViewModels.Keys;
 using PaperRoute.ViewModels.Notices;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
+using PaperRoute.ViewModels.Startup.OwnLibrary;
 
 namespace PaperRoute.ViewModels;
 
@@ -159,17 +160,31 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     // The command each Ctrl+digit runs, by digit.
     private readonly Dictionary<int, AsyncRelayCommand> _pageShortcuts;
 
+    // Whether this is the development profile, asked only for a person's own
+    // library's title (Form1.vb:294-303); null asks the core
+    // (StorageEnvironment.IsDevelopmentProfile). Start-up and tests give theirs.
+    public Func<bool>? DevelopmentProfile { get; set; }
+
+    // A person's own library's title names the profile (Form1.vb:294-303).
     public string WindowTitle => _session.Kind switch
     {
         LibraryKind.Example => ExampleWindowTitle,
         LibraryKind.Snapshot => SnapshotWindowTitle(SnapshotSource()),
+        LibraryKind.Own => (DevelopmentProfile is { } development
+            ? LibraryWindowIdentity.For(LibraryKind.Own, development)
+            : LibraryWindowIdentity.For(LibraryKind.Own)).Title,
         _ => throw new InvalidOperationException($"No window title for a {_session.Kind} library."),
     };
+
+    // The banner across the top: the example's and a snapshot's; a person's
+    // own library has none, as today.
+    public bool ShowsBanner => _session.Kind != LibraryKind.Own;
 
     public string BannerName => _session.Kind switch
     {
         LibraryKind.Example => ExampleBannerName,
         LibraryKind.Snapshot => SnapshotBannerName,
+        LibraryKind.Own => string.Empty,
         _ => throw new InvalidOperationException($"No banner for a {_session.Kind} library."),
     };
 
@@ -179,6 +194,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     {
         LibraryKind.Example => ExampleBannerText,
         LibraryKind.Snapshot => SnapshotBannerText(SnapshotSource(), _session.Snapshot?.Copy?.TakenAt),
+        LibraryKind.Own => string.Empty,
         _ => throw new InvalidOperationException($"No banner for a {_session.Kind} library."),
     };
 

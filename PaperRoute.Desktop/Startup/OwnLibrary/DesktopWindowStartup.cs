@@ -120,6 +120,7 @@ public sealed class DesktopWindowStartup : IWindowStartupSteps
         // The window's shortcuts in the system's key style: the Command keys
         // on macOS, Ctrl and Alt elsewhere (macOS design MC4b).
         ShellViewModel shell = App.CreateShell(session, PageCatalog.Standard, KeyStyles.ForThisSystem());
+        shell.DevelopmentProfile = _developmentProfile;
         Shell = shell;
         while (true)
         {

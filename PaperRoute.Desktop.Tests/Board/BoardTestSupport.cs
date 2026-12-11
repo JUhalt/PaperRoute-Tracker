@@ -23,7 +23,8 @@ internal sealed class MemorySession : ILibrarySession
 
     public List<Manuscript> Library { get; }
 
-    public LibraryKind Kind => LibraryKind.Example;
+    // The example's unless a test names another kind.
+    public LibraryKind Kind { get; set; } = LibraryKind.Example;
 
     public LibrarySnapshot? Snapshot => null;
 

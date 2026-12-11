@@ -16,18 +16,13 @@ public sealed class LibraryWindowIdentity
     public const string ReturnText = "Return to My Library";
     public const string ReturnDescription = "Closes the example window. Your own PaperRoute window is unchanged.";
 
-    private LibraryWindowIdentity(string title, bool showsBanner, bool offersReturn)
+    private LibraryWindowIdentity(string title, bool offersReturn)
     {
         Title = title;
-        ShowsBanner = showsBanner;
         OffersReturn = offersReturn;
     }
 
     public string Title { get; }
-
-    // The banner across the top: the example's and a snapshot's; a person's
-    // own library has none, as today.
-    public bool ShowsBanner { get; }
 
     // "Return to My Library", which closes the example's window. Only the
     // example offers it: it opens as a copy of its own beside the person's
@@ -41,8 +36,8 @@ public sealed class LibraryWindowIdentity
         ArgumentNullException.ThrowIfNull(developmentProfile);
         return kind switch
         {
-            LibraryKind.Own => new LibraryWindowIdentity(developmentProfile() ? DevelopmentTitle : OwnTitle, showsBanner: false, offersReturn: false),
-            LibraryKind.Example => new LibraryWindowIdentity(ShellViewModel.ExampleWindowTitle, showsBanner: true, offersReturn: true),
+            LibraryKind.Own => new LibraryWindowIdentity(developmentProfile() ? DevelopmentTitle : OwnTitle, offersReturn: false),
+            LibraryKind.Example => new LibraryWindowIdentity(ShellViewModel.ExampleWindowTitle, offersReturn: true),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "A snapshot's window is the trial's, named by the shell."),
         };
     }
