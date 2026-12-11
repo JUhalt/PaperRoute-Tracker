@@ -86,7 +86,7 @@ program, Squirrel.exe and sq.version. The start: Setup --silent installs per
 user into %LOCALAPPDATA%\<package id> (a root already there is refused), the
 copy Setup starts on its own is stopped, the installed program runs
 --self-check, then Show-TrialWindowOnWindows.ps1 opens its window
-(--window-check) and runs --platform-check, and Velopack's log, copied into
+(--example --window-check) and runs --platform-check, and Velopack's log, copied into
 logs/, shows that the installed program found its own package. The step
 'uninstall' then removes it with Update.exe --uninstall --silent, which a failed
 step also does. CI judges this row's steps up to the packed signature checks
@@ -509,6 +509,11 @@ function Invoke-WindowsUninstall {
     $current = Join-Path $installRoot 'current'
     $deadline = [DateTime]::UtcNow.AddSeconds(30)
     while ((Test-Path -LiteralPath $current) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 500 }
+    # Update.exe removes the root a few seconds after it ends; the next
+    # install of the same id (the update rehearsal's packs and its Setup)
+    # must not meet a root that is still being removed. Waited for, not judged.
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    while ((Test-Path -LiteralPath $installRoot) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 500 }
     $left = @()
     if (Test-Path -LiteralPath $current) { $left += 'current\' }
     if (Test-Path -LiteralPath $uninstallKey) { $left += "the uninstall entry $uninstallKey" }

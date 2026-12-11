@@ -9,10 +9,11 @@ Show-TrialWindowOnMac.ps1, for the program Setup installed
 (%LOCALAPPDATA%\<package id>\current\PaperRouteTracker.exe). A hosted Windows
 runner has a desktop, so no virtual display is started.
 
-  1. --window-check <Out>\window-check-windows.json: the example's window,
-     which writes its title and where it was started from at its first
-     render, stays open 3 s and closes itself; exit code 0 and the record
-     are required.
+  1. --example --window-check <Out>\window-check-windows.json: the example's
+     window (the program refuses --window-check without --example), which
+     writes its title and where it was started from at its first render,
+     stays open 3 s and closes itself; exit code 0 and the record are
+     required.
   2. --platform-check <Out>\platform-check-windows.json: the file dialog, the
      launcher on https://example.org, a second copy. The script answers the
      file dialog with Cancel (a dialog window of the program, class #32770,
@@ -47,6 +48,16 @@ $notes = [Collections.Generic.List[string]]::new()
 function Note([string] $Key, $Value) {
     $notes.Add("- ${Key}: $Value")
     Write-Host "${Key}: $Value"
+}
+
+# A field of a record as ConvertFrom-Json read it, or $null when it is not
+# there: under strict mode a missing property throws, and the program leaves
+# some out (the platform check writes "error" only when it broke).
+function Get-Field([object] $Object, [string] $Name) {
+    if ($null -eq $Object) { return $null }
+    $property = $Object.PSObject.Properties[$Name]
+    if ($null -eq $property) { return $null }
+    return $property.Value
 }
 
 # The top-level windows of a process, and two messages a script may post to
@@ -128,14 +139,14 @@ function Wait-Trial($Trial, [int] $Seconds) {
 # ---------------------------------------------------------------- the window
 $windowFile = Join-Path $Out 'window-check-windows.json'
 Remove-Item -LiteralPath $windowFile -Force -ErrorAction SilentlyContinue
-$trial = Start-Trial 'window' @('--window-check', $windowFile)
+$trial = Start-Trial 'window' @('--example', '--window-check', $windowFile)
 $exit = Wait-Trial $trial $WindowLimit
 Note 'window exit code' $(if ($null -eq $exit) { 'none (stopped)' } else { $exit })
 if (Test-Path -LiteralPath $windowFile -PathType Leaf) {
-    $window = Get-Content -LiteralPath $windowFile -Raw | ConvertFrom-Json
-    foreach ($name in 'title', 'firstRender', 'manuscripts', 'error') { Note "window $name" $(if ($null -eq $window.$name) { 'null' } else { $window.$name }) }
-    Note 'window started from (its file name)' (Split-Path -Leaf ([string] $window.startedFrom))
-    if (-not $window.firstRender -or $window.error) { $failures.Add("the window check says firstRender $($window.firstRender), error '$($window.error)'") }
+    $record = Get-Content -LiteralPath $windowFile -Raw | ConvertFrom-Json
+    foreach ($name in 'title', 'firstRender', 'manuscripts', 'error') { Note "window $name" $(if ($null -eq (Get-Field $record $name)) { 'null' } else { Get-Field $record $name }) }
+    Note 'window started from (its file name)' (Split-Path -Leaf ([string] (Get-Field $record 'startedFrom')))
+    if ((Get-Field $record 'firstRender') -ne $true -or (Get-Field $record 'error')) { $failures.Add("the window check says firstRender $(Get-Field $record 'firstRender'), error '$(Get-Field $record 'error')'") }
 } else {
     $failures.Add('the window check wrote no record')
 }
@@ -165,11 +176,11 @@ if ($cancelled.Count -eq 0) { Note 'file dialog' 'no dialog window of the progra
 if (Test-Path -LiteralPath $platformFile -PathType Leaf) {
     $platform = Get-Content -LiteralPath $platformFile -Raw | ConvertFrom-Json
     foreach ($step in 'fileDialog', 'launcher', 'restart') {
-        $result = $platform.$step
-        Note "platform check $step" $(if ($null -eq $result) { 'not tried' } else { "tried $($result.tried), ok $($result.ok): $($result.detail)" })
+        $result = Get-Field $platform $step
+        Note "platform check $step" $(if ($null -eq $result) { 'not tried' } else { "tried $(Get-Field $result 'tried'), ok $(Get-Field $result 'ok'): $(Get-Field $result 'detail')" })
     }
-    foreach ($name in 'operatingSystem', 'runtimeIdentifier', 'renderScaling') { Note "platform check $name" $platform.$name }
-    if ($platform.error) { $failures.Add("the platform check broke: $($platform.error)") }
+    foreach ($name in 'operatingSystem', 'runtimeIdentifier', 'renderScaling') { Note "platform check $name" (Get-Field $platform $name) }
+    if (Get-Field $platform 'error') { $failures.Add("the platform check broke: $(Get-Field $platform 'error')") }
 } else {
     $failures.Add('the platform check wrote no record')
 }

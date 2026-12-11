@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using PaperRoute.ViewModels.Session;
 
 namespace PaperRoute.Desktop.Tests.Release;
 
@@ -15,6 +16,7 @@ public sealed partial class WindowsRowTests
     private const string PackScript = ".github/scripts/Pack-PaperRoute.ps1";
     private const string RulesFile = ".github/scripts/ReleaseRules.psm1";
     private const string PlistTemplate = "packaging/macos/Info.plist.template";
+    private const string WindowsWindowScript = ".github/scripts/Show-TrialWindowOnWindows.ps1";
     private const string PackStep = "Pack the Windows row, install it and start it in a window";
     private const string JudgeStep = "Judge the packed Windows row up to its start";
     private const string SetupStep = "Keep the Windows Setup";
@@ -177,6 +179,73 @@ public sealed partial class WindowsRowTests
             Assert.IsFalse(doctoredTemplate == template && doctoredRules == rules, $"The doctored copy with {what} is the original.");
             Assert.IsNotEmpty(DocumentsProblems(doctoredTemplate, doctoredRules), $"A template or rules with {what} are not reported.");
         }
+    }
+
+    // Fails when Show-TrialWindowOnWindows.ps1 starts the installed program
+    // with arguments the program refuses (TrialOptions.TryParse: the window
+    // check needs --example, and a refusal ends the start with exit code 2,
+    // so the packed start could never pass), or when it reads a record's
+    // field by member access, which strict mode turns into a throw when the
+    // program left the field out (the platform check writes "error" only
+    // when it broke, so every good run would fail).
+    [TestMethod]
+    public void TheWindowsWindowScriptStartsWhatTheProgramAcceptsAndReadsWhatItWrites()
+    {
+        string script = ReleaseMatrix.ReadRepositoryFile(WindowsWindowScript);
+        Assert.IsEmpty(WindowScriptProblems(script), string.Join(" ", WindowScriptProblems(script)));
+        (string What, string Script)[] faults =
+        [
+            ("a window check without --example", script.Replace("@('--example', '--window-check', $windowFile)", "@('--window-check', $windowFile)", StringComparison.Ordinal)),
+            ("a platform check with --test-root", script.Replace("@('--platform-check', $platformFile)", "@('--platform-check', $platformFile, '--example', '--test-root', $windowFile)", StringComparison.Ordinal)),
+            ("no window start", script.Replace("Start-Trial 'window' @(", "Start-Trial 'shown' @(", StringComparison.Ordinal)),
+            ("the platform record's error read directly", script.Replace("if (Get-Field $platform 'error')", "if ($platform.error)", StringComparison.Ordinal)),
+            ("a step's outcome read directly", script.Replace("$result = Get-Field $platform $step", "$result = $platform.$step", StringComparison.Ordinal)),
+        ];
+        foreach ((string what, string doctored) in faults)
+        {
+            Assert.AreNotEqual(script, doctored, $"The doctored copy with {what} is the script itself.");
+            Assert.IsNotEmpty(WindowScriptProblems(doctored), $"A window script with {what} is not reported.");
+        }
+    }
+
+    private static List<string> WindowScriptProblems(string script)
+    {
+        List<string> problems = [];
+        string record = Path.Combine(Path.GetTempPath(), "window-record.json");
+        Dictionary<string, string> starts = [];
+        foreach (Match start in TrialStart().Matches(script))
+        {
+            string[] arguments = [.. start.Groups["args"].Value.Split(',').Select(argument => argument.Trim()).Select(argument =>
+                argument.StartsWith('$') ? record : argument.Trim('\''))];
+            starts[start.Groups["tag"].Value] = string.Join(" ", arguments);
+            if (!TrialOptions.TryParse(arguments, out TrialOptions? options, out string? error))
+            {
+                problems.Add($"The program refuses the '{start.Groups["tag"].Value}' start's arguments: {error}");
+            }
+            else if (start.Groups["tag"].Value == "window" && options.WindowCheckFile is null)
+            {
+                problems.Add("The 'window' start is not a window check.");
+            }
+            else if (start.Groups["tag"].Value == "platform" && options.PlatformCheckFile is null)
+            {
+                problems.Add("The 'platform' start is not a platform check.");
+            }
+        }
+
+        foreach (string tag in new[] { "window", "platform" })
+        {
+            if (!starts.ContainsKey(tag))
+            {
+                problems.Add($"{WindowsWindowScript} has no '{tag}' start (Start-Trial '{tag}' @(...)).");
+            }
+        }
+
+        foreach (Match read in RecordMemberRead().Matches(script))
+        {
+            problems.Add($"{WindowsWindowScript} reads '{read.Value}' by member access; under strict mode a field the program left out throws, so read it with Get-Field.");
+        }
+
+        return problems;
     }
 
     private static List<string> PackProblems(string workflow)
@@ -398,4 +467,12 @@ public sealed partial class WindowsRowTests
 
     [GeneratedRegex(@"<key>NSDocumentsFolderUsageDescription</key>\s*<string>(?<text>[^<]*)</string>")]
     private static partial Regex DocumentsKey();
+
+    [GeneratedRegex(@"Start-Trial '(?<tag>[a-z]+)' @\((?<args>[^)]*)\)")]
+    private static partial Regex TrialStart();
+
+    // A field of a record the program wrote, read as $record.x, $platform.x
+    // or $result.x (or $platform.$step).
+    [GeneratedRegex(@"\$(?:record|platform|result)\.\$?[A-Za-z]+")]
+    private static partial Regex RecordMemberRead();
 }
