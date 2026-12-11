@@ -23,7 +23,7 @@ public partial class VersionsView : UserControl
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble, handledEventsToo: false);
-        VersionList.AddHandler(DoubleTappedEvent, OnListDoubleTapped, RoutingStrategies.Bubble, handledEventsToo: false);
+        VersionList.AddHandler(PointerPressedEvent, OnListPressed, RoutingStrategies.Tunnel);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -41,9 +41,16 @@ public partial class VersionsView : UserControl
         }
     }
 
-    private void OnListDoubleTapped(object? sender, TappedEventArgs e)
+    // A double-click on a version opens Edit Details: the second press of the
+    // left button, as the journal chooser's list takes it, so the library
+    // save's wait holds it (no toolkit gesture). The first press selected it.
+    private void OnListPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_section is not null && e.Source is Visual source && source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not null)
+        if (_section is not null
+            && e.ClickCount == 2
+            && e.GetCurrentPoint(VersionList).Properties.IsLeftButtonPressed
+            && e.Source is Visual source
+            && source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not null)
         {
             Run(_section.EditDetailsCommand);
             e.Handled = true;
