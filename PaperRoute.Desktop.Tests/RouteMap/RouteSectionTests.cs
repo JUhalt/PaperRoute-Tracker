@@ -3,6 +3,7 @@ using ManuscriptPipeline.Models;
 using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.ManuscriptPage;
+using PaperRoute.Desktop.Tests.ManuscriptPage.NewManuscript;
 using PaperRoute.Desktop.Tests.Shell;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.ManuscriptPage;
@@ -280,6 +281,22 @@ public sealed class RouteSectionTests
         Assert.IsFalse(route.HasMap);
         Assert.AreEqual(RouteMapModel.EmptySummary, route.Map?.Summary);
         Assert.AreEqual(route.Waypoints.Count == 0, route.ShowsEmpty);
+    }
+
+    // A new manuscript (#425) is not in the library yet, so it has no saved
+    // route: the Route says so with today's empty line, and no map.
+    [TestMethod]
+    public async Task ANewManuscriptsRouteSaysItHasNone()
+    {
+        NewPageShell shell = await NewPageShell.Start(new NewPageSession(Revised()));
+        ManuscriptEditorViewModel frame = await shell.Add();
+        Assert.IsTrue(frame.IsNewManuscript);
+        RouteSection route = frame.Sections.OfType<RouteSection>().Single();
+
+        Assert.IsNull(frame.RouteRecord);
+        Assert.IsFalse(route.HasWaypoints);
+        Assert.IsFalse(route.HasMap);
+        Assert.IsTrue(route.ShowsEmpty, "The new manuscript's Route shows nothing under its header.");
     }
 
     // A revision: submitted 60 days before the test's day with a journal's

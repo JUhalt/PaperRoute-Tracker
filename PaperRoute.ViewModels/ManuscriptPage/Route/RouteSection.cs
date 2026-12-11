@@ -60,8 +60,10 @@ public sealed partial class RouteSection : ObservableObject, IManuscriptSection
 
     public bool HasWaypoints => Waypoints.Count > 0;
 
-    // Today's empty route (:364-394): a record with no waypoint at all.
-    public bool ShowsEmpty => HasRecord && Waypoints.Count == 0;
+    // Today's empty route (:364-394): no waypoint at all, as for a record
+    // with none, or a new manuscript the library does not hold yet (#425),
+    // whose Route would otherwise show its header and nothing under it.
+    public bool ShowsEmpty => Waypoints.Count == 0;
 
     // The map card shows only once a submission is recorded (:488-498).
     public bool HasMap => Map is { IsEmpty: false };
