@@ -60,6 +60,15 @@ public interface IWindowDialogs
     // == Save again before closing (#422, build 7, SAVEEND): AskAsync above may be all you need ==
 
     // == Delete Manuscript, the typed-word window (#423, build 8, CARDMENU) ==
+    // Delete Manuscript (DeleteManuscriptForm.vb; Modal/DeleteManuscript), for
+    // the manuscript with this title: true only when DELETE was typed and
+    // Delete Manuscript pressed; Cancel, Esc, a close of the window and no
+    // window shown answer false, which changes nothing.
+    Task<bool> ConfirmDeleteManuscriptAsync(string title)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        return Task.FromResult(false);
+    }
 
     // == Restore and Backup (#434, build 19, IEBACKUP) ==
 }

@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.Board.CardActions"
+             x:Class="PaperRoute.Desktop.Modal.DeleteManuscript.DeleteManuscriptView"
+             x:DataType="vm:DeleteManuscriptViewModel">
+  <!--
+    Delete Manuscript (DeleteManuscriptForm.vb; Modal/DeleteManuscript; board
+    design BD9a), today's window top to bottom: the heading, the warning that
+    names the manuscript, the bold instruction, the box, then Cancel and
+    Delete Manuscript at the right, Delete Manuscript last (today's buttons
+    flow right to left). Tab goes box, Delete Manuscript, Cancel, today's
+    order. Delete Manuscript is off until the box holds DELETE, and its help
+    text then says so; Esc and Cancel answer no; Enter presses nothing (today's
+    window has no default button). The heading repeats nothing the window's
+    name says, so it is read; the window's help text carries the heading and
+    the warning for a reader that reads a dialog's description on opening.
+  -->
+  <StackPanel Margin="24">
+
+    <TextBlock x:Name="Heading" TextWrapping="Wrap"
+               FontSize="{DynamicResource BrandFontSize}" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}"
+               Text="{Binding Heading}" />
+
+    <TextBlock x:Name="Warning" Margin="0,12,0,0" TextWrapping="Wrap"
+               FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource PrimaryTextBrush}"
+               Text="{Binding Warning}" />
+
+    <TextBlock x:Name="Instruction" Margin="0,16,0,6" TextWrapping="Wrap"
+               FontSize="{DynamicResource BodyFontSize}" FontWeight="Bold" Foreground="{DynamicResource PrimaryTextBrush}"
+               Text="{Binding Instruction}" />
+
+    <TextBox x:Name="Confirm"
+             Text="{Binding TypedText}"
+             AutomationProperties.Name="{Binding Instruction}" />
+
+    <Grid Margin="0,18,0,0" ColumnDefinitions="*,Auto,Auto">
+      <Button x:Name="Delete" Grid.Column="2" Classes="danger" MinWidth="88" Margin="8,0,0,0"
+              Content="{x:Static vm:DeleteManuscriptViewModel.DeleteText}"
+              IsEnabled="{Binding CanDelete}"
+              Click="OnDelete"
+              AutomationProperties.Name="{x:Static vm:DeleteManuscriptViewModel.DeleteText}"
+              AutomationProperties.HelpText="{Binding DeleteHelp}" />
+      <Button x:Name="Cancel" Grid.Column="1" MinWidth="88" IsCancel="True"
+              Content="{x:Static vm:DeleteManuscriptViewModel.CancelText}"
+              Click="OnCancel"
+              AutomationProperties.Name="{x:Static vm:DeleteManuscriptViewModel.CancelText}" />
+    </Grid>
+
+  </StackPanel>
+</UserControl>

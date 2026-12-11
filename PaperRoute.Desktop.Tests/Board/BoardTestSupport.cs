@@ -94,6 +94,28 @@ internal sealed class MemorySession : ILibrarySession
     // == Finishing the library's work at shutdown (#422, build 7, SAVEEND) ==
 
     // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
+    // What a delete answers when the rule lets it run: Saved removes the
+    // record (by reference) from the list; the records asked for, in order.
+    public PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveResult DeleteAnswer { get; set; } = PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveResult.Saved;
+
+    public List<Manuscript> DeletesAsked { get; } = [];
+
+    public Task<PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveResult> DeleteManuscriptRecordAsync(Manuscript record, CancellationToken cancel)
+    {
+        DeletesAsked.Add(record);
+        if (IsReadOnly || IsWorking || !Library.Any(item => ReferenceEquals(item, record)))
+        {
+            return Task.FromResult(PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveResult.Refused);
+        }
+
+        if (DeleteAnswer.Outcome == PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveOutcome.Saved)
+        {
+            Library.RemoveAll(item => ReferenceEquals(item, record));
+            RaiseChanged();
+        }
+
+        return Task.FromResult(DeleteAnswer);
+    }
 
     // == New manuscript (#425, build 10, NEWMS) ==
 

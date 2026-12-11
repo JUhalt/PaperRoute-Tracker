@@ -138,6 +138,13 @@ internal static class TargetSurfaceCatalog
         // == Window parts (#435): Window/Main/..., Window/ExampleLibrary ==
 
         // == Modal/DeleteManuscript (#423) ==
+        // Delete Manuscript (board design BD9a) as a card's Delete... asks it,
+        // before anything is typed: Delete Manuscript off with its reason.
+        new TargetSurface("Modal/DeleteManuscript", null, typeof(Desktop.Modal.DeleteManuscript.DeleteManuscriptView), _ => Board.DeleteManuscriptSurfaces.View())
+        {
+            Width = Board.DeleteManuscriptSurfaces.Width,
+            Height = Board.DeleteManuscriptSurfaces.Height,
+        },
 
         // == Modal/UnexpectedError (#421) ==
         new TargetSurface("Modal/UnexpectedError", null, typeof(PaperRoute.Desktop.Errors.UnexpectedErrorView), _ => Errors.ErrorSurfaces.Unsaved())

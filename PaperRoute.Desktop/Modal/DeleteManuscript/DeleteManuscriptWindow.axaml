@@ -1,0 +1,22 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PaperRoute.ViewModels.Board.CardActions"
+        xmlns:delete="using:PaperRoute.Desktop.Modal.DeleteManuscript"
+        x:Class="PaperRoute.Desktop.Modal.DeleteManuscript.DeleteManuscriptWindow"
+        x:DataType="vm:DeleteManuscriptViewModel"
+        Title="{Binding Title, FallbackValue='Delete Manuscript'}"
+        Width="520" SizeToContent="Height" CanResize="False" CanMinimize="False" CanMaximize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Icon="/Assets/PaperRoute.png"
+        Background="{DynamicResource BoardBackgroundBrush}"
+        AutomationProperties.HelpText="{Binding Description}">
+  <!--
+    Delete Manuscript, Modal/DeleteManuscript (board design BD9a; the surface
+    map's 5d: it stays modal, a destructive confirmation): today's 520 wide
+    fixed dialog (DeleteManuscriptForm.vb:40-48), centred on the main window
+    that owns it, neither resized, minimized nor maximized, as tall as its
+    content. Asked from a card's Delete... and from the manuscript page's
+    Delete Manuscript... (ConfirmAsync, through IWindowDialogs).
+  -->
+  <delete:DeleteManuscriptView x:Name="View" />
+</Window>
