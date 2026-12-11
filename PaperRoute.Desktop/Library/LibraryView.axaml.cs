@@ -50,8 +50,11 @@ public partial class LibraryView : UserControl
         MacScreenReader.MarkHeading(PageTitle, MacScreenReader.Applies);
         DataContextChanged += (_, _) => Follow(DataContext as LibraryViewModel);
         ManuscriptsView.SizeChanged += (_, e) => ColumnWidths.SetAvailable(e.NewSize.Width);
-        ManuscriptTable.AddHandler(KeyDownEvent, OnTableKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);
-        ManuscriptTable.DoubleTapped += OnTableDoubleTapped;
+        // Both on the way down, before the list box takes the key or the
+        // press, and never for input the window holds while the library is
+        // busy (the library save's wait marks it handled first).
+        ManuscriptTable.AddHandler(KeyDownEvent, OnTableKeyDown, RoutingStrategies.Tunnel);
+        ManuscriptTable.AddHandler(PointerPressedEvent, OnTablePressed, RoutingStrategies.Tunnel);
         ManuscriptTable.AddHandler(GotFocusEvent, OnTableGotFocus, RoutingStrategies.Bubble);
         Headings.AddHandler(KeyDownEvent, OnHeadingsKeyDown, RoutingStrategies.Bubble);
     }
@@ -150,8 +153,8 @@ public partial class LibraryView : UserControl
         }
     }
 
-    // Enter opens the selected row's manuscript, though the list box has
-    // taken the key already.
+    // Enter opens the selected row's manuscript, before the list box takes
+    // the key.
     private void OnTableKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && _page is { } page && page.SelectedRow is not null)
@@ -161,10 +164,14 @@ public partial class LibraryView : UserControl
         }
     }
 
-    // A double-click on a row opens its manuscript.
-    private void OnTableDoubleTapped(object? sender, TappedEventArgs e)
+    // A double-click on a row opens its manuscript: the second press of the
+    // left button, where the toolkit would raise its double tap.
+    private void OnTablePressed(object? sender, PointerPressedEventArgs e)
     {
-        if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { DataContext: LibraryRowViewModel row } && _page is { } page)
+        if (e.ClickCount % 2 == 0
+            && e.GetCurrentPoint(ManuscriptTable).Properties.IsLeftButtonPressed
+            && (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { DataContext: LibraryRowViewModel row }
+            && _page is { } page)
         {
             e.Handled = true;
             page.OpenCommand.Execute(row);
