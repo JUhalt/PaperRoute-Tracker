@@ -534,38 +534,62 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     // OnFormClosing, :1413-1474). True: the window may close.
     //
     // At the operating system's shutdown or log-off it is never refused and
-    // asks nothing: it blocks until running library work has ended
-    // (WaitForWork, as today's FinishLibraryWorkForShutdown) and returns a
-    // finished true; an ordinary close still pending then starts nothing
-    // more. The save's end, run later on this thread, is not run here. A
-    // settings save held during that load is not written
+    // asks nothing (library save window design W-7 and W-12; today's
+    // OnFormClosing, Form1.ManuscriptPage.vb:1424-1436): it blocks until
+    // running library work has ended and ends a library save it waited for
+    // (FinishWorkForShutdown, as today's FinishLibraryWorkForShutdown); then
+    // the open page's recovery draft (its slot, below); then, if a save has
+    // failed (SaveFailed, that one included), the save is tried once more on
+    // this blocked thread, with no question and no line (RetryAtShutdown).
+    // It returns a finished true; an ordinary close still pending then
+    // starts nothing more. What the ended save and the retry ended in stays
+    // for the window's line on standard error (design W-9). A page save or
+    // a delete waited for keeps its own end, run later on this thread, so the
+    // retry refuses over it, and the page's edits go to the draft (design
+    // W-12 (c)). A settings save held during that load is not written
     // here: the session writes it on this thread once the load publishes,
     // which a shutdown may never let happen. Its loss loses nothing a person
     // changed, because a save held during a load writes the settings that
-    // load has just read (ILibrarySession.SaveSettingsAsync). Recovery drafts
-    // come with start-up (#421).
+    // load has just read (ILibrarySession.SaveSettingsAsync).
     //
     // Otherwise it is refused at once while library work runs, before the
     // page is asked, with no new text: the busy line says what runs, as
     // today's refusal (Form1.ManuscriptPage.vb:1451-1456; design W-4). Then
     // the page shown is asked, and a refusal keeps the window; then a running
     // load is cancelled and its end awaited, whatever it ended in; then a save
-    // started meanwhile (during the page's question) is waited for. True only
-    // right after a check, in the same turn, that no work runs. Finished at
-    // once when the page answers at once and nothing runs. The question after
-    // a failed save comes with SV3e; until then such a close closes without
-    // asking (design row 12).
+    // started meanwhile (during the page's question) is waited for. Then,
+    // after a failed save, the window asks "Save again before closing?"
+    // (SaveAgainQuestion, design W-13; ConfirmCloseUnsavedLibrary,
+    // Form1.ManuscriptPage.vb:1382-1410, 1462-1464): Yes saves again through
+    // LibrarySaveReport, with its line, and closes only if that save went
+    // through; No closes; Cancel, the question's window closed, and no window
+    // to ask in stay. A shutdown while it asks keeps this close from going
+    // on. True only right after a check, in the same turn, that no work runs.
+    // Finished at once when the page answers at once, nothing runs and no
+    // save has failed.
     public ValueTask<bool> CloseAsync(CloseKind kind)
     {
         if (kind == CloseKind.Shutdown)
         {
             _shuttingDown = true;
-            _session.WaitForWork();
+            SaveOutcome? ended = _session.FinishWorkForShutdown();
+
+            // The open page's recovery draft goes here, between the end of
+            // the work and the retry, as today's WriteRecoveryDraft (#421, D2).
+            SaveOutcome? retried = _session.SaveFailed ? RetryAtShutdown(_session) : null;
+            ShutdownEndedSave = ended?.Kind;
+            ShutdownRetry = retried?.Kind;
             return ValueTask.FromResult(true);
         }
 
         return CloseWhenAllowedAsync();
     }
+
+    // What the shutdown's close ended a save it waited for in, and what its
+    // retry ended in; null for none (design W-9's line).
+    public SaveOutcomeKind? ShutdownEndedSave { get; private set; }
+
+    public SaveOutcomeKind? ShutdownRetry { get; private set; }
 
     private async ValueTask<bool> CloseWhenAllowedAsync()
     {
@@ -585,12 +609,83 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
             await Task.WhenAny(load);
         }
 
+        if (!await WhenIdleAsync())
+        {
+            return false;
+        }
+
+        if (_session.SaveFailed && !await SaveAgainBeforeClosingAsync())
+        {
+            return false;
+        }
+
+        return await WhenIdleAsync();
+    }
+
+    // Waits until no library work runs; false once a shutdown has begun.
+    // True only in the turn that saw no work running.
+    private async Task<bool> WhenIdleAsync()
+    {
         while (_session.IsWorking && !_shuttingDown)
         {
             await LibraryWork.WhenIdleAsync(_session);
         }
 
         return !_shuttingDown;
+    }
+
+    // The question after a failed save, in the window's owned question
+    // window. True: the close may go on.
+    private async Task<bool> SaveAgainBeforeClosingAsync()
+    {
+        int answer = await ((IInteractions)this).Dialogs.AskAsync(SaveAgainQuestion.Question);
+        if (!await WhenIdleAsync())
+        {
+            return false;
+        }
+
+        switch (SaveAgainQuestion.ChoiceOf(answer))
+        {
+            case ManuscriptPage.SaveChoice.Yes:
+                // A save that went through while the question showed (the
+                // page's own) leaves nothing to save again.
+                return !_session.SaveFailed
+                    || (await LibrarySaveReport.SaveAndReportAsync(_session, this, CancellationToken.None)).Kind == SaveOutcomeKind.Saved;
+
+            case ManuscriptPage.SaveChoice.No:
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    // The shutdown's one retry of a failed save (design section 6, rule 6),
+    // on the blocked interface thread: started through the session's
+    // SaveAsync, the one way the library is written, and ended by
+    // FinishWorkForShutdown, so it needs nothing from this thread. A retry
+    // that ends at once (refused, or its worker done before its first await)
+    // gives its own result; one whose listener threw is read from SaveFailed.
+    // Shows nothing and asks nothing. It lives here, beside the close step,
+    // as LibrarySaveReport is not this build's to change.
+    private static SaveOutcome RetryAtShutdown(ILibrarySession session)
+    {
+        Task<SaveOutcome> retry = session.SaveAsync(CancellationToken.None);
+        if (!retry.IsCompleted)
+        {
+            // A listener that throws as the retry starts faults the task
+            // later, on the end the shutdown has made empty; it is observed.
+            _ = retry.ContinueWith(static ended => _ = ended.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            return session.FinishWorkForShutdown() ?? SaveOutcome.Refused;
+        }
+
+        if (retry.IsCompletedSuccessfully)
+        {
+            return retry.Result;
+        }
+
+        _ = retry.Exception;
+        return session.SaveFailed ? SaveOutcome.Failed(LibrarySaveReport.CouldNotSaveText) : SaveOutcome.Saved(warning: null);
     }
 
     private string SnapshotSource() =>

@@ -770,8 +770,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
                     _lastSaveFailed = false;
                     _libraryOnDisk = JsonSerializer.Serialize(Copy.Library);
                     RefreshHeader();
-                    _interactions.Notice(SavedLocally + CoreClock.Now.ToString("h:mm tt", CultureInfo.CurrentCulture) +
-                        (string.IsNullOrEmpty(result.Warning) ? string.Empty : ". " + result.Warning));
+                    _interactions.Notice(LibrarySaveReport.SavedLocally(CoreClock.Now, result.Warning));
                     return true;
 
                 case ManuscriptSaveOutcome.Failed:
@@ -786,7 +785,9 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
                         _libraryOnDisk = JsonSerializer.Serialize(Copy.Library);
                     }
 
-                    _interactions.Notice(result.Message);
+                    // Today's failure box as one line (map row 26): its first
+                    // line's words, then the message (Form1.vb:1647-1656).
+                    _interactions.Notice(LibrarySaveReport.CouldNotSave(result.Message));
                     return false;
 
                 default:

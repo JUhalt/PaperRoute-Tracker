@@ -124,6 +124,25 @@ public interface ILibrarySession : IDisposable
 
     // == Finishing the library's work at shutdown (#422, build 7, SAVEEND): FinishWorkForShutdown ==
 
+    // For the shutdown path only (CloseKind.Shutdown), on the interface
+    // thread, which it blocks (library save window design, section 6;
+    // today's FinishLibraryWorkForShutdown, Form1.LibraryWork.vb:180-202).
+    // Waits as WaitForWork does. If the work it waited for was a library save
+    // whose end this thread has not run, ends that save here from the
+    // worker's own result: the save no longer counts in IsWorking, and
+    // SaveFailed is set as the save's end would set it (out of memory leaves
+    // it as it was and gives Refused). Raises no event and asks nothing. The
+    // end that would have run later on the caller's context then changes
+    // nothing and raises nothing; the save's task still gives the worker's
+    // outcome. Returns that save's outcome, or null when there was no such
+    // save (a load, a page save or a delete waited for keeps its own end).
+    // This body, for a session with no worker of its own, only waits.
+    SaveOutcome? FinishWorkForShutdown()
+    {
+        WaitForWork();
+        return null;
+    }
+
     // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
 
     // == Backup and Restore (#434, build 19, IEBACKUP) ==

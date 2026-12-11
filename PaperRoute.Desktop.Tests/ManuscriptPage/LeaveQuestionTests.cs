@@ -98,7 +98,7 @@ public sealed class LeaveQuestionTests : StorageCheckedTests
 
         AssertStayedWithTheEdit(page);
         Assert.AreEqual("A Study of Tests", page.Saved.Title, "A failed save reached the session's record.");
-        CollectionAssert.AreEqual(new[] { DiskFull }, page.Notices.Notices);
+        CollectionAssert.AreEqual(new[] { LibrarySaveReport.CouldNotSave(DiskFull) }, page.Notices.Notices);
     }
 
     [TestMethod]
