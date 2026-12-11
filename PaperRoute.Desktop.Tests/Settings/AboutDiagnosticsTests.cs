@@ -628,6 +628,7 @@ public sealed class AboutDiagnosticsTests : StorageCheckedTests
                 found.Add("Save Report said \"" + page.Diagnostics.Note + "\"");
             }
 
+            found.AddRange(Shows(view, DiagnosticsSectionViewModel.SavedText));
             board.Click(Named<Button>(view, "OpenDataFolderButton"));
             Dispatcher.UIThread.RunJobs();
             if (platform.Copied.Count != 1 || platform.Copied[0] != page.Diagnostics.ReportText || platform.Opened.Count != 1
@@ -636,7 +637,12 @@ public sealed class AboutDiagnosticsTests : StorageCheckedTests
                 found.Add($"The platform saw {platform.Copied.Count} copies and {platform.Opened.Count} folders opened");
             }
 
-            found.AddRange(Shows(view, DiagnosticsSectionViewModel.SavedText));
+            // A folder that opened says nothing, and clears what Save said.
+            if (page.Diagnostics.HasNote || Named<TextBlock>(view, "DiagnosticsNote").IsEffectivelyVisible)
+            {
+                found.Add("After Open Data Folder the note still says \"" + page.Diagnostics.Note + "\"");
+            }
+
             return found;
         });
 
