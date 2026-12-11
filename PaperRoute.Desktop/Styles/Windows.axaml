@@ -10,5 +10,27 @@
   <!-- == Restore confirmation from the main window, typed RESTORE (#434, build 19, IEBACKUP) == -->
 
   <!-- == PaperRoute ran into a problem (#421, build 6, ERRORS) == -->
+  <!-- Today's UnexpectedErrorForm (UnexpectedErrorForm.vb:74-109): a bold heading, the message, the unsaved line in bold (Warning when something is unsaved, else Secondary), the note line muted. -->
+  <Style Selector="TextBlock.unexpected-error-heading">
+    <Setter Property="FontSize" Value="{DynamicResource CardTitleFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.unexpected-error-message">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.unexpected-error-unsaved">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.unexpected-error-unsaved.warning">
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+  </Style>
+  <Style Selector="TextBlock.unexpected-error-note">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
 
 </Styles>
