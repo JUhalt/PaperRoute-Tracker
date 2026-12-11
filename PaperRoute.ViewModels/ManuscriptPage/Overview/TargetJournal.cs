@@ -72,10 +72,11 @@ public sealed partial class OverviewSection
         : LinkedJournal() is { } journal ? "Linked to " + (journal.Name ?? string.Empty).Trim() + " in the Journal Library"
         : LinkGone;
 
-    // Why a control that writes is off now: the library cannot be saved
-    // (LibraryWrites' line), or a save or library work runs; else empty.
+    // Why a control that writes is off now: the library cannot be saved (the
+    // frame's line, LookOnlyLine on a person's own library), or a save or
+    // library work runs; else empty.
     public string WhyNoWrite =>
-        IsReadOnly || !_frame.IsLoaded ? LibraryWrites.ReadOnlyLine
+        IsReadOnly || !_frame.IsLoaded ? (_frame.WhyReadOnly is { Length: > 0 } line ? line : LibraryWrites.ReadOnlyLine)
         : _frame.IsSaving || _frame.IsLibraryBusy ? LibrarySaveReport.SavingText
         : string.Empty;
 

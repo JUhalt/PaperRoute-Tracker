@@ -74,7 +74,7 @@ public sealed partial class ManuscriptEditorViewModel
         ShowHeader(null);
         if (!_store.CanSave)
         {
-            ShowProblem(LibraryWrites.ReadOnlyLine);
+            ShowProblem(WhyReadOnly);
             OnPropertyChanged(nameof(IsNewManuscript));
             return false;
         }

@@ -3,7 +3,6 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PaperRoute.ViewModels.Board;
-using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.ViewModels.ManuscriptPage.Authors;
 
@@ -119,10 +118,8 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
     public bool IsEditable => !IsReadOnly;
 
     // What Add Author says while it is off on a library that cannot be
-    // saved. The shell's standing line speaks for a person's own library;
-    // the section cannot tell the kinds apart (it sees only the frame), so
-    // it says the read-only rule's general line.
-    public string ReadOnlyLine => _frame.IsLoaded && IsReadOnly ? LibraryWrites.ReadOnlyLine : string.Empty;
+    // saved: the frame's line (LookOnlyLine on a person's own library).
+    public string ReadOnlyLine => _frame.IsLoaded && IsReadOnly ? _frame.WhyReadOnly : string.Empty;
 
     public bool HasReadOnlyLine => ReadOnlyLine.Length > 0;
 

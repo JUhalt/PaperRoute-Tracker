@@ -109,6 +109,10 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     private readonly INavigator? _navigator;
     private readonly ShortcutNames _names;
 
+    // The shell's session, whose kind names the read-only line (WhyReadOnly):
+    // the store itself when the session is one, else the session it reads.
+    private readonly ILibrarySession? _session;
+
     // The record the page shows, editable or not.
     private Guid? _shownId;
 
@@ -210,7 +214,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     // debouncer of the shell (ShellServices.Debouncer), which only the page
     // shown uses; never the Board's search wait, which has its own.
     public ManuscriptEditorViewModel(IManuscriptStore store, IInteractions interactions, IPageInteractions pageInteractions, IDebouncer savingTimer, IEnumerable<IManuscriptSection> sections)
-        : this(store, interactions, pageInteractions, savingTimer, _ => sections, busy: null, navigator: null, names: null)
+        : this(store, interactions, pageInteractions, savingTimer, _ => sections, busy: null, navigator: null, names: null, session: null)
     {
         ArgumentNullException.ThrowIfNull(sections);
     }
@@ -223,7 +227,8 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         Func<ManuscriptEditorViewModel, IEnumerable<IManuscriptSection>> sections,
         LibraryBusy? busy,
         INavigator? navigator,
-        ShortcutNames? names)
+        ShortcutNames? names,
+        ILibrarySession? session)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(interactions);
@@ -237,6 +242,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         _busy = busy;
         _navigator = navigator;
         _names = names ?? ShortcutNames.Pc;
+        _session = session ?? store as ILibrarySession;
         Sections = [.. sections(this) ?? throw new ArgumentException("No sections.", nameof(sections))];
         _selectedSection = Sections.FirstOrDefault();
         Copy.Changed += OnCopyChanged;
@@ -291,6 +297,15 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
 
     // Fields are read-only for a library that cannot be saved (a snapshot).
     public bool IsReadOnly => !_store.CanSave;
+
+    // The one line every section shows on a control that writes and is off
+    // because the library cannot be saved (the read-only rule, LibraryWrites):
+    // LookOnlyLine on a person's own library, ReadOnlyLine on any other;
+    // empty when the library can be saved.
+    public string WhyReadOnly =>
+        !IsReadOnly ? string.Empty
+        : _session is { } session && LibraryWrites.WhyReadOnly(session) is { Length: > 0 } line ? line
+        : LibraryWrites.ReadOnlyLine;
 
     // Something on the page is unsaved: the working copy, or text in a
     // section that is not in it yet (critique M4). Recomputed whenever it is
@@ -355,7 +370,8 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
             ManuscriptSections.For,
             services.Busy,
             services.Navigator,
-            services.ShortcutNames);
+            services.ShortcutNames,
+            services.Session);
     }
 
     // Each visit (IPage): the manuscript asked for, at the section asked
