@@ -85,6 +85,11 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         _navigator = new Navigator(pages, session, this, dispatcher, debouncer, ShortcutNames);
         Board.Navigator = _navigator;
 
+        // A settings save renders the Board again (Form1.vb:5017, after
+        // Preferences' OK): new Needs Attention and File Drawer thresholds
+        // reach it with no library change.
+        _navigator.Services.Online.SettingsSaved += (_, _) => Board.Render();
+
         // The rail's pages in the catalog's order, each with its Ctrl+digit
         // from the catalog (Form1.Shell.vb:230-249; 3.1 rows 6 and 7).
         RailPages = [.. pages.Rows.Where(row => row.Place == RailPlace.Pages).Select(PageItem)];

@@ -1,6 +1,7 @@
 using ManuscriptPipeline.Models;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.ViewModels;
+using PaperRoute.ViewModels.Board;
 using PaperRoute.ViewModels.Keys;
 using PaperRoute.ViewModels.Settings;
 using PaperRoute.ViewModels.Shell;
@@ -203,6 +204,32 @@ public sealed class SettingsPageViewModelTests
         Assert.IsFalse(page.IsEdited);
         Assert.AreEqual(1, page.SelectedTabIndex, "Save stays on the tab shown.");
         Assert.AreSame(page, harness.Navigator.CurrentPage, "Save stays on the page.");
+    }
+
+    // A saved threshold reaches the Board with no library change: today's
+    // window renders again after Preferences' OK (Form1.vb:5017). Through the
+    // shell and its navigator, as the window does; a failed save renders
+    // nothing new.
+    [TestMethod]
+    public void ASavedThresholdReachesTheBoard()
+    {
+        var session = new MemorySession([Papers.Waiting("long wait", 100)], Papers.Today);
+        ShellViewModel shell = LibrarySessionTests.ShellOver(session);
+        shell.Board.Render();
+        ChipViewModel chip = shell.Board.Chips.Single(candidate => candidate.Filter == AttentionFilter.LongReview);
+        Assert.AreEqual("1 waiting 90+ days", chip.Text);
+        Assert.IsTrue(shell.Navigator.GoAsync(new PageRequest(PageKey.Settings, Section: SettingsPageViewModel.AttentionSection)).GetAwaiter().GetResult(), "Settings did not show.");
+        var page = (SettingsPageViewModel)shell.CurrentPage;
+
+        page.LongReview.Value = 120;
+        page.SaveAsync().GetAwaiter().GetResult();
+        Assert.AreEqual("1 waiting 90+ days", chip.Text, "A refused save rendered the Board with values not kept.");
+
+        session.SavesSettings = true;
+        page.SaveAsync().GetAwaiter().GetResult();
+        Assert.AreEqual(120, session.Settings.LongReviewThresholdDays);
+        Assert.AreEqual(0, chip.Count, "The saved threshold did not reach the Board.");
+        Assert.AreEqual("0 waiting 120+ days", chip.Text);
     }
 
     // Today's save is made from a copy, so a failed save changes nothing
