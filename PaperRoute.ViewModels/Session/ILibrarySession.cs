@@ -125,6 +125,16 @@ public interface ILibrarySession : IDisposable
     // == Finishing the library's work at shutdown (#422, build 7, SAVEEND): FinishWorkForShutdown ==
 
     // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
+    // Delete... on a card (board design 2.3, M2): the library written without
+    // this one record, the session's own (the reference a card holds), so the
+    // second of two records that share an Id goes alone, as today's card
+    // deletes its own record (Form1.vb:3765); then the record leaves
+    // Manuscripts. Library work like a save (IsWorking, StateChanged, then
+    // LibraryChanged). Refused, writing nothing, for a library that cannot be
+    // saved, while other library work runs, and for a record the library no
+    // longer holds; a failure keeps the record and leaves SaveFailed as it was.
+    Task<ManuscriptPage.ManuscriptSaveResult> DeleteManuscriptRecordAsync(Manuscript record, CancellationToken cancel) =>
+        Task.FromResult(ManuscriptPage.ManuscriptSaveResult.Refused);
 
     // == Backup and Restore (#434, build 19, IEBACKUP) ==
 }

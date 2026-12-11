@@ -84,7 +84,7 @@ Stage/OrcidImport	68	#422	planned	5c Stage panel: ORCID Public-Profile Import (6
 Stage/CrossrefMetadata	69	#422	planned	5c Stage panel: DOI & Crossref Metadata (69), in the Overview's metadata section
 Stage/ImportReview	40,42	#422	planned	5c Stage panel: Import BibTeX / RIS (40), Map Spreadsheet Columns (42), one import review panel in Import & Export
 # == Delete Manuscript (#423, build 8, CARDMENU) ==
-Modal/DeleteManuscript	38	#423	planned	5d: Delete Manuscript (38) stays modal, a destructive confirmation
+Modal/DeleteManuscript	38	#423	built	5d: Delete Manuscript (38) stays modal, a destructive confirmation
 # == Restore confirmation, typed RESTORE (#434, build 19, IEBACKUP) ==
 Modal/RestoreConfirmation	60	#421	built	5c and 5d: Confirm Restore (60) and the preview box (the map's Form1.vb:4227, today at 4317) become one Restore confirmation that stays modal	#434 adds the main window's route and the typed RESTORE state. Today a Visual Basic InputBox (Form1.vb:4330), not a Form, so the WinForms catalog has no key for it.
 Modal/StartupFailure	57	#421	built	5d: PaperRoute could not start (57) stays modal

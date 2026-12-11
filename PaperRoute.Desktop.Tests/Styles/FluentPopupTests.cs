@@ -31,10 +31,10 @@ public sealed class FluentPopupTests : StorageCheckedTests
 
     // The ⋯ menu of the Board's first card, opened as a click opens it
     // (MenuFlyout.ShowAt on the ⋯ button), against the gallery's hosted menu:
-    // the menu's background, an off item's text colour (every item of the
-    // trial's card menu is off, d1 1.2, "Delete…" among them, the danger
-    // class over it), its separators' colour, which must be the card border's
-    // (Board.axaml), and the off item's font, which must name Inter first, as
+    // the menu's background, an off item's text colour (the first item off on
+    // the example: Move to File Drawer..., not built yet; until #423 every item
+    // was off and the danger class's Delete… was read), its separators'
+    // colour, which must be the card border's (Board.axaml), and the off item's font, which must name Inter first, as
     // the window's text does (EveryTextOnTheBoardAndGalleryResolvesToInter).
     // A picture of each real menu, card-menu-<case>.png, is cut from the
     // window's frame around it.
@@ -59,7 +59,7 @@ public sealed class FluentPopupTests : StorageCheckedTests
                 (CardView card, MenuFlyoutPresenter menu) = OpenCardMenu(window);
                 try
                 {
-                    MenuItem delete = card.MoreMenu.Items.OfType<MenuItem>().Single(item => item.Classes.Contains("danger"));
+                    MenuItem off = card.MoreMenu.Items.OfType<MenuItem>().First(item => !item.IsEnabled);
                     Easing.WaitUntilSteady(window);
                     PixelRect around = Pixels(Bounds(menu, window));
                     Pictures.Save(
@@ -70,7 +70,7 @@ public sealed class FluentPopupTests : StorageCheckedTests
                     Color cardBorder = window.TryFindResource("CardBorderBrush", window.ActualThemeVariant, out object? brush) && brush is ISolidColorBrush solid
                         ? solid.Color
                         : throw new AssertFailedException($"{themeCase}: the window finds no CardBorderBrush.");
-                    return (MenuLook.Of(menu, delete), cardBorder);
+                    return (MenuLook.Of(menu, off), cardBorder);
                 }
                 finally
                 {

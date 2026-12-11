@@ -556,6 +556,45 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     }
 
     // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
+    // Delete... on a card (ILibrarySession): as DeleteManuscriptAsync, but by
+    // the record's reference, so only that record leaves the library, the
+    // file and memory, whatever other record shares its Id (board design
+    // 2.3, M2).
+    public async Task<ManuscriptSaveResult> DeleteManuscriptRecordAsync(Manuscript record, CancellationToken cancel)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(record);
+        cancel.ThrowIfCancellationRequested();
+
+        List<Manuscript>? without = null;
+        Task<PageWrite>? worker = StartWrite<PageWrite>(repository =>
+        {
+            if (!_manuscripts.Any(manuscript => ReferenceEquals(manuscript, record)))
+            {
+                return null;
+            }
+
+            List<Manuscript> library = [.. _manuscripts.Where(manuscript => !ReferenceEquals(manuscript, record))];
+            without = library;
+            return () => WritePage(repository, library, added: null);
+        });
+        if (worker is null || without is not { } remaining)
+        {
+            return ManuscriptSaveResult.Refused;
+        }
+
+        return await FinishWrite(worker, ManuscriptSaveResult.Refused, written =>
+        {
+            if (!written.Saved)
+            {
+                return Failed(written);
+            }
+
+            _manuscripts = remaining;
+            SaveFailed = false;
+            return ManuscriptSaveResult.SavedWith(written.Warning);
+        });
+    }
 
     // Starts a piece of library work that writes, under the one state
     // (IsWorking, StateChanged): refused at once, with nothing written and

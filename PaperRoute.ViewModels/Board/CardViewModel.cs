@@ -154,7 +154,8 @@ public sealed partial class CardViewModel : ObservableObject
     // "Card.<id>.<occurrence>", then ".Title", ".More" and ".Route".
     public string AutomationKey { get; }
 
-    // The ⋯ menu (Form1.vb BuildCardMenu :3488-3549), every item off (d1 1.2).
+    // The ⋯ menu (Form1.vb BuildCardMenu :3488-3549); each item acts through
+    // CanAct and ActAsync (CardActions/CardViewModel.CardActions.cs).
     public IReadOnlyList<CardMenuItemViewModel> MenuItems { get; }
 
     // A click on the card's body or its title, Enter or bare Space on the

@@ -37,6 +37,12 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
     // == Save again before closing (#422, build 7, SAVEEND) ==
 
     // == Delete Manuscript, the typed-word window (#423, build 8, CARDMENU) ==
+    // The typed-word window (Modal/DeleteManuscript), owned by the main window.
+    public Task<bool> ConfirmDeleteManuscriptAsync(string title)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        return Owner.IsVisible ? Modal.DeleteManuscript.DeleteManuscriptWindow.ConfirmAsync(Owner, title) : Task.FromResult(false);
+    }
 
     // == Restore and Backup (#434, build 19, IEBACKUP) ==
 }

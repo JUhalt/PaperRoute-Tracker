@@ -202,6 +202,7 @@ public sealed class LibrarySessionTests
             nameof(ILibrarySession.SaveSettingsAsync),
 
             // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
+            nameof(ILibrarySession.DeleteManuscriptRecordAsync),
         ];
         string[] page =
         [
