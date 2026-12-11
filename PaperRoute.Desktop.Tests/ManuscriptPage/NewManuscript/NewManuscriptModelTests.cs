@@ -493,6 +493,59 @@ public sealed class NewManuscriptModelTests : StorageCheckedTests
         }
     }
 
+    // A save that fails adds nothing and keeps the new page with its work
+    // (D1); the next Save creates the record once, with one created event.
+    [TestMethod]
+    public async Task AFailedSaveKeepsTheNewPageAndItsWork()
+    {
+        var session = new NewPageSession(Papers.Paper("A Study Already Saved"));
+        NewPageShell shell = await NewPageShell.Start(session);
+        ManuscriptEditorViewModel page = await shell.Add();
+        shell.Overview.TitleText.Text = "A Study Saved at the Second Try";
+        shell.Overview.RemindMe = true;
+        session.Store.Results.Enqueue(ManuscriptSaveResult.Failed("PaperRoute could not save your data: the disk is full.", authorLibraryWritten: false));
+
+        Assert.IsFalse(await page.SaveAsync(), "A failed save reported success.");
+
+        Assert.HasCount(1, session.Manuscripts, "A failed save added the record.");
+        Assert.IsTrue(page.IsNewManuscript, "A failed save left the new state.");
+        Assert.IsTrue(page.HasUnsavedWork, "A failed save dropped the new page's work.");
+        Assert.IsTrue(page.ShowsSaveBar);
+        Assert.AreEqual("A Study Saved at the Second Try", page.Copy.Working.Title);
+        Assert.HasCount(1, page.Copy.Working.Reminders, "A failed save dropped the first deadline.");
+        Assert.IsEmpty(page.Copy.Working.History, "A failed save left the created event in the working copy.");
+        Assert.AreEqual("PaperRoute could not save your data: the disk is full.", shell.Notices.Notices[^1]);
+
+        Assert.IsTrue(await page.SaveAsync(), "The second save did not go through.");
+
+        Assert.HasCount(2, session.Manuscripts);
+        Manuscript created = session.Manuscripts[1];
+        Assert.AreEqual("A Study Saved at the Second Try", created.Title);
+        Assert.HasCount(1, created.History, "The retry added the created event twice.");
+        Assert.HasCount(1, created.Reminders);
+        Assert.IsFalse(page.IsNewManuscript);
+    }
+
+    // The library changing elsewhere while a new page shows, untouched or
+    // with work, leaves it new: a record the library does not hold yet is
+    // not a missing one.
+    [TestMethod]
+    public async Task ALibraryChangeKeepsTheNewPage()
+    {
+        var session = new NewPageSession(Papers.Paper("A Study Already Saved"));
+        NewPageShell shell = await NewPageShell.Start(session);
+        ManuscriptEditorViewModel page = await shell.Add();
+
+        session.Store.RaiseLibraryChanged();
+        Assert.IsTrue(page.IsNewManuscript, "A library change turned an untouched new page into a missing record.");
+        Assert.AreEqual(string.Empty, page.LoadProblem);
+
+        shell.Overview.TitleText.Text = "A Study Still Being Typed";
+        session.Store.RaiseLibraryChanged();
+        Assert.IsTrue(page.IsNewManuscript);
+        Assert.AreEqual("A Study Still Being Typed", page.Copy.Working.Title);
+    }
+
     // A request for a new manuscript is fresh each time, and a new page's
     // request is the same place only as itself.
     [TestMethod]
