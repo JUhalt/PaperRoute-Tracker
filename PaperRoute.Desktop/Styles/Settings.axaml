@@ -1,0 +1,6 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- The rules of the Settings page (#435) alone, empty until it is built. The shared families (Button, Card, Pill, Chip, Tabs, Inputs; page-title) come first; brushes only as DynamicResource tokens. -->
+
+</Styles>

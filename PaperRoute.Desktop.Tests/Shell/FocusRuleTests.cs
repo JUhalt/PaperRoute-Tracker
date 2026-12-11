@@ -23,11 +23,12 @@ namespace PaperRoute.Desktop.Tests.Shell;
 // the arrow keys along the rail. Today's rows are KeyboardAccessTests.vb's
 // EnteringAPageExpected (:1586-1616).
 //
-// Five pages and Settings are pages being built, with no stop. So that the
-// rules are also shown on pages that have stops, most tests swap Library,
-// Journals and Insights for test pages whose views (a button, then a text
-// box) the test puts in the page host, which shows a page's view when it has
-// one (PageHost).
+// The tests run over pages of their own (StandInPages), so building a page
+// changes none of them: every page but the Board is a page being built, with
+// no stop, and so that the rules are also shown on pages that have stops,
+// most tests swap Library, Journals and Insights for test pages whose views
+// (a button, then a text box) the test puts in the page host, which shows a
+// page's view when it has one (PageHost).
 //
 // The last three tests settle what a hands-on pass in a GNOME session (an
 // Ubuntu guest) found on 2026-11-28: a card's menu left drawn over the next
@@ -462,7 +463,7 @@ public sealed class FocusRuleTests : StorageCheckedTests
 
         List<string> rows = Headless.Run(() =>
         {
-            using BoardWindow board = BoardWindow.Show(session, variant);
+            using BoardWindow board = BoardWindow.Show(session, variant, catalog: StandInPages.Catalog());
             var found = new List<string>();
             var leaves = new (string Name, Action Leave)[]
             {
@@ -528,7 +529,7 @@ public sealed class FocusRuleTests : StorageCheckedTests
 
         List<string> rows = Headless.Run(() =>
         {
-            using ShellWindow window = ShellWindow.Show(session, PageCatalog.Standard, []);
+            using ShellWindow window = ShellWindow.Show(session, StandInPages.Catalog(), []);
             var found = new List<string>();
             foreach ((string name, Key key) in new[] { ("Space", Key.Space), ("Enter", Key.Enter) })
             {
@@ -651,13 +652,13 @@ public sealed class FocusRuleTests : StorageCheckedTests
 
         public string Checked => string.Join(", ", Shell.RailPages.Where(item => item.IsSelected).Select(item => item.Label));
 
-        // The standard catalog with Library, Journals and Insights as test
+        // The tests' stand-ins with Library, Journals and Insights as test
         // pages, each with two stops: "<page>.First", a button, then
-        // "<page>.Second", a text box.
+        // "<page>.Second", a text box; the other pages have no stop.
         public static ShellWindow WithTestPages(ILibrarySession session)
         {
             Dictionary<PageKey, FakePage> pages = new[] { PageKey.Library, PageKey.Journals, PageKey.Insights }.ToDictionary(key => key, key => new FakePage(key));
-            var catalog = new PageCatalog(PageCatalog.Standard.Rows.Select(row => pages.TryGetValue(row.Key, out FakePage? page) ? row with { Make = _ => page } : row));
+            PageCatalog catalog = StandInPages.With(pages.ToDictionary(page => page.Key, page => (IPage)page.Value));
             return Show(session, catalog, pages.Values);
         }
 

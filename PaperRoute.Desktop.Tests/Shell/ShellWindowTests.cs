@@ -27,7 +27,10 @@ namespace PaperRoute.Desktop.Tests.Shell;
 //
 // Stand-ins carry part of the acceptance (the maintainer's answer to the
 // shell's question 2): the routes are real and tested here, and each page
-// arrives with the issue its stand-in names.
+// arrives with the issue its stand-in names. EveryRailPageOpensItsPage runs
+// over the real catalog, whatever pages are built; the tests of the rail and
+// the keys run over the tests' own stand-ins (StandInPages), so building a
+// page changes none of them.
 [TestClass]
 public sealed class ShellWindowTests : StorageCheckedTests
 {
@@ -68,23 +71,21 @@ public sealed class ShellWindowTests : StorageCheckedTests
     // Was APressOnAnotherRailItemDoesNothing (d1 1.2), the trial's stub.
     // A click on each of the six rail pages shows that page in the page host,
     // and only it, and checks it in the rail, and only it (3.1 rows 6 and
-    // 16): the Board's declared view, or a page being built showing its title
-    // and the issue its catalog row names. Settings, at the foot, shows its
+    // 16): the Board's declared view, a page being built showing its title
+    // and the issue it names, or a built page's own view. Data-driven: a page
+    // once built passes here with no change to this test. Settings, at the foot, shows its
     // stand-in and checks none of the six, and its item says "Current page"
     // while it shows and nothing once left (shell design 6); it is made
     // afresh on each visit, so the host drops its view when it is left.
     // Online opens Settings at its Online section (3.1 row 12), and Settings'
     // item says "Current page" then too; Help gives F1's notice until the Help
-    // panel (B9), and the manuscript page, off the rail, has its view too (its
-    // own stand-in since B10, which ManuscriptRouteTests covers), so every
-    // page of the catalog has one (PageViews).
+    // panel (B9), and the manuscript page, off the rail, has its one view too
+    // (ManuscriptRouteTests covers what it shows), so every page of the
+    // catalog has one (PageViews).
     [TestMethod]
     public void EveryRailPageOpensItsPage()
     {
         using DiskLibrarySession session = OpenSession();
-        Dictionary<PageKey, string> issues = PageCatalog.Standard.Rows
-            .Where(row => row.Key != PageKey.Board && row.Key != PageKey.Manuscript)
-            .ToDictionary(row => row.Key, row => ((PageBeingBuiltViewModel)row.Make(null!)).Issue);
 
         List<string> problems = Headless.Run(() =>
         {
@@ -96,7 +97,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
             {
                 board.Click(items[index]);
                 RailItemViewModel item = board.Shell.RailPages[index];
-                found.AddRange(Shown(board, host, item.Page!.Value, item.Label, issues));
+                found.AddRange(Shown(board, host, item.Page!.Value, item.Label));
                 string checkedNow = string.Join(", ", items.Where(radio => radio.IsChecked == true).Select(AutomationProperties.GetName));
                 if (checkedNow != item.Label)
                 {
@@ -112,7 +113,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
 
             IReadOnlyList<Button> commands = RailCommands(board.Window);
             board.Click(commands[1]);
-            found.AddRange(Shown(board, host, PageKey.Settings, "Settings", issues));
+            found.AddRange(Shown(board, host, PageKey.Settings, "Settings"));
             if (items.Any(radio => radio.IsChecked == true))
             {
                 found.Add("Settings: a rail page is checked while Settings shows");
@@ -121,7 +122,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
             found.AddRange(CommandSays(commands[1], RailItemViewModel.CurrentPageHelp, "while Settings shows"));
 
             board.Click(items[1]);
-            int settingsViews = host.Children.Count(child => child.DataContext is PageBeingBuiltViewModel { Title: "Settings" });
+            int settingsViews = host.Children.Count(child => child.DataContext is IPage { Title: "Settings" });
             if (settingsViews != 0)
             {
                 found.Add($"After Settings was left the host still holds {settingsViews} of its views");
@@ -130,7 +131,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
             found.AddRange(CommandSays(commands[1], string.Empty, "after Settings was left"));
 
             board.Click(commands[0]);
-            found.AddRange(Shown(board, host, PageKey.Settings, "Settings", issues));
+            found.AddRange(Shown(board, host, PageKey.Settings, "Settings"));
             if (board.Shell.Navigator.Current != new PageRequest(PageKey.Settings, Section: ShellViewModel.OnlineSection))
             {
                 found.Add($"Online opened {board.Shell.Navigator.Current}, not Settings at its Online section");
@@ -153,9 +154,9 @@ public sealed class ShellWindowTests : StorageCheckedTests
                 found.Add($"Manuscript: the navigator shows {board.Shell.Navigator.Current}");
             }
 
-            if (manuscriptViews.Count != 1 || manuscriptViews[0] is not ManuscriptStandInView || !ReferenceEquals(manuscriptViews[0].DataContext, board.Shell.CurrentPage) || AutomationProperties.GetName(host) != "Manuscript")
+            if (manuscriptViews.Count != 1 || !ReferenceEquals(manuscriptViews[0].DataContext, board.Shell.CurrentPage) || AutomationProperties.GetName(host) != "Manuscript")
             {
-                found.Add($"Manuscript: the host, named \"{AutomationProperties.GetName(host)}\", shows {string.Join(", ", manuscriptViews.Select(view => view.GetType().Name))}, not the stand-in of the page shown (ManuscriptRouteTests)");
+                found.Add($"Manuscript: the host, named \"{AutomationProperties.GetName(host)}\", shows {string.Join(", ", manuscriptViews.Select(view => view.GetType().Name))}, not the one view of the page shown (ManuscriptRouteTests)");
             }
 
             return found;
@@ -208,7 +209,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
 
         (string atStart, string onLibrary, string onSettings) = Headless.Run(() =>
         {
-            using BoardWindow board = BoardWindow.Show(session);
+            using BoardWindow board = BoardWindow.Show(session, catalog: StandInPages.Catalog());
             IReadOnlyList<RadioButton> items = RailPages(board.Window);
             string PageStops() => string.Join(", ", FocusWalk.Tab(board.Window, TabLimit).OfType<RadioButton>().Where(items.Contains).Select(AutomationProperties.GetName));
 
@@ -262,9 +263,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
 
         (string shownPage, string checkedItems, string selected, string tabStops, int asked) = Headless.Run(() =>
         {
-            ShellViewModel shell = App.CreateShell(
-                session,
-                new PageCatalog(PageCatalog.Standard.Rows.Select(row => row.Key == PageKey.Library ? row with { Make = _ => page } : row)));
+            ShellViewModel shell = App.CreateShell(session, StandInPages.With(new Dictionary<PageKey, IPage> { [PageKey.Library] = page }));
             MainWindow window = ShowShell(shell, session);
             try
             {
@@ -306,7 +305,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
         List<string> problems = Headless.Run(() =>
         {
             var found = new List<string>();
-            using BoardWindow board = BoardWindow.Show(session);
+            using BoardWindow board = BoardWindow.Show(session, catalog: StandInPages.Catalog());
             IReadOnlyList<RadioButton> items = RailPages(board.Window);
             TextBox search = board.Find<TextBox>("SearchBox");
             var starts = new (string Name, Control Item)[] { ("Library", items[1]), ("Settings", RailCommands(board.Window)[1]) };
@@ -370,12 +369,12 @@ public sealed class ShellWindowTests : StorageCheckedTests
                 }
             }
 
-            using (BoardWindow board = BoardWindow.Show(example))
+            using (BoardWindow board = BoardWindow.Show(example, catalog: StandInPages.Catalog()))
             {
                 Follow(board, board.Find<Button>("ViewDeadlines"));
             }
 
-            using (BoardWindow board = BoardWindow.Show(empty))
+            using (BoardWindow board = BoardWindow.Show(empty, catalog: StandInPages.Catalog()))
             {
                 WelcomeView welcome = board.Find<WelcomeView>("Welcome");
                 Follow(board, welcome.FindControl<Button>("WelcomeImport")!);
@@ -403,7 +402,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
 
         (string onLibrary, bool boardKept, string onBoard) = Headless.Run(() =>
         {
-            using BoardWindow board = BoardWindow.Show(session);
+            using BoardWindow board = BoardWindow.Show(session, catalog: StandInPages.Catalog());
             Assert.IsTrue(board.Shell.Navigator.GoAsync(new PageRequest(PageKey.Library)).GetAwaiter().GetResult(), "The navigator did not show Library.");
             Dispatcher.UIThread.RunJobs();
             string library = AccessibilityTreeTests.AccessibilityTree.Describe(board, TabLimit);
@@ -444,7 +443,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
             results.Add(Headless.Run(() =>
             {
                 themeCase.Apply(Application.Current!);
-                using BoardWindow board = BoardWindow.Show(session);
+                using BoardWindow board = BoardWindow.Show(session, catalog: StandInPages.Catalog());
                 List<ContentPresenter> faces = [.. RailFaces(board.Window)];
                 int moving = faces.Count(face => face.Transitions is { Count: > 0 });
                 var eased = new List<string>();
@@ -498,7 +497,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
         string path = Headless.Run(() =>
         {
             themeCase.Apply(Application.Current!);
-            ShellViewModel shell = App.CreateShell(session);
+            ShellViewModel shell = App.CreateShell(session, StandInPages.Catalog());
             Assert.IsTrue(shell.Navigator.GoAsync(new PageRequest(PageKey.Library)).GetAwaiter().GetResult(), "The navigator did not show Library.");
             MainWindow window = ShowShell(shell, session);
             try
@@ -516,8 +515,9 @@ public sealed class ShellWindowTests : StorageCheckedTests
 
     // What is wrong with the host's showing of the page: exactly one visible
     // child, holding the page shown; the Board's declared view for the
-    // Board, else a page being built with the page's title and its issue.
-    private static IEnumerable<string> Shown(BoardWindow board, PageHost host, PageKey key, string title, Dictionary<PageKey, string> issues)
+    // Board; for a page being built, its stand-in with the page's title and
+    // the issue it names; a built page's own view is not looked into here.
+    private static IEnumerable<string> Shown(BoardWindow board, PageHost host, PageKey key, string title)
     {
         if (board.Shell.Navigator.Current?.Page != key)
         {
@@ -546,6 +546,11 @@ public sealed class ShellWindowTests : StorageCheckedTests
             yield break;
         }
 
+        if (StandInPages.IssueOf(board.Shell.CurrentPage) is not { } issue)
+        {
+            yield break;
+        }
+
         if (visible[0] is not PageBeingBuiltView view)
         {
             yield return $"{title}: the host shows a {visible[0].GetType().Name}, not a page being built";
@@ -554,7 +559,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
 
         string heading = view.FindControl<TextBlock>("StandInTitle")?.Text ?? string.Empty;
         string sentence = view.FindControl<TextBlock>("StandInSentence")?.Text ?? string.Empty;
-        string expected = $"This page is being built in issue {issues[key]}.";
+        string expected = $"This page is being built in issue {issue}.";
         if (heading != title || sentence != expected)
         {
             yield return $"{title}: the stand-in shows \"{heading}\" and \"{sentence}\", not \"{title}\" and \"{expected}\"";

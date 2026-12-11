@@ -46,20 +46,40 @@ public sealed class PageCatalog
     // other page is a page being built, naming the issue that builds it (its
     // "built by" in the harness's target catalog), the manuscript page's a
     // stand-in of its own that shows the manuscript asked for (B10).
+    //
+    // One row per page, each under its own line "== <Page> (#issue) ==": the
+    // build of a page replaces only the row under its line, keeping its key,
+    // label, glyph, digit, place and Kept flag, so builds of two pages never
+    // change the same lines.
     public static PageCatalog Standard { get; } = new(
     [
+        // == Board (#423) ==
         new(PageKey.Board, "Board", "Board", 1, RailPlace.Pages, Kept: true,
             services => new BoardViewModel(services.Session, services.Debouncer, services.Dispatcher) { Interactions = services.Interactions, Navigator = services.Navigator }),
+
+        // == Library (#430) ==
         BeingBuilt(PageKey.Library, "Library", 2, RailPlace.Pages, "#430"),
+
+        // == Journals (#431) ==
         BeingBuilt(PageKey.Journals, "Journals", 3, RailPlace.Pages, "#431"),
+
+        // == Deadlines (#432) ==
         BeingBuilt(PageKey.Deadlines, "Deadlines", 4, RailPlace.Pages, "#432"),
+
+        // == Insights (#433) ==
         BeingBuilt(PageKey.Insights, "Insights", 5, RailPlace.Pages, "#433"),
+
+        // == Import & Export (#434) ==
         BeingBuilt(PageKey.ImportExport, "Import & Export", 6, RailPlace.Pages, "#434"),
+
+        // == Manuscript (#424) ==
         // The manuscript page, off the rail, reached from a card or history:
         // a stand-in until #424, whose V1a puts the real page's factory here
         // (ManuscriptStandInViewModel says what it reads). Kept, as today's.
         new(PageKey.Manuscript, "Manuscript", null, null, RailPlace.None, Kept: true,
             services => new ManuscriptStandInViewModel(services.Session, "#424")),
+
+        // == Settings (#435) ==
         BeingBuilt(PageKey.Settings, "Settings", digit: null, RailPlace.Foot, "#435", kept: false),
     ]);
 
