@@ -505,6 +505,44 @@ public sealed class SaveAgainTests : StorageCheckedTests
         Assert.AreEqual(goesThrough ? ByThePage : original, again.Manuscripts[0].Title, "The file read back.");
     }
 
+    // A page save that goes through after a failed library save clears
+    // SaveFailed, so the standing warning goes and a close asks nothing
+    // (design W-11, section 9 item 4; today's SaveManuscripts clears the
+    // flag for every good save, Form1.vb:1623).
+    [TestMethod]
+    public void AGoodPageSaveWithdrawsTheStandingWarning()
+    {
+        using DiskLibrarySession session = OpenExample();
+        string blocker = BlockTheSave();
+
+        (string[] afterFailure, ManuscriptSaveOutcome page, string[] afterPage, bool failedAfter, bool closed) = Headless.Run(() =>
+        {
+            ShellViewModel shell = App.CreateShell(session);
+            var dialogs = new ScriptedDialogs();
+            shell.WindowDialogs = dialogs;
+            Assert.AreEqual(SaveOutcomeKind.Failed, SaveThroughTheReport(shell, session).Kind);
+            string[] shownAfterFailure = [.. shell.NoticeStrip.StandingNotices.Select(notice => notice.Key)];
+
+            Directory.Delete(blocker);
+            Manuscript candidate = JsonSerializer.Deserialize<Manuscript>(JsonSerializer.Serialize(session.Manuscripts[0]))
+                ?? throw new AssertFailedException("The record did not copy.");
+            candidate.Title = "Saved by the page";
+            Task<ManuscriptSaveResult> pageSave = session.SaveManuscriptAsync(candidate, new LibraryChanges(), CancellationToken.None);
+            Assert.IsTrue(BoardWindow.WaitFor(() => pageSave.IsCompleted, s_limit), "The page save did not end.");
+            Dispatcher.UIThread.RunJobs();
+            string[] shownAfterPage = [.. shell.NoticeStrip.StandingNotices.Select(notice => notice.Key)];
+            bool closes = Close(shell);
+            Assert.IsEmpty(dialogs.Asked, "A close after the good page save asked to save again.");
+            return (shownAfterFailure, pageSave.GetAwaiter().GetResult().Outcome, shownAfterPage, session.SaveFailed, closes);
+        });
+
+        CollectionAssert.Contains(afterFailure, LibrarySaveReport.FailedNoticeKey, "No standing warning after the failed library save.");
+        Assert.AreEqual(ManuscriptSaveOutcome.Saved, page);
+        Assert.IsFalse(failedAfter, "The good page save did not clear SaveFailed.");
+        CollectionAssert.DoesNotContain(afterPage, LibrarySaveReport.FailedNoticeKey, "The good page save did not withdraw the standing warning.");
+        Assert.IsTrue(closed, "The close after the good page save was refused.");
+    }
+
     // The manuscript page's own save says today's lines (Form1.vb:1625-1656;
     // the save-in-the-window review's point 4): "Saved locally - h:mm tt"
     // with the save's warning, and the failure box's words with the message
