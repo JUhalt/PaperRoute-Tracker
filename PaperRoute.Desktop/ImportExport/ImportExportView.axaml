@@ -1,0 +1,63 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ie="using:PaperRoute.ViewModels.ImportExport"
+             x:Class="PaperRoute.Desktop.ImportExport.ImportExportView"
+             x:DataType="ie:ImportExportViewModel"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
+  <!--
+    The Import & Export page (#434): today's page (Form1.Shell.vb:1936-2010),
+    its title and the line under it, then its sections, each heading
+    upper-case as today's list draws it, and each command as a button with
+    what it does and keeps beside it, which is also the button's help text
+    for a screen reader. A command off says why under its line: a later
+    build's names its issue; Backup and Restore say what holds them. The page
+    scrolls when the window is made small.
+  -->
+  <ScrollViewer x:Name="ImportExportScroller" Classes="importexport-scroller">
+    <StackPanel x:Name="ImportExportBody" Classes="importexport-body">
+
+      <TextBlock x:Name="ImportExportTitle" Classes="page-title"
+                 Text="{Binding Title}"
+                 AutomationProperties.AutomationId="ImportExport.Title"
+                 AutomationProperties.HeadingLevel="1" />
+      <TextBlock x:Name="ImportExportDescription" Classes="importexport-lead"
+                 Text="{Binding Description}"
+                 AutomationProperties.AutomationId="ImportExport.Description" />
+
+      <ItemsControl x:Name="ImportExportSections" ItemsSource="{Binding Sections}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="ie:ImportExportSection">
+            <StackPanel Classes="importexport-section">
+              <TextBlock Classes="importexport-heading"
+                         Text="{Binding Heading}"
+                         AutomationProperties.Name="{Binding Name}"
+                         AutomationProperties.HeadingLevel="2" />
+              <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="ie:ImportExportRow">
+                    <Grid Classes="importexport-row" ColumnDefinitions="Auto,*">
+                      <Button Grid.Column="0" Classes="importexport-command"
+                              Content="{Binding Text}"
+                              Command="{Binding Command}"
+                              AutomationProperties.AutomationId="{Binding AutomationId}"
+                              AutomationProperties.Name="{Binding Text}"
+                              AutomationProperties.HelpText="{Binding Description}" />
+                      <StackPanel Grid.Column="1" Classes="importexport-words">
+                        <TextBlock Classes="importexport-description" Text="{Binding Description}"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock Classes="importexport-whyoff" Text="{Binding WhyOff}"
+                                   IsVisible="{Binding HasWhyOff}" />
+                      </StackPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -45,4 +45,66 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
     }
 
     // == Restore and Backup (#434, build 19, IEBACKUP) ==
+
+    // Today's pickers' titles (Form1.vb:4206, 4263).
+    internal const string BackupPickerTitle = "Back Up PaperRoute Library";
+    internal const string RestorePickerTitle = "Restore PaperRoute Backup";
+
+    // A backup, as the system's pickers know a ZIP on each platform.
+    private static Avalonia.Platform.Storage.FilePickerFileType ZipType(string name) => new(name)
+    {
+        Patterns = ["*.zip"],
+        AppleUniformTypeIdentifiers = ["public.zip-archive"],
+        MimeTypes = ["application/zip"],
+    };
+
+    // The system's save picker, which asks before it replaces a file, as
+    // today's OverwritePrompt did (Form1.vb:4203-4235).
+    public async Task<string?> ChooseBackupDestinationAsync(string suggestedName)
+    {
+        if (!Owner.IsVisible)
+        {
+            return null;
+        }
+
+        Avalonia.Platform.Storage.IStorageFile? file = await Owner.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        {
+            Title = BackupPickerTitle,
+            SuggestedFileName = suggestedName,
+            DefaultExtension = "zip",
+            FileTypeChoices = [ZipType("ZIP archive")],
+            ShowOverwritePrompt = true,
+        });
+        return file is null ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(file);
+    }
+
+    // The system's open picker, with today's two filters (Form1.vb:4260-4270).
+    public async Task<string?> ChooseBackupToRestoreAsync()
+    {
+        if (!Owner.IsVisible)
+        {
+            return null;
+        }
+
+        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await Owner.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        {
+            Title = RestorePickerTitle,
+            AllowMultiple = false,
+            FileTypeFilter = [ZipType("PaperRoute backup"), ZipType("ZIP archives")],
+        });
+        return files.Count > 0 ? Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]) : null;
+    }
+
+    // The one Restore confirmation, owned by the main window.
+    public async Task<bool> ConfirmRestoreAsync(PaperRoute.ViewModels.Startup.RestoreConfirmationViewModel confirmation)
+    {
+        ArgumentNullException.ThrowIfNull(confirmation);
+        if (!Owner.IsVisible)
+        {
+            return false;
+        }
+
+        bool yes = await new PaperRoute.Desktop.Startup.RestoreConfirmationWindow(confirmation).ShowDialog<bool>(Owner);
+        return yes && confirmation.IsConfirmed;
+    }
 }

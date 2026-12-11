@@ -71,6 +71,26 @@ public interface IWindowDialogs
     }
 
     // == Restore and Backup (#434, build 19, IEBACKUP) ==
+
+    // The system's save picker for a backup, as today's (Form1.vb:4203-4235):
+    // "Back Up PaperRoute Library", ZIP archives, the name given, asking
+    // before it replaces a file. The path, or null for none chosen.
+    Task<string?> ChooseBackupDestinationAsync(string suggestedName) => Task.FromResult<string?>(null);
+
+    // The system's open picker for Restore, as today's (Form1.vb:4260-4276):
+    // "Restore PaperRoute Backup", PaperRoute backups and ZIP archives. The
+    // path, or null for none chosen.
+    Task<string?> ChooseBackupToRestoreAsync() => Task.FromResult<string?>(null);
+
+    // The one Restore confirmation, owned by the main window, with the
+    // backup's preview and the typed RESTORE: true only when Yes was pressed
+    // with RESTORE typed (confirmation.IsConfirmed); No, Esc and a close of
+    // the window change nothing.
+    Task<bool> ConfirmRestoreAsync(Startup.RestoreConfirmationViewModel confirmation)
+    {
+        ArgumentNullException.ThrowIfNull(confirmation);
+        return Task.FromResult(false);
+    }
 }
 
 // The dialogs of no window: every member's body, so every answer is Cancel.

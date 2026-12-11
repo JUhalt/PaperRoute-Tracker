@@ -138,12 +138,15 @@ public sealed class LibrarySessionTests
     public void TheSessionHasNoSaveBackupOrRestoreMember()
     {
         string[] words = ["Backup", "Restore", "Recover"];
+
+        // == Backup and Restore (#434, build 19, IEBACKUP): its four members, and no other ==
+        string[] archive = ["BackupAsync", "CanRestore", "get_CanRestore", "InspectBackupAsync", "RestoreAsync"];
         foreach (Type type in new[] { typeof(ILibrarySession), typeof(DiskLibrarySession) })
         {
             foreach (MemberInfo member in type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static))
             {
                 Assert.IsFalse(
-                    words.Any(word => member.Name.Contains(word, StringComparison.OrdinalIgnoreCase)),
+                    !archive.Contains(member.Name, StringComparer.Ordinal) && words.Any(word => member.Name.Contains(word, StringComparison.OrdinalIgnoreCase)),
                     $"{type.Name}.{member.Name} looks like a backup or restore; the session has none.");
             }
 
@@ -192,8 +195,6 @@ public sealed class LibrarySessionTests
             "Write",
 
             // == Backup and Restore (#434, build 19, IEBACKUP) ==
-            "Backup",
-            "Restore",
         ];
         string[] library =
         [
