@@ -33,9 +33,26 @@ public sealed partial class ShellViewModel : IUpdateOfferHost
         }
 
         ShellServices services = _navigator.Services;
+
+        // Once the release is handed to the updater, the app's end is a
+        // hand-over: the close it sends through the window asks nothing more.
         var offer = new UpdateOfferViewModel(_session, this, services.Online, services.Dispatcher, updates,
-            () => CloseAsync(CloseKind.Ordinary), shutDown, UpdateCommand, channelOf);
+            () => CloseAsync(CloseKind.Ordinary), () =>
+            {
+                HandOver();
+                shutDown();
+            }, UpdateCommand, channelOf);
         offer.CanUpdateChanged += (_, _) => UpdateCommand.NotifyCanExecuteChanged();
+
+        // An update that ends without its restart leaves the window to the
+        // person: the next close asks again after a failed save.
+        offer.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(UpdateOfferViewModel.IsUpdating) && !offer.IsUpdating && !IsHandingOver)
+            {
+                _closeWithoutSaving = false;
+            }
+        };
         Updates = offer;
         UpdateCommand.NotifyCanExecuteChanged();
         return offer;

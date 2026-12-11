@@ -502,6 +502,9 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         bool working = _session.IsWorking;
         if (working && !_busyLineUp)
         {
+            // Library work that runs now may fail anew: the next close asks
+            // again after a failed save.
+            _closeWithoutSaving = false;
             _busyLineUp = true;
             _statusBeforeWork = NoticeStrip.Status;
             NoticeStrip.Notice(LibrarySaveReport.SavingText);
@@ -588,8 +591,27 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
             return ValueTask.FromResult(true);
         }
 
-        return CloseWhenAllowedAsync();
+        // A window handing over to another copy closes at once, asking
+        // nothing and saving nothing (Form1.ManuscriptPage.vb:1441-1446).
+        return IsHandingOver ? ValueTask.FromResult(true) : CloseWhenAllowedAsync();
     }
+
+    // This copy is handing over to another (today's handingOverAfterRestore,
+    // Form1.vb:4440): a restore has gone through and what memory holds is the
+    // library it replaced, or an update has been handed to its updater. The
+    // close the app's end then sends through the window (its Shutdown closes
+    // the main window in code) is not a person's close: it asks nothing.
+    public bool IsHandingOver { get; private set; }
+
+    public void HandOver() => IsHandingOver = true;
+
+    // The person said No to "Save again before closing?": a later close step
+    // asks it no more until library work runs again (ReadLibraryState) or an
+    // update that asked it ends without its restart. Today's update asked it
+    // twice, before the download and before the restart
+    // (Form1.vb:4971-4992), so that a save failing during the download is
+    // asked about; that save is library work, which asks again.
+    private bool _closeWithoutSaving;
 
     // What the shutdown's close ended a save it waited for in, and what its
     // retry ended in; null for none (design W-9's line).
@@ -620,7 +642,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
             return false;
         }
 
-        if (_session.SaveFailed && !await SaveAgainBeforeClosingAsync())
+        if (_session.SaveFailed && !_closeWithoutSaving && !await SaveAgainBeforeClosingAsync())
         {
             return false;
         }
@@ -659,6 +681,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
                     || (await LibrarySaveReport.SaveAndReportAsync(_session, this, CancellationToken.None)).Kind == SaveOutcomeKind.Saved;
 
             case ManuscriptPage.SaveChoice.No:
+                _closeWithoutSaving = true;
                 return true;
 
             default:

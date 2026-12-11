@@ -331,6 +331,11 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
                 return;
             case ArchiveOutcomeKind.Done when restored.Value is { } result:
                 _restored = true;
+
+                // What memory holds is the library replaced: the window's
+                // close asks nothing from here on, the restart's included
+                // (Form1.vb:4475, 4510).
+                Shell?.HandOver();
                 ReadLibrary();
                 await RestartAsync(Restored(result.ManuscriptCount, result.EmergencyBackupPath));
                 return;
