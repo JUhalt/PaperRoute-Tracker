@@ -902,6 +902,27 @@ Public Class BackupRestoreTests
     End Sub
 
 
+    ' A move refused because its destination is already there is not a busy
+    ' folder on any system: Linux and macOS give the errno EEXIST (17), not
+    ' Windows' ERROR_ALREADY_EXISTS, so the swap reads the destination, not
+    ' the number. The restore fails at once, with no wait, and leaves the
+    ' library as it was. Before the change it waited six times there.
+    <TestMethod>
+    Public Sub Restore_DoesNotWaitWhenTheDestinationIsAlreadyThere()
+
+        Dim scenario As RestoreScenario = CreateRestoreScenario()
+        Dim before As Dictionary(Of String, Byte()) = SnapshotLibrary(scenario)
+        Dim service As New AlreadyThereRestoreService(scenario.TargetManaged)
+
+        Assert.ThrowsExactly(Of RestoreFailedException)(
+            Sub() service.RestoreBackup(scenario.BackupPath, scenario.Current, scenario.TargetRepository))
+
+        Assert.AreEqual(0, service.Waits.Count, "The restore waited for a destination already there.")
+        AssertSameFiles(before, SnapshotLibrary(scenario), "The library on disk after a destination already there")
+
+    End Sub
+
+
     ' A backup says what made it (#115): backup.json beside backup-info.txt,
     ' which stays for people who read it.
     <TestMethod>
@@ -1248,6 +1269,37 @@ Public Class BackupRestoreTests
             If Not Directory.Exists(_managedRoot) Then
                 WaitsWithTheLibraryAside += 1
             End If
+        End Sub
+    End Class
+
+
+    ' Something puts a folder where the swap sets the library aside just
+    ' before the move, which then fails as Directory.Move does on Linux and
+    ' macOS: an IOException carrying the errno EEXIST. No wait is slept.
+    Private NotInheritable Class AlreadyThereRestoreService
+        Inherits PortableRestoreService
+
+        Private Const ExistsErrno As Integer = 17
+
+        Private ReadOnly _managedRoot As String
+
+        Public ReadOnly Property Waits As New List(Of Integer)()
+
+        Public Sub New(managedLibraryRootDirectory As String)
+            MyBase.New(managedLibraryRootDirectory)
+            _managedRoot = Path.GetFullPath(managedLibraryRootDirectory)
+        End Sub
+
+        Friend Overrides Sub MoveDirectory(sourceDirectory As String, destinationDirectory As String)
+            If String.Equals(Path.GetFullPath(sourceDirectory), _managedRoot, StringComparison.OrdinalIgnoreCase) Then
+                Directory.CreateDirectory(destinationDirectory)
+                Throw New IOException("File exists : '" & destinationDirectory & "'", ExistsErrno)
+            End If
+            MyBase.MoveDirectory(sourceDirectory, destinationDirectory)
+        End Sub
+
+        Friend Overrides Sub WaitBeforeRetry(milliseconds As Integer)
+            Waits.Add(milliseconds)
         End Sub
     End Class
 

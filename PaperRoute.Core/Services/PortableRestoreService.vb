@@ -172,10 +172,6 @@ Namespace Services
         Private Shared ReadOnly BusyFolderWaitsMilliseconds As Integer() =
             {250, 500, 1000, 2000, 3000, 3000}
 
-        ' What Directory.Move reports when the destination is already there.
-        Private Const AlreadyExistsHResult As Integer =
-            &H800700B7
-
         Private ReadOnly _jsonOptions As JsonSerializerOptions
         Private ReadOnly _managedLibrary As ManagedLibraryService
 
@@ -722,6 +718,11 @@ Namespace Services
                     Dim busyAttempt As Integer =
                         0
 
+                    ' Where the move under way goes: a destination already
+                    ' there is no busy folder.
+                    Dim movingTo As String =
+                        managedRoot
+
                     Do
 
                         Try
@@ -731,6 +732,9 @@ Namespace Services
                                 If Directory.Exists(rollbackFilesDirectory) Then
                                     Directory.Delete(rollbackFilesDirectory, True)
                                 End If
+
+                                movingTo =
+                                    rollbackFilesDirectory
 
                                 MoveDirectory(
                                     managedRoot,
@@ -742,6 +746,9 @@ Namespace Services
 
                             End If
 
+                            movingTo =
+                                managedRoot
+
                             MoveDirectory(
                                 stagedFilesDirectory,
                                 managedRoot
@@ -751,7 +758,7 @@ Namespace Services
                                 True
 
                         Catch moveError As Exception When busyAttempt < BusyFolderWaitsMilliseconds.Length AndAlso
-                                                          IsBusyFolder(moveError)
+                                                          IsBusyFolder(moveError, movingTo)
 
                             ' If this move is refused too, the rollback below
                             ' puts the library back, waiting as it does.
@@ -983,7 +990,8 @@ Namespace Services
                            Directory.Exists(rollbackFilesDirectory) Then
 
                             MoveWhenFree(
-                                Sub() Directory.Move(rollbackFilesDirectory, managedRoot)
+                                rollbackFilesDirectory,
+                                managedRoot
                             )
 
                         End If
@@ -2340,7 +2348,8 @@ Namespace Services
                 )
 
                 MoveWhenFree(
-                    Sub() Directory.Move(rollbackRemoved, destination)
+                    rollbackRemoved,
+                    destination
                 )
 
                 Return True
@@ -2389,7 +2398,8 @@ Namespace Services
         ' removed folder, trying again while the folder is busy (#295).
         ' After the last wait the failure is passed on as it is.
         Private Sub MoveWhenFree(
-            move As Action
+            sourceDirectory As String,
+            destinationDirectory As String
         )
 
             Dim attempt As Integer =
@@ -2399,12 +2409,15 @@ Namespace Services
 
                 Try
 
-                    move()
+                    Directory.Move(
+                        sourceDirectory,
+                        destinationDirectory
+                    )
 
                     Return
 
                 Catch ex As Exception When attempt < BusyFolderWaitsMilliseconds.Length AndAlso
-                                           IsBusyFolder(ex)
+                                           IsBusyFolder(ex, destinationDirectory)
 
                     WaitBeforeRetry(
                         BusyFolderWaitsMilliseconds(attempt)
@@ -2422,9 +2435,12 @@ Namespace Services
         ' Waiting can free a held folder, which Directory.Move reports as
         ' access denied (#295), so it is tried for any refusal but those it
         ' cannot clear: a folder that is gone, a path too long or a
-        ' destination already there.
+        ' destination already there. That last is read from the destination,
+        ' not from the error's number: Windows gives ERROR_ALREADY_EXISTS,
+        ' Linux and macOS give the errno EEXIST.
         Private Shared Function IsBusyFolder(
-            ex As Exception
+            ex As Exception,
+            destinationDirectory As String
         ) As Boolean
 
             If TypeOf ex Is UnauthorizedAccessException Then
@@ -2435,7 +2451,8 @@ Namespace Services
                    TypeOf ex IsNot DirectoryNotFoundException AndAlso
                    TypeOf ex IsNot FileNotFoundException AndAlso
                    TypeOf ex IsNot PathTooLongException AndAlso
-                   ex.HResult <> AlreadyExistsHResult
+                   Not Directory.Exists(destinationDirectory) AndAlso
+                   Not File.Exists(destinationDirectory)
 
         End Function
 
