@@ -165,6 +165,57 @@ public sealed class JournalsViewTests : StorageCheckedTests
         });
     }
 
+    // Go to Journals with an unsaved edit on the manuscript: the page's leave
+    // question asks first, as today's Manage Journals... never left the
+    // manuscript unasked; Cancel keeps the manuscript and its edit, No drops
+    // the edit and opens the Journals page.
+    [TestMethod]
+    public void GoToJournalsAsksFirstWhenTheManuscriptHasUnsavedEdits()
+    {
+        using DiskLibrarySession session = OpenExample();
+        ManuscriptPipeline.Models.Manuscript paper = session.Manuscripts.FirstOrDefault(manuscript =>
+            manuscript.Location == ManuscriptPipeline.Models.ManuscriptLocation.Pipeline &&
+            manuscript.CurrentStage is ManuscriptPipeline.Models.PaperStage.Idea or ManuscriptPipeline.Models.PaperStage.Draft &&
+            !string.IsNullOrWhiteSpace(manuscript.Title))
+            ?? throw new AssertFailedException("The example has no Pipeline manuscript at Idea or Draft.");
+        string title = paper.Title;
+
+        (string afterCancel, bool editKept, bool asked, string afterNo) = Headless.Run(() =>
+        {
+            using ManuscriptPage.PageWindow window = ManuscriptPage.PageWindow.Show(session, paper.Id);
+            window.TypeInTitle(" edited");
+            PaperRoute.ViewModels.ManuscriptPage.Overview.OverviewSection overview = window.Page.Sections.OfType<PaperRoute.ViewModels.ManuscriptPage.Overview.OverviewSection>().Single();
+
+            Button GoToJournals()
+            {
+                if (!overview.Chooser.IsOpen)
+                {
+                    overview.Chooser.OpenCommand.Execute(null);
+                    Dispatcher.UIThread.RunJobs();
+                }
+
+                return window.Window.GetVisualDescendants().OfType<Button>().Single(candidate => candidate.Name == "GoToJournals" && candidate.IsEffectivelyVisible);
+            }
+
+            window.Click(GoToJournals());
+            bool asked = window.WaitForQuestion() is not null;
+            window.Answer(Key.C);
+            string afterCancel = window.Board.Shell.Navigator.Current?.Page.ToString() ?? "nothing";
+            bool editKept = window.Page.HasUnsavedWork && (window.TitleBox.Text ?? string.Empty).EndsWith(" edited", StringComparison.Ordinal);
+
+            window.Click(GoToJournals());
+            window.Answer(Key.N);
+            BoardWindow.WaitFor(() => window.Board.Shell.Navigator.CurrentPage is JournalsViewModel, ManuscriptPage.PageWindow.Limit);
+            return (afterCancel, editKept, asked, window.Board.Shell.Navigator.Current?.Page.ToString() ?? "nothing");
+        });
+
+        Assert.IsTrue(asked, "Go to Journals left the manuscript without asking.");
+        Assert.AreEqual("Manuscript", afterCancel, "Cancel left the manuscript.");
+        Assert.IsTrue(editKept, "Cancel lost the edit.");
+        Assert.AreEqual("Journals", afterNo, "No did not open the Journals page.");
+        Assert.AreEqual(title, session.Manuscripts.Single(manuscript => manuscript.Id == paper.Id).Title, "No saved the edit.");
+    }
+
     // The example, written to this test's folder and read through the
     // trial's session on the test thread, before any window is made.
     private DiskLibrarySession OpenExample()
