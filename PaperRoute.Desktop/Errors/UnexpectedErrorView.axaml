@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.Errors"
+             x:Class="PaperRoute.Desktop.Errors.UnexpectedErrorView"
+             x:DataType="vm:UnexpectedErrorViewModel">
+  <!--
+    "PaperRoute ran into a problem" (start-up design 3.2 rows 36 to 39 and 6;
+    build 6 E1), laid out as today's UnexpectedErrorForm (UnexpectedErrorForm.vb:56-170):
+    the heading, the error's message, the unsaved line, the note line, then
+    Copy Details and Open Log Folder at the left and Close PaperRoute and Keep
+    Working at the right, Keep Working last. The words are today's
+    (UnexpectedErrorWindowTests).
+
+    The heading repeats the window's name, which a screen reader has already
+    read, so it is left out of the automation tree (Raw); the window's help
+    text holds the heading and the message (design 6).
+
+    Keep Working has the keyboard first and is the window's Enter and Esc,
+    today's safe way out (AcceptButton and CancelButton). The buttons come in
+    the logical order of design 6 (Keep Working, Close PaperRoute, Copy
+    Details, Open Log Folder), which is the Tab order; the grid's columns
+    place them where today's window has them. With no window to go back to,
+    Keep Working is not shown, and Close is Enter and Esc.
+  -->
+  <Grid Margin="24" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+
+    <TextBlock x:Name="Heading" Classes="unexpected-error-heading" Margin="0,0,0,8" TextWrapping="Wrap"
+               Text="{Binding Heading}"
+               AutomationProperties.AccessibilityView="Raw" />
+
+    <TextBlock x:Name="Message" Grid.Row="1" Classes="unexpected-error-message" Margin="0,0,0,12" TextWrapping="Wrap"
+               Text="{Binding Message}" />
+
+    <TextBlock x:Name="Unsaved" Grid.Row="2" Classes="unexpected-error-unsaved" Classes.warning="{Binding HasUnsavedChanges}" TextWrapping="Wrap"
+               Text="{Binding UnsavedLine}" />
+
+    <!-- What Copy Details or Open Log Folder did: read out as it changes. -->
+    <TextBlock x:Name="Note" Grid.Row="3" Classes="unexpected-error-note" Margin="0,8,0,0" TextWrapping="Wrap"
+               Text="{Binding Note}"
+               IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+               AutomationProperties.LiveSetting="Polite" />
+
+    <Grid Grid.Row="4" Margin="0,20,0,0" ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+      <Button x:Name="KeepWorking" Grid.Column="4" Margin="8,0,0,0" MinWidth="130"
+              Content="Keep Working"
+              IsVisible="{Binding CanKeepWorking}" IsDefault="{Binding CanKeepWorking}" IsCancel="{Binding CanKeepWorking}"
+              Click="OnKeepWorking" />
+      <Button x:Name="ClosePaperRoute" Grid.Column="3" Margin="8,0,0,0" MinWidth="130"
+              Content="{Binding CloseButtonText}"
+              IsDefault="{Binding !CanKeepWorking}" IsCancel="{Binding !CanKeepWorking}"
+              Click="OnClosePaperRoute" />
+      <Button x:Name="CopyDetails" Grid.Column="0" MinWidth="120"
+              Content="Copy Details"
+              Click="OnCopyDetails" />
+      <Button x:Name="OpenLogFolder" Grid.Column="1" Margin="8,0,0,0" MinWidth="130"
+              Content="Open Log Folder"
+              Click="OnOpenLogFolder" />
+    </Grid>
+
+  </Grid>
+</UserControl>
