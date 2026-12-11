@@ -149,13 +149,20 @@ public partial class LibraryView : UserControl
         e.Handled = true;
     }
 
+    // The text area as today's (:1512): its placeholder and 16 px, at least
+    // 260; and around it the box's own padding, border and search glyph.
     private void FitFilter()
     {
-        if (double.IsNaN(LibraryFilter.Width))
+        if (!double.IsNaN(LibraryFilter.Width))
         {
-            LibraryFilter.Measure(Size.Infinity);
-            LibraryFilter.Width = Math.Max(FilterLeastWidth, Math.Ceiling(LibraryFilter.DesiredSize.Width) + 16);
+            return;
         }
+
+        double text = Math.Max(FilterLeastWidth, Measure(LibraryViewModel.FilterPlaceholderText, FontWeight.Normal, LibraryFilter.FontSize) + 16);
+        double glyph = LibraryFilter.InnerLeftContent is Control left ? left.Width + left.Margin.Left + left.Margin.Right : 0;
+        Thickness padding = LibraryFilter.Padding;
+        Thickness border = LibraryFilter.BorderThickness;
+        LibraryFilter.Width = Math.Ceiling(text + glyph + padding.Left + padding.Right + border.Left + border.Right);
     }
 
     // FitLibraryColumns (:1862-1889): each fitted column as wide as its
@@ -178,7 +185,7 @@ public partial class LibraryView : UserControl
                 continue;
             }
 
-            double width = Measure(LibraryColumns.Header(column), FontWeight.Bold) + CellInset + GlyphRoom;
+            double width = Measure(LibraryColumns.Header(column), FontWeight.Bold, BodySize()) + CellInset + GlyphRoom;
             var measured = new HashSet<string>(StringComparer.Ordinal);
             foreach (LibraryRowViewModel row in page.Rows)
             {
@@ -186,7 +193,7 @@ public partial class LibraryView : UserControl
                 string key = column == LibraryColumn.Days ? "#" + text.Length.ToString(CultureInfo.InvariantCulture) : text;
                 if (measured.Add(key))
                 {
-                    width = Math.Max(width, Measure(text, FontWeight.Normal) + CellInset);
+                    width = Math.Max(width, Measure(text, FontWeight.Normal, BodySize()) + CellInset);
                 }
             }
 
@@ -196,13 +203,17 @@ public partial class LibraryView : UserControl
         ColumnWidths.SetFitted(widths);
     }
 
-    // A text's width in the table's body size.
-    private double Measure(string text, FontWeight weight)
+    // The table's text size.
+    private double BodySize() =>
+        this.TryFindResource("BodyFontSize", ActualThemeVariant, out object? size) && size is double body ? body : FontSize;
+
+    // A text's width in the page's font.
+    private double Measure(string text, FontWeight weight, double fontSize)
     {
         _probe.Text = text;
         _probe.FontFamily = FontFamily;
         _probe.FontWeight = weight;
-        _probe.FontSize = this.TryFindResource("BodyFontSize", ActualThemeVariant, out object? size) && size is double body ? body : FontSize;
+        _probe.FontSize = fontSize;
         _probe.Measure(Size.Infinity);
         return _probe.DesiredSize.Width;
     }

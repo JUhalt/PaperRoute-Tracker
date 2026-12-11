@@ -75,6 +75,10 @@ public sealed class LibraryViewTests : StorageCheckedTests
                 Assert.AreEqual("Filter the Library", AutomationProperties.GetName(filter));
                 Assert.AreEqual(LibraryViewModel.FilterPlaceholderText, filter.PlaceholderText);
                 Assert.IsGreaterThanOrEqualTo(LibraryView.FilterLeastWidth, filter.Bounds.Width, "The filter box is at least 260 wide.");
+                List<TextBlock> placeholder = [.. filter.GetVisualDescendants().OfType<TextBlock>().Where(block => block.Text == LibraryViewModel.FilterPlaceholderText && block.IsEffectivelyVisible)];
+                Assert.HasCount(1, placeholder, "The empty filter shows its placeholder.");
+                Assert.IsFalse(placeholder[0].TextLayout.TextLines.Any(line => line.HasCollapsed), "The placeholder is shown whole, as the box is sized to it (:1512).");
+                Assert.IsLessThanOrEqualTo(placeholder[0].Bounds.Width + 0.5, placeholder[0].TextLayout.WidthIncludingTrailingWhitespace, "The placeholder fits in the box.");
 
                 List<TabStripItem> tabs = [.. Find<TabStrip>(view, "ViewTabs").GetVisualDescendants().OfType<TabStripItem>()];
                 CollectionAssert.AreEqual(new[] { "Manuscripts (7)", "Authors & Affiliations" }, tabs.Select(AutomationProperties.GetName).ToArray());

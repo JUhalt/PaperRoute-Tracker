@@ -65,8 +65,9 @@
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="MaxLines" Value="1" />
   </Style>
+  <!-- The sort arrow is a shape with no text on it: MutedText, as the Board's route dots (R1's never-under-text list), where the grid drew it in the heading's ink. -->
   <Style Selector="Path.sort-glyph">
-    <Setter Property="Fill" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Fill" Value="{DynamicResource MutedTextBrush}" />
   </Style>
 
   <Style Selector="ListBox.library-table">
