@@ -10,6 +10,8 @@ The guide for the new interface, one file per page. Each page's build adds its l
 
 <!-- == Journals (#431, build 16, JOURNALS): journals.md == -->
 
+- [Journals](journals.md)
+
 <!-- == Deadlines (#432, build 17, DEADLINES): deadlines.md == -->
 
 <!-- == Settings, About and Diagnostics (#435, build 20, ABOUTDIAG): in settings.md == -->
