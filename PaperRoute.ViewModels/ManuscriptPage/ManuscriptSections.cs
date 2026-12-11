@@ -32,6 +32,7 @@ public static class ManuscriptSections
         // == Readiness and Packets (#428) ==
 
         // == Route (#429, build 14, ROUTE): key ManuscriptSectionKeys.Route ==
+        yield return new Route.RouteSection(frame);
 
         // == Stage panel (#422) ==
     }
