@@ -5,8 +5,10 @@ using ManuscriptPipeline.Models;
 using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Styles;
 using PaperRoute.ViewModels;
+using PaperRoute.ViewModels.Keys;
 using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Shell;
 using PaperRoute.ViewModels.Startup;
 using PaperRoute.ViewModels.Startup.OwnLibrary;
 
@@ -115,7 +117,9 @@ public sealed class DesktopWindowStartup : IWindowStartupSteps
         ArgumentNullException.ThrowIfNull(ready);
         ILibrarySession session = _open(ready);
         Session = session;
-        ShellViewModel shell = App.CreateShell(session);
+        // The window's shortcuts in the system's key style: the Command keys
+        // on macOS, Ctrl and Alt elsewhere (macOS design MC4b).
+        ShellViewModel shell = App.CreateShell(session, PageCatalog.Standard, KeyStyles.ForThisSystem());
         Shell = shell;
         while (true)
         {
