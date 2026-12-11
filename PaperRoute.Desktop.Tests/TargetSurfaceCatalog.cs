@@ -116,6 +116,18 @@ internal static class TargetSurfaceCatalog
         },
 
         // == Settings, About and Diagnostics (#435, build 20, ABOUTDIAG): Page/Settings/About, Page/Settings/Diagnostics ==
+        // The General tab with each section opened, at the main window's own
+        // height, over a recording platform: nothing is copied, saved or opened.
+        new TargetSurface("Page/Settings/About", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.AboutDiagnosticsSurfaces.AboutOpen)
+        {
+            State = "open",
+            Height = 840,
+        },
+        new TargetSurface("Page/Settings/Diagnostics", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.AboutDiagnosticsSurfaces.DiagnosticsOpen)
+        {
+            State = "open",
+            Height = 840,
+        },
 
         // "PaperRoute could not start" before start-up (build 6 F2), at
         // today's frame (StartupFailureWindow): the storage step's failure

@@ -196,6 +196,8 @@ public partial class App : Application
                     // == Recovery drafts: the offers at start (#424, build 9, DRAFTS) ==
 
                     // == About and Diagnostics (#435, build 20, ABOUTDIAG) ==
+                    // The report's "Installed build:" line, from the updater this start has.
+                    ViewModels.Settings.About.DiagnosticsFacts.InstalledBuildAnswer = () => new Updates.GitHubSourceUpdates().IsInstalled;
                 };
                 bool isExample = start.Example is not null;
                 Dispatcher.UIThread.Post(async () => await ViewModels.Startup.OwnLibrary.WindowStartup.RunAsync(steps, isExample));

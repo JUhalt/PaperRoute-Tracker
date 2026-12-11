@@ -68,6 +68,8 @@ Page/Manuscript/ReadinessPackets/PacketExport	84	#428	planned	5b: Export Submiss
 Page/Manuscript/Route	37	#429	planned	5a: the manuscript page's new Route section; 5c: The Route (37) merges into it
 # == Settings, About and Diagnostics (#435, build 20, ABOUTDIAG) ==
 Page/Settings	34,51,54	#435	planned	5a and 5c: Preferences (51) becomes a Settings page in the rail; 5c: About PaperRoute (34) and Diagnostics (54) become sections of it
+Page/Settings/About	34	#435	built	5c: About PaperRoute (34) becomes the Settings page's About section, on the tab General	The catalog keys the About window (AboutForm, to Page/Settings), not the page's section.
+Page/Settings/Diagnostics	54	#435	built	5c: Diagnostics (54) becomes the Settings page's Diagnostics section, on the tab General	The catalog keys the Diagnostics window (DiagnosticsForm, to Page/Settings), not the page's section.
 Page/Settings/General	24,27,28	#435	built	#375: the tab General holds Appearance (24), File Drawer (27) and Updates (28)	The catalog keys the whole Preferences window (SettingsForm, to Page/Settings), not its sections.
 Page/Settings/AttentionReminders	25,26	#435	built	#375: the tab Attention and reminders holds Needs Attention (25) and Reminders & Windows Notifications (26)	The catalog keys the whole Preferences window (SettingsForm, to Page/Settings), not its sections.
 Page/Settings/OnlineServices	29	#435	planned	#375: the tab Online services holds Online services (29)	The catalog keys the whole Preferences window (SettingsForm, to Page/Settings), not its sections.

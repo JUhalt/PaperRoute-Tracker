@@ -151,3 +151,14 @@ T:ManuscriptPipeline.Services.StorageFileInUseException;in memory only: an IOExc
 # == Versions tab: managed copies (#426, build 11, VERSIONS) ==
 #
 # == Route section and its map (#429, build 14, ROUTE) ==
+#
+# == Settings, About and Diagnostics (#435, build 20, ABOUTDIAG) ==
+M:ManuscriptPipeline.Services.OnlineAccess.ParseAssistantEndpoint(System.String);reads an address typed in the AI assistant's setup as an absolute http or https Uri (Uri.TryCreate, OnlineAccess.vb:193-201), for the Diagnostics report's assistant line, which says only whether the server is on this computer; pure text, no I/O, sends nothing
+M:ManuscriptPipeline.Services.OnlineServiceCatalog.get_Services;the catalog's fixed list of online services in memory (OnlineServiceCatalog.vb:74), read by the Diagnostics report to name the services turned off; no I/O
+M:ManuscriptPipeline.Services.StorageEnvironment.ProfileDisplayName;returns the storage profile's words for the Diagnostics report (IsIsolatedSession, IsDevelopmentProfile: PAPERROUTE_DEV_STORAGE and Debugger.IsAttached; StorageEnvironment.vb:228-240); no file access, writes nothing
+M:ManuscriptPipeline.Services.StorageLocations.KeysFolder;returns a path string (Path.Combine over CurrentDataRoot); creates nothing; the Diagnostics report checks only whether each key's file is there (File.Exists), never reads a key
+M:ManuscriptPipeline.Services.StorageLocations.LibraryDataFolder;returns a path string (Path.Combine over CurrentDataRoot); creates nothing; the folder the Diagnostics report names and Open Data Folder opens
+M:ManuscriptPipeline.Services.StorageMigrationService.ReadSchemaVersion;reads the storage marker schema.json (File.Exists, File.ReadAllText, JsonDocument.Parse; StorageMigrationService.vb:161-230) for the Diagnostics report's "Storage schema:" line; writes nothing
+T:ManuscriptPipeline.Models.AssistantProvider;in memory only: an enum of two values, Claude and Compatible (Models\AssistantSettings.vb), read by the Diagnostics report's assistant line
+T:ManuscriptPipeline.Models.AssistantSettings;in memory only: auto-properties with defaults and one list (Enabled, Provider, ClaudeModel, Endpoint, EndpointModel, EndpointKeyOrigin, ConfirmedUses); no methods, no I/O (Models\AssistantSettings.vb); read by the Diagnostics report's assistant line
+T:ManuscriptPipeline.Services.OnlineService;in memory only: read-only properties set by its constructor and AllowsHost, which compares strings; no I/O (Services\OnlineServiceCatalog.vb:12-53); the Diagnostics report reads Id, Name and OffUntilTurnedOn
