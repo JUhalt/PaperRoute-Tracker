@@ -43,6 +43,11 @@
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <!-- The keyboard lands on the box's own text box, which a screen reader names: it says the box's name and its problem. -->
+  <Style Selector="NumericUpDown.settings-number /template/ TextBox">
+    <Setter Property="AutomationProperties.Name" Value="{Binding $parent[NumericUpDown].(AutomationProperties.Name)}" />
+    <Setter Property="AutomationProperties.HelpText" Value="{Binding $parent[NumericUpDown].(AutomationProperties.HelpText)}" />
+  </Style>
   <Style Selector="ComboBox.settings-channel">
     <Setter Property="MinWidth" Value="190" />
     <Setter Property="VerticalAlignment" Value="Center" />

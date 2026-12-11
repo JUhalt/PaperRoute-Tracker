@@ -259,23 +259,199 @@ public sealed class SettingsPageViewTests : StorageCheckedTests
                 Assert.IsTrue(board.Shell.Navigator.GoAsync(new PageRequest(PageKey.Settings)).GetAwaiter().GetResult());
                 Dispatcher.UIThread.RunJobs();
                 SettingsPageView view = PageView(board);
-                Box(view, "Settings.FileDrawerThreshold").Value = 7;
-                Named<ComboBox>(view, "UpdateChannelBox").SelectedIndex = 1;
-                board.Click(Named<CheckBox>(view, "CheckAtStartBox"));
-                board.Press(Key.A, RawInputModifiers.Alt);
-                Box(view, "Settings.LongReviewDays").Value = 150;
-                Box(view, "Settings.ReminderDaysAhead").Value = 12;
-                board.Click(Named<CheckBox>(view, "ReminderNotificationsBox"));
-                board.Click(Named<Button>(view, "SaveButton"));
-                Dispatcher.UIThread.RunJobs();
-                Assert.AreEqual(SettingsPageViewModel.SavedNotice, board.Shell.Notice);
+                try
+                {
+                    board.Click(Named<RadioButton>(view, "DarkChoice"));
+                    Box(view, "Settings.FileDrawerThreshold").Value = 7;
+                    Named<ComboBox>(view, "UpdateChannelBox").SelectedIndex = 1;
+                    board.Click(Named<CheckBox>(view, "CheckAtStartBox"));
+                    board.Press(Key.A, RawInputModifiers.Alt);
+                    Box(view, "Settings.LongReviewDays").Value = 150;
+                    Box(view, "Settings.ReminderDaysAhead").Value = 12;
+                    board.Click(Named<CheckBox>(view, "ReminderNotificationsBox"));
+                    board.Click(Named<Button>(view, "SaveButton"));
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.AreEqual(SettingsPageViewModel.SavedNotice, board.Shell.Notice);
+                }
+                finally
+                {
+                    // The saved Dark repainted the application; the next test starts as the app does.
+                    AppTheme.Of(Application.Current!).Appearance = Appearance.System;
+                }
             });
         }
 
         using DiskLibrarySession reread = OpenSession();
         Assert.AreEqual(
-            "System, drawer 7, long 150, revision 14, rejection 30, reminders True 12, Preview, check False",
+            "Dark, drawer 7, long 150, revision 14, rejection 30, reminders True 12, Preview, check False",
             SettingsCopy.Line(reread.Settings));
+    }
+
+    // Numbers typed into the boxes, the last still being typed, are saved by
+    // the window's save key and read back from disk; a number above the
+    // range is brought into it, as today's NumericUpDown did.
+    [TestMethod]
+    public void TypedNumbersAreSavedByTheSaveKey()
+    {
+        using (DiskLibrarySession session = OpenSession())
+        {
+            (string notice, string shownInRange) = Headless.Run(() =>
+            {
+                using BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light, DefaultWidth, DefaultHeight);
+                Assert.IsTrue(board.Shell.Navigator.GoAsync(new PageRequest(PageKey.Settings, Section: SettingsPageViewModel.AttentionSection)).GetAwaiter().GetResult());
+                Dispatcher.UIThread.RunJobs();
+                SettingsPageView view = PageView(board);
+                TypeInto(board, view, "Settings.LongReviewDays", "800");
+                TypeInto(board, view, "Settings.RevisionWarningDays", "21");
+                TypeInto(board, view, "Settings.RecentRejectionDays", "45");
+                board.Press(Key.S, RawInputModifiers.Control);
+                Dispatcher.UIThread.RunJobs();
+                return (board.Shell.Notice, Box(view, "Settings.LongReviewDays").Value?.ToString() ?? "empty");
+            });
+
+            Assert.AreEqual(SettingsPageViewModel.SavedNotice, notice);
+            Assert.AreEqual("730", shownInRange);
+        }
+
+        using DiskLibrarySession reread = OpenSession();
+        Assert.AreEqual(
+            "System, drawer 3, long 730, revision 21, rejection 45, reminders False 3, Stable, check True",
+            SettingsCopy.Line(reread.Settings));
+    }
+
+    // Opening the page and walking its tabs is no edit: the rail leaves it.
+    // An edit keeps the page when the rail is clicked, and the notice strip
+    // offers Save and Discard; Discard drops the edit and the page may go.
+    [TestMethod]
+    public void UnsavedChangesKeepThePageUntilDiscarded()
+    {
+        using DiskLibrarySession session = OpenSession();
+        string before = SettingsCopy.Line(session.Settings);
+
+        List<string> problems = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            using BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light, DefaultWidth, DefaultHeight);
+            INavigator navigator = board.Shell.Navigator;
+            Assert.IsTrue(navigator.GoAsync(new PageRequest(PageKey.Settings)).GetAwaiter().GetResult());
+            Dispatcher.UIThread.RunJobs();
+            foreach (Key letter in new[] { Key.A, Key.O, Key.I, Key.G })
+            {
+                board.Press(letter, RawInputModifiers.Alt);
+            }
+
+            if (!navigator.GoAsync(new PageRequest(PageKey.Board)).GetAwaiter().GetResult())
+            {
+                found.Add("A page only looked at was not left");
+            }
+
+            Assert.IsTrue(navigator.GoAsync(new PageRequest(PageKey.Settings)).GetAwaiter().GetResult());
+            Dispatcher.UIThread.RunJobs();
+            SettingsPageView view = PageView(board);
+            board.Click(Named<RadioButton>(view, "LightChoice"));
+            if (navigator.GoAsync(new PageRequest(PageKey.Board)).GetAwaiter().GetResult())
+            {
+                found.Add("The edited page was left without a word");
+            }
+
+            Dispatcher.UIThread.RunJobs();
+            Control? notice = board.Window.GetVisualDescendants().OfType<Control>()
+                .FirstOrDefault(control => control.IsEffectivelyVisible && AutomationProperties.GetAutomationId(control) == "Notice." + SettingsPageViewModel.UnsavedNoticeKey);
+            if (notice is null)
+            {
+                found.Add("No unsaved-changes notice is shown");
+                return found;
+            }
+
+            Easing.WaitUntilSteady(board.Window);
+            Pictures.Save(board.Window, "settings-unsaved-light", TestContext);
+            string buttons = string.Join(" ", notice.GetVisualDescendants().OfType<Button>().Select(button => AutomationProperties.GetName(button)));
+            if (buttons != "Save Discard")
+            {
+                found.Add("The notice's buttons are " + buttons);
+            }
+
+            board.Click(notice.GetVisualDescendants().OfType<Button>().Single(button => AutomationProperties.GetName(button) == SettingsPageViewModel.DiscardActionLabel));
+            Dispatcher.UIThread.RunJobs();
+            if (Named<RadioButton>(view, "FollowSystemChoice").IsChecked != true)
+            {
+                found.Add("Discard did not show the saved appearance again");
+            }
+
+            if (!navigator.GoAsync(new PageRequest(PageKey.Board)).GetAwaiter().GetResult())
+            {
+                found.Add("The page was not left after Discard");
+            }
+
+            Dispatcher.UIThread.RunJobs();
+            if (board.Window.GetVisualDescendants().Any(control => control is Control shown && shown.IsEffectivelyVisible && AutomationProperties.GetAutomationId(shown) == "Notice." + SettingsPageViewModel.UnsavedNoticeKey))
+            {
+                found.Add("The notice stayed after the page was left");
+            }
+
+            return found;
+        });
+
+        Assert.IsEmpty(problems, string.Join(Environment.NewLine, problems));
+        Assert.AreEqual(before, SettingsCopy.Line(session.Settings));
+    }
+
+    // Every stop Tab reaches on the two tabs built, the number boxes' text
+    // included, is named for a screen reader; each box by its words and unit.
+    [TestMethod]
+    public void EveryStopOnTheBuiltTabsIsNamed()
+    {
+        using DiskLibrarySession session = OpenSession();
+
+        List<string> found = Headless.Run(() =>
+        {
+            var lines = new List<string>();
+            using BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light, DefaultWidth, DefaultHeight);
+            Assert.IsTrue(board.Shell.Navigator.GoAsync(new PageRequest(PageKey.Settings)).GetAwaiter().GetResult());
+            Dispatcher.UIThread.RunJobs();
+            SettingsPageView view = PageView(board);
+            var model = (SettingsPageViewModel)view.DataContext!;
+            foreach (Key letter in new[] { Key.G, Key.A })
+            {
+                board.Press(letter, RawInputModifiers.Alt);
+                int stops = 0;
+                foreach (Control stop in FocusWalk.Tab(board.Window, 60).Where(stop => stop.GetVisualAncestors().Contains(view)))
+                {
+                    stops++;
+                    string name = Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(stop).GetName();
+                    if (string.IsNullOrWhiteSpace(name))
+                    {
+                        lines.Add($"{letter}: {stop.GetType().Name} {AutomationProperties.GetAutomationId(stop)} has no name");
+                    }
+
+                    NumericUpDown? box = stop.GetVisualAncestors().OfType<NumericUpDown>().FirstOrDefault();
+                    if (box is not null && box.DataContext is NumberSetting number && name != number.AccessibleName)
+                    {
+                        lines.Add($"{letter}: the box {number.AutomationId} is named \"{name}\", not \"{number.AccessibleName}\"");
+                    }
+                }
+
+                if (stops == 0)
+                {
+                    lines.Add($"{letter}: Tab reaches nothing on the page");
+                }
+            }
+
+            Assert.IsFalse(model.IsEdited, "Walking the page edited it.");
+            return lines;
+        });
+
+        Assert.IsEmpty(found, string.Join(Environment.NewLine, found));
+    }
+
+    // Gives a box the keyboard, selects its text and types over it.
+    private static void TypeInto(BoardWindow board, SettingsPageView view, string automationId, string text)
+    {
+        TextBox box = Box(view, automationId).GetVisualDescendants().OfType<TextBox>().First();
+        box.Focus(NavigationMethod.Tab);
+        box.SelectAll();
+        Dispatcher.UIThread.RunJobs();
+        PaperRoute.Desktop.Tests.Input.Keyboard.Type(board.Window, text);
     }
 
     // A saved appearance repaints the window at once, Dark then Light; the
@@ -332,9 +508,12 @@ public sealed class SettingsPageViewTests : StorageCheckedTests
             Assert.IsTrue(board.Shell.Navigator.GoAsync(new PageRequest(PageKey.Settings, Section: SettingsPageViewModel.AttentionSection)).GetAwaiter().GetResult());
             Dispatcher.UIThread.RunJobs();
             SettingsPageView view = PageView(board);
-            var model = (SettingsPageViewModel)view.DataContext!;
-            model.LongReview.Value = null;
+            TextBox typed = Box(view, "Settings.LongReviewDays").GetVisualDescendants().OfType<TextBox>().First();
+            typed.Focus(NavigationMethod.Tab);
+            typed.SelectAll();
+            board.Press(Key.Back);
             Dispatcher.UIThread.RunJobs();
+            Assert.IsNull(((SettingsPageViewModel)view.DataContext!).LongReview.Value, "The box cleared from the keyboard is not empty.");
             board.Press(Key.G, RawInputModifiers.Alt);
 
             board.Click(Named<Button>(view, "SaveButton"));
@@ -345,7 +524,11 @@ public sealed class SettingsPageViewTests : StorageCheckedTests
             bool focused = board.Window.FocusManager?.GetFocusedElement() is Visual focus && (ReferenceEquals(focus, box) || focus.GetVisualAncestors().Contains(box));
             Easing.WaitUntilSteady(board.Window);
             Pictures.Save(board.Window, "settings-refused-light", TestContext);
-            return (Named<TabControl>(view, "SettingsTabs").SelectedIndex, shown, focused, board.Shell.Notice);
+            var result = (Named<TabControl>(view, "SettingsTabs").SelectedIndex, shown, focused, board.Shell.Notice);
+
+            // The edit is dropped, so the window may close.
+            board.Click(Named<Button>(view, "CancelButton"));
+            return result;
         });
 
         Assert.AreEqual(1, selected, "Attention & reminders is selected.");

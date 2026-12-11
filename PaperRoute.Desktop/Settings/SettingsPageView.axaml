@@ -19,13 +19,13 @@
     access key are the view's (SettingsPageView.axaml.cs).
   -->
   <UserControl.DataTemplates>
-    <!-- One number (AddSettingRow, SettingsForm.vb:1756-1793): the words, the box, the unit, and the problem beside them. -->
+    <!-- One number (AddSettingRow, SettingsForm.vb:1756-1793): the words, the box, the unit, and the problem beside them. A number typed outside the range is brought into it, as today's NumericUpDown did on leaving the box. -->
     <DataTemplate DataType="settings:NumberSetting">
       <Grid Classes="settings-row" ColumnDefinitions="260,150,Auto,*">
         <TextBlock Grid.Column="0" Classes="settings-label" Text="{Binding Label}" />
         <NumericUpDown Grid.Column="1" Classes="settings-number"
                        Value="{Binding Value}" Minimum="{Binding Lowest}" Maximum="{Binding Highest}"
-                       Increment="1" FormatString="0" ParsingNumberStyle="Integer"
+                       Increment="1" FormatString="0" ParsingNumberStyle="Integer" ClipValueToMinMax="True"
                        AutomationProperties.AutomationId="{Binding AutomationId}"
                        AutomationProperties.Name="{Binding AccessibleName}"
                        AutomationProperties.HelpText="{Binding Problem}" />
