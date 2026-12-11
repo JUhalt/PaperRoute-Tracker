@@ -2,6 +2,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ManuscriptPipeline.Models;
+using PaperRoute.ViewModels.Notices;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.ViewModels.Settings;
@@ -16,7 +17,9 @@ namespace PaperRoute.ViewModels.Settings;
 // What it keeps from today's window: the same words, ranges and defaults
 // (LoadValues, :1796-1871; ApplyTo, :1892-1970); one Save for every tab,
 // written from a copy so that a failed save changes nothing PaperRoute is
-// using (SaveSettings, :1995-2034); Cancel drops the copy. What changes:
+// using (SaveSettings, :1995-2034); Cancel drops the copy; unsaved changes
+// are never left behind unseen (the dialog was modal; the page refuses a
+// leave and offers Save or Discard, CanLeaveAsync). What changes:
 // the page is made afresh on each visit (the catalog's Settings row is not
 // kept), so it remembers nothing of the last; a link's section selects a
 // tab where the window scrolled to a card (OnShown, :149-163); a theme
@@ -51,7 +54,19 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
     public const string ReadOnlyNotice = "PaperRoute did not save the preferences: this library is read-only, and nothing changed here is saved.";
     public const string RefusedNoticeStart = "PaperRoute did not save the preferences. ";
 
+    // The notice a leave with unsaved changes shows, and its two buttons.
+    // Today's Preferences was a dialog: nothing else in the window could be
+    // reached until Save or Cancel closed it, so its changes were never left
+    // behind unseen. The page stays instead and asks for one of the two.
+    public const string UnsavedNoticeKey = "Settings.Unsaved";
+    public const string UnsavedNotice = "Your changes to the preferences are not saved. Save them, or discard them, before you leave Settings.";
+    public const string SaveActionLabel = "Save";
+    public const string DiscardActionLabel = "Discard";
+
     private readonly ShellServices _services;
+
+    // The unsaved-changes notice is in the strip.
+    private bool _unsavedShown;
 
     // Whether the page listens to the session and the busy flag: while it is
     // shown only, so a page left holds no handler (IPage.Hidden).
@@ -229,10 +244,27 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
         _services.Session.LibraryChanged -= OnLibraryChanged;
         _services.Busy.PropertyChanged -= OnBusyChanged;
         _listening = false;
+        WithdrawUnsaved();
     }
 
-    // Leaving drops the copy, as closing today's window did: nothing is asked.
-    public ValueTask<bool> CanLeaveAsync() => ValueTask.FromResult(true);
+    // The leave guard. Unsaved changes keep the page, and the notice strip
+    // offers Save and Discard; after either the page may be left. Cancel
+    // drops the changes first, so it always leaves.
+    public ValueTask<bool> CanLeaveAsync()
+    {
+        if (!IsEdited)
+        {
+            return ValueTask.FromResult(true);
+        }
+
+        _services.Interactions.Show(new StandingNotice(
+            UnsavedNoticeKey,
+            UnsavedNotice,
+            NoticeKind.Warning,
+            [new NoticeAction(SaveActionLabel, SaveSettingsCommand), new NoticeAction(DiscardActionLabel, DiscardCommand)]));
+        _unsavedShown = true;
+        return ValueTask.FromResult(false);
+    }
 
     // The tab a section names: General with none, or with one no tab has.
     public int TabIndexFor(string? section)
@@ -290,7 +322,8 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
 
         IsSaving = true;
         UpdateCanSave();
-        bool saved;
+        bool saved = false;
+        Exception? failure = null;
         AppSettings target = _services.Session.Settings;
         Kept before = Kept.From(target);
         try
@@ -309,10 +342,12 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
                 saved = await _services.Online.SaveSettingsAsync();
             }
         }
-        catch
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            before.Restore(target);
-            throw;
+            // Today's save catches every exception and names it
+            // (SettingsForm.vb:2010-2026); the session lets through what is
+            // not an IOException or UnauthorizedAccessException.
+            failure = ex;
         }
         finally
         {
@@ -323,7 +358,10 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
         if (!saved)
         {
             before.Restore(target);
-            _services.Interactions.Notice(_services.Session.IsReadOnly ? ReadOnlyNotice : FailedNotice);
+            _services.Interactions.Notice(
+                failure is not null ? FailedNotice + " " + failure.Message
+                : _services.Session.IsReadOnly ? ReadOnlyNotice
+                : FailedNotice);
             return;
         }
 
@@ -341,11 +379,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
     [RelayCommand]
     private async Task CancelAsync()
     {
-        if (IsLoaded && !_services.Busy.IsLibraryBusy)
-        {
-            Fill(_services.Session.Settings);
-        }
-
+        Discard();
         if (_services.Navigator.BackTarget is not null)
         {
             await _services.Navigator.GoBackAsync();
@@ -358,6 +392,42 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
 
     [RelayCommand]
     private Task SaveSettingsAsync() => SaveAsync();
+
+    // Discard, the unsaved-changes notice's button, and the first half of
+    // Cancel: the copy shows the settings again and the page may be left.
+    // While library work runs nothing is read; the copy is then only marked
+    // unedited, and the next LibraryChanged fills it.
+    [RelayCommand]
+    private void Discard()
+    {
+        if (IsLoaded && !_services.Busy.IsLibraryBusy)
+        {
+            Fill(_services.Session.Settings);
+        }
+        else
+        {
+            IsEdited = false;
+        }
+    }
+
+    // The copy is no longer edited (saved, discarded or filled again): the
+    // unsaved-changes notice goes.
+    partial void OnIsEditedChanged(bool value)
+    {
+        if (!value)
+        {
+            WithdrawUnsaved();
+        }
+    }
+
+    private void WithdrawUnsaved()
+    {
+        if (_unsavedShown)
+        {
+            _unsavedShown = false;
+            _services.Interactions.Withdraw(UnsavedNoticeKey);
+        }
+    }
 
     // Writes the copy into a settings object (ApplyTo, :1892-1941): these two
     // tabs' values only; what the other tabs hold is left as it is.

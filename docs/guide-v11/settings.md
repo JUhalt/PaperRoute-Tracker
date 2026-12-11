@@ -11,9 +11,9 @@ The **Online** button above **Settings** in the rail opens the page on its **Onl
 
 To move between tabs, click a tab, press **Ctrl+Tab** for the next tab or **Ctrl+Shift+Tab** for the one before, or hold **Alt** (**Option** on a Mac) and press the tab's underlined letter: **G**eneral, **A**ttention & reminders, **O**nline services, A**I** assistant. In the row of tabs, the arrow keys move from tab to tab as well.
 
-One **Save** at the foot of the page saves every tab at once; **Ctrl+S** (**Command-S** on a Mac) saves too. **Cancel** drops your changes and returns to the page you came from. Leaving Settings any other way, from the rail or with **Back**, also drops changes you have not saved.
+One **Save** at the foot of the page saves every tab at once; **Ctrl+S** (**Command-S** on a Mac) saves too. **Cancel** drops your changes and returns to the page you came from. If you try to leave Settings any other way, from the rail or with **Back**, while changes are not saved, Settings stays open and the notice under the page offers **Save** and **Discard**; choose one, then go where you were going.
 
-If a box holds something PaperRoute can't save, such as a box left empty, Save selects that box's tab, says what to enter beside the box, and saves nothing until you correct it.
+A number typed above or below a box's range is brought into the range. If a box holds something PaperRoute can't save, such as a box left empty, Save selects that box's tab, says what to enter beside the box, and saves nothing until you correct it.
 
 ### General
 

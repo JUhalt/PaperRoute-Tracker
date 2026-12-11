@@ -331,19 +331,112 @@ public sealed class SettingsPageViewModelTests
         Assert.IsTrue(again.IsFollowSystem);
     }
 
-    // Leaving drops the copy, as closing today's window did: nothing is asked.
+    // An untouched page is left without a word.
     [TestMethod]
-    public void LeavingAnEditedPageIsAllowedAndSavesNothing()
+    public void LeavingAnUntouchedPageAsksNothing()
+    {
+        var session = new SettingsSession();
+        var harness = new SettingsHarness(session);
+        harness.Page.SelectedTabIndex = 1;
+
+        Assert.IsTrue(harness.Navigator.GoAsync(new PageRequest(PageKey.Board)).GetAwaiter().GetResult());
+
+        Assert.IsEmpty(harness.Notices.Shown);
+        Assert.IsEmpty(session.Saves);
+    }
+
+    // Today's Preferences was a dialog, so its changes could not be left
+    // behind unseen. A leave with unsaved changes keeps the page and offers
+    // Discard and Save in the notice strip; Discard drops the copy, and then
+    // the page may be left, with nothing saved.
+    [TestMethod]
+    public void LeavingAnEditedPageStaysAndOffersDiscard()
     {
         var session = new SettingsSession();
         var harness = new SettingsHarness(session);
         harness.Page.LongReview.Value = 31;
 
-        Assert.IsTrue(harness.Page.CanLeaveAsync().AsTask().GetAwaiter().GetResult());
-        Assert.IsTrue(harness.Navigator.GoAsync(new PageRequest(PageKey.Board)).GetAwaiter().GetResult());
+        Assert.IsFalse(harness.Navigator.GoAsync(new PageRequest(PageKey.Board)).GetAwaiter().GetResult(), "The edited page was left.");
 
+        Assert.AreSame(harness.Page, harness.Navigator.CurrentPage);
+        Assert.AreEqual(31m, harness.Page.LongReview.Value, "The edits are kept.");
+        PaperRoute.ViewModels.Notices.StandingNotice notice = harness.Notices.Shown.Single();
+        Assert.AreEqual(SettingsPageViewModel.UnsavedNoticeKey, notice.Key);
+        Assert.AreEqual(SettingsPageViewModel.UnsavedNotice, notice.Text);
+        Assert.AreEqual(PaperRoute.ViewModels.Notices.NoticeKind.Warning, notice.Kind);
+        Assert.AreEqual("Save Discard", string.Join(" ", notice.Actions.Select(action => action.Label)));
+
+        notice.Actions[1].Command.Execute(null);
+
+        CollectionAssert.AreEqual(new[] { SettingsPageViewModel.UnsavedNoticeKey }, harness.Notices.Withdrawn);
+        Assert.AreEqual(90m, harness.Page.LongReview.Value, "Discard shows the saved value again.");
+        Assert.IsFalse(harness.Page.IsEdited);
+        Assert.IsTrue(harness.Navigator.GoAsync(new PageRequest(PageKey.Board)).GetAwaiter().GetResult());
         Assert.IsEmpty(session.Saves);
         Assert.AreEqual(90, session.Settings.LongReviewThresholdDays);
+    }
+
+    // The notice's Save saves every tab, withdraws the notice, and the page
+    // may then be left; a save that fails keeps the page and the notice.
+    [TestMethod]
+    public void TheUnsavedNoticesSaveSavesAndThenThePageMayBeLeft()
+    {
+        var session = new SettingsSession { SaveAnswer = false };
+        var harness = new SettingsHarness(session);
+        harness.Page.RecentRejection.Value = 50;
+        Assert.IsFalse(harness.Page.CanLeaveAsync().AsTask().GetAwaiter().GetResult());
+        var save = (CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)harness.Notices.Shown.Single().Actions[0].Command;
+
+        save.ExecuteAsync(null).GetAwaiter().GetResult();
+        Assert.IsEmpty(harness.Notices.Withdrawn, "A failed save keeps the notice.");
+        Assert.IsFalse(harness.Navigator.GoAsync(new PageRequest(PageKey.Board)).GetAwaiter().GetResult(), "The page was left with its changes unsaved.");
+
+        session.SaveAnswer = true;
+        save.ExecuteAsync(null).GetAwaiter().GetResult();
+
+        Assert.AreEqual(50, session.Settings.RecentRejectionThresholdDays);
+        Assert.AreEqual(SettingsPageViewModel.SavedNotice, harness.Notices.Notices.Last());
+        Assert.Contains(SettingsPageViewModel.UnsavedNoticeKey, harness.Notices.Withdrawn);
+        Assert.IsTrue(harness.Navigator.GoAsync(new PageRequest(PageKey.Board)).GetAwaiter().GetResult());
+    }
+
+    // Cancel always leaves, while library work runs too; the notice goes.
+    [TestMethod]
+    public void CancelLeavesAnEditedPageWhileTheLibraryIsBusy()
+    {
+        var session = new SettingsSession();
+        var harness = new SettingsHarness(session);
+        harness.Page.FileDrawerThreshold.Value = 9;
+        Assert.IsFalse(harness.Page.CanLeaveAsync().AsTask().GetAwaiter().GetResult());
+        session.SetWorking(true);
+
+        harness.Page.CancelCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+
+        Assert.AreEqual(PageKey.Board, harness.Navigator.Current?.Page);
+        Assert.Contains(SettingsPageViewModel.UnsavedNoticeKey, harness.Notices.Withdrawn);
+        Assert.IsEmpty(session.Saves);
+    }
+
+    // A save that throws (the session lets through what is not an
+    // IOException or UnauthorizedAccessException) is named in the status
+    // line, as today's message box named it (SettingsForm.vb:2010-2026), and
+    // nothing in use changes.
+    [TestMethod]
+    public void ASaveThatThrowsIsNamedAndChangesNothingInUse()
+    {
+        var session = new SettingsSession { DuringSave = () => throw new InvalidOperationException("The settings folder is gone.") };
+        string before = SettingsCopy.Line(session.Settings);
+        var harness = new SettingsHarness(session);
+        harness.Page.IsDark = true;
+        harness.Page.ReminderDaysAhead.Value = 20;
+
+        harness.Save();
+
+        Assert.AreEqual(SettingsPageViewModel.FailedNotice + " The settings folder is gone.", harness.Notices.Notices.Last());
+        Assert.AreEqual(before, SettingsCopy.Line(session.Settings));
+        Assert.IsTrue(harness.Page.IsEdited, "The page keeps what was chosen.");
+        Assert.IsTrue(harness.Page.CanSave, "Save can be tried again.");
+        Assert.IsFalse(harness.Page.IsSaving);
     }
 
     // While library work runs the page reads nothing and cannot save; it
