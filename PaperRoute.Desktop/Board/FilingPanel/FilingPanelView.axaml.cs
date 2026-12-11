@@ -15,13 +15,26 @@ namespace PaperRoute.Desktop.Board.FilingPanel;
 // - an arrow key on a button goes to the panel's stop before it (Left, Up)
 //   or after it (Right, Down), and no further; in the box the arrows, Home
 //   and End edit the text (the shelf's arrow keys stand aside for the panel,
-//   ShelfView).
+//   ShelfView);
+// - the menu key on a button opens nothing, as on today's window's buttons:
+//   the card's own parts are set aside, and Avalonia would otherwise raise
+//   the context request from the button up to the card's right-click menu,
+//   at the pointer. The reason box keeps its own text menu.
 public partial class FilingPanelView : UserControl
 {
     public FilingPanelView()
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnPanelKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, OnPanelKeyUp, RoutingStrategies.Tunnel);
+    }
+
+    private static void OnPanelKeyUp(object? sender, KeyEventArgs e)
+    {
+        if (!e.Handled && e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None && e.Source is not TextBox)
+        {
+            e.Handled = true;
+        }
     }
 
     // The panel's tab stops in Tab order (box, Move, Cancel), those that can

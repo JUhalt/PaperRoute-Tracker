@@ -104,7 +104,7 @@ public sealed partial class BoardViewModel
     public Task<bool> FileCardAsync(CardViewModel card, string? reason)
     {
         ArgumentNullException.ThrowIfNull(card);
-        return WriteAsync(card, CardAction.MoveToFileDrawer, record => FilingSteps.File(record, reason, CoreClock.Now), MovedStart, MovedEnd);
+        return WriteAsync(card, CardAction.MoveToFileDrawer, ManuscriptLocation.Pipeline, record => FilingSteps.File(record, reason, CoreClock.Now), MovedStart, MovedEnd);
     }
 
     // Restore to Pipeline (Form1.vb:3867-3917): no question; the card's live
@@ -112,7 +112,7 @@ public sealed partial class BoardViewModel
     public Task<bool> RestoreCardAsync(CardViewModel card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        return WriteAsync(card, CardAction.RestoreToPipeline, record => FilingSteps.Restore(record, CoreClock.Now), RestoredStart, RestoredEnd);
+        return WriteAsync(card, CardAction.RestoreToPipeline, ManuscriptLocation.FileDrawer, record => FilingSteps.Restore(record, CoreClock.Now), RestoredStart, RestoredEnd);
     }
 
     // The menu's item: Move opens the panel, Restore writes at once.
@@ -122,7 +122,7 @@ public sealed partial class BoardViewModel
         return Task.CompletedTask;
     }
 
-    private async Task<bool> WriteAsync(CardViewModel card, CardAction action, Func<Manuscript, UndoToken> step, string start, string end)
+    private async Task<bool> WriteAsync(CardViewModel card, CardAction action, ManuscriptLocation from, Func<Manuscript, UndoToken> step, string start, string end)
     {
         // Checked again as it runs: a panel or a menu is not held by the
         // window's input gate.
@@ -139,8 +139,19 @@ public sealed partial class BoardViewModel
             return false;
         }
 
-        string title = FilingSteps.ResultTitle(record);
         int renders = RenderCount;
+
+        // A card shown on a shelf its record has already left (a render cut
+        // off, see below) writes nothing: the Board renders, so the card goes,
+        // and a record is never filed or restored twice.
+        if (record.Location != from)
+        {
+            RenderOnceAfter(renders);
+            CloseFilingPanelOf(card);
+            return false;
+        }
+
+        string title = FilingSteps.ResultTitle(record);
         Action? Change()
         {
             UndoToken token = step(record);
@@ -148,14 +159,33 @@ public sealed partial class BoardViewModel
         }
 
         SaveOutcome outcome;
+        bool faulted = false;
         SetFilingRuns(true);
         try
         {
             outcome = await LibrarySaveReport.ChangeAndSaveAsync(_session, Interactions ?? SilentInteractions.Instance, Change, CancellationToken.None);
         }
+        catch (Exception fault) when (fault is not OperationCanceledException)
+        {
+            faulted = true;
+            throw;
+        }
         finally
         {
             SetFilingRuns(false);
+
+            // A listener of the session's events threw after the save had
+            // ended (ILibrarySession.SaveAsync; board design N1): the step is
+            // kept, as the save wrote it, and the report has shown the line
+            // read from the session. The listener may have cut off the
+            // Board's own render, so the panel closes and the Board renders
+            // before the fault goes on to the app's error report: the card
+            // leaves its shelf, as after any write.
+            if (faulted)
+            {
+                CloseFilingPanelOf(card);
+                RenderOnceAfter(renders);
+            }
         }
 
         if (outcome.Kind == SaveOutcomeKind.Refused)
@@ -166,13 +196,7 @@ public sealed partial class BoardViewModel
             return false;
         }
 
-        // Today renders after every write (Form1.vb:3862, 3915); a session
-        // that raised LibraryChanged has had the Board render already.
-        if (RenderCount == renders)
-        {
-            Render();
-        }
-
+        RenderOnceAfter(renders);
         CloseFilingPanelOf(card);
         if (outcome.Kind == SaveOutcomeKind.Saved)
         {
@@ -180,6 +204,16 @@ public sealed partial class BoardViewModel
         }
 
         return true;
+    }
+
+    // Today renders after every write (Form1.vb:3862, 3915); a session that
+    // raised LibraryChanged has had the Board render already.
+    private void RenderOnceAfter(int renders)
+    {
+        if (RenderCount == renders)
+        {
+            Render();
+        }
     }
 
     private void CloseFilingPanelOf(CardViewModel card)

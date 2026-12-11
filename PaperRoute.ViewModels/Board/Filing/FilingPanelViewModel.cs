@@ -7,7 +7,7 @@ namespace PaperRoute.ViewModels.Board.Filing;
 // today's Move to File Drawer window (MoveToFileDrawerForm.vb) as a small
 // panel inside the card. Today's question as its heading, the optional
 // reason, Move to File Drawer and Cancel. The reason follows the rules of the
-// Overview's File Drawer card (OverviewSection.FileDrawerReasonText): free
+// Overview's File Drawer card (FileDrawerCard.FileDrawerReasonText): free
 // text, no limit, trimmed when it is written (FilingSteps.File, as
 // MoveToFileDrawerForm.Reason and Form1.vb:3819-3831 trim it).
 //

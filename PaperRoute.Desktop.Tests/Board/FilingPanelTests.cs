@@ -431,6 +431,50 @@ public sealed class FilingPanelTests : StorageCheckedTests
         Assert.AreEqual("Moved to File Drawer. Reason: Not worth another round.", back.History[^2].Note);
     }
 
+    // A listener of LibraryChanged that throws after the save (board design
+    // N1; ILibrarySession.SaveAsync) and so cuts off the Board's own render:
+    // the move is on disk, the save's line is read from the session, the
+    // Board renders and the panel closes before the fault goes on, and the
+    // stale card's second Move writes nothing, so the record is filed once.
+    [TestMethod]
+    public async Task ASaveThatFaultsInAListenerStillLeavesTheCardFiledOnce()
+    {
+        using var clock = new FixedClock(s_instant);
+        WriteLibrary(Papers.Paper("Faulted listener"), Papers.Paper("Another manuscript"));
+        using DiskLibrarySession session = await LoadedSession();
+        bool thrown = false;
+        session.LibraryChanged += (_, _) =>
+        {
+            if (!thrown)
+            {
+                thrown = true;
+                throw new InvalidOperationException("A listener failed.");
+            }
+        };
+        var board = new BoardViewModel(session, new ManualDebouncer(), new QueuedUiDispatcher());
+        var log = new NoticeLog();
+        board.Interactions = log;
+        board.Render();
+        CardViewModel card = board.Shelves[0].Cards.Single(item => item.Title == "Faulted listener");
+        Assert.IsTrue(board.OpenFilingPanel(card));
+
+        InvalidOperationException fault = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => board.FileCardAsync(card, "Once"));
+
+        Assert.AreEqual("A listener failed.", fault.Message);
+        Assert.IsNull(board.Filing, "The panel stayed open on a filed record.");
+        CollectionAssert.AreEqual(new[] { LibrarySaveReport.SavedLocally(clock.Local, null) }, log.Notices);
+        CollectionAssert.AreEqual(new[] { "Another manuscript" }, BoardHarness.Titles(board.Shelves[0]), "The card stayed on the Pipeline.");
+        Assert.AreEqual(string.Empty, card.OffReason(CardAction.MoveToFileDrawer), "Move stayed off after the fault.");
+
+        Assert.IsFalse(await board.FileCardAsync(card, "Twice"), "The stale card filed the record again.");
+        Manuscript record = session.Manuscripts.Single(item => item.Title == "Faulted listener");
+        Assert.AreEqual("Once", record.FileDrawerReason);
+        Assert.AreEqual(1, record.History.Count(item => (item.Note ?? string.Empty).StartsWith(FilingSteps.MovedNote, StringComparison.Ordinal)), "Filed twice.");
+
+        using DiskLibrarySession reread = await LoadedSession();
+        Assert.AreEqual(ManuscriptLocation.FileDrawer, reread.Manuscripts.Single(item => item.Title == "Faulted listener").Location);
+    }
+
     // While a write runs (held on its worker), every card's writing items are
     // off with the busy line, and a second press of the same item writes
     // nothing and says why: two quick presses write once.
@@ -511,6 +555,8 @@ public sealed class FilingPanelTests : StorageCheckedTests
             found.Add($"Arrows, Home, End: text \"{reason.Text}\", caret {reason.CaretIndex}, keyboard on {NameOf(board.Focused())}");
             board.Press(Key.Tab);
             found.Add($"Tab: keyboard on {NameOf(board.Focused())}");
+            board.Press(Key.Apps);
+            found.Add($"Menu key on Move: card menus open {card.MoreMenu.IsOpen} {card.RightClickMenu.IsOpen}, keyboard on {NameOf(board.Focused())}");
             board.Press(Key.Tab);
             found.Add($"Tab: keyboard on {NameOf(board.Focused())}");
             board.Press(Key.Right);
@@ -525,7 +571,7 @@ public sealed class FilingPanelTests : StorageCheckedTests
             board.Press(Key.Apps);
             ChooseMove(board, card);
             board.Press(Key.Apps);
-            found.Add($"Menu key in the box: card menu open {card.MoreMenu.IsOpen}");
+            found.Add($"Menu key in the box: card menus open {card.MoreMenu.IsOpen} {card.RightClickMenu.IsOpen}");
             board.Press(Key.Escape);
             found.Add($"Esc (the box's own menu): panel {card.FilingPanel is not null}, keyboard on {NameOf(board.Focused())}");
             board.Press(Key.Escape);
@@ -548,11 +594,12 @@ public sealed class FilingPanelTests : StorageCheckedTests
                 "Move...: parts shown False, keyboard on TextBox Reason, same height True",
                 "Arrows, Home, End: text \"Not worth it\", caret 0, keyboard on TextBox Reason",
                 "Tab: keyboard on Button Move",
+                "Menu key on Move: card menus open False False, keyboard on Button Move",
                 "Tab: keyboard on Button Cancel",
                 "Right: keyboard on Button Cancel",
                 "Left: keyboard on Button Move",
                 "Esc: panel False, parts shown True, keyboard on More",
-                "Menu key in the box: card menu open False",
+                "Menu key in the box: card menus open False False",
                 "Esc (the box's own menu): panel True, keyboard on TextBox Reason",
                 "Esc: panel False, keyboard on Title",
                 "Enter on Cancel: panel False, keyboard on More, status line unchanged True",
@@ -666,6 +713,32 @@ public sealed class FilingPanelTests : StorageCheckedTests
         Assert.AreEqual("Restored \"" + restored + "\" to the Pipeline.", notice);
         Assert.AreEqual("tab File Drawer", keyboard);
         Assert.AreEqual(ManuscriptLocation.Pipeline, session.Manuscripts.Single(item => item.Title == restored).Location);
+    }
+
+    // Leaving the Board closes nothing (board design 3.1 row 15): an open
+    // panel stays through a page switch with its reason, and the keyboard
+    // comes back to its box (the page host's rule, shell design B8).
+    [TestMethod]
+    public void ThePanelAndItsReasonSurviveAPageSwitch()
+    {
+        using DiskLibrarySession session = OpenExample();
+
+        string row = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            CardView card = board.Card("PipelineShelf", Sleep);
+            card.Part<Button>("More").Focus(NavigationMethod.Tab);
+            Dispatcher.UIThread.RunJobs();
+            ChooseMove(board, card);
+            Keyboard.Type(board.Window, "Kept across pages");
+            Go(board, PageKey.Library);
+            Go(board, PageKey.Board);
+            CardView shown = board.Card("PipelineShelf", Sleep);
+            return $"panel {shown.FilingPanel is not null}, reason \"{shown.FilingPanel?.FindControl<TextBox>("Reason")?.Text}\", keyboard on {NameOf(board.Focused())}";
+        });
+
+        Assert.AreEqual("panel True, reason \"Kept across pages\", keyboard on TextBox Reason", row);
+        Assert.AreEqual(ManuscriptLocation.Pipeline, session.Manuscripts.Single(item => item.Title == Sleep).Location, "The switch wrote.");
     }
 
     // Delete... (CARDMENU) from a card's ⋯: once the card has gone, the
@@ -818,6 +891,14 @@ public sealed class FilingPanelTests : StorageCheckedTests
     {
         Choose(board, card, "Move to File Drawer...");
         Assert.IsTrue(BoardWindow.WaitFor(() => card.FilingPanel is not null && card.FilingPanel.IsKeyboardFocusWithin, s_limit), "The panel did not open with the keyboard in it.");
+    }
+
+    // A page shown as the rail shows it.
+    private static void Go(BoardWindow board, PageKey page)
+    {
+        Task<bool> go = board.Shell.Navigator.GoAsync(new PageRequest(page));
+        Assert.IsTrue(BoardWindow.WaitFor(() => go.IsCompleted, s_limit) && go.Result, $"The navigator did not show {page}.");
+        Dispatcher.UIThread.RunJobs();
     }
 
     private static void Choose(BoardWindow board, CardView card, string header)
