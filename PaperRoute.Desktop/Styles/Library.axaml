@@ -20,8 +20,8 @@
                     as the link buttons draw theirs
   -->
 
-  <!-- The page's line under its title (CreatePageFrame, :1263-1270): SecondaryText, 4 px above and 12 below. -->
-  <Style Selector="TextBlock.page-description">
+  <!-- The page's line under its title (CreatePageFrame, :1263-1270): SecondaryText, 4 px above and 12 below. Named for this page, as every rule here is, so another page's line is not styled from this file. -->
+  <Style Selector="TextBlock.library-description">
     <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
     <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
     <Setter Property="Margin" Value="0,4,0,12" />
