@@ -34,8 +34,8 @@
           <TextBox x:Name="SearchBox" Width="250"
                    Text="{Binding SearchText, Mode=TwoWay}"
                    PlaceholderText="Search titles, journals, authors"
-                   ToolTip.Tip="Search the board (Ctrl+F)"
-                   AutomationProperties.Name="Search the board (Ctrl+F)"
+                   ToolTip.Tip="{Binding SearchName}"
+                   AutomationProperties.Name="{Binding SearchName}"
                    AutomationProperties.AutomationId="BoardSearch">
             <TextBox.InnerLeftContent>
               <Path Margin="10,0,0,0" Width="14" Height="14" VerticalAlignment="Center"
@@ -86,9 +86,9 @@
         <Button x:Name="ViewDeadlines" Classes="link" Margin="0,3,-4,-4" VerticalAlignment="Top"
                 Content="View in Deadlines →"
                 Command="{Binding ViewDeadlinesCommand}"
-                ToolTip.Tip="Open Deadlines (Ctrl+4)"
+                ToolTip.Tip="{Binding ViewDeadlinesToolTip}"
                 AutomationProperties.Name="View in Deadlines"
-                AutomationProperties.HelpText="Opens the Deadlines page (Ctrl+4)."
+                AutomationProperties.HelpText="{Binding ViewDeadlinesHelp}"
                 AutomationProperties.ControlTypeOverride="Hyperlink"
                 AutomationProperties.AutomationId="ViewInDeadlines" />
       </WrapPanel>

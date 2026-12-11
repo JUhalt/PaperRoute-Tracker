@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PaperRoute.ViewModels.Keys;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
 
@@ -147,6 +148,25 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
     public event EventHandler? SearchFocusRequested;
 
     public void RequestSearchFocus() => SearchFocusRequested?.Invoke(this, EventArgs.Empty);
+
+    // The names of the shortcuts the Board's texts give (macOS design MC4a):
+    // the shell's, which sets them before the window shows; the PC's names
+    // until then.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SearchName), nameof(ViewDeadlinesToolTip), nameof(ViewDeadlinesHelp))]
+    private ShortcutNames _shortcutNames = ShortcutNames.Pc;
+
+    // The search box's tooltip and name, "Search the board (Ctrl+F)" as today.
+    public string SearchName => "Search the board (" + ShortcutNames.Search + ")";
+
+    // View in Deadlines' tooltip and description, naming Deadlines' digit
+    // as today: "Open Deadlines (Ctrl+4)", "Opens the Deadlines page (Ctrl+4)."
+    public string ViewDeadlinesToolTip => "Open Deadlines (" + ShortcutNames.Page(DeadlinesDigit) + ")";
+
+    public string ViewDeadlinesHelp => "Opens the Deadlines page (" + ShortcutNames.Page(DeadlinesDigit) + ").";
+
+    // Deadlines' digit in the page catalog (PageCatalog.Standard).
+    private const int DeadlinesDigit = 4;
 
     // The end of every notice a control the trial leaves out gives.
     public const string NotInTrialSuffix = " is not part of the trial.";

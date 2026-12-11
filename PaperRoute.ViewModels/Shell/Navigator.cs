@@ -1,3 +1,4 @@
+using PaperRoute.ViewModels.Keys;
 using PaperRoute.ViewModels.Online;
 using PaperRoute.ViewModels.Session;
 
@@ -20,15 +21,18 @@ public sealed class Navigator : INavigator
     // Shown. Another move is refused meanwhile.
     private bool _moving;
 
-    public Navigator(PageCatalog catalog, ILibrarySession session, IInteractions interactions, IUiDispatcher dispatcher, IDebouncer debouncer)
+    // The shortcut names are the PC's unless the shell gives others (macOS
+    // design MC4a).
+    public Navigator(PageCatalog catalog, ILibrarySession session, IInteractions interactions, IUiDispatcher dispatcher, IDebouncer debouncer, ShortcutNames? shortcutNames = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(session);
         _catalog = catalog;
         _session = session;
-        // The one gate of the app (Stage panel design 2.6): made here, where
-        // the services every page is given are made, from the same session.
-        Services = new ShellServices(session, interactions, this, dispatcher, debouncer, new OnlineGate(session));
+        // The one gate of the app (Stage panel design 2.6) and the one busy
+        // flag: made here, where the services every page is given are made,
+        // from the same session.
+        Services = new ShellServices(session, interactions, this, dispatcher, debouncer, new OnlineGate(session), shortcutNames ?? ShortcutNames.Pc, new LibraryBusy(session));
     }
 
     private enum Move

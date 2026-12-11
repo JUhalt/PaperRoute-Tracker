@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PaperRoute.ViewModels.Board;
+using PaperRoute.ViewModels.Keys;
 using PaperRoute.ViewModels.Notices;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
@@ -57,20 +58,24 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     // catalog's Board row is made to give this Board, the one the window's
     // BoardView shows, so the app never holds a second Board. The dispatcher
     // and the debouncer go to the pages the navigator makes; the Board has
-    // its own.
-    public ShellViewModel(ILibrarySession session, BoardViewModel board, PageCatalog catalog, IUiDispatcher dispatcher, IDebouncer debouncer)
+    // its own. The shortcut names the rail, the Board and every page show are
+    // the PC's unless others are given (macOS design MC4a: the Mac's come
+    // with their Command keys, MC4b).
+    public ShellViewModel(ILibrarySession session, BoardViewModel board, PageCatalog catalog, IUiDispatcher dispatcher, IDebouncer debouncer, ShortcutNames? shortcutNames = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(catalog);
         _session = session;
+        ShortcutNames = shortcutNames ?? ShortcutNames.Pc;
         NoticeStrip.Notice(LoadingText);
         NoticeStrip.PropertyChanged += OnNoticeStripPropertyChanged;
         Board = board;
         Board.Interactions = this;
+        Board.ShortcutNames = ShortcutNames;
 
         var pages = new PageCatalog(catalog.Rows.Select(row => row.Key == PageKey.Board ? row with { Make = _ => board } : row));
-        _navigator = new Navigator(pages, session, this, dispatcher, debouncer);
+        _navigator = new Navigator(pages, session, this, dispatcher, debouncer, ShortcutNames);
         Board.Navigator = _navigator;
 
         // The rail's pages in the catalog's order, each with its Ctrl+digit
@@ -84,7 +89,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         [
             new RailItemViewModel("Online", "Online", shortcut: null, OpenCommand(new PageRequest(PageKey.Settings, Section: OnlineSection))),
             .. pages.Rows.Where(row => row.Place == RailPlace.Foot).Select(PageItem),
-            new RailItemViewModel("Help", "Help", "F1", ShowHelpCommand) { ToolTipLabel = "User Guide" },
+            new RailItemViewModel("Help", "Help", ShortcutNames.Help, ShowHelpCommand) { ToolTipLabel = "User Guide" },
         ];
 
         // Ctrl+1 to Ctrl+6: the page of the catalog's row with that digit
@@ -170,6 +175,14 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     public string Tagline => ProductInfo.Tagline;
 
     public BoardViewModel Board { get; }
+
+    // The names of the window's shortcuts, which the rail, the Board and the
+    // pages (ShellServices.ShortcutNames) show.
+    public ShortcutNames ShortcutNames { get; }
+
+    // Whether library work runs (shell design 2.6), the flag every page reads
+    // through ShellServices.Busy; its behaviour comes with #423.
+    public LibraryBusy Busy => _navigator.Services.Busy;
 
     // The one way to switch pages (shell design 2.3): the rail and the Board's
     // links reach it, and the keys from B7 on.
@@ -285,7 +298,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
     // A rail item for a page of the catalog: its label, icon and Ctrl+digit.
     private RailItemViewModel PageItem(PageCatalogRow row) =>
-        new(row.Label, row.Glyph ?? row.Key.Name, row.Digit is int digit ? "Ctrl+" + digit.ToString(CultureInfo.InvariantCulture) : null, OpenCommand(new PageRequest(row.Key)))
+        new(row.Label, row.Glyph ?? row.Key.Name, row.Digit is int digit ? ShortcutNames.Page(digit) : null, OpenCommand(new PageRequest(row.Key)))
         {
             Page = row.Key,
         };
