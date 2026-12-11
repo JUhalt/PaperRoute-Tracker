@@ -24,7 +24,7 @@ public partial class AuthorsView : UserControl
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble, handledEventsToo: false);
-        AddHandler(DoubleTappedEvent, OnDoubleTapped, RoutingStrategies.Bubble, handledEventsToo: false);
+        AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Bubble, handledEventsToo: false);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -98,11 +98,15 @@ public partial class AuthorsView : UserControl
     }
 
     // A double-click on a row's line opens its editor, as a double-click on
-    // today's list opens Edit (EditManuscriptForm.vb:1511); one on its
-    // buttons is theirs.
-    private void OnDoubleTapped(object? sender, TappedEventArgs e)
+    // today's list opens Edit (EditManuscriptForm.vb:1511): the second press
+    // of the left button, as the Library's table takes it (LibraryView), so
+    // the library save's wait holds it. One on the row's buttons is theirs.
+    private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.Source is not Visual source || Within(source, "authors-row-header") is not { DataContext: AuthorRow row } header)
+        if (e.ClickCount % 2 != 0
+            || e.Source is not Visual source
+            || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
+            || Within(source, "authors-row-header") is not { DataContext: AuthorRow row } header)
         {
             return;
         }
