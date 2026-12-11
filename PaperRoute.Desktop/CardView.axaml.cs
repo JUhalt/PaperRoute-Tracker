@@ -155,8 +155,10 @@ public partial class CardView : UserControl
 
     // The action runs once the menu has closed and given the keyboard back,
     // so a page it opens or a window it shows takes the keyboard from there.
+    // The action is awaited, so a fault in it reaches the dispatcher (and the
+    // app's error report) as a command's does, instead of being dropped.
     private static void Act(CardViewModel card, CardAction action) =>
-        Dispatcher.UIThread.Post(() => _ = card.ActAsync(action), DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(async () => await card.ActAsync(action), DispatcherPriority.Background);
 
     private void WatchMenu(MenuFlyout menu)
     {

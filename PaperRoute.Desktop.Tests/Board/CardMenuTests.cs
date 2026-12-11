@@ -488,6 +488,46 @@ public sealed class CardMenuTests : StorageCheckedTests
             string.Join(Environment.NewLine, rows));
     }
 
+    // An item's action that fails is not dropped: its fault reaches the
+    // dispatcher, where the app's error report hears it, as a command's does.
+    [TestMethod]
+    public void AnItemsFaultReachesTheDispatcher()
+    {
+        using DiskLibrarySession session = OpenExample();
+
+        List<string> heard = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            void Hear(object? sender, DispatcherUnhandledExceptionEventArgs e)
+            {
+                found.Add(e.Exception.GetType().Name + ": " + e.Exception.Message);
+                e.Handled = true;
+            }
+
+            Dispatcher.UIThread.UnhandledException += Hear;
+            try
+            {
+                using BoardWindow board = BoardWindow.Show(session);
+                board.Board.OpenRequested += (_, _) => throw new InvalidOperationException("The open failed.");
+                CardView card = board.Card("PipelineShelf", Sleep);
+                card.OpenMoreMenu();
+                Dispatcher.UIThread.RunJobs();
+                MenuItem open = card.MoreMenu.Items.OfType<MenuItem>().Single(item => (string?)item.Header == "Open");
+                open.Focus(NavigationMethod.Directional);
+                board.Press(Key.Enter);
+                Dispatcher.UIThread.RunJobs();
+            }
+            finally
+            {
+                Dispatcher.UIThread.UnhandledException -= Hear;
+            }
+
+            return found;
+        });
+
+        CollectionAssert.AreEqual(new[] { "InvalidOperationException: The open failed." }, heard, string.Join(Environment.NewLine, heard));
+    }
+
     // Delete... from a card on the example: the typed-word window opens owned
     // by the main window with the box focused; "delete" leaves Delete
     // Manuscript off and Enter presses nothing; DELETE turns it on; it deletes
