@@ -35,7 +35,7 @@ Type in the **Filter** box at the top right. The table shows only the rows whose
 
 When nothing matches, the table says so: No manuscripts match "your text". When the library holds no manuscripts at all, it suggests adding one from the Board or bringing in existing work from Import & Export.
 
-Adding, editing or moving a manuscript elsewhere updates the table the next time it shows, keeping your sort, your filter and the row you selected.
+While the Library shows, a change to the library (a save ending, for example) updates the table at once, keeping your sort, your filter and the row you selected. A change made on another page shows the next time you open the Library, which begins as every visit does.
 
 ### Open a manuscript
 
