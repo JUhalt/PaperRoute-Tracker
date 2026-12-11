@@ -1,15 +1,24 @@
 name: Release
-run-name: "Release - ${{ github.ref_name }}"
+run-name: "${{ github.event_name == 'workflow_dispatch' && format('Release rehearsal {0} ({1}, {2} identity)', github.run_number, inputs.track, inputs.identity) || format('Release - {0}', github.ref_name) }}"
 
+# The release workflow (release design 2.6, build 22 / RW2A): a prepare job,
+# then one build job per row of packaging/release-matrix.json, which tests,
+# packs and keeps the row as a tar file. Master packs only the new app (the
+# maintainer's answer 1); the Windows Forms app ships only as 1.0.x patches
+# from release/v1.0.x, whose own release.yml packs it. The release job, which
+# puts every row into one draft, verifies it and publishes a pushed v tag,
+# comes with RW2B; until then no run makes a draft or publishes anything.
+#
+# Rows, runners, channels and package ids come from the matrix; this file
+# names none of them (ReleaseWorkflowTests.TheReleaseWorkflowTakesItsRowsFromTheMatrix).
 on:
   push:
     tags:
       - 'v*'
-  # A run started by hand (#437). GitHub offers one only when this trigger
-  # is in the default branch's file, so the trigger comes before the
-  # rehearsals that will use it. Until they exist, such a run does nothing:
-  # the job below runs only for a pushed v tag. Nothing reads the inputs
-  # yet; each default is the careful choice.
+  # A run started by hand is a rehearsal (#437): it packs every row under
+  # the version rehearsal-<run number> gives and publishes nothing. The
+  # identity release runs only from master. keep_draft is read by the release
+  # job (RW2B); each default is the careful choice.
   workflow_dispatch:
     inputs:
       track:
@@ -31,20 +40,38 @@ on:
         type: boolean
         default: false
 
+# One tag at a time per tag, and one rehearsal at a time (release design 2.6).
 concurrency:
-  group: release-${{ github.ref }}
+  group: ${{ github.event_name == 'workflow_dispatch' && 'release-rehearsal' || format('release-{0}', github.ref) }}
   cancel-in-progress: false
 
+# Each job asks for what it needs: prepare lists drafts, which takes write
+# access; the build jobs run the test suites and only read.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
-    name: Build, Package, and Release Windows x64
-    # Only a pushed v tag builds, packs and publishes. A run started by hand
-    # skips this job, from whichever branch it is started (#437).
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+  prepare:
+    name: Prepare the release
+    # A pushed v tag, or a rehearsal started by hand; the triggers allow
+    # nothing else, and this says so again.
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      # Drafts are listed only with write access, and step 5 must see them.
+      contents: write
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      numeric_version: ${{ steps.meta.outputs.numeric_version }}
+      track: ${{ steps.meta.outputs.track }}
+      tag: ${{ steps.meta.outputs.tag }}
+      release_name: ${{ steps.meta.outputs.release_name }}
+      notes_path: ${{ steps.meta.outputs.notes_path }}
+      mode: ${{ steps.meta.outputs.mode }}
+      identity: ${{ steps.meta.outputs.identity }}
+      newest: ${{ steps.newer.outputs.newest }}
+      rows: ${{ steps.rows.outputs.rows }}
 
     steps:
       - name: Check out repository
@@ -56,7 +83,8 @@ jobs:
       # their decision of November 21). No other branch counts, not even
       # another release/vA.B.x. This runs before anything is built, for
       # Preview and Stable tags alike. The script fetches the branches,
-      # since the checkout holds only the tagged commit.
+      # since the checkout holds only the tagged commit. A rehearsal has no
+      # tag; step 3 checks its branch for the release identity.
       # GitHub runs this file as it is at the tagged commit, so the check
       # guards only commits that carry it, and a refused tag stays pushed:
       # certification's D1 still checks before tagging. Do not re-run a
@@ -64,6 +92,7 @@ jobs:
       # accepted branch, and a re-run would then publish it, not the merge
       # commit. Tag the merge commit under a new name instead.
       - name: Reject a tag whose commit is not on master or its release branch
+        if: github.event_name == 'push'
         shell: pwsh
         run: ./.github/scripts/Assert-ReleaseTagBranch.ps1 -Tag $env:GITHUB_REF_NAME -Commit $env:GITHUB_SHA
 
@@ -74,22 +103,62 @@ jobs:
         with:
           global-json-file: global.json
 
+      # Every later step and job takes the tag, the release name, the
+      # version and the mode from these outputs; none reads the ref's name
+      # again (ReleaseWorkflowTests.NoStepAfterPrepareReadsTheRefName).
+      # A tag run: the tag's version, which the Desktop, view model, core and
+      # Platform projects must state. The Desktop project says 0.1.0-trial
+      # until the switch (SW1), so every v1.1 tag on master is refused here,
+      # before anything is built. A rehearsal: release design 2.6's values,
+      # from the core's version and this run's number.
       - name: Resolve release metadata
         id: meta
         shell: pwsh
+        env:
+          TRACK_INPUT: ${{ inputs.track }}
+          IDENTITY_INPUT: ${{ inputs.identity }}
         run: |
-          $tag = $env:GITHUB_REF_NAME
-
-          if ($tag -notmatch '^v(?<version>(?<numeric>\d+\.\d+\.\d+)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?)$') {
-              throw "Release tag '$tag' is not a supported PaperRoute version tag."
+          Import-Module ./.github/scripts/ReleaseRules.psm1
+          $matrix = Read-ReleaseMatrix
+          function Read-Project([string] $Path) {
+              $project = [xml]::new()
+              $project.XmlResolver = $null
+              $project.Load((Join-Path $env:GITHUB_WORKSPACE $Path))
+              return $project
+          }
+          function Get-ProjectValues([xml] $Project, [string] $Name) {
+              return @($Project.SelectNodes("/Project/PropertyGroup/$Name[not(@Condition)]") | ForEach-Object { $_.InnerText })
           }
 
-          $version = $Matches.version
-          $numericVersion = "$($Matches.numeric).0"
-          $isPrerelease = $version.Contains('-')
-          $channel = if ($isPrerelease) { 'preview' } else { 'stable' }
-
-          $notesPath = "docs/releases/$version.md"
+          if ($env:GITHUB_EVENT_NAME -ceq 'push') {
+              $tag = $env:GITHUB_REF_NAME
+              if ($tag -cnotmatch '^v(?<version>\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?)$') {
+                  throw "Release tag '$tag' is not a supported PaperRoute version tag."
+              }
+              $version = $Matches.version
+              $track = Get-ReleaseTrack -Version $version
+              $mode = 'release'
+              $identity = 'release'
+              $notesPath = "docs/releases/$version.md"
+          } else {
+              $track = $env:TRACK_INPUT
+              $identity = $env:IDENTITY_INPUT
+              $mode = 'rehearsal'
+              if ($identity -ceq 'release' -and $env:GITHUB_REF -cne 'refs/heads/master') {
+                  throw "A rehearsal with the release identity runs only from master; this run is from $env:GITHUB_REF."
+              }
+              $core = @(Get-ProjectValues (Read-Project 'PaperRoute.Core/PaperRoute.Core.vbproj') 'Version')
+              if ($core.Count -ne 1 -or $core[0] -cnotmatch '^(?<a>\d+)\.(?<b>\d+)\.(?<c>\d+)(?:-|$)') {
+                  throw "PaperRoute.Core states no single version a rehearsal can take its A.B.C from."
+              }
+              $version = if ($track -ceq 'preview') { "$($Matches.a).$($Matches.b).$($Matches.c)-rehearsal.$env:GITHUB_RUN_NUMBER" } else { "$($Matches.a).$($Matches.b).$env:GITHUB_RUN_NUMBER" }
+              $tag = "rehearsal-$env:GITHUB_RUN_NUMBER"
+              $notesPath = 'packaging/rehearsal-notes.md'
+          }
+          Confirm-ReleaseVersion -Version $version -Track $track
+          [void] (Get-ReleaseIdentity -Matrix $matrix -Identity $identity)
+          $numericVersion = Get-NumericVersion -Version $version
+          $releaseName = "PaperRoute Tracker $tag"
 
           foreach ($requiredPath in @($notesPath, 'docs/USER_GUIDE.md', 'UPGRADE_NOTES.md', 'LICENSE.txt', 'NOTICE.md', 'THIRD-PARTY-NOTICES.txt')) {
               if (-not (Test-Path -LiteralPath $requiredPath -PathType Leaf) -or
@@ -97,7 +166,7 @@ jobs:
                   throw "Required release document '$requiredPath' is missing or empty."
               }
           }
-          if (-not $isPrerelease) {
+          if ($mode -ceq 'release' -and $track -cne 'preview') {
               foreach ($statusPath in @($notesPath, 'docs/USER_GUIDE.md')) {
                   $text = Get-Content -LiteralPath $statusPath -Raw
                   if ($text -match '(?im)^\s*(?:#{1,6}\s*)?(?:\*\*)?\[?Unreleased\b|\bcurrently unreleased\b') {
@@ -105,377 +174,275 @@ jobs:
                   }
               }
           }
-          $project = [xml]::new()
-          $project.XmlResolver = $null
-          $project.Load((Join-Path $env:GITHUB_WORKSPACE 'ManuscriptPipeline/ManuscriptPipeline.vbproj'))
-          foreach ($pair in @(@('Version', $version), @('AssemblyVersion', $numericVersion), @('FileVersion', $numericVersion))) {
-              $nodes = @($project.SelectNodes("/Project/PropertyGroup/$($pair[0])"))
-              if ($nodes.Count -ne 1 -or $nodes[0].InnerText -cne $pair[1]) {
-                  throw "Project $($pair[0]) must explicitly equal '$($pair[1])'; a tag must not mask stale source metadata."
+          if ($mode -ceq 'release') {
+              # A tag must not mask stale source metadata: each project of the
+              # new app states the tag's version, and an assembly or file
+              # version it states is the tag's numeric version.
+              foreach ($path in 'PaperRoute.Desktop/PaperRoute.Desktop.csproj', 'PaperRoute.ViewModels/PaperRoute.ViewModels.csproj',
+                  'PaperRoute.Core/PaperRoute.Core.vbproj', 'PaperRoute.Platform/PaperRoute.Platform.vbproj') {
+                  $project = Read-Project $path
+                  $stated = @(Get-ProjectValues $project 'Version')
+                  if ($stated.Count -ne 1 -or $stated[0] -cne $version) {
+                      throw "$path must state the Version '$version' of the tag; it states '$($stated -join ', ')'. A tag must not mask stale source metadata."
+                  }
+                  foreach ($name in 'AssemblyVersion', 'FileVersion') {
+                      foreach ($value in @(Get-ProjectValues $project $name)) {
+                          if ($value -cne $numericVersion) { throw "$path states the $name '$value', not the tag's '$numericVersion'." }
+                      }
+                  }
               }
           }
-          # The model and services are in PaperRoute.Core.dll from v1.1, and
-          # the manifests and the User-Agent read the version there.
-          $coreProject = [xml]::new()
-          $coreProject.XmlResolver = $null
-          $coreProject.Load((Join-Path $env:GITHUB_WORKSPACE 'PaperRoute.Core/PaperRoute.Core.vbproj'))
-          foreach ($pair in @(@('Version', $version), @('AssemblyVersion', $numericVersion), @('FileVersion', $numericVersion))) {
-              $nodes = @($coreProject.SelectNodes("/Project/PropertyGroup/$($pair[0])"))
-              if ($nodes.Count -ne 1 -or $nodes[0].InnerText -cne $pair[1]) {
-                  throw "PaperRoute.Core $($pair[0]) must explicitly equal the app's '$($pair[1])'; a tag must not mask stale source metadata."
+          # The packer's pin and the updater every project references are
+          # one Velopack.
+          $projects = @(git ls-files '*.csproj' '*.vbproj')
+          $references = 0
+          foreach ($path in $projects) {
+              foreach ($reference in @((Read-Project $path).SelectNodes('/Project/ItemGroup/PackageReference[@Include="Velopack"]'))) {
+                  $references++
+                  if ($reference.GetAttribute('Version') -cne [string] $matrix.velopack) {
+                      throw "$path references Velopack $($reference.GetAttribute('Version')); the release packs with $($matrix.velopack), and the runtime and the packer must be one version."
+                  }
               }
           }
-          $runtime = @($project.SelectNodes('/Project/ItemGroup/PackageReference[@Include="Velopack"]'))
-          if ($runtime.Count -ne 1 -or $runtime[0].GetAttribute('Version') -cne '1.2.161') {
-              throw 'The runtime and release packager must both use Velopack 1.2.161.'
-          }
+          if ($references -lt 1) { throw 'No project references Velopack; the app cannot update.' }
 
           Write-Host "Tag:        $tag"
-          Write-Host "Version:    $version"
-          Write-Host "Channel:    $channel"
-          Write-Host "Prerelease: $isPrerelease"
+          Write-Host "Name:       $releaseName"
+          Write-Host "Version:    $version ($numericVersion)"
+          Write-Host "Track:      $track"
+          Write-Host "Mode:       $mode, $identity identity"
           Write-Host "Notes:      $notesPath"
 
           "version=$version" >> $env:GITHUB_OUTPUT
           "numeric_version=$numericVersion" >> $env:GITHUB_OUTPUT
-          "channel=$channel" >> $env:GITHUB_OUTPUT
-          "is_prerelease=$($isPrerelease.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "track=$track" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "release_name=$releaseName" >> $env:GITHUB_OUTPUT
           "notes_path=$notesPath" >> $env:GITHUB_OUTPUT
+          "mode=$mode" >> $env:GITHUB_OUTPUT
+          "identity=$identity" >> $env:GITHUB_OUTPUT
 
-      - name: Reject an existing release for this tag
+      # Every release, drafts included (this job may list them), kept for the
+      # next steps. Published releases are never overwritten, and a failed
+      # draft stays for inspection.
+      - name: Reject an existing release with this tag or name
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          RELEASE_NAME: ${{ steps.meta.outputs.release_name }}
         run: |
           $json = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --paginate --slurp
           if ($LASTEXITCODE -ne 0) { throw 'Cannot safely check existing releases.' }
           $pages = ($json | Out-String) | ConvertFrom-Json -NoEnumerate
-          $existing = @($pages | ForEach-Object { $_ } | ForEach-Object { $_ } |
-              Where-Object { $_.tag_name -ceq $env:GITHUB_REF_NAME -or $_.name -ceq "PaperRoute Tracker $env:GITHUB_REF_NAME" })
+          $releases = @($pages | ForEach-Object { $_ } | ForEach-Object { $_ })
+          ConvertTo-Json -InputObject $releases -Depth 10 | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'releases.json') -Encoding utf8NoBOM
+          $existing = @($releases | Where-Object { $_.tag_name -ceq $env:TAG -or $_.name -ceq $env:RELEASE_NAME })
           if ($existing.Count -gt 0) {
               throw 'A matching release already exists. Published releases are never overwritten; inspect any failed draft before a new attempt.'
           }
+          Write-Host "No release carries the tag $env:TAG or the name '$env:RELEASE_NAME' ($($releases.Count) releases read)."
+
+      # Any draft refuses a run (release design 2.6): vpk download with a
+      # write token would take a draft's package as a delta base, and a draft
+      # with this tag would block the upload.
+      - name: Refuse while any draft release exists
+        shell: pwsh
+        run: |
+          $releases = @(Get-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'releases.json') -Raw | ConvertFrom-Json -NoEnumerate | ForEach-Object { $_ })
+          $drafts = @($releases | Where-Object { $null -ne $_ -and [bool] $_.draft })
+          if ($drafts.Count -gt 0) {
+              throw (@($drafts | ForEach-Object { "A draft release is left: $($_.name). Delete it on the Releases page first; it was never published." }) -join ' ')
+          }
+          Write-Host 'No draft release is left.'
 
       # A patch on an older line, such as v1.0.3 after v1.1.0, is not the
-      # newest release on its channel: its delta must not start from the
+      # newest release on its track: its delta must not start from the
       # newer line's package, and it must not become Latest.
-      - name: Find a newer release on this channel
+      - name: Find a newer release on this track
         id: newer
         shell: pwsh
         env:
-          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          $newer = @(./.github/scripts/Get-NewerRelease.ps1 -Version '${{ steps.meta.outputs.version }}' -Repository $env:GITHUB_REPOSITORY)
+          $releases = @(Get-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'releases.json') -Raw | ConvertFrom-Json -NoEnumerate | ForEach-Object { $_ })
+          $newer = @(./.github/scripts/Get-NewerRelease.ps1 -Version $env:VERSION -Release $releases)
           if ($newer.Count -gt 0) {
-              Write-Host "Newer releases on this channel: $($newer -join ', '). No delta, and not Latest."
+              Write-Host "Newer releases on this track: $($newer -join ', '). No delta, and not Latest."
           } else {
-              Write-Host 'No newer release on this channel.'
+              Write-Host 'No newer release on this track.'
           }
           "newest=$(($newer.Count -eq 0).ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
-      - name: Restore dependencies
-        run: dotnet restore ManuscriptPipeline.slnx
+      # WG1: an installed copy reads one page of ten releases. A tag that
+      # would push a channel's newest Stable release (its highest version)
+      # off that page is refused. Every release read above is given, so the
+      # highest version is found wherever GitHub lists it. A rehearsal
+      # publishes nothing and is not checked.
+      - name: Check the update window
+        if: github.event_name == 'push'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $releases = @(Get-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'releases.json') -Raw | ConvertFrom-Json -NoEnumerate | ForEach-Object { $_ })
+          ./.github/scripts/Test-UpdateWindow.ps1 -Version $env:VERSION -Release $releases -Complete
 
       - name: Verify release asset checks with synthetic fixtures
         shell: pwsh
         run: ./ManualCertification/Test-ReleaseAssetVerifier.ps1 -RunName release-ci
 
-      - name: Build release candidate
-        run: >
-          dotnet build
-          ManuscriptPipeline.slnx
-          --configuration Release
-          --no-restore
-          -p:Version="${{ steps.meta.outputs.version }}"
-          -p:ContinuousIntegrationBuild=true
+      - name: Test the pack rules
+        shell: pwsh
+        run: ./ManualCertification/Test-PackRules.ps1
+
+      # The build jobs' rows, as the matrix lists them: the runtime, its
+      # runner, and whether its platform check leaves the file dialog out
+      # (GitHub's hosted Intel Mac never draws the file panel, #451).
+      - name: Emit the rows from the matrix
+        id: rows
+        shell: pwsh
+        run: |
+          Import-Module ./.github/scripts/ReleaseRules.psm1
+          $matrix = Read-ReleaseMatrix
+          $rows = @($matrix.rows | ForEach-Object {
+                  $skip = $_.PSObject.Properties['skipFileDialog']
+                  [ordered] @{ rid = [string] $_.rid; runner = [string] $_.runner; skipFileDialog = ($null -ne $skip -and [bool] $skip.Value) }
+              })
+          $json = ConvertTo-Json -InputObject $rows -Compress -Depth 3
+          Write-Host "Rows: $json"
+          "rows=$json" >> $env:GITHUB_OUTPUT
+
+  # One job per row: the row's two test projects with CI's settings
+  # (Invoke-RowTests.ps1), then the row packed by Pack-PaperRoute.ps1 in
+  # release mode (a tag) or rehearsal mode (a run started by hand) and started
+  # in a window, and the package and its record kept as a tar file, which
+  # keeps the executable mark an artifact's own zip drops. A tag run stops the
+  # other rows at the first failure; a rehearsal lets every row finish.
+  build:
+    name: Build, test and pack ${{ matrix.rid }}
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: ${{ needs.prepare.outputs.mode == 'release' }}
+      matrix:
+        include: ${{ fromJSON(needs.prepare.outputs.rows) }}
+    env:
+      # Avalonia.BuildServices reports build telemetry unless this is set.
+      AVALONIA_TELEMETRY_OPTOUT: "1"
+      PACKED: ${{ github.workspace }}/artifacts/packed-${{ matrix.rid }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore dependencies
+        run: dotnet restore PaperRoute.Desktop.slnx
+
+      - name: Build Release
+        run: dotnet build PaperRoute.Desktop.slnx --configuration Release --no-restore
+
+      # The new app's solution does not hold the core's tests; this builds
+      # them and, through its reference, the core.
+      - name: Build the core tests
+        run: dotnet build PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj --configuration Release
 
       - name: Give the runner a 1920x1080 display
+        if: runner.os == 'Windows'
         # The tests size windows for the certified screens (#93), and the
         # runner's session starts at 1024x768. The script logs the size it
         # got; a display that cannot take it changes nothing.
         shell: pwsh
         continue-on-error: true
         run: ./.github/scripts/Set-RunnerDisplay.ps1
-      - name: Run automated tests
-        shell: pwsh
-        # The runner is disposable, so the file-dialog tests, which leave
-        # Explorer's view state under HKCU, run here too and the gate below
-        # still finds none skipped (#196). The OnScreen tests need an
-        # unlocked desktop in use, so certification runs them by hand.
-        env:
-          PAPERROUTE_FILE_DIALOG_TESTS: "1"
-        run: |
-          dotnet test PaperRoute.Tests/PaperRoute.Tests.vbproj --configuration Release --no-build --no-restore `
-              --filter 'TestCategory!=OnScreen' `
-              --logger 'trx;LogFileName=PaperRoute.Tests.trx' --results-directory "$env:GITHUB_WORKSPACE/TestResults"
-          if ($LASTEXITCODE -ne 0) { throw 'The automated test run failed.' }
-          $trx = [xml]::new()
-          $trx.XmlResolver = $null
-          $trx.Load((Join-Path $env:GITHUB_WORKSPACE 'TestResults/PaperRoute.Tests.trx'))
-          $counters = $trx.SelectSingleNode('//*[local-name()="ResultSummary"]/*[local-name()="Counters"]')
-          if ($null -eq $counters -or [int] $counters.GetAttribute('total') -lt 1 -or
-              [int] $counters.GetAttribute('passed') -ne [int] $counters.GetAttribute('total')) {
-              throw 'Release tests must all pass, with none skipped or inconclusive.'
-          }
-          "Release tests, PaperRoute.Tests: $($counters.GetAttribute('passed')) passed; none skipped." >> $env:GITHUB_STEP_SUMMARY
 
-      # The core's own tests (core stage 2), under the same rule: a release
-      # needs every test in both projects passed, none skipped.
+      # The row-test script (build 22 / RT1) holds CI's settings for each row;
+      # every test must pass, none skipped or inconclusive.
       - name: Run core tests
         shell: pwsh
-        run: |
-          dotnet test PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj --configuration Release --no-build --no-restore `
-              --logger 'trx;LogFileName=PaperRoute.Core.Tests.trx' --results-directory "$env:GITHUB_WORKSPACE/TestResults"
-          if ($LASTEXITCODE -ne 0) { throw 'The core test run failed.' }
-          $passed = 0
-          foreach ($name in 'PaperRoute.Tests', 'PaperRoute.Core.Tests') {
-              $trx = [xml]::new()
-              $trx.XmlResolver = $null
-              $trx.Load((Join-Path $env:GITHUB_WORKSPACE "TestResults/$name.trx"))
-              $counters = $trx.SelectSingleNode('//*[local-name()="ResultSummary"]/*[local-name()="Counters"]')
-              if ($null -eq $counters -or [int] $counters.GetAttribute('total') -lt 1 -or
-                  [int] $counters.GetAttribute('passed') -ne [int] $counters.GetAttribute('total')) {
-                  throw "Release tests must all pass, with none skipped or inconclusive ($name)."
-              }
-              $passed += [int] $counters.GetAttribute('passed')
-              if ($name -ceq 'PaperRoute.Core.Tests') {
-                  "Release tests, PaperRoute.Core.Tests: $($counters.GetAttribute('passed')) passed; none skipped." >> $env:GITHUB_STEP_SUMMARY
-              }
-          }
-          "Release tests: $passed passed in the two projects; none skipped." >> $env:GITHUB_STEP_SUMMARY
+        run: ./.github/scripts/Invoke-RowTests.ps1 -Project PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj -Rid ${{ matrix.rid }}
 
-      - name: Preserve release test results
+      - name: Run trial tests
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: ./.github/scripts/Invoke-RowTests.ps1 -Project PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj -Rid ${{ matrix.rid }}
+
+      - name: Keep the test results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: PaperRoute-release-test-results
-          path: |
-            TestResults/
-            artifacts/release-verifier-tests/release-ci/report.json
-          if-no-files-found: warn
+          name: PaperRoute-release-tests-${{ matrix.rid }}
+          path: TestResults/
+          if-no-files-found: ignore
           retention-days: 14
 
-      - name: Publish Windows x64 for installer
-        run: >
-          dotnet publish
-          ManuscriptPipeline/ManuscriptPipeline.vbproj
-          --configuration Release
-          --runtime win-x64
-          --self-contained true
-          -p:Version="${{ steps.meta.outputs.version }}"
-          -p:ContinuousIntegrationBuild=true
-          -p:PublishSingleFile=false
-          -p:DebugType=None
-          -p:PublishDir=${{ github.workspace }}/publish/win-x64/
-
-      - name: Verify published binary versions and required payload
-        shell: pwsh
+      # vpk needs mksquashfs; the window script needs a virtual display and
+      # its tools, as in build.yml's Linux trial job.
+      - name: Install the tools to pack and start the AppImage
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
         run: |
-          $expected = "${{ steps.meta.outputs.version }}"
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends squashfs-tools fuse3 xvfb openbox xdotool wmctrl x11-utils x11-xserver-utils imagemagick
+          dpkg-query -W squashfs-tools fuse3 xvfb openbox xdotool wmctrl x11-utils x11-xserver-utils imagemagick
 
-          $publishedDll = Join-Path `
-              "${{ github.workspace }}" `
-              "publish\win-x64\PaperRouteTracker.dll"
-
-          if (-not (Test-Path $publishedDll)) {
-              throw "Published PaperRouteTracker.dll was not found at '$publishedDll'."
-          }
-
-          $versionInfo =
-              [System.Diagnostics.FileVersionInfo]::GetVersionInfo(
-                  $publishedDll
-              )
-
-          $productVersion = $versionInfo.ProductVersion
-
-          if ([string]::IsNullOrWhiteSpace($productVersion)) {
-              throw "The published PaperRoute binary does not contain a ProductVersion."
-          }
-
-          $normalizedVersion =
-              ($productVersion -split '\+')[0]
-
-          Write-Host "Expected version:  $expected"
-          Write-Host "Binary version:    $productVersion"
-          Write-Host "Normalized binary: $normalizedVersion"
-
-          if ($normalizedVersion -ne $expected) {
-              throw "Release version mismatch. Tag expects '$expected' but the published binary reports '$productVersion'."
-          }
-
-          $numeric = '${{ steps.meta.outputs.numeric_version }}'
-          $assemblyVersion = [Reflection.AssemblyName]::GetAssemblyName($publishedDll).Version.ToString()
-          if ($assemblyVersion -cne $numeric -or $versionInfo.FileVersion -cne $numeric) {
-              throw "Assembly/FileVersion must both equal '$numeric'."
-          }
-          $publishedCore = Join-Path "$env:GITHUB_WORKSPACE/publish/win-x64" 'PaperRoute.Core.dll'
-          if (-not (Test-Path -LiteralPath $publishedCore -PathType Leaf)) {
-              throw "Published PaperRoute.Core.dll was not found at '$publishedCore'."
-          }
-          $coreInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($publishedCore)
-          $coreAssemblyVersion = [Reflection.AssemblyName]::GetAssemblyName($publishedCore).Version.ToString()
-          Write-Host "Core version:      $($coreInfo.ProductVersion)"
-          if (($coreInfo.ProductVersion -split '\+')[0] -cne $expected -or
-              $coreAssemblyVersion -cne $numeric -or $coreInfo.FileVersion -cne $numeric) {
-              throw "PaperRoute.Core.dll must report '$expected' and Assembly/FileVersion '$numeric'."
-          }
-          # The Windows implementations the core asks for (stored keys) are in
-          # PaperRoute.Platform.dll from v1.1. Nothing reads its version, so
-          # it is checked for presence only.
-          $publishedPlatform = Join-Path "$env:GITHUB_WORKSPACE/publish/win-x64" 'PaperRoute.Platform.dll'
-          if (-not (Test-Path -LiteralPath $publishedPlatform -PathType Leaf)) {
-              throw "Published PaperRoute.Platform.dll was not found at '$publishedPlatform'."
-          }
-          foreach ($relativePath in @('docs/USER_GUIDE.md', 'LICENSE.txt', 'NOTICE.md', 'THIRD-PARTY-NOTICES.txt')) {
-              $source = Join-Path $env:GITHUB_WORKSPACE $relativePath
-              $payload = Join-Path "$env:GITHUB_WORKSPACE/publish/win-x64" $relativePath
-              if (-not (Test-Path -LiteralPath $payload -PathType Leaf) -or
-                  (Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash -cne
-                  (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash) {
-                  throw "Published payload '$relativePath' is missing or differs from the source."
-              }
-          }
-
-          Write-Host ""
-          Write-Host "Binary/package version verification passed."
-
-      - name: Download previous Preview Velopack release
-        if: steps.meta.outputs.is_prerelease == 'true' && steps.newer.outputs.newest == 'true'
-        continue-on-error: true
-        shell: pwsh
-        run: >
-          dnx vpk --version 1.2.161 download github
-          --repoUrl https://github.com/${{ github.repository }}
-          --token "${{ github.token }}"
-          --channel preview
-          --pre true
-          --outputDir "${{ github.workspace }}/Releases"
-
-      - name: Download previous Stable Velopack release
-        if: steps.meta.outputs.is_prerelease != 'true' && steps.newer.outputs.newest == 'true'
-        continue-on-error: true
-        shell: pwsh
-        run: >
-          dnx vpk --version 1.2.161 download github
-          --repoUrl https://github.com/${{ github.repository }}
-          --token "${{ github.token }}"
-          --channel stable
-          --outputDir "${{ github.workspace }}/Releases"
-
-      # No portable bundle: it never carried the library with it and was never
-      # run in certification (#149). The installer and update packages remain.
-      - name: Build Velopack installer and update packages
-        shell: pwsh
-        run: >
-          dnx vpk --version 1.2.161 pack
-          --packId JUhalt.PaperRouteTracker
-          --packVersion "${{ steps.meta.outputs.version }}"
-          --packDir "${{ github.workspace }}/publish/win-x64"
-          --mainExe PaperRouteTracker.exe
-          --packTitle "PaperRoute Tracker"
-          --packAuthors "Joshua Uhalt"
-          --icon "${{ github.workspace }}/ManuscriptPipeline/Assets/PaperRoute.ico"
-          --releaseNotes "${{ github.workspace }}/${{ steps.meta.outputs.notes_path }}"
-          --channel "${{ steps.meta.outputs.channel }}"
-          --outputDir "${{ github.workspace }}/Releases"
-          --noPortable true
-
-      - name: Upload Preview assets to a new GitHub draft
-        if: steps.meta.outputs.is_prerelease == 'true'
-        shell: pwsh
-        run: >
-          dnx vpk --version 1.2.161 upload github
-          --repoUrl https://github.com/${{ github.repository }}
-          --token "${{ github.token }}"
-          --channel preview
-          --outputDir "${{ github.workspace }}/Releases"
-          --publish false
-          --pre true
-          --merge false
-          --releaseName "PaperRoute Tracker v${{ steps.meta.outputs.version }}"
-          --tag "v${{ steps.meta.outputs.version }}"
-          --targetCommitish "${{ github.sha }}"
-
-      - name: Upload Stable assets to a new GitHub draft
-        if: steps.meta.outputs.is_prerelease != 'true'
-        shell: pwsh
-        run: >
-          dnx vpk --version 1.2.161 upload github
-          --repoUrl https://github.com/${{ github.repository }}
-          --token "${{ github.token }}"
-          --channel stable
-          --outputDir "${{ github.workspace }}/Releases"
-          --publish false
-          --merge false
-          --releaseName "PaperRoute Tracker v${{ steps.meta.outputs.version }}"
-          --tag "v${{ steps.meta.outputs.version }}"
-          --targetCommitish "${{ github.sha }}"
-
-      - name: Verify Velopack upload and stage exact release checksums
-        id: assets
+      # Every check of the pack judges here: a release takes only a row whose
+      # record says that every check passed.
+      - name: Pack the row and start it in a window
+        id: pack
+        timeout-minutes: 30
         shell: pwsh
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: >
-          ./.github/scripts/Verify-ReleaseAssets.ps1
-          -Mode Stage
-          -Repository "${{ github.repository }}"
-          -Version "${{ steps.meta.outputs.version }}"
-          -Channel "${{ steps.meta.outputs.channel }}"
+          TZ: ${{ runner.os != 'Windows' && 'Etc/UTC' || '' }}
+          LANG: ${{ runner.os != 'Windows' && 'en_US.UTF-8' || '' }}
+          MODE: ${{ needs.prepare.outputs.mode }}
+          IDENTITY: ${{ needs.prepare.outputs.identity }}
+          TRACK: ${{ needs.prepare.outputs.track }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          NOTES_PATH: ${{ needs.prepare.outputs.notes_path }}
+        run: |
+          ./.github/scripts/Pack-PaperRoute.ps1 -Rid ${{ matrix.rid }} -Mode $env:MODE -Identity $env:IDENTITY -Track $env:TRACK `
+              -Version $env:VERSION -OutputDirectory $env:PACKED -ReleaseNotes (Join-Path $env:GITHUB_WORKSPACE $env:NOTES_PATH) `
+              -SkipFileDialog:$${{ matrix.skipFileDialog }}
 
-      - name: Attach required documentation and checksums to the draft
+      # The package, its feed and the row record in one tar file, for the
+      # release job (RW2B). Also when a check failed, with whatever the pack
+      # made; after a pass both must be there.
+      - name: Keep the packed row as a tar file
+        if: always() && steps.pack.outcome != 'skipped'
         shell: pwsh
         env:
-          GH_TOKEN: ${{ github.token }}
+          RID: ${{ matrix.rid }}
+          PACK_OUTCOME: ${{ steps.pack.outcome }}
         run: |
-          $json = gh release view $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --json databaseId,isDraft
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect the draft before attaching documents.' }
-          $draft = ($json | Out-String) | ConvertFrom-Json
-          if (-not $draft.isDraft -or $draft.databaseId -ne [long] '${{ steps.assets.outputs.release_id }}') {
-              throw 'The verified draft was published or replaced; no further assets will be uploaded.'
-          }
-          $required = @('RELEASE_NOTES.md', 'USER_GUIDE.md', 'UPGRADE_NOTES.md', 'LICENSE.txt', 'NOTICE.md', 'THIRD-PARTY-NOTICES.txt', 'SHA256SUMS.txt')
-          $paths = @($required | ForEach-Object {
-              $path = Join-Path "$env:GITHUB_WORKSPACE/ReleaseAssets" $_
-              if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Required asset '$_' is missing." }
-              $path
-          })
-          gh release upload $env:GITHUB_REF_NAME @paths --repo $env:GITHUB_REPOSITORY
-          if ($LASTEXITCODE -ne 0) { throw 'Could not attach every required release document/checksum.' }
-          gh release edit $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --draft=true `
-              --notes-file '${{ steps.meta.outputs.notes_path }}' --verify-tag
-          if ($LASTEXITCODE -ne 0) { throw 'Could not set the exact versioned release notes on the draft.' }
+          $kept = @('releases', "row-$env:RID.json" | Where-Object { Test-Path -LiteralPath (Join-Path $env:PACKED $_) })
+          if ($kept.Count -lt 2 -and $env:PACK_OUTCOME -eq 'success') { throw "The pack passed but releases/ or row-$env:RID.json is missing." }
+          if ($kept.Count -eq 0) { Write-Host "::warning title=Packed row::The pack ($env:PACK_OUTCOME) made neither releases/ nor the record."; exit 0 }
+          $folder = Join-Path $env:GITHUB_WORKSPACE "artifacts/release-$env:RID"
+          New-Item -ItemType Directory -Force -Path $folder | Out-Null
+          $tar = Join-Path $folder "paperroute-$env:RID.tar.gz"
+          tar -czf $tar -C $env:PACKED @kept
+          if ($LASTEXITCODE -ne 0) { throw "tar ended with exit code $LASTEXITCODE." }
+          tar -tzvf $tar
+          if ($LASTEXITCODE -ne 0) { throw "tar could not list $tar." }
 
-      - name: Preserve verified release assets
+      - name: Upload the packed row
+        if: always() && steps.pack.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: PaperRouteTracker-Velopack-${{ steps.meta.outputs.channel }}
+          name: PaperRoute-release-${{ matrix.rid }}
           path: |
-            ReleaseAssets/
-            ReleaseVerification/Stage-verification.json
+            artifacts/release-${{ matrix.rid }}/
+            artifacts/packed-${{ matrix.rid }}/row-${{ matrix.rid }}.json
+            artifacts/packed-${{ matrix.rid }}/logs/
+            artifacts/packed-${{ matrix.rid }}/window/
           if-no-files-found: error
           retention-days: 14
-
-      # GitHub's update-release endpoint publishes when draft=false. Use the
-      # verified database ID so publication cannot resolve a replacement by tag.
-      - name: Verify every uploaded asset and publish the completed release
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          ./.github/scripts/Verify-ReleaseAssets.ps1 -Mode Verify `
-              -Repository $env:GITHUB_REPOSITORY -Version '${{ steps.meta.outputs.version }}' `
-              -Channel '${{ steps.meta.outputs.channel }}' -ExpectedReleaseId '${{ steps.assets.outputs.release_id }}'
-          if (-not $?) { throw 'Final release verification failed.' }
-          $latest = if ('${{ steps.meta.outputs.is_prerelease }}' -eq 'true' -or
-              '${{ steps.newer.outputs.newest }}' -ne 'true') { 'false' } else { 'true' }
-          $releaseId = [long] '${{ steps.assets.outputs.release_id }}'
-          $json = gh api --method PATCH "repos/$env:GITHUB_REPOSITORY/releases/$releaseId" `
-              -F draft=false -f "make_latest=$latest"
-          if ($LASTEXITCODE -ne 0) { throw 'Could not publish the verified release. Inspect its state before retrying.' }
-          $published = ($json | Out-String) | ConvertFrom-Json
-          if ($published.id -ne $releaseId -or $published.tag_name -cne $env:GITHUB_REF_NAME -or
-              $published.draft -or $published.prerelease -ne ('${{ steps.meta.outputs.is_prerelease }}' -eq 'true')) {
-              throw 'The publication response did not confirm the expected release identity/state. Inspect the release before retrying.'
-          }
-          "Published $env:GITHUB_REF_NAME after verifying the complete uploaded asset set and SHA-256 checksums." >> $env:GITHUB_STEP_SUMMARY
