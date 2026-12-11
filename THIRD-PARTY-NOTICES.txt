@@ -1087,8 +1087,16 @@ squashfuse 0.5.2, statically linked into the AppImage type-2 runtime (BSD
   https://github.com/vasi/squashfuse
   Ships on: Linux
 
+The squashfuse distribution as a whole is copyright Dave
+Vasilevsky and is subject to the copyright notice reproduced at
+the bottom of this file.
+
+The file squashfs_fs.h is copyright Phillip Lougher and, with his permission,
+subject to the same license.
+
+
 Copyright (c) 2012 Dave Vasilevsky <dave@vasilevsky.ca>
-Phillip Lougher <phillip@squashfs.org.uk>
+                   Phillip Lougher <phillip@squashfs.org.uk>
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
