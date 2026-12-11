@@ -22,9 +22,11 @@ namespace PaperRoute.ViewModels.ManuscriptPage.Overview;
 // This part also implements the section's partial methods for the four
 // cards of the item (#424, OVERVIEW): this row, the revision deadline line
 // (TargetJournalDeadline.cs), the File Drawer card (FileDrawerCard.cs) and
-// the target journal notes card (JournalNotesCard.cs). None has pending
-// input: every field writes the working copy as it is typed, and the
-// chooser's form is closed, not kept, when the page is left.
+// the target journal notes card (JournalNotesCard.cs). Every field writes the
+// working copy as it is typed; the one pending input is text typed in the
+// chooser's open "Add a journal" form, which today's modal Edit journal
+// window made a person finish first: Save stops on it and says so, the leave
+// question covers it, and Discard and a No on leaving close the form.
 public sealed partial class OverviewSection
 {
     // The link line (ManuscriptLinksForm.vb:569-603).
@@ -49,6 +51,12 @@ public sealed partial class OverviewSection
     // The system would not open the address.
     public const string CouldNotOpenLink = "PaperRoute could not open the link.";
 
+    // Save stopped on the chooser's form, in the words of the Authors
+    // section's New person (NewPersonForm.Unfinished), under the form's name.
+    public const string JournalFormField = "TargetJournal.NewJournal";
+
+    public const string JournalFormUnfinished = "Choose Add to keep this journal, or Cancel.";
+
     private TypedText? _targetJournalText;
     private JournalChooserViewModel? _chooser;
     private string _linkMessage = string.Empty;
@@ -58,7 +66,7 @@ public sealed partial class OverviewSection
 
     // The Journal Library chooser under the field: choosing writes the
     // journal's name, its id and the stamp (WorkingCopy.ChooseTargetJournal).
-    public JournalChooserViewModel Chooser => _chooser ??= JournalChooserViewModel.Over(_frame.Copy, () => WhyNoWrite, _frame.Copy.ChooseTargetJournal);
+    public JournalChooserViewModel Chooser => _chooser ??= MakeChooser();
 
     // The link Save keeps, linked journal or not.
     public bool IsLinked => KeptLink() is not null;
@@ -184,6 +192,26 @@ public sealed partial class OverviewSection
             case nameof(ManuscriptEditorViewModel.IsInputBlocked):
                 RefreshCommands();
                 break;
+
+            case nameof(ManuscriptEditorViewModel.Problems):
+                if (_frame.Problems.Any(problem => problem.Field == JournalFormField))
+                {
+                    _chooser?.ShowUnfinished(JournalFormUnfinished, focus: _frame.Problems[0].Field == JournalFormField);
+                }
+
+                break;
+        }
+    }
+
+    // Typed text in the chooser's open form is pending input.
+    partial void HasPendingInOverviewCards(ref bool pending) => pending |= _chooser?.HasFormInput == true;
+
+    // Save stops while the form holds typed text: it is added or cancelled first.
+    partial void ProblemsOfOverviewCards(List<FieldProblem> found)
+    {
+        if (_chooser?.HasFormInput == true)
+        {
+            found.Add(new FieldProblem(JournalFormField, JournalFormUnfinished));
         }
     }
 
@@ -193,6 +221,20 @@ public sealed partial class OverviewSection
     {
         _chooser?.CloseCommand.Execute(null);
         LinkMessage = string.Empty;
+    }
+
+    // The chooser, its form's typed text followed as the section's pending input.
+    private JournalChooserViewModel MakeChooser()
+    {
+        JournalChooserViewModel chooser = JournalChooserViewModel.Over(_frame.Copy, () => WhyNoWrite, _frame.Copy.ChooseTargetJournal);
+        chooser.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(JournalChooserViewModel.HasFormInput))
+            {
+                RaisePendingChanged();
+            }
+        };
+        return chooser;
     }
 
     private void RefreshCommands()

@@ -102,6 +102,7 @@ public sealed partial class JournalChooserViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ChooseHint))]
+    [NotifyPropertyChangedFor(nameof(HasFormInput))]
     [NotifyCanExecuteChangedFor(nameof(ChooseCommand))]
     private bool _isOpen;
 
@@ -114,15 +115,19 @@ public sealed partial class JournalChooserViewModel : ObservableObject
     private JournalChoice? _selectedMatch;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFormInput))]
     private bool _isAdding;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFormInput))]
     private string _newName = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFormInput))]
     private string _newIssns = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFormInput))]
     private string _newPortal = string.Empty;
 
     [ObservableProperty]
@@ -185,6 +190,13 @@ public sealed partial class JournalChooserViewModel : ObservableObject
 
     public bool HasPortalProblem => PortalProblem.Length > 0;
 
+    // The open "Add a journal" form holds typed text not added yet: today's
+    // Edit journal window was modal, so it was finished or cancelled before
+    // anything else on the page could be reached. The host counts it as
+    // pending input.
+    public bool HasFormInput =>
+        IsOpen && IsAdding && new[] { NewName, NewIssns, NewPortal }.Any(text => !string.IsNullOrWhiteSpace(text));
+
     // The chooser over a working copy: its library is listed, a journal
     // added joins its delta, and choose writes the journal chosen. whyOff
     // says why writing is off now, empty when it may write.
@@ -194,6 +206,24 @@ public sealed partial class JournalChooserViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(whyOff);
         ArgumentNullException.ThrowIfNull(choose);
         return new JournalChooserViewModel(copy, whyOff, choose);
+    }
+
+    // The host's Save stopped on the form's typed text: the line goes under
+    // the name, and the keyboard there when it is the first problem.
+    public void ShowUnfinished(string message, bool focus)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(message);
+        if (!HasFormInput)
+        {
+            return;
+        }
+
+        var problem = new FieldProblem(NameField, message);
+        AddProblem = problem;
+        if (focus)
+        {
+            ProblemFocusRequested?.Invoke(this, problem);
+        }
     }
 
     // The host's state changed (read-only, a save, library work): the
