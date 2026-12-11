@@ -8,7 +8,7 @@
   <!--
     The Submissions section (#427, build 12; target map rows 18, 19 and 85),
     in place of today's Submissions tab (EditManuscriptForm.vb:3458-4175):
-    the info line, Record Submission..., Edit and Delete, then the list of
+    Record Submission..., Edit and Delete, the info line, then the list of
     submissions beside the detail pane. A row reads as today's drawn row: the
     journal in bold, "Submitted <date>  ·  <ID>", and the outcome in its
     colour. The detail pane holds the selected submission's header (today's
@@ -26,13 +26,11 @@
       <StackPanel>
         <TextBlock Classes="card-title" Text="{x:Static vm:SubmissionsSection.CardTitle}" AutomationProperties.HeadingLevel="2" />
 
-        <TextBlock x:Name="SubmissionInfo" Classes="submissions-info"
-                   Text="{Binding InfoText}"
-                   AutomationProperties.LiveSetting="Polite" />
         <TextBlock x:Name="ReadOnlyLine" Classes="submissions-info"
                    Text="{Binding ReadOnlyLine}"
                    IsVisible="{Binding HasReadOnlyLine}" />
 
+        <!-- Today's order: the buttons, then the info line, then the list (EditManuscriptForm.vb:1617-1619). -->
         <WrapPanel x:Name="SubmissionButtons" Classes="submissions-buttons">
           <Button x:Name="RecordButton" Classes="primary"
                   Content="{x:Static vm:SubmissionsSection.RecordText}"
@@ -65,6 +63,9 @@
                    Text="{Binding Message}"
                    IsVisible="{Binding HasMessage}"
                    AutomationProperties.LiveSetting="Assertive" />
+        <TextBlock x:Name="SubmissionInfo" Classes="submissions-info"
+                   Text="{Binding InfoText}"
+                   AutomationProperties.LiveSetting="Polite" />
 
         <Grid x:Name="SubmissionsBody" ColumnDefinitions="2*,3*" Margin="0,8,0,0">
 
@@ -77,6 +78,12 @@
                    IsVisible="{Binding HasSubmissions}"
                    AutomationProperties.Name="{x:Static vm:SubmissionsSection.ListName}"
                    AutomationProperties.AutomationId="Manuscript.Submissions.List">
+            <!-- The row's item, which a screen reader reads, takes today's list text. -->
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem" x:DataType="vm:SubmissionRow">
+                <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+              </Style>
+            </ListBox.Styles>
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:SubmissionRow">
                 <StackPanel AutomationProperties.Name="{Binding AutomationName}">

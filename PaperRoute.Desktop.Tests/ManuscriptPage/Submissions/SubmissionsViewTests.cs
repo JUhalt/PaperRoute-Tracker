@@ -18,7 +18,8 @@ namespace PaperRoute.Desktop.Tests.ManuscriptPage.Submissions;
 // own shell over the example library, written to a folder of the test's own
 // and read through the session (DiskLibrarySession). Its main parts and
 // names, the detail pane's three dimmed tabs, an edit kept with Save Changes
-// and saved, then read back from the disk by a new session, Esc in the
+// and a new submission kept with Add Submission, each saved, then read back
+// from the disk by a new session, Esc in the
 // editor, and the off controls of a person's own library. A save writes that
 // folder only, under the assembly's storage guard.
 [TestClass]
@@ -70,7 +71,7 @@ public sealed class SubmissionsViewTests : StorageCheckedTests
                 AutomationProperties.GetName(window.SelectedTab()) ?? string.Empty,
                 window.Part<TextBlock>("SubmissionInfo").Text ?? string.Empty,
                 list.ItemCount,
-                list.GetVisualDescendants().OfType<StackPanel>().Where(panel => panel.DataContext is SubmissionRow).Select(panel => AutomationProperties.GetName(panel) ?? string.Empty).Where(name => name.Length > 0).ToArray(),
+                list.GetVisualDescendants().OfType<ListBoxItem>().Select(item => AutomationProperties.GetName(item) ?? string.Empty).ToArray(),
                 window.Part<TextBlock>("DetailJournal").Text ?? string.Empty,
                 items.Select(item => item.Content as string ?? string.Empty).ToArray(),
                 items.Select(item => item.IsEffectivelyEnabled).ToArray(),
@@ -125,6 +126,42 @@ public sealed class SubmissionsViewTests : StorageCheckedTests
         Assert.AreEqual(latest.JournalName, back.JournalName);
         Assert.HasCount(decisions, back.Decisions);
         Assert.IsNotNull(back.LastModifiedAtUtc);
+    }
+
+    // Record Submission..., a journal, an ID and a follow-up typed, kept with
+    // Add Submission, then the page's Save: a new session reads the new
+    // submission back from the disk, stamped as created, its follow-up a
+    // month after Submitted.
+    [TestMethod]
+    public void ARecordedSubmissionIsSavedAndReadBackFromTheDisk()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = WithSubmissions(session);
+        HashSet<Guid> before = [.. paper.Submissions.Select(item => item.Id)];
+
+        Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper);
+            window.Click(window.Part<Button>("RecordButton"));
+            Dispatcher.UIThread.RunJobs();
+            window.Part<TextBox>("JournalBox").Text = "Annals of Read-Back Tests";
+            window.Part<TextBox>("IdBox").Text = "RB-2026-7";
+            window.Part<CheckBox>("FollowUpBox").IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            window.Click(window.Part<Button>("EditorSave"));
+            Dispatcher.UIThread.RunJobs();
+            window.Click(window.Part<Button>("Save"));
+            window.WaitForSave();
+            Dispatcher.UIThread.RunJobs();
+            return 0;
+        });
+
+        JournalSubmission added = ReadBack(paper.Id).Submissions.Single(item => !before.Contains(item.Id));
+        Assert.AreEqual("Annals of Read-Back Tests", added.JournalName);
+        Assert.AreEqual("RB-2026-7", added.ManuscriptNumber);
+        Assert.IsNull(added.JournalId, "A journal typed by hand was linked.");
+        Assert.AreEqual(added.SubmittedDate.AddDays(30), added.FollowUpDate);
+        Assert.IsNotNull(added.RecordedAtUtc, "The submission was not stamped as created.");
     }
 
     // Esc in the editor is its Cancel: nothing is kept, and the header is
