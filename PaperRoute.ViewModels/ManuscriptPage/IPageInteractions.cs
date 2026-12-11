@@ -33,6 +33,10 @@ public interface IPageInteractions
     Task<bool> OpenLinkAsync(Uri address) => Task.FromResult(false);
 
     // == Delete Manuscript from the More menu (#423, build 8, CARDMENU; X1) ==
+    // The typed-DELETE window the card's Delete asks, for the working copy's
+    // title (EditManuscriptForm.vb:4175-4193): true only when DELETE was
+    // typed and Delete Manuscript chosen. With no window to ask in, false.
+    Task<bool> ConfirmDeleteManuscriptAsync(string title) => Task.FromResult(false);
 }
 
 // The save question as today's message box asks it

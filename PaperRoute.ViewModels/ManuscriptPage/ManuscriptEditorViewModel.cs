@@ -88,7 +88,9 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     public bool CanCheckForPublication => false;
 
     // == Delete Manuscript in the More menu (#423, build 8, CARDMENU): this line and the item's command ==
-    public bool CanDeleteManuscript => false;
+    // A saved record shows and the library may be written now; the command
+    // and why it is off are in ManuscriptEditorViewModel.DeleteManuscript.cs.
+    public bool CanDeleteManuscript => IsLoaded && !Copy.IsNew && Header is not null && WhyNoDelete.Length == 0;
 
     // The design's D13 shows no dead button: the More button shows only while
     // one of its items can act.
@@ -950,6 +952,8 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
             SaveCommand.NotifyCanExecuteChanged();
             DiscardCommand.NotifyCanExecuteChanged();
         }
+
+        RefreshDeleteManuscript();
     }
 
     private void Listen()

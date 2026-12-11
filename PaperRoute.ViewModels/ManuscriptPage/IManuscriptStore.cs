@@ -62,6 +62,15 @@ public interface IManuscriptStore
     // need no change.
 
     // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
+    // Delete Manuscript on the page (X1): the library written without this
+    // one record, the store's own (Find gives it), so a second record that
+    // shares its Id stays, as today's page removes the one record it found
+    // (Form1.ManuscriptPage.vb:1220-1230); never DeleteManuscriptAsync, which
+    // removes every record of the Id. Refused as a save is, and for a record
+    // the library no longer holds; the record leaves memory only after the
+    // write succeeded (D6). DiskLibrarySession's own member answers it.
+    Task<ManuscriptSaveResult> DeleteManuscriptRecordAsync(Manuscript record, CancellationToken cancel) =>
+        Task.FromResult(ManuscriptSaveResult.Refused);
 
     // == New manuscript (#425, build 10, NEWMS): SaveManuscriptAsync already adds a record the library lacks ==
 }

@@ -60,6 +60,15 @@ internal sealed class WindowQuestions(Control view) : IPageInteractions
     }
 
     // == Delete Manuscript from the More menu (#423, build 8, CARDMENU; X1) ==
+    // The card's typed-word window, owned by the page's window; false with no
+    // window shown.
+    public Task<bool> ConfirmDeleteManuscriptAsync(string title)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        return TopLevel.GetTopLevel(view) is Window { IsVisible: true } owner
+            ? Modal.DeleteManuscript.DeleteManuscriptWindow.ConfirmAsync(owner, title)
+            : Task.FromResult(false);
+    }
 
     private static int IndexOf(IReadOnlyList<SaveChoice> choices, SaveChoice choice)
     {

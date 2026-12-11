@@ -90,6 +90,8 @@ internal sealed class NewPageSession : ILibrarySession, IManuscriptStore
 
     public Task<ManuscriptSaveResult> DeleteManuscriptAsync(Guid id, CancellationToken cancel) => Store.DeleteManuscriptAsync(id, cancel);
 
+    public Task<ManuscriptSaveResult> DeleteManuscriptRecordAsync(Manuscript record, CancellationToken cancel) => Store.DeleteManuscriptRecordAsync(record, cancel);
+
     public void Dispose() => _inner.Dispose();
 }
 

@@ -182,8 +182,9 @@ public sealed class LibrarySessionTests
     // interface and the session, the settings save, the library save and its
     // failure flag; on the session alone, the manuscript page's store
     // (IManuscriptStore, SV2): CanSave, LastLibrarySaveFailed,
-    // RetryLibrarySaveAsync, SaveManuscriptAsync, SaveStateChanged and
-    // DeleteManuscriptAsync, the one member that may name Delete. Each is
+    // RetryLibrarySaveAsync, SaveManuscriptAsync, SaveStateChanged,
+    // DeleteManuscriptAsync and DeleteManuscriptRecordAsync, the only members
+    // that may name Delete. Each is
     // pinned again through the interface's own list, so a member the page's
     // store gains or loses fails here until this list says so.
     [TestMethod]
@@ -217,6 +218,7 @@ public sealed class LibrarySessionTests
             nameof(IManuscriptStore.SaveStateChanged),
 
             // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
+            nameof(IManuscriptStore.DeleteManuscriptRecordAsync),
         ];
         foreach (Type type in new[] { typeof(ILibrarySession), typeof(DiskLibrarySession) })
         {
@@ -228,7 +230,7 @@ public sealed class LibrarySessionTests
                     $"{type.Name}.{member.Name} looks like a write; the session writes only through its save members.");
             }
 
-            string[] expected = [.. (type == typeof(DiskLibrarySession) ? library.Concat(page) : library).Order(StringComparer.Ordinal)];
+            string[] expected = [.. (type == typeof(DiskLibrarySession) ? library.Concat(page) : library).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
             CollectionAssert.AreEqual(expected, SaveMembers(members),
                 $"{type.Name}'s save and delete members are the settings save, the library save and its failure flag (shell design 2.6)" +
                 (type == typeof(DiskLibrarySession) ? ", and the manuscript page's store (build 9's design 2.2)" : string.Empty) + ", and nothing more.");

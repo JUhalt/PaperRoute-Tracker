@@ -192,6 +192,27 @@ internal sealed class FakeManuscriptStore : IManuscriptStore
     }
 
     // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
+    // Delete Manuscript on the page: as DeleteManuscriptAsync, but the record
+    // given alone, by reference, whatever other record shares its Id.
+    public Task<ManuscriptSaveResult> DeleteManuscriptRecordAsync(Manuscript record, CancellationToken cancel)
+    {
+        Deletes++;
+        if (IsBusy || !CanSave || !_manuscripts.Any(item => ReferenceEquals(item, record)))
+        {
+            return Task.FromResult(ManuscriptSaveResult.Refused);
+        }
+
+        ManuscriptSaveResult result = Results.Count > 0 ? Results.Dequeue() : ManuscriptSaveResult.Saved;
+        SetBusy(true);
+        if (result.Outcome == ManuscriptSaveOutcome.Saved)
+        {
+            _manuscripts.RemoveAll(item => ReferenceEquals(item, record));
+            _lastLibrarySaveFailed = false;
+        }
+
+        EndWrite();
+        return Task.FromResult(result);
+    }
 
     private async Task<ManuscriptSaveResult> FinishAfter(Task gate, Manuscript candidate, LibraryChanges delta, ManuscriptSaveResult result)
     {
