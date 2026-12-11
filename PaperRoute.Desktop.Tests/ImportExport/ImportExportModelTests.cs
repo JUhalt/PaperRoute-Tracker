@@ -3,6 +3,7 @@ using ManuscriptPipeline.Models;
 using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.ManuscriptPage;
+using PaperRoute.Desktop.Tests.ManuscriptPage.NewManuscript;
 using PaperRoute.Desktop.Tests.Platform;
 using PaperRoute.Desktop.Tests.Shell;
 using PaperRoute.ViewModels;
@@ -57,8 +58,8 @@ public sealed class ImportExportModelTests : StorageCheckedTests
     }
 
     // A command a later build brings is in its place, off, and names its
-    // issue: the Stage openers #422, Add Manuscript #425, the spreadsheet and
-    // export panels #434's next part.
+    // issue: the Stage openers #422, the spreadsheet and export panels #434's
+    // next part. Add Manuscript (#425) is built.
     [TestMethod]
     public void TheCommandsOfLaterBuildsAreOffAndNameTheirIssue()
     {
@@ -66,7 +67,7 @@ public sealed class ImportExportModelTests : StorageCheckedTests
         ImportExportViewModel page = new ImportExportHarness(session).Page;
 
         ImportExportRow[] later = [.. page.Sections.SelectMany(section => section.Rows).Where(row => !row.IsBuilt)];
-        Assert.HasCount(11, later);
+        Assert.HasCount(10, later);
         foreach (ImportExportRow row in later)
         {
             Assert.IsFalse(row.Command.CanExecute(null), $"{row.Text} runs before its build.");
@@ -75,7 +76,59 @@ public sealed class ImportExportModelTests : StorageCheckedTests
 
         CollectionAssert.AreEqual(new[] { "#422", "#422", "#422", "#422" },
             later.Where(row => row.Text is "Import BibTeX / RIS..." or "ORCID Works..." or "Check for Publications..." or "Fill Blanks from Crossref...").Select(row => row.BuiltBy).ToArray());
-        Assert.AreEqual("#425", later.Single(row => row.Text == "Add Manuscript...").BuiltBy);
+        Assert.IsTrue(page.AddManuscriptRow.IsBuilt, "Add Manuscript... is still waiting for its build.");
+    }
+
+    // Add Manuscript... (Form1.Shell.vb:1982) opens the manuscript page in its
+    // new state, as the Board's + Add Manuscript does, through the navigator.
+    [TestMethod]
+    public async Task AddManuscriptOpensTheNewManuscriptPage()
+    {
+        var session = new NewPageSession(Papers.Paper("A Study Already Here"));
+        var navigator = new Navigator(PageCatalog.Standard, session, new NoticeLog(), new QueuedUiDispatcher(), new ManualDebouncer());
+        Assert.IsTrue(await navigator.GoAsync(new PageRequest(PageKey.Board)));
+        Assert.IsTrue(await navigator.GoAsync(new PageRequest(PageKey.ImportExport)));
+        var page = (ImportExportViewModel)navigator.CurrentPage!;
+        ImportExportRow row = page.Sections.SelectMany(section => section.Rows).Single(item => item.Text == "Add Manuscript...");
+        (bool on, string why) = (row.Command.CanExecute(null), row.WhyOff);
+
+        await page.AddManuscriptCommand.ExecuteAsync(null);
+
+        Assert.AreSame(page.AddManuscriptRow, row);
+        Assert.AreEqual((true, string.Empty), (on, why));
+        Assert.AreEqual(PageKey.Manuscript, navigator.Current?.Page);
+        Assert.IsTrue(navigator.Current?.IsNew == true, "Add Manuscript... did not ask for a new manuscript.");
+        Assert.IsTrue(navigator.CurrentPage is ManuscriptEditorViewModel { IsNewManuscript: true }, "The page is not in its new state.");
+        Assert.HasCount(1, session.Store.Manuscripts, "Opening the new page wrote a record.");
+    }
+
+    // Off where the library cannot be written, saying why: the look-only line
+    // on a person's own library, the read-only line on any other, the busy
+    // line while library work runs.
+    [TestMethod]
+    public void AddManuscriptIsOffWhereTheLibraryCannotBeWritten()
+    {
+        using var own = new ArchiveSession(LibraryKind.Own);
+        using var snapshot = new ArchiveSession(LibraryKind.Snapshot);
+        var rows = new List<(bool, string)>();
+        foreach (ArchiveSession session in new[] { own, snapshot })
+        {
+            ImportExportViewModel page = new ImportExportHarness(session).Page;
+            rows.Add((page.AddManuscriptCommand.CanExecute(null), page.AddManuscriptRow.WhyOff));
+        }
+
+        var busy = new NewPageSession(Papers.Paper("A Study Already Here"));
+        var navigator = new Navigator(PageCatalog.Standard, busy, new NoticeLog(), new QueuedUiDispatcher(), new ManualDebouncer());
+        Assert.IsTrue(navigator.GoAsync(new PageRequest(PageKey.ImportExport)).GetAwaiter().GetResult());
+        var shown = (ImportExportViewModel)navigator.CurrentPage!;
+        busy.Store.SetBusy(true);
+        rows.Add((shown.AddManuscriptCommand.CanExecute(null), shown.AddManuscriptRow.WhyOff));
+        busy.Store.SetBusy(false);
+        rows.Add((shown.AddManuscriptCommand.CanExecute(null), shown.AddManuscriptRow.WhyOff));
+
+        CollectionAssert.AreEqual(
+            new[] { (false, LibraryWrites.LookOnlyLine), (false, LibraryWrites.ReadOnlyLine), (false, LibrarySaveReport.SavingText), (true, string.Empty) },
+            rows);
     }
 
     // Backup (Form1.vb:4115-4198): the save picker with today's name by the

@@ -179,6 +179,37 @@ public sealed class NewManuscriptViewTests : StorageCheckedTests
         Assert.IsTrue(isNew, "Add on the welcome did not open a new page.");
     }
 
+    // The welcome's "Paste a title page" chip runs Add Manuscript, as today's
+    // (Form1.Welcome.vb:124): it opens the new page on a library that can be
+    // saved, and is off, saying why, on a person's own library.
+    [TestMethod]
+    public void PasteATitlePageOnTheWelcomeOpensTheNewPage()
+    {
+        var session = new NewPageSession();
+        var own = new MemorySession([], Papers.Today) { Kind = LibraryKind.Own };
+
+        (string off, bool enabled, bool isNew) = Headless.Run(() =>
+        {
+            string described;
+            using (BoardWindow ownWindow = BoardWindow.Show(own))
+            {
+                Button offChip = ownWindow.Find<WelcomeView>("Welcome").FindControl<Button>("WelcomePasteTitlePage")!;
+                described = offChip.IsEffectivelyEnabled + " | " + (ToolTip.GetTip(offChip) as string) + " | " + ToolTip.GetShowOnDisabled(offChip);
+            }
+
+            using PageWindow window = PageWindow.Show(session);
+            Button chip = window.Board.Find<WelcomeView>("Welcome").FindControl<Button>("WelcomePasteTitlePage")!;
+            bool on = chip.IsEffectivelyEnabled;
+            window.Click(chip);
+            BoardWindow.WaitFor(() => window.Board.Shell.Navigator.Current?.Page == PageKey.Manuscript, PageWindow.Limit);
+            return (described, on, window.Page.IsNewManuscript);
+        });
+
+        Assert.AreEqual($"False | {LibraryWrites.LookOnlyLine} | True", off);
+        Assert.IsTrue(enabled, "Paste a title page is off on the welcome of a library that can be saved.");
+        Assert.IsTrue(isNew, "Paste a title page on the welcome did not open a new page.");
+    }
+
     // ---- Pictures for people to look at ----
 
     [TestMethod]

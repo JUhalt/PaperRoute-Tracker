@@ -15,7 +15,8 @@ namespace PaperRoute.ViewModels.ImportExport;
 // (Form1.Shell.vb:1936-2010), its title and line, and its five sections in
 // today's words and order, each command with what it does and keeps beside
 // it; "Learn and teach" is left out of the example, as today's is (:1995).
-// This build brings Backup, Restore and Explore an Example Library; every
+// This build brings Backup, Restore and Explore an Example Library, and the
+// second wave Add Manuscript (#425); every
 // other command is in its place, off, naming the issue that builds it, each
 // under its own line below so that build changes only its own row.
 //
@@ -59,6 +60,10 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
     public const string RestoreText = "Restore Backup...";
     public const string RestoreDescription = "Replaces the current library with a backup after showing what it contains. A safety backup of the current library is made first.";
 
+    // Add Manuscript... (:1982), which opens the new manuscript page (#425).
+    public const string AddManuscriptText = "Add Manuscript...";
+    public const string AddManuscriptDescription = "Includes Paste a Title Page, which reads a Word or LaTeX title page on this computer.";
+
     // Today's words around a backup (Form1.vb:4124, 4142-4196; LibraryWork.vb:142).
     public const string NothingToBackUp = "There are no manuscripts to back up.";
     public const string BackingUp = "Backing up your library...";
@@ -100,6 +105,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
         ExampleRow = new ImportExportRow(ExampleText, ExampleDescription, "ImportExport.Example", ExploreExampleCommand);
         BackupRow = new ImportExportRow(BackupText, BackupDescription, "ImportExport.Backup", BackupCommand);
         RestoreRow = new ImportExportRow(RestoreText, RestoreDescription, "ImportExport.Restore", RestoreCommand);
+        AddManuscriptRow = new ImportExportRow(AddManuscriptText, AddManuscriptDescription, "ImportExport.AddManuscript", AddManuscriptCommand);
 
         List<ImportExportSection> sections =
         [
@@ -115,7 +121,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
                 ImportExportRow.Later("ORCID Works...", "Public works from an author's ORCID record, reviewed before anything is added. Opens Library > Authors & Affiliations: select the author, then choose ORCID...", "ImportExport.OrcidWorks", "#422"),
 
                 // == Add Manuscript (#425, NEWMS) ==
-                ImportExportRow.Later("Add Manuscript...", "Includes Paste a Title Page, which reads a Word or LaTeX title page on this computer.", "ImportExport.AddManuscript", "#425"),
+                AddManuscriptRow,
 
                 // == Get Import Template (#434, the spreadsheet import) ==
                 ImportExportRow.Later("Get Import Template...", "A blank workbook with the standard columns, ready to fill in.", "ImportExport.ImportTemplate", "#434"),
@@ -160,6 +166,8 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
     public ImportExportRow BackupRow { get; }
 
     public ImportExportRow RestoreRow { get; }
+
+    public ImportExportRow AddManuscriptRow { get; }
 
     // How Explore an Example Library starts the example: the Board's
     // relauncher, which the app sets (App, Prepare), unless a test gives one.
@@ -335,6 +343,23 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
     // library (a snapshot), saying why.
     private bool CanRestore() => !_restored && !_services.Busy.IsLibraryBusy && _services.Session.CanRestore;
 
+    // Add Manuscript... (Form1.Shell.vb:1982, Form1.vb:3627-3700): the manuscript
+    // page in its new state, as the Board's + Add Manuscript opens it. It
+    // writes, so it follows the read-only rule (LibraryWrites), and is checked
+    // again when it runs.
+    [RelayCommand(CanExecute = nameof(CanAddManuscript))]
+    private async Task AddManuscriptAsync()
+    {
+        if (!CanAddManuscript())
+        {
+            return;
+        }
+
+        await _services.Navigator.GoAsync(PageRequest.NewManuscript());
+    }
+
+    private bool CanAddManuscript() => !_restored && LibraryWrites.MayWriteNow(_services);
+
     // Explore an Example Library... (Form1.Example.vb:17-31): the example
     // opens beside this window through the relauncher, as the Board's link
     // opens it, and the line says so, or why it could not.
@@ -407,7 +432,9 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
             : !_services.Session.CanRestore
             ? (LibraryWrites.WhyReadOnly(_services.Session) is { Length: > 0 } line ? line : LibraryWrites.ReadOnlyLine)
             : busy ? LibrarySaveReport.SavingText : string.Empty;
+        AddManuscriptRow.WhyOff = _restored ? HandOver.CouldNotRestartText : LibraryWrites.WhyNotNow(_services);
         BackupCommand.NotifyCanExecuteChanged();
         RestoreCommand.NotifyCanExecuteChanged();
+        AddManuscriptCommand.NotifyCanExecuteChanged();
     }
 }
