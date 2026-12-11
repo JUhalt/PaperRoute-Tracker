@@ -897,6 +897,7 @@ function Get-PayloadProblems {
     }
 
     # == The notice files every publish carries (#437, build 22, NT1) ==
+    foreach ($problem in Get-NoticeFileProblems -Directory $Directory) { $problems.Add($problem) }
 
     return $problems.ToArray()
 }
@@ -1321,6 +1322,44 @@ function Get-ReleaseRunAssets {
 
 # == The notice files (#437, build 22, NT1): their functions above Export-ModuleMember ==
 
+# The four documents every publish carries beside the program, by their path
+# in the publish: the Desktop project copies them there (NT1), as
+# ManuscriptPipeline.vbproj does for the Windows Forms app.
+$script:NoticeFiles = @('LICENSE.txt', 'NOTICE.md', 'THIRD-PARTY-NOTICES.txt', 'docs/USER_GUIDE.md')
+
+<#
+.SYNOPSIS
+What a publish lacks of the four documents, or carries changed, as a list of
+sentences; an empty list when it holds them all (release design NT1).
+.DESCRIPTION
+LICENSE.txt, NOTICE.md, THIRD-PARTY-NOTICES.txt and docs/USER_GUIDE.md must
+each be in the folder and not be empty. Given -RepositoryRoot, each must also
+hold the same bytes as the repository's own copy. Get-PayloadProblems calls it
+without, so a row's payload check reads only the publish.
+#>
+function Get-NoticeFileProblems {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [string] $Directory,
+        [string] $RepositoryRoot
+    )
+    $problems = [Collections.Generic.List[string]]::new()
+    foreach ($name in $script:NoticeFiles) {
+        $path = Join-Path $Directory $name
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { $problems.Add("The document '$name' is missing."); continue }
+        $bytes = [IO.File]::ReadAllBytes($path)
+        if ($bytes.Length -eq 0) { $problems.Add("The document '$name' is empty."); continue }
+        if ($RepositoryRoot) {
+            $source = Join-Path $RepositoryRoot $name
+            if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { $problems.Add("The repository has no '$name' to compare with."); continue }
+            if (-not [Linq.Enumerable]::SequenceEqual([byte[]] $bytes, [byte[]] [IO.File]::ReadAllBytes($source))) {
+                $problems.Add("The document '$name' differs from the repository's.")
+            }
+        }
+    }
+    return $problems.ToArray()
+}
+
 Export-ModuleMember -Function @(
     'ConvertFrom-ReleaseMatrix', 'Read-ReleaseMatrix',
     'Get-ReleaseSystem', 'Get-HostSystem', 'Get-ReleaseRow', 'Get-ReleaseIdentity', 'Get-ReleaseChannel',
@@ -1338,4 +1377,5 @@ Export-ModuleMember -Function @(
     # == The release's jobs after the build job (#437, RW2B): their functions, on lines of their own ==
 
     # == The notice files (#437, build 22, NT1): their functions, on lines of their own ==
+    'Get-NoticeFileProblems'
 )
