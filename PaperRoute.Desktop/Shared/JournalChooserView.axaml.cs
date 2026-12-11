@@ -14,7 +14,8 @@ namespace PaperRoute.Desktop.Shared;
 // opening puts the keyboard on the search (or, over an empty library, on the
 // form's first field); Down from the search moves into the list, Enter on
 // the search or the list chooses the journal selected, and a double-click
-// does too; Enter in the form adds; Esc in the form goes back to the list
+// does too (a second press, not the DoubleTapped gesture, which the library
+// save's wait cannot hold); Enter in the form adds; Esc in the form goes back to the list
 // (or closes the chooser over an empty library), and Esc in the list closes
 // it. When it closes, the keyboard goes back to Opener, the button that
 // opened it. A problem that stops Add takes the keyboard to its field.
@@ -31,7 +32,7 @@ public partial class JournalChooserView : UserControl
         InitializeComponent();
         SearchBox.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
         JournalList.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
-        JournalList.DoubleTapped += (_, _) => Choose();
+        JournalList.AddHandler(PointerPressedEvent, OnListPointerPressed, RoutingStrategies.Tunnel);
         AddPart.AddHandler(KeyDownEvent, OnFormKeyDown, RoutingStrategies.Tunnel);
         ListPart.AddHandler(KeyDownEvent, OnListPartKeyDown, RoutingStrategies.Bubble);
     }
@@ -129,6 +130,16 @@ public partial class JournalChooserView : UserControl
     private void OnListKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)
+        {
+            Choose();
+            e.Handled = true;
+        }
+    }
+
+    // The second press of a double-click on a row: the first selected it.
+    private void OnListPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.ClickCount == 2 && e.GetCurrentPoint(JournalList).Properties.IsLeftButtonPressed)
         {
             Choose();
             e.Handled = true;
