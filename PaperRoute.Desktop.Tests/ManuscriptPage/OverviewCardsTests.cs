@@ -2,6 +2,7 @@ using System.Globalization;
 using ManuscriptPipeline.Models;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Shell;
+using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.ManuscriptPage.Overview;
 using PaperRoute.ViewModels.Shell;
@@ -241,6 +242,39 @@ public sealed class OverviewCardsTests : StorageCheckedTests
         Assert.AreEqual(string.Empty, page.Overview.WhyNoWrite);
         Assert.IsTrue(page.Overview.Chooser.OpenCommand.CanExecute(null));
         Assert.IsTrue(page.Overview.ClearLinkCommand.CanExecute(null));
+    }
+
+    // While library work runs (the shell's busy flag, not the page's own
+    // save), the chooser's writes are off and say so, an Add that comes
+    // anyway joins nothing, and they come back once the work has ended. The
+    // page is the shell's, over a session that says when its work starts and
+    // ends (WorkingSession), whose empty Journal Library opens at the form.
+    [TestMethod]
+    public async Task EveryWriteIsOffWhileLibraryWorkRuns()
+    {
+        Manuscript paper = Papers.Paper("A Study of Tests", journal: string.Empty);
+        using var session = new WorkingSession([paper]);
+        var navigator = new Navigator(PageCatalog.Standard, session, new NoticeLog(), new QueuedUiDispatcher(), new ManualDebouncer());
+        Assert.IsTrue(await navigator.GoAsync(new PageRequest(PageKey.Manuscript, paper.Id)));
+        var frame = (ManuscriptEditorViewModel)navigator.CurrentPage!;
+        OverviewSection overview = frame.Sections.OfType<OverviewSection>().Single();
+        overview.Chooser.OpenCommand.Execute(null);
+        overview.Chooser.NewName = "A Busy Review";
+        Assert.IsTrue(overview.Chooser.IsAdding, "The empty library did not open at the form.");
+
+        session.SetWorking(true);
+        (string why, string chooserWhy, bool open, bool add) =
+            (overview.WhyNoWrite, overview.Chooser.WhyOff, overview.Chooser.OpenCommand.CanExecute(null), overview.Chooser.AddCommand.CanExecute(null));
+        overview.Chooser.AddCommand.Execute(null);
+        bool joined = !frame.Copy.Delta.IsEmpty;
+        session.SetWorking(false);
+
+        Assert.AreEqual((LibrarySaveReport.SavingText, LibrarySaveReport.SavingText, false, false), (why, chooserWhy, open, add));
+        Assert.IsFalse(joined, "A journal joined the delta while library work ran.");
+        Assert.AreEqual(string.Empty, overview.WhyNoWrite);
+        Assert.IsTrue(overview.Chooser.AddCommand.CanExecute(null), "Add stayed off after the work ended.");
+        overview.Chooser.AddCommand.Execute(null);
+        Assert.AreEqual("A Busy Review", frame.Copy.Delta.Journals.Single().Name);
     }
 
     // Open homepage and Open portal: through the page's window, trimmed;
