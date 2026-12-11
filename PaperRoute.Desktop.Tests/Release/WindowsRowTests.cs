@@ -353,7 +353,10 @@ public sealed partial class WindowsRowTests
             problems.Add("The Windows update rehearsal is not report-only (continue-on-error and -ReportOnly).");
         }
 
-        foreach (string piece in new[] { "-Setup.exe\", '--silent')", "./.github/scripts/Test-UpdateRehearsal.ps1 -Program \"$installRoot\\current\\PaperRouteTracker.exe\"", "\\Update.exe\", '--uninstall --silent')", "-PublishDirectory $publish\n" })
+        // The package id and the channel the pack used, and so the Setup's
+        // and the packages' names, come from the matrix as Pack-PaperRoute.ps1
+        // reads them (RW2A gave the Windows Preview the channel win-x64-preview).
+        foreach (string piece in new[] { "$id = (Get-ReleaseIdentity -Matrix $matrix -Identity rehearsal -Rid win-x64 -Track preview).packId\n", "$channel = Get-ReleaseChannel -Matrix $matrix -Rid win-x64 -Track preview\n", "-Setup.exe\", '--silent')","./.github/scripts/Test-UpdateRehearsal.ps1 -Program \"$installRoot\\current\\PaperRouteTracker.exe\"", "\\Update.exe\", '--uninstall --silent')", "-PublishDirectory $publish\n" })
         {
             if (!update.Contains(piece, StringComparison.Ordinal))
             {

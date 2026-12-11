@@ -403,8 +403,10 @@ jobs:
         timeout-minutes: 30
         shell: pwsh
         run: |
-          $id = 'JUhalt.PaperRouteTracker.Rehearsal'
-          $channel = 'preview'
+          Import-Module ./.github/scripts/ReleaseRules.psm1
+          $matrix = Read-ReleaseMatrix
+          $id = (Get-ReleaseIdentity -Matrix $matrix -Identity rehearsal -Rid win-x64 -Track preview).packId
+          $channel = Get-ReleaseChannel -Matrix $matrix -Rid win-x64 -Track preview
           $older = "1.1.0-ci.$env:GITHUB_RUN_NUMBER.1"
           $newer = "1.1.0-ci.$env:GITHUB_RUN_NUMBER.2"
           $publish = "$env:GITHUB_WORKSPACE/artifacts/packed-win-x64/publish/win-x64"
