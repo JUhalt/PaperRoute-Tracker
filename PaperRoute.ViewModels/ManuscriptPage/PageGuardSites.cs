@@ -27,8 +27,8 @@ public static class PageGuardSites
         new("Closing the window", LeaveKind.Leave, "#420", ["ShellViewModel.CloseAsync"], "ClosingAsksAndCancelKeepsItOpen"),
 
         // == Backup and Restore (#434, build 19, IEBACKUP): name the commands where they live, as "<view model type>.<member>" ==
-        new("Backup", LeaveKind.Backup, "build 19", ["ShellViewModel.BackupCommand"], "BackupAsksAboutUnsavedChanges"),
-        new("Restore", LeaveKind.Leave, "build 19", ["ShellViewModel.RestoreCommand"], "RestoreAsksAboutUnsavedChanges"),
+        new("Backup", LeaveKind.Backup, "build 19", ["ImportExportViewModel.BackupCommand"], "BackupAsksAboutUnsavedChanges"),
+        new("Restore", LeaveKind.Leave, "build 19", ["ImportExportViewModel.RestoreCommand"], "RestoreAsksAboutUnsavedChanges"),
 
         // == The update offer (#435, build 20, UPDATENOTICE) ==
         new("The update offer", LeaveKind.Leave, "build 20", ["ShellViewModel.UpdateCommand"], "TheUpdateOfferAsksAboutUnsavedChanges"),

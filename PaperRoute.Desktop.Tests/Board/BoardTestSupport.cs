@@ -99,6 +99,10 @@ internal sealed class MemorySession : ILibrarySession
 
     // == Backup and Restore (#434, build 19, IEBACKUP) ==
 
+    // As DiskLibrarySession says it: a person's own library and the example
+    // may be replaced by a backup; nothing is ever written here.
+    public bool CanRestore => Kind is LibraryKind.Own or LibraryKind.Example;
+
     public void Dispose()
     {
         LibraryChanged = null;

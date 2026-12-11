@@ -63,6 +63,12 @@ internal static class TargetSurfaceCatalog
         // == Insights (#433): Page/Insights ==
 
         // == Import & Export (#434): Page/ImportExport/... ==
+        // The page over the example, at the main window's own height: the example's
+        // sections (no Learn and teach), Backup and Restore on, later builds' commands off.
+        new TargetSurface("Page/ImportExport", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.ImportExportSurfaces.View)
+        {
+            Height = 840,
+        },
 
         // == Manuscript, the frame (#424): Page/Manuscript, Page/Manuscript/Missing ==
         new TargetSurface("Page/Manuscript", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.Edited) { State = "edited" },
@@ -134,6 +140,15 @@ internal static class TargetSurfaceCatalog
         },
 
         // == Modal/RestoreConfirmation from the main window, typed RESTORE (#434) ==
+        // The main window's route: today's preview of the backup and of the library it
+        // replaces (3 manuscripts now), and the RESTORE box.
+        new TargetSurface("Modal/RestoreConfirmation", null, typeof(RestoreConfirmationView),
+            _ => new RestoreConfirmationView { DataContext = new RestoreConfirmationViewModel(StartupFailureSurfaces.ExampleBackup(), 3) })
+        {
+            State = "typed",
+            Width = StartupFailureSurfaces.ConfirmationWidth,
+            Height = 560,
+        },
 
         // == Window parts (#435): Window/Main/..., Window/ExampleLibrary ==
 

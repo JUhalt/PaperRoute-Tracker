@@ -127,4 +127,30 @@ public interface ILibrarySession : IDisposable
     // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
 
     // == Backup and Restore (#434, build 19, IEBACKUP) ==
+
+    // Whether a backup may replace this kind of library (a person's own and
+    // the example; never a snapshot), whatever runs now.
+    bool CanRestore => false;
+
+    // Writes a backup ZIP of the library as it is on disk to the path the
+    // person chose, as library work (IsWorking, StateChanged) on a worker;
+    // Done carries the path. A backup only reads the library, so it runs in
+    // every kind, a read-only one included; it is refused, writing nothing,
+    // while other library work runs and before a load has read the library.
+    Task<ImportExport.ArchiveOutcome<string>> BackupAsync(string destinationZipPath, CancellationToken cancel) =>
+        Task.FromResult(ImportExport.ArchiveOutcome<string>.Refused);
+
+    // Reads what a backup holds, as library work, changing nothing in the
+    // library; Failed says why it could not be validated.
+    Task<ImportExport.ArchiveOutcome<BackupInspection>> InspectBackupAsync(string backupZipPath, CancellationToken cancel) =>
+        Task.FromResult(ImportExport.ArchiveOutcome<BackupInspection>.Refused);
+
+    // Replaces the library on disk with the backup through the core's restore
+    // service, which first writes an emergency copy of the library it
+    // replaces, as library work. Refused unless CanRestore, while other
+    // library work runs, and before a load has read the library. Once it has
+    // gone through, the library in memory is no longer the one on disk: the
+    // session writes nothing more, and PaperRoute restarts (RestoreRestart).
+    Task<ImportExport.ArchiveOutcome<RestoreResult>> RestoreAsync(string backupZipPath, CancellationToken cancel) =>
+        Task.FromResult(ImportExport.ArchiveOutcome<RestoreResult>.Refused);
 }

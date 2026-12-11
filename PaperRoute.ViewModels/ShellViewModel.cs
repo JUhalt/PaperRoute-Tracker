@@ -370,6 +370,11 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
     // == Backup and Restore (#434, build 19, IEBACKUP): only what must live on the shell ==
 
+    // How a restore that went through restarts PaperRoute (ImportExport.RestoreRestart):
+    // the app gives it (App, Prepare); with none, the Import & Export page says that
+    // PaperRoute could not restart.
+    public ImportExport.RestoreRestart? RestoreRestart { get; set; }
+
     // A rail item for a page of the catalog: its label, icon and Ctrl+digit.
     private RailItemViewModel PageItem(PageCatalogRow row) =>
         new(row.Label, row.Glyph ?? row.Key.Name, row.Digit is int digit ? ShortcutNames.Page(digit) : null, OpenCommand(new PageRequest(row.Key)))

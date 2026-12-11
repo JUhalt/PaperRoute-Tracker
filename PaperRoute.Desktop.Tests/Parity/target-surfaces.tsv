@@ -33,7 +33,7 @@ Page/Deadlines/Postpone	49	#432	planned	5b: Postpone / Set Deadline (49) becomes
 Page/Deadlines/Reminder	50	#432	planned	5b: Add / Edit Reminder (50) becomes an add row and in-row editing on the Deadlines page
 Page/Insights	8,14	#433	planned	5a: Insights (8), Your Citations (14) become the Insights page
 # == Import & Export (#434, build 19, IEBACKUP) ==
-Page/ImportExport	9	#434	planned	5a: Import & Export (9) stays the Import & Export page
+Page/ImportExport	9	#434	built	5a: Import & Export (9) stays the Import & Export page
 Page/ImportExport/Export	41,43	#434	planned	5b: Publication & CV Export (43) becomes one Export panel; 5c: Choose manuscripts to export (41) merges into it
 Page/Manuscript	10	#424	built	5a: Manuscript page (10), the page's frame
 Page/Manuscript/Missing	11	#424	built	5a: Missing manuscript (11) becomes the manuscript page's empty state	Reached only through back and forward: the WinForms catalog has no key for it.
