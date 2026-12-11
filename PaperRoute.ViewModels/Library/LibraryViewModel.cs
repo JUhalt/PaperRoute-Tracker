@@ -1,0 +1,338 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Shell;
+
+namespace PaperRoute.ViewModels.Library;
+
+// The Library page (#430), its Manuscripts table: every manuscript on every
+// shelf in one sortable, filterable table (Form1.Shell.vb:1350-1935, target
+// map row 4, "no change"). The page's frame is today's: the title, the
+// filter box beside it, one line under it, and the two view tabs,
+// Manuscripts (N) and Authors & Affiliations, whose view another build of
+// #430 makes (until then its tab shows one sentence saying so).
+//
+// Each visit begins as a new page did (BeginLibraryVisit, :1392-1471): on
+// the Manuscripts view, the filter empty, every manuscript in the library's
+// order with no column sorted, no row selected, the table at its top (the
+// view scrolls it on VisitStarted). While the page shows, a change of the
+// library fills the table again (RefreshOpenPage, :1917-1929), keeping the
+// filter, the sort and the selected manuscript's row. The filter waits 200 ms
+// after the last change (libraryFilterDebounceTimer, :67, 1514-1518) on a
+// debouncer of the page's own (#430's comment). Nothing reads the library
+// while library work runs (shell design 2.6 rule 4; :1755-1767): a fill
+// asked for then waits for the LibraryChanged the session raises once the
+// work has ended. Enter or a double-click opens the row's manuscript
+// (:1724-1735, 1906-1914) through the navigator. It saves nothing, and is
+// kept, as today's Library page is.
+public sealed partial class LibraryViewModel : ObservableObject, IPage
+{
+    // Form1.Shell.vb libraryFilterDebounceTimer (:67).
+    public static readonly TimeSpan FilterDelay = TimeSpan.FromMilliseconds(200);
+
+    // Today's texts (BuildLibraryPage, :1505-1523; ShowLibraryManuscripts, :1705, 1746-1750), word for word.
+    public const string PageTitle = "Library";
+
+    public const string DescriptionText = "Every manuscript on every shelf, and the reusable authors and affiliations they share.";
+
+    public const string FilterPlaceholderText = "Filter by title, journal, stage, route, type, or tag";
+
+    public const string FilterNameText = "Filter the Library";
+
+    public const string TableNameText = "All manuscripts. Press Enter to open the selected manuscript.";
+
+    public const string NoManuscriptsText = "No manuscripts yet. Add one from the Board, or bring in existing work from Import & Export.";
+
+    public const string ManuscriptsTabName = "Manuscripts";
+
+    public const string AuthorsTabName = "Authors & Affiliations";
+
+    // The Authors & Affiliations view until its build lands, worded as a
+    // page being built's sentence (PageBeingBuiltViewModel).
+    public const string AuthorsBeingBuiltText = "This view is being built in issue #430.";
+
+    public const int ManuscriptsView = 0;
+
+    public const int AuthorsView = 1;
+
+    private readonly ILibrarySession _session;
+    private readonly INavigator _navigator;
+    private readonly LibraryBusy _busy;
+    private readonly IDebouncer _filterWait;
+
+    // Whether the page listens to the library: while it is shown only, so a
+    // hidden page holds no handler (IPage.Hidden).
+    private bool _listening;
+
+    // While set, a change of the filter or the view starts nothing: the
+    // visit's own reset.
+    private bool _resetting;
+
+    [ObservableProperty]
+    private string _filterText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsManuscriptsView), nameof(IsAuthorsView))]
+    private int _selectedViewIndex;
+
+    [ObservableProperty]
+    private IReadOnlyList<LibraryRowViewModel> _rows = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenSelectedCommand))]
+    private LibraryRowViewModel? _selectedRow;
+
+    // The table's empty line; empty while rows show, and while a fill waits
+    // for library work to end.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasEmptyMessage))]
+    private string _emptyMessage = string.Empty;
+
+    // A fill was asked for while library work ran; the LibraryChanged after
+    // the work fills the table.
+    [ObservableProperty]
+    private bool _isFillWaiting;
+
+    // Fills so far; tests read it.
+    [ObservableProperty]
+    private int _fillCount;
+
+    // The page's factory (PageCatalog): the services, and a filter wait of its own.
+    public LibraryViewModel(ShellServices services)
+        : this(services, new PostedDebouncer(TimeProvider.System, (services ?? throw new ArgumentNullException(nameof(services))).Dispatcher))
+    {
+    }
+
+    // Tests give a wait they fire by hand.
+    public LibraryViewModel(ShellServices services, IDebouncer filterWait)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(filterWait);
+        _session = services.Session;
+        _navigator = services.Navigator;
+        _busy = services.Busy;
+        _filterWait = filterWait;
+        ManuscriptsTab = new LibraryTabViewModel("Manuscripts", ManuscriptsTabName, Count(0));
+        AuthorsTab = new LibraryTabViewModel("Authors", AuthorsTabName);
+        Views = [ManuscriptsTab, AuthorsTab];
+        Columns = [.. LibraryColumns.All.Select(column => new LibraryColumnViewModel(column))];
+    }
+
+    // Raised as each visit begins, once the table is reset: the view scrolls
+    // the table to its top.
+    public event EventHandler? VisitStarted;
+
+    // The page host's name, as the catalog's row names the page.
+    public string Title => PageTitle;
+
+    public string Description => DescriptionText;
+
+    public string FilterPlaceholder => FilterPlaceholderText;
+
+    public string FilterName => FilterNameText;
+
+    public string TableName => TableNameText;
+
+    public string AuthorsBeingBuilt => AuthorsBeingBuiltText;
+
+    public LibraryTabViewModel ManuscriptsTab { get; }
+
+    public LibraryTabViewModel AuthorsTab { get; }
+
+    // Manuscripts, then Authors & Affiliations.
+    public IReadOnlyList<LibraryTabViewModel> Views { get; }
+
+    public bool IsManuscriptsView => SelectedViewIndex == ManuscriptsView;
+
+    public bool IsAuthorsView => SelectedViewIndex == AuthorsView;
+
+    // Title, Stage, Shelf, Target journal, Route, Type, Tags, Days in stage.
+    public IReadOnlyList<LibraryColumnViewModel> Columns { get; }
+
+    public bool HasEmptyMessage => EmptyMessage.Length > 0;
+
+    // The column the table is sorted by, and which way; none at a visit's start.
+    public LibraryColumnViewModel? SortColumn => Columns.FirstOrDefault(column => column.Sort != LibrarySort.None);
+
+    public void Shown(PageRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!_listening)
+        {
+            _session.LibraryChanged += OnLibraryChanged;
+            _listening = true;
+        }
+
+        BeginVisit();
+    }
+
+    // Leaving the page stops the filter's wait (LeaveCurrentPage,
+    // Form1.Shell.vb:841) and stops listening to the library.
+    public void Hidden()
+    {
+        _filterWait.Stop();
+        _session.LibraryChanged -= OnLibraryChanged;
+        _listening = false;
+    }
+
+    // Sorts the table by the column, as the grid's automatic sort does: up,
+    // and down when it was sorted up by that column already. Rows that
+    // compare equal keep the order they were shown in, and the selected row
+    // stays selected.
+    [RelayCommand]
+    private void Sort(LibraryColumnViewModel? column)
+    {
+        if (column is null)
+        {
+            return;
+        }
+
+        LibrarySort next = column.Sort == LibrarySort.Ascending ? LibrarySort.Descending : LibrarySort.Ascending;
+        foreach (LibraryColumnViewModel other in Columns)
+        {
+            other.Sort = ReferenceEquals(other, column) ? next : LibrarySort.None;
+        }
+
+        OnPropertyChanged(nameof(SortColumn));
+        LibraryRowViewModel? selected = SelectedRow;
+        Rows = Sorted(Rows);
+        SelectedRow = selected;
+    }
+
+    // Opens a row's manuscript (OpenLibraryRow, :1906-1914): Enter on the
+    // selected row, or a double-click on any row.
+    [RelayCommand]
+    private async Task OpenAsync(LibraryRowViewModel? row)
+    {
+        if (row is not null)
+        {
+            await _navigator.GoAsync(new PageRequest(PageKey.Manuscript, row.Id));
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelectedRow))]
+    private Task OpenSelectedAsync() => OpenAsync(SelectedRow);
+
+    private bool HasSelectedRow() => SelectedRow is not null;
+
+    // Each change of the filter starts its wait again (:1514-1518).
+    partial void OnFilterTextChanged(string value)
+    {
+        if (!_resetting)
+        {
+            _filterWait.Restart(FilterDelay, Fill);
+        }
+    }
+
+    // The Manuscripts view shown again is a new table (ShowLibraryManuscripts
+    // after ClearLibraryContent, :1588-1622, 1701-1752): not sorted, no row
+    // selected, filled with the filter as it stands.
+    partial void OnSelectedViewIndexChanged(int value)
+    {
+        if (_resetting || value != ManuscriptsView)
+        {
+            return;
+        }
+
+        ClearSort();
+        SelectedRow = null;
+        Fill();
+    }
+
+    // BeginLibraryVisit (:1404-1471).
+    private void BeginVisit()
+    {
+        _filterWait.Stop();
+        _resetting = true;
+        try
+        {
+            FilterText = string.Empty;
+            SelectedViewIndex = ManuscriptsView;
+        }
+        finally
+        {
+            _resetting = false;
+        }
+
+        ClearSort();
+        SelectedRow = null;
+        if (_busy.IsLibraryBusy)
+        {
+            // The rows of the last visit were filled with its filter and
+            // sort; none is shown until the work has ended.
+            Rows = [];
+            EmptyMessage = string.Empty;
+            IsFillWaiting = true;
+        }
+        else
+        {
+            Fill();
+        }
+
+        VisitStarted?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnLibraryChanged(object? sender, EventArgs e) => Fill();
+
+    // FillLibraryGrid (:1770-1827): every manuscript the filter lists, in the
+    // library's order, then sorted as the table is; the selected manuscript's
+    // row selected again; the tab's count; the empty line.
+    private void Fill()
+    {
+        _filterWait.Stop();
+        if (_busy.IsLibraryBusy)
+        {
+            IsFillWaiting = true;
+            return;
+        }
+
+        IsFillWaiting = false;
+        Manuscript? selected = SelectedRow?.Manuscript;
+        string filter = FilterText.Trim();
+        DateTime today = _session.Today;
+        IReadOnlyList<Manuscript> library = _session.Manuscripts;
+        List<LibraryRowViewModel> listed = [.. library
+            .Where(manuscript => manuscript is not null)
+            .Select(manuscript => new LibraryRowViewModel(manuscript, today))
+            .Where(row => LibraryRules.Matches(row, filter))];
+
+        IReadOnlyList<LibraryRowViewModel> rows = Sorted(listed);
+        Rows = rows;
+        SelectedRow = selected is null ? null : rows.FirstOrDefault(row => ReferenceEquals(row.Manuscript, selected));
+        ManuscriptsTab.TabCount = Count(library.Count);
+        EmptyMessage = rows.Count > 0
+            ? string.Empty
+            : library.Count == 0
+                ? NoManuscriptsText
+                : "No manuscripts match \"" + filter + "\".";
+        FillCount++;
+    }
+
+    // The rows in the table's sort, ties in the order given (a stable sort).
+    private IReadOnlyList<LibraryRowViewModel> Sorted(IReadOnlyList<LibraryRowViewModel> rows)
+    {
+        if (SortColumn is not { } column)
+        {
+            return rows;
+        }
+
+        var comparer = Comparer<LibraryRowViewModel>.Create((x, y) => LibraryRules.Compare(x, y, column.Column));
+        return column.Sort == LibrarySort.Descending
+            ? [.. rows.OrderByDescending(row => row, comparer)]
+            : [.. rows.OrderBy(row => row, comparer)];
+    }
+
+    private void ClearSort()
+    {
+        foreach (LibraryColumnViewModel column in Columns)
+        {
+            column.Sort = LibrarySort.None;
+        }
+
+        OnPropertyChanged(nameof(SortColumn));
+    }
+
+    // The tab's count, as Integer.ToString writes it (:1543, 1824).
+    private static string Count(int count) => count.ToString(CultureInfo.CurrentCulture);
+}

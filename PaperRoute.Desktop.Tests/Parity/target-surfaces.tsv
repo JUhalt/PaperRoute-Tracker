@@ -21,7 +21,7 @@ Window/Main/HelpPanel	55	#435	planned	5b: User Guide (55) becomes a Help side pa
 Window/Main/UpdateNotice	58,59	#435	planned	5b: Update available (58) becomes an update notice in the notice strip; 5c: Installing update (59) merges into that notice
 Page/Board	3,12	#423	built	5a: Board (3), welcome (12) become the Board page, the welcome its empty state; the Board trial built it
 Page/Board/MoveToFileDrawer	39	#423	planned	5b: Move to File Drawer (39) becomes a small panel on the board card
-Page/Library/Manuscripts	4	#430	planned	5a: Library: Manuscripts (4) becomes the Library page
+Page/Library/Manuscripts	4	#430	built	5a: Library: Manuscripts (4) becomes the Library page
 Page/Library/AuthorsAffiliations	5,13	#430	planned	5a: Library: Authors & Affiliations (5), Affiliations (13) become the Library page's Authors & Affiliations view
 Page/Library/AuthorsAffiliations/Detail	66,67	#430	planned	5b: Add / Edit Author, reusable (66), Add / Edit Affiliation (67) become a detail panel beside each list
 Page/Journals	6	#431	planned	5a: Journals (6) becomes the Journals page: list and selected-journal detail panel

@@ -3,4 +3,117 @@
 
   <!-- The rules of the Library page (#430): the Manuscripts table and Authors and Affiliations alone, empty until it is built. The shared families (Button, Card, Pill, Chip, Tabs, Inputs; page-title) come first; brushes only as DynamicResource tokens. -->
 
+  <!--
+    The Manuscripts table, with the faces of today's page grid
+    (CreatePageGrid, Form1.Shell.vb:1653-1691):
+
+      heading row   HeaderBackground; each heading SecondaryText in Bold, 6 px
+                    all round, its sort glyph at its right; no change on hover
+                    (EnableHeadersVisualStyles = False)
+      rows          CardBackground, PrimaryText, the text 6 px in from each
+                    side and 7 px above and below (a row is its text and
+                    14 px), one SubtleBorder line under each (SingleHorizontal);
+                    no change on hover
+      selected row  AccentMutedBackground with PrimaryText; under a contrast
+                    theme the selection pair, as the drop-down lists draw it
+      focus         a 2 px AccentSecondary ring inside the heading or the row,
+                    as the link buttons draw theirs
+  -->
+
+  <!-- The page's line under its title (CreatePageFrame, :1263-1270): SecondaryText, 4 px above and 12 below. Named for this page, as every rule here is, so another page's line is not styled from this file. -->
+  <Style Selector="TextBlock.library-description">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Margin" Value="0,4,0,12" />
+  </Style>
+
+  <Style Selector="Border.library-table">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+  </Style>
+
+  <Style Selector="Border.library-heading-row">
+    <Setter Property="Background" Value="{DynamicResource HeaderBackgroundBrush}" />
+  </Style>
+
+  <Style Selector="Button.library-heading">
+    <Setter Property="Background" Value="{DynamicResource HeaderBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Padding" Value="6" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource AccentSecondaryBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.library-heading /template/ ContentPresenter#PART_ContentPresenter, Button.library-heading:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.library-heading:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource HeaderBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.library-heading-text">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="1" />
+  </Style>
+  <!-- The sort arrow is a shape with no text on it: MutedText, as the Board's route dots (R1's never-under-text list), where the grid drew it in the heading's ink. -->
+  <Style Selector="Path.sort-glyph">
+    <Setter Property="Fill" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+
+  <Style Selector="ListBox.library-table">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="ListBox.library-table ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource AccentSecondaryBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ListBox.library-table ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, ListBox.library-table ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.library-table ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="ListBox.library-table ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.library-table ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.library-table ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, ListBox.library-table ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <!-- Under a contrast theme AccentMutedBackground is the window colour, so the selected row takes the selection pair, as a drop-down list's chosen item does (Contrast.axaml). -->
+  <Style Selector=":is(TopLevel).contrast ListBox.library-table ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.library-table ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.library-table ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.library-table ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.library-cell">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Margin" Value="6,7" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="1" />
+  </Style>
+  <Style Selector="TextBlock.library-cell.number">
+    <Setter Property="TextAlignment" Value="Right" />
+  </Style>
+
 </Styles>

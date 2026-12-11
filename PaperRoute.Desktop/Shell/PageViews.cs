@@ -25,6 +25,7 @@ public static class PageViews
             PageBeingBuiltViewModel standIn => new PageBeingBuiltView { DataContext = standIn },
 
             // == Library (#430) ==
+            PaperRoute.ViewModels.Library.LibraryViewModel library => new PaperRoute.Desktop.Library.LibraryView { DataContext = library },
 
             // == Journals (#431) ==
 
