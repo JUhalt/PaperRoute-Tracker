@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -50,11 +51,47 @@ public sealed partial class NewPersonForm : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasOrcidProblem))]
     private string _orcidProblem = string.Empty;
 
+    // Save stopped while the form held typed text (AuthorsSection.FormField).
+    public const string Unfinished = "Choose Add Person to keep this person, or Cancel.";
+
     internal NewPersonForm(AuthorEditor editor) => _editor = editor;
 
     public bool HasNameProblem => NameProblem.Length > 0;
 
     public bool HasOrcidProblem => OrcidProblem.Length > 0;
+
+    // Something is typed or ticked: the page holds it as pending input, so
+    // leaving asks the save question and Save stops on it.
+    public bool HasInput =>
+        IsMe || new[] { GivenName, MiddleName, FamilyName, Suffix, DisplayOverride, Orcid, Notes }.Any(text => !string.IsNullOrWhiteSpace(text));
+
+    public string UnfinishedProblem => HasInput && _editor.SaveStoppedOnForm ? Unfinished : string.Empty;
+
+    public bool HasUnfinishedProblem => UnfinishedProblem.Length > 0;
+
+    internal void RaiseProblem()
+    {
+        OnPropertyChanged(nameof(UnfinishedProblem));
+        OnPropertyChanged(nameof(HasUnfinishedProblem));
+    }
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        switch (e.PropertyName)
+        {
+            case nameof(GivenName):
+            case nameof(MiddleName):
+            case nameof(FamilyName):
+            case nameof(Suffix):
+            case nameof(DisplayOverride):
+            case nameof(Orcid):
+            case nameof(Notes):
+            case nameof(IsMe):
+                _editor.FormInputChanged();
+                break;
+        }
+    }
 
     // Today's checks, then the record as today's Save builds it, trimmed,
     // with the ORCID iD normalised (AuthorEditForm.vb:248-323). A new

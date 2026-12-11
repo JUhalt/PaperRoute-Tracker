@@ -70,9 +70,14 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
 
     public const string PersonRequired = "Choose a person for this author, or choose Cancel.";
 
+    // A New person or New affiliation form with something typed in it and
+    // not added yet (Save, the save question on leaving).
+    public const string FormField = "Authors.NewRecord";
+
     private readonly ManuscriptEditorViewModel _frame;
     private readonly Dictionary<AuthorKey, AuthorRow> _rows = [];
     private AuthorRow? _pending;
+    private bool _formInputSaid;
 
     public AuthorsSection(ManuscriptEditorViewModel frame)
     {
@@ -123,6 +128,14 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
 
     // Save's step 5 stopped on the pending row's person.
     internal bool SaveStoppedOnPerson => _frame.Problems.Any(problem => problem.Field == PersonField);
+
+    // Save's step 5 stopped on a New person or New affiliation form.
+    internal bool SaveStoppedOnForm => _frame.Problems.Any(problem => problem.Field == FormField);
+
+    // Something typed in the open editor's New person or New affiliation
+    // form and not added yet: today's window for it is modal, so nothing
+    // else on the page could be reached while it held typed text.
+    private bool HasFormInput => Editor?.HasFormInput == true;
 
     // A command may change the copy now: a record is loaded, the library can
     // be saved, and no save writes and no library work runs.
@@ -184,16 +197,21 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
         NotifyCommands();
     }
 
-    public bool HasPendingInput() => _pending is not null;
+    // The pending row, and a New person or New affiliation form with
+    // something typed in it (text not in the working copy yet).
+    public bool HasPendingInput() => _pending is not null || HasFormInput;
 
     // Save (step 3): a pending row with nothing chosen on it is dropped; one
     // with something chosen stays, and is a problem (Problems). An editor on
     // a row of the copy closes, its affiliations written as Done writes them.
+    // An editor whose New person or New affiliation form holds typed text
+    // stays open, its row with it, and the form is a problem: Save neither
+    // drops what was typed nor adds a record no one added.
     // For a draft nothing joins: a row with no person cannot go into one.
     public void ApplyPending(Manuscript target, PendingUse use)
     {
         ArgumentNullException.ThrowIfNull(target);
-        if (use != PendingUse.Save)
+        if (use != PendingUse.Save || HasFormInput)
         {
             return;
         }
@@ -225,8 +243,33 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
         Refresh();
     }
 
-    public IReadOnlyList<FieldProblem> Problems() =>
-        _pending is not null ? [new FieldProblem(PersonField, PersonRequired)] : [];
+    public IReadOnlyList<FieldProblem> Problems()
+    {
+        List<FieldProblem> found = [];
+        if (Editor is { HasFormInput: true } editor)
+        {
+            found.Add(new FieldProblem(FormField, editor.FormUnfinished));
+        }
+
+        if (_pending is not null)
+        {
+            found.Add(new FieldProblem(PersonField, PersonRequired));
+        }
+
+        return found;
+    }
+
+    // Typing in a New person or New affiliation form began, or the form
+    // emptied or closed: the page's unsaved state follows.
+    internal void NotePendingInput()
+    {
+        bool now = HasFormInput;
+        if (now != _formInputSaid)
+        {
+            _formInputSaid = now;
+            PendingChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     // Add Author (EditManuscriptForm.vb:3189-3269): an empty row at the end
     // with its editor open, the keyboard on its person picker. On an empty
@@ -611,6 +654,7 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
         open.Row.Editor = null;
         Editor = null;
         OnPropertyChanged(nameof(Editor));
+        NotePendingInput();
     }
 
     private void DropPending(bool raise)
@@ -676,10 +720,15 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
     }
 
     // Save stopped on the pending row: this section is shown, and the
-    // keyboard goes to its picker.
+    // keyboard goes to its picker; on an unfinished form, to its first box.
     private void OnProblemFocusRequested(object? sender, FieldProblem problem)
     {
-        if (problem.Field == PersonField && _pending is not null)
+        if (problem.Field == FormField && Editor is { HasFormInput: true } editor)
+        {
+            _frame.ShowSection(Key);
+            RequestFocus(editor.Row, editor.IsAddingPerson ? AuthorFocus.NewPerson : AuthorFocus.NewAffiliation);
+        }
+        else if (problem.Field == PersonField && _pending is not null)
         {
             _frame.ShowSection(Key);
             RequestFocus(_pending, AuthorFocus.Person);

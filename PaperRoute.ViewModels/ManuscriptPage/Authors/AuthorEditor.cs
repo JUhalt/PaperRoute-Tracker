@@ -205,6 +205,14 @@ public sealed partial class AuthorEditor : ObservableObject
     // Anything chosen on a pending row: a blank one is dropped at Save.
     internal bool HasContent => IsCorresponding || Affiliations.Any(choice => choice.IsChecked);
 
+    // Something typed in New person or New affiliation and not added yet.
+    internal bool HasFormInput => NewPerson?.HasInput == true || NewAffiliation?.HasInput == true;
+
+    // What Save says beside the form that holds typed text.
+    internal string FormUnfinished => NewPerson?.HasInput == true ? NewPersonForm.Unfinished : NewAffiliationForm.Unfinished;
+
+    internal bool SaveStoppedOnForm => _section.SaveStoppedOnForm;
+
     internal IReadOnlyList<bool> FlagsAtOpen => _flagsAtOpen;
 
     internal ManuscriptAuthor? RowAtOpen => _rowAtOpen;
@@ -248,7 +256,16 @@ public sealed partial class AuthorEditor : ObservableObject
     {
         OnPropertyChanged(nameof(PersonProblem));
         OnPropertyChanged(nameof(HasPersonProblem));
+        NewPerson?.RaiseProblem();
+        NewAffiliation?.RaiseProblem();
     }
+
+    // A form's typing began or emptied: the section's pending input follows.
+    internal void FormInputChanged() => _section.NotePendingInput();
+
+    partial void OnNewPersonChanged(NewPersonForm? value) => _section.NotePendingInput();
+
+    partial void OnNewAffiliationChanged(NewAffiliationForm? value) => _section.NotePendingInput();
 
     internal void NotifyCommands()
     {

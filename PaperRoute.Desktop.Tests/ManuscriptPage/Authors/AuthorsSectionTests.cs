@@ -532,6 +532,70 @@ public sealed class AuthorsSectionTests : StorageCheckedTests
         Assert.HasCount(1, page.Section.Problems(), "The row with no person is no longer a problem for Save.");
     }
 
+    // Text typed in New person... and not added is pending input: the page
+    // is unsaved, leaving asks (and with no window stays), and Save stops
+    // beside the form, keeping the editor, the form and what was typed.
+    [TestMethod]
+    public async Task AHalfTypedNewPersonIsPendingInputAndStopsSave()
+    {
+        Page page = await Page.Open(Paper(Author(Ada), Author(Grace)));
+        int raised = 0;
+        page.Section.PendingChanged += (_, _) => raised++;
+        page.Section.Rows[1].EditCommand.Execute(null);
+        AuthorEditor editor = page.Section.Editor!;
+        editor.StartNewPersonCommand.Execute(null);
+        NewPersonForm person = editor.NewPerson!;
+        Assert.IsFalse(page.Section.HasPendingInput(), "An empty form counted as pending input.");
+
+        person.GivenName = "Dorothy";
+
+        Assert.IsTrue(page.Section.HasPendingInput());
+        Assert.IsTrue(page.Frame.HasUnsavedWork, "The typed person did not make the page unsaved.");
+        Assert.AreEqual(1, raised, "The section did not say its pending input began.");
+        Assert.IsFalse(await page.Frame.CanLeaveAsync(), "The page was left with the typed person and no question answered.");
+        page.Focus.Clear();
+        Assert.IsFalse(await page.Frame.SaveAsync(), "Save went on past the typed person.");
+
+        Assert.AreEqual(0, page.Store.Saves);
+        Assert.AreEqual(new FieldProblem(AuthorsSection.FormField, NewPersonForm.Unfinished), page.Frame.Problems.Single());
+        Assert.AreSame(editor, page.Section.Editor, "Save closed the editor.");
+        Assert.AreSame(person, editor.NewPerson, "Save closed the form.");
+        Assert.AreEqual("Dorothy", person.GivenName);
+        Assert.AreEqual("Choose Add Person to keep this person, or Cancel.", person.UnfinishedProblem);
+        Assert.AreEqual(new AuthorFocusRequest(page.Section.Rows[1], AuthorFocus.NewPerson), page.Focus[^1]);
+
+        person.AddCommand.Execute(null);
+        Assert.IsFalse(page.Section.HasPendingInput());
+        Assert.IsTrue(await page.Frame.SaveAsync());
+        Assert.AreEqual("Dorothy", page.Store.AuthorFile.Authors.Single(item => item.Id == page.Saved.Authors[1].AuthorId).DisplayName);
+    }
+
+    // On an added row, a half-typed New affiliation keeps the row too, and
+    // both problems are said, the form's first.
+    [TestMethod]
+    public async Task AHalfTypedNewAffiliationKeepsAnAddedRow()
+    {
+        Page page = await Page.Open(Paper(Author(Ada)));
+        page.Section.AddAuthorCommand.Execute(null);
+        AuthorEditor editor = page.Section.Editor!;
+        editor.StartNewAffiliationCommand.Execute(null);
+        editor.NewAffiliation!.Institution = "Langley Lab";
+
+        Assert.IsFalse(await page.Frame.SaveAsync(), "Save went on past the typed affiliation.");
+
+        Assert.IsTrue(page.Section.HasPendingInput(), "Save dropped the added row.");
+        Assert.AreSame(editor, page.Section.Editor);
+        CollectionAssert.AreEqual(
+            new[] { AuthorsSection.FormField, AuthorsSection.PersonField },
+            page.Frame.Problems.Select(problem => problem.Field).ToArray());
+        Assert.AreEqual(NewAffiliationForm.Unfinished, editor.NewAffiliation!.UnfinishedProblem);
+
+        editor.NewAffiliation.CancelCommand.Execute(null);
+        Assert.IsTrue(page.Section.HasPendingInput(), "The added row went with the form.");
+        editor.CancelCommand.Execute(null);
+        Assert.IsFalse(page.Frame.HasUnsavedWork);
+    }
+
     private static Manuscript Paper(params ManuscriptAuthor[] authors)
     {
         Manuscript paper = Papers.Paper("A Study of Authors");

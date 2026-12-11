@@ -169,10 +169,16 @@
                                                AcceptsReturn="True" TextWrapping="Wrap"
                                                AutomationProperties.Name="Notes"
                                                AutomationProperties.LabeledBy="{Binding #PersonNotesLabel}" />
-                                      <StackPanel Grid.Row="8" Grid.Column="1" Classes="authors-buttons">
-                                        <Button x:Name="CancelPerson" Content="Cancel" Command="{Binding CancelCommand}" />
-                                        <Button x:Name="AddPerson" Classes="primary" Content="Add Person" Command="{Binding AddCommand}"
-                                                AutomationProperties.AutomationId="Manuscript.Authors.AddPerson" />
+                                      <StackPanel Grid.Row="8" Grid.Column="1">
+                                        <TextBlock x:Name="PersonUnfinished" Classes="authors-problem"
+                                                   Text="{Binding UnfinishedProblem}" IsVisible="{Binding HasUnfinishedProblem}"
+                                                   AutomationProperties.LiveSetting="Assertive" />
+                                        <StackPanel Classes="authors-buttons">
+                                          <Button x:Name="CancelPerson" Content="Cancel" Command="{Binding CancelCommand}" />
+                                          <Button x:Name="AddPerson" Classes="primary" Content="Add Person" Command="{Binding AddCommand}"
+                                                  AutomationProperties.HelpText="{Binding UnfinishedProblem}"
+                                                  AutomationProperties.AutomationId="Manuscript.Authors.AddPerson" />
+                                        </StackPanel>
                                       </StackPanel>
                                     </Grid>
                                   </Border>
@@ -245,10 +251,16 @@
                                                AcceptsReturn="True" TextWrapping="Wrap"
                                                AutomationProperties.Name="Notes"
                                                AutomationProperties.LabeledBy="{Binding #AffiliationNotesLabel}" />
-                                      <StackPanel Grid.Row="6" Grid.Column="1" Classes="authors-buttons">
-                                        <Button x:Name="CancelAffiliation" Content="Cancel" Command="{Binding CancelCommand}" />
-                                        <Button x:Name="AddAffiliation" Classes="primary" Content="Add Affiliation" Command="{Binding AddCommand}"
-                                                AutomationProperties.AutomationId="Manuscript.Authors.AddAffiliation" />
+                                      <StackPanel Grid.Row="6" Grid.Column="1">
+                                        <TextBlock x:Name="AffiliationUnfinished" Classes="authors-problem"
+                                                   Text="{Binding UnfinishedProblem}" IsVisible="{Binding HasUnfinishedProblem}"
+                                                   AutomationProperties.LiveSetting="Assertive" />
+                                        <StackPanel Classes="authors-buttons">
+                                          <Button x:Name="CancelAffiliation" Content="Cancel" Command="{Binding CancelCommand}" />
+                                          <Button x:Name="AddAffiliation" Classes="primary" Content="Add Affiliation" Command="{Binding AddCommand}"
+                                                  AutomationProperties.HelpText="{Binding UnfinishedProblem}"
+                                                  AutomationProperties.AutomationId="Manuscript.Authors.AddAffiliation" />
+                                        </StackPanel>
                                       </StackPanel>
                                     </Grid>
                                   </Border>
