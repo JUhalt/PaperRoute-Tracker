@@ -15,7 +15,7 @@ The `.nupkg` and `.json` files are for updates; you do not need them. On a Mac, 
 
 Download the Setup file and run it. PaperRoute is installed for your Windows account, under `%LocalAppData%\JUhalt.PaperRouteTracker`, with a Start menu entry; no administrator password is needed. A Preview installs beside a Stable PaperRoute, as a separate app named **PaperRoute Tracker Preview**, under `%LocalAppData%\JUhalt.PaperRouteTracker.Preview`.
 
-Setup is not code-signed, so your browser and Windows may warn before it runs. In Microsoft Edge, the download says the file "isn't commonly downloaded": choose **More actions**, then **Keep**. Edge then asks you to make sure you trust the file, and shows its name and "Publisher: Unknown"; check the name, open the menu on **Delete**, and choose **Keep anyway**. Other browsers may only offer to delete the file; keep it. When you open the file, Microsoft Defender SmartScreen may show **Windows protected your PC**. If it does, choose **More info** (press Tab to reach it), check the app's name and that the publisher is unknown, and choose **Run anyway**.
+Setup is not code-signed, so your browser and Windows may warn before it runs. In Microsoft Edge, the download says the file "isn't commonly downloaded": choose **More actions**, then **Keep**. Edge then asks you to make sure you trust the file, and shows its name and "Publisher: Unknown"; check the name, open the menu on **Delete**, and choose **Keep anyway**. Other browsers may only offer to delete the file; keep it. When you open the file, Microsoft Defender SmartScreen may show **Windows protected your PC** ("Microsoft Defender SmartScreen prevented an unrecognized app from starting"). If it does, choose **More info** (press Tab to reach it), check the app's name and that the publisher is unknown, and choose **Run anyway**. On Windows 11 with Edge, once Edge had kept the file, Setup opened without that window.
 
 Setup's last step starts PaperRoute once, briefly, and waits 30 seconds for it. On a slow or busy computer that first start can take longer, and Setup then reports **Install Partially Succeeded**. It stopped waiting; nothing failed. PaperRoute is installed: open it from the Start menu.
 
@@ -58,7 +58,7 @@ On Windows and macOS, compare the hash with your file's line in `SHA256SUMS.txt`
 
 ### Updates
 
-An installed PaperRoute checks GitHub Releases for a newer version when it starts, and **Settings > General > Check for Updates...** checks now. It asks for its own system's channel: Stable, or Preview if you choose **Preview** under **Settings > General > Update channel**. On Linux the AppImage replaces itself, so keep it in a folder you can write to; in one you cannot, the system asks for an administrator password. On macOS the app replaces itself in Applications.
+An installed PaperRoute checks GitHub Releases for a newer version when it starts, and **Settings > General > Check for Updates** checks now. It asks for its own system's channel: Stable, or Preview if you choose **Preview** under **Settings > General > Update channel**. A reinstall keeps the channel you chose, since removing PaperRoute keeps your settings. While the channel is Preview, PaperRoute is not offered the Stable release that follows, so switch back to **Stable** there once that release is out. On Linux the AppImage replaces itself, so keep it in a folder you can write to; in one you cannot, the system asks for an administrator password. On macOS the app replaces itself in Applications.
 
 ### Going back
 
@@ -76,11 +76,11 @@ Your library stays when you go back, and PaperRoute 1.1 keeps it on Schema 9, wh
 
 What stays, so a reinstall finds it again:
 
-- Windows: `%LocalAppData%\PaperRoute\` (the library, its automatic backup, your settings and any keys) and `Documents\PaperRoute Library` (the managed copies of your files).
+- Windows: `%LocalAppData%\PaperRoute\` (the library, its automatic backup, your settings and any keys) and `Documents\PaperRoute Library` (the managed copies of your files, including the `removed` folder).
 - Linux: `~/.local/share/PaperRoute` and `PaperRoute Library` in your Documents folder; the updater's cache `/var/tmp/velopack/JUhalt.PaperRouteTracker` and its log `/tmp/velopack_JUhalt.PaperRouteTracker.log`; any key in your keyring.
 - macOS: `~/Library/Application Support/PaperRoute` and `~/Documents/PaperRoute Library`; the updater's cache `~/Library/Caches/velopack/JUhalt.PaperRouteTracker` and its log in `~/Library/Logs`; any key in your login keychain.
 
-To remove everything, delete those folders after removing the app. If you may want the library back, make a backup first (**Import & Export > Backup Library...**).
+To remove everything, delete those folders after removing the app. If you may want the library back, make a backup first (**Import & Export > Backup Library...**); a backup holds the library and its files, not your preferences or keys.
 
 ### Supported systems
 

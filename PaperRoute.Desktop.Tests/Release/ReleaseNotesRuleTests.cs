@@ -127,7 +127,9 @@ public sealed partial class ReleaseNotesRuleTests
     // Fails when the first Preview's "Before you install" does not say to
     // back up with 1.0.x first, that the Preview reads and writes 1.0.x's
     // Schema 9 library, and that on Windows it installs beside 1.0.x under
-    // the Preview identity's name and folder; when a stand-in under "What
+    // the Preview identity's name and folder; when "Updates" does not say
+    // that 1.0.x on the Preview channel misses the next Stable release and
+    // to choose Stable again; when a stand-in under "What
     // does not work yet" names no issue; or when the note's head states a
     // date (the Preview's date is the release page's).
     [TestMethod]
@@ -146,6 +148,7 @@ public sealed partial class ReleaseNotesRuleTests
             ("no shared library", "the same library as 1.0.x", "a library"),
             ("no beside", "installs beside 1.0.x", "installs"),
             ("another install folder", $"%LocalAppData%\\{preview.PackId}`", "%LocalAppData%\\JUhalt.PaperRouteTracker`"),
+            ("no word that 1.0.x leaves Stable", "is not offered the next Stable release", "is offered the next Stable release"),
             ("a stand-in with no issue", "the page is a stand-in ([#433](https://github.com/JUhalt/PaperRoute-Tracker/issues/433))", "the page is a stand-in"),
             ("a date", "This is the first Preview of PaperRoute 1.1.", "This is the first Preview of PaperRoute 1.1, published on December 24, 2026."),
         ];
@@ -389,6 +392,19 @@ public sealed partial class ReleaseNotesRuleTests
             if (!before.Contains(words, StringComparison.Ordinal))
             {
                 problems.Add($"\"Before you install\" lacks \"{words}\".");
+            }
+        }
+
+        // 1.0.x reads the same update channel on Windows, so a person who
+        // chooses Preview for the Preview also keeps 1.0.x off the next
+        // Stable release until they choose Stable again (UPGRADE_NOTES and
+        // the 1.0.1 note say the same of 1.0.x's own Previews).
+        string updates = Section(note, "## Updates");
+        foreach (string words in new[] { "is not offered the next Stable release", "choose **Stable** again" })
+        {
+            if (!updates.Contains(words, StringComparison.Ordinal))
+            {
+                problems.Add($"\"Updates\" lacks \"{words}\".");
             }
         }
 
