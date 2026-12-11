@@ -6,16 +6,21 @@ dry run (.github/scripts/Pack-PaperRoute.ps1) without packing anything.
 .EXAMPLE
 pwsh -NoProfile -File .\ManualCertification\Test-PackRules.ps1
 .NOTES
-Release design 5.2, build 22 / PK1a, with PK1b's cases for the packing script
-and PK2's for the Mac rows (Info.plist, ad hoc signing, the Mac dry run).
-No network, no vpk, no codesign: every case calls the module's functions on
-packaging/release-matrix.json, packaging/macos/Info.plist.template, today's
-release.yml, the WinGet manifests and this PowerShell's own assemblies, or on
-doctored copies held in memory, or runs the packing script with -DryRun, which
-runs and writes nothing. The one case that writes is the ad hoc signing case:
-four small files in a new folder under the temporary folder, removed at its
-end, signed by a stand-in for codesign. A case that could pass by reading
-nothing is run again on a doctored copy and must report the fault.
+Release design 5.2, build 22 / PK1a, with PK1b's cases for the packing script,
+PK2's for the Mac rows (Info.plist, ad hoc signing, the Mac dry run), U1's for
+the update rehearsal's packs (an earlier publish and the delta bases) and
+PK1c's for the packed window's class (the Linux window script's xprop line and
+Test-WindowClass.ps1).
+No network, no vpk, no codesign, no xprop: every case calls the module's
+functions on packaging/release-matrix.json, packaging/macos/Info.plist.template,
+today's release.yml, the WinGet manifests and this PowerShell's own assemblies,
+or on doctored copies held in memory, or runs the packing script with -DryRun,
+which runs and writes nothing. Three cases write, each in a new folder under the
+temporary folder that it removes at its end: the ad hoc signing case (four
+small files, signed by a stand-in for codesign), U1's delta base case (empty
+stand-ins for packages in the dry run's output folder) and the class judge's
+case (one small class file per input). A case that could pass by reading nothing is
+run again on a doctored copy and must report the fault.
 
 The first line names the PowerShell that ran the cases and the last line counts
 them. A failed case prints the rule and the input that broke it, and the script
@@ -33,7 +38,7 @@ Write-Host ('Pack rules self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTab
 
 # The number of Invoke-Case calls below. A run that counts fewer has skipped
 # cases, and fails.
-$definedCases = 34
+$definedCases = 37
 $results = [Collections.Generic.List[object]]::new()
 
 # A case's body may return text, which its PASS line shows in brackets.
@@ -662,6 +667,83 @@ Invoke-Case 'ad hoc signing: each Mach-O file without a valid signature is signe
     Assert-True (-not (Test-Path -LiteralPath $folder)) "The signing case left its folder '$folder'."
 }
 
+# ------------------------------------------- the packed window's class (PK1c)
+
+$linuxWindowScript = Join-Path $repoRoot '.github' 'scripts' 'Show-TrialWindowOnLinux.ps1'
+$classJudge = Join-Path $repoRoot '.github' 'scripts' 'Test-WindowClass.ps1'
+$packedClassLine = 'WM_CLASS(STRING) = "PaperRouteTracker", "JUhalt.PaperRouteTracker.Rehearsal"'
+
+Invoke-Case "window class: the Linux window script keeps xprop's WM_CLASS line of the window it found in window-class.txt, its parameters unchanged" {
+    $text = [IO.File]::ReadAllText($linuxWindowScript)
+    $parseErrors = $null
+    $root = [Management.Automation.Language.Parser]::ParseInput($text, [ref] $null, [ref] $parseErrors)
+    Assert-True ($parseErrors.Count -eq 0) "Show-TrialWindowOnLinux.ps1 does not parse: $(if ($parseErrors.Count -gt 0) { $parseErrors[0].Message })"
+    # Pack-PaperRoute.ps1 calls it with -Program, -Out and -RequireWindow, and build.yml with -Library too.
+    Assert-Same 'Program | Out | Library | RequireWindow | Display' @($root.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath }) "the window script's parameters"
+    $definition = $root.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq 'Select-WindowClassLine' }, $true)
+    Assert-True ($null -ne $definition) 'The window script defines no Select-WindowClassLine.'
+    . ([scriptblock]::Create($definition.Extent.Text))
+    Assert-Same $packedClassLine (Select-WindowClassLine @('_NET_WM_NAME(UTF8_STRING) = "PaperRoute Tracker - Example Library"', $packedClassLine)) 'the line kept from xprop with the class'
+    Assert-Same 'WM_CLASS(STRING) = "PaperRoute.Desktop", "PaperRoute.Desktop"' (Select-WindowClassLine @('WM_CLASS(STRING) = "PaperRoute.Desktop", "PaperRoute.Desktop"')) "the unpacked trial's line"
+    Assert-Same '' (Select-WindowClassLine @('WM_CLASS:  not found.')) 'the line kept from a window without a class'
+    Assert-Same '' (Select-WindowClassLine @()) 'the line kept when xprop gave nothing'
+    # The call on each window found, and the file of its own in the output folder.
+    foreach ($piece in "`$WindowClassFile = 'window-class.txt'", "Invoke-Tool 'xprop' @('-id', `"`$_`", 'WM_CLASS')", "Set-Content -LiteralPath (Join-Path `$Out `$WindowClassFile) -Value `$classLines[0]") {
+        Assert-True $text.Contains($piece, [StringComparison]::Ordinal) "The window script lacks: $piece"
+    }
+    # A class file of an earlier run into the same folder is removed before xprop reads, so it is never read as this run's.
+    $removal = $text.IndexOf("Remove-Item -LiteralPath (Join-Path `$Out `$WindowClassFile)", [StringComparison]::Ordinal)
+    $read = $text.IndexOf("Invoke-Tool 'xprop' @('-id'", [StringComparison]::Ordinal)
+    Assert-True ($removal -ge 0 -and $removal -lt $read) "The window script does not remove an earlier window-class.txt before the xprop read (removal at $removal, read at $read)."
+    'the line with the class kept, none from a window without one; an earlier class file removed, then xprop -id <window> WM_CLASS into window-class.txt'
+}
+
+Invoke-Case 'window class: Test-WindowClass.ps1 passes the package id and refuses another class, a missing file and a line that is not xprop''s' {
+    $folder = Join-Path ([IO.Path]::GetTempPath()) ('PaperRoute-window-class-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $folder | Out-Null
+    try {
+        $judge = {
+            param([string] $Name, [string[]] $Lines, [string] $Expected = 'JUhalt.PaperRouteTracker.Rehearsal')
+            $file = Join-Path $folder "$Name.txt"
+            if ($null -ne $Lines) { Set-Content -LiteralPath $file -Value $Lines -Encoding utf8NoBOM }
+            $printed = @(& $classJudge -ClassFile $file -Expected $Expected 6>&1 | ForEach-Object { "$_" })
+            [pscustomobject] @{ ExitCode = $LASTEXITCODE; Text = $printed -join ' / ' }
+        }
+        $pass = & $judge 'packed' @($packedClassLine)
+        Assert-Same 0 $pass.ExitCode "the exit code for the packed window's line ($($pass.Text))"
+        foreach ($shown in 'Class: JUhalt.PaperRouteTracker.Rehearsal', 'Instance (the process name; not judged): PaperRouteTracker', 'Expected class (the package id): JUhalt.PaperRouteTracker.Rehearsal') {
+            Assert-True $pass.Text.Contains($shown, [StringComparison]::Ordinal) "The pass does not print '$shown': $($pass.Text)"
+        }
+        $faults = @(
+            @{ Name = 'before-pk1c'; Lines = @('WM_CLASS(STRING) = "PaperRouteTracker", "PaperRouteTracker"'); Cause = "class is 'PaperRouteTracker', not the package id" }
+            @{ Name = 'instance-only'; Lines = @('WM_CLASS(STRING) = "JUhalt.PaperRouteTracker.Rehearsal", "PaperRouteTracker"'); Cause = "class is 'PaperRouteTracker', not the package id" }
+            @{ Name = 'lower-case'; Lines = @('WM_CLASS(STRING) = "PaperRouteTracker", "juhalt.paperroutetracker.rehearsal"'); Cause = "class is 'juhalt.paperroutetracker.rehearsal'" }
+            @{ Name = 'release-id'; Lines = @('WM_CLASS(STRING) = "PaperRouteTracker", "JUhalt.PaperRouteTracker"'); Cause = "class is 'JUhalt.PaperRouteTracker', not the package id 'JUhalt.PaperRouteTracker.Rehearsal'" }
+            @{ Name = 'not-found'; Lines = @('WM_CLASS:  not found.'); Cause = 'holds no single xprop line' }
+            @{ Name = 'one-string'; Lines = @('WM_CLASS(STRING) = "PaperRouteTracker"'); Cause = 'holds no single xprop line' }
+            @{ Name = 'empty'; Lines = @(''); Cause = 'holds no single xprop line' }
+            @{ Name = 'missing'; Lines = $null; Cause = 'No class file at' }
+        )
+        foreach ($fault in $faults) {
+            $result = & $judge $fault.Name $fault.Lines
+            Assert-Same 1 $result.ExitCode "the exit code for '$($fault.Name)' ($($result.Text))"
+            Assert-True ($result.Text.Contains('::error title=Packed window class::', [StringComparison]::Ordinal) -and $result.Text.Contains($fault.Cause, [StringComparison]::Ordinal)) "The refusal of '$($fault.Name)' does not name its cause '$($fault.Cause)': $($result.Text)"
+        }
+        # The step that runs it: the window folder of the pack's output, and the rehearsal id of the matrix.
+        $workflow = Read-RepositoryText '.github/workflows/build.yml'
+        foreach ($piece in '-OutputDirectory "$env:GITHUB_WORKSPACE/artifacts/packed-linux-x64"',
+            './.github/scripts/Test-WindowClass.ps1 -ClassFile "$env:GITHUB_WORKSPACE/artifacts/packed-linux-x64/window/window-class.txt" -Expected $expected',
+            '$expected = (Get-Content -LiteralPath packaging/release-matrix.json -Raw | ConvertFrom-Json).identities.rehearsal.packId') {
+            Assert-True $workflow.Contains($piece, [StringComparison]::Ordinal) "build.yml lacks: $piece"
+        }
+        Assert-Same 'JUhalt.PaperRouteTracker.Rehearsal' ($matrixJson | ConvertFrom-Json).identities.rehearsal.packId "the matrix's rehearsal id, as the step reads it"
+    } finally {
+        Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Assert-True (-not (Test-Path -LiteralPath $folder)) "The class case left its folder '$folder'."
+    "the package id passes; $($faults.Count) faults refused, each with its cause"
+}
+
 # ----------------------------------------- the packing script's dry run (PK1b)
 
 $packScript = Join-Path $repoRoot '.github/scripts/Pack-PaperRoute.ps1'
@@ -721,7 +803,7 @@ Invoke-Case 'pack script: every rule it applies refuses before anything runs' {
     foreach ($rid in 'osx-arm64', 'osx-x64') {
         foreach ($other in 'Linux', 'Windows') { Assert-Throws 'Mac rows pack on a Mac' "'$rid'" { Invoke-DryRun @{ Rid = $rid } -HostName $other } }
     }
-    Assert-Throws 'not built yet' 'earlier-publish' { Invoke-DryRun @{ PublishDirectory = 'earlier-publish' } }
+    Assert-Throws 'earlier publish' 'earlier-publish' { Invoke-DryRun @{ PublishDirectory = 'earlier-publish' } }
     Assert-Throws 'known identity' 'test' { Invoke-DryRun @{ Identity = 'test' } }
     Assert-Throws 'known track' 'beta' { Invoke-DryRun @{ Track = 'beta' } }
     Assert-Throws 'version and track' '1.1.0' { Invoke-DryRun @{ Version = '1.1.0' } }
@@ -746,6 +828,62 @@ Invoke-Case 'pack script: every rule it applies refuses before anything runs' {
     }
     Assert-True (-not (Test-Path -LiteralPath $dryOut)) "A refused run made its output folder '$dryOut'."
     "this host is $(Get-HostSystem); " + $(switch (Get-HostSystem) { 'Linux' { 'it packs the Linux row and refuses the Mac rows' } 'macOS' { 'it packs the Mac rows and refuses the Linux row' } default { 'it refuses the Linux and the Mac rows' } })
+}
+
+# U1 (build 22): the update rehearsal packs N-1 and N from one publish, and N
+# with N-1's full package given as its delta base in the output's releases
+# folder. Fails when -PublishDirectory publishes again or packs another folder,
+# when a base given on purpose is not taken, or when the output folder may hold
+# anything else: another file, another id's, channel's or kind of package, a
+# version not lower than the pack's or below 1.1.0-0.
+Invoke-Case 'pack script: -PublishDirectory packs an earlier publish again, and only full packages of the id and channel may be given as bases' {
+    # Any folder that exists stands for the publish: a dry run reads nothing in it.
+    $earlier = Join-Path $repoRoot 'packaging'
+    $actual = Invoke-DryRun @{ PublishDirectory = $earlier }
+    Assert-Same 6 $actual.Count "the number of lines of the dry run on an earlier publish ($($actual -join ' / '))"
+    Assert-Same "publish: reused $(Format-Word $earlier), judged against its own version; nothing is published" $actual[1] 'the publish line on an earlier publish'
+    Assert-True ($actual[2].Contains(" --packDir $(Format-Word $earlier) ", [StringComparison]::Ordinal)) "The pack does not pack the earlier publish: $($actual[2])"
+    Assert-True (-not $actual[0].Contains('delta base', [StringComparison]::Ordinal)) "A new output folder gave a delta base: $($actual[0])"
+    Assert-True (-not (Test-Path -LiteralPath $dryOut)) "The dry run made its output folder '$dryOut'."
+
+    $seededOut = Join-Path ([IO.Path]::GetTempPath()) ('PaperRoute-dry-run-' + [guid]::NewGuid().ToString('N'))
+    $seeds = Join-Path $seededOut 'releases'
+    $id = 'JUhalt.PaperRouteTracker.Rehearsal'
+    try {
+        New-Item -ItemType Directory -Force -Path $seeds | Out-Null
+        foreach ($version in '1.1.0-ci.41', '1.1.0-ci.40.9') { New-Item -ItemType File -Path (Join-Path $seeds "$id-$version-linux-x64-preview-full.nupkg") | Out-Null }
+        $before = @(Get-ChildItem -LiteralPath $seededOut -Recurse -Force | ForEach-Object FullName | Sort-Object)
+        $seeded = Invoke-DryRun @{ OutputDirectory = $seededOut; PublishDirectory = $earlier }
+        Assert-Same 6 $seeded.Count "the number of lines of the dry run with bases ($($seeded -join ' / '))"
+        Assert-Same 'row: linux-x64 (Linux); mode: ci; identity: rehearsal (JUhalt.PaperRouteTracker.Rehearsal); track: preview; channel: linux-x64-preview; version: 1.1.0-ci.42 (1.1.0.0); delta base: 1.1.0-ci.41' $seeded[0] 'the row line with bases'
+        Assert-Same $before @(Get-ChildItem -LiteralPath $seededOut -Recurse -Force | ForEach-Object FullName | Sort-Object) 'the output folder after the dry run'
+        $refused = @(
+            @{ Name = 'notes.txt'; Rule = 'delta base' }
+            @{ Name = "$id-1.1.0-ci.42-linux-x64-preview-full.nupkg"; Rule = 'delta base' }
+            @{ Name = "$id-1.1.0-ci.43-linux-x64-preview-full.nupkg"; Rule = 'delta base' }
+            @{ Name = "$id-1.0.9-linux-x64-preview-full.nupkg"; Rule = 'delta base' }
+            @{ Name = "$id-1.1.0-ci.041-linux-x64-preview-full.nupkg"; Rule = 'delta base' }
+            @{ Name = "$id-1.1.0-ci.41-linux-x64-stable-full.nupkg"; Rule = 'delta base' }
+            @{ Name = "$id-1.1.0-ci.41-linux-x64-preview-delta.nupkg"; Rule = 'delta base' }
+            @{ Name = 'JUhalt.PaperRouteTracker-1.1.0-ci.41-linux-x64-preview-full.nupkg'; Rule = 'delta base' }
+        )
+        foreach ($case in $refused) {
+            $extra = Join-Path $seeds $case.Name
+            New-Item -ItemType File -Path $extra | Out-Null
+            try { Assert-Throws $case.Rule $case.Name { Invoke-DryRun @{ OutputDirectory = $seededOut } } }
+            finally { Remove-Item -LiteralPath $extra -Force }
+        }
+        $beside = Join-Path $seededOut 'publish'
+        New-Item -ItemType Directory -Path $beside | Out-Null
+        Assert-Throws 'fresh output' $seededOut { Invoke-DryRun @{ OutputDirectory = $seededOut } }
+        Remove-Item -LiteralPath $beside -Force
+        Get-ChildItem -LiteralPath $seeds -Force | Remove-Item -Force
+        Assert-Throws 'fresh output' $seededOut { Invoke-DryRun @{ OutputDirectory = $seededOut } }
+    } finally {
+        Remove-Item -LiteralPath $seededOut -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    Assert-True (-not (Test-Path -LiteralPath $seededOut)) "The case left its folder '$seededOut'."
+    'the earlier publish packed, the highest base taken, eight wrong bases and two wrong folders refused'
 }
 
 Invoke-Case 'pack script: the Mac dry run prints the icon, signing, Info.plist, vpk, start and two window lines' {
@@ -849,3 +987,9 @@ Write-Host $summary
 if ($env:GITHUB_STEP_SUMMARY) { $summary >> $env:GITHUB_STEP_SUMMARY }
 if ($failed.Count -gt 0) { throw ("$summary Failed: " + (@($failed | ForEach-Object { "$($_.Case) ($($_.Detail))" }) -join '; ')) }
 if ($results.Count -lt $definedCases) { throw "$summary This file defines $definedCases cases, so some did not run." }
+
+# A case that runs a script or a tool leaves that program's exit code in
+# $LASTEXITCODE: the class judge's last input is refused with 1, on purpose.
+# The workflow's shell ends a step with whatever is left there, so a run in
+# which every case passed failed its step. Every case passed here: the code is 0.
+$global:LASTEXITCODE = 0

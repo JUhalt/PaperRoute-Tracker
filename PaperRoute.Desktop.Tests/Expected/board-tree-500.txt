@@ -877,8 +877,9 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="" | tabstop=no | tab=-
                                 None | name="" | help="" | id="PART_ScrollBarsSeparator" | tabstop=no | tab=-
-          None | name="" | help="" | id="NoticeStrip" | tabstop=no | tab=-
-            Text | name="Loaded 500 manuscripts from local storage." | help="" | id="Notice" | tabstop=no | tab=-
+          None | name="Notices" | help="" | id="NoticeStrip" | tabstop=no | tab=-
+            None | name="" | help="" | id="" | tabstop=no | tab=-
+              Text | name="Loaded 500 manuscripts from local storage." | help="" | id="Notice" | tabstop=no | tab=-
 # tab order (up to 43 stops)
 1 | RadioButton | RadioButton | name="Board" | id="Rail.Board"
 2 | Button | Button | name="Online" | id="Rail.Online"

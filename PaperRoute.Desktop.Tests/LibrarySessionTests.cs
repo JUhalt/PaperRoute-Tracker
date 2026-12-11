@@ -7,6 +7,7 @@ using ManuscriptPipeline.Services;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Board;
+using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
 
@@ -125,8 +126,14 @@ public sealed class LibrarySessionTests
     // restore the library (those come with #434), and no save beyond the
     // library save of shell design 2.6, exactly as 2.6 gives it:
     // SaveAsync(CancellationToken) returning Task<SaveOutcome>, IsWorking and
-    // SaveFailed to read only, and StateChanged. The name is kept from the
-    // build-5 test, which let only the settings save through.
+    // SaveFailed to read only, and StateChanged; and, on DiskLibrarySession
+    // alone, the manuscript page's store (build 9's design 2.2, SV2): every
+    // IManuscriptStore member implemented as a public member of the same name,
+    // so the reflection here and in TheSessionWritesOnlyThroughItsSaveMembers
+    // sees each of them (an explicit implementation would hide a write from
+    // both), with CanSave, IsBusy and LastLibrarySaveFailed to read only. The
+    // name is kept from the build-5 test, which let only the settings save
+    // through.
     [TestMethod]
     public void TheSessionHasNoSaveBackupOrRestoreMember()
     {
@@ -143,29 +150,51 @@ public sealed class LibrarySessionTests
             MethodInfo save = type.GetMethod(nameof(ILibrarySession.SaveAsync), [typeof(CancellationToken)])
                 ?? throw new AssertFailedException($"{type.Name} has no SaveAsync(CancellationToken).");
             Assert.AreEqual(typeof(Task<SaveOutcome>), save.ReturnType, $"{type.Name}.SaveAsync returns Saved, Refused or Failed.");
-            foreach (string flag in new[] { nameof(ILibrarySession.IsWorking), nameof(ILibrarySession.SaveFailed) })
-            {
-                PropertyInfo property = type.GetProperty(flag)
-                    ?? throw new AssertFailedException($"{type.Name} has no {flag}.");
-                Assert.AreEqual(typeof(bool), property.PropertyType, $"{type.Name}.{flag} is a bool.");
-                Assert.IsFalse(property.SetMethod?.IsPublic ?? false, $"{type.Name}.{flag} can be set from outside: only the session's own work changes it.");
-            }
+            ReadOnlyFlags(type, nameof(ILibrarySession.IsWorking), nameof(ILibrarySession.SaveFailed));
 
             EventInfo changed = type.GetEvent(nameof(ILibrarySession.StateChanged))
                 ?? throw new AssertFailedException($"{type.Name} has no StateChanged.");
             Assert.AreEqual(typeof(EventHandler), changed.EventHandlerType);
         }
+
+        Assert.IsFalse(typeof(IManuscriptStore).IsAssignableFrom(typeof(ILibrarySession)), "ILibrarySession took on the page's store; only DiskLibrarySession implements it.");
+        InterfaceMapping map = typeof(DiskLibrarySession).GetInterfaceMap(typeof(IManuscriptStore));
+        for (int index = 0; index < map.InterfaceMethods.Length; index++)
+        {
+            MethodInfo wanted = map.InterfaceMethods[index];
+            MethodInfo target = map.TargetMethods[index];
+            Assert.IsTrue(target.IsPublic && target.Name == wanted.Name,
+                $"DiskLibrarySession implements IManuscriptStore.{wanted.Name} as {target.Name}: an explicit implementation hides it from the session's pins.");
+        }
+
+        ReadOnlyFlags(typeof(DiskLibrarySession), nameof(IManuscriptStore.CanSave), nameof(IManuscriptStore.IsBusy), nameof(IManuscriptStore.LastLibrarySaveFailed));
     }
 
-    // The session's writes, by name (shell design 2.5 and 2.6): no member
-    // named Backup, Restore, Recover, Write or Delete, and the members with
-    // Save in their names are exactly the settings save, the library save and
-    // its failure flag (property accessors aside): nothing more.
+    // The session's writes, by name (shell design 2.5 and 2.6; build 9's
+    // design 2.2): no member named Backup, Restore, Recover or Write, and the
+    // members with Save or Delete in their names (property and event
+    // accessors aside) are exactly these, and nothing more: on both the
+    // interface and the session, the settings save, the library save and its
+    // failure flag; on the session alone, the manuscript page's store
+    // (IManuscriptStore, SV2): CanSave, LastLibrarySaveFailed,
+    // RetryLibrarySaveAsync, SaveManuscriptAsync, SaveStateChanged and
+    // DeleteManuscriptAsync, the one member that may name Delete. Each is
+    // pinned again through the interface's own list, so a member the page's
+    // store gains or loses fails here until this list says so.
     [TestMethod]
     public void TheSessionWritesOnlyThroughItsSaveMembers()
     {
-        string[] words = ["Backup", "Restore", "Recover", "Write", "Delete"];
-        string[] expected = [nameof(ILibrarySession.SaveAsync), nameof(ILibrarySession.SaveFailed), nameof(ILibrarySession.SaveSettingsAsync)];
+        string[] words = ["Backup", "Restore", "Recover", "Write"];
+        string[] library = [nameof(ILibrarySession.SaveAsync), nameof(ILibrarySession.SaveFailed), nameof(ILibrarySession.SaveSettingsAsync)];
+        string[] page =
+        [
+            nameof(IManuscriptStore.CanSave),
+            nameof(IManuscriptStore.DeleteManuscriptAsync),
+            nameof(IManuscriptStore.LastLibrarySaveFailed),
+            nameof(IManuscriptStore.RetryLibrarySaveAsync),
+            nameof(IManuscriptStore.SaveManuscriptAsync),
+            nameof(IManuscriptStore.SaveStateChanged),
+        ];
         foreach (Type type in new[] { typeof(ILibrarySession), typeof(DiskLibrarySession) })
         {
             MemberInfo[] members = type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static);
@@ -176,17 +205,45 @@ public sealed class LibrarySessionTests
                     $"{type.Name}.{member.Name} looks like a write; the session writes only through its save members.");
             }
 
-            string[] saves = [.. members
-                .Where(member => member is not MethodBase { IsSpecialName: true })
-                .Where(member => member.Name.Contains("Save", StringComparison.OrdinalIgnoreCase))
-                .Select(member => member.Name)
-                .Distinct(StringComparer.Ordinal)
-                .Order(StringComparer.Ordinal)];
-            CollectionAssert.AreEqual(expected, saves,
-                $"{type.Name}'s save members are the settings save, the library save and its failure flag (shell design 2.6), and nothing more.");
+            string[] expected = [.. (type == typeof(DiskLibrarySession) ? library.Concat(page) : library).Order(StringComparer.Ordinal)];
+            CollectionAssert.AreEqual(expected, SaveMembers(members),
+                $"{type.Name}'s save and delete members are the settings save, the library save and its failure flag (shell design 2.6)" +
+                (type == typeof(DiskLibrarySession) ? ", and the manuscript page's store (build 9's design 2.2)" : string.Empty) + ", and nothing more.");
             MethodInfo save = type.GetMethod(nameof(ILibrarySession.SaveSettingsAsync), Type.EmptyTypes)
                 ?? throw new AssertFailedException($"{type.Name} has no SaveSettingsAsync().");
             Assert.AreEqual(typeof(Task<bool>), save.ReturnType);
+        }
+
+        CollectionAssert.AreEqual(
+            page.Order(StringComparer.Ordinal).ToArray(),
+            SaveMembers(typeof(IManuscriptStore).GetMembers()),
+            "IManuscriptStore's save and delete members changed: the session's pin above lists them.");
+        foreach (string write in new[] { nameof(IManuscriptStore.SaveManuscriptAsync), nameof(IManuscriptStore.RetryLibrarySaveAsync), nameof(IManuscriptStore.DeleteManuscriptAsync) })
+        {
+            MethodInfo method = typeof(DiskLibrarySession).GetMethod(write)
+                ?? throw new AssertFailedException($"DiskLibrarySession has no public {write}.");
+            Assert.AreEqual(typeof(Task<ManuscriptSaveResult>), method.ReturnType, $"DiskLibrarySession.{write} returns Saved, Refused or Failed.");
+        }
+    }
+
+    // The members named Save or Delete, accessors aside, sorted.
+    private static string[] SaveMembers(IEnumerable<MemberInfo> members) =>
+        [.. members
+            .Where(member => member is not MethodBase { IsSpecialName: true })
+            .Where(member => member.Name.Contains("Save", StringComparison.OrdinalIgnoreCase) || member.Name.Contains("Delete", StringComparison.OrdinalIgnoreCase))
+            .Select(member => member.Name)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)];
+
+    // Each flag is a bool that only the session's own work changes.
+    private static void ReadOnlyFlags(Type type, params string[] flags)
+    {
+        foreach (string flag in flags)
+        {
+            PropertyInfo property = type.GetProperty(flag)
+                ?? throw new AssertFailedException($"{type.Name} has no {flag}.");
+            Assert.AreEqual(typeof(bool), property.PropertyType, $"{type.Name}.{flag} is a bool.");
+            Assert.IsFalse(property.SetMethod?.IsPublic ?? false, $"{type.Name}.{flag} can be set from outside: only the session's own work changes it.");
         }
     }
 
@@ -479,8 +536,7 @@ public sealed class LibrarySessionTests
             window.Show();
             try
             {
-                TextBlock notice = window.FindControl<TextBlock>("NoticeText")
-                    ?? throw new AssertFailedException("The window has no notice text.");
+                TextBlock notice = Shell.NoticeStripViewTests.StatusLine(window);
                 string first = notice.Text ?? string.Empty;
                 ((IInteractions)shell).Notice("Loaded 7 manuscripts from local storage.");
                 return (first, notice.Text ?? string.Empty);

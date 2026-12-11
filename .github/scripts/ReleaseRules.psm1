@@ -19,8 +19,11 @@ and only through the codesign the caller passes in. A broken rule throws a
 message that starts with the rule's name, "Rule '<name>':", and names the input
 that broke it.
 
-ManualCertification/Test-PackRules.ps1 checks every function, with no network
-and no vpk. The packing script, .github/scripts/Pack-PaperRoute.ps1, imports it.
+ManualCertification/Test-PackRules.ps1 checks every function but
+Get-ReleaseRunAssets, which ManualCertification/Test-ReleaseAssetVerifier.ps1
+checks, with no network and no vpk. The packing script,
+.github/scripts/Pack-PaperRoute.ps1, and the release asset verifier,
+.github/scripts/Verify-ReleaseAssets.ps1, import it.
 #>
 Set-StrictMode -Version Latest
 Add-Type -AssemblyName System.Reflection.Metadata
@@ -923,6 +926,212 @@ function Compare-PackedPayload {
     return [pscustomobject] @{ Problems = $problems.ToArray(); LeftOut = $leftOut.ToArray() }
 }
 
+# A text value of a row record, or the rule 'row record' broken.
+function Get-RecordText([object] $Record, [string] $Key, [string] $Where) {
+    $property = if ($Record -is [Management.Automation.PSCustomObject]) { $Record.PSObject.Properties[$Key] } else { $null }
+    if ($null -eq $property -or $property.Value -isnot [string] -or [string]::IsNullOrWhiteSpace($property.Value)) {
+        throw (New-RuleError 'row record' "$Where has no text value '$Key'.")
+    }
+    return $property.Value
+}
+
+<#
+.SYNOPSIS
+The assets one release run uploads for every row (build 22 / VF1), read from the
+row records the packing script wrote, each record checked against the matrix.
+.DESCRIPTION
+A record is a row-<rid>.json of .github/scripts/Pack-PaperRoute.ps1, read with
+ConvertFrom-Json; its fields are read, not worked out again. The run holds one
+passed record for each row of the matrix and for no other, all of one version
+and one bundled .NET runtime, all packed with the given identity, each for its
+row's channel on the version's track. A row's files, as its record names them,
+are its assets: exactly one file like the row's download, none like a pattern
+the row forbids, exactly one full package, at most one delta package and the
+feed of its channel, and nothing else: the names Get-ExpectedAssets gives, and
+the delta package when the record has one. No name is listed twice, in a row
+or across rows (case ignored, as on Windows).
+
+The tag is 'v' and the version for packs made in release mode with the
+release identity (a tag run, which publishes), or 'rehearsal-<run number>' for
+packs made in rehearsal mode whose version is that run's, '<A.B.C>-rehearsal.<n>'
+on the Preview track or '<A.B>.<n>' on the Stable one (release design 2.6); the
+release name is 'PaperRoute Tracker <tag>', as today's release.yml names a
+release.
+
+Returns the version, the track, whether the release is a pre-release, the
+bundled runtime's version, the package id, the rows (each with its runtime
+identifier, channel, feed, packages and files; a file with its Name, Bytes and
+Sha256) and Names, every row's files in ordinal order.
+#>
+function Get-ReleaseRunAssets {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $Matrix,
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Records,
+        [Parameter(Mandatory)] [string] $Identity,
+        [Parameter(Mandatory)] [string] $Tag,
+        [Parameter(Mandatory)] [string] $ReleaseName
+    )
+    $identityValues = Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity
+    $byRow = [Collections.Generic.Dictionary[string, object]]::new([StringComparer]::Ordinal)
+    foreach ($record in $Records) {
+        $rid = Get-RecordText $record 'row' 'A row record'
+        [void] (Get-ReleaseRow -Matrix $Matrix -Rid $rid)
+        if ($byRow.ContainsKey($rid)) { throw (New-RuleError 'one record per row' "The run has two records for the row '$rid'.") }
+        $byRow[$rid] = $record
+    }
+    foreach ($row in $Matrix.rows) {
+        if (-not $byRow.ContainsKey([string] $row.rid)) {
+            throw (New-RuleError 'every row' "The run has no record for the row '$($row.rid)', so its channel would be missing from the draft; a release carries every row of the matrix.")
+        }
+    }
+
+    $version = $null
+    $runtime = $null
+    $first = $null
+    foreach ($row in $Matrix.rows) {
+        $rid = [string] $row.rid
+        $record = $byRow[$rid]
+        $where = "The record of row '$rid'"
+        $passed = $record.PSObject.Properties['passed']
+        if ($null -eq $passed -or $passed.Value -isnot [bool] -or -not $passed.Value) {
+            $failedStep = $record.PSObject.Properties['failedStep']
+            $failedText = if ($null -ne $failedStep -and $failedStep.Value) { "'$($failedStep.Value)'" } else { 'none named' }
+            throw (New-RuleError 'passed pack' "$where does not say that its pack passed (failed step: $failedText); a release takes only a pack whose every check passed.")
+        }
+        $recordIdentity = Get-RecordText $record 'identity' $where
+        $packId = Get-RecordText $record 'packId' $where
+        $title = Get-RecordText $record 'title' $where
+        if ($recordIdentity -cne $Identity -or $packId -cne $identityValues.packId -or $title -cne $identityValues.title) {
+            throw (New-RuleError 'identity' "Row '$rid' was packed with the $recordIdentity identity ($packId, '$title'), but this draft is verified as the $Identity identity ($($identityValues.packId), '$($identityValues.title)').")
+        }
+        $rowVersion = Get-RecordText $record 'version' $where
+        $bundled = Get-RecordText $record 'bundledRuntime' $where
+        $match = [regex]::Match($bundled, '(?:^|,\s*)Microsoft\.NETCore\.App (?<version>[^\s,]+)')
+        if (-not $match.Success) { throw (New-RuleError 'row record' "$where names no Microsoft.NETCore.App in its bundled runtime '$bundled'.") }
+        if ($null -eq $first) {
+            $first = $rid
+            $version = $rowVersion
+            $runtime = $match.Groups['version'].Value
+        } elseif ($rowVersion -cne $version) {
+            throw (New-RuleError 'one version' "Row '$rid' has the version '$rowVersion', row '$first' '$version'; every row of a release has one version.")
+        } elseif ($match.Groups['version'].Value -cne $runtime) {
+            throw (New-RuleError 'one runtime' "Row '$rid' bundles .NET runtime $($match.Groups['version'].Value), row '$first' $runtime; every row of a release bundles one runtime, the one its notices name.")
+        }
+    }
+    $track = Get-ReleaseTrack -Version $version
+
+    if ($Tag -cmatch '^v') {
+        if ($Tag -cne "v$version") { throw (New-RuleError 'tag' "The tag '$Tag' is not 'v' and the rows' version '$version'.") }
+        if ($Identity -cne 'release') { throw (New-RuleError 'tag' "The tag '$Tag' is published, so its packs carry the release identity; this run carries the $Identity identity.") }
+        $mode = 'release'
+        $modeRule = "the release tag '$Tag' publishes only packs made in release mode"
+    } elseif ($Tag -cmatch '^rehearsal-(?<run>[1-9][0-9]*)$') {
+        # A rehearsal's version carries its run number (release design 2.6):
+        # <A.B.C>-rehearsal.<n> on the Preview track, <A.B>.<n> on the Stable
+        # one, so packs of another run are not verified under this run's tag.
+        $runNumber = [string] $Matches.run
+        $parts = Split-ReleaseVersion $version
+        $ofTheRun = if ($track -ceq 'preview') { $parts.Label -ceq "rehearsal.$runNumber" } else { [string] $parts.Numbers[2] -ceq $runNumber }
+        if (-not $ofTheRun) {
+            $form = if ($track -ceq 'preview') { "<A.B.C>-rehearsal.$runNumber on the Preview track" } else { "<A.B>.$runNumber on the Stable track" }
+            throw (New-RuleError 'tag' "The rehearsal tag '$Tag' is run $runNumber, but the rows' version '$version' is not that run's ($form, release design 2.6).")
+        }
+        $mode = 'rehearsal'
+        $modeRule = "the rehearsal tag '$Tag' takes only packs made in rehearsal mode"
+    } else {
+        throw (New-RuleError 'tag' "'$Tag' is neither a release tag, 'v<version>', nor a rehearsal's, 'rehearsal-<run number>'.")
+    }
+    foreach ($row in $Matrix.rows) {
+        $recordMode = Get-RecordText $byRow[[string] $row.rid] 'mode' "The record of row '$($row.rid)'"
+        if ($recordMode -cne $mode) { throw (New-RuleError 'tag' "Row '$($row.rid)' was packed in $recordMode mode, but $modeRule.") }
+    }
+    if ($ReleaseName -cne "PaperRoute Tracker $Tag") {
+        throw (New-RuleError 'release name' "The release name '$ReleaseName' is not 'PaperRoute Tracker $Tag'.")
+    }
+
+    $owners = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $rows = [Collections.Generic.List[object]]::new()
+    foreach ($row in $Matrix.rows) {
+        $rid = [string] $row.rid
+        $record = $byRow[$rid]
+        $where = "The record of row '$rid'"
+        $channel = Get-ReleaseChannel -Matrix $Matrix -Rid $rid -Track $track
+        $recordChannel = Get-RecordText $record 'channel' $where
+        if ($recordChannel -cne $channel) {
+            throw (New-RuleError 'channel' "Row '$rid' was packed for the channel '$recordChannel', but the matrix gives the row '$channel' on the $track track.")
+        }
+        $listed = $record.PSObject.Properties['files']
+        if ($null -eq $listed -or $listed.Value -isnot [array] -or $listed.Value.Count -eq 0) {
+            throw (New-RuleError 'row record' "$where lists no files.")
+        }
+        $files = [Collections.Generic.List[object]]::new()
+        foreach ($file in $listed.Value) {
+            $name = Get-RecordText $file 'name' "A file of $($where.Substring(0, 1).ToLowerInvariant() + $where.Substring(1))"
+            $bytes = if ($file.PSObject.Properties['bytes']) { $file.bytes } else { $null }
+            $sha256 = if ($file.PSObject.Properties['sha256']) { $file.sha256 } else { $null }
+            if (($bytes -isnot [int] -and $bytes -isnot [long]) -or $bytes -le 0 -or $sha256 -isnot [string] -or $sha256 -cnotmatch '^[0-9A-Fa-f]{64}$') {
+                throw (New-RuleError 'row record' "$where gives '$name' no size above zero or no SHA-256.")
+            }
+            if ($name -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') {
+                throw (New-RuleError 'safe name' "Row '$rid' names '$name', which is not a safe asset name.")
+            }
+            if ($owners.ContainsKey($name)) {
+                $other = if ($owners[$name] -ceq $rid) { 'twice' } else { "and row '$($owners[$name])' lists it too" }
+                throw (New-RuleError 'unique names' "Row '$rid' lists '$name' $other; every asset of a release has a name of its own (case ignored, as on Windows).")
+            }
+            $owners[$name] = $rid
+            $files.Add([pscustomobject] @{ Name = $name; Bytes = [long] $bytes; Sha256 = $sha256.ToLowerInvariant() })
+        }
+        $names = @($files | ForEach-Object Name)
+        foreach ($name in $names) {
+            foreach ($pattern in @($row.forbidden)) {
+                if ($name -clike $pattern) { throw (New-RuleError 'forbidden name' "Row '$rid' holds '$name', which the row forbids ('$pattern').") }
+            }
+        }
+        $downloads = @($names | Where-Object { $_ -clike $row.download })
+        if ($downloads.Count -ne 1) {
+            throw (New-RuleError 'one download' "Row '$rid' has $($downloads.Count) files like '$($row.download)' ($($downloads -join ', ')); its download is exactly one.")
+        }
+        $fulls = @($names | Where-Object { $_ -clike '*-full.nupkg' })
+        if ($fulls.Count -ne 1) {
+            throw (New-RuleError 'one full package' "Row '$rid' has $($fulls.Count) full packages ($($fulls -join ', ')); its channel has exactly one.")
+        }
+        $deltas = @($names | Where-Object { $_ -clike '*-delta.nupkg' })
+        if ($deltas.Count -gt 1) {
+            throw (New-RuleError 'one delta package' "Row '$rid' has $($deltas.Count) delta packages ($($deltas -join ', ')); its channel has at most one.")
+        }
+        $feed = "releases.$channel.json"
+        $feeds = @($names | Where-Object { $_ -clike 'releases.*.json' })
+        if ($feeds.Count -ne 1 -or $feeds[0] -cne $feed) {
+            throw (New-RuleError 'feed' "Row '$rid' has the feeds ($($feeds -join ', ')); its one feed is '$feed', its channel's.")
+        }
+        # Get-ExpectedAssets names a delta package only for a given base,
+        # which a row record does not name; the delta the record lists is the
+        # full package's name with -delta.
+        $expected = @(Get-ExpectedAssets -Matrix $Matrix -Rid $rid -Identity $Identity -Track $track -Version $version)
+        if ($deltas.Count -eq 1) { $expected += @($expected | Where-Object { $_ -clike '*-full.nupkg' }) -creplace '-full\.nupkg$', '-delta.nupkg' }
+        foreach ($name in $names) {
+            if ($name -cnotin $expected) { throw (New-RuleError 'expected assets' "Row '$rid' names '$name', which is not one of the row's assets ($($expected -join ', ')).") }
+        }
+        foreach ($name in $expected) {
+            if ($name -cnotin $names) { throw (New-RuleError 'expected assets' "Row '$rid' lacks '$name', one of the row's assets.") }
+        }
+        $rows.Add([pscustomobject] @{ Rid = $rid; Channel = $channel; Feed = $feed; Packages = @($fulls + $deltas); Files = $files.ToArray() })
+    }
+    [string[]] $allNames = @($owners.Keys)
+    [Array]::Sort($allNames, [StringComparer]::Ordinal)
+    return [pscustomobject] @{
+        Version        = $version
+        Track          = $track
+        Prerelease     = $track -ceq 'preview'
+        RuntimeVersion = $runtime
+        PackId         = $identityValues.packId
+        Rows           = $rows.ToArray()
+        Names          = $allNames
+    }
+}
+
 Export-ModuleMember -Function @(
     'ConvertFrom-ReleaseMatrix', 'Read-ReleaseMatrix',
     'Get-ReleaseSystem', 'Get-HostSystem', 'Get-ReleaseRow', 'Get-ReleaseIdentity', 'Get-ReleaseChannel',
@@ -933,4 +1142,5 @@ Export-ModuleMember -Function @(
     'Test-MachOHeader',
     'Read-AssemblyVersions', 'Get-PayloadProblems',
     'Test-VpkLeavesOut', 'Compare-PackedPayload',
+    'Get-ReleaseRunAssets',
     'ConvertTo-InfoPlist', 'Read-InfoPlist', 'Invoke-AdHocSigning')
