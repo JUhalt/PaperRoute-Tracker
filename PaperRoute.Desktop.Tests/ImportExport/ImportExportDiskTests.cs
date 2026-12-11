@@ -203,6 +203,38 @@ public sealed class ImportExportDiskTests : StorageCheckedTests
         StringAssert.Contains(Path.GetFileName(restored.Value.EmergencyBackupPath), "PaperRoute_PreRestore_");
     }
 
+    // A snapshot never changes: the session itself refuses a restore of a
+    // good backup, raises nothing, and no file changes, in the copy or the
+    // folder copied (the page's Restore is off there too, ImportExportModelTests).
+    [TestMethod]
+    public async Task ASnapshotRefusesARestoreAndChangesNoFile()
+    {
+        string source = Path.Combine(_root, "Lab library");
+        LargeLibraryFixture.WriteExample(source);
+        string zip = Path.Combine(_root, "backup.zip");
+        using (DiskLibrarySession from = Open(source, LibraryKind.Example))
+        {
+            Assert.IsTrue(await from.LoadAsync(CancellationToken.None));
+            Assert.AreEqual(ArchiveOutcomeKind.Done, (await from.BackupAsync(zip, CancellationToken.None)).Kind);
+        }
+
+        string sessionFolder = Path.Combine(_root, "session");
+        SnapshotCopy copy = ReadOnlySnapshot.Copy(source, Path.Combine(sessionFolder, "current-data"), sessionFolder);
+        using var snapshot = new DiskLibrarySession(copy, Path.Combine(sessionFolder, "managed-library"), LargeLibraryFixture.Today);
+        Assert.IsTrue(await snapshot.LoadAsync(CancellationToken.None));
+        Dictionary<string, string> before = Hashes(_root);
+        int events = 0;
+        snapshot.StateChanged += (_, _) => events++;
+        snapshot.LibraryChanged += (_, _) => events++;
+
+        ArchiveOutcome<RestoreResult> restored = await snapshot.RestoreAsync(zip, CancellationToken.None);
+
+        Assert.IsFalse(snapshot.CanRestore, "A snapshot may be restored over.");
+        Assert.AreEqual(ArchiveOutcomeKind.Refused, restored.Kind, restored.Message);
+        Assert.AreEqual(0, events, "A refused restore raised an event.");
+        CollectionAssert.AreEquivalent(before.ToList(), Hashes(_root).ToList(), "A snapshot's refused restore changed a file.");
+    }
+
     // Before a load has read the library, nothing runs; a backup that cannot
     // be read fails with the core's reason and changes nothing.
     [TestMethod]
