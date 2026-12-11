@@ -14,6 +14,7 @@ using PaperRoute.Desktop.Styles;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels;
+using PaperRoute.ViewModels.Keys;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Startup;
 using PaperRoute.ViewModels.Startup.OwnLibrary;
@@ -381,6 +382,47 @@ public sealed class OwnLibraryWindowTests : StorageCheckedTests
             Assert.AreEqual(WindowState.Minimized, minimised, "The window was not minimised first.");
             Assert.AreEqual(WindowState.Normal, after, "A second start did not bring the window forward.");
             Assert.IsEmpty(((Platform.FakeSingleInstance.FakeInstanceHold)folder.Hold).Thrown, "The come-forward request threw on the hold's thread.");
+        }
+        finally
+        {
+            opened?.Dispose();
+        }
+    }
+
+    // A person's start hands the shell the key style it is given (macOS
+    // design MC4b), as the app's other starts do: a real start gives the
+    // running system's, so on macOS the shell names and binds the Command
+    // keys. Steps made without one keep the PC's names.
+    [TestMethod]
+    [DataRow(null, KeyStyle.Pc, DisplayName = "no style given")]
+    [DataRow(KeyStyle.Mac, KeyStyle.Mac, DisplayName = "the Mac's")]
+    [DataRow(KeyStyle.Pc, KeyStyle.Pc, DisplayName = "the PC's")]
+    public void APersonsStartHandsTheShellTheGivenKeyStyle(KeyStyle? given, KeyStyle expected)
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.WithLibrary();
+        var host = new RecordingHost();
+        DiskLibrarySession? opened = null;
+        try
+        {
+            (KeyStyle style, string save) = Headless.Run(() =>
+            {
+                DesktopWindowStartup steps = Steps(folder, host, failure => throw new AssertFailedException(failure.Heading));
+                if (given is { } chosen)
+                {
+                    steps.KeyStyle = chosen;
+                }
+
+                Task<bool> run = WindowStartup.RunAsync(steps, isExample: false);
+                Assert.IsTrue(BoardWindow.WaitFor(() => run.IsCompleted, s_limit), "Start-up did not end.");
+                opened = steps.Session as DiskLibrarySession;
+                ShortcutNames names = steps.Shell!.ShortcutNames;
+                host.Shown?.Close();
+                Dispatcher.UIThread.RunJobs();
+                return (names.Style, names.Save);
+            });
+
+            Assert.AreEqual(expected, style, "The shell does not name its shortcuts in the given style.");
+            Assert.AreEqual(ShortcutNames.For(expected).Save, save);
         }
         finally
         {

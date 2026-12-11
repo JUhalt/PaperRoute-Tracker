@@ -59,12 +59,20 @@ public sealed class DesktopWindowStartup : IWindowStartupSteps
         Func<StorageReady, ILibrarySession> open = start.Example is { } example
             ? _ => example
             : ready => DiskLibrarySession.OpenOwn(hold, ready, DateTime.Today);
-        return new DesktopWindowStartup(host, hold, open, new StorageStep(), ShowFailureWindowAsync, StorageEnvironment.IsDevelopmentProfile);
+        return new DesktopWindowStartup(host, hold, open, new StorageStep(), ShowFailureWindowAsync, StorageEnvironment.IsDevelopmentProfile)
+        {
+            KeyStyle = KeyStyles.ForThisSystem(),
+        };
     }
 
     // What the window and its shell get before the window shows: the app adds
     // the theme's refresh and the example link's relauncher.
     public Action<MainWindow, ShellViewModel>? Prepare { get; set; }
+
+    // The key style the shell names and binds its shortcuts in (macOS design
+    // MC4b), as the app's other starts do: the running system's in a real
+    // start (For), the PC's unless a test gives another.
+    public KeyStyle KeyStyle { get; set; } = KeyStyle.Pc;
 
     // The app's theme, which takes the library's stored appearance before the
     // main window shows (build 6 W1b); null leaves the theme as it is.
@@ -107,9 +115,9 @@ public sealed class DesktopWindowStartup : IWindowStartupSteps
         ArgumentNullException.ThrowIfNull(ready);
         ILibrarySession session = _open(ready);
         Session = session;
-        // The window's shortcuts in the system's key style: the Command keys
-        // on macOS, Ctrl and Alt elsewhere (macOS design MC4b).
-        ShellViewModel shell = App.CreateShell(session, PageCatalog.Standard, KeyStyles.ForThisSystem());
+        // The window's shortcuts in the given key style: in a real start the
+        // Command keys on macOS, Ctrl and Alt elsewhere (macOS design MC4b).
+        ShellViewModel shell = App.CreateShell(session, PageCatalog.Standard, KeyStyle);
         shell.DevelopmentProfile = _developmentProfile;
         Shell = shell;
         while (true)
