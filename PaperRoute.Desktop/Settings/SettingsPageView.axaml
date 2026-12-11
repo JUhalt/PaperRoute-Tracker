@@ -124,6 +124,10 @@
               </StackPanel>
             </Border>
 
+            <!-- == About (#435, build 20, ABOUTDIAG) == -->
+
+            <!-- == Diagnostics (#435, build 20, ABOUTDIAG) == -->
+
           </StackPanel>
         </ScrollViewer>
       </TabItem>
@@ -152,9 +156,9 @@
             <!-- Reminders & Windows Notifications (SettingsForm.vb:473-581). -->
             <Border x:Name="RemindersCard" Classes="card titled settings-card">
               <StackPanel>
-                <TextBlock Classes="card-title" Text="Reminders &amp; Windows Notifications" AutomationProperties.HeadingLevel="2" />
+                <TextBlock Classes="card-title" Text="{x:Static settings:SettingsPageViewModel.RemindersTitle}" AutomationProperties.HeadingLevel="2" />
                 <CheckBox x:Name="ReminderNotificationsBox" Classes="settings-choice"
-                          Content="Show a Windows reminder notification when PaperRoute starts"
+                          Content="{x:Static settings:SettingsPageViewModel.RemindersShowAtStart}"
                           IsChecked="{Binding ReminderNotificationsEnabled}"
                           AutomationProperties.AutomationId="Settings.ReminderNotifications" />
                 <ContentControl Content="{Binding ReminderDaysAhead}" />

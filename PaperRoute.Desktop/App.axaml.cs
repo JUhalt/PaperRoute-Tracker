@@ -112,8 +112,14 @@ public partial class App : Application
         ArgumentNullException.ThrowIfNull(catalog);
         var dispatcher = new UiThreadDispatcher(Dispatcher.UIThread);
         var board = new BoardViewModel(session, new UiThreadDebouncer(Dispatcher.UIThread), dispatcher);
-        return new ShellViewModel(session, board, catalog, dispatcher, new UiThreadDebouncer(Dispatcher.UIThread), ShortcutNames.For(style));
+        return new ShellViewModel(session, board, catalog, dispatcher, new UiThreadDebouncer(Dispatcher.UIThread), ShortcutNames.For(style), RecoveryFor(session));
     }
+
+    // The app's one RecoveryDrafts (ShellServices.Recovery; #424, build 9,
+    // DRAFTS), over the data folder of a session on disk; none for a session
+    // in memory. Making it reads and writes nothing.
+    public static ViewModels.Recovery.RecoveryDrafts? RecoveryFor(ILibrarySession session) =>
+        session is DiskLibrarySession disk ? new ViewModels.Recovery.RecoveryDrafts(disk.DataFolder) : null;
 
     // The computed brushes (ThemeTokens) join Tokens.axaml's Light and Dark
     // dictionaries before any control looks them up, and the two contrast
@@ -186,6 +192,10 @@ public partial class App : Application
                         ViewModels.ImportExport.RestoreRestart.HandOverFor(start.Example is not null, ProcessRelauncher.ForThisProcess(), SingleInstanceForms.ForThisSystem(), start.Hold.DataRoot),
                         desktop.Args ?? [],
                         () => desktop.Shutdown(0));
+
+                    // == Recovery drafts: the offers at start (#424, build 9, DRAFTS) ==
+
+                    // == About and Diagnostics (#435, build 20, ABOUTDIAG) ==
                 };
                 bool isExample = start.Example is not null;
                 Dispatcher.UIThread.Post(async () => await ViewModels.Startup.OwnLibrary.WindowStartup.RunAsync(steps, isExample));

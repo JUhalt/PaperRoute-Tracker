@@ -199,6 +199,12 @@ public sealed class WorkingCopy
 
     // == Authors: new person and affiliation in place (#424, build 9, AUTHORS) ==
 
+    // == Recovery drafts: a draft's copy and its offer (#424, build 9, DRAFTS) ==
+
+    // == Versions: managed copies waiting for Save (#426, build 11, VERSIONS) ==
+
+    // == Submissions: a submission recorded or edited inline (#427, build 12, SUBMISSIONS) ==
+
     // == Overview: a journal added inline from the chooser (#424, build 9, OVERVIEW) ==
     // A journal chosen from the Journal Library as the target journal: its
     // name and id through the edit door, and the name as the text the link is

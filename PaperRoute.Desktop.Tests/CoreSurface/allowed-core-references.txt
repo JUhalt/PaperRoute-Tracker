@@ -3,6 +3,8 @@
 # Lock 3 of the trial design (d1 1.3) from the other side: BannedSymbols.txt names what is forbidden; this names what is allowed.
 #
 # One line per symbol, sorted (ordinal), "<documentation ID>;<reason>":
+# Below the main list, a line "# == <what> (#issue, build N, ITEM) ==" starts one item's own block, sorted (ordinal) within itself, so
+#              items built side by side add lines without touching each other's; a symbol is listed once in the whole file.
 #   T:<type>   the whole type, every member allowed; only for a type that holds data in memory and touches no file, folder,
 #              network, registry, process or key store. The reason starts "in memory only: " and says what was read.
 #   M:/F:<member>  one method (property and event accessors included) or field of any other type. The reason says what it is
@@ -94,11 +96,12 @@ M:ManuscriptPipeline.Services.StorageEnvironment.LegacyDataFolderName;returns a 
 M:ManuscriptPipeline.Services.StorageEnvironment.LegacyManagedLibraryFolderName;returns a folder name (reads PAPERROUTE_DEV_STORAGE and Debugger.IsAttached); no file access, writes nothing
 M:ManuscriptPipeline.Services.StorageEnvironment.ManagedLibraryFolderName;returns a folder name (reads PAPERROUTE_DEV_STORAGE and Debugger.IsAttached); no file access, writes nothing
 M:ManuscriptPipeline.Services.StorageEnvironment.get_IsIsolatedSession;returns whether an isolated session is set; no I/O
+M:ManuscriptPipeline.Services.StorageLocations.LogsFolder;returns a path string (Path.Combine over StorageMigrationService.CurrentDataRoot); creates nothing; printed by --where-check (WhereCheck) as the folder a plain start's error reports go to
 M:ManuscriptPipeline.Services.StorageMigrationService.CurrentDataRoot;returns a path string (Path.Combine through StorageEnvironment.ResolveStorageRoot); creates nothing; inside the session once StartSession ran, and for a plain start the data root this copy holds and DiskLibrarySession.OpenOwn opens
 M:ManuscriptPipeline.Services.StorageMigrationService.CurrentManagedLibraryRoot;returns a path string (Path.Combine through StorageEnvironment.ResolveStorageRoot); creates nothing; inside the session once StartSession ran, and for a plain start the managed library DiskLibrarySession.OpenOwn opens
 M:ManuscriptPipeline.Services.StorageMigrationService.EnsureCurrentStorage;WRITES THE PERSON'S STORAGE: the storage step (start-up step 9) on the roots the default resolvers name: validates the storage marker, moves a legacy data folder and managed library into place (staged beside each root, with a migration receipt), migrates an older schema (keeping each replaced marker as schema.v<N>.bak) and writes the marker when there is none; called only by StorageStep (PaperRoute.ViewModels/Startup/StorageStep.cs), its lifted ban's owner (lifted-bans.txt)
-M:ManuscriptPipeline.Services.StorageMigrationService.LegacyDataRoot;returns a path string (Path.Combine through StorageEnvironment.ResolveStorageRoot); creates nothing; read by --self-check only
-M:ManuscriptPipeline.Services.StorageMigrationService.LegacyManagedLibraryRoot;returns a path string (Path.Combine through StorageEnvironment.ResolveStorageRoot); creates nothing; read by --self-check only
+M:ManuscriptPipeline.Services.StorageMigrationService.LegacyDataRoot;returns a path string (Path.Combine through StorageEnvironment.ResolveStorageRoot); creates nothing; read by --self-check and printed by --where-check
+M:ManuscriptPipeline.Services.StorageMigrationService.LegacyManagedLibraryRoot;returns a path string (Path.Combine through StorageEnvironment.ResolveStorageRoot); creates nothing; read by --self-check and printed by --where-check
 M:ManuscriptPipeline.Services.StorageMigrationService.SchemaFilePath;returns the storage marker's path (Path.Combine over CurrentDataRoot); creates nothing; the file a storage failure names
 M:ManuscriptPipeline.Services.UrlSafetyService.IsSafeHttpUrl(System.String);checks that a text is an absolute http or https address (Uri.TryCreate); no I/O, opens nothing (Services\UrlSafetyService.vb); the journal chooser and the Overview's Open homepage and Open portal
 M:ManuscriptPipeline.Services.UserGuideService.GitHubGuideUrlFor(System.String,System.Boolean);formats the User Guide's address on GitHub (master's for a copy Setup did not install, else the version's tag; String.Format over a constant), read by StartupFailureViewModel.GuideAddress for the failure window's guide link; no I/O
@@ -143,3 +146,8 @@ T:ManuscriptPipeline.Services.RestoreResult;in memory only: two auto-properties 
 T:ManuscriptPipeline.Services.RouteDotState;in memory only: an enum of three values (Services\RouteSummaryService.vb)
 T:ManuscriptPipeline.Services.RouteSummary;in memory only: a constructor that stores Dots and Text, and their two getters; no I/O (Services\RouteSummaryService.vb)
 T:ManuscriptPipeline.Services.StorageFileInUseException;in memory only: an IOException subclass whose one constructor builds its message (Path.GetFileName is string work); caught, never thrown, by the trial (Services\StorageFile.vb)
+# == Journals page: the journal library (#431, build 16, JOURNALS) ==
+#
+# == Versions tab: managed copies (#426, build 11, VERSIONS) ==
+#
+# == Route section and its map (#429, build 14, ROUTE) ==

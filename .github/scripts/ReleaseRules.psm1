@@ -895,6 +895,9 @@ function Get-PayloadProblems {
     foreach ($native in Get-ExpectedNativeFiles -Rid $Rid) {
         if (-not (Test-Path -LiteralPath (Join-Path $Directory $native) -PathType Leaf)) { $problems.Add("The native file '$native' is missing.") }
     }
+
+    # == The notice files every publish carries (#437, build 22, NT1) ==
+
     return $problems.ToArray()
 }
 
@@ -1314,6 +1317,10 @@ function Get-ReleaseRunAssets {
     }
 }
 
+# == The release's jobs after the build job (#437, RW2B): their functions above Export-ModuleMember ==
+
+# == The notice files (#437, build 22, NT1): their functions above Export-ModuleMember ==
+
 Export-ModuleMember -Function @(
     'ConvertFrom-ReleaseMatrix', 'Read-ReleaseMatrix',
     'Get-ReleaseSystem', 'Get-HostSystem', 'Get-ReleaseRow', 'Get-ReleaseIdentity', 'Get-ReleaseChannel',
@@ -1326,4 +1333,9 @@ Export-ModuleMember -Function @(
     'Test-VpkLeavesOut', 'Compare-PackedPayload', 'Get-WindowsPackageProblems',
     'Get-StepsBeforeThePackedStart', 'Get-PackRecordVerdict',
     'Get-ReleaseRunAssets',
-    'ConvertTo-InfoPlist', 'Read-InfoPlist', 'Invoke-AdHocSigning')
+    'ConvertTo-InfoPlist', 'Read-InfoPlist', 'Invoke-AdHocSigning'
+
+    # == The release's jobs after the build job (#437, RW2B): their functions, on lines of their own ==
+
+    # == The notice files (#437, build 22, NT1): their functions, on lines of their own ==
+)

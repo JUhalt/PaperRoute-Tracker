@@ -70,6 +70,10 @@ internal sealed class WindowQuestions(Control view) : IPageInteractions
             : Task.FromResult(false);
     }
 
+    // == Versions: Browse... and Open file (#426, build 11, VERSIONS) ==
+
+    // == Submissions: its questions and file choosers (#427, build 12, SUBMISSIONS) ==
+
     private static int IndexOf(IReadOnlyList<SaveChoice> choices, SaveChoice choice)
     {
         for (int index = 0; index < choices.Count; index++)

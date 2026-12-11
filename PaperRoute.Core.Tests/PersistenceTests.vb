@@ -912,21 +912,14 @@ Public Class PersistenceTests
 
 
     ' manuscripts.json held open by another program for the whole load, on
-    ' every system (core stage 2, design d2 5.3). On Windows the load stops
-    ' with StorageFileInUseException and changes nothing: the rule
-    ' PersistenceSharingTests holds in PaperRoute.Tests. On Linux and macOS
-    ' .NET's FileShare.None is an advisory flock, so the loader's open fails
-    ' with an IOException whose HResult is the errno (EWOULDBLOCK), not
-    ' Windows' 32 or 33; StorageFile.IsSharingViolation does not count it as
-    ' in use, so the load treats the file as unreadable and turns to the
-    ' safety backup. That is the design's known difference, recorded here,
-    ' not changed: the core throws nothing and returns the previous save,
-    ' LastLoadRecoveredFromBackup is True (the app then says "PaperRoute
-    ' could not read the manuscript data file, so it opened the previous
-    ' save instead."), manuscripts.json holds the .bak's bytes, and the held
-    ' file, with the latest save, is kept byte-identical as
-    ' data\recovery\manuscripts_corrupt_<time>.json, where
-    ' LastRecoveryPreservedFilePath names it. Nothing is lost.
+    ' every system (core stage 2, design d2 5.3): the load stops with
+    ' StorageFileInUseException and changes nothing, the rule
+    ' PersistenceSharingTests holds in PaperRoute.Tests on Windows. On Linux
+    ' and macOS .NET's FileShare.None is an advisory flock, and the loader's
+    ' open fails with an IOException whose HResult is the errno EWOULDBLOCK;
+    ' StorageFile.IsSharingViolation counts it as in use there too (the wave
+    ' 2 join's leftover: before, those systems read the held file as damaged
+    ' and turned to the safety backup).
     <TestMethod>
     Public Sub Load_FileHeldOpenByAnotherProgramKeepsItsBytesOnEverySystem()
 
@@ -978,74 +971,28 @@ Public Class PersistenceTests
             "The safety backup is untouched."
         )
 
-        If OperatingSystem.IsWindows() Then
-
-            Assert.AreEqual(
-                GetType(StorageFileInUseException),
-                failure?.GetType(),
-                "On Windows the held file is reported in use."
-            )
-
-            Assert.IsFalse(
-                repository.LastLoadRecoveredFromBackup
-            )
-
-            CollectionAssert.AreEqual(
-                primaryBefore,
-                File.ReadAllBytes(repository.DataFilePath)
-            )
-
-            Assert.IsFalse(
-                Directory.Exists(
-                    Path.Combine(_dataDirectory, "recovery")
-                )
-            )
-
-            Return
-
-        End If
-
-        Assert.IsNull(
-            failure,
-            "Elsewhere the load does not stop: " & failure?.ToString()
-        )
-
-        Assert.IsTrue(
-            repository.LastLoadRecoveredFromBackup,
-            "Elsewhere the held file reads as damaged, and the load turns to the safety backup."
-        )
-
         Assert.AreEqual(
-            "Active Study",
-            loaded(0).Title,
-            "The library loaded is the previous save."
+            GetType(StorageFileInUseException),
+            failure?.GetType(),
+            "The held file is reported in use: " & failure?.ToString()
         )
 
-        Dim preserved As String =
-            repository.LastRecoveryPreservedFilePath
-
-        Assert.AreEqual(
-            repository.RecoveryDirectory,
-            Path.GetDirectoryName(preserved),
-            "The held file is kept under data/recovery."
-        )
-
-        StringAssert.StartsWith(
-            Path.GetFileName(preserved),
-            "manuscripts_corrupt_"
+        Assert.IsFalse(
+            repository.LastLoadRecoveredFromBackup
         )
 
         CollectionAssert.AreEqual(
             primaryBefore,
-            File.ReadAllBytes(preserved),
-            "The held file, with the latest save, is kept byte-identical."
+            File.ReadAllBytes(repository.DataFilePath)
         )
 
-        CollectionAssert.AreEqual(
-            backupBefore,
-            File.ReadAllBytes(repository.DataFilePath),
-            "manuscripts.json is now the previous save."
+        Assert.IsFalse(
+            Directory.Exists(
+                Path.Combine(_dataDirectory, "recovery")
+            )
         )
+
+        Assert.IsNull(loaded)
 
     End Sub
 

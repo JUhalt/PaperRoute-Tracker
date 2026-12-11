@@ -10,7 +10,10 @@ namespace PaperRoute.ViewModels.Errors;
 // recovery folder holds the drafts (today Path.GetDirectoryName of the
 // library file, Form1.RecoveryDraft.vb:33-38). Each may be missing: an error
 // can come before the library is open or after the window has closed.
-public sealed record ErrorScene(ILibrarySession? Session, IPage? Page, string? LibraryDataFolder)
+// Drafts is the shell's one RecoveryDrafts (ShellServices.Recovery), when
+// the shell has one; the error path writes through it, so the page and the
+// shutdown see the same drafts (#424, build 9, DRAFTS).
+public sealed record ErrorScene(ILibrarySession? Session, IPage? Page, string? LibraryDataFolder, RecoveryDrafts? Drafts = null)
 {
     // Nothing open: no session, no page, nowhere to write a draft.
     public static ErrorScene None { get; } = new(null, null, null);

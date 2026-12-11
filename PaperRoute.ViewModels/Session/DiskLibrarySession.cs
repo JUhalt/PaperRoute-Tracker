@@ -209,6 +209,11 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 
     public LibraryKind Kind { get; }
 
+    // The library's data folder (manuscripts.json and the rest), whose
+    // recovery folder holds the drafts: the one RecoveryDrafts of the shell
+    // is made over it (App.CreateShell; ShellServices.Recovery).
+    public string DataFolder => _dataDirectory;
+
     public bool IsReadOnly => IsReadOnlyKind(Kind) && !_ownGuardLiftedInTemporaryFolder;
 
     // Why the last load could not open the library, as today's load says it
@@ -1086,6 +1091,10 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         return new PortableRestoreService(_managedDirectory).RestoreBackup(backupZipPath, library, repository);
 #pragma warning restore RS0030
     }
+
+    // == The journal library's save (#431, build 16, JOURNALS): SaveAuthorLibraryAsync ==
+    // Refused, writing nothing, until #431 writes the journal library here.
+    public Task<SaveOutcome> SaveAuthorLibraryAsync(CancellationToken cancel) => Task.FromResult(SaveOutcome.Refused);
 
     public void Dispose()
     {

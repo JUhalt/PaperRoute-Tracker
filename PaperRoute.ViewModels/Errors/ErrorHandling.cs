@@ -117,8 +117,8 @@ public sealed class ErrorHandling
                 return false;
             }
 
-            _drafts ??= new RecoveryDrafts(scene.LibraryDataFolder!);
-            return _drafts.WriteFrom(source, reason);
+            RecoveryDrafts drafts = scene.Drafts ?? (_drafts ??= new RecoveryDrafts(scene.LibraryDataFolder!));
+            return drafts.WriteFrom(source, reason);
         }
         catch (Exception)
         {

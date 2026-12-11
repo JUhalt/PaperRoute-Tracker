@@ -207,6 +207,9 @@ public sealed class LibrarySessionTests
 
             // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
             nameof(ILibrarySession.DeleteManuscriptRecordAsync),
+
+            // == The journal library's save (#431, build 16, JOURNALS) ==
+            nameof(ILibrarySession.SaveAuthorLibraryAsync),
         ];
         string[] page =
         [

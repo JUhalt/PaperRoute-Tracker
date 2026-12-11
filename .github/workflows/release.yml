@@ -464,3 +464,7 @@ jobs:
             artifacts/packed-${{ matrix.rid }}/window/
           if-no-files-found: error
           retention-days: 14
+
+  # == The release's jobs after the build job: assets, the GitHub release, the feed (#437, RW2B) ==
+
+  # == The notice files' checks (#437, build 22, NT1) ==

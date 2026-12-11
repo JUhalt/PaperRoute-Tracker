@@ -10,6 +10,8 @@ When signing begins, this section will read: "Free code signing provided by [Sig
 - Third-party libraries and the bundled .NET runtime are shipped as their publishers released them and are never signed with PaperRoute's certificate. Their names, versions and licenses are in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt).
 - Every signed file carries the product name "PaperRoute Tracker" and the version of the release it belongs to.
 
+<!-- == What 1.1's packages for Linux and macOS carry (#437, NOTES) == -->
+
 ## How a release is built and signed
 
 - Releases are built only by [`.github/workflows/release.yml`](.github/workflows/release.yml), on GitHub-hosted runners, from a clean checkout of a `v*` tag on `master`, or of a `v1.0.*` patch tag on `release/v1.0.x`, with no files carried over from earlier builds. Before it builds anything, the workflow refuses a tag whose commit is not on `master`, unless it is a 1.0 tag whose commit is on `release/v1.0.x`; no other branch counts. The maintainer checks the same before making the tag.
@@ -19,6 +21,8 @@ When signing begins, this section will read: "Free code signing provided by [Sig
 - Build scripts and workflow files are source code too: they change only through the same reviewed pull requests as the app.
 
 The signing step is added to the release workflow if a signing application is approved; until then the workflow publishes unsigned builds as described above.
+
+<!-- == The release's jobs after the build job (#437, RW2B) == -->
 
 ## Team and roles
 

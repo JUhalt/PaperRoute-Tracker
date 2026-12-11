@@ -6,7 +6,8 @@ namespace PaperRoute.ViewModels.Startup;
 // DesktopStartupSteps (build 6, G1 and I3).
 //
 // The order, by record name (IStartupSteps):
-//   openssl, options, platform, session, data-root, error-reports, single-instance,
+//   openssl, options, then for a mode that only answers (--where-check) its
+//   answer and the end, else platform, session, data-root, error-reports, single-instance,
 //   then avalonia for the copy that holds the library, or
 //   ask-to-come-forward for a second copy, and at the end the hold's release
 //   and end-session.
@@ -114,6 +115,11 @@ public static class StartupSequence
         if (steps.ReadOptions(args) is not { } mode)
         {
             return RefusedExitCode;
+        }
+
+        if (steps.AnswerWithoutStarting() is { } answered)
+        {
+            return answered;
         }
 
         steps.RegisterPlatform();

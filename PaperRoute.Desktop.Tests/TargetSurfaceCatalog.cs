@@ -39,6 +39,8 @@ internal static class TargetSurfaceCatalog
                 return new BoardView { DataContext = shell.Board };
             }),
 
+        // == Board, Move to File Drawer (#423, build 8, FILING): Page/Board/MoveToFileDrawer ==
+
         // Each page and each section of the manuscript page puts its entries
         // under its own line "== <Page> (#issue): <keys> ==", so builds of two
         // pages or sections never change the same lines.
@@ -112,6 +114,8 @@ internal static class TargetSurfaceCatalog
         {
             Height = 840,
         },
+
+        // == Settings, About and Diagnostics (#435, build 20, ABOUTDIAG): Page/Settings/About, Page/Settings/Diagnostics ==
 
         // "PaperRoute could not start" before start-up (build 6 F2), at
         // today's frame (StartupFailureWindow): the storage step's failure

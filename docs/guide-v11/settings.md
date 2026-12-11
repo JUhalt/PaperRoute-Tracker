@@ -34,9 +34,9 @@ A number typed above or below a box's range is brought into the range. If a box 
 - **Warn about revision deadlines** a number of days early, from 1 to 180 (14 at first); and
 - **Treat a rejection as recent for** a number of days, from 1 to 365 (30 at first).
 
-**Reminders & Windows Notifications**:
+**Reminders & Windows Notifications** (on Linux and macOS, **Reminders & Notifications**):
 
-- **Show a Windows reminder notification when PaperRoute starts**, off at first; and
+- **Show a Windows reminder notification when PaperRoute starts** (on Linux and macOS, **Show a reminder notification when PaperRoute starts**), off at first; and
 - **Include upcoming reminders** a number of days ahead, from 0 to 30 (3 at first).
 
-Notifications are optional. The Deadlines page remains available even if Windows suppresses notifications.
+Notifications are optional. The Deadlines page remains available even if Windows (on Linux and macOS, the system) suppresses notifications.

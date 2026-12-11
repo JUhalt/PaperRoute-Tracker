@@ -29,6 +29,12 @@ Namespace Services
         Private Const SharingViolation As Integer = 32
         Private Const LockViolation As Integer = 33
 
+        ' EWOULDBLOCK (EAGAIN) on Linux and on macOS: off Windows .NET keeps
+        ' FileShare with an advisory flock, and an open that finds the file
+        ' held fails with an IOException whose HResult is this errno.
+        Friend Const LinuxWouldBlock As Integer = 11
+        Friend Const MacWouldBlock As Integer = 35
+
 
         Private Sub New()
         End Sub
@@ -109,6 +115,25 @@ Namespace Services
             ex As Exception
         ) As Boolean
 
+            Return IsSharingViolation(
+                ex,
+                StorageEnvironment.RunsOnWindows.Invoke(),
+                WouldBlockOfThisSystem()
+            )
+
+        End Function
+
+
+        ' The same for a system named: on Windows exactly as before, the low
+        ' word 32 or 33; elsewhere also an HResult that is that system's
+        ' EWOULDBLOCK, the held file of a flock (the wave 2 join's leftover:
+        ' before, Linux and macOS read a held file as damaged).
+        Friend Shared Function IsSharingViolation(
+            ex As Exception,
+            onWindows As Boolean,
+            wouldBlock As Integer
+        ) As Boolean
+
             If TypeOf ex Is FileNotFoundException OrElse
                TypeOf ex Is DirectoryNotFoundException OrElse
                TypeOf ex IsNot IOException Then
@@ -120,8 +145,30 @@ Namespace Services
             Dim code As Integer =
                 ex.HResult And &HFFFF
 
-            Return code = SharingViolation OrElse
-                   code = LockViolation
+            If code = SharingViolation OrElse
+               code = LockViolation Then
+
+                Return True
+
+            End If
+
+            Return Not onWindows AndAlso
+                   ex.HResult = wouldBlock
+
+        End Function
+
+
+        ' This system's EWOULDBLOCK: macOS and FreeBSD say 35, Linux 11.
+        Friend Shared Function WouldBlockOfThisSystem() As Integer
+
+            If OperatingSystem.IsMacOS() OrElse
+               OperatingSystem.IsFreeBSD() Then
+
+                Return MacWouldBlock
+
+            End If
+
+            Return LinuxWouldBlock
 
         End Function
 

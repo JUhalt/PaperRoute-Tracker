@@ -177,6 +177,70 @@ Public Class StorageFileTests
     End Sub
 
 
+    ' A held file's error per system (the wave 2 join's leftover): Windows
+    ' counts exactly the low word 32 or 33, as before; Linux and macOS count
+    ' those too and their own EWOULDBLOCK, 11 and 35, the HResult .NET gives
+    ' an open that finds the file held by a flock. Any other code is not one.
+    <TestMethod>
+    <DataRow(True, 0, DisplayName:="Windows")>
+    <DataRow(False, StorageFile.LinuxWouldBlock, DisplayName:="Linux")>
+    <DataRow(False, StorageFile.MacWouldBlock, DisplayName:="macOS")>
+    Public Sub IsSharingViolation_CountsEachSystemsHeldFile(onWindows As Boolean, wouldBlock As Integer)
+
+        For Each code As Integer In New Integer() {&H80070020, &H80070021}
+            Assert.IsTrue(StorageFile.IsSharingViolation(New IOException("held", code), onWindows, wouldBlock), code.ToString("X8"))
+        Next
+
+        For Each errno As Integer In New Integer() {StorageFile.LinuxWouldBlock, StorageFile.MacWouldBlock}
+            Assert.AreEqual(
+                Not onWindows AndAlso errno = wouldBlock,
+                StorageFile.IsSharingViolation(New IOException("held", errno), onWindows, wouldBlock),
+                "errno " & errno.ToString())
+        Next
+
+        Assert.IsFalse(StorageFile.IsSharingViolation(New IOException("full", &H80070070), onWindows, wouldBlock))
+        Assert.IsFalse(StorageFile.IsSharingViolation(New IOException("other", 5), onWindows, wouldBlock))
+        Assert.IsFalse(StorageFile.IsSharingViolation(New FileNotFoundException("gone"), onWindows, wouldBlock))
+        Assert.IsFalse(StorageFile.IsSharingViolation(New UnauthorizedAccessException("denied"), onWindows, wouldBlock))
+
+    End Sub
+
+
+    ' This system's EWOULDBLOCK: 35 on macOS, 11 on Linux.
+    <TestMethod>
+    Public Sub WouldBlockOfThisSystem_IsTheRunningSystems()
+
+        Assert.AreEqual(
+            If(OperatingSystem.IsMacOS() OrElse OperatingSystem.IsFreeBSD(), 35, 11),
+            StorageFile.WouldBlockOfThisSystem())
+
+    End Sub
+
+
+    ' A file another handle holds with FileShare.None is reported in use on
+    ' every system, after the tries, as the loaders need (#111).
+    <TestMethod>
+    Public Sub OpenReadWithRetry_HeldFileIsInUseOnEverySystem()
+
+        Dim held As String = Path.Combine(_root, "manuscripts.json")
+        File.WriteAllText(held, "[]")
+
+        Dim failure As Exception = Nothing
+        Using holder As New FileStream(held, FileMode.Open, FileAccess.ReadWrite, FileShare.None)
+            Try
+                Using opened As Stream = StorageFile.OpenReadWithRetry(held, AddressOf StorageFile.OpenRead)
+                End Using
+            Catch ex As Exception
+                failure = ex
+            End Try
+        End Using
+
+        Assert.IsInstanceOfType(failure, GetType(StorageFileInUseException), failure?.ToString())
+        Assert.AreEqual("[]", File.ReadAllText(held), "Nothing was written.")
+
+    End Sub
+
+
     Private Shared Sub WriteText(stream As Stream, content As String)
         Dim bytes As Byte() = System.Text.Encoding.UTF8.GetBytes(content)
         stream.Write(bytes, 0, bytes.Length)

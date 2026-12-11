@@ -1,0 +1,15 @@
+# PaperRoute Tracker 1.1 User Guide: pages
+
+The guide for the new interface, one file per page. Each page's build adds its line under its own heading below, so builds of two pages never change the same lines.
+
+- [Library](library.md)
+- [Import & Export](import-export.md)
+- [Settings](settings.md)
+
+<!-- == Installing (#437, NOTES): installing.md == -->
+
+<!-- == Journals (#431, build 16, JOURNALS): journals.md == -->
+
+<!-- == Deadlines (#432, build 17, DEADLINES): deadlines.md == -->
+
+<!-- == Settings, About and Diagnostics (#435, build 20, ABOUTDIAG): in settings.md == -->

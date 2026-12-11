@@ -37,6 +37,10 @@ public interface IPageInteractions
     // title (EditManuscriptForm.vb:4175-4193): true only when DELETE was
     // typed and Delete Manuscript chosen. With no window to ask in, false.
     Task<bool> ConfirmDeleteManuscriptAsync(string title) => Task.FromResult(false);
+
+    // == Versions: Browse... and Open file (#426, build 11, VERSIONS) ==
+
+    // == Submissions: its questions and file choosers (#427, build 12, SUBMISSIONS) ==
 }
 
 // The save question as today's message box asks it

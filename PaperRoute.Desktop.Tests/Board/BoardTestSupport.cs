@@ -73,18 +73,42 @@ internal sealed class MemorySession : ILibrarySession
     public Task<bool> SaveSettingsAsync() => Task.FromResult(SavesSettings);
 
     // A library save runs: set by a test that shows what a page does then.
+    // Setting it raises nothing; SetWorking also raises StateChanged, as a
+    // real save's start and end do, so LibraryBusy and the pages hear it.
     public bool IsWorking { get; set; }
 
     public bool SaveFailed => false;
 
-    // Never raised: nothing here saves.
-    public event EventHandler? StateChanged
+    // Raised only by SetWorking: nothing here saves on its own.
+    public event EventHandler? StateChanged;
+
+    public void SetWorking(bool working)
     {
-        add { }
-        remove { }
+        IsWorking = working;
+        StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public Task<SaveOutcome> SaveAsync(CancellationToken cancel) => Task.FromResult(SaveOutcome.Refused);
+    // The read-only rule's two cases in one call (LibraryWrites): a library
+    // that may be written and is idle, or one that may not.
+    public MemorySession Writable(bool writable = true)
+    {
+        IsReadOnly = !writable;
+        return this;
+    }
+
+    // What a library save answers when the read-only rule lets it run (not
+    // IsReadOnly, not IsWorking): Refused unless a test names another, so a
+    // test of a writer sees its Saved, Failed or Refused path; and how many
+    // saves were asked for, refused ones included.
+    public SaveOutcome SaveAnswer { get; set; } = SaveOutcome.Refused;
+
+    public int SavesAsked { get; private set; }
+
+    public Task<SaveOutcome> SaveAsync(CancellationToken cancel)
+    {
+        SavesAsked++;
+        return Task.FromResult(IsReadOnly || IsWorking ? SaveOutcome.Refused : SaveAnswer);
+    }
 
     public bool WaitForWork() => false;
 
@@ -118,6 +142,12 @@ internal sealed class MemorySession : ILibrarySession
     }
 
     // == New manuscript (#425, build 10, NEWMS) ==
+
+    // == Move to File Drawer and Restore to Pipeline (#423, build 8, FILING) ==
+
+    // == The journal library's save (#431, build 16, JOURNALS) ==
+
+    // == Postpone and Mark Done (#432, build 17, DEADLINES) ==
 
     // == Backup and Restore (#434, build 19, IEBACKUP) ==
 

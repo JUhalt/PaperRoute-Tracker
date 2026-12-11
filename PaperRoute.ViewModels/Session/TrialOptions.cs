@@ -73,6 +73,18 @@ namespace PaperRoute.ViewModels.Session;
 //                              with --update-check-after (UpdateCheckRules)
 //   --update-check-after       the same arguments: the copy Velopack started
 //                              after the update adds what it is to the record
+// and where a plain start keeps its files (wave 3):
+//   --where-check              no window, no session, nothing created: one
+//                              line for each folder and file a plain start
+//                              would use (the data folder, the library's data
+//                              folder, the lock and id files, the managed
+//                              library folder, the two legacy folders the
+//                              storage step migrates from, the come-forward
+//                              socket, the logs folder), each with what
+//                              decides it, through the functions the real
+//                              start calls (WhereCheck); exit 0, or 1 when the
+//                              system names no home folder. Alone: it goes
+//                              with no other option
 // "--snapshot" (a snapshot of the real profile, d1 step 14) is gone: a plain
 // start opens the real profile itself (W1a), so the trial no longer refuses
 // it by name, and like any word it does not know it is left to Avalonia.
@@ -115,6 +127,7 @@ public sealed class TrialOptions
     public const string FeedArgument = "--feed";
     public const string RecordArgument = "--record";
     public const string TrackArgument = "--track";
+    public const string WhereCheckArgument = "--where-check";
     public const string TodayFormat = "yyyy-MM-dd";
 
     private readonly List<string> _online = [];
@@ -176,6 +189,9 @@ public sealed class TrialOptions
 
     // The track named after --track, or null.
     public AppUpdateChannel? Track { get; private set; }
+
+    // --where-check: print where a plain start keeps its files, and stop.
+    public bool WhereCheck { get; private set; }
 
     // "--work-offline" and "--services-off=..." as given, in order: the
     // example's Online services choices, which SessionStart reads through the
@@ -438,11 +454,21 @@ public sealed class TrialOptions
                 parsed.Track = track;
                 index++;
             }
+            else if (Is(argument, WhereCheckArgument))
+            {
+                parsed.WhereCheck = true;
+            }
             else if (Is(argument, ExampleLibraryService.WorkOfflineArgument) ||
                 argument.StartsWith(ExampleLibraryService.ServicesOffArgument, StringComparison.OrdinalIgnoreCase))
             {
                 parsed._online.Add(argument);
             }
+        }
+
+        if (parsed.WhereCheck && OthersThanWhereCheck(parsed))
+        {
+            error = "\"--where-check\" prints where a plain start keeps its files and starts nothing: give it alone.";
+            return false;
         }
 
         if (parsed.WindowCheckFile is not null &&
@@ -558,6 +584,14 @@ public sealed class TrialOptions
         error = null;
         return true;
     }
+
+    // Whether any option but --where-check was given.
+    private static bool OthersThanWhereCheck(TrialOptions parsed) =>
+        parsed.SelfCheck || parsed.SnapshotFrom is not null || parsed.Today is not null || parsed.MeasureFile is not null ||
+        parsed.AfterIdle is not null || parsed.PlatformCheckFile is not null || parsed.SkipFileDialog || parsed.Example ||
+        parsed.TestRoot is not null || parsed.StartCheckFile is not null || parsed.Action is not null || parsed.RestartedBy is not null ||
+        parsed.WindowCheckFile is not null || parsed.UpdateCheck || parsed.UpdateCheckAfter || parsed.Feed is not null ||
+        parsed.UpdateRecordFile is not null || parsed.Track is not null || parsed._online.Count > 0;
 
     // Why the update check's arguments cannot run together, or null. The
     // check never opens a library or a window (release design 2.7): it names

@@ -105,4 +105,6 @@
     <Setter Property="MinWidth" Value="95" />
   </Style>
 
+  <!-- == About and Diagnostics (#435, build 20, ABOUTDIAG) == -->
+
 </Styles>

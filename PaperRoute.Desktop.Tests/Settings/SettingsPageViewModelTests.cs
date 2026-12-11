@@ -66,6 +66,29 @@ public sealed class SettingsPageViewModelTests
         Assert.IsFalse(page.IsEdited, "Reading the settings is no edit.");
     }
 
+    // The reminder card's words per system (wave 2's join): Windows keeps
+    // today's exactly; Linux and macOS name no Windows notification. The page
+    // shows the running system's.
+    [TestMethod]
+    [DataRow(true, "Reminders & Windows Notifications", "Show a Windows reminder notification when PaperRoute starts",
+        "Notifications are optional. The Deadlines page remains available even if Windows suppresses notifications.", DisplayName = "Windows")]
+    [DataRow(false, "Reminders & Notifications", "Show a reminder notification when PaperRoute starts",
+        "Notifications are optional. The Deadlines page remains available even if the system suppresses notifications.", DisplayName = "Linux and macOS")]
+    public void TheReminderWordsNameWindowsOnlyOnWindows(bool windows, string title, string showAtStart, string help)
+    {
+        ReminderWords words = ReminderWords.For(windows);
+        Assert.AreEqual(title, words.Title);
+        Assert.AreEqual(showAtStart, words.ShowAtStart);
+        Assert.AreEqual(help, words.Help);
+        if (windows == OperatingSystem.IsWindows())
+        {
+            Assert.AreSame(words, SettingsPageViewModel.Reminders, "The page shows the running system's words.");
+            Assert.AreEqual(title, SettingsPageViewModel.RemindersTitle);
+            Assert.AreEqual(showAtStart, SettingsPageViewModel.RemindersShowAtStart);
+            Assert.AreEqual(help, SettingsPageViewModel.RemindersHelp);
+        }
+    }
+
     [TestMethod]
     public void ShownReadsTheSessionsSettings()
     {

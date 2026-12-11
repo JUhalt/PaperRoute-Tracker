@@ -21,6 +21,9 @@ public sealed class CoreSurfaceTests
     // A whole-type line's reason starts with this, after the type was read.
     private const string WholeTypePrefix = "in memory only: ";
 
+    // The line that starts an item's own block of the list.
+    private const string BlockMark = "# == ";
+
     [TestMethod]
     public void TrialReferencesOnlyTheListedCoreSurface()
     {
@@ -239,12 +242,24 @@ public sealed class CoreSurfaceTests
         Assert.IsTrue(File.Exists(path), $"{path} was not copied to the test output.");
 
         var lines = new List<AllowedLine>();
+        var blocks = new List<int>();
         var problems = new List<string>();
         int number = 0;
+        int block = 0;
         foreach (string raw in File.ReadLines(path))
         {
             number++;
             string text = raw.Trim();
+
+            // "# == <what> (#issue, build N, ITEM) ==" starts an item's own
+            // block (wave 3): sorted within itself, so that items built side
+            // by side add their lines without touching each other's.
+            if (text.StartsWith(BlockMark, StringComparison.Ordinal))
+            {
+                block++;
+                continue;
+            }
+
             if (text.Length == 0 || text.StartsWith('#'))
             {
                 continue;
@@ -268,13 +283,19 @@ public sealed class CoreSurfaceTests
             }
 
             lines.Add(new AllowedLine(id, whole));
+            blocks.Add(block);
         }
 
-        for (int i = 1; i < lines.Count; i++)
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < lines.Count; i++)
         {
-            if (string.CompareOrdinal(lines[i - 1].Id, lines[i].Id) >= 0)
+            if (!seen.Add(lines[i].Id))
             {
-                problems.Add($"{lines[i].Id} is out of order or repeated (the list is sorted, ordinal).");
+                problems.Add($"{lines[i].Id} is listed twice.");
+            }
+            else if (i > 0 && blocks[i - 1] == blocks[i] && string.CompareOrdinal(lines[i - 1].Id, lines[i].Id) >= 0)
+            {
+                problems.Add($"{lines[i].Id} is out of order (the list is sorted, ordinal, within each block).");
             }
         }
 
