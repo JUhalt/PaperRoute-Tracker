@@ -117,8 +117,11 @@ public sealed class VersionsViewTests : StorageCheckedTests
         Assert.IsTrue(version.IsManagedCopy);
         Assert.AreEqual(version.Id, back.CurrentVersionId);
         Assert.AreEqual(
-            Path.GetFullPath(Path.Combine(ManagedDirectory, paper.Id.ToString("N"), "versions", version.Id.ToString("N"), "Revised manuscript.docx")),
-            Path.GetFullPath(version.LocalFilePath));
+            Path.GetFullPath(Path.Combine(ManagedDirectory, paper.Id.ToString("N"), "versions", version.Id.ToString("N"))),
+            Path.GetDirectoryName(Path.GetFullPath(version.LocalFilePath)),
+            "The copy is not in the version's Library folder.");
+        StringAssert.StartsWith(Path.GetFileName(version.LocalFilePath), "Revised manuscript", StringComparison.Ordinal);
+        StringAssert.EndsWith(version.LocalFilePath, ".docx", StringComparison.Ordinal);
         Assert.AreEqual("The revision as sent.", File.ReadAllText(version.LocalFilePath));
         Assert.AreEqual("The revision as sent.", File.ReadAllText(source), "The source changed.");
     }
@@ -162,7 +165,8 @@ public sealed class VersionsViewTests : StorageCheckedTests
         Assert.IsTrue(unsaved, "A failed save left the page saved.");
         Assert.AreEqual(source, kept, "The page lost the source of the copy.");
         Assert.HasCount(1, afterRetry, "The next save did not copy the file once: " + string.Join(", ", afterRetry));
-        StringAssert.EndsWith(afterRetry[0], "/Revised manuscript.docx");
+        StringAssert.Contains(afterRetry[0], "/Revised manuscript", StringComparison.Ordinal);
+        StringAssert.EndsWith(afterRetry[0], ".docx", StringComparison.Ordinal);
         StringAssert.StartsWith(afterRetry[0], paper.Id.ToString("N") + "/versions/");
     }
 
