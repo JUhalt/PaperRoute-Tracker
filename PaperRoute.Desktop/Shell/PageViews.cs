@@ -28,6 +28,7 @@ public static class PageViews
             PaperRoute.ViewModels.Library.LibraryViewModel library => new PaperRoute.Desktop.Library.LibraryView { DataContext = library },
 
             // == Journals (#431) ==
+            PaperRoute.ViewModels.Journals.JournalsViewModel journals => new PaperRoute.Desktop.Journals.JournalsView { DataContext = journals },
 
             // == Deadlines (#432) ==
 
