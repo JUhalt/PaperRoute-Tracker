@@ -28,6 +28,7 @@ public static class ManuscriptSectionViews
             ViewModels.ManuscriptPage.Authors.AuthorsSection authors => new Authors.AuthorsView { DataContext = authors },
 
             // == Versions (#426) ==
+            ViewModels.ManuscriptPage.Versions.VersionsSection versions => new Versions.VersionsView { DataContext = versions },
 
             // == Submissions (#427) ==
 
