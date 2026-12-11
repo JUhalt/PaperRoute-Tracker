@@ -146,6 +146,15 @@ internal sealed class MemorySession : ILibrarySession
     // == Move to File Drawer and Restore to Pipeline (#423, build 8, FILING) ==
 
     // == The journal library's save (#431, build 16, JOURNALS) ==
+    // Answers as SaveAsync does (SaveAnswer when the rule lets it run, else
+    // Refused) and counts its own asks; nothing is written.
+    public int AuthorLibrarySavesAsked { get; private set; }
+
+    public Task<SaveOutcome> SaveAuthorLibraryAsync(CancellationToken cancel)
+    {
+        AuthorLibrarySavesAsked++;
+        return Task.FromResult(IsReadOnly || IsWorking ? SaveOutcome.Refused : SaveAnswer);
+    }
 
     // == Postpone and Mark Done (#432, build 17, DEADLINES) ==
 
