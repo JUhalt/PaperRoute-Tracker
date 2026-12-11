@@ -140,6 +140,18 @@ internal static class TargetSurfaceCatalog
         // == Modal/DeleteManuscript (#423) ==
 
         // == Modal/UnexpectedError (#421) ==
+        new TargetSurface("Modal/UnexpectedError", null, typeof(PaperRoute.Desktop.Errors.UnexpectedErrorView), _ => Errors.ErrorSurfaces.Unsaved())
+        {
+            State = "unsaved",
+            Width = Errors.ErrorSurfaces.Width,
+            Height = Errors.ErrorSurfaces.Height,
+        },
+        new TargetSurface("Modal/UnexpectedError", null, typeof(PaperRoute.Desktop.Errors.UnexpectedErrorView), _ => Errors.ErrorSurfaces.NothingUnsaved())
+        {
+            State = "nothing-unsaved",
+            Width = Errors.ErrorSurfaces.Width,
+            Height = Errors.ErrorSurfaces.Height,
+        },
     ];
 }
 
