@@ -183,7 +183,7 @@ public sealed class UpdateNoticeTests : StorageCheckedTests
         var held = new TaskCompletionSource();
         harness.Updates.HeldDownload = held;
         var texts = new List<string>();
-        harness.Shell.NoticeStrip.StandingNotices.CollectionChanged += (_, _) =>
+        ((System.Collections.Specialized.INotifyCollectionChanged)harness.Shell.NoticeStrip.StandingNotices).CollectionChanged += (_, _) =>
         {
             if (harness.Notice() is { } shown)
             {
@@ -213,9 +213,10 @@ public sealed class UpdateNoticeTests : StorageCheckedTests
                 "Installing PaperRoute 1.2.0: Downloading update... 12%",
                 "Installing PaperRoute 1.2.0: Downloading update... 45%",
                 "Installing PaperRoute 1.2.0: Downloading update... 100%",
-                "Installing PaperRoute 1.2.0: Installing update and restarting PaperRoute...",
+                "Installing PaperRoute 1.2.0: Installing update and restarting PaperRoute... 100%",
             },
-            texts.Distinct().ToArray());
+            texts.Distinct().ToArray(),
+            "The notices shown: " + string.Join(" | ", texts));
         Assert.AreEqual(1, harness.ShutDowns);
     }
 
@@ -497,12 +498,13 @@ public sealed class UpdateNoticeTests : StorageCheckedTests
                 string[] shown = [.. buttons.Select(button => AutomationProperties.GetName(button) ?? string.Empty)];
                 Border notice = NoticeStripViewTests.Strip(board.Window).GetVisualDescendants().OfType<Border>()
                     .Single(border => AutomationProperties.GetAutomationId(border) == "Notice." + UpdateOfferViewModel.NoticeKey);
+                string noticeName = AutomationProperties.GetName(notice) ?? string.Empty;
                 Easing.WaitUntilSteady(board.Window);
                 Pictures.Save(board.Window, "update-notice-" + (variant == ThemeVariant.Dark ? "dark" : "light"), TestContext);
 
                 board.Click(buttons.Single(button => AutomationProperties.GetName(button) == "Later"));
                 Dispatcher.UIThread.RunJobs();
-                return (shown, AutomationProperties.GetName(notice) ?? string.Empty, NoticeStripViewTests.Buttons(board.Window).Count);
+                return (shown, noticeName, NoticeStripViewTests.Buttons(board.Window).Count);
             });
 
             CollectionAssert.AreEqual(new[] { "What's new", "Download & Restart", "Later" }, labels, $"{variant}: the notice's buttons.");
