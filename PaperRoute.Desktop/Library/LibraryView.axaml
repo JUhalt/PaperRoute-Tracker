@@ -1,0 +1,155 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lib="using:PaperRoute.ViewModels.Library"
+             xmlns:local="using:PaperRoute.Desktop"
+             xmlns:view="using:PaperRoute.Desktop.Library"
+             x:Class="PaperRoute.Desktop.Library.LibraryView"
+             x:DataType="lib:LibraryViewModel"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
+  <!--
+    The Library page (#430), laid out as today's is (BuildLibraryPage and
+    CreatePageFrame, Form1.Shell.vb:1242-1276, 1503-1585): the title with the
+    filter box at its right, one line under it, the view tabs on a hairline,
+    and the view. The Manuscripts view is a table built from the Board's
+    parts (no DataGrid package): a heading row of sort buttons over a list
+    box whose rows are virtualized, both laid out at the same column widths
+    (LibraryColumnWidths, LibraryRowPanel). The empty line shows over the
+    table where today's EmptyHint draws it. The Authors & Affiliations view
+    is another build's; its tab shows one sentence until then.
+    For a screen reader the page is a group that is not an element of its
+    own, as the Board is; the title is a level-1 heading.
+  -->
+  <Grid x:Name="LibraryBody" RowDefinitions="Auto,Auto,Auto,*" Margin="22,14,22,8">
+
+    <!-- Row 0, the page header (CreatePageHeader, :1201-1239): the title, and the filter box (CreateSearchField). -->
+    <Grid x:Name="Header" Grid.Row="0" ColumnDefinitions="*,Auto">
+      <TextBlock x:Name="PageTitle" Classes="page-title" VerticalAlignment="Center"
+                 Text="{Binding Title}"
+                 AutomationProperties.HeadingLevel="1" />
+      <TextBox x:Name="LibraryFilter" Grid.Column="1" VerticalAlignment="Center"
+               Text="{Binding FilterText, Mode=TwoWay}"
+               PlaceholderText="{Binding FilterPlaceholder}"
+               AutomationProperties.Name="{Binding FilterName}"
+               AutomationProperties.AutomationId="LibraryFilter">
+        <TextBox.InnerLeftContent>
+          <Path Margin="10,0,0,0" Width="14" Height="14" VerticalAlignment="Center"
+                Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.6" StrokeLineCap="Round"
+                Data="M 10.5,6 A 4.5,4.5 0 1 1 1.5,6 A 4.5,4.5 0 1 1 10.5,6 Z M 9.4,9.4 L 13,13"
+                AutomationProperties.AccessibilityView="Raw" />
+        </TextBox.InnerLeftContent>
+      </TextBox>
+    </Grid>
+
+    <!-- Row 1, the page's line (CreatePageFrame, :1263-1270). -->
+    <TextBlock x:Name="PageDescription" Grid.Row="1" Classes="page-description" TextWrapping="Wrap"
+               Text="{Binding Description}" />
+
+    <!-- Row 2, the view tabs (:1525-1546): Manuscripts (N) and Authors & Affiliations, on one hairline. -->
+    <Grid x:Name="ViewBar" Grid.Row="2" Margin="0,0,0,10">
+      <Border Classes="hairline" />
+      <local:ShelfTabStrip x:Name="ViewTabs" HorizontalAlignment="Left"
+                           ItemsSource="{Binding Views}"
+                           SelectedIndex="{Binding SelectedViewIndex, Mode=TwoWay}"
+                           KeyboardNavigation.TabNavigation="Once"
+                           AutomationProperties.Name="Library views"
+                           AutomationProperties.ControlTypeOverride="Tab"
+                           AutomationProperties.AutomationId="LibraryViews">
+        <local:ShelfTabStrip.Styles>
+          <Style Selector="TabStripItem" x:DataType="lib:LibraryTabViewModel">
+            <Setter Property="AutomationProperties.Name" Value="{Binding TabText}" />
+            <Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId}" />
+          </Style>
+        </local:ShelfTabStrip.Styles>
+        <local:ShelfTabStrip.ItemTemplate>
+          <DataTemplate x:DataType="lib:LibraryTabViewModel">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="{Binding TabName}" />
+              <TextBlock Classes="tab-count" Text="{Binding TabCount}" IsVisible="{Binding HasCount}" />
+            </StackPanel>
+          </DataTemplate>
+        </local:ShelfTabStrip.ItemTemplate>
+      </local:ShelfTabStrip>
+    </Grid>
+
+    <!-- Row 3, the view shown. -->
+    <Panel x:Name="ViewHost" Grid.Row="3">
+
+      <!-- The Manuscripts view (ShowLibraryManuscripts, :1701-1752). -->
+      <Border x:Name="ManuscriptsView" Classes="library-table" IsVisible="{Binding IsManuscriptsView}">
+        <DockPanel>
+          <Border x:Name="HeadingRow" Classes="library-heading-row" DockPanel.Dock="Top">
+            <ItemsControl x:Name="Headings" ItemsSource="{Binding Columns}"
+                          KeyboardNavigation.TabNavigation="Once">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <view:LibraryRowPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="lib:LibraryColumnViewModel">
+                  <Button Classes="library-heading"
+                          Command="{Binding $parent[view:LibraryView].((lib:LibraryViewModel)DataContext).SortCommand}"
+                          CommandParameter="{Binding}"
+                          AutomationProperties.Name="{Binding Header}"
+                          AutomationProperties.ItemStatus="{Binding SortStatus}"
+                          AutomationProperties.HelpText="{Binding HelpText}"
+                          AutomationProperties.AutomationId="{Binding AutomationId}">
+                    <DockPanel>
+                      <Panel DockPanel.Dock="Right" Width="8" Height="5" Margin="6,0,0,0" VerticalAlignment="Center">
+                        <Path Classes="sort-glyph" Data="M 0,5 L 4,0 L 8,5 Z" IsVisible="{Binding IsAscending}"
+                              AutomationProperties.AccessibilityView="Raw" />
+                        <Path Classes="sort-glyph" Data="M 0,0 L 4,5 L 8,0 Z" IsVisible="{Binding IsDescending}"
+                              AutomationProperties.AccessibilityView="Raw" />
+                      </Panel>
+                      <TextBlock Classes="library-heading-text" Text="{Binding Header}" />
+                    </DockPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+          <Panel>
+            <ListBox x:Name="ManuscriptTable" Classes="library-table"
+                     ItemsSource="{Binding Rows}"
+                     SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+                     SelectionMode="Single"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AutomationProperties.Name="{Binding TableName}"
+                     AutomationProperties.AutomationId="ManuscriptTable">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem" x:DataType="lib:LibraryRowViewModel">
+                  <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+                  <Setter Property="AutomationProperties.HelpText" Value="{Binding HelpText}" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="lib:LibraryRowViewModel">
+                  <view:LibraryRowPanel>
+                    <TextBlock Classes="library-cell" Text="{Binding Title}" />
+                    <TextBlock Classes="library-cell" Text="{Binding Stage}" />
+                    <TextBlock Classes="library-cell" Text="{Binding Shelf}" />
+                    <TextBlock Classes="library-cell" Text="{Binding Journal}" />
+                    <TextBlock Classes="library-cell" Text="{Binding Route}" />
+                    <TextBlock Classes="library-cell" Text="{Binding Type}" />
+                    <TextBlock Classes="library-cell" Text="{Binding Tags}" />
+                    <TextBlock Classes="library-cell number" Text="{Binding DaysText}" />
+                  </view:LibraryRowPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="EmptyMessage" Classes="empty" VerticalAlignment="Top"
+                       Text="{Binding EmptyMessage}"
+                       IsVisible="{Binding HasEmptyMessage}" />
+          </Panel>
+        </DockPanel>
+      </Border>
+
+      <!-- The Authors & Affiliations view, until its build (#430). -->
+      <TextBlock x:Name="AuthorsBeingBuilt" Classes="empty" VerticalAlignment="Top"
+                 Text="{Binding AuthorsBeingBuilt}"
+                 IsVisible="{Binding IsAuthorsView}" />
+
+    </Panel>
+  </Grid>
+</UserControl>

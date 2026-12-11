@@ -58,7 +58,7 @@ public sealed class PageCatalog
             services => new BoardViewModel(services.Session, services.Debouncer, services.Dispatcher) { Interactions = services.Interactions, Navigator = services.Navigator }),
 
         // == Library (#430) ==
-        BeingBuilt(PageKey.Library, "Library", 2, RailPlace.Pages, "#430"),
+        new(PageKey.Library, "Library", PageKey.Library.Name, 2, RailPlace.Pages, Kept: true, services => new Library.LibraryViewModel(services)),
 
         // == Journals (#431) ==
         BeingBuilt(PageKey.Journals, "Journals", 3, RailPlace.Pages, "#431"),

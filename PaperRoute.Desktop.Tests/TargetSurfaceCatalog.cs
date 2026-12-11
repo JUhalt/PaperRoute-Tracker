@@ -44,6 +44,17 @@ internal static class TargetSurfaceCatalog
         // pages or sections never change the same lines.
 
         // == Library (#430): Page/Library/... ==
+        // The Manuscripts table as a visit begins, on the example and on a
+        // library with no manuscripts (its empty line).
+        new TargetSurface("Page/Library/Manuscripts", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), session =>
+            Library.LibrarySurfaces.Table(session ?? throw new InvalidOperationException("Page/Library/Manuscripts needs a library.")))
+        {
+            State = "example",
+        },
+        new TargetSurface("Page/Library/Manuscripts", null, typeof(PaperRoute.Desktop.Library.LibraryView), _ => Library.LibrarySurfaces.Empty())
+        {
+            State = "empty",
+        },
 
         // == Journals (#431): Page/Journals/... ==
 
