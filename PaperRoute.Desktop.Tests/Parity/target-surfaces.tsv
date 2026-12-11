@@ -19,7 +19,7 @@ Window/Main	1	#420	planned	5a: Main window (1) becomes the one Avalonia window: 
 Window/ExampleLibrary	2	#435	planned	5a: Example library window (2) stays a separate instance of the main window	A second instance of the main window: the WinForms catalog has no key for it.
 Window/Main/HelpPanel	55	#435	planned	5b: User Guide (55) becomes a Help side panel docked in the main window
 # == Update offer (#435, build 20, UPDATENOTICE) ==
-Window/Main/UpdateNotice	58,59	#435	planned	5b: Update available (58) becomes an update notice in the notice strip; 5c: Installing update (59) merges into that notice
+Window/Main/UpdateNotice	58,59	#435	built	5b: Update available (58) becomes an update notice in the notice strip; 5c: Installing update (59) merges into that notice
 Page/Board	3,12	#423	built	5a: Board (3), welcome (12) become the Board page, the welcome its empty state; the Board trial built it
 Page/Board/MoveToFileDrawer	39	#423	planned	5b: Move to File Drawer (39) becomes a small panel on the board card
 Page/Library/Manuscripts	4	#430	built	5a: Library: Manuscripts (4) becomes the Library page

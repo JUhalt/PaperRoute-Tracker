@@ -136,6 +136,9 @@ internal static class TargetSurfaceCatalog
         // == Modal/RestoreConfirmation from the main window, typed RESTORE (#434) ==
 
         // == Window parts (#435): Window/Main/..., Window/ExampleLibrary ==
+        // The update offer in the window's notice strip (#435, build 20, UPDATENOTICE).
+        new TargetSurface("Window/Main/UpdateNotice", ExampleLibrary, typeof(Desktop.Shell.NoticeStripView),
+            session => Updates.UpdateNoticeSurfaces.Strip(session ?? throw new InvalidOperationException("Window/Main/UpdateNotice needs a library."))),
 
         // == Modal/DeleteManuscript (#423) ==
 
