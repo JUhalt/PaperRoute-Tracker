@@ -86,6 +86,12 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
     // The library holds a manuscript, read while no library work ran.
     private bool _hasManuscripts;
 
+    // A restore went through: the library on disk is the restored one and
+    // the session writes nothing more (today's handingOverAfterRestore,
+    // Form1.vb:4440), so Backup and Restore stay off until the restart and,
+    // should it fail, say why instead of doing nothing.
+    private bool _restored;
+
     public ImportExportViewModel(ShellServices services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -252,7 +258,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
     }
 
     // Off while library work runs, and in a library with no manuscripts.
-    private bool CanBackup() => !_services.Busy.IsLibraryBusy && _hasManuscripts;
+    private bool CanBackup() => !_restored && !_services.Busy.IsLibraryBusy && _hasManuscripts;
 
     // Restore Backup... (Form1.vb:4249-4361, 4449-4577).
     [RelayCommand(CanExecute = nameof(CanRestore))]
@@ -316,6 +322,8 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
                     : WithMessage(CouldNotRestore, restored.Message) + " " + LibraryNotChanged);
                 return;
             case ArchiveOutcomeKind.Done when restored.Value is { } result:
+                _restored = true;
+                ReadLibrary();
                 await RestartAsync(Restored(result.ManuscriptCount, result.EmergencyBackupPath));
                 return;
             default:
@@ -325,7 +333,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
 
     // Off while library work runs, and where a backup may not replace the
     // library (a snapshot), saying why.
-    private bool CanRestore() => !_services.Busy.IsLibraryBusy && _services.Session.CanRestore;
+    private bool CanRestore() => !_restored && !_services.Busy.IsLibraryBusy && _services.Session.CanRestore;
 
     // Explore an Example Library... (Form1.Example.vb:17-31): the example
     // opens beside this window through the relauncher, as the Board's link
@@ -393,8 +401,10 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
             _hasManuscripts = _services.Session.Manuscripts.Count > 0;
         }
 
-        BackupRow.WhyOff = busy ? LibrarySaveReport.SavingText : _hasManuscripts ? string.Empty : NothingToBackUp;
-        RestoreRow.WhyOff = !_services.Session.CanRestore
+        BackupRow.WhyOff = _restored ? HandOver.CouldNotRestartText
+            : busy ? LibrarySaveReport.SavingText : _hasManuscripts ? string.Empty : NothingToBackUp;
+        RestoreRow.WhyOff = _restored ? HandOver.CouldNotRestartText
+            : !_services.Session.CanRestore
             ? (LibraryWrites.WhyReadOnly(_services.Session) is { Length: > 0 } line ? line : LibraryWrites.ReadOnlyLine)
             : busy ? LibrarySaveReport.SavingText : string.Empty;
         BackupCommand.NotifyCanExecuteChanged();

@@ -203,6 +203,18 @@ public sealed class ImportExportModelTests : StorageCheckedTests
         Assert.AreEqual(0, shutdowns);
         StringAssert.EndsWith(harness.Log.Last, HandOver.CouldNotRestartText + " No program.");
 
+        // The library on disk is the restored one and the session writes
+        // nothing more: Backup and Restore stay off and say so, rather than
+        // run into the session's silent refusal.
+        Assert.IsFalse(harness.Page.BackupCommand.CanExecute(null), "Backup stayed on after a restore that could not restart.");
+        Assert.IsFalse(harness.Page.RestoreCommand.CanExecute(null), "Restore stayed on after a restore that could not restart.");
+        Assert.AreEqual(HandOver.CouldNotRestartText, harness.Page.BackupRow.WhyOff);
+        Assert.AreEqual(HandOver.CouldNotRestartText, harness.Page.RestoreRow.WhyOff);
+        int calls = session.Calls.Count;
+        await harness.Page.RestoreCommand.ExecuteAsync(null);
+        await harness.Page.BackupCommand.ExecuteAsync(null);
+        Assert.AreEqual(calls, session.Calls.Count, "A command ran after the restore.");
+
         var none = new ImportExportHarness(session);
         await none.Page.RestoreCommand.ExecuteAsync(null);
         StringAssert.EndsWith(none.Log.Last, " " + HandOver.CouldNotRestartText);
