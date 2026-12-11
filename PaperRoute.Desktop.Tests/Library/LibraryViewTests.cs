@@ -10,6 +10,7 @@ using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels.Library;
+using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
 
@@ -199,7 +200,7 @@ public sealed class LibraryViewTests : StorageCheckedTests
             window.Press(Key.Enter);
             Dispatcher.UIThread.RunJobs();
             Assert.AreEqual(new PageRequest(PageKey.Manuscript, chosen), window.Shell.Navigator.Current, "Enter opens the selected manuscript.");
-            Assert.IsInstanceOfType<ManuscriptStandInViewModel>(window.Shell.CurrentPage);
+            Assert.IsInstanceOfType<ManuscriptEditorViewModel>(window.Shell.CurrentPage);
             return true;
         });
     }
