@@ -1,5 +1,5 @@
 {
-  "about": "The rows a release builds and the two identities it packs with (release design 2.2, build 22 / MT1). The channel names must equal PaperRoute.ViewModels/Updates/ReleaseChannels.cs, the release identity must equal release.yml's vpk pack line until the release workflow reads this file, and each runner must be the one build.yml uses for that runtime: PaperRoute.Desktop.Tests/Release/ReleaseChannelTests.cs checks all three.",
+  "about": "The rows a release builds and the two identities it packs with (release design 2.2, build 22 / MT1). The release workflow reads its rows, identities and channels from here and names none itself. The channel names must equal PaperRoute.ViewModels/Updates/ReleaseChannels.cs and each runner must be the one build.yml uses for that runtime: PaperRoute.Desktop.Tests/Release/ReleaseChannelTests.cs checks both. A row's previewIdentity, when it has one, replaces the release identity's packId and title on the Preview track only: the Windows Preview of 1.1 installs beside an installed 1.0.x (its own Apps entry, Start menu name and %LocalAppData% folder) and reads its own channel, while a Stable release keeps the release identity and the stable channel, so it updates 1.0.x in place. Both share the library folder and the single-instance key. The maintainer has not confirmed this yet; removing previewIdentity and setting the Windows preview channel back to preview undoes it in this file and ReleaseChannels.cs.",
   "velopack": "1.2.161",
   "identities": {
     "release":   { "packId": "JUhalt.PaperRouteTracker",           "title": "PaperRoute Tracker",           "bundleId": "io.github.juhalt.PaperRouteTracker" },
@@ -8,7 +8,8 @@
   "packAuthors": "Joshua Uhalt",
   "program": "PaperRouteTracker",
   "rows": [
-    { "rid": "win-x64",   "runner": "windows-latest", "stable": "stable",           "preview": "preview",           "download": "*-Setup.exe",    "forbidden": ["*Portable.zip"],            "packArgs": ["--noPortable", "true"] },
+    { "rid": "win-x64",   "runner": "windows-latest", "stable": "stable",           "preview": "win-x64-preview",   "download": "*-Setup.exe",    "forbidden": ["*Portable.zip"],            "packArgs": ["--noPortable", "true"],
+      "previewIdentity": { "packId": "JUhalt.PaperRouteTracker.Preview", "title": "PaperRoute Tracker Preview" } },
     { "rid": "linux-x64", "runner": "ubuntu-latest",  "stable": "linux-x64-stable", "preview": "linux-x64-preview", "download": "*.AppImage",     "forbidden": ["*Setup*", "*Portable.zip"], "packArgs": ["--categories", "Office"] },
     { "rid": "osx-arm64", "runner": "macos-26",       "stable": "osx-arm64-stable", "preview": "osx-arm64-preview", "download": "*-Portable.zip", "forbidden": ["*Setup.pkg"],               "packArgs": ["--noInst", "true"] },
     { "rid": "osx-x64",   "runner": "macos-26-intel", "stable": "osx-x64-stable",   "preview": "osx-x64-preview",   "download": "*-Portable.zip", "forbidden": ["*Setup.pkg"],               "packArgs": ["--noInst", "true"] }

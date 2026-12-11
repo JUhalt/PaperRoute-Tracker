@@ -13,7 +13,7 @@ PK1c's for the packed window's class (the Linux window script's xprop line and
 Test-WindowClass.ps1).
 No network, no vpk, no codesign, no xprop: every case calls the module's
 functions on packaging/release-matrix.json, packaging/macos/Info.plist.template,
-today's release.yml, the WinGet manifests and this PowerShell's own assemblies,
+v1.0.1's pack line (kept below), the WinGet manifests and this PowerShell's own assemblies,
 or on doctored copies held in memory, or runs the packing script with -DryRun,
 which runs and writes nothing. Three cases write, each in a new folder under the
 temporary folder that it removes at its end: the ad hoc signing case (four
@@ -38,7 +38,7 @@ Write-Host ('Pack rules self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTab
 
 # The number of Invoke-Case calls below. A run that counts fewer has skipped
 # cases, and fails.
-$definedCases = 40
+$definedCases = 41
 $results = [Collections.Generic.List[object]]::new()
 
 # A case's body may return text, which its PASS line shows in brackets.
@@ -115,7 +115,31 @@ function Get-Option([string[]] $Arguments, [string] $Name) {
     return $found[0].Value
 }
 
-# release.yml's one "dnx vpk --version <v> pack" line and the options under it.
+# The pack line of release.yml as it packed v1.0.1 (its lines 370 to 381 at
+# 1.0.1), the identity every installed 1.0.x updates under. The rewritten
+# release.yml packs through Pack-PaperRoute.ps1 and has no pack line of its
+# own (RW2), so the line is kept here as it was. Its first line is put in
+# below: a line of this file that starts with that call would be read as a
+# pack by PackScriptTests.OnlyThePackScriptPacks.
+$v101PackLine = @'
+      - name: Build Velopack installer and update packages
+        shell: pwsh
+        run: >
+          PACK-COMMAND
+          --packId JUhalt.PaperRouteTracker
+          --packVersion "${{ steps.meta.outputs.version }}"
+          --packDir "${{ github.workspace }}/publish/win-x64"
+          --mainExe PaperRouteTracker.exe
+          --packTitle "PaperRoute Tracker"
+          --packAuthors "Joshua Uhalt"
+          --icon "${{ github.workspace }}/ManuscriptPipeline/Assets/PaperRoute.ico"
+          --releaseNotes "${{ github.workspace }}/${{ steps.meta.outputs.notes_path }}"
+          --channel "${{ steps.meta.outputs.channel }}"
+          --outputDir "${{ github.workspace }}/Releases"
+          --noPortable true
+'@ -creplace 'PACK-COMMAND', ('dnx vpk --version 1.2.161 ' + 'pack')
+
+# The workflow text's one "dnx vpk --version <v> pack" line and the options under it.
 function Read-TodaysPackLine([string] $Workflow) {
     $lines = $Workflow -split '\r?\n'
     $starts = @(for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -cmatch '^\s*dnx vpk --version (?<v>\S+) pack\s*$') { $i } })
@@ -255,8 +279,8 @@ Invoke-Case 'version order: Semantic Versioning 2.0 precedence' {
 
 # ----------------------------------------------------------------- channels
 
-Invoke-Case 'channel: each row and track gives the matrix channel; Windows keeps stable and preview' {
-    Assert-Same 'stable | preview' @((Get-ReleaseChannel -Matrix $matrix -Rid 'win-x64' -Track stable), (Get-ReleaseChannel -Matrix $matrix -Rid 'win-x64' -Track preview)) 'the Windows channels'
+Invoke-Case 'channel: each row and track gives the matrix channel; Windows keeps stable, its Preview has a channel of its own' {
+    Assert-Same 'stable | win-x64-preview' @((Get-ReleaseChannel -Matrix $matrix -Rid 'win-x64' -Track stable), (Get-ReleaseChannel -Matrix $matrix -Rid 'win-x64' -Track preview)) 'the Windows channels'
     foreach ($rid in 'linux-x64', 'osx-arm64', 'osx-x64') {
         Assert-Same "$rid-stable | $rid-preview" @((Get-ReleaseChannel -Matrix $matrix -Rid $rid -Track stable), (Get-ReleaseChannel -Matrix $matrix -Rid $rid -Track preview)) "the $rid channels"
         Assert-Same "$rid-preview" (Get-Option (Get-SampleArguments -Rid $rid -Track preview -Version '1.1.0-preview.1') 'channel') "the --channel of a $rid Preview pack"
@@ -266,16 +290,16 @@ Invoke-Case 'channel: each row and track gives the matrix channel; Windows keeps
 
 # ---------------------------------------------------------- pack arguments
 
-Invoke-Case "pack arguments: Windows equals today's release.yml line apart from --packDir, --runtime and the identity" {
-    $workflow = Read-RepositoryText '.github/workflows/release.yml'
+Invoke-Case "pack arguments: Windows Stable equals v1.0.1's release.yml line apart from --packDir and --runtime" {
+    $workflow = $v101PackLine
     $differences = @(Compare-WithTodaysPackLine $workflow $matrix)
-    Assert-True ($differences.Count -eq 0) ("The Windows arguments differ from release.yml's pack line: " + ($differences -join '; '))
+    Assert-True ($differences.Count -eq 0) ("The Windows arguments differ from v1.0.1's pack line: " + ($differences -join '; '))
     # Teeth: a doctored pack line, and a doctored matrix, are reported.
-    $noPortable = $workflow -creplace '(?m)^\s*--noPortable true\s*\r?\n', ''
-    Assert-True ($noPortable -cne $workflow) "release.yml has no '--noPortable true' line to doctor."
+    $noPortable = $workflow -creplace '(?m)^\s*--noPortable true\s*$', ''
+    Assert-True ($noPortable -cne $workflow) "v1.0.1's pack line has no '--noPortable true' line to doctor."
     Assert-True (@(Compare-WithTodaysPackLine $noPortable $matrix).Count -gt 0) 'A pack line without --noPortable is not reported.'
     $otherAuthors = $workflow -creplace '--packAuthors "[^"]*"', '--packAuthors "Someone Else"'
-    Assert-True ($otherAuthors -cne $workflow) "release.yml has no '--packAuthors' to doctor."
+    Assert-True ($otherAuthors -cne $workflow) "v1.0.1's pack line has no '--packAuthors' to doctor."
     Assert-True (@(Compare-WithTodaysPackLine $otherAuthors $matrix | Where-Object { $_ -clike '--packAuthors*' }).Count -eq 1) 'Other authors in the pack line are not reported.'
     $otherVelopack = New-DoctoredMatrix { param($m) $m.velopack = '1.2.160' }
     Assert-True (@(Compare-WithTodaysPackLine $workflow $otherVelopack | Where-Object { $_ -clike '*vpk*' }).Count -eq 1) 'A matrix that pins another Velopack is not reported.'
@@ -393,6 +417,31 @@ Invoke-Case 'identity: the rehearsal identity changes id, title and bundle id an
     Assert-Throws 'known identity' 'test' { Get-SampleArguments -Rid 'win-x64' -Identity 'test' }
 }
 
+Invoke-Case 'identity: the Windows Preview packs under its own id and title, beside 1.0.x; its Stable, the other rows and the rehearsal keep theirs' {
+    $release = $matrix.identities.release
+    $rehearsal = $matrix.identities.rehearsal
+    $values = { param($arguments) foreach ($name in 'packId', 'packTitle', 'channel') { Get-Option $arguments $name } }
+    Assert-Same 'JUhalt.PaperRouteTracker.Preview | PaperRoute Tracker Preview | win-x64-preview' (& $values (Get-SampleArguments -Rid 'win-x64' -Track preview -Version '1.1.0-preview.1')) 'the Windows Preview release pack'
+    Assert-Same "$($release.packId) | $($release.title) | stable" (& $values (Get-SampleArguments -Rid 'win-x64')) 'the Windows Stable release pack'
+    Assert-Same "$($rehearsal.packId) | $($rehearsal.title) | win-x64-preview" (& $values (Get-SampleArguments -Rid 'win-x64' -Identity rehearsal -Track preview -Version '1.1.0-rehearsal.7')) 'the Windows Preview rehearsal pack'
+    foreach ($rid in 'linux-x64', 'osx-arm64', 'osx-x64') {
+        Assert-Same "$($release.packId) | $($release.title) | $rid-preview" (& $values (Get-SampleArguments -Rid $rid -Track preview -Version '1.1.0-preview.1')) "the $rid Preview release pack"
+    }
+    # The bundle id is never replaced, and the files carry the Preview id.
+    Assert-Same $release.bundleId (Get-ReleaseIdentity -Matrix $matrix -Identity release -Rid 'win-x64' -Track preview).bundleId 'the Windows Preview bundle id'
+    Assert-Same 'JUhalt.PaperRouteTracker.Preview-win-x64-preview-Setup.exe | JUhalt.PaperRouteTracker.Preview-1.1.0-preview.1-win-x64-preview-full.nupkg | releases.win-x64-preview.json' (Get-ExpectedAssets -Matrix $matrix -Rid 'win-x64' -Identity release -Track preview -Version '1.1.0-preview.1') 'the Windows Preview files'
+    # Teeth: a Preview identity under the release id or the rehearsal title,
+    # or without a title, is refused when the matrix is read.
+    $json = { param($change) $copy = New-DoctoredMatrix $change; $copy | ConvertTo-Json -Depth 20 }
+    Assert-Throws 'matrix shape' 'win-x64' { ConvertFrom-ReleaseMatrix -Json (& $json { param($m) (Get-Row $m 'win-x64').previewIdentity.packId = 'JUhalt.PaperRouteTracker' }) }
+    Assert-Throws 'matrix shape' 'win-x64' { ConvertFrom-ReleaseMatrix -Json (& $json { param($m) (Get-Row $m 'win-x64').previewIdentity.title = 'PaperRoute Tracker Rehearsal' }) }
+    Assert-Throws 'matrix shape' 'title' { ConvertFrom-ReleaseMatrix -Json (& $json { param($m) (Get-Row $m 'win-x64').previewIdentity.PSObject.Properties.Remove('title') }) }
+    # Without one, the Windows Preview takes the release identity again.
+    $without = ConvertFrom-ReleaseMatrix -Json (& $json { param($m) (Get-Row $m 'win-x64').PSObject.Properties.Remove('previewIdentity') })
+    Assert-Same $release.packId (Get-Option (Get-SampleArguments -Rid 'win-x64' -Track preview -Version '1.1.0-preview.1' -From $without) 'packId') 'the Windows Preview id of a matrix without previewIdentity'
+    'Windows Preview: JUhalt.PaperRouteTracker.Preview on win-x64-preview; three doctored matrices refused'
+}
+
 # --------------------------------------------------------------- file names
 
 Invoke-Case 'file names: the expected assets of each system' {
@@ -479,7 +528,7 @@ Invoke-Case 'delta base: 1.1.0-preview.1 is a valid base for 1.1.0-preview.2' {
     Assert-True (Test-DeltaBase -BaseVersion '1.1.0-preview.1') '1.1.0-preview.1 is refused as a delta base.'
     Assert-Same '1.1.0-preview.1' (Select-DeltaBase -Version '1.1.0-preview.2' -BaseVersion @('1.0.1', '1.1.0-preview.1')) 'the base 1.1.0-preview.2 takes'
     $names = Get-ExpectedAssets -Matrix $matrix -Rid 'win-x64' -Identity release -Track preview -Version '1.1.0-preview.2' -DeltaBase '1.1.0-preview.1'
-    Assert-True ($names -ccontains 'JUhalt.PaperRouteTracker-1.1.0-preview.2-preview-delta.nupkg') "1.1.0-preview.2's files have no delta package: $($names -join ', ')."
+    Assert-True ($names -ccontains 'JUhalt.PaperRouteTracker.Preview-1.1.0-preview.2-win-x64-preview-delta.nupkg') "1.1.0-preview.2's files have no delta package: $($names -join ', ')."
 }
 
 Invoke-Case 'delta base: 1.1.0-0 is accepted' {
@@ -939,10 +988,10 @@ Invoke-Case 'pack script: the Windows dry run prints the vpk, install, start, wi
     $root = Join-Path $(if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { '%LOCALAPPDATA%' }) 'JUhalt.PaperRouteTracker.Rehearsal'
     $installed = Join-Path $root 'current' 'PaperRouteTracker.exe'
     $expected = @(
-        'row: win-x64 (Windows); mode: ci; identity: rehearsal (JUhalt.PaperRouteTracker.Rehearsal); track: preview; channel: preview; version: 1.1.0-ci.42 (1.1.0.0)'
+        'row: win-x64 (Windows); mode: ci; identity: rehearsal (JUhalt.PaperRouteTracker.Rehearsal); track: preview; channel: win-x64-preview; version: 1.1.0-ci.42 (1.1.0.0)'
         "publish: dotnet publish $(Format-Word $project) --configuration Release --runtime win-x64 --self-contained true -p:PaperRouteShipName=true -p:Version=1.1.0-ci.42 -p:ContinuousIntegrationBuild=true -p:PublishSingleFile=false -p:DebugType=None $(Format-Word "-p:PublishDir=$publish/")"
-        "pack: dnx vpk --version 1.2.161 pack --packId JUhalt.PaperRouteTracker.Rehearsal --packVersion 1.1.0-ci.42 --packDir $(Format-Word $publish) --mainExe PaperRouteTracker.exe --packTitle ""PaperRoute Tracker Rehearsal"" --packAuthors ""Joshua Uhalt"" --icon $(Format-Word $ico) --releaseNotes $(Format-Word (Join-Path $dryOut 'ci-release-notes.md')) --channel preview --outputDir $(Format-Word $releases) --runtime win-x64 --noPortable true"
-        "install: $(Format-Word (Join-Path $releases 'JUhalt.PaperRouteTracker.Rehearsal-preview-Setup.exe')) --silent into $(Format-Word $root)"
+        "pack: dnx vpk --version 1.2.161 pack --packId JUhalt.PaperRouteTracker.Rehearsal --packVersion 1.1.0-ci.42 --packDir $(Format-Word $publish) --mainExe PaperRouteTracker.exe --packTitle ""PaperRoute Tracker Rehearsal"" --packAuthors ""Joshua Uhalt"" --icon $(Format-Word $ico) --releaseNotes $(Format-Word (Join-Path $dryOut 'ci-release-notes.md')) --channel win-x64-preview --outputDir $(Format-Word $releases) --runtime win-x64 --noPortable true"
+        "install: $(Format-Word (Join-Path $releases 'JUhalt.PaperRouteTracker.Rehearsal-win-x64-preview-Setup.exe')) --silent into $(Format-Word $root)"
         "start: $(Format-Word $installed) --self-check"
         "window: pwsh -NoProfile -File $(Format-Word $windowsScript) -Program $(Format-Word $installed) -Out $(Format-Word (Join-Path $dryOut 'window'))"
         "uninstall: $(Format-Word (Join-Path $root 'Update.exe')) --uninstall --silent"

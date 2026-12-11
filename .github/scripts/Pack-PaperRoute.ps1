@@ -150,7 +150,7 @@ $reusedPublish = if ($PublishDirectory) { [IO.Path]::GetFullPath($PublishDirecto
 if ($reusedPublish -and -not (Test-Path -LiteralPath $reusedPublish -PathType Container)) {
     throw (New-PackError 'earlier publish' "-PublishDirectory names no folder: '$reusedPublish'.")
 }
-$identityValues = Get-ReleaseIdentity -Matrix $matrix -Identity $Identity
+$identityValues = Get-ReleaseIdentity -Matrix $matrix -Identity $Identity -Rid $Rid -Track $Track
 Confirm-ReleaseVersion -Version $Version -Track $Track
 $channel = Get-ReleaseChannel -Matrix $matrix -Rid $Rid -Track $Track
 $hostName = if ($HostSystem) { $HostSystem } else { Get-HostSystem }
