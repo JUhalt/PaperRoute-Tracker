@@ -1,0 +1,356 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using ManuscriptPipeline.Services;
+using PaperRoute.Desktop.Startup;
+using PaperRoute.Desktop.Startup.OwnLibrary;
+using PaperRoute.Desktop.Tests.Board;
+using PaperRoute.TestFixtures;
+using PaperRoute.ViewModels;
+using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Startup;
+using PaperRoute.ViewModels.Startup.OwnLibrary;
+
+namespace PaperRoute.Desktop.Tests.Startup.OwnLibrary;
+
+// Start-up's window steps over a person's own library and the example
+// (build 6 W1a and W1b), headless, with the real steps (DesktopWindowStartup)
+// over an OwnLibraryFolder in the temporary folder: the storage step, the
+// library read before the window shows, "PaperRoute could not start" in place
+// of an empty Board, the title that names the profile, the example's
+// "Return to My Library", and a second copy's request to come forward. The
+// app's lifetime is a recording stand-in; no default root is resolved.
+// Limits of headless: HeadlessLimits.md
+[TestClass]
+public sealed class OwnLibraryWindowTests : StorageCheckedTests
+{
+    // A bound on a wait that only a failure reaches.
+    private static readonly TimeSpan s_limit = TimeSpan.FromSeconds(30);
+
+    public TestContext TestContext { get; set; } = null!;
+
+    // A library the load cannot read shows "PaperRoute could not start"
+    // before any main window, never an empty Board. Use the Previous Save
+    // mends it, the window's button then reads Open PaperRoute (decision b of
+    // 2026-12-04), and pressing it reads the library again and shows the
+    // Board over it.
+    [TestMethod]
+    public void ADamagedOwnLibraryShowsTheFailureWindowNotAnEmptyBoard()
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.Damaged();
+        var host = new RecordingHost();
+        var recovery = new MendingRecovery(folder.LibraryFile, folder.WholeLibrary);
+        DiskLibrarySession? opened = null;
+
+        try
+        {
+            (StartupFailureKind kind, bool mainWindowBefore, string closeBefore, string closeAfter, bool shown, string[] titles, string[] pictures) = Headless.Run(() =>
+            {
+                StartupFailureWindow? failureWindow = null;
+                DesktopWindowStartup steps = Steps(folder, host, failure =>
+                {
+                    failureWindow = StartupFailureWindow.For(failure, () => recovery, new WindowStartupQuestions(_ => Task.FromResult<string?>(null)), new RecordingOpenActions());
+                    failureWindow.RequestedThemeVariant = ThemeVariant.Light;
+                    failureWindow.Show();
+                    return failureWindow.Answer;
+                });
+                Task<bool> run = WindowStartup.RunAsync(steps, isExample: false);
+                Assert.IsTrue(BoardWindow.WaitFor(() => failureWindow is not null || run.IsCompleted, s_limit), "Start-up neither showed a failure nor ended.");
+                opened = steps.Session as DiskLibrarySession;
+                StartupFailureWindow window = failureWindow ?? throw new AssertFailedException("A library that could not be read showed no failure window.");
+                bool before = host.Shown is not null;
+                var model = (StartupFailureViewModel)window.DataContext!;
+                Button close = Part<Button>(window, "CloseButton");
+                string closeText = close.Content as string ?? string.Empty;
+
+                Click(Part<Button>(window, "UsePreviousSave"));
+                Assert.IsTrue(BoardWindow.WaitFor(() => model.Recovered, s_limit), $"The previous save was not put in place: {model.Status}");
+                string recoveredText = close.Content as string ?? string.Empty;
+                Easing.WaitUntilSteady(window);
+                string failurePicture = Pictures.Save(window, "ownlib-failure-recovered-light", TestContext);
+
+                Click(close);
+                Assert.IsTrue(BoardWindow.WaitFor(() => run.IsCompleted, s_limit), "Start-up did not go on after Open PaperRoute.");
+                MainWindow main = host.Shown as MainWindow ?? throw new AssertFailedException("No main window was shown after the recovery.");
+                Easing.WaitUntilSteady(main);
+                string boardPicture = Pictures.Save(main, "ownlib-board-after-recovery-light", TestContext);
+                string[] cards = [.. steps.Shell!.Board.Shelves.SelectMany(shelf => shelf.Cards).Select(card => card.Title)];
+                main.Close();
+                Dispatcher.UIThread.RunJobs();
+                return (model.Failure.Kind, before, closeText, recoveredText, run.Result, cards, new[] { failurePicture, boardPicture });
+            });
+
+            Assert.AreEqual(StartupFailureKind.ManuscriptLibrary, kind, "The failure is the library's, as today's load names it.");
+            Assert.IsFalse(mainWindowBefore, "A main window was shown over a library that could not be read.");
+            Assert.AreEqual("Close", closeBefore, "Before a recovery the button is Close.");
+            Assert.AreEqual("Open PaperRoute", closeAfter, "After a recovery the button reads Open PaperRoute.");
+            Assert.AreEqual(1, recovery.Uses, "The previous save was put in place once.");
+            Assert.IsTrue(shown, "Start-up ended without its main window.");
+            Assert.IsNull(host.ExitCode, "Start-up ended the app.");
+            CollectionAssert.AreEquivalent(OwnLibraryFolder.Titles, titles, "The Board shows the mended library.");
+            foreach (string picture in pictures)
+            {
+                Assert.IsTrue(File.Exists(picture), $"No picture at {picture}.");
+            }
+        }
+        finally
+        {
+            opened?.Dispose();
+        }
+    }
+
+    // The same failure closed without a recovery ends start-up with 0 and no
+    // window, as today's EndFailedStartup closes the form (Form1.vb:1453).
+    [TestMethod]
+    public void ADamagedOwnLibraryClosedWithoutRecoveringEndsStartup()
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.Damaged();
+        var host = new RecordingHost();
+        DiskLibrarySession? opened = null;
+        try
+        {
+            bool shown = Headless.Run(() =>
+            {
+                DesktopWindowStartup steps = Steps(folder, host, _ => Task.FromResult(false));
+                Task<bool> run = WindowStartup.RunAsync(steps, isExample: false);
+                Assert.IsTrue(BoardWindow.WaitFor(() => run.IsCompleted, s_limit), "Start-up did not end.");
+                opened = steps.Session as DiskLibrarySession;
+                return run.Result;
+            });
+
+            Assert.IsFalse(shown, "A window was shown over a library that could not be read.");
+            Assert.IsNull(host.Shown, "A main window was shown.");
+            Assert.AreEqual(WindowStartup.EndedExitCode, host.ExitCode, "Start-up did not end the app with 0.");
+        }
+        finally
+        {
+            opened?.Dispose();
+        }
+    }
+
+    // A first start with no library at all, an empty profile: the storage
+    // step makes the folders and the marker, the library reads as empty, and
+    // the Board shows the welcome. No failure is shown.
+    [TestMethod]
+    public void AFirstStartWithNoLibraryReachesTheWelcome()
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.Empty();
+        var host = new RecordingHost();
+        DiskLibrarySession? opened = null;
+        try
+        {
+            (bool shown, bool empty, bool welcome, string title, string picture) = Headless.Run(() =>
+            {
+                DesktopWindowStartup steps = Steps(folder, host, failure => throw new AssertFailedException($"A first start showed a failure: {failure.Heading}"));
+                Task<bool> run = WindowStartup.RunAsync(steps, isExample: false);
+                Assert.IsTrue(BoardWindow.WaitFor(() => run.IsCompleted, s_limit), "Start-up did not end.");
+                opened = steps.Session as DiskLibrarySession;
+                MainWindow main = host.Shown as MainWindow ?? throw new AssertFailedException("No main window was shown.");
+                Easing.WaitUntilSteady(main);
+                WelcomeView view = main.GetVisualDescendants().OfType<WelcomeView>().Single(control => control.Name == "Welcome");
+                string saved = Pictures.Save(main, "ownlib-welcome-light", TestContext);
+                bool visible = view.IsEffectivelyVisible;
+                string windowTitle = main.Title ?? string.Empty;
+                main.Close();
+                Dispatcher.UIThread.RunJobs();
+                return (run.Result, steps.Shell!.Board.IsLibraryEmpty, visible, windowTitle, saved);
+            });
+
+            Assert.IsTrue(shown, "Start-up ended without its main window.");
+            Assert.IsTrue(empty, "An empty profile read as a library.");
+            Assert.IsTrue(welcome, "The welcome is not shown on an empty profile.");
+            Assert.AreEqual(LibraryWindowIdentity.OwnTitle, title);
+            Assert.IsTrue(File.Exists(folder.SchemaFilePath), "The storage step wrote no marker on a first start.");
+            Assert.IsTrue(File.Exists(picture), $"No picture at {picture}.");
+        }
+        finally
+        {
+            opened?.Dispose();
+        }
+    }
+
+    // The title names the profile (Form1.vb:294-303): the own library's is
+    // PaperRoute Tracker, or PaperRoute Tracker [Development] in the
+    // development profile; the example's names the example. The own window
+    // has no banner.
+    [TestMethod]
+    [DataRow(false, "PaperRoute Tracker", DisplayName = "the standard profile")]
+    [DataRow(true, "PaperRoute Tracker [Development]", DisplayName = "the development profile")]
+    public void TheTitleNamesTheProfile(bool development, string expected)
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.WithLibrary();
+        var host = new RecordingHost();
+        DiskLibrarySession? opened = null;
+        try
+        {
+            (string title, bool banner) = Headless.Run(() =>
+            {
+                DesktopWindowStartup steps = Steps(folder, host, failure => throw new AssertFailedException(failure.Heading), development);
+                Task<bool> run = WindowStartup.RunAsync(steps, isExample: false);
+                Assert.IsTrue(BoardWindow.WaitFor(() => run.IsCompleted, s_limit), "Start-up did not end.");
+                opened = steps.Session as DiskLibrarySession;
+                MainWindow main = host.Shown as MainWindow ?? throw new AssertFailedException("No main window was shown.");
+                string shownTitle = main.Title ?? string.Empty;
+                bool bannerShown = main.FindControl<Border>("Banner")!.IsEffectivelyVisible;
+                main.Close();
+                Dispatcher.UIThread.RunJobs();
+                return (shownTitle, bannerShown);
+            });
+
+            Assert.AreEqual(expected, title);
+            Assert.IsFalse(banner, "The own library's window shows a banner.");
+        }
+        finally
+        {
+            opened?.Dispose();
+        }
+
+        Assert.AreEqual(ShellViewModel.ExampleWindowTitle, LibraryWindowIdentity.For(LibraryKind.Example, () => true).Title, "The example's title names the example in any profile.");
+    }
+
+    // The example opens as a copy of its own with today's banner, whose
+    // "Return to My Library" closes the example's window through its normal
+    // close path (Form1.Example.vb:64-82); the person's own window, another
+    // process, is unchanged.
+    [TestMethod]
+    public void ReturnToMyLibraryClosesTheExampleWindow()
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.Empty();
+        string exampleRoot = Path.Combine(folder.Root, "example");
+        LargeLibraryFixture.WriteExample(exampleRoot);
+        using var example = new DiskLibrarySession(
+            Path.Combine(exampleRoot, "data"), Path.Combine(exampleRoot, "library"), exampleRoot, LibraryKind.Example, LargeLibraryFixture.Today);
+        var host = new RecordingHost();
+
+        (string title, string name, string help, string[] classes, bool closed, string picture) = Headless.Run(() =>
+        {
+            var steps = new DesktopWindowStartup(host, folder.Hold, _ => example, folder.Step(),
+                failure => throw new AssertFailedException(failure.Heading), () => false);
+            Task<bool> run = WindowStartup.RunAsync(steps, isExample: true);
+            Assert.IsTrue(BoardWindow.WaitFor(() => run.IsCompleted, s_limit), "Start-up did not end.");
+            MainWindow main = host.Shown as MainWindow ?? throw new AssertFailedException("No main window was shown.");
+            Easing.WaitUntilSteady(main);
+            Button back = main.GetVisualDescendants().OfType<Button>().Single(button => button.Name == LibraryWindowDressing.ReturnButtonName);
+            string saved = Pictures.Save(main, "ownlib-example-banner-light", TestContext);
+            bool isClosed = false;
+            main.Closed += (_, _) => isClosed = true;
+
+            Click(back);
+            BoardWindow.WaitFor(() => isClosed, s_limit);
+            return (main.Title ?? string.Empty, AutomationProperties.GetName(back) ?? string.Empty, AutomationProperties.GetHelpText(back) ?? string.Empty,
+                back.Classes.ToArray(), isClosed, saved);
+        });
+
+        Assert.AreEqual(ShellViewModel.ExampleWindowTitle, title);
+        Assert.AreEqual("Return to My Library", name, "Today's button.");
+        Assert.AreEqual("Closes the example window. Your own PaperRoute window is unchanged.", help, "Today's description for a screen reader.");
+        CollectionAssert.Contains(classes, "primary", "Today's button has the primary role.");
+        Assert.IsTrue(closed, "Return to My Library did not close the example's window.");
+        Assert.IsTrue(File.Exists(picture), $"No picture at {picture}.");
+    }
+
+    // A second copy's request to come forward brings the main window back
+    // from minimised (Program.vb:121-132). The request arrives on the hold's
+    // own thread and is posted to the interface thread.
+    [TestMethod]
+    public void ASecondStartBringsTheWindowForward()
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.WithLibrary();
+        var host = new RecordingHost();
+        DiskLibrarySession? opened = null;
+        try
+        {
+            (WindowState minimised, WindowState after) = Headless.Run(() =>
+            {
+                DesktopWindowStartup steps = Steps(folder, host, failure => throw new AssertFailedException(failure.Heading));
+                Task<bool> run = WindowStartup.RunAsync(steps, isExample: false);
+                Assert.IsTrue(BoardWindow.WaitFor(() => run.IsCompleted, s_limit), "Start-up did not end.");
+                opened = steps.Session as DiskLibrarySession;
+                MainWindow main = host.Shown as MainWindow ?? throw new AssertFailedException("No main window was shown.");
+                main.WindowState = WindowState.Minimized;
+                Dispatcher.UIThread.RunJobs();
+                WindowState before = main.WindowState;
+
+                Assert.IsTrue(folder.Instances.AskToComeForward(folder.DataRoot, TimeSpan.FromSeconds(2)), "The request did not reach the hold.");
+                BoardWindow.WaitFor(() => main.WindowState != WindowState.Minimized, s_limit);
+                WindowState state = main.WindowState;
+                main.Close();
+                Dispatcher.UIThread.RunJobs();
+                return (before, state);
+            });
+
+            Assert.AreEqual(WindowState.Minimized, minimised, "The window was not minimised first.");
+            Assert.AreEqual(WindowState.Normal, after, "A second start did not bring the window forward.");
+            Assert.IsEmpty(((Platform.FakeSingleInstance.FakeInstanceHold)folder.Hold).Thrown, "The come-forward request threw on the hold's thread.");
+        }
+        finally
+        {
+            opened?.Dispose();
+        }
+    }
+
+    // The real steps over the folder: its storage step, the own session with
+    // the folder's hold, and the failure window the test gives.
+    private static DesktopWindowStartup Steps(OwnLibraryFolder folder, RecordingHost host, Func<StartupFailure, Task<bool>> showFailure, bool development = false) =>
+        new(host, folder.Hold, ready => folder.Open(ready), folder.Step(), showFailure, () => development);
+
+    private static T Part<T>(Window window, string name)
+        where T : Control =>
+        window.GetVisualDescendants().OfType<T>().SingleOrDefault(control => control.Name == name)
+        ?? throw new AssertFailedException($"The window has no {typeof(T).Name} named {name}.");
+
+    // A click on a button that is on: it takes the keyboard, as a pointer's
+    // press gives it, then clicks.
+    private static void Click(Button button)
+    {
+        Assert.IsTrue(button.IsEffectivelyEnabled, $"{button.Name} is on.");
+        button.Focus(NavigationMethod.Pointer);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // The app's lifetime as a recording stand-in: the main window is shown in
+    // Light, and an end is recorded, not made.
+    private sealed class RecordingHost : IWindowStartupHost
+    {
+        public Window? Shown { get; private set; }
+
+        public int? ExitCode { get; private set; }
+
+        public void ShowMainWindow(Window window)
+        {
+            window.RequestedThemeVariant = ThemeVariant.Light;
+            Shown = window;
+            window.Show();
+        }
+
+        public void Shutdown(int exitCode) => ExitCode = exitCode;
+    }
+
+    // The failure window's recovery as a stand-in that mends the library:
+    // Use the Previous Save writes the whole library back over the damaged
+    // file, as today's recovery puts manuscripts.bak in its place.
+    private sealed class MendingRecovery(string libraryFile, byte[] whole) : IStartupRecovery
+    {
+        public int Uses { get; private set; }
+
+        public bool PreviousSaveIsValid() => true;
+
+        public bool LibraryIsFromANewerPaperRoute() => false;
+
+        public string UsePreviousSave()
+        {
+            Uses++;
+            File.WriteAllBytes(libraryFile, whole);
+            return string.Empty;
+        }
+
+        public BackupInspection InspectBackup(string backupZipPath) => throw new AssertFailedException("No backup was chosen.");
+
+        public RestoreResult RestoreFromBackup(string backupZipPath) => throw new AssertFailedException("No backup was chosen.");
+    }
+}
