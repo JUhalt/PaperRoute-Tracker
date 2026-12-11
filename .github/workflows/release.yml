@@ -296,6 +296,17 @@ jobs:
         shell: pwsh
         run: ./ManualCertification/Test-PackRules.ps1
 
+      # The verifier self-test's report, kept as today's release kept it with
+      # its test results.
+      - name: Keep the verifier self-test's report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PaperRoute-release-verifier-tests
+          path: artifacts/release-verifier-tests/release-ci/report.json
+          if-no-files-found: warn
+          retention-days: 14
+
       # The build jobs' rows, as the matrix lists them: the runtime, its
       # runner, and whether its platform check leaves the file dialog out
       # (GitHub's hosted Intel Mac never draws the file panel, #451).
@@ -428,11 +439,18 @@ jobs:
           if ($kept.Count -eq 0) { Write-Host "::warning title=Packed row::The pack ($env:PACK_OUTCOME) made neither releases/ nor the record."; exit 0 }
           $folder = Join-Path $env:GITHUB_WORKSPACE "artifacts/release-$env:RID"
           New-Item -ItemType Directory -Force -Path $folder | Out-Null
-          $tar = Join-Path $folder "paperroute-$env:RID.tar.gz"
-          tar -czf $tar -C $env:PACKED @kept
-          if ($LASTEXITCODE -ne 0) { throw "tar ended with exit code $LASTEXITCODE." }
-          tar -tzvf $tar
-          if ($LASTEXITCODE -ne 0) { throw "tar could not list $tar." }
+          # The archive is named from its own folder: GNU tar, which a Windows
+          # runner may find first, reads "D:\..." as a remote host's file.
+          $tar = "paperroute-$env:RID.tar.gz"
+          Push-Location -LiteralPath $folder
+          try {
+              tar -czf $tar -C $env:PACKED @kept
+              if ($LASTEXITCODE -ne 0) { throw "tar ended with exit code $LASTEXITCODE." }
+              tar -tzvf $tar
+              if ($LASTEXITCODE -ne 0) { throw "tar could not list $tar." }
+          } finally {
+              Pop-Location
+          }
 
       - name: Upload the packed row
         if: always() && steps.pack.outcome != 'skipped'
