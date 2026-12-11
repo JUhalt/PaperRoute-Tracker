@@ -147,8 +147,8 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
         // A person's own library opens to look at until its guard is lifted
         // (OwnLibraryGuard): one standing line says so for every page, whose
-        // fields cannot be edited there.
-        if (session.Kind == LibraryKind.Own && session.IsReadOnly)
+        // fields cannot be edited there (the read-only rule, LibraryWrites).
+        if (LibraryWrites.ShowsStandingLine(session))
         {
             NoticeStrip.Show(new StandingNotice(LookOnlyNoticeKey, LookOnlyNotice, NoticeKind.Info, []));
         }
@@ -156,7 +156,16 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
     // The standing line over a person's own library that cannot be saved.
     public const string LookOnlyNoticeKey = "Library.LookOnly";
-    public const string LookOnlyNotice = "This build opens your library to look at. It cannot save changes yet.";
+    public const string LookOnlyNotice = LibraryWrites.LookOnlyLine;
+
+    // The window's own dialogs (IWindowDialogs): the owned question window and
+    // the windows each build adds there. The main window gives its own when it
+    // takes this shell as its data context; with none, every dialog answers
+    // as its Cancel does, so nothing is changed and nothing unsaved is lost.
+    // Pages reach them as services.Interactions.Dialogs.
+    public IWindowDialogs? WindowDialogs { get; set; }
+
+    IWindowDialogs IInteractions.Dialogs => WindowDialogs ?? NoWindowDialogs.Instance;
 
     // The status text the busy line replaced, while the busy line is up.
     private string? _statusBeforeWork;
@@ -357,6 +366,10 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     [RelayCommand]
     private void ShowHelp() => NoticeStrip.Notice(HelpNotice);
 
+    // == Update offer (#435, build 20, UPDATENOTICE): UpdateCommand and the offer's notice ==
+
+    // == Backup and Restore (#434, build 19, IEBACKUP): only what must live on the shell ==
+
     // A rail item for a page of the catalog: its label, icon and Ctrl+digit.
     private RailItemViewModel PageItem(PageCatalogRow row) =>
         new(row.Label, row.Glyph ?? row.Key.Name, row.Digit is int digit ? ShortcutNames.Page(digit) : null, OpenCommand(new PageRequest(row.Key)))
@@ -514,6 +527,8 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     }
 
     private void OnLibraryStateChanged(object? sender, EventArgs e) => ReadLibraryState();
+
+    // == The close after a failed save, and the shutdown's end of the save (#422, build 7, SAVEEND): CloseAsync below is yours ==
 
     // The window's close step (shell design 3.1 row 5; Form1.ManuscriptPage.vb
     // OnFormClosing, :1413-1474). True: the window may close.

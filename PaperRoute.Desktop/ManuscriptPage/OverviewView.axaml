@@ -60,6 +60,8 @@
 
           <!-- == Manuscript card: Revision deadline (O1) == -->
 
+          <!-- == Manuscript card: a new manuscript's first deadline (#425, NEWMS), only if it is shown on this card == -->
+
         </Grid>
       </StackPanel>
     </Border>

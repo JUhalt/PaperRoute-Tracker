@@ -4,8 +4,8 @@ namespace PaperRoute.ViewModels.Session;
 // shell design 2.5 and 2.6). It loads, saves the settings it loaded, and
 // saves the library through the repository that loaded it. Only the kinds
 // of library allowed to save may (DiskLibrarySession: the example alone);
-// every other kind refuses every save. There is deliberately no backup or
-// restore member (lock 3 of d1 1.3), and tests pin the save members:
+// every other kind refuses every save. Backup and restore come with build
+// 19 (#434), under their line at the end, and tests pin the save members:
 // SaveSettingsAsync, SaveAsync and SaveFailed.
 public interface ILibrarySession : IDisposable
 {
@@ -115,4 +115,16 @@ public interface ILibrarySession : IDisposable
     // blocking: the shutdown path accepts its loss, since it would write the
     // settings that load read (ShellViewModel.CloseAsync).
     bool WaitForWork();
+
+    // A build that adds a member adds it only under its own line below, WITH
+    // a body here that refuses or does nothing (the tests' six sessions then
+    // need no change), and its real body in DiskLibrarySession under the same
+    // line there. Every member that writes refuses, writing nothing, when
+    // IsReadOnly (the read-only rule, LibraryWrites) and while IsWorking.
+
+    // == Finishing the library's work at shutdown (#422, build 7, SAVEEND): FinishWorkForShutdown ==
+
+    // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
+
+    // == Backup and Restore (#434, build 19, IEBACKUP) ==
 }

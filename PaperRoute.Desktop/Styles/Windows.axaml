@@ -1,0 +1,14 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- The rules of the windows the main window owns (Modal/...), each build's under its own line, empty until it is built. The shared families (Button, Card, Pill, Chip, Tabs, Inputs; page-title) come first; brushes only as DynamicResource tokens. -->
+
+  <!-- == Delete Manuscript, the typed-word window (#423, build 8, CARDMENU) == -->
+
+  <!-- == The Journal Library chooser (#424, build 9, OVERVIEW) == -->
+
+  <!-- == Restore confirmation from the main window, typed RESTORE (#434, build 19, IEBACKUP) == -->
+
+  <!-- == PaperRoute ran into a problem (#421, build 6, ERRORS) == -->
+
+</Styles>

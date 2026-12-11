@@ -36,11 +36,9 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
         frame.PropertyChanged += OnFrameChanged;
     }
 
-    public event EventHandler? PendingChanged
-    {
-        add { }
-        remove { }
-    }
+    // Raised by a card's part (RaisePendingChanged) when its pending input
+    // begins or ends; the Manuscript card itself has none.
+    public event EventHandler? PendingChanged;
 
     public string Key => SectionKey;
 
@@ -93,24 +91,63 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
 
     public bool IsEditable => !IsReadOnly;
 
+    // The other cards come in parts of this class, each in its build's own
+    // file (Overview/TargetJournal*, FileDrawer*, JournalNotes*; NEWMS's
+    // NewManuscript/), never in the lines above: each part implements only
+    // its own partial methods below, and a method no part implements is left
+    // out. A part's fields read the frame's working copy and change it only
+    // through its edit door (frame.Copy.Edit, EditLibrary).
+    //
+    // == Target journal, revision deadline, File Drawer and journal notes cards (#424, build 9, OVERVIEW) ==
+    partial void RefreshOverviewCards();
+
+    partial void FrameChangedForOverviewCards(string? property);
+
+    partial void HasPendingInOverviewCards(ref bool pending);
+
+    partial void ApplyPendingOfOverviewCards(Manuscript target, PendingUse use);
+
+    partial void ClearPendingOfOverviewCards();
+
+    partial void ProblemsOfOverviewCards(List<FieldProblem> found);
+
+    // == New manuscript: the starting stage, Idea or Draft only, and the first deadline (#425, build 10, NEWMS) ==
+    partial void RefreshNewManuscript();
+
+    partial void FrameChangedForNewManuscript(string? property);
+
     // The working copy itself is the frame's; the section reads it.
     public void Attach(WorkingCopy copy) => Refresh();
 
-    public void Refresh() => OnPropertyChanged(nameof(SelectedStage));
-
-    public bool HasPendingInput() => false;
-
-    public void ApplyPending(Manuscript target, PendingUse use)
+    public void Refresh()
     {
+        OnPropertyChanged(nameof(SelectedStage));
+        RefreshOverviewCards();
+        RefreshNewManuscript();
     }
 
-    public void ClearPending()
+    public bool HasPendingInput()
     {
+        bool pending = false;
+        HasPendingInOverviewCards(ref pending);
+        return pending;
     }
 
-    public IReadOnlyList<FieldProblem> Problems() => [];
+    public void ApplyPending(Manuscript target, PendingUse use) => ApplyPendingOfOverviewCards(target, use);
 
-    private void OnCopyChanged(object? sender, EventArgs e) => OnPropertyChanged(nameof(SelectedStage));
+    public void ClearPending() => ClearPendingOfOverviewCards();
+
+    public IReadOnlyList<FieldProblem> Problems()
+    {
+        List<FieldProblem> found = [];
+        ProblemsOfOverviewCards(found);
+        return found;
+    }
+
+    // For a card's part: its pending input began or ended.
+    private void RaisePendingChanged() => PendingChanged?.Invoke(this, EventArgs.Empty);
+
+    private void OnCopyChanged(object? sender, EventArgs e) => Refresh();
 
     private void OnFrameChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -131,5 +168,8 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
                 OnPropertyChanged(nameof(IsEditable));
                 break;
         }
+
+        FrameChangedForOverviewCards(e.PropertyName);
+        FrameChangedForNewManuscript(e.PropertyName);
     }
 }

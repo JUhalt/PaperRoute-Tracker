@@ -38,6 +38,10 @@ internal sealed class WindowQuestions(Control view) : IPageInteractions
         return answer;
     }
 
+    // == Opening a journal's homepage or portal (#424, build 9, OVERVIEW; J1) ==
+
+    // == Delete Manuscript from the More menu (#423, build 8, CARDMENU; X1) ==
+
     private static int IndexOf(IReadOnlyList<SaveChoice> choices, SaveChoice choice)
     {
         for (int index = 0; index < choices.Count; index++)

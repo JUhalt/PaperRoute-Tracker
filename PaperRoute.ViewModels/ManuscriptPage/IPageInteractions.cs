@@ -20,6 +20,16 @@ public interface IPageInteractions
     // saved title and the hint of the leave's kind. Cancel also stands for
     // Esc and for the question's window closed.
     Task<SaveChoice> AskToSaveAsync(string title, string hint);
+
+    // A build that adds a member adds it under its own line, WITH a body
+    // here that answers as its Cancel does (the frame's NoWindow and the
+    // tests' ScriptedInteractions then need no change), and its window's
+    // side under the same line in WindowQuestions. A dialog every page can
+    // ask goes to IWindowDialogs (services.Interactions.Dialogs) instead.
+
+    // == Opening a journal's homepage or portal (#424, build 9, OVERVIEW; J1) ==
+
+    // == Delete Manuscript from the More menu (#423, build 8, CARDMENU; X1) ==
 }
 
 // The save question as today's message box asks it

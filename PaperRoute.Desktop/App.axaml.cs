@@ -154,6 +154,8 @@ public partial class App : Application
             AppTheme theme = AppTheme.Of(this);
             theme.FollowPlatform();
 
+            // == Unexpected errors: the handler for every start of the app (#421, build 6, ERRORS); a person's start hooks it in DesktopWindowStartup.HookInterfaceErrors ==
+
             if (_personStart is { } start)
             {
                 // Start-up's own failure windows must not end the app when
@@ -167,6 +169,10 @@ public partial class App : Application
                 {
                     window.Activated += (_, _) => theme.Refresh();
                     shell.Board.Relauncher = ProcessRelauncher.ForThisProcess();
+
+                    // == What the shell is given for the update offer (#435, build 20, UPDATENOTICE) ==
+
+                    // == What the shell is given for Restore's restart (#434, build 19, IEBACKUP) ==
                 };
                 bool isExample = start.Example is not null;
                 Dispatcher.UIThread.Post(async () => await ViewModels.Startup.OwnLibrary.WindowStartup.RunAsync(steps, isExample));

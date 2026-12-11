@@ -133,6 +133,10 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
         SelectedShelf.IsRealized = true;
 
         _session.LibraryChanged += OnLibraryChanged;
+
+        // Library work began or ended: the Board's commands that write are
+        // told (WriteStateChanged), each build's in its own part.
+        _session.StateChanged += (_, _) => WriteStateChanged();
     }
 
     // The manuscript page's section View route opens (shell design B10).
@@ -460,6 +464,24 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
 
     // The example link's subject in the trial's notice, as the view named it.
     public const string ExampleLinkSubject = "Opening the example library";
+
+    // Each build of this wave puts its members under its own line; a write
+    // follows the read-only rule (LibraryWrites.MayWriteNow, WhyNotNow).
+
+    // The session's state changed (library work began or ended, or a save
+    // failed): each build's part tells its commands that write. A part with
+    // no such method is left out.
+    private void WriteStateChanged()
+    {
+        CardActionsWriteStateChanged();
+        AddManuscriptWriteStateChanged();
+    }
+
+    // == Card actions: the More menu, Open, View Route, Delete Manuscript... (#423, build 8, CARDMENU) ==
+    partial void CardActionsWriteStateChanged();
+
+    // == Add Manuscript, on the Board and on the welcome (#425, build 10, NEWMS) ==
+    partial void AddManuscriptWriteStateChanged();
 
     // Form1.vb BoardSearchTextChanged (:1890-1902): each change restarts the
     // wait; the render runs when it ends (BoardSearchDebounceElapsed).

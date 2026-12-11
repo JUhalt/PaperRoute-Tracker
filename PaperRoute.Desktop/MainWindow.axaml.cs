@@ -107,6 +107,7 @@ public partial class MainWindow : Window
             var shell = DataContext as ShellViewModel;
             PageHost.Keeps = shell is null ? null : shell.Keeps;
             BindKeys(shell);
+            GiveDialogs(shell);
         };
     }
 
@@ -301,6 +302,25 @@ public partial class MainWindow : Window
             e.Handled = true;
         }
     }
+
+    // The shell's dialogs open windows this window owns (WindowDialogs); a
+    // shell this window no longer shows gets its dialogs back to none.
+    private void GiveDialogs(ShellViewModel? shell)
+    {
+        if (_dialogsGiven is { } previous && !ReferenceEquals(previous, shell) && previous.WindowDialogs is WindowDialogs { } mine && ReferenceEquals(mine.Owner, this))
+        {
+            previous.WindowDialogs = null;
+        }
+
+        _dialogsGiven = shell;
+        if (shell is not null)
+        {
+            shell.WindowDialogs = new WindowDialogs(this);
+        }
+    }
+
+    // The shell this window gave its dialogs to.
+    private ShellViewModel? _dialogsGiven;
 
     private void BindKeys(ShellViewModel? shell)
     {

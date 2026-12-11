@@ -42,6 +42,8 @@
                    AutomationProperties.Name="{Binding ShelfName}" />
       </StackPanel>
 
+      <!-- == New manuscript: the header and breadcrumb of a record not saved yet (#425, build 10, NEWMS) == -->
+
       <!-- Row 1, the header (Form1.ManuscriptPage.vb:721-905, 1050-1073). -->
       <Grid x:Name="Header" Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,12"
             IsVisible="{Binding ShowsHeader}">
@@ -79,6 +81,7 @@
                 <MenuItem x:Name="CheckForPublication" Header="Check for Publication..." IsEnabled="False"
                           AutomationProperties.AutomationId="Manuscript.More.CheckForPublication" />
                 <Separator />
+                <!-- == Delete Manuscript (#423, build 8, CARDMENU): this item == -->
                 <MenuItem x:Name="DeleteManuscript" Header="Delete Manuscript..." IsEnabled="False"
                           AutomationProperties.AutomationId="Manuscript.More.Delete" />
               </MenuFlyout>

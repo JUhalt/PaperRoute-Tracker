@@ -214,6 +214,8 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
 
     public AppUpdateChannel UpdateChannel => UpdateChannelIndex == 1 ? AppUpdateChannel.Preview : AppUpdateChannel.Stable;
 
+    // == General: Check for Updates (#435, build 20, UPDATENOTICE): works on a read-only library too ==
+
     // Save's tooltip, with the key the window binds to it.
     public string SaveToolTip { get; }
 

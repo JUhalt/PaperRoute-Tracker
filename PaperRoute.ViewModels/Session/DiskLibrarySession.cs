@@ -555,6 +555,8 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         });
     }
 
+    // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
+
     // Starts a piece of library work that writes, under the one state
     // (IsWorking, StateChanged): refused at once, with nothing written and
     // nothing raised, for a kind that cannot save, before a load has read the
@@ -793,6 +795,10 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         ((IAsyncResult)worker).AsyncWaitHandle.WaitOne();
         return true;
     }
+
+    // == Finishing the library's work at shutdown (#422, build 7, SAVEEND): FinishWorkForShutdown ==
+
+    // == Backup and Restore (#434, build 19, IEBACKUP) ==
 
     public void Dispose()
     {

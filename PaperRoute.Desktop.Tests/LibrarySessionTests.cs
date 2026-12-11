@@ -184,8 +184,25 @@ public sealed class LibrarySessionTests
     [TestMethod]
     public void TheSessionWritesOnlyThroughItsSaveMembers()
     {
-        string[] words = ["Backup", "Restore", "Recover", "Write"];
-        string[] library = [nameof(ILibrarySession.SaveAsync), nameof(ILibrarySession.SaveFailed), nameof(ILibrarySession.SaveSettingsAsync)];
+        // A build that brings a member these lists pin changes them only under
+        // its own line (the order does not matter: each list is sorted).
+        string[] words =
+        [
+            "Recover",
+            "Write",
+
+            // == Backup and Restore (#434, build 19, IEBACKUP) ==
+            "Backup",
+            "Restore",
+        ];
+        string[] library =
+        [
+            nameof(ILibrarySession.SaveAsync),
+            nameof(ILibrarySession.SaveFailed),
+            nameof(ILibrarySession.SaveSettingsAsync),
+
+            // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
+        ];
         string[] page =
         [
             nameof(IManuscriptStore.CanSave),
@@ -194,6 +211,8 @@ public sealed class LibrarySessionTests
             nameof(IManuscriptStore.RetryLibrarySaveAsync),
             nameof(IManuscriptStore.SaveManuscriptAsync),
             nameof(IManuscriptStore.SaveStateChanged),
+
+            // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
         ];
         foreach (Type type in new[] { typeof(ILibrarySession), typeof(DiskLibrarySession) })
         {

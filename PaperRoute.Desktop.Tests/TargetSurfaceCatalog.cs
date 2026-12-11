@@ -73,6 +73,8 @@ internal static class TargetSurfaceCatalog
         // == Manuscript, Overview (#424): Page/Manuscript/Overview/... ==
         new TargetSurface("Page/Manuscript/Overview", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.StageMessage) { State = "stage-message" },
 
+        // == Part/JournalChooser, the Journal Library chooser (#424, OVERVIEW) ==
+
         // == Manuscript, Authors (#424): Page/Manuscript/Authors/... ==
 
         // == Manuscript, Versions (#426): Page/Manuscript/Versions/... ==
@@ -130,6 +132,8 @@ internal static class TargetSurfaceCatalog
             Width = StartupFailureSurfaces.ConfirmationWidth,
             Height = StartupFailureSurfaces.ConfirmationHeight,
         },
+
+        // == Modal/RestoreConfirmation from the main window, typed RESTORE (#434) ==
 
         // == Window parts (#435): Window/Main/..., Window/ExampleLibrary ==
 

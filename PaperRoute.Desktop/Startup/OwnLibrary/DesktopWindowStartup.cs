@@ -99,7 +99,7 @@ public sealed class DesktopWindowStartup : IWindowStartupSteps
 
     public void HookInterfaceErrors()
     {
-        // E1 hooks Dispatcher.UIThread.UnhandledException here.
+        // == Unexpected errors (#421, build 6, ERRORS; E1): Dispatcher.UIThread.UnhandledException here ==
     }
 
     public Task<StorageReady?> PrepareStorageAsync() => _storage.RunAsync(_showFailure);
@@ -180,7 +180,7 @@ public sealed class DesktopWindowStartup : IWindowStartupSteps
 
     public void CheckForUpdates()
     {
-        // #435 starts the automatic update check here.
+        // == The automatic update check after start (#435, build 20, UPDATENOTICE) ==
     }
 
     public void EndStartup(int exitCode) => _host.Shutdown(exitCode);

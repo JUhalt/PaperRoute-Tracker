@@ -18,6 +18,7 @@ key	map rows	built by	state	read from	note
 Window/Main	1	#420	planned	5a: Main window (1) becomes the one Avalonia window: rail, page host, one notice strip	The WinForms catalog keys Form1 by its Board page (ViewCatalog.vb), so no view goes to the window frame itself.
 Window/ExampleLibrary	2	#435	planned	5a: Example library window (2) stays a separate instance of the main window	A second instance of the main window: the WinForms catalog has no key for it.
 Window/Main/HelpPanel	55	#435	planned	5b: User Guide (55) becomes a Help side panel docked in the main window
+# == Update offer (#435, build 20, UPDATENOTICE) ==
 Window/Main/UpdateNotice	58,59	#435	planned	5b: Update available (58) becomes an update notice in the notice strip; 5c: Installing update (59) merges into that notice
 Page/Board	3,12	#423	built	5a: Board (3), welcome (12) become the Board page, the welcome its empty state; the Board trial built it
 Page/Board/MoveToFileDrawer	39	#423	planned	5b: Move to File Drawer (39) becomes a small panel on the board card
@@ -31,15 +32,19 @@ Page/Deadlines	7	#432	planned	5a: Deadlines (7) stays the Deadlines page
 Page/Deadlines/Postpone	49	#432	planned	5b: Postpone / Set Deadline (49) becomes inline editing in the Deadlines row
 Page/Deadlines/Reminder	50	#432	planned	5b: Add / Edit Reminder (50) becomes an add row and in-row editing on the Deadlines page
 Page/Insights	8,14	#433	planned	5a: Insights (8), Your Citations (14) become the Insights page
+# == Import & Export (#434, build 19, IEBACKUP) ==
 Page/ImportExport	9	#434	planned	5a: Import & Export (9) stays the Import & Export page
 Page/ImportExport/Export	41,43	#434	planned	5b: Publication & CV Export (43) becomes one Export panel; 5c: Choose manuscripts to export (41) merges into it
 Page/Manuscript	10	#424	built	5a: Manuscript page (10), the page's frame
 Page/Manuscript/Missing	11	#424	built	5a: Missing manuscript (11) becomes the manuscript page's empty state	Reached only through back and forward: the WinForms catalog has no key for it.
+# == New manuscript (#425, build 10, NEWMS) ==
 Page/Manuscript/New	35	#425	planned	5c: Add Manuscript (35) becomes the manuscript page in a "new manuscript" state, which #425 builds
 Page/Manuscript/New/TitlePage	36	#425	planned	5b: Paste a Title Page (36) becomes a panel of the new-manuscript page
+# == Overview cards (#424, build 9, OVERVIEW) ==
 Page/Manuscript/Overview	15,62	#424	built	5a: the manuscript page's Overview (15); 5c: Journal, Preprint & Links (62) merges into the Overview
 Page/Manuscript/Overview/Links	63	#424	planned	5b: Add / Edit Link (63) becomes each related link row edited in place on the Overview's Links card
 Page/Manuscript/Overview/ShortlistEditor	70	#424	planned	5b: Shortlist journal (70) becomes an editor that expands under the shortlist row
+# == Authors (#424, build 9, AUTHORS) ==
 Page/Manuscript/Authors	16	#424	planned	5a: the manuscript page's Authors section (16)	The catalog keys this section's editor (ManuscriptAuthorForm, to Page/Manuscript/Authors/AuthorRow), not the section.
 Page/Manuscript/Authors/AuthorRow	64	#424	planned	5b: Add / Edit Author, manuscript (64) becomes an expanded author row in the Authors section
 Page/Manuscript/Versions	17	#426	planned	5a: the manuscript page's Versions section (17)	The catalog keys this section's editor (ManuscriptVersionEditForm, to Page/Manuscript/Versions/VersionEditor), not the section.
@@ -61,6 +66,7 @@ Page/Settings/AttentionReminders	25,26	#435	built	#375: the tab Attention and re
 Page/Settings/OnlineServices	29	#435	planned	#375: the tab Online services holds Online services (29)	The catalog keys the whole Preferences window (SettingsForm, to Page/Settings), not its sections.
 Page/Settings/AiAssistant	30	#435	planned	#375: the tab AI assistant holds AI assistant (30)	The catalog keys the whole Preferences window (SettingsForm, to Page/Settings), not its sections.
 Page/Settings/KeyEntry	52,53	#435	planned	5b: Add OpenAlex Key (52), Add Claude / Server Key (53) become a masked key field in the Online services and AI assistant panels
+# == The journal chooser (#424, build 9, OVERVIEW) ==
 Part/JournalChooser	72	#424	planned	5b: Choose from Library (72) becomes a searchable chooser in the journal field itself (target journal, submission editor, readiness)
 Part/MarkPublished	46	#432	planned	5b: Mark Published (46) becomes the publication result expanded (Check for Publications panel, Deadlines row)
 Part/Report	47	#433	planned	5b: Pipeline Report / Route Report (47) becomes a panel on the Insights page and in the manuscript page's Route section
@@ -77,7 +83,10 @@ Stage/FillBlanks	45	#422	planned	5c Stage panel: Fill Blanks from Crossref (45),
 Stage/OrcidImport	68	#422	planned	5c Stage panel: ORCID Public-Profile Import (68), beside the selected author in Authors & Affiliations
 Stage/CrossrefMetadata	69	#422	planned	5c Stage panel: DOI & Crossref Metadata (69), in the Overview's metadata section
 Stage/ImportReview	40,42	#422	planned	5c Stage panel: Import BibTeX / RIS (40), Map Spreadsheet Columns (42), one import review panel in Import & Export
+# == Delete Manuscript (#423, build 8, CARDMENU) ==
 Modal/DeleteManuscript	38	#423	planned	5d: Delete Manuscript (38) stays modal, a destructive confirmation
+# == Restore confirmation, typed RESTORE (#434, build 19, IEBACKUP) ==
 Modal/RestoreConfirmation	60	#421	built	5c and 5d: Confirm Restore (60) and the preview box (the map's Form1.vb:4227, today at 4317) become one Restore confirmation that stays modal	#434 adds the main window's route and the typed RESTORE state. Today a Visual Basic InputBox (Form1.vb:4330), not a Form, so the WinForms catalog has no key for it.
 Modal/StartupFailure	57	#421	built	5d: PaperRoute could not start (57) stays modal
+# == PaperRoute ran into a problem (#421, build 6, ERRORS) ==
 Modal/UnexpectedError	56	#421	planned	5d: PaperRoute ran into a problem (56) stays modal (proposed, question 3)

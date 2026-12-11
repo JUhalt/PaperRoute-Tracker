@@ -7,7 +7,7 @@ namespace PaperRoute.ViewModels.ManuscriptPage;
 // design, 2.2). Nothing else sees it until a save succeeds. It is built anew
 // for the new interface: today's edit window keeps the same state in a
 // private class (EditManuscriptForm.vb:20-64, RecordState), which stays as it
-// is, and the spike's RecordState (Spikes/) stays until the spike's tests move.
+// is in the Windows Forms app; nothing here shares code with it.
 //
 // One working copy serves a page host and is loaded record after record, as
 // today's kept editor is (LoadRecord). Edit is the one way to change the
@@ -188,6 +188,20 @@ public sealed class WorkingCopy
         OnChanged();
         return true;
     }
+
+    // The page's own library records (EditLibrary, the delta and Library)
+    // are the one editable copy of the author and journal library that the
+    // sections share: a new person or affiliation (Authors), a journal added
+    // inline (Overview's chooser). Save writes the delta into the author file
+    // first, then the manuscripts (IManuscriptStore); Discard and a No on
+    // leaving drop it. A build that needs more of this door adds it under its
+    // own line.
+
+    // == Authors: new person and affiliation in place (#424, build 9, AUTHORS) ==
+
+    // == Overview: a journal added inline from the chooser (#424, build 9, OVERVIEW) ==
+
+    // == New manuscript: StartNew and IsNew (#425, build 10, NEWMS) ==
 
     // Something is unsaved: a held stage, a page-made library record, or a
     // working copy that differs from its baseline. Pending input is not in

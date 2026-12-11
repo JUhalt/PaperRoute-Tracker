@@ -57,10 +57,11 @@
           <AccessText Text="{Binding Tabs[0].Header}" />
         </TabItem.Header>
         <ScrollViewer x:Name="GeneralScroller" Classes="settings-scroller">
-          <StackPanel Classes="settings-tab" IsEnabled="{Binding IsEditable}">
+          <!-- Each card that edits the library's settings is off where they cannot be saved (IsEditable); Check for Updates is not (#435). -->
+          <StackPanel Classes="settings-tab">
 
             <!-- Appearance (SettingsForm.vb:363-411). -->
-            <Border x:Name="AppearanceCard" Classes="card titled settings-card">
+            <Border x:Name="AppearanceCard" Classes="card titled settings-card" IsEnabled="{Binding IsEditable}">
               <StackPanel>
                 <TextBlock Classes="card-title" Text="Appearance" AutomationProperties.HeadingLevel="2" />
                 <RadioButton x:Name="FollowSystemChoice" Classes="settings-choice" GroupName="SettingsAppearance"
@@ -80,7 +81,7 @@
             </Border>
 
             <!-- File Drawer (SettingsForm.vb:584-643). -->
-            <Border x:Name="FileDrawerCard" Classes="card titled settings-card">
+            <Border x:Name="FileDrawerCard" Classes="card titled settings-card" IsEnabled="{Binding IsEditable}">
               <StackPanel>
                 <TextBlock Classes="card-title" Text="File Drawer" AutomationProperties.HeadingLevel="2" />
                 <ContentControl Content="{Binding FileDrawerThreshold}" />
@@ -91,7 +92,7 @@
             <Border x:Name="UpdatesCard" Classes="card titled settings-card">
               <StackPanel>
                 <TextBlock Classes="card-title" Text="Updates" AutomationProperties.HeadingLevel="2" />
-                <Grid Classes="settings-row" ColumnDefinitions="260,Auto">
+                <Grid Classes="settings-row" ColumnDefinitions="260,Auto" IsEnabled="{Binding IsEditable}">
                   <TextBlock Grid.Column="0" Classes="settings-label" Text="Update channel" />
                   <ComboBox x:Name="UpdateChannelBox" Grid.Column="1" Classes="settings-channel"
                             ItemsSource="{Binding UpdateChannels}"
@@ -99,13 +100,15 @@
                             AutomationProperties.AutomationId="Settings.UpdateChannel"
                             AutomationProperties.Name="Update channel" />
                 </Grid>
-                <Grid Classes="settings-row" ColumnDefinitions="260,Auto">
+                <Grid Classes="settings-row" ColumnDefinitions="260,Auto" IsEnabled="{Binding IsEditable}">
                   <TextBlock Grid.Column="0" Classes="settings-label" Text="Automatic checks" />
                   <CheckBox x:Name="CheckAtStartBox" Grid.Column="1" Classes="settings-choice"
                             Content="Check for updates when PaperRoute starts"
                             IsChecked="{Binding CheckForUpdatesAutomatically}"
                             AutomationProperties.AutomationId="Settings.CheckForUpdatesAutomatically" />
                 </Grid>
+
+                <!-- == Check for Updates (#435, build 20, UPDATENOTICE): on in every library, a read-only one too == -->
               </StackPanel>
             </Border>
 

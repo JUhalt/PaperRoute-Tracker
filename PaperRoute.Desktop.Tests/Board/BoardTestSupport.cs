@@ -28,7 +28,9 @@ internal sealed class MemorySession : ILibrarySession
 
     public LibrarySnapshot? Snapshot => null;
 
-    public bool IsReadOnly => true;
+    // Read-only, as nothing here writes, unless a test says otherwise to show
+    // a control that writes when the read-only rule (LibraryWrites) allows it.
+    public bool IsReadOnly { get; set; } = true;
 
     public DateTime Today { get; set; }
 
@@ -85,6 +87,17 @@ internal sealed class MemorySession : ILibrarySession
     public Task<SaveOutcome> SaveAsync(CancellationToken cancel) => Task.FromResult(SaveOutcome.Refused);
 
     public bool WaitForWork() => false;
+
+    // A build that adds a session member its tests need here adds it under
+    // its own line.
+
+    // == Finishing the library's work at shutdown (#422, build 7, SAVEEND) ==
+
+    // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
+
+    // == New manuscript (#425, build 10, NEWMS) ==
+
+    // == Backup and Restore (#434, build 19, IEBACKUP) ==
 
     public void Dispose()
     {

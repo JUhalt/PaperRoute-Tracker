@@ -28,6 +28,8 @@ internal static class Program
         return StartupSequence.Run(args, new DesktopStartupSteps());
     }
 
+    // == Unexpected errors and SIGTERM (#421, build 6, ERRORS): nothing may stand between the two statements above ==
+
     // Used by the XAML previewer, which skips Main: the App it builds has no
     // session and touches no storage (d1 3.1). No developer tools (d1 2.2).
     // Velopack has not run there, so its window keeps Avalonia's own class.

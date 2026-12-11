@@ -191,6 +191,8 @@ internal sealed class FakeManuscriptStore : IManuscriptStore
         return Task.FromResult(result);
     }
 
+    // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
+
     private async Task<ManuscriptSaveResult> FinishAfter(Task gate, Manuscript candidate, LibraryChanges delta, ManuscriptSaveResult result)
     {
         await gate;

@@ -88,6 +88,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
 
     public bool CanCheckForPublication => false;
 
+    // == Delete Manuscript in the More menu (#423, build 8, CARDMENU): this line and the item's command ==
     public bool CanDeleteManuscript => false;
 
     // The design's D13 shows no dead button: the More button shows only while
@@ -476,6 +477,26 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         return true;
     }
 
+    // Shows the section with this key (IManuscriptSection.Key), as a request
+    // that names it does (PageRequest.Section), for a section that asks for
+    // another to be shown, or for itself: true when the page has it. Nothing
+    // is read or saved; the record and its unsaved work stay as they are.
+    public bool ShowSection(string key)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        IManuscriptSection? asked = Sections.FirstOrDefault(section => string.Equals(section.Key, key, StringComparison.Ordinal));
+        if (asked is null)
+        {
+            return false;
+        }
+
+        _requestedSection = key;
+        SelectedSection = asked;
+        return true;
+    }
+
+    // == New manuscript: Add opens the page in a new state (#425, build 10, NEWMS) ==
+
     // Save (2.5), from the bar, Ctrl+S and the guard's Yes. True when
     // nothing is left to save; false when the edits stay unsaved.
     public async Task<bool> SaveAsync()
@@ -742,6 +763,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
                 }
             }
 
+            // == The page save's lines: "Saved locally - h:mm tt" and "PaperRoute could not save your data" (#422, build 7, SAVEEND) ==
             switch (result.Outcome)
             {
                 case ManuscriptSaveOutcome.Saved:
