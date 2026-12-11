@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ManuscriptPipeline.Models;
 using ManuscriptPipeline.Services;
+using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.Session;
@@ -112,8 +113,8 @@ public sealed class NewManuscriptOnDiskTests : StorageCheckedTests
     public async Task ASnapshotOffersNoAddAndWritesNothing()
     {
         string source = Path.Combine(_root, "source");
-        string destination = Path.Combine(_root, "copy");
         string standIn = Path.Combine(_root, "session");
+        string destination = Path.Combine(standIn, "current-data");
         LargeLibraryFixture.WriteExample(source);
         SnapshotCopy copy = ReadOnlySnapshot.Copy(source, destination, standIn);
         using var session = new DiskLibrarySession(copy, Path.Combine(standIn, "managed-library"), LargeLibraryFixture.Today);

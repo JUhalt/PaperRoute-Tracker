@@ -381,7 +381,7 @@ public sealed class BoardViewTests : StorageCheckedTests
 
     // K5. Ports DashboardShelfLayoutTests.vb:274
     // AttentionChipsTakeFocusAndFilterFromTheKeyboard: the chips are tab
-    // stops after the search box (Add is disabled in the trial); Enter
+    // stops after the search box and Add Manuscript, as today's; Enter
     // applies a chip's filter and Space clears it again.
     [TestMethod]
     public void K5_AttentionChipsTakeFocusAndFilterFromTheKeyboard()
@@ -393,6 +393,7 @@ public sealed class BoardViewTests : StorageCheckedTests
             using BoardWindow board = BoardWindow.Show(session);
             board.Find<TextBox>("SearchBox").Focus(NavigationMethod.Tab);
             board.Press(Key.Tab);
+            board.Press(Key.Tab); // NEWMS (#425): Add Manuscript, on since #425, is the stop after the search box
             string firstStop = AutomationProperties.GetAutomationId(board.Focused() as Control ?? board.Window) ?? string.Empty;
 
             Button chip = board.Chip(AttentionFilter.MissingTargetJournal);
@@ -406,7 +407,7 @@ public sealed class BoardViewTests : StorageCheckedTests
             return (firstStop, active, tabAfterEnter, shownAfterEnter, help, !chip.Classes.Contains("active"), board.Board.Shelves[0].TabText);
         });
 
-        Assert.AreEqual("Chip.RevisionDueSoon", firstStop, "Tab from the search box reaches the first chip shown (the overdue chip has no count).");
+        Assert.AreEqual("Chip.RevisionDueSoon", firstStop, "Tab from Add Manuscript reaches the first chip shown (the overdue chip has no count).");
         Assert.IsTrue(active, "Enter applies the chip's filter.");
         Assert.AreEqual("Pipeline (1 of 5)", tabAfterEnter, "Only the manuscript with no target journal shows.");
         Assert.AreEqual("Pipeline 1 of 5", shownAfterEnter, "The tab draws the name and the bare count.");

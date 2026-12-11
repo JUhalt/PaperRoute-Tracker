@@ -203,14 +203,12 @@ public sealed class WorkingCopy
 
     // == New manuscript: StartNew and IsNew (#425, build 10, NEWMS) ==
 
-    // StartNew was the last start, and no record has been saved from it
-    // since (Adopt): Original stays null until then.
-    private bool _startedNew;
-
     // A new manuscript the library does not hold yet (Add Manuscript,
-    // AddManuscriptForm.vb). Load and Discard set Original, and Adopt after
-    // the first save, so either ends it.
-    public bool IsNew => _startedNew && Original is null;
+    // AddManuscriptForm.vb): StartNew was the last start, which alone leaves
+    // Original null once a start has run (Token). Load and Discard set
+    // Original, and Adopt after the first save, so either ends it. No state
+    // of its own, so nothing here escapes the unsaved check.
+    public bool IsNew => Original is null && Token > 0;
 
     // Starts a new manuscript under the id given, as today's Add Manuscript
     // dialog opens (AddManuscriptForm.vb:88-160): an empty title and target
@@ -234,7 +232,6 @@ public sealed class WorkingCopy
             CurrentStage = PaperStage.Draft,
             Location = ManuscriptLocation.Pipeline,
         };
-        _startedNew = true;
         Delta = new LibraryChanges();
         Library = libraryOnDisk;
         IsRecovered = false;
@@ -277,7 +274,6 @@ public sealed class WorkingCopy
         if (IsNew && stored.Id == Working.Id)
         {
             Original = stored;
-            _startedNew = false;
         }
     }
 

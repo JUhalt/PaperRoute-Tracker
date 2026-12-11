@@ -105,7 +105,7 @@
                      IsVisible="{Binding IsNewManuscript}" />
           <WrapPanel x:Name="FirstDeadline" Grid.Row="3" Grid.Column="1" Classes="new-manuscript-deadline"
                      IsVisible="{Binding IsNewManuscript}">
-            <CheckBox x:Name="RemindMeBox"
+            <CheckBox x:Name="RemindMeBox" Classes="new-manuscript-choice"
                       Content="{x:Static overview:OverviewSection.RemindMeText}"
                       IsChecked="{Binding RemindMe, Mode=TwoWay}"
                       IsEnabled="{Binding IsEditable}"

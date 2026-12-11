@@ -68,6 +68,14 @@
     <Setter Property="Margin" Value="0,0,8,4" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <!-- Remind me: the page's text in its own ink in every state, and under a contrast theme its frame the window text, as Settings' check boxes (R9). -->
+  <Style Selector="CheckBox.new-manuscript-choice, CheckBox.new-manuscript-choice:checked, CheckBox.new-manuscript-choice:unchecked">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast CheckBox.new-manuscript-choice /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.new-manuscript-choice:checked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.new-manuscript-choice:unchecked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.new-manuscript-choice:pointerover /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.new-manuscript-choice:checked:pointerover /template/ Border#NormalRectangle">
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
 
   <!-- == Overview (#424) == -->
   <!-- A card's field rows (EditManuscriptForm.vb:1174-1217, CreateFieldLabel): the label in secondary text, 12 px before its field and level with it; 8 px between rows. -->
