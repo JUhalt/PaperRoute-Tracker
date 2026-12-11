@@ -9,8 +9,8 @@ namespace PaperRoute.Desktop.Tests.Shell;
 
 // The shell's one busy flag (shell design 2.6): LibraryBusy.IsLibraryBusy,
 // the session's IsWorking, read by every page through ShellServices.Busy and
-// said when it changes. It has no behaviour of its own yet (#423 gives it
-// the busy line, the input wait and the refused close).
+// said when it changes. What the window does while it is true (the busy
+// line, the input wait, the refused close) is LibrarySaveWindowTests'.
 [TestClass]
 public sealed class LibraryBusyTests
 {

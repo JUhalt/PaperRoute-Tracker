@@ -237,9 +237,10 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
     // (Form1.ManuscriptPage.vb:153-162; 3.1 row 23): when the manuscript
     // shown is deleted (the library announces the change) and when a request
     // names one the library lacks. A manuscript it holds shows again after.
-    // A request that arrives while a library save runs reads nothing (shell
-    // design 2.6 rule 4): the page names no manuscript and calls none
-    // missing, and shows the one asked for once the save has ended.
+    // A request that arrives while a library save runs is refused (library
+    // save window design W-3), so it reads nothing (shell design 2.6 rule 4)
+    // and the page shown stays; asked again once the save has ended, it
+    // shows the one asked for.
     [TestMethod]
     [DataRow("Enter")]
     [DataRow("Click")]
@@ -264,11 +265,13 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
             facts["Held"] = window.StandInShows();
 
             library.Session.IsWorking = true;
-            window.Go(new PageRequest(PageKey.Manuscript, library.Second.Id));
-            facts["DuringSave"] = window.StandInShows();
+            bool moved = window.Board.Shell.Navigator.GoAsync(new PageRequest(PageKey.Manuscript, library.Second.Id)).GetAwaiter().GetResult();
+            Dispatcher.UIThread.RunJobs();
+            facts["DuringSave"] = (moved ? "moved, " : "refused, ") + window.StandInShows();
             library.Session.IsWorking = false;
             library.Session.RaiseChanged();
             Dispatcher.UIThread.RunJobs();
+            window.Go(new PageRequest(PageKey.Manuscript, library.Second.Id));
             facts["AfterSave"] = window.StandInShows();
             return facts;
         });
@@ -279,7 +282,7 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
         Expect("DeletedPage", "Manuscript (not in the library)");
         Expect("Unknown", "missing \"This manuscript is no longer in the library.\"");
         Expect("Held", $"title \"{ThirdTitle}\", sentence \"This page is being built in issue #424.\"");
-        Expect("DuringSave", "title \"\", sentence \"This page is being built in issue #424.\"");
+        Expect("DuringSave", $"refused, title \"{ThirdTitle}\", sentence \"This page is being built in issue #424.\"");
         Expect("AfterSave", $"title \"{SecondTitle}\", sentence \"This page is being built in issue #424.\"");
     }
 

@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using PaperRoute.ViewModels.Shell;
 using PaperRoute.ViewModels.Startup;
 
 namespace PaperRoute.Desktop.Startup;
@@ -72,9 +73,10 @@ public partial class StartupFailureWindow : Window
         ArgumentNullException.ThrowIfNull(e);
         if (_model is { CanClose: false })
         {
-            if (e.CloseReason == WindowCloseReason.OSShutdown)
+            if (MainWindow.KindOf(e.CloseReason, e.IsProgrammatic, OperatingSystem.IsWindows()) == CloseKind.Shutdown)
             {
-                // As today: the shutdown waits on this thread; the wait ends
+                // As today: the shutdown, or on Windows a log-off (library
+                // save window design W-5), waits on this thread; the wait ends
                 // on the worker when the work ends, and never throws.
                 _model.WaitForWorkAsync().GetAwaiter().GetResult();
             }

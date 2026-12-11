@@ -22,6 +22,12 @@ namespace PaperRoute.ViewModels;
 // then Online, Settings and Help. Its library summary and Deadlines badge are
 // refreshed after each render of the Board as Form1.Shell.vb UpdateRailCounts
 // (:419-435) is.
+//
+// While library work runs (library save window design SV3a to SV3c, build
+// issues #422 and #423) the status line says "Saving your library...", the
+// window holds input (MainWindow, reading Busy), the navigator refuses to
+// move and an ordinary close is refused; a shutdown waits for the work. Each
+// save's line, and the standing warning after a failed one, follow it.
 public sealed partial class ShellViewModel : ObservableObject, IInteractions
 {
     public const string LoadingText = "Loading…";
@@ -124,7 +130,28 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
         Board.PropertyChanged += OnBoardPropertyChanged;
         UpdateRailCounts();
+
+        // The busy line and the standing warning (library save window design
+        // W-1 and W-11) follow the session's state, read on both of its
+        // events: a listener of StateChanged that throws stops the later
+        // ones, and LibraryChanged is raised after it in a finally.
+        session.StateChanged += OnLibraryStateChanged;
+        session.LibraryChanged += OnLibraryStateChanged;
+        ReadLibraryState();
     }
+
+    // The status text the busy line replaced, while the busy line is up.
+    private string? _statusBeforeWork;
+
+    // Whether the busy line was put up for the work running now.
+    private bool _busyLineUp;
+
+    // Whether the standing warning of a failed save is shown.
+    private bool _notSavedShown;
+
+    // A shutdown close has begun: an ordinary close still pending starts
+    // nothing more (design W-4).
+    private bool _shuttingDown;
 
     // The Settings section the Online button opens (Form1.Online.vb:91).
     public const string OnlineSection = "Online";
@@ -181,7 +208,8 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     public ShortcutNames ShortcutNames { get; }
 
     // Whether library work runs (shell design 2.6), the flag every page reads
-    // through ShellServices.Busy; its behaviour comes with #423.
+    // through ShellServices.Busy and the window reads to hold input while a
+    // save runs (library save window design W-2).
     public LibraryBusy Busy => _navigator.Services.Busy;
 
     // The one way to switch pages (shell design 2.3): the rail and the Board's
@@ -406,28 +434,84 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         }
     }
 
+    // The busy line and the standing warning, from the session's state
+    // (library save window design W-1 and W-11; Form1.LibraryWork.vb
+    // RunLibraryWork, :80-116; Form1.vb:655-661). As library work starts,
+    // the status text is kept and "Saving your library..." shown; once it has
+    // ended, the kept text comes back, only if the busy line still shows (a
+    // line shown during the work stays). The save's own result line follows
+    // from LibrarySaveReport. The Failure notice "Warning: latest changes were
+    // not saved." is shown when SaveFailed turns true and withdrawn when it
+    // turns false, once per run of failures. Read on StateChanged and
+    // LibraryChanged, and by LibrarySaveReport after a save whose listener
+    // threw.
+    internal void ReadLibraryState()
+    {
+        bool working = _session.IsWorking;
+        if (working && !_busyLineUp)
+        {
+            _busyLineUp = true;
+            _statusBeforeWork = NoticeStrip.Status;
+            NoticeStrip.Notice(LibrarySaveReport.SavingText);
+        }
+        else if (!working && _busyLineUp)
+        {
+            _busyLineUp = false;
+            if (string.Equals(NoticeStrip.Status, LibrarySaveReport.SavingText, StringComparison.Ordinal))
+            {
+                NoticeStrip.Notice(_statusBeforeWork);
+            }
+
+            _statusBeforeWork = null;
+        }
+
+        bool failed = _session.SaveFailed;
+        if (failed != _notSavedShown)
+        {
+            _notSavedShown = failed;
+            if (failed)
+            {
+                NoticeStrip.Show(LibrarySaveReport.NotSavedNotice);
+            }
+            else
+            {
+                NoticeStrip.Withdraw(LibrarySaveReport.FailedNoticeKey);
+            }
+        }
+    }
+
+    private void OnLibraryStateChanged(object? sender, EventArgs e) => ReadLibraryState();
+
     // The window's close step (shell design 3.1 row 5; Form1.ManuscriptPage.vb
     // OnFormClosing, :1413-1474). True: the window may close.
     //
     // At the operating system's shutdown or log-off it is never refused and
     // asks nothing: it blocks until running library work has ended
     // (WaitForWork, as today's FinishLibraryWorkForShutdown) and returns a
-    // finished true. A settings save held during that load is not written
+    // finished true; an ordinary close still pending then starts nothing
+    // more. The save's end, run later on this thread, is not run here. A
+    // settings save held during that load is not written
     // here: the session writes it on this thread once the load publishes,
     // which a shutdown may never let happen. Its loss loses nothing a person
     // changed, because a save held during a load writes the settings that
     // load has just read (ILibrarySession.SaveSettingsAsync). Recovery drafts
     // come with start-up (#421).
     //
-    // Otherwise the page shown is asked first, and a refusal keeps the window;
-    // then a running load is cancelled and its end awaited, whatever it ended
-    // in. Finished at once when the page answers at once and no load runs.
-    // The refusal while a save runs and the question after a failed save come
-    // with the library save (shell design 2.6).
+    // Otherwise it is refused at once while library work runs, before the
+    // page is asked, with no new text: the busy line says what runs, as
+    // today's refusal (Form1.ManuscriptPage.vb:1451-1456; design W-4). Then
+    // the page shown is asked, and a refusal keeps the window; then a running
+    // load is cancelled and its end awaited, whatever it ended in; then a save
+    // started meanwhile (during the page's question) is waited for. True only
+    // right after a check, in the same turn, that no work runs. Finished at
+    // once when the page answers at once and nothing runs. The question after
+    // a failed save comes with SV3e; until then such a close closes without
+    // asking (design row 12).
     public ValueTask<bool> CloseAsync(CloseKind kind)
     {
         if (kind == CloseKind.Shutdown)
         {
+            _shuttingDown = true;
             _session.WaitForWork();
             return ValueTask.FromResult(true);
         }
@@ -437,7 +521,12 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
     private async ValueTask<bool> CloseWhenAllowedAsync()
     {
-        if (!await CurrentPage.CanLeaveAsync())
+        if (_shuttingDown || _session.IsWorking)
+        {
+            return false;
+        }
+
+        if (!await CurrentPage.CanLeaveAsync() || _shuttingDown)
         {
             return false;
         }
@@ -448,7 +537,12 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
             await Task.WhenAny(load);
         }
 
-        return true;
+        while (_session.IsWorking && !_shuttingDown)
+        {
+            await LibraryWork.WhenIdleAsync(_session);
+        }
+
+        return !_shuttingDown;
     }
 
     private string SnapshotSource() =>
