@@ -648,6 +648,199 @@ public sealed partial class MacKeyStyleTests : StorageCheckedTests
         }
     }
 
+    // The running system's style is the Mac's exactly on macOS (MC4b), and
+    // its names are that style's: on the Mac runners this shows that a Mac
+    // picks the Command keys, elsewhere that Windows and Linux keep Ctrl.
+    [TestMethod]
+    public void TheSystemsKeyStyleIsMacOnlyOnMacOS()
+    {
+        KeyStyle expected = OperatingSystem.IsMacOS() ? KeyStyle.Mac : KeyStyle.Pc;
+        Assert.AreEqual(expected, KeyStyles.ForThisSystem());
+        Assert.AreSame(ShortcutNames.For(expected), ShortcutNames.ForThisSystem());
+        Assert.AreEqual(KeyStyle.Pc, ShortcutNames.Pc.Style);
+        Assert.AreEqual(KeyStyle.Mac, ShortcutNames.Mac.Style);
+    }
+
+    // Back and Forward are consumed whatever history holds (Form1.vb:2582-2587
+    // returns True): in each style, with the keyboard in the Board's search
+    // box and history empty, the style's Back and Forward keys never reach the
+    // box, so its caret and text stay, and the page and the notice stay.
+    [TestMethod]
+    [DataRow(KeyStyle.Pc)]
+    [DataRow(KeyStyle.Mac)]
+    public void BackWithNoHistoryIsConsumed(KeyStyle style)
+    {
+        using DiskLibrarySession session = OpenSession();
+
+        List<string> problems = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            MainWindow window = ShowShell(App.CreateShell(session, PageCatalog.Standard, style));
+            try
+            {
+                var shell = (ShellViewModel)window.DataContext!;
+                shell.Board.SearchText = "memory";
+                Dispatcher.UIThread.RunJobs();
+                string notice = shell.Notice;
+                foreach (ShellKey row in new[] { ShellKeys.Table[8], ShellKeys.Table[9] })
+                {
+                    KeyGesture gesture = row.GesturesIn(style)[0];
+                    var search = (TextBox)InTheSearchBox(window, 3);
+                    bool handled = WindowKeyTests.HandledOnArrival(search, gesture.Key, () => Press(window, gesture));
+                    if (!handled || search.CaretIndex != 3 || !string.IsNullOrEmpty(search.SelectedText))
+                    {
+                        found.Add($"{row.NameIn(style)}: consumed {handled}, caret {search.CaretIndex}, selected \"{search.SelectedText}\"");
+                    }
+
+                    if (!ReferenceEquals(shell.CurrentPage, shell.Board) || shell.Notice != notice || shell.Board.SearchText != "memory"
+                        || shell.Navigator.BackHistory.Count + shell.Navigator.ForwardHistory.Count != 0)
+                    {
+                        found.Add($"{row.NameIn(style)} changed the page ({shell.Navigator.Current}), the notice (\"{shell.Notice}\"), the search or the history");
+                    }
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            return found;
+        });
+
+        Assert.IsEmpty(problems, string.Join(Environment.NewLine, problems));
+    }
+
+    // While a card's menu is open the style's keys do nothing (the window's
+    // hold, MainWindow.BindKeys): page 2, page 4 on the number pad, Search,
+    // Forward, Browser Forward and Help leave the Board shown, the notice as
+    // it was and the keyboard out of the search box. The tooth: once the menu
+    // is closed, the style's Forward key goes to Library, which history still
+    // holds only if no key moved the page under the menu.
+    [TestMethod]
+    [DataRow(KeyStyle.Pc)]
+    [DataRow(KeyStyle.Mac)]
+    public void ShortcutsDoNotActWhileTheCardMenuIsOpen(KeyStyle style)
+    {
+        using DiskLibrarySession session = OpenSession();
+
+        (List<string> problems, string afterClose) = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            MainWindow window = ShowShell(App.CreateShell(session, PageCatalog.Standard, style));
+            try
+            {
+                var shell = (ShellViewModel)window.DataContext!;
+                Go(shell, PageKey.Library);
+                Assert.IsTrue(shell.Navigator.GoBackAsync().GetAwaiter().GetResult(), "Back did not return to the Board.");
+                Dispatcher.UIThread.RunJobs();
+
+                CardView card = window.GetVisualDescendants().OfType<CardView>().FirstOrDefault()
+                    ?? throw new AssertFailedException("The Board shows no card.");
+                Button more = card.FindControl<Button>("More") ?? throw new AssertFailedException("The card has no More button.");
+                TextBox search = SearchBox(window);
+                KeyGesture[] keys =
+                [
+                    ShellKeys.Table[1].GesturesIn(style)[0],
+                    ShellKeys.Table[3].GesturesIn(style)[1],
+                    ShellKeys.Table[6].GesturesIn(style)[0],
+                    ShellKeys.Table[9].GesturesIn(style)[0],
+                    ShellKeys.Table[11].GesturesIn(style)[0],
+                    .. ShellKeys.Table[12].GesturesIn(style),
+                ];
+                foreach (KeyGesture gesture in keys)
+                {
+                    string notice = shell.Notice;
+                    card.MoreMenu.ShowAt(more);
+                    Dispatcher.UIThread.RunJobs();
+                    if (!card.MoreMenu.IsOpen)
+                    {
+                        found.Add("The card's menu did not open");
+                        continue;
+                    }
+
+                    Press(window, gesture);
+                    if (!ReferenceEquals(shell.CurrentPage, shell.Board) || shell.Notice != notice || ReferenceEquals(Focused(window), search))
+                    {
+                        found.Add($"{Describe(gesture)} under the menu: the page shown {shell.Navigator.Current}, the notice \"{shell.Notice}\", the keyboard on {Focused(window)}");
+                    }
+
+                    card.MoreMenu.Hide();
+                    Dispatcher.UIThread.RunJobs();
+                    if (!ReferenceEquals(shell.CurrentPage, shell.Board))
+                    {
+                        Go(shell, PageKey.Board);
+                    }
+                }
+
+                KeyGesture forward = ShellKeys.Table[9].GesturesIn(style)[0];
+                _ = OnTheCheckedRailItem(window);
+                Press(window, forward);
+                return (found, shell.Navigator.Current?.Page.Name ?? "nothing");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.IsEmpty(problems, string.Join(Environment.NewLine, problems));
+        Assert.AreEqual(PageKey.Library.Name, afterClose, "Forward with the menu closed did not go to Library (the tooth).");
+    }
+
+    // No key binding a page or a view of the Mac's window declares takes a key
+    // a Mac text box uses (the same list as NoMacShortcutTakesATextBoxKey),
+    // each page of the catalog shown in turn. The tooth: a planted Command-C
+    // binding on the Board's search box is reported.
+    [TestMethod]
+    public void NoPageBindingTakesATextBoxsMacKey()
+    {
+        using DiskLibrarySession session = OpenSession();
+        HashSet<KeyGesture> textKeys = TextBoxMacKeys();
+
+        (List<string> taken, List<string> planted) = Headless.Run(() =>
+        {
+            MainWindow window = ShowShell(App.CreateShell(session, PageCatalog.Standard, KeyStyle.Mac));
+            try
+            {
+                var shell = (ShellViewModel)window.DataContext!;
+                var found = new List<string>();
+                foreach (PageCatalogRow row in PageCatalog.Standard.Rows)
+                {
+                    Go(shell, row.Key);
+                    found.AddRange(TextKeyBindings(window, textKeys, row.Label));
+                }
+
+                Go(shell, PageKey.Board);
+                TextBox search = SearchBox(window);
+                var plant = new KeyBinding { Gesture = new KeyGesture(Key.C, KeyModifiers.Meta), Command = shell.GoBackCommand };
+                search.KeyBindings.Add(plant);
+                try
+                {
+                    return (found.Distinct().ToList(), TextKeyBindings(window, textKeys, "Board"));
+                }
+                finally
+                {
+                    search.KeyBindings.Remove(plant);
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.IsEmpty(taken, string.Join(Environment.NewLine, taken));
+        Assert.AreEqual("On Board, BoardSearch binds the text box's Meta+C", string.Join(" | ", planted), "The planted Command-C binding is not reported (the tooth).");
+    }
+
+    // Each key binding of the window or a control in it that takes a Mac
+    // text box's key, with the page shown and where it is.
+    private static List<string> TextKeyBindings(Window window, HashSet<KeyGesture> textKeys, string page) =>
+        [.. window.GetVisualDescendants().OfType<Control>().Prepend(window)
+            .SelectMany(control => control.KeyBindings
+                .Where(binding => binding.Gesture is { } gesture && textKeys.Contains(gesture))
+                .Select(binding => $"On {page}, {(AutomationProperties.GetAutomationId(control) is { Length: > 0 } id ? id : control.Name ?? control.GetType().Name)} binds the text box's {Describe(binding.Gesture!)}"))];
+
     private const string ExpectedWalk =
         "Page 2: Library | Page 4: Deadlines | Back: Library | Back: Board | Forward: Library | Forward: Deadlines | Forward: Deadlines | Back: Library | back history: Board | forward history: Deadlines";
 
