@@ -79,6 +79,31 @@ public sealed class ManuscriptPageViewTests : StorageCheckedTests
         Assert.AreEqual(("Manuscript", paper.Title, "Overview"), (page, title, section));
     }
 
+    // No dead button (the design's D13): the More button's three items
+    // (Form1.ManuscriptPage.vb:815-828) are all off until their builds, so the
+    // button is not shown; it shows again once one of them can act.
+    [TestMethod]
+    public void TheMoreButtonShowsOnlyWhileAnItemCanAct()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = Editable(session);
+
+        (bool shown, bool modelShows, bool copyShown) = Headless.Run(() =>
+        {
+            using PageWindow window = PageWindow.Show(session);
+            window.Click(window.Board.Card("PipelineShelf", paper.Title).Part<Button>("Title"));
+            return (window.Part<Button>("More").IsEffectivelyVisible, window.Page.ShowsMoreActions, window.Part<Button>("CopyCitation").IsEffectivelyVisible);
+        });
+
+        Assert.IsTrue(copyShown, "The page's actions are not shown at all.");
+        Assert.IsFalse(modelShows, "No item of the More menu can act yet.");
+        Assert.IsFalse(shown, "The More button shows three items that are all off.");
+        Assert.IsFalse(ManuscriptEditorViewModel.AnyMoreAction(false, false, false));
+        Assert.IsTrue(ManuscriptEditorViewModel.AnyMoreAction(true, false, false), "Route Report alone shows the button.");
+        Assert.IsTrue(ManuscriptEditorViewModel.AnyMoreAction(false, true, false), "Check for Publication alone shows the button.");
+        Assert.IsTrue(ManuscriptEditorViewModel.AnyMoreAction(false, false, true), "Delete Manuscript alone shows the button.");
+    }
+
     // V-2: the saved title, the shelf, the stage pill and the meta line.
     [TestMethod]
     public void ThePageShowsTheSavedTitleShelfStagePillAndMetaLine()

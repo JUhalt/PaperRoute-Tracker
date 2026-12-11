@@ -67,12 +67,13 @@
                   AutomationProperties.HelpText="{x:Static vm:ManuscriptEditorViewModel.CopyCitationHelp}"
                   AutomationProperties.AutomationId="Manuscript.CopyCitation" />
           <Button x:Name="More" Classes="quiet icon" Content="&#xB7;&#xB7;&#xB7;"
+                  IsVisible="{Binding ShowsMoreActions}"
                   ToolTip.Tip="{x:Static vm:ManuscriptEditorViewModel.MoreActionsName}"
                   AutomationProperties.Name="{x:Static vm:ManuscriptEditorViewModel.MoreActionsName}"
                   AutomationProperties.AutomationId="Manuscript.More">
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedRight">
-                <!-- Today's three items (Form1.ManuscriptPage.vb:815-828), off until their builds: Route Report (#429), Check for Publication (#422), Delete Manuscript (#423, X1). -->
+                <!-- Today's three items (Form1.ManuscriptPage.vb:815-828), off until their builds: Route Report (#429), Check for Publication (#422), Delete Manuscript (#423, X1). The button shows only while one can act (D13: ManuscriptEditorViewModel.ShowsMoreActions). -->
                 <MenuItem x:Name="RouteReport" Header="Route Report..." IsEnabled="False"
                           AutomationProperties.AutomationId="Manuscript.More.RouteReport" />
                 <MenuItem x:Name="CheckForPublication" Header="Check for Publication..." IsEnabled="False"

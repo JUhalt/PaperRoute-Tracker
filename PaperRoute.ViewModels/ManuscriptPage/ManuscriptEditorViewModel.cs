@@ -81,6 +81,22 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
 
     public const string MoreActionsName = "More actions for this manuscript";
 
+    // The More menu's three items (Form1.ManuscriptPage.vb:815-828), each off
+    // until its build: Route Report (#429), Check for Publication (#422) and
+    // Delete Manuscript (#423, X1).
+    public bool CanRouteReport => false;
+
+    public bool CanCheckForPublication => false;
+
+    public bool CanDeleteManuscript => false;
+
+    // The design's D13 shows no dead button: the More button shows only while
+    // one of its items can act.
+    public bool ShowsMoreActions => AnyMoreAction(CanRouteReport, CanCheckForPublication, CanDeleteManuscript);
+
+    public static bool AnyMoreAction(bool routeReport, bool checkForPublication, bool deleteManuscript) =>
+        routeReport || checkForPublication || deleteManuscript;
+
     public static readonly TimeSpan SavingHintDelay = TimeSpan.FromMilliseconds(200);
 
     private readonly IManuscriptStore _store;
