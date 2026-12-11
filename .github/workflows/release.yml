@@ -778,7 +778,7 @@ jobs:
           $json = gh api "repos/$env:GITHUB_REPOSITORY/git/matching-refs/tags/$env:TAG"
           if ($LASTEXITCODE -ne 0) { throw 'Cannot read the tags after the deletion.' }
           $tags = @(($json | Out-String) | ConvertFrom-Json -NoEnumerate | ForEach-Object { $_ } | Where-Object { $null -ne $_ -and [string] $_.ref -ceq "refs/tags/$env:TAG" })
-          if ($tags.Count -gt 0) { throw "A git tag $env:TAG exists; a rehearsal makes none. Inspect it before deleting it." }
+          if ($tags.Count -gt 0) { throw "The repository has the tag $env:TAG, which a rehearsal never makes. Inspect it before deleting it." }
           "Deleted the rehearsal's draft $env:TAG ($env:DRAFT_ID); no release and no git tag carries it." >> $env:GITHUB_STEP_SUMMARY
 
   # == The notice files' checks (#437, build 22, NT1) ==

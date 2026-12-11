@@ -883,7 +883,7 @@ Run-Case 'rows-checksums-malformed-line' {
 Run-Case 'rows-checksums-line-twice' {
     param($c)
     Invoke-VerifyWithChecksums $c { param($lines) @($lines) + $lines[0] }
-} "*SHA256SUMS.txt lists 'JUhalt.PaperRouteTracker-*' twice*"
+} "*SHA256SUMS.txt lists 'INSTALLING.md' twice*"
 
 # ------------------------------------------------ the release job (build 22 / RW2B)
 
@@ -974,10 +974,12 @@ Run-Case 'job-delta-bases-kept-from-a-download' {
     $windows = @(Select-DownloadedDeltaBase -Matrix $jobMatrix -Rid 'win-x64' -Identity 'release' -Track 'preview' -Version '1.1.0-preview.3' -FileName $downloadedFiles)
     if (($windows -join ', ') -cne 'JUhalt.PaperRouteTracker.Preview-1.1.0-preview.1-win-x64-preview-full.nupkg') { throw "Windows kept '$($windows -join ', ')'." }
 }
-Run-Case 'job-rehearsal-identity-keeps-no-release-base' {
+Run-Case 'job-rehearsal-identity-keeps-no-release-id-base' {
     param($c)
+    # Only the rehearsal id's own package; release.yml gives a
+    # rehearsal-identity pack none at all.
     $kept = @(Select-DownloadedDeltaBase -Matrix $jobMatrix -Rid 'linux-x64' -Identity 'rehearsal' -Track 'preview' -Version '1.1.0-rehearsal.12' -FileName $downloadedFiles)
-    if ($kept.Count -ne 0) { throw "A rehearsal-identity pack kept '$($kept -join ', ')' as bases." }
+    if (($kept -join ', ') -cne 'JUhalt.PaperRouteTracker.Rehearsal-1.1.0-preview.2-linux-x64-preview-full.nupkg') { throw "A rehearsal-identity pack kept '$($kept -join ', ')' as bases." }
     $none = @(Select-DownloadedDeltaBase -Matrix $jobMatrix -Rid 'linux-x64' -Identity 'release' -Track 'preview' -Version '1.1.0-preview.3' -FileName @())
     if ($none.Count -ne 0) { throw 'An empty download kept a base.' }
 }
