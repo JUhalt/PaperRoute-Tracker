@@ -581,7 +581,7 @@ public sealed class LibrarySaveWindowTests : StorageCheckedTests
         Assert.IsFalse(workerRunningAfter, "The close returned while the save's worker still ran.");
         Assert.AreEqual(0, asked, "The shutdown asked the page.");
         Assert.IsTrue(savedLater, "The save waited for did not end as saved.");
-        Assert.AreEqual(MainWindow.ShutdownLine(WindowCloseReason.OSShutdown), error.ToString().Trim(), "The shutdown close's line on standard error.");
+        Assert.AreEqual(MainWindow.ShutdownLine(WindowCloseReason.OSShutdown, SaveOutcomeKind.Saved, retry: null), error.ToString().Trim(), "The shutdown close's line on standard error: the save it waited for ended there as saved.");
         StringAssert.Contains(error.ToString(), "OSShutdown");
     }
 

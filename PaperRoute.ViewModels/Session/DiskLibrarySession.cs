@@ -49,6 +49,12 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // delete) until it has published on the caller's context (IsWorking).
     private bool _saving;
 
+    // The library save whose end has not run (SaveAsync's worker): set
+    // beside _worker as the save starts, and cleared under _work by whichever
+    // end runs first, the save's own on the caller's context or the
+    // shutdown's (FinishWorkForShutdown). The other end then does nothing.
+    private Task<string>? _librarySave;
+
     // The repository whose load gave _manuscripts, kept so a save goes through
     // it (shell design 2.6 rule 2, critic M5): only that instance knows which
     // managed folders the library referenced. Null before a load, and after a
@@ -376,13 +382,20 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             return SaveOutcome.Refused;
         }
 
+        lock (_work)
+        {
+            _librarySave = worker;
+        }
+
         // Today's save catches every exception (Form1.vb:1643); FinishWrite
         // lets out-of-memory through, as the load does (IsReadFailure), so the
         // process does not carry on as if the save had merely failed. A
-        // failure sets SaveFailed; only a good save clears it.
-        return await FinishWrite(
+        // failure sets SaveFailed; only a good save clears it. A save the
+        // shutdown has ended (FinishWorkForShutdown) publishes nothing here
+        // and gives the worker's own outcome.
+        SaveOutcome? outcome = await FinishWrite<string, SaveOutcome?>(
             worker,
-            SaveOutcome.Refused,
+            null,
             warning =>
             {
                 SaveFailed = false;
@@ -392,7 +405,9 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             {
                 SaveFailed = true;
                 return SaveOutcome.Failed(ex.Message);
-            });
+            },
+            librarySave: worker);
+        return outcome ?? OutcomeOf(worker) ?? SaveOutcome.Refused;
     }
 
     // The manuscript page's way to the disk (build 9's design, 2.2 and 2.5;
@@ -598,12 +613,16 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // exception then leaves the call. Only what the worker threw reaches
     // failed (out-of-memory never does), so a subscriber's exception neither
     // sets nor clears SaveFailed. Without failed, what the worker threw leaves
-    // the call once the write has ended.
+    // the call once the write has ended. For the library save (librarySave,
+    // its worker), the end runs only if the shutdown has not ended the save
+    // first (FinishWorkForShutdown); otherwise it publishes nothing, raises
+    // nothing and gives unfinished.
     private async Task<TOutcome> FinishWrite<T, TOutcome>(
         Task<T> worker,
         TOutcome unfinished,
         Func<T, TOutcome> succeeded,
-        Func<Exception, TOutcome>? failed = null)
+        Func<Exception, TOutcome>? failed = null,
+        Task? librarySave = null)
     {
         TOutcome outcome = unfinished;
         try
@@ -624,7 +643,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             }
             finally
             {
-                EndWork(publish);
+                EndWork(publish, librarySave);
             }
         }
 
@@ -635,9 +654,24 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // the write changes in memory, then IsWorking false, then StateChanged and
     // LibraryChanged. LibraryChanged is raised even when a subscriber of
     // StateChanged throws, so a render the Board held during the write is not
-    // lost.
-    private void EndWork(Action publish)
+    // lost. A library save the shutdown has already ended (librarySave no
+    // longer the save whose end has not run) is not ended again: nothing is
+    // published or raised, so a later save's state is never undone.
+    private void EndWork(Action publish, Task? librarySave = null)
     {
+        if (librarySave is not null)
+        {
+            lock (_work)
+            {
+                if (!ReferenceEquals(_librarySave, librarySave))
+                {
+                    return;
+                }
+
+                _librarySave = null;
+            }
+        }
+
         try
         {
             publish();
@@ -797,6 +831,51 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     }
 
     // == Finishing the library's work at shutdown (#422, build 7, SAVEEND): FinishWorkForShutdown ==
+
+    // The shutdown's end of the work it waited for (ILibrarySession; library
+    // save window design, section 6): the wait is WaitForWork's, on the
+    // worker's handle, never on a task's result, so it needs nothing from
+    // the blocked thread. Only the library save whose end has not run is
+    // ended here, from its worker's result; a load, a page save or a delete
+    // keeps its hold until its own end runs, so the retry refuses over it.
+    public SaveOutcome? FinishWorkForShutdown()
+    {
+        WaitForWork();
+        Task<string> save;
+        lock (_work)
+        {
+            if (_librarySave is not { IsCompleted: true } ended || !ReferenceEquals(ended, _worker))
+            {
+                return null;
+            }
+
+            save = ended;
+            _librarySave = null;
+            _saving = false;
+        }
+
+        if (OutcomeOf(save) is not { } outcome)
+        {
+            return SaveOutcome.Refused;
+        }
+
+        SaveFailed = outcome.Kind == SaveOutcomeKind.Failed;
+        return outcome;
+    }
+
+    // What a library save's finished worker ended in: Saved with the
+    // repository's warning, or Failed with the exception's message; null for
+    // out of memory, which leaves SaveFailed as it was.
+    private static SaveOutcome? OutcomeOf(Task<string> save)
+    {
+        if (save.IsCompletedSuccessfully)
+        {
+            return SaveOutcome.Saved(save.Result);
+        }
+
+        Exception? thrown = save.Exception?.InnerException;
+        return thrown is null or OutOfMemoryException ? null : SaveOutcome.Failed(thrown.Message);
+    }
 
     // == Backup and Restore (#434, build 19, IEBACKUP) ==
 
