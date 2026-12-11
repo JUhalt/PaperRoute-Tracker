@@ -155,7 +155,7 @@
                                 AutomationProperties.AutomationId="Manuscript.Submissions.DeadlineSet" />
                       <CalendarDatePicker x:Name="DeadlineDateBox"
                                           SelectedDate="{Binding Date, Mode=TwoWay}"
-                                          IsEnabled="{Binding IsSet}"
+                                          IsVisible="{Binding IsSet}"
                                           AutomationProperties.Name="{x:Static vm:DeadlineEditor.DateName}"
                                           AutomationProperties.AutomationId="Manuscript.Submissions.DeadlineDate" />
                     </WrapPanel>
@@ -291,7 +291,7 @@
                                 AutomationProperties.AutomationId="Manuscript.Submissions.RemindFollowUp" />
                       <CalendarDatePicker x:Name="FollowUpDateBox"
                                           SelectedDate="{Binding FollowUpDate, Mode=TwoWay}"
-                                          IsEnabled="{Binding RemindFollowUp}"
+                                          IsVisible="{Binding RemindFollowUp}"
                                           AutomationProperties.Name="{x:Static vm:SubmissionEditor.FollowUpDateName}"
                                           AutomationProperties.AutomationId="Manuscript.Submissions.FollowUpDate" />
                     </WrapPanel>
