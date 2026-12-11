@@ -11,9 +11,11 @@ namespace PaperRoute.ViewModels.Keys;
 // names are Apple's spelling (Command-S, Command-[).
 //
 // Which style the window shows is the shell's (ShellViewModel.ShortcutNames,
-// given to every page in ShellServices.ShortcutNames). It is the PC's until
-// the Command keys are bound on the Mac (MC4b, #439), so a name never names
-// a key the window does not bind. ForThisSystem is the running system's.
+// given to every page in ShellServices.ShortcutNames), and the window binds
+// the keys of that same style (ShellKeys.BindingsFor, MC4b), so a name never
+// names a key the window does not bind. The running app takes the running
+// system's style (ForThisSystem): the Command keys on macOS. A shell made
+// without names, as the tests make it, is in the PC style.
 public sealed class ShortcutNames
 {
     private ShortcutNames(KeyStyle style) => Style = style;
