@@ -628,6 +628,119 @@ public sealed class LibrarySaveTests
         }
     }
 
+    // == Finishing the library's work at shutdown (#422, build 7, SAVEEND) ==
+
+    // The shutdown ends a library save whose end has not run
+    // (FinishWorkForShutdown; library save window design section 6, rules 2
+    // to 5), raising nothing; that save's own end, run later on the caller's
+    // context, changes nothing: it does not end the retry started after it,
+    // nor set SaveFailed, nor raise an event, and its task gives the worker's
+    // outcome. The retry is ended by the shutdown in turn, and nothing is
+    // ended twice.
+    [TestMethod]
+    public async Task TheContinuationAfterAShutdownEndsNothingTwice()
+    {
+        LargeLibraryFixture.WriteExample(_root);
+        using DiskLibrarySession session = await LoadedSession();
+        string blocker = BlockTheSave();
+        var ui = new InterfaceThread();
+        var raised = new List<string>();
+        session.StateChanged += (_, _) => raised.Add("StateChanged " + session.IsWorking);
+        session.LibraryChanged += (_, _) => raised.Add("LibraryChanged");
+
+        Task<SaveOutcome> first = ui.Enter(() => session.SaveAsync(CancellationToken.None));
+        SaveOutcome? ended = session.FinishWorkForShutdown();
+
+        Assert.AreEqual(SaveOutcomeKind.Failed, ended?.Kind, "The shutdown did not end the failed save from its worker.");
+        Assert.IsFalse(string.IsNullOrWhiteSpace(ended?.Message), "The ended save carries no message.");
+        Assert.IsTrue(session.SaveFailed, "The shutdown's end did not set SaveFailed.");
+        Assert.IsFalse(session.IsWorking, "The ended save still counts as work.");
+        Assert.IsFalse(first.IsCompleted, "The save's own end ran on the blocked thread.");
+        CollectionAssert.AreEqual(new[] { "StateChanged True" }, raised, "The shutdown's end raised an event.");
+
+        Directory.Delete(blocker);
+        session.Manuscripts[0].Title = "Saved by the shutdown's retry";
+        using var held = new HeldWork(session);
+        Task<SaveOutcome> retry = ui.Enter(() => session.SaveAsync(CancellationToken.None));
+        held.WaitUntilHeld();
+        Assert.IsGreaterThan(0, ui.RunPosted(TimeSpan.FromSeconds(30)), "The ended save posted nothing to the caller's context.");
+
+        Assert.IsTrue(first.IsCompleted, "The ended save's task did not complete on the caller's context.");
+        Assert.AreEqual(SaveOutcomeKind.Failed, (await first).Kind, "The ended save's task does not give its worker's outcome.");
+        Assert.IsTrue(session.IsWorking, "The ended save's own end ended the retry started after it.");
+        Assert.IsTrue(session.SaveFailed, "The ended save's own end changed SaveFailed.");
+        CollectionAssert.AreEqual(new[] { "StateChanged True", "StateChanged True" }, raised, "The ended save's own end raised an event.");
+
+        held.Release();
+        SaveOutcome? retried = session.FinishWorkForShutdown();
+        Assert.AreEqual(SaveOutcomeKind.Saved, retried?.Kind, retried?.Message);
+        Assert.IsFalse(session.SaveFailed, "The retry that went through did not clear SaveFailed.");
+        Assert.IsFalse(session.IsWorking);
+        Assert.IsGreaterThan(0, ui.RunPosted(TimeSpan.FromSeconds(30)), "The retry posted nothing to the caller's context.");
+        Assert.AreEqual(SaveOutcomeKind.Saved, (await retry).Kind);
+        Assert.HasCount(2, raised, "The retry's own end raised an event after the shutdown had ended it: " + string.Join("; ", raised));
+        Assert.IsNull(session.FinishWorkForShutdown(), "A save the shutdown had ended was ended again.");
+        Assert.IsFalse(session.SaveFailed);
+
+        using (DiskLibrarySession again = await LoadedSession())
+        {
+            Assert.AreEqual("Saved by the shutdown's retry", again.Manuscripts[0].Title, "The library file does not hold the retry's write.");
+        }
+
+        Assert.AreEqual(SaveOutcomeKind.Saved, (await session.SaveAsync(CancellationToken.None)).Kind, "A save after the shutdown's ends did not run.");
+    }
+
+    // The shutdown ends only a library save whose end has not run (design
+    // section 6, rule 2): a save that has ended, a load waited for and a page
+    // save waited for are not ended there. The page save keeps its hold
+    // until its own end runs, so a retry refuses over it (W-12 (c)).
+    [TestMethod]
+    public async Task AShutdownNeverEndsASaveThatAlreadyEnded()
+    {
+        LargeLibraryFixture.WriteExample(_root);
+        using DiskLibrarySession session = await LoadedSession();
+        string blocker = BlockTheSave();
+        Assert.AreEqual(SaveOutcomeKind.Failed, (await session.SaveAsync(CancellationToken.None)).Kind);
+        int states = 0;
+        session.StateChanged += (_, _) => states++;
+
+        Assert.IsNull(session.FinishWorkForShutdown(), "The shutdown ended a save that had already ended.");
+        Assert.IsTrue(session.SaveFailed, "The shutdown changed SaveFailed after a save that had ended.");
+
+        Assert.IsTrue(await session.LoadAsync(CancellationToken.None));
+        Assert.IsNull(session.FinishWorkForShutdown(), "The shutdown took a load for a save.");
+        Assert.IsTrue(session.SaveFailed, "A load waited for changed SaveFailed.");
+        Assert.AreEqual(0, states, "The shutdown raised an event.");
+
+        Directory.Delete(blocker);
+        Manuscript candidate = JsonSerializer.Deserialize<Manuscript>(JsonSerializer.Serialize(session.Manuscripts[0]))
+            ?? throw new AssertFailedException("The record did not copy.");
+        candidate.Title = "Saved by the page";
+        var ui = new InterfaceThread();
+        using (var held = new HeldWork(session))
+        {
+            Task<PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveResult> page = ui.Enter(() =>
+                session.SaveManuscriptAsync(candidate, new PaperRoute.ViewModels.ManuscriptPage.LibraryChanges(), CancellationToken.None));
+            held.WaitUntilHeld();
+            held.Release();
+            WaitForTheWorker(session);
+
+            Assert.IsNull(session.FinishWorkForShutdown(), "The shutdown ended a page save.");
+            Assert.IsTrue(session.IsWorking, "The page save lost its hold before its own end ran.");
+            Task<SaveOutcome> retry = session.SaveAsync(CancellationToken.None);
+            Assert.IsTrue(retry.IsCompleted, "A retry over the page save did not answer at once.");
+            Assert.AreEqual(SaveOutcomeKind.Refused, (await retry).Kind, "A retry ran over the page save.");
+
+            Assert.IsGreaterThan(0, ui.RunPosted(TimeSpan.FromSeconds(30)), "The page save posted nothing to the caller's context.");
+            Assert.AreEqual(PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveOutcome.Saved, (await page).Outcome);
+        }
+
+        Assert.IsFalse(session.IsWorking);
+        Assert.IsFalse(session.SaveFailed, "The page save that went through did not clear SaveFailed.");
+        using DiskLibrarySession again = await LoadedSession();
+        Assert.AreEqual("Saved by the page", again.Manuscripts[0].Title, "The file does not hold the page's save.");
+    }
+
     private async Task<DiskLibrarySession> LoadedSession()
     {
         var session = new DiskLibrarySession(DataDirectory, ManagedDirectory, _root, LibraryKind.Example, LargeLibraryFixture.Today);

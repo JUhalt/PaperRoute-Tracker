@@ -79,25 +79,34 @@ public sealed class ManuscriptPageViewTests : StorageCheckedTests
         Assert.AreEqual(("Manuscript", paper.Title, "Overview"), (page, title, section));
     }
 
-    // No dead button (the design's D13): the More button's three items
-    // (Form1.ManuscriptPage.vb:815-828) are all off until their builds, so the
-    // button is not shown; it shows again once one of them can act.
+    // No dead button (the design's D13): of the More button's three items
+    // (Form1.ManuscriptPage.vb:815-828) only Delete Manuscript is built, so the
+    // button shows while it can act (the example) and not while all three are
+    // off (a library in memory, which saves nothing).
     [TestMethod]
     public void TheMoreButtonShowsOnlyWhileAnItemCanAct()
     {
         using DiskLibrarySession session = OpenExample();
         Manuscript paper = Editable(session);
+        using var readOnly = new MemorySession([Papers.Paper("A Study Read Only")], Papers.Today);
 
-        (bool shown, bool modelShows, bool copyShown) = Headless.Run(() =>
+        (bool shown, bool modelShows, bool copyShown, bool shownReadOnly) = Headless.Run(() =>
         {
+            bool hidden;
+            using (PageWindow other = PageWindow.Show(readOnly, readOnly.Manuscripts[0].Id))
+            {
+                hidden = other.Part<Button>("More").IsEffectivelyVisible || other.Page.ShowsMoreActions;
+            }
+
             using PageWindow window = PageWindow.Show(session);
             window.Click(window.Board.Card("PipelineShelf", paper.Title).Part<Button>("Title"));
-            return (window.Part<Button>("More").IsEffectivelyVisible, window.Page.ShowsMoreActions, window.Part<Button>("CopyCitation").IsEffectivelyVisible);
+            return (window.Part<Button>("More").IsEffectivelyVisible, window.Page.ShowsMoreActions, window.Part<Button>("CopyCitation").IsEffectivelyVisible, hidden);
         });
 
         Assert.IsTrue(copyShown, "The page's actions are not shown at all.");
-        Assert.IsFalse(modelShows, "No item of the More menu can act yet.");
-        Assert.IsFalse(shown, "The More button shows three items that are all off.");
+        Assert.IsTrue(modelShows, "Delete Manuscript can act on the example.");
+        Assert.IsTrue(shown, "The More button is hidden while Delete Manuscript can act.");
+        Assert.IsFalse(shownReadOnly, "The More button shows three items that are all off.");
         Assert.IsFalse(ManuscriptEditorViewModel.AnyMoreAction(false, false, false));
         Assert.IsTrue(ManuscriptEditorViewModel.AnyMoreAction(true, false, false), "Route Report alone shows the button.");
         Assert.IsTrue(ManuscriptEditorViewModel.AnyMoreAction(false, true, false), "Check for Publication alone shows the button.");
@@ -173,7 +182,7 @@ public sealed class ManuscriptPageViewTests : StorageCheckedTests
                 KeyboardNavigation.GetTabNavigation(strip));
         });
 
-        CollectionAssert.AreEqual(new[] { "Overview" }, tabs);
+        CollectionAssert.AreEqual(new[] { "Overview", "Authors" }, tabs);
         Assert.AreEqual("Manuscript sections", stripName);
         Assert.AreEqual(KeyboardNavigationMode.Once, mode);
     }

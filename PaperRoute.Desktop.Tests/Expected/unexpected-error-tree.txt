@@ -1,0 +1,15 @@
+# tree
+Window | name="PaperRoute" | help="PaperRoute ran into a problem\nThe probe broke." | id="" | tabstop=no | tab=-
+  Group | name="WindowChrome" | help="" | id="AvaloniaWindowChrome" | tabstop=no | tab=-
+  Custom | name="" | help="" | id="View" | tabstop=no | tab=-
+    Text | name="The probe broke." | help="" | id="Message" | tabstop=no | tab=-
+    Text | name="There are unsaved changes. Keep Working returns to the window so you can save them." | help="" | id="Unsaved" | tabstop=no | tab=-
+    Button | name="Keep Working" | help="" | id="KeepWorking" | tabstop=yes | tab=4
+    Button | name="Close PaperRoute" | help="" | id="ClosePaperRoute" | tabstop=yes | tab=1
+    Button | name="Copy Details" | help="" | id="CopyDetails" | tabstop=yes | tab=2
+    Button | name="Open Log Folder" | help="" | id="OpenLogFolder" | tabstop=yes | tab=3
+# tab order (up to 6 stops)
+1 | Button | Button | name="Close PaperRoute" | id="ClosePaperRoute"
+2 | Button | Button | name="Copy Details" | id="CopyDetails"
+3 | Button | Button | name="Open Log Folder" | id="OpenLogFolder"
+4 | Button | Button | name="Keep Working" | id="KeepWorking"

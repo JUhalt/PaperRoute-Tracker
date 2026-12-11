@@ -154,6 +154,16 @@ public partial class App : Application
             AppTheme theme = AppTheme.Of(this);
             theme.FollowPlatform();
 
+            // == Unexpected errors: the handler for every start of the app (#421, build 6, ERRORS); a person's start hooks it in DesktopWindowStartup.HookInterfaceErrors ==
+            // The other person's start, a read-only snapshot's plain window, is
+            // hooked here; the check modes are not (Errors.InterfaceErrors).
+            if (_personStart is null && _session is { } plainSession && _measureFile is null && _platformCheckFile is null &&
+                Errors.WindowedMessages.IsAPersonsStart([.. Environment.GetCommandLineArgs().Skip(1)]))
+            {
+                _ = Errors.InterfaceErrors.Hook(() => desktop.MainWindow, () => desktop.MainWindow?.DataContext as ShellViewModel, () => plainSession,
+                    Errors.InterfaceErrors.CurrentDataRoot, desktop.Shutdown);
+            }
+
             if (_personStart is { } start)
             {
                 // Start-up's own failure windows must not end the app when
@@ -167,6 +177,15 @@ public partial class App : Application
                 {
                     window.Activated += (_, _) => theme.Refresh();
                     shell.Board.Relauncher = ProcessRelauncher.ForThisProcess();
+
+                    // == What the shell is given for the update offer (#435, build 20, UPDATENOTICE) ==
+                    shell.OfferUpdatesFrom(new Updates.GitHubSourceUpdates(), () => desktop.Shutdown());
+
+                    // == What the shell is given for Restore's restart (#434, build 19, IEBACKUP) ==
+                    shell.RestoreRestart = new ViewModels.ImportExport.RestoreRestart(
+                        ViewModels.ImportExport.RestoreRestart.HandOverFor(start.Example is not null, ProcessRelauncher.ForThisProcess(), SingleInstanceForms.ForThisSystem(), start.Hold.DataRoot),
+                        desktop.Args ?? [],
+                        () => desktop.Shutdown(0));
                 };
                 bool isExample = start.Example is not null;
                 Dispatcher.UIThread.Post(async () => await ViewModels.Startup.OwnLibrary.WindowStartup.RunAsync(steps, isExample));

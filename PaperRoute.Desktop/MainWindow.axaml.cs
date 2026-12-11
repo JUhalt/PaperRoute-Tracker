@@ -8,6 +8,7 @@ using Avalonia.Platform;
 using Avalonia.VisualTree;
 using PaperRoute.Desktop.Shell;
 using PaperRoute.ViewModels;
+using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop;
@@ -107,6 +108,7 @@ public partial class MainWindow : Window
             var shell = DataContext as ShellViewModel;
             PageHost.Keeps = shell is null ? null : shell.Keeps;
             BindKeys(shell);
+            GiveDialogs(shell);
         };
     }
 
@@ -166,16 +168,22 @@ public partial class MainWindow : Window
 
     // The line a shutdown close writes to standard error (design W-9): the
     // only sign that a real session end reached this path, as the app keeps
-    // no log file. The reason only; no message and no path.
-    public static string ShutdownLine(WindowCloseReason reason) =>
-        "PaperRoute closed for the system's session end (" + reason + ").";
+    // no log file. The reason, then what a save the close ended and the
+    // close's retry of a failed save ended in (Saved, Failed, Refused or
+    // none); no message and no path.
+    public static string ShutdownLine(WindowCloseReason reason, SaveOutcomeKind? endedSave = null, SaveOutcomeKind? retry = null) =>
+        "PaperRoute closed for the system's session end (" + reason + "). The save it ended: " + (endedSave?.ToString() ?? "none") +
+        ". Its retry of a failed save: " + (retry?.ToString() ?? "none") + ".";
 
     // An operating-system shutdown goes through at once, once running library
-    // work has ended, and says so on standard error. Any other close is held
-    // while the shell's step runs (refused at once while a save runs; the
-    // page asked, a running load cancelled and awaited, a save started
-    // meanwhile waited for) and made again when it says yes; a step that
-    // answers at once decides this close.
+    // work has ended and a failed save has been tried once more, and says so
+    // on standard error. Any other close is held while the shell's step runs
+    // (refused at once while a save runs; the page asked, a running load
+    // cancelled and awaited, a save started meanwhile waited for, and after a
+    // failed save "Save again before closing?" asked in the owned question
+    // window, WindowDialogs) and made again when it says yes; a step that
+    // answers at once decides this close. A shutdown while the question
+    // shows closes the question with this window, which answers Cancel.
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
@@ -202,7 +210,7 @@ public partial class MainWindow : Window
 
                 if (kind == CloseKind.Shutdown)
                 {
-                    Console.Error.WriteLine(ShutdownLine(e.CloseReason));
+                    Console.Error.WriteLine(ShutdownLine(e.CloseReason, shell.ShutdownEndedSave, shell.ShutdownRetry));
                 }
             }
         }
@@ -291,8 +299,9 @@ public partial class MainWindow : Window
         Height = start.Height;
     }
 
-    // Whether library work runs now, read live at each event.
-    private bool LibraryIsBusy => DataContext is ShellViewModel { Busy.IsLibraryBusy: true };
+    // Whether the window is held now, read live at each event: while library
+    // work runs, and while an update installs (ShellViewModel.IsWindowHeld).
+    private bool LibraryIsBusy => DataContext is ShellViewModel { IsWindowHeld: true };
 
     private void HoldWhileTheLibraryIsBusy(RoutedEventArgs e)
     {
@@ -301,6 +310,25 @@ public partial class MainWindow : Window
             e.Handled = true;
         }
     }
+
+    // The shell's dialogs open windows this window owns (WindowDialogs); a
+    // shell this window no longer shows gets its dialogs back to none.
+    private void GiveDialogs(ShellViewModel? shell)
+    {
+        if (_dialogsGiven is { } previous && !ReferenceEquals(previous, shell) && previous.WindowDialogs is WindowDialogs { } mine && ReferenceEquals(mine.Owner, this))
+        {
+            previous.WindowDialogs = null;
+        }
+
+        _dialogsGiven = shell;
+        if (shell is not null)
+        {
+            shell.WindowDialogs = new WindowDialogs(this);
+        }
+    }
+
+    // The shell this window gave its dialogs to.
+    private ShellViewModel? _dialogsGiven;
 
     private void BindKeys(ShellViewModel? shell)
     {

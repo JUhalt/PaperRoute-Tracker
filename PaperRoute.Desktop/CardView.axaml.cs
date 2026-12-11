@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PaperRoute.ViewModels.Board;
 
@@ -15,11 +16,20 @@ namespace PaperRoute.Desktop;
 // - Space on the title opens it only bare: with Alt, Ctrl or Shift held it
 //   does nothing (Form1.vb:3364-3372);
 // - the stage pill's style class follows the stage;
-// - the ⋯ menu and the right-click menu are filled when first opened, from
-//   the card's menu items, every one off (d1 1.2).
+// - the ⋯ menu and the right-click menu are filled each time they open, from
+//   the card's menu items, each on or off with its reason as it is then, and
+//   an item runs its action once its menu has closed; the menu key and
+//   Shift+F10 anywhere on the card open ⋯'s menu below ⋯; an open menu takes
+//   the keyboard, and gives it back to the control that had it when it closes
+//   (board design BD1, #442).
 public partial class CardView : UserControl
 {
     private bool _pressed;
+
+    // The control that had the keyboard as a menu opened, and whether the
+    // keyboard was still in the menu (or nowhere) as it closed (BD1).
+    private IInputElement? _menuOpener;
+    private bool _giveKeyboardBack;
 
     public CardView()
     {
@@ -33,6 +43,10 @@ public partial class CardView : UserControl
         RightClickMenu = (MenuFlyout)Card.ContextFlyout!;
         MoreMenu.Opening += (_, _) => Fill(MoreMenu);
         RightClickMenu.Opening += (_, _) => Fill(RightClickMenu);
+        WatchMenu(MoreMenu);
+        WatchMenu(RightClickMenu);
+        CardHost.AddHandler(KeyDownEvent, OnHostKeyDown, RoutingStrategies.Tunnel);
+        CardHost.AddHandler(KeyUpEvent, OnHostKeyUp, RoutingStrategies.Tunnel);
     }
 
     // How many card views this process has made (on the interface thread),
@@ -99,31 +113,188 @@ public partial class CardView : UserControl
         }
     }
 
+    // The items as they are now (CardViewModel.CanAct, OffReason), built
+    // each time the menu opens, so an item's state and reason are current.
     private void Fill(MenuFlyout flyout)
     {
-        if (flyout.Items.Count > 0 || DataContext is not CardViewModel card)
+        flyout.Items.Clear();
+        if (DataContext is not CardViewModel card)
         {
             return;
         }
 
         foreach (CardMenuItemViewModel item in card.MenuItems)
         {
-            if (item.IsSeparator)
+            if (item.IsSeparator || item.Action is not { } action)
             {
                 flyout.Items.Add(new Separator());
                 continue;
             }
 
-            var menuItem = new MenuItem { Header = item.Header, IsEnabled = item.IsEnabled };
-            ToolTip.SetTip(menuItem, item.ToolTip);
+            var menuItem = new MenuItem { Header = item.Header, Tag = action };
+            Show(menuItem, card, action);
             ToolTip.SetShowOnDisabled(menuItem, true);
-            AutomationProperties.SetHelpText(menuItem, item.ToolTip);
             if (item.IsDanger)
             {
                 menuItem.Classes.Add("danger");
             }
 
+            menuItem.Click += (_, _) => Act(card, action);
             flyout.Items.Add(menuItem);
+        }
+    }
+
+    // An item on, or off with its reason as tooltip and help text.
+    private static void Show(MenuItem menuItem, CardViewModel card, CardAction action)
+    {
+        string reason = card.OffReason(action);
+        menuItem.IsEnabled = reason.Length == 0;
+        ToolTip.SetTip(menuItem, reason.Length == 0 ? null : reason);
+        AutomationProperties.SetHelpText(menuItem, reason.Length == 0 ? null : reason);
+    }
+
+    // The action runs once the menu has closed and given the keyboard back,
+    // so a page it opens or a window it shows takes the keyboard from there.
+    // The action is awaited, so a fault in it reaches the dispatcher (and the
+    // app's error report) as a command's does, instead of being dropped.
+    private static void Act(CardViewModel card, CardAction action) =>
+        Dispatcher.UIThread.Post(async () => await card.ActAsync(action), DispatcherPriority.Background);
+
+    private void WatchMenu(MenuFlyout menu)
+    {
+        menu.Opening += (_, _) => _menuOpener = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        menu.Opened += (_, _) => OnMenuOpened(menu);
+        menu.Closing += (_, _) => _giveKeyboardBack = KeyboardIsInOrNowhere(menu);
+        menu.Closed += (_, _) => OnMenuClosed(menu);
+    }
+
+    // The menu takes the keyboard on its first item that can act (#442: it
+    // took none), and follows the card's state while it is open.
+    private void OnMenuOpened(MenuFlyout menu)
+    {
+        if (DataContext is CardViewModel card)
+        {
+            card.ActionsChanged += OnActionsChanged;
+        }
+
+        if (!FocusFirstItem(menu))
+        {
+            Dispatcher.UIThread.Post(() => FocusFirstItem(menu), DispatcherPriority.Loaded);
+        }
+    }
+
+    // The keyboard goes back to the control that had it as the menu opened,
+    // when the menu closed with the keyboard still in it (Esc, a choice, a
+    // click outside), and only while that control is still shown: a page
+    // switch that closed the menu keeps the keyboard where the page host put it.
+    private void OnMenuClosed(MenuFlyout menu)
+    {
+        if (DataContext is CardViewModel card)
+        {
+            card.ActionsChanged -= OnActionsChanged;
+        }
+
+        IInputElement? opener = _menuOpener;
+        bool giveBack = _giveKeyboardBack;
+        _menuOpener = null;
+        _giveKeyboardBack = false;
+        if (!giveBack || opener is not Control control)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (!menu.IsOpen && control.IsAttachedToVisualTree() && control.IsEffectivelyVisible && KeyboardIsInOrNowhere(menu))
+                {
+                    control.Focus(NavigationMethod.Directional);
+                }
+            },
+            DispatcherPriority.Input);
+    }
+
+    // Library work began or ended while the menu was open: its items again.
+    private void OnActionsChanged(object? sender, EventArgs e)
+    {
+        if (DataContext is not CardViewModel card)
+        {
+            return;
+        }
+
+        foreach (MenuFlyout menu in new[] { MoreMenu, RightClickMenu })
+        {
+            foreach (MenuItem item in menu.Items.OfType<MenuItem>())
+            {
+                if (item.Tag is CardAction action)
+                {
+                    Show(item, card, action);
+                }
+            }
+        }
+    }
+
+    private static bool FocusFirstItem(MenuFlyout menu) =>
+        menu.Items.OfType<MenuItem>().FirstOrDefault(item => item.IsEffectivelyEnabled && item.IsEffectivelyVisible) is { } first
+        && first.Focus(NavigationMethod.Directional);
+
+    // The keyboard is on an item of this menu, on a control no longer shown,
+    // or on nothing.
+    private bool KeyboardIsInOrNowhere(MenuFlyout menu)
+    {
+        object? focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        return focused switch
+        {
+            null => true,
+            MenuItem item => menu.Items.Contains(item),
+            Visual visual => !visual.IsAttachedToVisualTree() || visual.FindAncestorOfType<MenuFlyoutPresenter>() is not null,
+            _ => false,
+        };
+    }
+
+    // The menu key (on its release, before Avalonia raises the context
+    // request from it) and Shift+F10, anywhere on the card, open ⋯'s menu
+    // below ⋯, as a key has no pointer to place the right-click menu at
+    // (board design 3.1 row 2, 3.2 row 5). The menu key's press is taken too,
+    // so nothing under the card acts on it. A text box keeps its own menu.
+    private void OnHostKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.Source is TextBox)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None)
+        {
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift)
+        {
+            e.Handled = true;
+            OpenMoreMenu();
+        }
+    }
+
+    private void OnHostKeyUp(object? sender, KeyEventArgs e)
+    {
+        if (!e.Handled && e.Source is not TextBox && e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None)
+        {
+            e.Handled = true;
+            OpenMoreMenu();
+        }
+    }
+
+    // ⋯'s menu below ⋯; the right-click menu closes first.
+    public void OpenMoreMenu()
+    {
+        if (RightClickMenu.IsOpen)
+        {
+            RightClickMenu.Hide();
+        }
+
+        if (!MoreMenu.IsOpen)
+        {
+            MoreMenu.ShowAt(More);
         }
     }
 }

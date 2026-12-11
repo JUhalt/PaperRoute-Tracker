@@ -1,0 +1,13 @@
+# tree
+Window | name="Delete Manuscript" | help="Permanently remove this manuscript?\n'Example: sleep and memory consolidation in older adults' will be removed from PaperRoute, including its submission history, editorial decisions, notes, and file references." | id="" | tabstop=no | tab=-
+  Group | name="WindowChrome" | help="" | id="AvaloniaWindowChrome" | tabstop=no | tab=-
+  Custom | name="" | help="" | id="View" | tabstop=no | tab=-
+    Text | name="Permanently remove this manuscript?" | help="" | id="Heading" | tabstop=no | tab=-
+    Text | name="'Example: sleep and memory consolidation in older adults' will be removed from PaperRoute, including its submission history, editorial decisions, notes, and file references." | help="" | id="Warning" | tabstop=no | tab=-
+    Text | name="Type DELETE to confirm:" | help="" | id="Instruction" | tabstop=no | tab=-
+    Edit | name="Type DELETE to confirm:" | help="" | id="Confirm" | tabstop=yes | tab=2
+    Button | name="Delete Manuscript" | help="Type DELETE to enable." | id="Delete" | tabstop=yes | tab=-
+    Button | name="Cancel" | help="" | id="Cancel" | tabstop=yes | tab=1
+# tab order (up to 10 stops)
+1 | Button | Button | name="Cancel" | id="Cancel"
+2 | TextBox | Edit | name="Type DELETE to confirm:" | id="Confirm"

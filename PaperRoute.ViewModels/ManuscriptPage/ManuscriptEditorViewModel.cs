@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Globalization;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -88,7 +87,10 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
 
     public bool CanCheckForPublication => false;
 
-    public bool CanDeleteManuscript => false;
+    // == Delete Manuscript in the More menu (#423, build 8, CARDMENU): this line and the item's command ==
+    // A saved record shows and the library may be written now; the command
+    // and why it is off are in ManuscriptEditorViewModel.DeleteManuscript.cs.
+    public bool CanDeleteManuscript => IsLoaded && !Copy.IsNew && Header is not null && WhyNoDelete.Length == 0;
 
     // The design's D13 shows no dead button: the More button shows only while
     // one of its items can act.
@@ -108,6 +110,10 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     private readonly LibraryBusy? _busy;
     private readonly INavigator? _navigator;
     private readonly ShortcutNames _names;
+
+    // The shell's session, whose kind names the read-only line (WhyReadOnly):
+    // the store itself when the session is one, else the session it reads.
+    private readonly ILibrarySession? _session;
 
     // The record the page shows, editable or not.
     private Guid? _shownId;
@@ -210,7 +216,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     // debouncer of the shell (ShellServices.Debouncer), which only the page
     // shown uses; never the Board's search wait, which has its own.
     public ManuscriptEditorViewModel(IManuscriptStore store, IInteractions interactions, IPageInteractions pageInteractions, IDebouncer savingTimer, IEnumerable<IManuscriptSection> sections)
-        : this(store, interactions, pageInteractions, savingTimer, _ => sections, busy: null, navigator: null, names: null)
+        : this(store, interactions, pageInteractions, savingTimer, _ => sections, busy: null, navigator: null, names: null, session: null)
     {
         ArgumentNullException.ThrowIfNull(sections);
     }
@@ -223,7 +229,8 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         Func<ManuscriptEditorViewModel, IEnumerable<IManuscriptSection>> sections,
         LibraryBusy? busy,
         INavigator? navigator,
-        ShortcutNames? names)
+        ShortcutNames? names,
+        ILibrarySession? session)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(interactions);
@@ -237,6 +244,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         _busy = busy;
         _navigator = navigator;
         _names = names ?? ShortcutNames.Pc;
+        _session = session ?? store as ILibrarySession;
         Sections = [.. sections(this) ?? throw new ArgumentException("No sections.", nameof(sections))];
         _selectedSection = Sections.FirstOrDefault();
         Copy.Changed += OnCopyChanged;
@@ -291,6 +299,15 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
 
     // Fields are read-only for a library that cannot be saved (a snapshot).
     public bool IsReadOnly => !_store.CanSave;
+
+    // The one line every section shows on a control that writes and is off
+    // because the library cannot be saved (the read-only rule, LibraryWrites):
+    // LookOnlyLine on a person's own library, ReadOnlyLine on any other;
+    // empty when the library can be saved.
+    public string WhyReadOnly =>
+        !IsReadOnly ? string.Empty
+        : _session is { } session && LibraryWrites.WhyReadOnly(session) is { Length: > 0 } line ? line
+        : LibraryWrites.ReadOnlyLine;
 
     // Something on the page is unsaved: the working copy, or text in a
     // section that is not in it yet (critique M4). Recomputed whenever it is
@@ -355,7 +372,8 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
             ManuscriptSections.For,
             services.Busy,
             services.Navigator,
-            services.ShortcutNames);
+            services.ShortcutNames,
+            services.Session);
     }
 
     // Each visit (IPage): the manuscript asked for, at the section asked
@@ -366,6 +384,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         ArgumentNullException.ThrowIfNull(request);
         Listen();
         _requestedSection = request.Section;
+        NoteNewRequest(request); // NEWMS (#425): a new manuscript's request
         UpdateInputBlocked();
         OnPropertyChanged(nameof(BackText));
         OnPropertyChanged(nameof(BackName));
@@ -445,6 +464,11 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
             return true;
         }
 
+        if (IsNewRequest(id))
+        {
+            return OpenNew(id); // NEWMS (#425): a new manuscript the library does not hold yet
+        }
+
         _shownId = id;
         foreach (IManuscriptSection section in Sections)
         {
@@ -475,6 +499,27 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         Restart(() => Copy.Load(saved, library));
         return true;
     }
+
+    // Shows the section with this key (IManuscriptSection.Key), as a request
+    // that names it does (PageRequest.Section), for a section that asks for
+    // another to be shown, or for itself: true when the page has it. Nothing
+    // is read or saved; the record and its unsaved work stay as they are.
+    public bool ShowSection(string key)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        IManuscriptSection? asked = Sections.FirstOrDefault(section => string.Equals(section.Key, key, StringComparison.Ordinal));
+        if (asked is null)
+        {
+            return false;
+        }
+
+        _requestedSection = key;
+        SelectedSection = asked;
+        return true;
+    }
+
+    // == New manuscript: Add opens the page in a new state (#425, build 10, NEWMS) ==
+    // OpenNew, IsNewManuscript and the rest are in NewManuscript/ManuscriptEditorViewModel.NewManuscript.cs.
 
     // Save (2.5), from the bar, Ctrl+S and the guard's Yes. True when
     // nothing is left to save; false when the edits stay unsaved.
@@ -555,6 +600,11 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         _stageMessageFor = null;
         StageMessage = string.Empty;
         Manuscript candidate = attempt.Candidate;
+        if (Copy.IsNew)
+        {
+            return await CreateAsync(candidate); // NEWMS (#425): Save creates the record
+        }
+
         return await WriteAsync(() => _store.SaveManuscriptAsync(candidate, Copy.Delta, CancellationToken.None), candidate);
     }
 
@@ -571,6 +621,12 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     {
         if (!IsLoaded || !CanSaveOrDiscard() || _shownId is not Guid id)
         {
+            return;
+        }
+
+        if (Copy.IsNew)
+        {
+            DiscardNew(id); // NEWMS (#425): back to an empty new page, nothing written
             return;
         }
 
@@ -742,14 +798,14 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
                 }
             }
 
+            // == The page save's lines: "Saved locally - h:mm tt" and "PaperRoute could not save your data" (#422, build 7, SAVEEND) ==
             switch (result.Outcome)
             {
                 case ManuscriptSaveOutcome.Saved:
                     _lastSaveFailed = false;
                     _libraryOnDisk = JsonSerializer.Serialize(Copy.Library);
                     RefreshHeader();
-                    _interactions.Notice(SavedLocally + CoreClock.Now.ToString("h:mm tt", CultureInfo.CurrentCulture) +
-                        (string.IsNullOrEmpty(result.Warning) ? string.Empty : ". " + result.Warning));
+                    _interactions.Notice(LibrarySaveReport.SavedLocally(CoreClock.Now, result.Warning));
                     return true;
 
                 case ManuscriptSaveOutcome.Failed:
@@ -764,7 +820,9 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
                         _libraryOnDisk = JsonSerializer.Serialize(Copy.Library);
                     }
 
-                    _interactions.Notice(result.Message);
+                    // Today's failure box as one line (map row 26): its first
+                    // line's words, then the message (Form1.vb:1647-1656).
+                    _interactions.Notice(LibrarySaveReport.CouldNotSave(result.Message));
                     return false;
 
                 default:
@@ -894,6 +952,8 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
             SaveCommand.NotifyCanExecuteChanged();
             DiscardCommand.NotifyCanExecuteChanged();
         }
+
+        RefreshDeleteManuscript();
     }
 
     private void Listen()
@@ -953,7 +1013,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
             return;
         }
 
-        if (_shownId is Guid id && IsLoaded && !HasUnsavedWork && _store.Find(id) is null)
+        if (_shownId is Guid id && IsLoaded && !HasUnsavedWork && !Copy.IsNew /* NEWMS (#425) */ && _store.Find(id) is null)
         {
             ShowHeader(null);
             ShowProblem(MissingManuscript);

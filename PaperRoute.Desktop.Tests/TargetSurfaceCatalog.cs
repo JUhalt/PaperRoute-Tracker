@@ -63,17 +63,31 @@ internal static class TargetSurfaceCatalog
         // == Insights (#433): Page/Insights ==
 
         // == Import & Export (#434): Page/ImportExport/... ==
+        // The page over the example, at the main window's own height: the example's
+        // sections (no Learn and teach), Backup and Restore on, later builds' commands off.
+        new TargetSurface("Page/ImportExport", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.ImportExportSurfaces.View)
+        {
+            Height = 840,
+        },
 
         // == Manuscript, the frame (#424): Page/Manuscript, Page/Manuscript/Missing ==
         new TargetSurface("Page/Manuscript", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.Edited) { State = "edited" },
         new TargetSurface("Page/Manuscript/Missing", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.Missing),
 
         // == Manuscript, new manuscript (#425): Page/Manuscript/New/... ==
+        new TargetSurface("Page/Manuscript/New", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.NewManuscript.NewManuscriptSurfaces.Filled) { State = "filled" },
 
         // == Manuscript, Overview (#424): Page/Manuscript/Overview/... ==
         new TargetSurface("Page/Manuscript/Overview", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.StageMessage) { State = "stage-message" },
+        new TargetSurface("Page/Manuscript/Overview", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.OverviewCardSurfaces.FileDrawer) { State = "file-drawer" },
+
+        // == Part/JournalChooser, the Journal Library chooser (#424, OVERVIEW) ==
+        new TargetSurface("Part/JournalChooser", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.OverviewCardSurfaces.ChooserList) { State = "list" },
+        new TargetSurface("Part/JournalChooser", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.OverviewCardSurfaces.ChooserForm) { State = "add" },
 
         // == Manuscript, Authors (#424): Page/Manuscript/Authors/... ==
+        new TargetSurface("Page/Manuscript/Authors", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Authors.AuthorsSurfaces.Rows) { State = "rows" },
+        new TargetSurface("Page/Manuscript/Authors/AuthorRow", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Authors.AuthorsSurfaces.Editing) { State = "editing" },
 
         // == Manuscript, Versions (#426): Page/Manuscript/Versions/... ==
 
@@ -131,11 +145,44 @@ internal static class TargetSurfaceCatalog
             Height = StartupFailureSurfaces.ConfirmationHeight,
         },
 
+        // == Modal/RestoreConfirmation from the main window, typed RESTORE (#434) ==
+        // The main window's route: today's preview of the backup and of the library it
+        // replaces (3 manuscripts now), and the RESTORE box.
+        new TargetSurface("Modal/RestoreConfirmation", null, typeof(RestoreConfirmationView),
+            _ => new RestoreConfirmationView { DataContext = new RestoreConfirmationViewModel(StartupFailureSurfaces.ExampleBackup(), 3) })
+        {
+            State = "typed",
+            Width = StartupFailureSurfaces.ConfirmationWidth,
+            Height = 560,
+        },
+
         // == Window parts (#435): Window/Main/..., Window/ExampleLibrary ==
+        // The update offer in the window's notice strip (#435, build 20, UPDATENOTICE).
+        new TargetSurface("Window/Main/UpdateNotice", ExampleLibrary, typeof(Desktop.Shell.NoticeStripView),
+            session => Updates.UpdateNoticeSurfaces.Strip(session ?? throw new InvalidOperationException("Window/Main/UpdateNotice needs a library."))),
 
         // == Modal/DeleteManuscript (#423) ==
+        // Delete Manuscript (board design BD9a) as a card's Delete... asks it,
+        // before anything is typed: Delete Manuscript off with its reason.
+        new TargetSurface("Modal/DeleteManuscript", null, typeof(Desktop.Modal.DeleteManuscript.DeleteManuscriptView), _ => Board.DeleteManuscriptSurfaces.View())
+        {
+            Width = Board.DeleteManuscriptSurfaces.Width,
+            Height = Board.DeleteManuscriptSurfaces.Height,
+        },
 
         // == Modal/UnexpectedError (#421) ==
+        new TargetSurface("Modal/UnexpectedError", null, typeof(PaperRoute.Desktop.Errors.UnexpectedErrorView), _ => Errors.ErrorSurfaces.Unsaved())
+        {
+            State = "unsaved",
+            Width = Errors.ErrorSurfaces.Width,
+            Height = Errors.ErrorSurfaces.Height,
+        },
+        new TargetSurface("Modal/UnexpectedError", null, typeof(PaperRoute.Desktop.Errors.UnexpectedErrorView), _ => Errors.ErrorSurfaces.NothingUnsaved())
+        {
+            State = "nothing-unsaved",
+            Width = Errors.ErrorSurfaces.Width,
+            Height = Errors.ErrorSurfaces.Height,
+        },
     ];
 }
 

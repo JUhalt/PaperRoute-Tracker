@@ -19,10 +19,13 @@ public static class ManuscriptSectionViews
         ArgumentNullException.ThrowIfNull(section);
         return section switch
         {
+            // == New manuscript (#425): only if its fields are a section of their own ==
+
             // == Overview (#424) ==
             ViewModels.ManuscriptPage.Overview.OverviewSection overview => new OverviewView { DataContext = overview },
 
             // == Authors (#424) ==
+            ViewModels.ManuscriptPage.Authors.AuthorsSection authors => new Authors.AuthorsView { DataContext = authors },
 
             // == Versions (#426) ==
 

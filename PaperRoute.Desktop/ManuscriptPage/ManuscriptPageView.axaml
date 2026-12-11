@@ -42,6 +42,17 @@
                    AutomationProperties.Name="{Binding ShelfName}" />
       </StackPanel>
 
+      <!-- == New manuscript: the header and breadcrumb of a record not saved yet (#425, build 10, NEWMS) == -->
+      <!-- A new manuscript's header, in row 1 while the saved header has no record to show: the dialog's caption as the page's heading, and its note under it (AddManuscriptForm.vb:78, 174-179). The breadcrumb names no shelf until it is saved. -->
+      <StackPanel x:Name="NewHeader" Grid.Row="1" Spacing="6" Margin="0,0,0,12"
+                  IsVisible="{Binding IsNewManuscript}">
+        <TextBlock x:Name="NewTitle" Classes="page-title" TextWrapping="Wrap"
+                   Text="{x:Static vm:ManuscriptEditorViewModel.NewManuscriptTitle}"
+                   AutomationProperties.HeadingLevel="1" />
+        <TextBlock x:Name="NewHelp" Classes="new-manuscript-help"
+                   Text="{x:Static vm:ManuscriptEditorViewModel.NewManuscriptHelp}" />
+      </StackPanel>
+
       <!-- Row 1, the header (Form1.ManuscriptPage.vb:721-905, 1050-1073). -->
       <Grid x:Name="Header" Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,12"
             IsVisible="{Binding ShowsHeader}">
@@ -73,13 +84,20 @@
                   AutomationProperties.AutomationId="Manuscript.More">
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedRight">
-                <!-- Today's three items (Form1.ManuscriptPage.vb:815-828), off until their builds: Route Report (#429), Check for Publication (#422), Delete Manuscript (#423, X1). The button shows only while one can act (D13: ManuscriptEditorViewModel.ShowsMoreActions). -->
+                <!-- Today's three items (Form1.ManuscriptPage.vb:815-828): Route Report (#429) and Check for Publication (#422) off until their builds, Delete Manuscript (#423, X1) built. The button shows only while one can act (D13: ManuscriptEditorViewModel.ShowsMoreActions). -->
                 <MenuItem x:Name="RouteReport" Header="Route Report..." IsEnabled="False"
                           AutomationProperties.AutomationId="Manuscript.More.RouteReport" />
                 <MenuItem x:Name="CheckForPublication" Header="Check for Publication..." IsEnabled="False"
                           AutomationProperties.AutomationId="Manuscript.More.CheckForPublication" />
                 <Separator />
-                <MenuItem x:Name="DeleteManuscript" Header="Delete Manuscript..." IsEnabled="False"
+                <!-- == Delete Manuscript (#423, build 8, CARDMENU): this item == -->
+                <!-- On while the library may be written now; off, saying why, otherwise (ManuscriptEditorViewModel.WhyNoDelete). -->
+                <MenuItem x:Name="DeleteManuscript" Header="Delete Manuscript..."
+                          Command="{Binding DeleteManuscriptCommand}"
+                          ToolTip.Tip="{Binding WhyNoDelete}"
+                          ToolTip.ServiceEnabled="{Binding WhyNoDelete, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                          ToolTip.ShowOnDisabled="True"
+                          AutomationProperties.HelpText="{Binding WhyNoDelete}"
                           AutomationProperties.AutomationId="Manuscript.More.Delete" />
               </MenuFlyout>
             </Button.Flyout>

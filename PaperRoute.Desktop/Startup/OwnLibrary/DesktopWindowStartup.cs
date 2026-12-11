@@ -99,7 +99,13 @@ public sealed class DesktopWindowStartup : IWindowStartupSteps
 
     public void HookInterfaceErrors()
     {
-        // E1 hooks Dispatcher.UIThread.UnhandledException here.
+        // == Unexpected errors (#421, build 6, ERRORS; E1): Dispatcher.UIThread.UnhandledException here ==
+        // A running app's start only (the classic lifetime's host): the tests'
+        // recording hosts leave the interface thread's errors to the test.
+        if (_host is ClassicDesktopHost)
+        {
+            _ = Errors.InterfaceErrors.Hook(() => Window, () => Shell, () => Session, () => _hold?.DataRoot, _host.Shutdown);
+        }
     }
 
     public Task<StorageReady?> PrepareStorageAsync() => _storage.RunAsync(_showFailure);
@@ -180,7 +186,13 @@ public sealed class DesktopWindowStartup : IWindowStartupSteps
 
     public void CheckForUpdates()
     {
-        // #435 starts the automatic update check here.
+        // == The automatic update check after start (#435, build 20, UPDATENOTICE) ==
+        // Once the main window has rendered (Form1.vb:4949-4955: 1.5 s after
+        // start); the offer itself keeps today's rules (CheckAtStartAsync).
+        if (Shell?.Updates is { } updates)
+        {
+            DispatcherTimer.RunOnce(() => _ = updates.CheckAtStartAsync(), TimeSpan.FromMilliseconds(1500));
+        }
     }
 
     public void EndStartup(int exitCode) => _host.Shutdown(exitCode);

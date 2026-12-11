@@ -6,20 +6,22 @@ namespace PaperRoute.ViewModels.Board;
 // Delete..., drawn in the danger colour. The Published shelf's menu has no
 // middle group.
 //
-// In the trial every item is off, with the tooltip "Not in the trial
-// (read-only)" (d1 1.2): the menu shows what today's offers and does nothing.
+// Each item names the card action it runs (CardAction, board design BD1);
+// whether it can act now, and why not, is the card's (CardViewModel.CanAct,
+// OffReason), read each time the menu opens, so these lists stay shared.
 public sealed class CardMenuItemViewModel
 {
     // Header of the line between groups (an Avalonia MenuItem draws "-" as a separator).
     public const string SeparatorHeader = "-";
 
-    private static readonly IReadOnlyList<CardMenuItemViewModel> s_pipeline = Build("Move to File Drawer...");
+    private static readonly IReadOnlyList<CardMenuItemViewModel> s_pipeline = Build(new("Move to File Drawer...", CardAction.MoveToFileDrawer));
     private static readonly IReadOnlyList<CardMenuItemViewModel> s_published = Build(middle: null);
-    private static readonly IReadOnlyList<CardMenuItemViewModel> s_fileDrawer = Build("Restore to Pipeline");
+    private static readonly IReadOnlyList<CardMenuItemViewModel> s_fileDrawer = Build(new("Restore to Pipeline", CardAction.RestoreToPipeline));
 
-    private CardMenuItemViewModel(string header, bool isDanger = false)
+    private CardMenuItemViewModel(string header, CardAction? action, bool isDanger = false)
     {
         Header = header;
+        Action = action;
         IsDanger = isDanger;
     }
 
@@ -27,13 +29,11 @@ public sealed class CardMenuItemViewModel
 
     public bool IsSeparator => Header == SeparatorHeader;
 
+    // The action the item runs; null for the line between groups.
+    public CardAction? Action { get; }
+
     // Delete... (Form1.vb:3545, DangerColor).
     public bool IsDanger { get; }
-
-    // Off in the trial (d1 1.2).
-    public bool IsEnabled => false;
-
-    public string? ToolTip => IsSeparator ? null : RailItemViewModel.NotInTrial;
 
     public override string ToString() => Header;
 
@@ -47,17 +47,17 @@ public sealed class CardMenuItemViewModel
         _ => s_published,
     };
 
-    private static List<CardMenuItemViewModel> Build(string? middle)
+    private static List<CardMenuItemViewModel> Build(CardMenuItemViewModel? middle)
     {
-        var items = new List<CardMenuItemViewModel> { new("Open"), new("View Route") };
+        var items = new List<CardMenuItemViewModel> { new("Open", CardAction.Open), new("View Route", CardAction.ViewRoute) };
         if (middle is not null)
         {
-            items.Add(new(SeparatorHeader));
-            items.Add(new(middle));
+            items.Add(new(SeparatorHeader, action: null));
+            items.Add(middle);
         }
 
-        items.Add(new(SeparatorHeader));
-        items.Add(new("Delete...", isDanger: true));
+        items.Add(new(SeparatorHeader, action: null));
+        items.Add(new("Delete...", CardAction.Delete, isDanger: true));
         return items;
     }
 }

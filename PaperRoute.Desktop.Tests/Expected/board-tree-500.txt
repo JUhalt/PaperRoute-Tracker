@@ -110,7 +110,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                 None | name="" | help="" | id="PART_TextPresenter" | tabstop=no | tab=-
                                             None | name="" | help="" | id="PART_ScrollBarsSeparator" | tabstop=no | tab=-
                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                        Button | name="Add Manuscript" | help="Not in the trial (read-only)" | id="AddManuscript" | tabstop=yes | tab=-
+                        Button | name="Add Manuscript" | help="" | id="AddManuscript" | tabstop=yes | tab=6
                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                             None | name="" | help="" | id="" | tabstop=no | tab=-
                     None | name="" | help="" | id="AttentionBar" | tabstop=no | tab=-
@@ -120,23 +120,23 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                           None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
                             None | name="" | help="" | id="" | tabstop=no | tab=-
                               None | name="" | help="" | id="" | tabstop=no | tab=-
-                                Button | name="5 overdue revisions" | help="Filter the board" | id="Chip.OverdueRevision" | tabstop=yes | tab=6
+                                Button | name="5 overdue revisions" | help="Filter the board" | id="Chip.OverdueRevision" | tabstop=yes | tab=7
                                   None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                     None | name="" | help="" | id="" | tabstop=no | tab=-
                               None | name="" | help="" | id="" | tabstop=no | tab=-
-                                Button | name="9 revisions due soon" | help="Filter the board" | id="Chip.RevisionDueSoon" | tabstop=yes | tab=7
+                                Button | name="9 revisions due soon" | help="Filter the board" | id="Chip.RevisionDueSoon" | tabstop=yes | tab=8
                                   None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                     None | name="" | help="" | id="" | tabstop=no | tab=-
                               None | name="" | help="" | id="" | tabstop=no | tab=-
-                                Button | name="53 waiting 90+ days" | help="Filter the board" | id="Chip.LongReview" | tabstop=yes | tab=8
+                                Button | name="53 waiting 90+ days" | help="Filter the board" | id="Chip.LongReview" | tabstop=yes | tab=9
                                   None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                     None | name="" | help="" | id="" | tabstop=no | tab=-
                               None | name="" | help="" | id="" | tabstop=no | tab=-
-                                Button | name="4 no target journal" | help="Filter the board" | id="Chip.MissingTargetJournal" | tabstop=yes | tab=9
+                                Button | name="4 no target journal" | help="Filter the board" | id="Chip.MissingTargetJournal" | tabstop=yes | tab=10
                                   None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                     None | name="" | help="" | id="" | tabstop=no | tab=-
                               None | name="" | help="" | id="" | tabstop=no | tab=-
-                      Hyperlink | name="View in Deadlines" | help="Opens the Deadlines page (Ctrl+4)." | id="ViewInDeadlines" | tabstop=yes | tab=10
+                      Hyperlink | name="View in Deadlines" | help="Opens the Deadlines page (Ctrl+4)." | id="ViewInDeadlines" | tabstop=yes | tab=11
                         None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                           None | name="" | help="" | id="" | tabstop=no | tab=-
                     None | name="" | help="" | id="ShelfBar" | tabstop=no | tab=-
@@ -145,7 +145,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                         None | name="" | help="" | id="" | tabstop=no | tab=-
                           None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
                             None | name="" | help="" | id="" | tabstop=no | tab=-
-                              TabItem | name="Pipeline (167)" | help="" | id="Shelf.Pipeline" | tabstop=yes | tab=11
+                              TabItem | name="Pipeline (167)" | help="" | id="Shelf.Pipeline" | tabstop=yes | tab=12
                                 None | name="" | help="" | id="PART_LayoutRoot" | tabstop=no | tab=-
                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                     None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -168,7 +168,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                         Text | name="File Drawer" | help="" | id="" | tabstop=no | tab=-
                                         Text | name="61" | help="" | id="" | tabstop=no | tab=-
                       None | name="" | help="" | id="ShelfTools" | tabstop=no | tab=-
-                        ComboBox | name="Filter by stage" | help="" | id="StageFilter" | tabstop=yes | tab=12
+                        ComboBox | name="Filter by stage" | help="" | id="StageFilter" | tabstop=yes | tab=13
                           None | name="" | help="" | id="" | tabstop=no | tab=-
                             None | name="" | help="" | id="" | tabstop=no | tab=-
                               None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -183,7 +183,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                           None | name="" | help="" | id="" | tabstop=no | tab=-
                                   Custom | name="" | help="" | id="PART_Popup" | tabstop=no | tab=-
-                        ComboBox | name="Sort the board" | help="" | id="BoardSort" | tabstop=yes | tab=13
+                        ComboBox | name="Sort the board" | help="" | id="BoardSort" | tabstop=yes | tab=14
                           None | name="" | help="" | id="" | tabstop=no | tab=-
                             None | name="" | help="" | id="" | tabstop=no | tab=-
                               None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -219,14 +219,14 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
                                                     Group | name="Synthetic 005: metacognitive judgments of learning, a survey" | help="" | id="Card[Synthetic 005: metacognitive judgments of learning, a survey#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        Hyperlink | name="Synthetic 005: metacognitive judgments of learning, a survey" | help="Under Review, Waiting 115 days, Fictional Journal 02, 1st journal" | id="Card[Synthetic 005: metacognitive judgments of learning, a survey#0].Title" | tabstop=yes | tab=14
+                                                        Hyperlink | name="Synthetic 005: metacognitive judgments of learning, a survey" | help="Under Review, Waiting 115 days, Fictional Journal 02, 1st journal" | id="Card[Synthetic 005: metacognitive judgments of learning, a survey#0].Title" | tabstop=yes | tab=15
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                             Text | name="Synthetic 005: metacognitive judgments of learning, a survey" | help="" | id="TitleText" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
                                                             Text | name="UNDER REVIEW" | help="" | id="StageText" | tabstop=no | tab=-
                                                           Text | name="Waiting 115 days" | help="Waiting 115 days" | id="Status" | tabstop=no | tab=-
-                                                          Button | name="More actions for Synthetic 005: metacognitive judgments of learning, a survey" | help="" | id="Card[Synthetic 005: metacognitive judgments of learning, a survey#0].More" | tabstop=yes | tab=15
+                                                          Button | name="More actions for Synthetic 005: metacognitive judgments of learning, a survey" | help="" | id="Card[Synthetic 005: metacognitive judgments of learning, a survey#0].More" | tabstop=yes | tab=16
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -241,7 +241,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                                     None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           Text | name="1st journal" | help="" | id="RouteText" | tabstop=no | tab=-
-                                                          Hyperlink | name="View route for Synthetic 005: metacognitive judgments of learning, a survey" | help="" | id="Card[Synthetic 005: metacognitive judgments of learning, a survey#0].Route" | tabstop=yes | tab=16
+                                                          Hyperlink | name="View route for Synthetic 005: metacognitive judgments of learning, a survey" | help="" | id="Card[Synthetic 005: metacognitive judgments of learning, a survey#0].Route" | tabstop=yes | tab=17
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                               Group | name="" | help="" | id="" | tabstop=no | tab=-
@@ -249,14 +249,14 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
                                                     Group | name="Synthetic 009: test anxiety and performance, a field experiment" | help="" | id="Card[Synthetic 009: test anxiety and performance, a field experiment#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        Hyperlink | name="Synthetic 009: test anxiety and performance, a field experiment" | help="Under Review, Waiting 267 days, Fictional Journal 06, 1st journal" | id="Card[Synthetic 009: test anxiety and performance, a field experiment#0].Title" | tabstop=yes | tab=17
+                                                        Hyperlink | name="Synthetic 009: test anxiety and performance, a field experiment" | help="Under Review, Waiting 267 days, Fictional Journal 06, 1st journal" | id="Card[Synthetic 009: test anxiety and performance, a field experiment#0].Title" | tabstop=yes | tab=18
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                             Text | name="Synthetic 009: test anxiety and performance, a field experiment" | help="" | id="TitleText" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
                                                             Text | name="UNDER REVIEW" | help="" | id="StageText" | tabstop=no | tab=-
                                                           Text | name="Waiting 267 days" | help="Waiting 267 days" | id="Status" | tabstop=no | tab=-
-                                                          Button | name="More actions for Synthetic 009: test anxiety and performance, a field experiment" | help="" | id="Card[Synthetic 009: test anxiety and performance, a field experiment#0].More" | tabstop=yes | tab=18
+                                                          Button | name="More actions for Synthetic 009: test anxiety and performance, a field experiment" | help="" | id="Card[Synthetic 009: test anxiety and performance, a field experiment#0].More" | tabstop=yes | tab=19
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -271,7 +271,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                                     None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           Text | name="1st journal" | help="" | id="RouteText" | tabstop=no | tab=-
-                                                          Hyperlink | name="View route for Synthetic 009: test anxiety and performance, a field experiment" | help="" | id="Card[Synthetic 009: test anxiety and performance, a field experiment#0].Route" | tabstop=yes | tab=19
+                                                          Hyperlink | name="View route for Synthetic 009: test anxiety and performance, a field experiment" | help="" | id="Card[Synthetic 009: test anxiety and performance, a field experiment#0].Route" | tabstop=yes | tab=20
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                               Group | name="" | help="" | id="" | tabstop=no | tab=-
@@ -279,14 +279,14 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
                                                     Group | name="Synthetic 010: self-control and course persistence, a multilevel analysis" | help="" | id="Card[Synthetic 010: self-control and course persistence, a multilevel analysis#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        Hyperlink | name="Synthetic 010: self-control and course persistence, a multilevel analysis" | help="Draft, 190 days, Fictional Journal 02, 1 journal · 1 rejection" | id="Card[Synthetic 010: self-control and course persistence, a multilevel analysis#0].Title" | tabstop=yes | tab=20
+                                                        Hyperlink | name="Synthetic 010: self-control and course persistence, a multilevel analysis" | help="Draft, 190 days, Fictional Journal 02, 1 journal · 1 rejection" | id="Card[Synthetic 010: self-control and course persistence, a multilevel analysis#0].Title" | tabstop=yes | tab=21
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                             Text | name="Synthetic 010: self-control and course persistence, a multilevel analysis" | help="" | id="TitleText" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
                                                             Text | name="DRAFT" | help="" | id="StageText" | tabstop=no | tab=-
                                                           Text | name="190 days" | help="190 days" | id="Status" | tabstop=no | tab=-
-                                                          Button | name="More actions for Synthetic 010: self-control and course persistence, a multilevel analysis" | help="" | id="Card[Synthetic 010: self-control and course persistence, a multilevel analysis#0].More" | tabstop=yes | tab=21
+                                                          Button | name="More actions for Synthetic 010: self-control and course persistence, a multilevel analysis" | help="" | id="Card[Synthetic 010: self-control and course persistence, a multilevel analysis#0].More" | tabstop=yes | tab=22
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -301,7 +301,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                                     None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           Text | name="1 journal · 1 rejection" | help="" | id="RouteText" | tabstop=no | tab=-
-                                                          Hyperlink | name="View route for Synthetic 010: self-control and course persistence, a multilevel analysis" | help="" | id="Card[Synthetic 010: self-control and course persistence, a multilevel analysis#0].Route" | tabstop=yes | tab=22
+                                                          Hyperlink | name="View route for Synthetic 010: self-control and course persistence, a multilevel analysis" | help="" | id="Card[Synthetic 010: self-control and course persistence, a multilevel analysis#0].Route" | tabstop=yes | tab=23
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                             None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -310,14 +310,14 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
                                                     Group | name="Synthetic 012: feedback timing in classroom learning, a null result" | help="" | id="Card[Synthetic 012: feedback timing in classroom learning, a null result#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        Hyperlink | name="Synthetic 012: feedback timing in classroom learning, a null result" | help="Submitted, Waiting 107 days, Fictional Journal 09, 2nd journal · 1 rejection" | id="Card[Synthetic 012: feedback timing in classroom learning, a null result#0].Title" | tabstop=yes | tab=23
+                                                        Hyperlink | name="Synthetic 012: feedback timing in classroom learning, a null result" | help="Submitted, Waiting 107 days, Fictional Journal 09, 2nd journal · 1 rejection" | id="Card[Synthetic 012: feedback timing in classroom learning, a null result#0].Title" | tabstop=yes | tab=24
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                             Text | name="Synthetic 012: feedback timing in classroom learning, a null result" | help="" | id="TitleText" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
                                                             Text | name="SUBMITTED" | help="" | id="StageText" | tabstop=no | tab=-
                                                           Text | name="Waiting 107 days" | help="Waiting 107 days" | id="Status" | tabstop=no | tab=-
-                                                          Button | name="More actions for Synthetic 012: feedback timing in classroom learning, a null result" | help="" | id="Card[Synthetic 012: feedback timing in classroom learning, a null result#0].More" | tabstop=yes | tab=24
+                                                          Button | name="More actions for Synthetic 012: feedback timing in classroom learning, a null result" | help="" | id="Card[Synthetic 012: feedback timing in classroom learning, a null result#0].More" | tabstop=yes | tab=25
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -334,7 +334,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                                     None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           Text | name="2nd journal · 1 rejection" | help="" | id="RouteText" | tabstop=no | tab=-
-                                                          Hyperlink | name="View route for Synthetic 012: feedback timing in classroom learning, a null result" | help="" | id="Card[Synthetic 012: feedback timing in classroom learning, a null result#0].Route" | tabstop=yes | tab=25
+                                                          Hyperlink | name="View route for Synthetic 012: feedback timing in classroom learning, a null result" | help="" | id="Card[Synthetic 012: feedback timing in classroom learning, a null result#0].Route" | tabstop=yes | tab=26
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                               Group | name="" | help="" | id="" | tabstop=no | tab=-
@@ -342,14 +342,14 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
                                                     Group | name="Synthetic 013: working memory training and transfer, a multilevel analysis" | help="" | id="Card[Synthetic 013: working memory training and transfer, a multilevel analysis#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        Hyperlink | name="Synthetic 013: working memory training and transfer, a multilevel analysis" | help="Draft, 64 days, Fictional Journal 12, Not yet submitted" | id="Card[Synthetic 013: working memory training and transfer, a multilevel analysis#0].Title" | tabstop=yes | tab=26
+                                                        Hyperlink | name="Synthetic 013: working memory training and transfer, a multilevel analysis" | help="Draft, 64 days, Fictional Journal 12, Not yet submitted" | id="Card[Synthetic 013: working memory training and transfer, a multilevel analysis#0].Title" | tabstop=yes | tab=27
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                             Text | name="Synthetic 013: working memory training and transfer, a multilevel analysis" | help="" | id="TitleText" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
                                                             Text | name="DRAFT" | help="" | id="StageText" | tabstop=no | tab=-
                                                           Text | name="64 days" | help="64 days" | id="Status" | tabstop=no | tab=-
-                                                          Button | name="More actions for Synthetic 013: working memory training and transfer, a multilevel analysis" | help="" | id="Card[Synthetic 013: working memory training and transfer, a multilevel analysis#0].More" | tabstop=yes | tab=27
+                                                          Button | name="More actions for Synthetic 013: working memory training and transfer, a multilevel analysis" | help="" | id="Card[Synthetic 013: working memory training and transfer, a multilevel analysis#0].More" | tabstop=yes | tab=28
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -358,7 +358,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           Text | name="Not yet submitted" | help="" | id="RouteText" | tabstop=no | tab=-
-                                                          Hyperlink | name="View route for Synthetic 013: working memory training and transfer, a multilevel analysis" | help="" | id="Card[Synthetic 013: working memory training and transfer, a multilevel analysis#0].Route" | tabstop=yes | tab=28
+                                                          Hyperlink | name="View route for Synthetic 013: working memory training and transfer, a multilevel analysis" | help="" | id="Card[Synthetic 013: working memory training and transfer, a multilevel analysis#0].Route" | tabstop=yes | tab=29
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                               Group | name="" | help="" | id="" | tabstop=no | tab=-
@@ -366,14 +366,14 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
                                                     Group | name="Synthetic 014: attention lapses during long lectures, a multilevel analysis" | help="" | id="Card[Synthetic 014: attention lapses during long lectures, a multilevel analysis#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        Hyperlink | name="Synthetic 014: attention lapses during long lectures, a multilevel analysis" | help="Under Review, Waiting 256 days, Fictional Journal 04, 1st journal" | id="Card[Synthetic 014: attention lapses during long lectures, a multilevel analysis#0].Title" | tabstop=yes | tab=29
+                                                        Hyperlink | name="Synthetic 014: attention lapses during long lectures, a multilevel analysis" | help="Under Review, Waiting 256 days, Fictional Journal 04, 1st journal" | id="Card[Synthetic 014: attention lapses during long lectures, a multilevel analysis#0].Title" | tabstop=yes | tab=30
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                             Text | name="Synthetic 014: attention lapses during long lectures, a multilevel analysis" | help="" | id="TitleText" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
                                                             Text | name="UNDER REVIEW" | help="" | id="StageText" | tabstop=no | tab=-
                                                           Text | name="Waiting 256 days" | help="Waiting 256 days" | id="Status" | tabstop=no | tab=-
-                                                          Button | name="More actions for Synthetic 014: attention lapses during long lectures, a multilevel analysis" | help="" | id="Card[Synthetic 014: attention lapses during long lectures, a multilevel analysis#0].More" | tabstop=yes | tab=30
+                                                          Button | name="More actions for Synthetic 014: attention lapses during long lectures, a multilevel analysis" | help="" | id="Card[Synthetic 014: attention lapses during long lectures, a multilevel analysis#0].More" | tabstop=yes | tab=31
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -388,7 +388,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                                     None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           Text | name="1st journal" | help="" | id="RouteText" | tabstop=no | tab=-
-                                                          Hyperlink | name="View route for Synthetic 014: attention lapses during long lectures, a multilevel analysis" | help="" | id="Card[Synthetic 014: attention lapses during long lectures, a multilevel analysis#0].Route" | tabstop=yes | tab=31
+                                                          Hyperlink | name="View route for Synthetic 014: attention lapses during long lectures, a multilevel analysis" | help="" | id="Card[Synthetic 014: attention lapses during long lectures, a multilevel analysis#0].Route" | tabstop=yes | tab=32
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                             None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -397,14 +397,14 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
                                                     Group | name="Synthetic 018: metacognitive judgments of learning, a multilevel analysis" | help="" | id="Card[Synthetic 018: metacognitive judgments of learning, a multilevel analysis#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        Hyperlink | name="Synthetic 018: metacognitive judgments of learning, a multilevel analysis" | help="Idea, added 182 days ago, Fictional Journal 09, Not yet submitted" | id="Card[Synthetic 018: metacognitive judgments of learning, a multilevel analysis#0].Title" | tabstop=yes | tab=32
+                                                        Hyperlink | name="Synthetic 018: metacognitive judgments of learning, a multilevel analysis" | help="Idea, added 182 days ago, Fictional Journal 09, Not yet submitted" | id="Card[Synthetic 018: metacognitive judgments of learning, a multilevel analysis#0].Title" | tabstop=yes | tab=33
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                             Text | name="Synthetic 018: metacognitive judgments of learning, a multilevel analysis" | help="" | id="TitleText" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
                                                             Text | name="IDEA" | help="" | id="StageText" | tabstop=no | tab=-
                                                           Text | name="added 182 days ago" | help="added 182 days ago" | id="Status" | tabstop=no | tab=-
-                                                          Button | name="More actions for Synthetic 018: metacognitive judgments of learning, a multilevel analysis" | help="" | id="Card[Synthetic 018: metacognitive judgments of learning, a multilevel analysis#0].More" | tabstop=yes | tab=33
+                                                          Button | name="More actions for Synthetic 018: metacognitive judgments of learning, a multilevel analysis" | help="" | id="Card[Synthetic 018: metacognitive judgments of learning, a multilevel analysis#0].More" | tabstop=yes | tab=34
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -413,7 +413,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           Text | name="Not yet submitted" | help="" | id="RouteText" | tabstop=no | tab=-
-                                                          Hyperlink | name="View route for Synthetic 018: metacognitive judgments of learning, a multilevel analysis" | help="" | id="Card[Synthetic 018: metacognitive judgments of learning, a multilevel analysis#0].Route" | tabstop=yes | tab=34
+                                                          Hyperlink | name="View route for Synthetic 018: metacognitive judgments of learning, a multilevel analysis" | help="" | id="Card[Synthetic 018: metacognitive judgments of learning, a multilevel analysis#0].Route" | tabstop=yes | tab=35
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                               Group | name="" | help="" | id="" | tabstop=no | tab=-
@@ -421,14 +421,14 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
                                                     Group | name="Synthetic 021: attention lapses during long lectures, a null result" | help="" | id="Card[Synthetic 021: attention lapses during long lectures, a null result#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        Hyperlink | name="Synthetic 021: attention lapses during long lectures, a null result" | help="Revision, Revision overdue by 7 days, Fictional Journal 02, 2nd journal · minor revision" | id="Card[Synthetic 021: attention lapses during long lectures, a null result#0].Title" | tabstop=yes | tab=35
+                                                        Hyperlink | name="Synthetic 021: attention lapses during long lectures, a null result" | help="Revision, Revision overdue by 7 days, Fictional Journal 02, 2nd journal · minor revision" | id="Card[Synthetic 021: attention lapses during long lectures, a null result#0].Title" | tabstop=yes | tab=36
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                             Text | name="Synthetic 021: attention lapses during long lectures, a null result" | help="" | id="TitleText" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
                                                             Text | name="REVISION" | help="" | id="StageText" | tabstop=no | tab=-
                                                           Text | name="Revision overdue by 7 days" | help="Revision overdue by 7 days" | id="Status" | tabstop=no | tab=-
-                                                          Button | name="More actions for Synthetic 021: attention lapses during long lectures, a null result" | help="" | id="Card[Synthetic 021: attention lapses during long lectures, a null result#0].More" | tabstop=yes | tab=36
+                                                          Button | name="More actions for Synthetic 021: attention lapses during long lectures, a null result" | help="" | id="Card[Synthetic 021: attention lapses during long lectures, a null result#0].More" | tabstop=yes | tab=37
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -445,7 +445,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                                     None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           Text | name="2nd journal · minor revision" | help="" | id="RouteText" | tabstop=no | tab=-
-                                                          Hyperlink | name="View route for Synthetic 021: attention lapses during long lectures, a null result" | help="" | id="Card[Synthetic 021: attention lapses during long lectures, a null result#0].Route" | tabstop=yes | tab=37
+                                                          Hyperlink | name="View route for Synthetic 021: attention lapses during long lectures, a null result" | help="" | id="Card[Synthetic 021: attention lapses during long lectures, a null result#0].Route" | tabstop=yes | tab=38
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                               Group | name="" | help="" | id="" | tabstop=no | tab=-
@@ -453,14 +453,14 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
                                                     Group | name="Synthetic 023: handwriting and note quality, a null result" | help="" | id="Card[Synthetic 023: handwriting and note quality, a null result#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        Hyperlink | name="Synthetic 023: handwriting and note quality, a null result" | help="Draft, 28 days, Fictional Journal 10, 1 journal · 1 rejection" | id="Card[Synthetic 023: handwriting and note quality, a null result#0].Title" | tabstop=yes | tab=38
+                                                        Hyperlink | name="Synthetic 023: handwriting and note quality, a null result" | help="Draft, 28 days, Fictional Journal 10, 1 journal · 1 rejection" | id="Card[Synthetic 023: handwriting and note quality, a null result#0].Title" | tabstop=yes | tab=39
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                             Text | name="Synthetic 023: handwriting and note quality, a null result" | help="" | id="TitleText" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
                                                             Text | name="DRAFT" | help="" | id="StageText" | tabstop=no | tab=-
                                                           Text | name="28 days" | help="28 days" | id="Status" | tabstop=no | tab=-
-                                                          Button | name="More actions for Synthetic 023: handwriting and note quality, a null result" | help="" | id="Card[Synthetic 023: handwriting and note quality, a null result#0].More" | tabstop=yes | tab=39
+                                                          Button | name="More actions for Synthetic 023: handwriting and note quality, a null result" | help="" | id="Card[Synthetic 023: handwriting and note quality, a null result#0].More" | tabstop=yes | tab=40
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -475,7 +475,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                                     None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           Text | name="1 journal · 1 rejection" | help="" | id="RouteText" | tabstop=no | tab=-
-                                                          Hyperlink | name="View route for Synthetic 023: handwriting and note quality, a null result" | help="" | id="Card[Synthetic 023: handwriting and note quality, a null result#0].Route" | tabstop=yes | tab=40
+                                                          Hyperlink | name="View route for Synthetic 023: handwriting and note quality, a null result" | help="" | id="Card[Synthetic 023: handwriting and note quality, a null result#0].Route" | tabstop=yes | tab=41
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                             None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -484,14 +484,14 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
                                                     Group | name="Synthetic 026: spacing effects in vocabulary learning, a survey" | help="" | id="Card[Synthetic 026: spacing effects in vocabulary learning, a survey#0]" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        Hyperlink | name="Synthetic 026: spacing effects in vocabulary learning, a survey" | help="Revision, 362 days, Fictional Journal 02, 1st journal · minor revision" | id="Card[Synthetic 026: spacing effects in vocabulary learning, a survey#0].Title" | tabstop=yes | tab=41
+                                                        Hyperlink | name="Synthetic 026: spacing effects in vocabulary learning, a survey" | help="Revision, 362 days, Fictional Journal 02, 1st journal · minor revision" | id="Card[Synthetic 026: spacing effects in vocabulary learning, a survey#0].Title" | tabstop=yes | tab=42
                                                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                             Text | name="Synthetic 026: spacing effects in vocabulary learning, a survey" | help="" | id="TitleText" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
                                                             Text | name="REVISION" | help="" | id="StageText" | tabstop=no | tab=-
                                                           Text | name="362 days" | help="362 days" | id="Status" | tabstop=no | tab=-
-                                                          Button | name="More actions for Synthetic 026: spacing effects in vocabulary learning, a survey" | help="" | id="Card[Synthetic 026: spacing effects in vocabulary learning, a survey#0].More" | tabstop=yes | tab=42
+                                                          Button | name="More actions for Synthetic 026: spacing effects in vocabulary learning, a survey" | help="" | id="Card[Synthetic 026: spacing effects in vocabulary learning, a survey#0].More" | tabstop=yes | tab=43
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -506,7 +506,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                                     None | name="" | help="" | id="" | tabstop=no | tab=-
                                                           Text | name="1st journal · minor revision" | help="" | id="RouteText" | tabstop=no | tab=-
-                                                          Hyperlink | name="View route for Synthetic 026: spacing effects in vocabulary learning, a survey" | help="" | id="Card[Synthetic 026: spacing effects in vocabulary learning, a survey#0].Route" | tabstop=yes | tab=43
+                                                          Hyperlink | name="View route for Synthetic 026: spacing effects in vocabulary learning, a survey" | help="" | id="Card[Synthetic 026: spacing effects in vocabulary learning, a survey#0].Route" | tabstop=yes | tab=-
                                                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                               Group | name="" | help="" | id="" | tabstop=no | tab=-
@@ -886,41 +886,41 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
 3 | Button | Button | name="Settings" | id="Rail.Settings"
 4 | Button | Button | name="Help" | id="Rail.Help"
 5 | TextBox | Edit | name="Search the board (Ctrl+F)" | id="BoardSearch"
-6 | Button | Button | name="5 overdue revisions" | id="Chip.OverdueRevision"
-7 | Button | Button | name="9 revisions due soon" | id="Chip.RevisionDueSoon"
-8 | Button | Button | name="53 waiting 90+ days" | id="Chip.LongReview"
-9 | Button | Button | name="4 no target journal" | id="Chip.MissingTargetJournal"
-10 | Button | Hyperlink | name="View in Deadlines" | id="ViewInDeadlines"
-11 | ShelfTabItem | TabItem | name="Pipeline (167)" | id="Shelf.Pipeline"
-12 | ComboBox | ComboBox | name="Filter by stage" | id="StageFilter"
-13 | ComboBox | ComboBox | name="Sort the board" | id="BoardSort"
-14 | Button | Hyperlink | name="Synthetic 005: metacognitive judgments of learning, a survey" | id="Card[Synthetic 005: metacognitive judgments of learning, a survey#0].Title"
-15 | Button | Button | name="More actions for Synthetic 005: metacognitive judgments of learning, a survey" | id="Card[Synthetic 005: metacognitive judgments of learning, a survey#0].More"
-16 | Button | Hyperlink | name="View route for Synthetic 005: metacognitive judgments of learning, a survey" | id="Card[Synthetic 005: metacognitive judgments of learning, a survey#0].Route"
-17 | Button | Hyperlink | name="Synthetic 009: test anxiety and performance, a field experiment" | id="Card[Synthetic 009: test anxiety and performance, a field experiment#0].Title"
-18 | Button | Button | name="More actions for Synthetic 009: test anxiety and performance, a field experiment" | id="Card[Synthetic 009: test anxiety and performance, a field experiment#0].More"
-19 | Button | Hyperlink | name="View route for Synthetic 009: test anxiety and performance, a field experiment" | id="Card[Synthetic 009: test anxiety and performance, a field experiment#0].Route"
-20 | Button | Hyperlink | name="Synthetic 010: self-control and course persistence, a multilevel analysis" | id="Card[Synthetic 010: self-control and course persistence, a multilevel analysis#0].Title"
-21 | Button | Button | name="More actions for Synthetic 010: self-control and course persistence, a multilevel analysis" | id="Card[Synthetic 010: self-control and course persistence, a multilevel analysis#0].More"
-22 | Button | Hyperlink | name="View route for Synthetic 010: self-control and course persistence, a multilevel analysis" | id="Card[Synthetic 010: self-control and course persistence, a multilevel analysis#0].Route"
-23 | Button | Hyperlink | name="Synthetic 012: feedback timing in classroom learning, a null result" | id="Card[Synthetic 012: feedback timing in classroom learning, a null result#0].Title"
-24 | Button | Button | name="More actions for Synthetic 012: feedback timing in classroom learning, a null result" | id="Card[Synthetic 012: feedback timing in classroom learning, a null result#0].More"
-25 | Button | Hyperlink | name="View route for Synthetic 012: feedback timing in classroom learning, a null result" | id="Card[Synthetic 012: feedback timing in classroom learning, a null result#0].Route"
-26 | Button | Hyperlink | name="Synthetic 013: working memory training and transfer, a multilevel analysis" | id="Card[Synthetic 013: working memory training and transfer, a multilevel analysis#0].Title"
-27 | Button | Button | name="More actions for Synthetic 013: working memory training and transfer, a multilevel analysis" | id="Card[Synthetic 013: working memory training and transfer, a multilevel analysis#0].More"
-28 | Button | Hyperlink | name="View route for Synthetic 013: working memory training and transfer, a multilevel analysis" | id="Card[Synthetic 013: working memory training and transfer, a multilevel analysis#0].Route"
-29 | Button | Hyperlink | name="Synthetic 014: attention lapses during long lectures, a multilevel analysis" | id="Card[Synthetic 014: attention lapses during long lectures, a multilevel analysis#0].Title"
-30 | Button | Button | name="More actions for Synthetic 014: attention lapses during long lectures, a multilevel analysis" | id="Card[Synthetic 014: attention lapses during long lectures, a multilevel analysis#0].More"
-31 | Button | Hyperlink | name="View route for Synthetic 014: attention lapses during long lectures, a multilevel analysis" | id="Card[Synthetic 014: attention lapses during long lectures, a multilevel analysis#0].Route"
-32 | Button | Hyperlink | name="Synthetic 018: metacognitive judgments of learning, a multilevel analysis" | id="Card[Synthetic 018: metacognitive judgments of learning, a multilevel analysis#0].Title"
-33 | Button | Button | name="More actions for Synthetic 018: metacognitive judgments of learning, a multilevel analysis" | id="Card[Synthetic 018: metacognitive judgments of learning, a multilevel analysis#0].More"
-34 | Button | Hyperlink | name="View route for Synthetic 018: metacognitive judgments of learning, a multilevel analysis" | id="Card[Synthetic 018: metacognitive judgments of learning, a multilevel analysis#0].Route"
-35 | Button | Hyperlink | name="Synthetic 021: attention lapses during long lectures, a null result" | id="Card[Synthetic 021: attention lapses during long lectures, a null result#0].Title"
-36 | Button | Button | name="More actions for Synthetic 021: attention lapses during long lectures, a null result" | id="Card[Synthetic 021: attention lapses during long lectures, a null result#0].More"
-37 | Button | Hyperlink | name="View route for Synthetic 021: attention lapses during long lectures, a null result" | id="Card[Synthetic 021: attention lapses during long lectures, a null result#0].Route"
-38 | Button | Hyperlink | name="Synthetic 023: handwriting and note quality, a null result" | id="Card[Synthetic 023: handwriting and note quality, a null result#0].Title"
-39 | Button | Button | name="More actions for Synthetic 023: handwriting and note quality, a null result" | id="Card[Synthetic 023: handwriting and note quality, a null result#0].More"
-40 | Button | Hyperlink | name="View route for Synthetic 023: handwriting and note quality, a null result" | id="Card[Synthetic 023: handwriting and note quality, a null result#0].Route"
-41 | Button | Hyperlink | name="Synthetic 026: spacing effects in vocabulary learning, a survey" | id="Card[Synthetic 026: spacing effects in vocabulary learning, a survey#0].Title"
-42 | Button | Button | name="More actions for Synthetic 026: spacing effects in vocabulary learning, a survey" | id="Card[Synthetic 026: spacing effects in vocabulary learning, a survey#0].More"
-43 | Button | Hyperlink | name="View route for Synthetic 026: spacing effects in vocabulary learning, a survey" | id="Card[Synthetic 026: spacing effects in vocabulary learning, a survey#0].Route"
+6 | Button | Button | name="Add Manuscript" | id="AddManuscript"
+7 | Button | Button | name="5 overdue revisions" | id="Chip.OverdueRevision"
+8 | Button | Button | name="9 revisions due soon" | id="Chip.RevisionDueSoon"
+9 | Button | Button | name="53 waiting 90+ days" | id="Chip.LongReview"
+10 | Button | Button | name="4 no target journal" | id="Chip.MissingTargetJournal"
+11 | Button | Hyperlink | name="View in Deadlines" | id="ViewInDeadlines"
+12 | ShelfTabItem | TabItem | name="Pipeline (167)" | id="Shelf.Pipeline"
+13 | ComboBox | ComboBox | name="Filter by stage" | id="StageFilter"
+14 | ComboBox | ComboBox | name="Sort the board" | id="BoardSort"
+15 | Button | Hyperlink | name="Synthetic 005: metacognitive judgments of learning, a survey" | id="Card[Synthetic 005: metacognitive judgments of learning, a survey#0].Title"
+16 | Button | Button | name="More actions for Synthetic 005: metacognitive judgments of learning, a survey" | id="Card[Synthetic 005: metacognitive judgments of learning, a survey#0].More"
+17 | Button | Hyperlink | name="View route for Synthetic 005: metacognitive judgments of learning, a survey" | id="Card[Synthetic 005: metacognitive judgments of learning, a survey#0].Route"
+18 | Button | Hyperlink | name="Synthetic 009: test anxiety and performance, a field experiment" | id="Card[Synthetic 009: test anxiety and performance, a field experiment#0].Title"
+19 | Button | Button | name="More actions for Synthetic 009: test anxiety and performance, a field experiment" | id="Card[Synthetic 009: test anxiety and performance, a field experiment#0].More"
+20 | Button | Hyperlink | name="View route for Synthetic 009: test anxiety and performance, a field experiment" | id="Card[Synthetic 009: test anxiety and performance, a field experiment#0].Route"
+21 | Button | Hyperlink | name="Synthetic 010: self-control and course persistence, a multilevel analysis" | id="Card[Synthetic 010: self-control and course persistence, a multilevel analysis#0].Title"
+22 | Button | Button | name="More actions for Synthetic 010: self-control and course persistence, a multilevel analysis" | id="Card[Synthetic 010: self-control and course persistence, a multilevel analysis#0].More"
+23 | Button | Hyperlink | name="View route for Synthetic 010: self-control and course persistence, a multilevel analysis" | id="Card[Synthetic 010: self-control and course persistence, a multilevel analysis#0].Route"
+24 | Button | Hyperlink | name="Synthetic 012: feedback timing in classroom learning, a null result" | id="Card[Synthetic 012: feedback timing in classroom learning, a null result#0].Title"
+25 | Button | Button | name="More actions for Synthetic 012: feedback timing in classroom learning, a null result" | id="Card[Synthetic 012: feedback timing in classroom learning, a null result#0].More"
+26 | Button | Hyperlink | name="View route for Synthetic 012: feedback timing in classroom learning, a null result" | id="Card[Synthetic 012: feedback timing in classroom learning, a null result#0].Route"
+27 | Button | Hyperlink | name="Synthetic 013: working memory training and transfer, a multilevel analysis" | id="Card[Synthetic 013: working memory training and transfer, a multilevel analysis#0].Title"
+28 | Button | Button | name="More actions for Synthetic 013: working memory training and transfer, a multilevel analysis" | id="Card[Synthetic 013: working memory training and transfer, a multilevel analysis#0].More"
+29 | Button | Hyperlink | name="View route for Synthetic 013: working memory training and transfer, a multilevel analysis" | id="Card[Synthetic 013: working memory training and transfer, a multilevel analysis#0].Route"
+30 | Button | Hyperlink | name="Synthetic 014: attention lapses during long lectures, a multilevel analysis" | id="Card[Synthetic 014: attention lapses during long lectures, a multilevel analysis#0].Title"
+31 | Button | Button | name="More actions for Synthetic 014: attention lapses during long lectures, a multilevel analysis" | id="Card[Synthetic 014: attention lapses during long lectures, a multilevel analysis#0].More"
+32 | Button | Hyperlink | name="View route for Synthetic 014: attention lapses during long lectures, a multilevel analysis" | id="Card[Synthetic 014: attention lapses during long lectures, a multilevel analysis#0].Route"
+33 | Button | Hyperlink | name="Synthetic 018: metacognitive judgments of learning, a multilevel analysis" | id="Card[Synthetic 018: metacognitive judgments of learning, a multilevel analysis#0].Title"
+34 | Button | Button | name="More actions for Synthetic 018: metacognitive judgments of learning, a multilevel analysis" | id="Card[Synthetic 018: metacognitive judgments of learning, a multilevel analysis#0].More"
+35 | Button | Hyperlink | name="View route for Synthetic 018: metacognitive judgments of learning, a multilevel analysis" | id="Card[Synthetic 018: metacognitive judgments of learning, a multilevel analysis#0].Route"
+36 | Button | Hyperlink | name="Synthetic 021: attention lapses during long lectures, a null result" | id="Card[Synthetic 021: attention lapses during long lectures, a null result#0].Title"
+37 | Button | Button | name="More actions for Synthetic 021: attention lapses during long lectures, a null result" | id="Card[Synthetic 021: attention lapses during long lectures, a null result#0].More"
+38 | Button | Hyperlink | name="View route for Synthetic 021: attention lapses during long lectures, a null result" | id="Card[Synthetic 021: attention lapses during long lectures, a null result#0].Route"
+39 | Button | Hyperlink | name="Synthetic 023: handwriting and note quality, a null result" | id="Card[Synthetic 023: handwriting and note quality, a null result#0].Title"
+40 | Button | Button | name="More actions for Synthetic 023: handwriting and note quality, a null result" | id="Card[Synthetic 023: handwriting and note quality, a null result#0].More"
+41 | Button | Hyperlink | name="View route for Synthetic 023: handwriting and note quality, a null result" | id="Card[Synthetic 023: handwriting and note quality, a null result#0].Route"
+42 | Button | Hyperlink | name="Synthetic 026: spacing effects in vocabulary learning, a survey" | id="Card[Synthetic 026: spacing effects in vocabulary learning, a survey#0].Title"
+43 | Button | Button | name="More actions for Synthetic 026: spacing effects in vocabulary learning, a survey" | id="Card[Synthetic 026: spacing effects in vocabulary learning, a survey#0].More"

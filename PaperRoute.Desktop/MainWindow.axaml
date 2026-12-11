@@ -20,13 +20,17 @@
     the start and 960x680 at the least, both capped to the screen's working
     area when the window is made (MainWindow.axaml.cs), centred, and the
     rail's logo as its icon.
-    The parts are declared in the order of the tree and of Tab (shell design
-    6; B6a): banner, rail (brand, pages, then Online, Settings and Help), the
-    page, then the strip. A grid places them where today's window has them.
+    The parts are declared in the order of the tree (shell design 6; B6a):
+    banner, rail (brand, pages, then Online, Settings and Help), the page,
+    then the strip. A grid places them where today's window has them. Tab
+    goes rail, page, strip, then the banner: each part is a Local Tab group
+    with its TabIndex below, as a TabIndex counts only between groups. Today's
+    window adds the banner after the shell (Form1.vb:673), so the example's
+    "Return to My Library" is its last Tab stop, never its first.
   -->
   <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,*,Auto">
 
-    <Border x:Name="Banner" Grid.ColumnSpan="2" Classes="banner"
+    <Border x:Name="Banner" Grid.ColumnSpan="2" Classes="banner" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="3"
             IsVisible="{Binding ShowsBanner, FallbackValue=True}"
             AutomationProperties.AutomationId="Banner"
             AutomationProperties.Name="{Binding BannerName}"
@@ -34,7 +38,7 @@
       <TextBlock x:Name="BannerText" Margin="0,4" Text="{Binding BannerText}" />
     </Border>
 
-    <Border x:Name="Rail" Grid.Row="1" Grid.RowSpan="2" Classes="rail-column">
+    <Border x:Name="Rail" Grid.Row="1" Grid.RowSpan="2" Classes="rail-column" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="0">
       <Grid RowDefinitions="Auto,*,Auto">
 
         <!-- Brand: the logo, the name, the tagline and the library summary (Form1.Shell.vb:139-213). -->
@@ -100,14 +104,14 @@
     </Border>
 
     <!-- The page host (shell design B6a, B6b): the Main landmark, named by the page shown; the Board's view is declared here, every other page's is made by the host. -->
-    <shell:PageHost x:Name="PageHost" Grid.Row="1" Grid.Column="1"
+    <shell:PageHost x:Name="PageHost" Grid.Row="1" Grid.Column="1" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1"
                     AutomationProperties.AutomationId="PageHost"
                     Page="{Binding CurrentPage}">
       <local:BoardView x:Name="BoardView" DataContext="{Binding Board}" />
     </shell:PageHost>
 
     <!-- The notice strip under the page (shell design B11): the notices that stay, then the status line (Form1.vb:42-43, 647-664), read out as they change, without taking focus. -->
-    <shell:NoticeStripView x:Name="NoticeStrip" Grid.Row="2" Grid.Column="1" DataContext="{Binding NoticeStrip}" />
+    <shell:NoticeStripView x:Name="NoticeStrip" Grid.Row="2" Grid.Column="1" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2" DataContext="{Binding NoticeStrip}" />
 
   </Grid>
 </Window>

@@ -4,8 +4,8 @@ namespace PaperRoute.ViewModels.Session;
 // shell design 2.5 and 2.6). It loads, saves the settings it loaded, and
 // saves the library through the repository that loaded it. Only the kinds
 // of library allowed to save may (DiskLibrarySession: the example alone);
-// every other kind refuses every save. There is deliberately no backup or
-// restore member (lock 3 of d1 1.3), and tests pin the save members:
+// every other kind refuses every save. Backup and restore come with build
+// 19 (#434), under their line at the end, and tests pin the save members:
 // SaveSettingsAsync, SaveAsync and SaveFailed.
 public interface ILibrarySession : IDisposable
 {
@@ -115,4 +115,71 @@ public interface ILibrarySession : IDisposable
     // blocking: the shutdown path accepts its loss, since it would write the
     // settings that load read (ShellViewModel.CloseAsync).
     bool WaitForWork();
+
+    // A build that adds a member adds it only under its own line below, WITH
+    // a body here that refuses or does nothing (the tests' six sessions then
+    // need no change), and its real body in DiskLibrarySession under the same
+    // line there. Every member that writes refuses, writing nothing, when
+    // IsReadOnly (the read-only rule, LibraryWrites) and while IsWorking.
+
+    // == Finishing the library's work at shutdown (#422, build 7, SAVEEND): FinishWorkForShutdown ==
+
+    // For the shutdown path only (CloseKind.Shutdown), on the interface
+    // thread, which it blocks (library save window design, section 6;
+    // today's FinishLibraryWorkForShutdown, Form1.LibraryWork.vb:180-202).
+    // Waits as WaitForWork does. If the work it waited for was a library save
+    // whose end this thread has not run, ends that save here from the
+    // worker's own result: the save no longer counts in IsWorking, and
+    // SaveFailed is set as the save's end would set it (out of memory leaves
+    // it as it was and gives Refused). Raises no event and asks nothing. The
+    // end that would have run later on the caller's context then changes
+    // nothing and raises nothing; the save's task still gives the worker's
+    // outcome. Returns that save's outcome, or null when there was no such
+    // save (a load, a page save or a delete waited for keeps its own end).
+    // This body, for a session with no worker of its own, only waits.
+    SaveOutcome? FinishWorkForShutdown()
+    {
+        WaitForWork();
+        return null;
+    }
+
+    // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
+    // Delete... on a card (board design 2.3, M2): the library written without
+    // this one record, the session's own (the reference a card holds), so the
+    // second of two records that share an Id goes alone, as today's card
+    // deletes its own record (Form1.vb:3765); then the record leaves
+    // Manuscripts. Library work like a save (IsWorking, StateChanged, then
+    // LibraryChanged). Refused, writing nothing, for a library that cannot be
+    // saved, while other library work runs, and for a record the library no
+    // longer holds; a failure keeps the record and leaves SaveFailed as it was.
+    Task<ManuscriptPage.ManuscriptSaveResult> DeleteManuscriptRecordAsync(Manuscript record, CancellationToken cancel) =>
+        Task.FromResult(ManuscriptPage.ManuscriptSaveResult.Refused);
+
+    // == Backup and Restore (#434, build 19, IEBACKUP) ==
+
+    // Whether a backup may replace this kind of library (a person's own and
+    // the example; never a snapshot), whatever runs now.
+    bool CanRestore => false;
+
+    // Writes a backup ZIP of the library as it is on disk to the path the
+    // person chose, as library work (IsWorking, StateChanged) on a worker;
+    // Done carries the path. A backup only reads the library, so it runs in
+    // every kind, a read-only one included; it is refused, writing nothing,
+    // while other library work runs and before a load has read the library.
+    Task<ImportExport.ArchiveOutcome<string>> BackupAsync(string destinationZipPath, CancellationToken cancel) =>
+        Task.FromResult(ImportExport.ArchiveOutcome<string>.Refused);
+
+    // Reads what a backup holds, as library work, changing nothing in the
+    // library; Failed says why it could not be validated.
+    Task<ImportExport.ArchiveOutcome<BackupInspection>> InspectBackupAsync(string backupZipPath, CancellationToken cancel) =>
+        Task.FromResult(ImportExport.ArchiveOutcome<BackupInspection>.Refused);
+
+    // Replaces the library on disk with the backup through the core's restore
+    // service, which first writes an emergency copy of the library it
+    // replaces, as library work. Refused unless CanRestore, while other
+    // library work runs, and before a load has read the library. Once it has
+    // gone through, the library in memory is no longer the one on disk: the
+    // session writes nothing more, and PaperRoute restarts (RestoreRestart).
+    Task<ImportExport.ArchiveOutcome<RestoreResult>> RestoreAsync(string backupZipPath, CancellationToken cancel) =>
+        Task.FromResult(ImportExport.ArchiveOutcome<RestoreResult>.Refused);
 }

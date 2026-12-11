@@ -31,13 +31,42 @@
     <TextBlock x:Name="Submissions" TextWrapping="Wrap"
                FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource PrimaryTextBrush}"
                Text="{Binding Submissions}" />
+    <!-- == The main window's route and the typed RESTORE (#434, build 19, IEBACKUP): today's further counts == -->
+    <TextBlock x:Name="Decisions" TextWrapping="Wrap" IsVisible="{Binding RequiresTypedWord}"
+               FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource PrimaryTextBrush}"
+               Text="{Binding Decisions}" />
+    <TextBlock x:Name="Correspondence" TextWrapping="Wrap" IsVisible="{Binding RequiresTypedWord}"
+               FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource PrimaryTextBrush}"
+               Text="{Binding Correspondence}" />
     <TextBlock x:Name="ManagedFiles" TextWrapping="Wrap"
                FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource PrimaryTextBrush}"
                Text="{Binding ManagedFiles}" />
+    <TextBlock x:Name="ArchiveEntries" TextWrapping="Wrap" IsVisible="{Binding RequiresTypedWord}"
+               FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource PrimaryTextBrush}"
+               Text="{Binding ArchiveEntries}" />
+    <TextBlock x:Name="ExpandedSize" TextWrapping="Wrap" IsVisible="{Binding RequiresTypedWord}"
+               FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource PrimaryTextBrush}"
+               Text="{Binding ExpandedSize}" />
+    <TextBlock x:Name="CurrentLibrary" Margin="0,10,0,0" TextWrapping="Wrap" IsVisible="{Binding RequiresTypedWord}"
+               FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource PrimaryTextBrush}"
+               Text="{Binding CurrentLibrary}" />
 
     <TextBlock x:Name="WhatItReplaces" Margin="0,10,0,0" TextWrapping="Wrap"
                FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource SecondaryTextBrush}"
                Text="{Binding WhatItReplaces}" />
+
+    <!-- == The main window's route and the typed RESTORE (#434, build 19, IEBACKUP): the box == -->
+    <StackPanel x:Name="TypedPanel" Margin="0,12,0,0" Spacing="4" IsVisible="{Binding RequiresTypedWord}">
+      <TextBlock x:Name="Prompt" TextWrapping="Wrap" Text="{Binding Prompt}"
+                 FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource PrimaryTextBrush}"
+                 AutomationProperties.AccessibilityView="Raw" />
+      <TextBox x:Name="TypedWord" Text="{Binding TypedText}"
+               AutomationProperties.Name="{Binding Prompt}"
+               AutomationProperties.HelpText="{Binding Mismatch}" />
+      <TextBlock x:Name="Mismatch" TextWrapping="Wrap" IsVisible="{Binding HasMismatch}"
+                 FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource DangerBrush}"
+                 Text="{Binding Mismatch}" />
+    </StackPanel>
 
     <StackPanel Margin="0,18,0,0" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
       <Button x:Name="Yes" Classes="danger" MinWidth="88" Content="_Yes" Click="OnYes"

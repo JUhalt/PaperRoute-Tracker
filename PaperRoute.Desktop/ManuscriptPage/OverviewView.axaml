@@ -1,6 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:overview="using:PaperRoute.ViewModels.ManuscriptPage.Overview"
+             xmlns:cards="using:PaperRoute.Desktop.ManuscriptPage.Overview"
+             xmlns:sharedvm="using:PaperRoute.ViewModels.Shared"
+             xmlns:shared="using:PaperRoute.Desktop.Shared"
              x:Class="PaperRoute.Desktop.ManuscriptPage.OverviewView"
              x:DataType="overview:OverviewSection">
   <!--
@@ -36,9 +39,14 @@
           </StackPanel>
 
           <!-- == Manuscript card: Target journal (O1, J1) == -->
+          <TextBlock x:Name="TargetJournalLabel" Grid.Row="1" Grid.Column="0" Classes="overview-label" Text="Target journal"
+                     IsVisible="{Binding !IsNewManuscript}" />
+          <cards:TargetJournalRow x:Name="TargetJournalRow" Grid.Row="1" Grid.Column="1"
+                                  IsVisible="{Binding !IsNewManuscript}" />
 
-          <TextBlock x:Name="StageLabel" Grid.Row="2" Grid.Column="0" Classes="overview-label" Text="Current stage" />
-          <StackPanel Grid.Row="2" Grid.Column="1" Classes="overview-field">
+          <TextBlock x:Name="StageLabel" Grid.Row="2" Grid.Column="0" Classes="overview-label" Text="Current stage"
+                     IsVisible="{Binding ShowsCurrentStage}" />
+          <StackPanel Grid.Row="2" Grid.Column="1" Classes="overview-field" IsVisible="{Binding ShowsCurrentStage}">
             <ComboBox x:Name="StageBox" HorizontalAlignment="Stretch"
                       ItemsSource="{Binding Stages}"
                       SelectedItem="{Binding SelectedStage, Mode=TwoWay}"
@@ -59,6 +67,89 @@
           </StackPanel>
 
           <!-- == Manuscript card: Revision deadline (O1) == -->
+          <TextBlock x:Name="DeadlineLabel" Grid.Row="3" Grid.Column="0" Classes="overview-label" Text="Revision deadline"
+                     IsVisible="{Binding !IsNewManuscript}" />
+          <TextBlock x:Name="RevisionDeadline" Grid.Row="3" Grid.Column="1" Classes="overview-value" Text="{Binding RevisionDeadlineText}" AutomationProperties.LabeledBy="{Binding #DeadlineLabel}" AutomationProperties.AutomationId="Manuscript.RevisionDeadline"
+                     IsVisible="{Binding !IsNewManuscript}" />
+
+          <!-- == Manuscript card: a new manuscript's first deadline (#425, NEWMS), only if it is shown on this card == -->
+          <!--
+            A new manuscript's rows, in the Add Manuscript dialog's order
+            (AddManuscriptForm.vb:88-160), shown only while the page is new,
+            in place of the saved record's target journal and revision
+            deadline rows: the target journal as the dialog's plain text in
+            row 1, with the Overview's Journal Library chooser (O1/J1) under
+            it, so a new manuscript's journal is typed, chosen or added as a
+            saved one's is; the starting stage, Idea or Draft, in row 2 in place of Current stage, and the first
+            deadline in row 3: Remind me, its label and its due date, the two
+            on only while Remind me is checked.
+          -->
+          <TextBlock x:Name="NewJournalLabel" Grid.Row="1" Grid.Column="0" Classes="overview-label" Text="Target journal"
+                     IsVisible="{Binding IsNewManuscript}" />
+          <StackPanel Grid.Row="1" Grid.Column="1" Classes="overview-field" IsVisible="{Binding IsNewManuscript}">
+            <TextBox x:Name="NewJournalBox"
+                     Text="{Binding NewTargetJournal.Text, Mode=TwoWay}"
+                     IsReadOnly="{Binding IsReadOnly}"
+                     AutomationProperties.Name="Target journal"
+                     AutomationProperties.LabeledBy="{Binding #NewJournalLabel}"
+                     AutomationProperties.AutomationId="Manuscript.New.TargetJournal" />
+            <WrapPanel x:Name="NewJournalActions" Classes="overview-actions">
+              <Button x:Name="NewChooseFromLibrary"
+                      Content="{x:Static sharedvm:JournalChooserViewModel.OpenText}"
+                      Command="{Binding Chooser.OpenCommand}"
+                      ToolTip.Tip="{Binding Chooser.WhyOff}"
+                      ToolTip.ServiceEnabled="{Binding Chooser.WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                      ToolTip.ShowOnDisabled="True"
+                      AutomationProperties.HelpText="{Binding Chooser.WhyOff}"
+                      AutomationProperties.AutomationId="Manuscript.New.ChooseJournal" />
+            </WrapPanel>
+            <Panel x:Name="NewChooserHost" IsVisible="{Binding Chooser.IsOpen}">
+              <shared:JournalChooserView x:Name="NewChooser"
+                                         DataContext="{Binding Chooser}"
+                                         Opener="{Binding #NewChooseFromLibrary}" />
+            </Panel>
+          </StackPanel>
+
+          <TextBlock x:Name="StartingStageLabel" Grid.Row="2" Grid.Column="0" Classes="overview-label"
+                     Text="{x:Static overview:OverviewSection.StartingStageLabel}"
+                     IsVisible="{Binding IsNewManuscript}" />
+          <StackPanel Grid.Row="2" Grid.Column="1" Classes="overview-field" IsVisible="{Binding IsNewManuscript}">
+            <ComboBox x:Name="StartingStageBox" HorizontalAlignment="Stretch"
+                      ItemsSource="{Binding StartingStages}"
+                      SelectedItem="{Binding SelectedStartingStage, Mode=TwoWay}"
+                      IsEnabled="{Binding IsEditable}"
+                      AutomationProperties.Name="{x:Static overview:OverviewSection.StartingStageLabel}"
+                      AutomationProperties.AutomationId="Manuscript.New.StartingStage">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="overview:StageChoice">
+                  <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+
+          <TextBlock x:Name="FirstDeadlineLabel" Grid.Row="3" Grid.Column="0" Classes="overview-label"
+                     Text="{x:Static overview:OverviewSection.FirstDeadlineLabel}"
+                     IsVisible="{Binding IsNewManuscript}" />
+          <WrapPanel x:Name="FirstDeadline" Grid.Row="3" Grid.Column="1" Classes="new-manuscript-deadline"
+                     IsVisible="{Binding IsNewManuscript}">
+            <CheckBox x:Name="RemindMeBox" Classes="new-manuscript-choice"
+                      Content="{x:Static overview:OverviewSection.RemindMeText}"
+                      IsChecked="{Binding RemindMe, Mode=TwoWay}"
+                      IsEnabled="{Binding IsEditable}"
+                      AutomationProperties.AutomationId="Manuscript.New.RemindMe" />
+            <TextBox x:Name="DeadlineBox" Width="220"
+                     Text="{Binding DeadlineText, Mode=TwoWay}"
+                     PlaceholderText="{x:Static overview:OverviewSection.DeadlinePlaceholder}"
+                     IsEnabled="{Binding CanEditDeadline}"
+                     AutomationProperties.Name="{x:Static overview:OverviewSection.FirstDeadlineLabel}"
+                     AutomationProperties.AutomationId="Manuscript.New.Deadline" />
+            <CalendarDatePicker x:Name="DeadlineDateBox"
+                                SelectedDate="{Binding DeadlineDate, Mode=TwoWay}"
+                                IsEnabled="{Binding CanEditDeadline}"
+                                AutomationProperties.Name="{x:Static overview:OverviewSection.DeadlineDateName}"
+                                AutomationProperties.AutomationId="Manuscript.New.DeadlineDate" />
+          </WrapPanel>
 
         </Grid>
       </StackPanel>
@@ -71,8 +162,10 @@
     <!-- == Type and tags card (O2) == -->
 
     <!-- == File Drawer card (O1) == -->
+    <cards:FileDrawerCard x:Name="FileDrawerCard" IsVisible="{Binding ShowsFileDrawer}" />
 
     <!-- == Notes for the target journal card (O1) == -->
+    <cards:JournalNotesCard x:Name="JournalNotesCard" IsVisible="{Binding ShowsJournalNotes}" />
 
   </StackPanel>
 </UserControl>

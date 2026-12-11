@@ -1,6 +1,63 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-  <!-- The rules of the Import and Export page (#434) alone, empty until it is built. The shared families (Button, Card, Pill, Chip, Tabs, Inputs; page-title) come first; brushes only as DynamicResource tokens. -->
+  <!-- The rules of the Import and Export page (#434) alone. The shared families (Button, Card, Pill, Chip, Tabs, Inputs; page-title) come first; brushes only as DynamicResource tokens. -->
+
+  <Style Selector="ScrollViewer.importexport-scroller">
+    <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+  </Style>
+  <Style Selector="StackPanel.importexport-body">
+    <Setter Property="Margin" Value="22,14,22,14" />
+    <Setter Property="MaxWidth" Value="900" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+
+  <!-- The line under the title (Form1.Shell.vb:1940). -->
+  <Style Selector="TextBlock.importexport-lead">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,4,0,6" />
+  </Style>
+
+  <!-- A section: its heading upper-case, its commands under it (:1959-1976). -->
+  <Style Selector="StackPanel.importexport-section">
+    <Setter Property="Margin" Value="0,14,0,0" />
+    <Setter Property="Spacing" Value="6" />
+  </Style>
+  <Style Selector="TextBlock.importexport-heading">
+    <Setter Property="FontSize" Value="{DynamicResource CaptionFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+
+  <!-- A command: the button, then what it does and keeps beside it. -->
+  <Style Selector="Grid.importexport-row">
+    <Setter Property="Margin" Value="0,3" />
+  </Style>
+  <Style Selector="Button.importexport-command">
+    <Setter Property="MinWidth" Value="230" />
+    <Setter Property="MinHeight" Value="{DynamicResource ControlMinHeight}" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="StackPanel.importexport-words">
+    <Setter Property="Margin" Value="14,0,0,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.importexport-description">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <!-- Why a command is off, under its line. -->
+  <Style Selector="TextBlock.importexport-whyoff">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,2,0,0" />
+  </Style>
 
 </Styles>

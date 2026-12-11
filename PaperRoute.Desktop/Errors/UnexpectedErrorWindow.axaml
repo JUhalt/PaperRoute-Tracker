@@ -1,0 +1,23 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PaperRoute.ViewModels.Errors"
+        xmlns:errors="using:PaperRoute.Desktop.Errors"
+        x:Class="PaperRoute.Desktop.Errors.UnexpectedErrorWindow"
+        x:DataType="vm:UnexpectedErrorViewModel"
+        Title="{Binding Title, FallbackValue='PaperRoute'}"
+        Width="640" SizeToContent="Height" CanResize="False" CanMinimize="False" CanMaximize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Icon="/Assets/PaperRoute.png"
+        Background="{DynamicResource BoardBackgroundBrush}"
+        AutomationProperties.HelpText="{Binding Description}">
+  <!--
+    "PaperRoute ran into a problem", Modal/UnexpectedError (start-up design 3.2
+    rows 36 to 39; build 6 E1; question 3: modal), with today's frame
+    (UnexpectedErrorForm.vb:45-53): titled "PaperRoute", 640 wide, a fixed
+    dialog with neither a minimize nor a maximize button, not in the task bar,
+    centred on the main window that owns it (on the screen when there is
+    none). A screen reader names it by its title, and its help text, read as
+    it opens, holds the heading and the message (design 6).
+  -->
+  <errors:UnexpectedErrorView x:Name="View" />
+</Window>

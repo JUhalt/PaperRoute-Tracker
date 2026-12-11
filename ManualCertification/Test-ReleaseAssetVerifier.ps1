@@ -43,7 +43,7 @@ Write-Host ('Release asset verifier self-test: PowerShell {0} ({1}) on {2}' -f $
     [Runtime.InteropServices.RuntimeInformation]::OSDescription)
 # The number of Run-Case calls below: 25 for today's Windows row, 2 that show
 # that a call without -Matrix is today's, and 53 for every row (VF1).
-$definedCases = 80
+$definedCases = 81
 
 function Write-Bytes([string] $Path, [byte[]] $Bytes) {
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Path))
@@ -444,7 +444,6 @@ function New-RowsCase([string] $Name, [string] $Identity = 'release', [string] $
     foreach ($document in @("docs/releases/$Version.md", 'docs/USER_GUIDE.md', 'UPGRADE_NOTES.md', 'LICENSE.txt', 'NOTICE.md', 'THIRD-PARTY-NOTICES.txt')) {
         Write-Bytes (Join-Path $root $document) (Text-Bytes "Synthetic $document`nContent for fixture $Name.`n")
     }
-    $id = $matrixJson.identities.$RecordIdentity
     $track = if ($Version.Contains('-')) { 'preview' } else { 'stable' }
     $remote = [ordered]@{}
     $records = [ordered]@{}
@@ -452,6 +451,10 @@ function New-RowsCase([string] $Name, [string] $Identity = 'release', [string] $
     foreach ($row in $matrixJson.rows) {
         $rid = [string] $row.rid
         $channel = [string] $row.$track
+        # A row's previewIdentity replaces the release identity on the Preview
+        # track (the Windows Preview, which installs beside 1.0.x).
+        $id = $matrixJson.identities.$RecordIdentity
+        if ($RecordIdentity -ceq 'release' -and $track -ceq 'preview' -and $row.PSObject.Properties['previewIdentity']) { $id = $row.previewIdentity }
         $download = switch -Wildcard ($rid) {
             'win-*' { "$($id.packId)-$channel-Setup.exe" }
             'linux-*' { "$($id.packId)-$channel.AppImage" }
@@ -617,9 +620,9 @@ Run-Case 'rows-mac-row-with-setup-pkg' {
 } "*Rule 'forbidden name': Row 'osx-arm64' holds 'JUhalt.PaperRouteTracker-osx-arm64-preview-Setup.pkg', which the row forbids ('*Setup.pkg')*"
 Run-Case 'rows-windows-row-with-portable-zip' {
     param($c)
-    Add-RowFile $c 'win-x64' 'JUhalt.PaperRouteTracker-preview-Portable.zip'
+    Add-RowFile $c 'win-x64' 'JUhalt.PaperRouteTracker.Preview-win-x64-preview-Portable.zip'
     Invoke-RowsVerifier $c Stage
-} "*Rule 'forbidden name': Row 'win-x64' holds 'JUhalt.PaperRouteTracker-preview-Portable.zip', which the row forbids ('*Portable.zip')*"
+} "*Rule 'forbidden name': Row 'win-x64' holds 'JUhalt.PaperRouteTracker.Preview-win-x64-preview-Portable.zip', which the row forbids ('*Portable.zip')*"
 Run-Case 'rows-row-names-createdump' {
     param($c)
     # The runtime's crash dumper, which vpk leaves out of every package: a
@@ -683,9 +686,9 @@ Run-Case 'rows-uploaded-feed-omits-the-delta' {
 } "*The uploaded feed 'releases.linux-x64-preview.json' lists (JUhalt.PaperRouteTracker-1.1.0-preview.2-linux-x64-preview-full.nupkg), not row 'linux-x64''s packages (JUhalt.PaperRouteTracker-1.1.0-preview.2-linux-x64-preview-delta.nupkg, JUhalt.PaperRouteTracker-1.1.0-preview.2-linux-x64-preview-full.nupkg)*"
 Run-Case 'rows-uploaded-feed-names-another-package-id' {
     param($c)
-    Edit-UploadedFeed $c 'releases.preview.json' { param($feed) ($feed.Assets | Where-Object Type -CEQ 'Full').PackageId = 'JUhalt.PaperRouteTracker.Rehearsal' }
+    Edit-UploadedFeed $c 'releases.win-x64-preview.json' { param($feed) ($feed.Assets | Where-Object Type -CEQ 'Full').PackageId = 'JUhalt.PaperRouteTracker.Rehearsal' }
     Invoke-RowsVerifier $c Stage
-} "*The uploaded feed 'releases.preview.json' gives 'JUhalt.PaperRouteTracker-1.1.0-preview.2-preview-full.nupkg' the PackageId 'JUhalt.PaperRouteTracker.Rehearsal', not 'JUhalt.PaperRouteTracker'*"
+} "*The uploaded feed 'releases.win-x64-preview.json' gives 'JUhalt.PaperRouteTracker.Preview-1.1.0-preview.2-win-x64-preview-full.nupkg' the PackageId 'JUhalt.PaperRouteTracker.Rehearsal', not 'JUhalt.PaperRouteTracker.Preview'*"
 Run-Case 'rows-uploaded-feed-gives-another-version' {
     param($c)
     Edit-UploadedFeed $c 'releases.osx-x64-preview.json' { param($feed) ($feed.Assets | Where-Object Type -CEQ 'Delta').Version = '1.1.0-preview.1' }
@@ -710,7 +713,7 @@ Run-Case 'rows-own-feed-not-beside-its-record' {
     param($c)
     $c.PackFeeds.Remove('win-x64')
     Invoke-RowsVerifier $c Stage
-} "*Row 'win-x64''s own feed is not beside its record, at '*releases.preview.json'*"
+} "*Row 'win-x64''s own feed is not beside its record, at '*releases.win-x64-preview.json'*"
 Run-Case 'rows-stray-file-in-draft' {
     param($c)
     $c.Remote['notes.txt'] = Text-Bytes 'A file no row packed.'
@@ -753,7 +756,7 @@ Run-Case 'rows-checksums-line-with-another-sha256' {
 Run-Case 'rows-rehearsal-draft-with-release-id' {
     param($c)
     Invoke-RowsVerifier $c Stage
-} "*Rule 'identity': Row 'win-x64' was packed with the release identity (JUhalt.PaperRouteTracker, 'PaperRoute Tracker'), but this draft is verified as the rehearsal identity (JUhalt.PaperRouteTracker.Rehearsal, 'PaperRoute Tracker Rehearsal')*" @{
+} "*Rule 'identity': Row 'win-x64' was packed with the release identity (JUhalt.PaperRouteTracker.Preview, 'PaperRoute Tracker Preview'), but this draft is verified as the rehearsal identity (JUhalt.PaperRouteTracker.Rehearsal, 'PaperRoute Tracker Rehearsal')*" @{
     Identity = 'rehearsal'; RecordIdentity = 'release'; Version = '1.1.0-rehearsal.12'; Tag = 'rehearsal-12'; PackMode = 'rehearsal' }
 Run-Case 'rows-release-draft-with-rehearsal-id' {
     param($c)
@@ -848,12 +851,20 @@ Run-Case 'rows-record-has-another-title' {
     param($c)
     $c.Records['win-x64'].title = 'PaperRoute Tracker Rehearsal'
     Invoke-RowsVerifier $c Stage
-} "*Rule 'identity': Row 'win-x64' was packed with the release identity (JUhalt.PaperRouteTracker, 'PaperRoute Tracker Rehearsal'), but this draft is verified as the release identity (JUhalt.PaperRouteTracker, 'PaperRoute Tracker')*"
+} "*Rule 'identity': Row 'win-x64' was packed with the release identity (JUhalt.PaperRouteTracker.Preview, 'PaperRoute Tracker Rehearsal'), but this draft is verified as the release identity (JUhalt.PaperRouteTracker.Preview, 'PaperRoute Tracker Preview')*"
 Run-Case 'rows-record-has-another-package-id' {
     param($c)
     $c.Records['win-x64'].packId = 'JUhalt.PaperRouteTracker.Rehearsal'
     Invoke-RowsVerifier $c Stage
-} "*Rule 'identity': Row 'win-x64' was packed with the release identity (JUhalt.PaperRouteTracker.Rehearsal, 'PaperRoute Tracker'), but this draft is verified as the release identity (JUhalt.PaperRouteTracker, 'PaperRoute Tracker')*"
+} "*Rule 'identity': Row 'win-x64' was packed with the release identity (JUhalt.PaperRouteTracker.Rehearsal, 'PaperRoute Tracker Preview'), but this draft is verified as the release identity (JUhalt.PaperRouteTracker.Preview, 'PaperRoute Tracker Preview')*"
+Run-Case 'rows-windows-preview-packed-under-the-stable-identity' {
+    param($c)
+    # The Windows Preview installs beside 1.0.x: a Preview pack under the
+    # release id and title, which would install over 1.0.x, is refused.
+    $c.Records['win-x64'].packId = 'JUhalt.PaperRouteTracker'
+    $c.Records['win-x64'].title = 'PaperRoute Tracker'
+    Invoke-RowsVerifier $c Stage
+} "*Rule 'identity': Row 'win-x64' was packed with the release identity (JUhalt.PaperRouteTracker, 'PaperRoute Tracker'), but this draft is verified as the release identity (JUhalt.PaperRouteTracker.Preview, 'PaperRoute Tracker Preview')*"
 Run-Case 'rows-checksums-name-a-file-not-in-the-draft' {
     param($c)
     Invoke-VerifyWithChecksums $c { param($lines) @($lines) + (('0' * 64) + '  ghost.zip') }

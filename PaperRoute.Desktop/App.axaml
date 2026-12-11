@@ -29,6 +29,7 @@
     <StyleInclude Source="/Styles/ImportExport.axaml" />
     <StyleInclude Source="/Styles/ManuscriptPage.axaml" />
     <StyleInclude Source="/Styles/Settings.axaml" />
+    <StyleInclude Source="/Styles/Windows.axaml" />
     <!-- Last, so it wins; its rules hold only under a contrast variant (AppTheme). -->
     <StyleInclude Source="/Styles/Contrast.axaml" />
   </Application.Styles>

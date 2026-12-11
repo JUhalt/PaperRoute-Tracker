@@ -187,11 +187,18 @@ public sealed class DesktopStartupSteps : IStartupSteps
     // anywhere in the process and for a faulted task nobody awaited
     // (Program.vb:56-62). In this build the root is the example's session or
     // a test root, inside the temporary folder.
+    //
+    // == Unexpected errors: the report, and SIGTERM as a shutdown (#421, build 6, ERRORS): this method ==
     public void HookErrorReports()
     {
         var reports = new ErrorReportService(VersionText);
         AppDomain.CurrentDomain.UnhandledException += reports.OnUnhandledException;
         TaskScheduler.UnobservedTaskException += reports.OnUnobservedTaskException;
+
+        // From here a SIGTERM on Linux and macOS closes a person's window as a
+        // shutdown once it shows (Errors.ShutdownSignals); before it shows, and
+        // in every check mode, the process ends as before.
+        Errors.ShutdownSignals.ListenForThisProcess();
     }
 
     // 6 "single-instance". Null when another copy holds the library. An
@@ -266,6 +273,8 @@ public sealed class DesktopStartupSteps : IStartupSteps
         {
             return UpdateCheckRun.Run(options, VelopackUpdates.FromFolder(options.Feed!, options.Track!.Value), Console.Out);
         }
+
+        // == The update offer's source for a person's start (#435, build 20, UPDATENOTICE) ==
 
         if (SessionStart.OpensTheOwnLibrary(options) || (options.Example && ModeOf(options) == StartupMode.Person))
         {

@@ -49,6 +49,12 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // delete) until it has published on the caller's context (IsWorking).
     private bool _saving;
 
+    // The library save whose end has not run (SaveAsync's worker): set
+    // beside _worker as the save starts, and cleared under _work by whichever
+    // end runs first, the save's own on the caller's context or the
+    // shutdown's (FinishWorkForShutdown). The other end then does nothing.
+    private Task<string>? _librarySave;
+
     // The repository whose load gave _manuscripts, kept so a save goes through
     // it (shell design 2.6 rule 2, critic M5): only that instance knows which
     // managed folders the library referenced. Null before a load, and after a
@@ -376,13 +382,20 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             return SaveOutcome.Refused;
         }
 
+        lock (_work)
+        {
+            _librarySave = worker;
+        }
+
         // Today's save catches every exception (Form1.vb:1643); FinishWrite
         // lets out-of-memory through, as the load does (IsReadFailure), so the
         // process does not carry on as if the save had merely failed. A
-        // failure sets SaveFailed; only a good save clears it.
-        return await FinishWrite(
+        // failure sets SaveFailed; only a good save clears it. A save the
+        // shutdown has ended (FinishWorkForShutdown) publishes nothing here
+        // and gives the worker's own outcome.
+        SaveOutcome? outcome = await FinishWrite<string, SaveOutcome?>(
             worker,
-            SaveOutcome.Refused,
+            null,
             warning =>
             {
                 SaveFailed = false;
@@ -392,7 +405,9 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             {
                 SaveFailed = true;
                 return SaveOutcome.Failed(ex.Message);
-            });
+            },
+            librarySave: worker);
+        return outcome ?? OutcomeOf(worker) ?? SaveOutcome.Refused;
     }
 
     // The manuscript page's way to the disk (build 9's design, 2.2 and 2.5;
@@ -404,8 +419,9 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     public bool CanSave => !IsReadOnly;
 
     // The session's one state, seen from the page: a library save, a page
-    // save or a delete runs (IsWorking). Backup, restore and the restore's
-    // hand-over are not built yet (#434; start-up's W2).
+    // save, a delete, a backup, a backup's inspection or a restore runs
+    // (IsWorking). After a restore has gone through, the session writes
+    // nothing more until PaperRoute restarts (RestoreAsync, #434).
     public bool IsBusy => IsWorking;
 
     // The #113 flag of the whole library: SaveFailed.
@@ -555,6 +571,47 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         });
     }
 
+    // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
+    // Delete... on a card (ILibrarySession): as DeleteManuscriptAsync, but by
+    // the record's reference, so only that record leaves the library, the
+    // file and memory, whatever other record shares its Id (board design
+    // 2.3, M2).
+    public async Task<ManuscriptSaveResult> DeleteManuscriptRecordAsync(Manuscript record, CancellationToken cancel)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(record);
+        cancel.ThrowIfCancellationRequested();
+
+        List<Manuscript>? without = null;
+        Task<PageWrite>? worker = StartWrite<PageWrite>(repository =>
+        {
+            if (!_manuscripts.Any(manuscript => ReferenceEquals(manuscript, record)))
+            {
+                return null;
+            }
+
+            List<Manuscript> library = [.. _manuscripts.Where(manuscript => !ReferenceEquals(manuscript, record))];
+            without = library;
+            return () => WritePage(repository, library, added: null);
+        });
+        if (worker is null || without is not { } remaining)
+        {
+            return ManuscriptSaveResult.Refused;
+        }
+
+        return await FinishWrite(worker, ManuscriptSaveResult.Refused, written =>
+        {
+            if (!written.Saved)
+            {
+                return Failed(written);
+            }
+
+            _manuscripts = remaining;
+            SaveFailed = false;
+            return ManuscriptSaveResult.SavedWith(written.Warning);
+        });
+    }
+
     // Starts a piece of library work that writes, under the one state
     // (IsWorking, StateChanged): refused at once, with nothing written and
     // nothing raised, for a kind that cannot save, before a load has read the
@@ -596,12 +653,16 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // exception then leaves the call. Only what the worker threw reaches
     // failed (out-of-memory never does), so a subscriber's exception neither
     // sets nor clears SaveFailed. Without failed, what the worker threw leaves
-    // the call once the write has ended.
+    // the call once the write has ended. For the library save (librarySave,
+    // its worker), the end runs only if the shutdown has not ended the save
+    // first (FinishWorkForShutdown); otherwise it publishes nothing, raises
+    // nothing and gives unfinished.
     private async Task<TOutcome> FinishWrite<T, TOutcome>(
         Task<T> worker,
         TOutcome unfinished,
         Func<T, TOutcome> succeeded,
-        Func<Exception, TOutcome>? failed = null)
+        Func<Exception, TOutcome>? failed = null,
+        Task? librarySave = null)
     {
         TOutcome outcome = unfinished;
         try
@@ -622,7 +683,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             }
             finally
             {
-                EndWork(publish);
+                EndWork(publish, librarySave);
             }
         }
 
@@ -633,9 +694,24 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // the write changes in memory, then IsWorking false, then StateChanged and
     // LibraryChanged. LibraryChanged is raised even when a subscriber of
     // StateChanged throws, so a render the Board held during the write is not
-    // lost.
-    private void EndWork(Action publish)
+    // lost. A library save the shutdown has already ended (librarySave no
+    // longer the save whose end has not run) is not ended again: nothing is
+    // published or raised, so a later save's state is never undone.
+    private void EndWork(Action publish, Task? librarySave = null)
     {
+        if (librarySave is not null)
+        {
+            lock (_work)
+            {
+                if (!ReferenceEquals(_librarySave, librarySave))
+                {
+                    return;
+                }
+
+                _librarySave = null;
+            }
+        }
+
         try
         {
             publish();
@@ -792,6 +868,223 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         // this thread nor throws what the worker ended in.
         ((IAsyncResult)worker).AsyncWaitHandle.WaitOne();
         return true;
+    }
+
+    // == Finishing the library's work at shutdown (#422, build 7, SAVEEND): FinishWorkForShutdown ==
+
+    // The shutdown's end of the work it waited for (ILibrarySession; library
+    // save window design, section 6): the wait is WaitForWork's, on the
+    // worker's handle, never on a task's result, so it needs nothing from
+    // the blocked thread. Only the library save whose end has not run is
+    // ended here, from its worker's result; a load, a page save or a delete
+    // keeps its hold until its own end runs, so the retry refuses over it.
+    public SaveOutcome? FinishWorkForShutdown()
+    {
+        WaitForWork();
+        Task<string> save;
+        lock (_work)
+        {
+            if (_librarySave is not { IsCompleted: true } ended || !ReferenceEquals(ended, _worker))
+            {
+                return null;
+            }
+
+            save = ended;
+            _librarySave = null;
+            _saving = false;
+        }
+
+        if (OutcomeOf(save) is not { } outcome)
+        {
+            return SaveOutcome.Refused;
+        }
+
+        SaveFailed = outcome.Kind == SaveOutcomeKind.Failed;
+        return outcome;
+    }
+
+    // What a library save's finished worker ended in: Saved with the
+    // repository's warning, or Failed with the exception's message; null for
+    // out of memory, which leaves SaveFailed as it was.
+    private static SaveOutcome? OutcomeOf(Task<string> save)
+    {
+        if (save.IsCompletedSuccessfully)
+        {
+            return SaveOutcome.Saved(save.Result);
+        }
+
+        Exception? thrown = save.Exception?.InnerException;
+        return thrown is null or OutOfMemoryException ? null : SaveOutcome.Failed(thrown.Message);
+    }
+
+    // == Backup and Restore (#434, build 19, IEBACKUP) ==
+
+    // The kinds of library a backup may replace, by a list of those that may:
+    // a person's own, as 1.0.x and the start-up recovery window restore it,
+    // although the session's own saves are refused there until its guard is
+    // lifted (that guard is about the new save path, not the core's restore);
+    // and the example, whose window offers Restore today. A snapshot never
+    // changes.
+    private static readonly LibraryKind[] s_kindsThatMayBeRestored = [LibraryKind.Own, LibraryKind.Example];
+
+    public bool CanRestore => s_kindsThatMayBeRestored.Contains(Kind);
+
+    // Backup Library... (Form1.vb:4115-4198, LibraryWork.vb:135-146): the core's
+    // portable backup of the library this session read, over its own managed
+    // folder, on a worker as library work. Refused, writing nothing, while
+    // other library work runs, before a load has read the library, after one
+    // that could not, and after a restore.
+    public async Task<ImportExport.ArchiveOutcome<string>> BackupAsync(string destinationZipPath, CancellationToken cancel)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinationZipPath);
+        cancel.ThrowIfCancellationRequested();
+        string destination = Path.GetFullPath(destinationZipPath);
+        Task<string>? worker = StartArchiveWork<string>(repository =>
+        {
+            List<Manuscript> library = [.. _manuscripts];
+            return () => ArchiveTo(destination, library, repository);
+        });
+        if (worker is null)
+        {
+            return ImportExport.ArchiveOutcome<string>.Refused;
+        }
+
+        return await FinishWrite(
+            worker,
+            ImportExport.ArchiveOutcome<string>.Refused,
+            ImportExport.ArchiveOutcome<string>.Done,
+            ex => ImportExport.ArchiveOutcome<string>.Failed(ex.Message));
+    }
+
+    // What a backup holds (Form1.vb:4278-4304, LibraryWork.vb:151-169), read on
+    // a worker as library work; the library is not touched.
+    public async Task<ImportExport.ArchiveOutcome<BackupInspection>> InspectBackupAsync(string backupZipPath, CancellationToken cancel)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentException.ThrowIfNullOrWhiteSpace(backupZipPath);
+        cancel.ThrowIfCancellationRequested();
+        Task<BackupInspection>? worker = StartArchiveWork<BackupInspection>(_ => () => Inspect(backupZipPath));
+        if (worker is null)
+        {
+            return ImportExport.ArchiveOutcome<BackupInspection>.Refused;
+        }
+
+        return await FinishWrite(
+            worker,
+            ImportExport.ArchiveOutcome<BackupInspection>.Refused,
+            ImportExport.ArchiveOutcome<BackupInspection>.Done,
+            ex => ImportExport.ArchiveOutcome<BackupInspection>.Failed(ex.Message));
+    }
+
+    // Restore Backup...'s swap (Form1.vb:4449-4535): the core's restore over
+    // this session's data and managed folders, which writes an emergency ZIP
+    // of the library it replaces into the data folder's backups folder
+    // first, on a worker as library work. Once it has gone through, the
+    // library in memory is the replaced one: the repository is let go, so
+    // nothing this session holds is ever saved over the restored library
+    // (today's handingOverAfterRestore, :4440), and the failed-save flag of
+    // the replaced library goes with it. A failure during the swap keeps the
+    // core's own account (RestoreFailedException).
+    public async Task<ImportExport.ArchiveOutcome<RestoreResult>> RestoreAsync(string backupZipPath, CancellationToken cancel)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentException.ThrowIfNullOrWhiteSpace(backupZipPath);
+        cancel.ThrowIfCancellationRequested();
+        if (!CanRestore)
+        {
+            return ImportExport.ArchiveOutcome<RestoreResult>.Refused;
+        }
+
+        Task<RestoreResult>? worker = StartArchiveWork<RestoreResult>(repository =>
+        {
+            List<Manuscript> library = [.. _manuscripts];
+            return () => RestoreOver(backupZipPath, library, repository);
+        });
+        if (worker is null)
+        {
+            return ImportExport.ArchiveOutcome<RestoreResult>.Refused;
+        }
+
+        return await FinishWrite(
+            worker,
+            ImportExport.ArchiveOutcome<RestoreResult>.Refused,
+            result =>
+            {
+                lock (_work)
+                {
+                    _repository = null;
+                }
+
+                SaveFailed = false;
+                return ImportExport.ArchiveOutcome<RestoreResult>.Done(result);
+            },
+            ex => ImportExport.ArchiveOutcome<RestoreResult>.Failed(ex.Message, ex is RestoreFailedException));
+    }
+
+    // Starts a piece of archive work under the one state, as StartWrite does
+    // but for every kind of library: refused at once, with nothing raised,
+    // before a load has read the library (or after one that could not, or
+    // after a restore), and while a load or another piece of work runs.
+    private Task<T>? StartArchiveWork<T>(Func<ManuscriptRepository, Func<T>> prepare)
+    {
+        lock (_work)
+        {
+            if (_repository is null || _loading || _saving)
+            {
+                return null;
+            }
+
+            Func<T> work = prepare(_repository);
+            _saving = true;
+            Task<T> worker = Task.Run(() =>
+            {
+                WorkerStarting?.Invoke();
+                return work();
+            });
+            _worker = worker;
+            return worker;
+        }
+    }
+
+    // The backup's ZIP (the lifted ban on PortableBackupService): it reads the
+    // library's files, its managed folder and its records, stages them in the
+    // temporary folder and writes only the ZIP at the path the person chose,
+    // beside it while it is written.
+    private string ArchiveTo(string destination, List<Manuscript> library, ManuscriptRepository repository)
+    {
+        // A backup only reads the library: the session's managed folder, never
+        // the default one, and only the ZIP the person chose is written.
+#pragma warning disable RS0030
+        new PortableBackupService(_managedDirectory).CreateBackup(destination, library, repository);
+#pragma warning restore RS0030
+        return destination;
+    }
+
+    // The backup read and checked (the lifted ban on PortableRestoreService):
+    // extracted into the temporary folder to count what it holds, then removed.
+    private BackupInspection Inspect(string backupZipPath)
+    {
+        // Reading a backup changes nothing in the library.
+#pragma warning disable RS0030
+        return new PortableRestoreService(_managedDirectory).InspectBackup(backupZipPath);
+#pragma warning restore RS0030
+    }
+
+    // The restore (the lifted ban on PortableRestoreService): only for the
+    // kinds CanRestore names, over the data and managed folders this session
+    // was given, after the person confirmed with the typed RESTORE.
+    private RestoreResult RestoreOver(string backupZipPath, List<Manuscript> library, ManuscriptRepository repository)
+    {
+        if (!CanRestore)
+        {
+            throw new InvalidOperationException("A backup may not replace this library.");
+        }
+
+        // Replaces the library on disk once the person confirmed, keeping an emergency ZIP of it first.
+#pragma warning disable RS0030
+        return new PortableRestoreService(_managedDirectory).RestoreBackup(backupZipPath, library, repository);
+#pragma warning restore RS0030
     }
 
     public void Dispose()

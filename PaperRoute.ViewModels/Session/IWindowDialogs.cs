@@ -1,0 +1,104 @@
+namespace PaperRoute.ViewModels.Session;
+
+// A question for the window's owned question window (the frame's
+// QuestionWindow, Modal/Question): its caption, its text, its choices in order,
+// each label with its access key marked ("_Yes"), and the one Enter presses
+// and the one Esc and a close of the window mean (indexes into Choices).
+public sealed record WindowQuestion
+{
+    public WindowQuestion(string caption, string text, IReadOnlyList<string> choices, int defaultChoice, int cancelChoice)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(caption);
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        ArgumentNullException.ThrowIfNull(choices);
+        if (choices.Count == 0 || defaultChoice < 0 || defaultChoice >= choices.Count || cancelChoice < 0 || cancelChoice >= choices.Count)
+        {
+            throw new ArgumentException("A question needs its choices, a default and a cancel among them.", nameof(choices));
+        }
+
+        Caption = caption;
+        Text = text;
+        Choices = [.. choices];
+        DefaultChoice = defaultChoice;
+        CancelChoice = cancelChoice;
+    }
+
+    public string Caption { get; }
+
+    public string Text { get; }
+
+    public IReadOnlyList<string> Choices { get; }
+
+    public int DefaultChoice { get; }
+
+    public int CancelChoice { get; }
+}
+
+// The window's own dialogs (the plan's dialog service, d1 3.1, for the
+// windows each build brings), reached from any page as
+// services.Interactions.Dialogs and given by the main window
+// (Desktop/Shell/WindowDialogs.cs). Each member has a body here that answers
+// as the dialog's Cancel does, so a view model made with no window (every
+// headless view-model test, NoticeLog included) changes nothing and loses
+// nothing, and a build that adds a member changes no other implementation.
+//
+// A build adds its member only under its own line below, WITH such a body,
+// and its window's side under the same line in WindowDialogs; it never
+// changes another build's lines. A dialog's own window lives in the build's
+// own folder (Desktop/Modal/<Name>/), owned by the main window.
+public interface IWindowDialogs
+{
+    // The owned question window, as the manuscript page's save question asks
+    // (WindowQuestions): the index of the choice made, or CancelChoice for
+    // Esc, a close of the question's window, or no window shown.
+    Task<int> AskAsync(WindowQuestion question)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        return Task.FromResult(question.CancelChoice);
+    }
+
+    // == Save again before closing (#422, build 7, SAVEEND): AskAsync above may be all you need ==
+
+    // == Delete Manuscript, the typed-word window (#423, build 8, CARDMENU) ==
+    // Delete Manuscript (DeleteManuscriptForm.vb; Modal/DeleteManuscript), for
+    // the manuscript with this title: true only when DELETE was typed and
+    // Delete Manuscript pressed; Cancel, Esc, a close of the window and no
+    // window shown answer false, which changes nothing.
+    Task<bool> ConfirmDeleteManuscriptAsync(string title)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        return Task.FromResult(false);
+    }
+
+    // == Restore and Backup (#434, build 19, IEBACKUP) ==
+
+    // The system's save picker for a backup, as today's (Form1.vb:4203-4235):
+    // "Back Up PaperRoute Library", ZIP archives, the name given, asking
+    // before it replaces a file. The path, or null for none chosen.
+    Task<string?> ChooseBackupDestinationAsync(string suggestedName) => Task.FromResult<string?>(null);
+
+    // The system's open picker for Restore, as today's (Form1.vb:4260-4276):
+    // "Restore PaperRoute Backup", PaperRoute backups and ZIP archives. The
+    // path, or null for none chosen.
+    Task<string?> ChooseBackupToRestoreAsync() => Task.FromResult<string?>(null);
+
+    // The one Restore confirmation, owned by the main window, with the
+    // backup's preview and the typed RESTORE: true only when Yes was pressed
+    // with RESTORE typed (confirmation.IsConfirmed); No, Esc and a close of
+    // the window change nothing.
+    Task<bool> ConfirmRestoreAsync(Startup.RestoreConfirmationViewModel confirmation)
+    {
+        ArgumentNullException.ThrowIfNull(confirmation);
+        return Task.FromResult(false);
+    }
+}
+
+// The dialogs of no window: every member's body, so every answer is Cancel.
+public sealed class NoWindowDialogs : IWindowDialogs
+{
+    public static IWindowDialogs Instance { get; } = new NoWindowDialogs();
+
+    private NoWindowDialogs()
+    {
+    }
+}

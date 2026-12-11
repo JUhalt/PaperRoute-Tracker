@@ -34,6 +34,7 @@ public static class PageViews
             // == Insights (#433) ==
 
             // == Import & Export (#434) ==
+            ViewModels.ImportExport.ImportExportViewModel importExport => new ImportExport.ImportExportView { DataContext = importExport },
 
             // == Manuscript (#424) ==
             ViewModels.ManuscriptPage.ManuscriptEditorViewModel manuscript => new ManuscriptPage.ManuscriptPageView { DataContext = manuscript },

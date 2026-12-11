@@ -385,15 +385,19 @@ public sealed class CardViewTests : StorageCheckedTests
     // or on one of its labels opens it (OpenRequested and its manuscript's
     // page, shell design B10); a click on the tag strip, ⋯ or View route does
     // not raise OpenRequested. ⋯ (named "More actions for <title>") opens a
-    // menu of today's items for the card's shelf, every one off with the
-    // tooltip "Not in the trial (read-only)", Delete... in the danger class; a
+    // menu of today's items for the card's shelf, Delete... in the danger class;
+    // on the example Open, View Route and Delete... are on, and Move to File
+    // Drawer... and Restore to Pipeline, not built yet, off with the tooltip
+    // "Not in the trial (read-only)" (#423, CARDMENU; every item was off
+    // before, and the test was named
+    // H2_ACardOpensOnClickAndKeepsItsOtherActionsInADisabledMenu); a
     // right-click on the card opens the same menu. View route opens the
     // manuscript at its Route section. After each click that opens a page,
     // Back returns to the Board for the next click. (Until B10 the opens gave
     // the trial's notices "Opening a manuscript is not part of the trial" and
     // "Viewing the route is not part of the trial", and the Board stayed.)
     [TestMethod]
-    public void H2_ACardOpensOnClickAndKeepsItsOtherActionsInADisabledMenu()
+    public void H2_ACardOpensOnClickAndKeepsItsOtherActionsInAMenu()
     {
         using DiskLibrarySession session = OpenExample();
 
@@ -502,12 +506,12 @@ public sealed class CardViewTests : StorageCheckedTests
         Expect("MoreName", "More actions for " + Sleep);
         Expect("More", string.Empty);
         Expect("MoreOpen", "True");
-        Expect("PipelineMenu", "Open" + Off + " / View Route" + Off + " / - / Move to File Drawer..." + Off + " / - / Delete..." + Off + " danger");
+        Expect("PipelineMenu", "Open / View Route / - / Move to File Drawer..." + Off + " / - / Delete... danger");
         Expect("RightClick", string.Empty);
         Expect("RightClickOpen", "True");
         Expect("RightClickMenu", facts["PipelineMenu"]);
-        Expect("PublishedMenu", "Open" + Off + " / View Route" + Off + " / - / Delete..." + Off + " danger");
-        Expect("FileDrawerMenu", "Open" + Off + " / View Route" + Off + " / - / Restore to Pipeline" + Off + " / - / Delete..." + Off + " danger");
+        Expect("PublishedMenu", "Open / View Route / - / Delete... danger");
+        Expect("FileDrawerMenu", "Open / View Route / - / Restore to Pipeline" + Off + " / - / Delete... danger");
         Expect("Menus", string.Empty);
         Expect("Tags", string.Empty);
         Expect("TagsSearch", "teaching");

@@ -29,10 +29,12 @@ $ErrorActionPreference = 'Continue'
 # the last look for the window and the close (each one tool, at most
 # $EvidenceToolTimeout), they fit inside the workflow step's limit, which
 # Test-MacAccessibilityTree.ps1 checks. A read of the whole window took 29 s
-# on a 2015 Intel Mac (261 elements).
+# on a 2015 Intel Mac (261 elements). On GitHub's Intel runner one took 79 s
+# (367 elements), and in the next run two reads were stopped at 90 s each, so
+# a read gets three times the longest one seen.
 $WindowWait = 90
 $SettleWait = 5
-$TreeReadLimit = 90
+$TreeReadLimit = 240
 $SecondReadWait = 10
 $CloseWait = 30
 

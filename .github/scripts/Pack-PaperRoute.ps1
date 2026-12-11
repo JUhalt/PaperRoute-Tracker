@@ -96,8 +96,15 @@ and reports the rest (Get-PackRecordVerdict).
 -SkipFileDialog to the platform check's window call: GitHub's hosted Intel Mac
 never draws the file panel, so the check leaves the dialog out and says so.
 
-The modes candidate, rehearsal and release belong to later pull requests (CS1,
-RW2) and are refused until then.
+The release workflow's build jobs (RW2A) pack in rehearsal or release mode. Both
+take the notes the workflow gives (-ReleaseNotes); only ci mode writes its own.
+release mode packs a tag's version with the release identity, never a CI or
+rehearsal version. rehearsal mode packs a rehearsal's version (release design
+2.6): <A.B.C>-rehearsal.<run number> on the Preview track, <A.B>.<run number> on
+the Stable one. It also passes -p:AssemblyVersion and -p:FileVersion, set to the
+numeric version, because the core and Platform set both to 1.1.0.0 in their
+project files, and a Stable rehearsal's numeric version differs from that. The
+mode candidate belongs to a later pull request (CS1) and is refused until then.
 .EXAMPLE
 pwsh -NoProfile -File ./.github/scripts/Pack-PaperRoute.ps1 -Rid linux-x64 -Mode ci -Identity rehearsal -Track preview -Version 1.1.0-ci.7 -OutputDirectory ./artifacts/packed-linux-x64
 .EXAMPLE
@@ -139,7 +146,7 @@ if ($HostSystem -and -not $DryRun) {
 }
 $modes = @('ci', 'candidate', 'rehearsal', 'release')
 if ($Mode -cnotin $modes) { throw (New-PackError 'known mode' "'$Mode' is not a mode of this script; its modes are $($modes -join ', ').") }
-if ($Mode -cne 'ci') { throw (New-PackError 'not built yet' "Mode '$Mode' is not built yet; this script packs in ci mode only.") }
+if ($Mode -ceq 'candidate') { throw (New-PackError 'not built yet' "Mode '$Mode' is not built yet (CS1); this script packs in ci, rehearsal and release mode.") }
 $matrix = Read-ReleaseMatrix
 $row = Get-ReleaseRow -Matrix $matrix -Rid $Rid
 $system = Get-ReleaseSystem -Rid $Rid
@@ -150,13 +157,25 @@ $reusedPublish = if ($PublishDirectory) { [IO.Path]::GetFullPath($PublishDirecto
 if ($reusedPublish -and -not (Test-Path -LiteralPath $reusedPublish -PathType Container)) {
     throw (New-PackError 'earlier publish' "-PublishDirectory names no folder: '$reusedPublish'.")
 }
-$identityValues = Get-ReleaseIdentity -Matrix $matrix -Identity $Identity
+$identityValues = Get-ReleaseIdentity -Matrix $matrix -Identity $Identity -Rid $Rid -Track $Track
 Confirm-ReleaseVersion -Version $Version -Track $Track
+if ($Mode -cne 'ci' -and -not $ReleaseNotes) {
+    throw (New-PackError 'release notes' "$Mode mode packs with the notes the release workflow gives (-ReleaseNotes); only ci mode writes its own.")
+}
+if ($Mode -ceq 'release' -and $Identity -cne 'release') {
+    throw (New-PackError 'release mode' "release mode packs with the release identity; the identity '$Identity' is for ci and rehearsal packs.")
+}
+if ($Mode -ceq 'release' -and $Version -cmatch '-(?:ci|rehearsal)(?:[.-]|$)') {
+    throw (New-PackError 'release mode' "'$Version' is a CI or rehearsal version; release mode packs a tag's version.")
+}
+if ($Mode -ceq 'rehearsal' -and $Track -ceq 'preview' -and $Version -cnotmatch '^\d+\.\d+\.\d+-rehearsal\.[1-9][0-9]*$') {
+    throw (New-PackError 'rehearsal version' "'$Version' is not a rehearsal's Preview version, <A.B.C>-rehearsal.<run number> (release design 2.6).")
+}
 $channel = Get-ReleaseChannel -Matrix $matrix -Rid $Rid -Track $Track
 $hostName = if ($HostSystem) { $HostSystem } else { Get-HostSystem }
 Confirm-PackHost -Rid $Rid -HostSystem $hostName
 if ($hostName -cne $system) {
-    throw (New-PackError 'runs on its own system' "ci mode starts the $Rid row's program, so the row packs on $system; this host is $hostName.")
+    throw (New-PackError 'runs on its own system' "$Mode mode starts the $Rid row's program, so the row packs on $system; this host is $hostName.")
 }
 $out = [IO.Path]::GetFullPath($OutputDirectory)
 $freshOutput = "'$out' exists and is not an empty folder; a pack goes into a new folder, so that no earlier package becomes its base (only a releases folder of earlier full packages, given as bases on purpose, may be there)."
@@ -230,6 +249,9 @@ $packArguments = @(Get-PackArguments -Matrix $matrix -Rid $Rid -Identity $Identi
 $publishCall = @('dotnet', 'publish', $project, '--configuration', 'Release', '--runtime', $Rid, '--self-contained', 'true',
     '-p:PaperRouteShipName=true', "-p:Version=$Version", '-p:ContinuousIntegrationBuild=true', '-p:PublishSingleFile=false',
     '-p:DebugType=None', "-p:PublishDir=$publishDirectory/")
+# A rehearsal's numeric version is set on every assembly: the core and Platform
+# set AssemblyVersion and FileVersion to 1.1.0.0 in their project files.
+if ($Mode -ceq 'rehearsal') { $publishCall += @("-p:AssemblyVersion=$numeric", "-p:FileVersion=$numeric") }
 $vpkCall = @('dnx', 'vpk', '--version', $velopack, 'pack') + $packArguments
 
 # The packed program's real window, through the trial's window script for this

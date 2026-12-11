@@ -17,10 +17,13 @@ public static class ManuscriptSections
 
     private static IEnumerable<IManuscriptSection> Made(ManuscriptEditorViewModel frame)
     {
+        // == New manuscript (#425): only if its fields are a section of their own ==
+
         // == Overview (#424) ==
         yield return new OverviewSection(frame);
 
         // == Authors (#424) ==
+        yield return new Authors.AuthorsSection(frame);
 
         // == Versions (#426) ==
 

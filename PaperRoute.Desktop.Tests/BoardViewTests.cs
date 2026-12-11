@@ -381,7 +381,7 @@ public sealed class BoardViewTests : StorageCheckedTests
 
     // K5. Ports DashboardShelfLayoutTests.vb:274
     // AttentionChipsTakeFocusAndFilterFromTheKeyboard: the chips are tab
-    // stops after the search box (Add is disabled in the trial); Enter
+    // stops after the search box and Add Manuscript, as today's; Enter
     // applies a chip's filter and Space clears it again.
     [TestMethod]
     public void K5_AttentionChipsTakeFocusAndFilterFromTheKeyboard()
@@ -393,6 +393,7 @@ public sealed class BoardViewTests : StorageCheckedTests
             using BoardWindow board = BoardWindow.Show(session);
             board.Find<TextBox>("SearchBox").Focus(NavigationMethod.Tab);
             board.Press(Key.Tab);
+            board.Press(Key.Tab); // NEWMS (#425): Add Manuscript, on since #425, is the stop after the search box
             string firstStop = AutomationProperties.GetAutomationId(board.Focused() as Control ?? board.Window) ?? string.Empty;
 
             Button chip = board.Chip(AttentionFilter.MissingTargetJournal);
@@ -406,7 +407,7 @@ public sealed class BoardViewTests : StorageCheckedTests
             return (firstStop, active, tabAfterEnter, shownAfterEnter, help, !chip.Classes.Contains("active"), board.Board.Shelves[0].TabText);
         });
 
-        Assert.AreEqual("Chip.RevisionDueSoon", firstStop, "Tab from the search box reaches the first chip shown (the overdue chip has no count).");
+        Assert.AreEqual("Chip.RevisionDueSoon", firstStop, "Tab from Add Manuscript reaches the first chip shown (the overdue chip has no count).");
         Assert.IsTrue(active, "Enter applies the chip's filter.");
         Assert.AreEqual("Pipeline (1 of 5)", tabAfterEnter, "Only the manuscript with no target journal shows.");
         Assert.AreEqual("Pipeline 1 of 5", shownAfterEnter, "The tab draws the name and the bare count.");
@@ -600,9 +601,9 @@ public sealed class BoardViewTests : StorageCheckedTests
         Expect("Search.PlaceholderOpacity", "1");
         Expect("Search.PlaceholderInk", "MutedTextBrush");
         Expect("Add.Name", "Add Manuscript");
-        Expect("Add.Tip", RailItemViewModel.NotInTrial);
-        Expect("Add.Help", RailItemViewModel.NotInTrial);
-        Expect("Add.Enabled", "False");
+        Expect("Add.Tip", string.Empty); // NEWMS (#425): on over the example, with no tooltip, as today's
+        Expect("Add.Help", string.Empty);
+        Expect("Add.Enabled", "True");
         Expect("Add.TipWhenOff", "True");
         Expect("Deadlines.Name", "View in Deadlines");
         Expect("Deadlines.Help", "Opens the Deadlines page (Ctrl+4).");
@@ -656,26 +657,23 @@ public sealed class BoardViewTests : StorageCheckedTests
 
     // Was ViewInDeadlinesGivesANoticeAndAddDoesNothing (d1 1.2), the trial's
     // notice. View in Deadlines, pressed with Enter, opens the Deadlines page
-    // (Form1.vb:507; shell design B6b) and gives no notice; Add is disabled
-    // and a press on it does nothing.
+    // (Form1.vb:507; shell design B6b) and gives no notice. Add Manuscript
+    // opens the new-manuscript page since #425 (NewManuscriptViewTests).
     [TestMethod]
-    public void ViewInDeadlinesOpensDeadlinesAndAddDoesNothing()
+    public void ViewInDeadlinesOpensDeadlines()
     {
         using DiskLibrarySession session = OpenExample();
 
-        (string beforeAdd, string afterAdd, string page, string afterDeadlines) = Headless.Run(() =>
+        (string beforeAdd, string page, string afterDeadlines) = Headless.Run(() =>
         {
             using BoardWindow board = BoardWindow.Show(session);
             string beforeAdd = board.Shell.Notice;
-            board.Click(board.Find<Button>("AddButton"));
-            string afterAdd = board.Shell.Notice;
             board.Find<Button>("ViewDeadlines").Focus(NavigationMethod.Tab);
             board.Press(Key.Enter);
-            return (beforeAdd, afterAdd, board.Shell.Navigator.Current?.Page.Name ?? "nothing", board.Shell.Notice);
+            return (beforeAdd, board.Shell.Navigator.Current?.Page.Name ?? "nothing", board.Shell.Notice);
         });
 
         Assert.AreEqual("Loaded 7 manuscripts from local storage.", beforeAdd);
-        Assert.AreEqual(beforeAdd, afterAdd, "A press on the disabled Add gives no notice.");
         Assert.AreEqual("Deadlines", page, "View in Deadlines did not open the Deadlines page.");
         Assert.AreEqual(beforeAdd, afterDeadlines, "View in Deadlines gave a notice.");
     }

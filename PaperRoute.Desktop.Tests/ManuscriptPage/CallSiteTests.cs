@@ -11,15 +11,16 @@ namespace PaperRoute.Desktop.Tests.ManuscriptPage;
 // Build 9's F1b (the design's test F-30, critique S10): every place the
 // save question must be asked is a row of PageGuardSites, and a site the
 // shell has must have the test that proves it asks. The shell does not list
-// its commands yet, so the check reads the commands its view model and its
-// navigator declare. A site needs its test once the shell has a manuscript
+// its commands yet, so the check reads the commands that the view models the
+// rows name (the shell's, a page's: any type of PaperRoute.ViewModels) and
+// the navigator declare. A site needs its test once the shell has a manuscript
 // page, whatever its shape (the frame itself or a page that holds it):
 // before that (until V1a) no command of the shell can leave unsaved work on
 // the page, because the page is not there.
 [TestClass]
 public sealed class CallSiteTests : StorageCheckedTests
 {
-    private static readonly string[] ReadTypes = [nameof(ShellViewModel), nameof(INavigator)];
+    // The navigator, read through its interface; every other type a row names is a view model of PaperRoute.ViewModels, read by its name.
 
     // F-30
     [TestMethod]
@@ -40,8 +41,9 @@ public sealed class CallSiteTests : StorageCheckedTests
             Assert.IsFalse(string.IsNullOrWhiteSpace(row.Test), $"{row.Site} names no test.");
             foreach (string command in row.Commands)
             {
-                Assert.Contains(command.Split('.')[0], ReadTypes,
-                    $"{row.Site} names {command}, which is not on a type the check reads ({string.Join(", ", ReadTypes)}).");
+                string type = command.Split('.')[0];
+                Assert.IsTrue(type == nameof(INavigator) || ViewModelType(type) is not null,
+                    $"{row.Site} names {command}, which is not on a type the check reads (INavigator, or one view model of PaperRoute.ViewModels by its name).");
             }
         }
 
@@ -62,12 +64,12 @@ public sealed class CallSiteTests : StorageCheckedTests
     [TestMethod]
     public void TheCheckFindsACommandWithoutItsTest()
     {
-        IReadOnlyList<PageGuardSite> found = PageGuardSites.Untested(["INavigator.GoBackAsync", "ShellViewModel.BackupCommand"], _ => false);
+        IReadOnlyList<PageGuardSite> found = PageGuardSites.Untested(["INavigator.GoBackAsync", "ImportExportViewModel.BackupCommand"], _ => false);
         CollectionAssert.AreEqual(
             new[] { "Navigation: the rail, the section shortcuts, Back and Forward", "Backup" },
             found.Select(row => row.Site).ToArray());
 
-        Assert.IsEmpty(PageGuardSites.Untested(["INavigator.GoBackAsync", "ShellViewModel.BackupCommand"], _ => true), "A site with its test was found.");
+        Assert.IsEmpty(PageGuardSites.Untested(["INavigator.GoBackAsync", "ImportExportViewModel.BackupCommand"], _ => true), "A site with its test was found.");
         Assert.IsEmpty(PageGuardSites.Untested([], _ => false), "A site the shell does not have yet was found.");
         Assert.IsTrue(PageGuardSites.Rows.Single(row => row.Site == "The appearance restart").IsGone);
 
@@ -97,11 +99,19 @@ public sealed class CallSiteTests : StorageCheckedTests
 
     private static bool IsAManuscriptPage(IPage page) => page is not PageBeingBuiltViewModel;
 
-    // The commands the shell declares: its view model's commands and public
-    // methods, and its navigator's methods, as "Type.Member".
+    // The commands the shell declares: the commands and public methods of the
+    // shell's view model and of every view model a row names, and its
+    // navigator's methods, as "Type.Member".
     private static string[] ShellCommands()
     {
-        IEnumerable<string> viewModel = typeof(ShellViewModel)
+        IEnumerable<Type> named = PageGuardSites.Rows
+            .SelectMany(row => row.Commands)
+            .Select(command => command.Split('.')[0])
+            .Append(nameof(ShellViewModel))
+            .Distinct(StringComparer.Ordinal)
+            .Select(ViewModelType)
+            .OfType<Type>();
+        IEnumerable<string> viewModels = named.SelectMany(type => type
             .GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Where(member => member switch
             {
@@ -109,11 +119,19 @@ public sealed class CallSiteTests : StorageCheckedTests
                 MethodInfo method => !method.IsSpecialName,
                 _ => false,
             })
-            .Select(member => $"{nameof(ShellViewModel)}.{member.Name}");
+            .Select(member => $"{type.Name}.{member.Name}"));
         IEnumerable<string> navigator = typeof(INavigator).GetMethods()
             .Where(method => !method.IsSpecialName)
             .Select(method => $"{nameof(INavigator)}.{method.Name}");
-        return [.. viewModel.Concat(navigator)];
+        return [.. viewModels.Concat(navigator)];
+    }
+
+    // The one class of PaperRoute.ViewModels with this name, or null for
+    // none (or more than one, which no row can name).
+    private static Type? ViewModelType(string name)
+    {
+        Type[] found = [.. typeof(ShellViewModel).Assembly.GetTypes().Where(type => type.IsClass && type.Name == name)];
+        return found.Length == 1 ? found[0] : null;
     }
 
     private static HashSet<string> TestMethodNames() =>

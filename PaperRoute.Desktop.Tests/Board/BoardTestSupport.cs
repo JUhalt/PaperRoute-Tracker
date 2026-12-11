@@ -28,7 +28,9 @@ internal sealed class MemorySession : ILibrarySession
 
     public LibrarySnapshot? Snapshot => null;
 
-    public bool IsReadOnly => true;
+    // Read-only, as nothing here writes, unless a test says otherwise to show
+    // a control that writes when the read-only rule (LibraryWrites) allows it.
+    public bool IsReadOnly { get; set; } = true;
 
     public DateTime Today { get; set; }
 
@@ -85,6 +87,43 @@ internal sealed class MemorySession : ILibrarySession
     public Task<SaveOutcome> SaveAsync(CancellationToken cancel) => Task.FromResult(SaveOutcome.Refused);
 
     public bool WaitForWork() => false;
+
+    // A build that adds a session member its tests need here adds it under
+    // its own line.
+
+    // == Finishing the library's work at shutdown (#422, build 7, SAVEEND) ==
+
+    // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
+    // What a delete answers when the rule lets it run: Saved removes the
+    // record (by reference) from the list; the records asked for, in order.
+    public PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveResult DeleteAnswer { get; set; } = PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveResult.Saved;
+
+    public List<Manuscript> DeletesAsked { get; } = [];
+
+    public Task<PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveResult> DeleteManuscriptRecordAsync(Manuscript record, CancellationToken cancel)
+    {
+        DeletesAsked.Add(record);
+        if (IsReadOnly || IsWorking || !Library.Any(item => ReferenceEquals(item, record)))
+        {
+            return Task.FromResult(PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveResult.Refused);
+        }
+
+        if (DeleteAnswer.Outcome == PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveOutcome.Saved)
+        {
+            Library.RemoveAll(item => ReferenceEquals(item, record));
+            RaiseChanged();
+        }
+
+        return Task.FromResult(DeleteAnswer);
+    }
+
+    // == New manuscript (#425, build 10, NEWMS) ==
+
+    // == Backup and Restore (#434, build 19, IEBACKUP) ==
+
+    // As DiskLibrarySession says it: a person's own library and the example
+    // may be replaced by a backup; nothing is ever written here.
+    public bool CanRestore => Kind is LibraryKind.Own or LibraryKind.Example;
 
     public void Dispose()
     {

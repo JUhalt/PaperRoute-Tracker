@@ -1,0 +1,110 @@
+using Avalonia.Controls;
+using PaperRoute.Desktop.Modal.Question;
+using PaperRoute.ViewModels.Session;
+
+namespace PaperRoute.Desktop.Shell;
+
+// The main window's own dialogs (IWindowDialogs), which the window gives the
+// shell when it takes it as its data context (MainWindow): each opens a
+// window owned by the main window, as today's dialogs are owned by Form1.
+// While the main window is not shown, each answers as its Cancel does.
+//
+// A build adds its dialog's side only under its own line below, and the
+// dialog's member in IWindowDialogs under the same line there.
+public sealed class WindowDialogs(Window owner) : IWindowDialogs
+{
+    public Window Owner { get; } = owner ?? throw new ArgumentNullException(nameof(owner));
+
+    // The owned question window (QuestionWindow), with the question's
+    // caption, text, choices, default and cancel.
+    public async Task<int> AskAsync(WindowQuestion question)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        if (!Owner.IsVisible)
+        {
+            return question.CancelChoice;
+        }
+
+        var asked = new AskedQuestion(
+            question.Caption,
+            question.Text,
+            [.. question.Choices.Select(choice => new QuestionChoice(choice))],
+            question.DefaultChoice,
+            question.CancelChoice);
+        return await QuestionWindow.AskAsync(Owner, asked);
+    }
+
+    // == Save again before closing (#422, build 7, SAVEEND) ==
+
+    // == Delete Manuscript, the typed-word window (#423, build 8, CARDMENU) ==
+    // The typed-word window (Modal/DeleteManuscript), owned by the main window.
+    public Task<bool> ConfirmDeleteManuscriptAsync(string title)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        return Owner.IsVisible ? Modal.DeleteManuscript.DeleteManuscriptWindow.ConfirmAsync(Owner, title) : Task.FromResult(false);
+    }
+
+    // == Restore and Backup (#434, build 19, IEBACKUP) ==
+
+    // Today's pickers' titles (Form1.vb:4206, 4263).
+    internal const string BackupPickerTitle = "Back Up PaperRoute Library";
+    internal const string RestorePickerTitle = "Restore PaperRoute Backup";
+
+    // A backup, as the system's pickers know a ZIP on each platform.
+    private static Avalonia.Platform.Storage.FilePickerFileType ZipType(string name) => new(name)
+    {
+        Patterns = ["*.zip"],
+        AppleUniformTypeIdentifiers = ["public.zip-archive"],
+        MimeTypes = ["application/zip"],
+    };
+
+    // The system's save picker, which asks before it replaces a file, as
+    // today's OverwritePrompt did (Form1.vb:4203-4235).
+    public async Task<string?> ChooseBackupDestinationAsync(string suggestedName)
+    {
+        if (!Owner.IsVisible)
+        {
+            return null;
+        }
+
+        Avalonia.Platform.Storage.IStorageFile? file = await Owner.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        {
+            Title = BackupPickerTitle,
+            SuggestedFileName = suggestedName,
+            DefaultExtension = "zip",
+            FileTypeChoices = [ZipType("ZIP archive")],
+            ShowOverwritePrompt = true,
+        });
+        return file is null ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(file);
+    }
+
+    // The system's open picker, with today's two filters (Form1.vb:4260-4270).
+    public async Task<string?> ChooseBackupToRestoreAsync()
+    {
+        if (!Owner.IsVisible)
+        {
+            return null;
+        }
+
+        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await Owner.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        {
+            Title = RestorePickerTitle,
+            AllowMultiple = false,
+            FileTypeFilter = [ZipType("PaperRoute backup"), ZipType("ZIP archives")],
+        });
+        return files.Count > 0 ? Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]) : null;
+    }
+
+    // The one Restore confirmation, owned by the main window.
+    public async Task<bool> ConfirmRestoreAsync(PaperRoute.ViewModels.Startup.RestoreConfirmationViewModel confirmation)
+    {
+        ArgumentNullException.ThrowIfNull(confirmation);
+        if (!Owner.IsVisible)
+        {
+            return false;
+        }
+
+        bool yes = await new PaperRoute.Desktop.Startup.RestoreConfirmationWindow(confirmation).ShowDialog<bool>(Owner);
+        return yes && confirmation.IsConfirmed;
+    }
+}

@@ -70,7 +70,7 @@ public sealed class PageCatalog
         BeingBuilt(PageKey.Insights, "Insights", 5, RailPlace.Pages, "#433"),
 
         // == Import & Export (#434) ==
-        BeingBuilt(PageKey.ImportExport, "Import & Export", 6, RailPlace.Pages, "#434"),
+        new(PageKey.ImportExport, ImportExport.ImportExportViewModel.PageTitle, PageKey.ImportExport.Name, 6, RailPlace.Pages, Kept: true, services => new ImportExport.ImportExportViewModel(services)),
 
         // == Manuscript (#424) ==
         // The manuscript page, off the rail, reached from a card or history:

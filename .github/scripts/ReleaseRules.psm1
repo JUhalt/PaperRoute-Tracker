@@ -191,6 +191,16 @@ function ConvertFrom-ReleaseMatrix {
         foreach ($key in 'forbidden', 'packArgs') { [void] (Get-MatrixList $row $key "$Source, row '$rid',") }
         if ($seen.ContainsKey($rid)) { throw (New-RuleError 'matrix shape' "$Source lists the row '$rid' twice.") }
         $seen[$rid] = $true
+        $previewIdentity = $row.PSObject.Properties['previewIdentity']
+        if ($null -ne $previewIdentity) {
+            foreach ($key in 'packId', 'title') { [void] (Get-MatrixText $previewIdentity.Value $key "$Source, row '$rid', previewIdentity,") }
+            foreach ($name in $script:Identities) {
+                $other = $identities.Value.PSObject.Properties[$name].Value
+                if ($previewIdentity.Value.packId -ceq $other.packId -or $previewIdentity.Value.title -ceq $other.title) {
+                    throw (New-RuleError 'matrix shape' "$Source, row '$rid': its previewIdentity has the $name identity's packId or title; it must install beside that identity, not over it.")
+                }
+            }
+        }
     }
     return $matrix
 }
@@ -254,15 +264,32 @@ function Get-ReleaseRow {
 <#
 .SYNOPSIS
 The identity a pack uses: release (the real one) or rehearsal (test packs).
+
+.DESCRIPTION
+With -Rid and -Track, a row's previewIdentity replaces the release identity's
+packId and title on the Preview track (the bundle id stays the release's): the
+Windows Preview of 1.1 installs beside an installed 1.0.x, never over it. The
+rehearsal identity and the Stable track are never replaced.
 #>
 function Get-ReleaseIdentity {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)] [object] $Matrix,
-        [Parameter(Mandatory)] [string] $Identity
+        [Parameter(Mandatory)] [string] $Identity,
+        [string] $Rid,
+        [string] $Track
     )
     Confirm-Choice 'known identity' 'identity' $Identity $script:Identities
-    return $Matrix.identities.PSObject.Properties[$Identity].Value
+    $values = $Matrix.identities.PSObject.Properties[$Identity].Value
+    if ($Identity -cne 'release' -or -not $Rid -or $Track -cne 'preview') { return $values }
+    $row = Get-ReleaseRow -Matrix $Matrix -Rid $Rid
+    $previewIdentity = $row.PSObject.Properties['previewIdentity']
+    if ($null -eq $previewIdentity) { return $values }
+    return [pscustomobject] @{
+        packId   = [string] $previewIdentity.Value.packId
+        title    = [string] $previewIdentity.Value.title
+        bundleId = [string] $values.bundleId
+    }
 }
 
 <#
@@ -422,7 +449,7 @@ function Get-ExpectedAssets {
     Confirm-ReleaseVersion -Version $Version -Track $Track
     $row = Get-ReleaseRow -Matrix $Matrix -Rid $Rid
     $system = Get-ReleaseSystem -Rid $Rid
-    $id = (Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity).packId
+    $id = (Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity -Rid $Rid -Track $Track).packId
     $channel = Get-ReleaseChannel -Matrix $Matrix -Rid $Rid -Track $Track
     if ($channel -ceq $script:DefaultChannels[$system]) {
         throw (New-RuleError 'channel suffix' "Row '$Rid' uses '$channel', Velopack's default channel on $system, where $($script:DefaultChannelEffects[$system]); no row may use a system's default channel.")
@@ -522,7 +549,7 @@ function Get-PackArguments {
     Confirm-ReleaseVersion -Version $Version -Track $Track
     $row = Get-ReleaseRow -Matrix $Matrix -Rid $Rid
     $system = Get-ReleaseSystem -Rid $Rid
-    $identityValues = Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity
+    $identityValues = Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity -Rid $Rid -Track $Track
     $channel = Get-ReleaseChannel -Matrix $Matrix -Rid $Rid -Track $Track
     $iconExtension = [IO.Path]::GetExtension($Icon)
     if ($iconExtension -cne $script:IconExtensions[$system]) {
@@ -593,7 +620,7 @@ function ConvertTo-InfoPlist {
     if ([IO.Path]::GetExtension($iconName) -cne $script:IconExtensions['macOS']) {
         throw (New-RuleError 'icon kind' "A macOS bundle's CFBundleIconFile is an '.icns' file, not '$IconFile'.")
     }
-    $identityValues = Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity
+    $identityValues = Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity -Rid $Rid -Track (Get-ReleaseTrack -Version $Version)
     $values = [ordered] @{
         title        = [string] $identityValues.title
         bundleId     = [string] $identityValues.bundleId
@@ -1103,8 +1130,9 @@ release name is 'PaperRoute Tracker <tag>', as today's release.yml names a
 release.
 
 Returns the version, the track, whether the release is a pre-release, the
-bundled runtime's version, the package id, the rows (each with its runtime
-identifier, channel, feed, packages and files; a file with its Name, Bytes and
+bundled runtime's version, the identity's package id, the rows (each with its
+runtime identifier, channel, feed, its own package id (a row's previewIdentity
+on the Preview track), packages and files; a file with its Name, Bytes and
 Sha256) and Names, every row's files in ordinal order.
 #>
 function Get-ReleaseRunAssets {
@@ -1116,7 +1144,7 @@ function Get-ReleaseRunAssets {
         [Parameter(Mandatory)] [string] $Tag,
         [Parameter(Mandatory)] [string] $ReleaseName
     )
-    $identityValues = Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity
+    [void] (Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity)
     $byRow = [Collections.Generic.Dictionary[string, object]]::new([StringComparer]::Ordinal)
     foreach ($record in $Records) {
         $rid = Get-RecordText $record 'row' 'A row record'
@@ -1143,12 +1171,6 @@ function Get-ReleaseRunAssets {
             $failedText = if ($null -ne $failedStep -and $failedStep.Value) { "'$($failedStep.Value)'" } else { 'none named' }
             throw (New-RuleError 'passed pack' "$where does not say that its pack passed (failed step: $failedText); a release takes only a pack whose every check passed.")
         }
-        $recordIdentity = Get-RecordText $record 'identity' $where
-        $packId = Get-RecordText $record 'packId' $where
-        $title = Get-RecordText $record 'title' $where
-        if ($recordIdentity -cne $Identity -or $packId -cne $identityValues.packId -or $title -cne $identityValues.title) {
-            throw (New-RuleError 'identity' "Row '$rid' was packed with the $recordIdentity identity ($packId, '$title'), but this draft is verified as the $Identity identity ($($identityValues.packId), '$($identityValues.title)').")
-        }
         $rowVersion = Get-RecordText $record 'version' $where
         $bundled = Get-RecordText $record 'bundledRuntime' $where
         $match = [regex]::Match($bundled, '(?:^|,\s*)Microsoft\.NETCore\.App (?<version>[^\s,]+)')
@@ -1164,6 +1186,22 @@ function Get-ReleaseRunAssets {
         }
     }
     $track = Get-ReleaseTrack -Version $version
+    # Each row's identity on this track: a row's previewIdentity replaces the
+    # release identity's packId and title on the Preview track.
+    $packIds = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
+    foreach ($row in $Matrix.rows) {
+        $rid = [string] $row.rid
+        $record = $byRow[$rid]
+        $where = "The record of row '$rid'"
+        $identityValues = Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity -Rid $rid -Track $track
+        $recordIdentity = Get-RecordText $record 'identity' $where
+        $packId = Get-RecordText $record 'packId' $where
+        $title = Get-RecordText $record 'title' $where
+        if ($recordIdentity -cne $Identity -or $packId -cne $identityValues.packId -or $title -cne $identityValues.title) {
+            throw (New-RuleError 'identity' "Row '$rid' was packed with the $recordIdentity identity ($packId, '$title'), but this draft is verified as the $Identity identity ($($identityValues.packId), '$($identityValues.title)').")
+        }
+        $packIds[$rid] = $identityValues.packId
+    }
 
     if ($Tag -cmatch '^v') {
         if ($Tag -cne "v$version") { throw (New-RuleError 'tag' "The tag '$Tag' is not 'v' and the rows' version '$version'.") }
@@ -1261,7 +1299,7 @@ function Get-ReleaseRunAssets {
         foreach ($name in $expected) {
             if ($name -cnotin $names) { throw (New-RuleError 'expected assets' "Row '$rid' lacks '$name', one of the row's assets.") }
         }
-        $rows.Add([pscustomobject] @{ Rid = $rid; Channel = $channel; Feed = $feed; Packages = @($fulls + $deltas); Files = $files.ToArray() })
+        $rows.Add([pscustomobject] @{ Rid = $rid; Channel = $channel; Feed = $feed; PackId = $packIds[$rid]; Packages = @($fulls + $deltas); Files = $files.ToArray() })
     }
     [string[]] $allNames = @($owners.Keys)
     [Array]::Sort($allNames, [StringComparer]::Ordinal)
@@ -1270,7 +1308,7 @@ function Get-ReleaseRunAssets {
         Track          = $track
         Prerelease     = $track -ceq 'preview'
         RuntimeVersion = $runtime
-        PackId         = $identityValues.packId
+        PackId         = (Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity).packId
         Rows           = $rows.ToArray()
         Names          = $allNames
     }

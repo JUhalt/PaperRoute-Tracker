@@ -122,8 +122,9 @@ public sealed class LibrarySessionTests
             LargeLibraryFixture.Today));
     }
 
-    // Lock 3 of d1 1.3: the session has no member that could back up or
-    // restore the library (those come with #434), and no save beyond the
+    // Lock 3 of d1 1.3: the session's only members that back up or restore
+    // the library are #434's (BackupAsync, InspectBackupAsync, RestoreAsync
+    // and CanRestore), and there is no save beyond the
     // library save of shell design 2.6, exactly as 2.6 gives it:
     // SaveAsync(CancellationToken) returning Task<SaveOutcome>, IsWorking and
     // SaveFailed to read only, and StateChanged; and, on DiskLibrarySession
@@ -138,12 +139,15 @@ public sealed class LibrarySessionTests
     public void TheSessionHasNoSaveBackupOrRestoreMember()
     {
         string[] words = ["Backup", "Restore", "Recover"];
+
+        // == Backup and Restore (#434, build 19, IEBACKUP): its four members, and no other ==
+        string[] archive = ["BackupAsync", "CanRestore", "get_CanRestore", "InspectBackupAsync", "RestoreAsync"];
         foreach (Type type in new[] { typeof(ILibrarySession), typeof(DiskLibrarySession) })
         {
             foreach (MemberInfo member in type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static))
             {
                 Assert.IsFalse(
-                    words.Any(word => member.Name.Contains(word, StringComparison.OrdinalIgnoreCase)),
+                    !archive.Contains(member.Name, StringComparer.Ordinal) && words.Any(word => member.Name.Contains(word, StringComparison.OrdinalIgnoreCase)),
                     $"{type.Name}.{member.Name} looks like a backup or restore; the session has none.");
             }
 
@@ -171,21 +175,39 @@ public sealed class LibrarySessionTests
     }
 
     // The session's writes, by name (shell design 2.5 and 2.6; build 9's
-    // design 2.2): no member named Backup, Restore, Recover or Write, and the
+    // design 2.2): no member named Recover or Write (#434's backup and
+    // restore members are pinned in the test above), and the
     // members with Save or Delete in their names (property and event
     // accessors aside) are exactly these, and nothing more: on both the
     // interface and the session, the settings save, the library save and its
     // failure flag; on the session alone, the manuscript page's store
     // (IManuscriptStore, SV2): CanSave, LastLibrarySaveFailed,
-    // RetryLibrarySaveAsync, SaveManuscriptAsync, SaveStateChanged and
-    // DeleteManuscriptAsync, the one member that may name Delete. Each is
+    // RetryLibrarySaveAsync, SaveManuscriptAsync, SaveStateChanged,
+    // DeleteManuscriptAsync and DeleteManuscriptRecordAsync, the only members
+    // that may name Delete. Each is
     // pinned again through the interface's own list, so a member the page's
     // store gains or loses fails here until this list says so.
     [TestMethod]
     public void TheSessionWritesOnlyThroughItsSaveMembers()
     {
-        string[] words = ["Backup", "Restore", "Recover", "Write"];
-        string[] library = [nameof(ILibrarySession.SaveAsync), nameof(ILibrarySession.SaveFailed), nameof(ILibrarySession.SaveSettingsAsync)];
+        // A build that brings a member these lists pin changes them only under
+        // its own line (the order does not matter: each list is sorted).
+        string[] words =
+        [
+            "Recover",
+            "Write",
+
+            // == Backup and Restore (#434, build 19, IEBACKUP) ==
+        ];
+        string[] library =
+        [
+            nameof(ILibrarySession.SaveAsync),
+            nameof(ILibrarySession.SaveFailed),
+            nameof(ILibrarySession.SaveSettingsAsync),
+
+            // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
+            nameof(ILibrarySession.DeleteManuscriptRecordAsync),
+        ];
         string[] page =
         [
             nameof(IManuscriptStore.CanSave),
@@ -194,6 +216,9 @@ public sealed class LibrarySessionTests
             nameof(IManuscriptStore.RetryLibrarySaveAsync),
             nameof(IManuscriptStore.SaveManuscriptAsync),
             nameof(IManuscriptStore.SaveStateChanged),
+
+            // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
+            nameof(IManuscriptStore.DeleteManuscriptRecordAsync),
         ];
         foreach (Type type in new[] { typeof(ILibrarySession), typeof(DiskLibrarySession) })
         {
@@ -205,7 +230,7 @@ public sealed class LibrarySessionTests
                     $"{type.Name}.{member.Name} looks like a write; the session writes only through its save members.");
             }
 
-            string[] expected = [.. (type == typeof(DiskLibrarySession) ? library.Concat(page) : library).Order(StringComparer.Ordinal)];
+            string[] expected = [.. (type == typeof(DiskLibrarySession) ? library.Concat(page) : library).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
             CollectionAssert.AreEqual(expected, SaveMembers(members),
                 $"{type.Name}'s save and delete members are the settings save, the library save and its failure flag (shell design 2.6)" +
                 (type == typeof(DiskLibrarySession) ? ", and the manuscript page's store (build 9's design 2.2)" : string.Empty) + ", and nothing more.");
