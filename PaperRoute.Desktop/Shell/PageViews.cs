@@ -39,6 +39,7 @@ public static class PageViews
             ManuscriptStandInViewModel manuscript => new ManuscriptStandInView { DataContext = manuscript },
 
             // == Settings (#435) ==
+            PaperRoute.ViewModels.Settings.SettingsPageViewModel settings => new PaperRoute.Desktop.Settings.SettingsPageView { DataContext = settings },
 
             _ => null,
         };

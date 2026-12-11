@@ -1,0 +1,527 @@
+using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using ManuscriptPipeline.Models;
+using PaperRoute.ViewModels.Shell;
+
+namespace PaperRoute.ViewModels.Settings;
+
+// The Settings page (#375, #435): today's Preferences window
+// (SettingsForm.vb), made a page at the rail's foot with four tabs. This
+// build holds General (Appearance, File Drawer, Updates) and Attention &
+// reminders (Needs Attention; Reminders & Windows Notifications); the Online
+// services and AI assistant tabs are in the strip and say what their build
+// adds.
+//
+// What it keeps from today's window: the same words, ranges and defaults
+// (LoadValues, :1796-1871; ApplyTo, :1892-1970); one Save for every tab,
+// written from a copy so that a failed save changes nothing PaperRoute is
+// using (SaveSettings, :1995-2034); Cancel drops the copy. What changes:
+// the page is made afresh on each visit (the catalog's Settings row is not
+// kept), so it remembers nothing of the last; a link's section selects a
+// tab where the window scrolled to a card (OnShown, :149-163); a theme
+// change shows at once once saved, where the window offered a restart
+// (Form1.vb:5022-5040); a value that cannot be saved is named beside its
+// box, and Save selects its tab.
+public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISavingPage
+{
+    // The page's title, its catalog row's label.
+    public const string PageTitle = "Settings";
+
+    // The sections a PageRequest names a tab by. Online is the rail's
+    // (ShellViewModel.OnlineSection); Assistant is today's showAssistant
+    // (SettingsForm.vb:128), which nothing calls yet (inventory note 7).
+    public const string GeneralSection = "General";
+    public const string AttentionSection = "Attention";
+    public const string OnlineSection = ShellViewModel.OnlineSection;
+    public const string AssistantSection = "Assistant";
+
+    // The two update channels, in today's order (SettingsForm.vb:696-702).
+    public const string StableChannel = "Stable";
+    public const string PreviewChannel = "Preview";
+
+    // Today's help lines, word for word, but the theme's, which no longer waits
+    // for a restart (SettingsForm.vb:396, 558).
+    public const string AppearanceHelp = "Theme changes take effect when you save.";
+    public const string RemindersHelp = "Notifications are optional. The Deadlines page remains available even if Windows suppresses notifications.";
+
+    // What a save says in the status line.
+    public const string SavedNotice = "Preferences saved.";
+    public const string FailedNotice = "PaperRoute could not save the preferences.";
+    public const string ReadOnlyNotice = "PaperRoute did not save the preferences: this library is read-only, and nothing changed here is saved.";
+    public const string RefusedNoticeStart = "PaperRoute did not save the preferences. ";
+
+    private readonly ShellServices _services;
+
+    // Whether the page listens to the session and the busy flag: while it is
+    // shown only, so a page left holds no handler (IPage.Hidden).
+    private bool _listening;
+
+    // Set while the copy is filled from the settings, so filling it is no edit.
+    private bool _filling;
+
+    private bool _canSave;
+
+    // The tab shown.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedTab))]
+    private int _selectedTabIndex;
+
+    // The copy has been read from the session's settings.
+    [ObservableProperty]
+    private bool _isLoaded;
+
+    // A save runs.
+    [ObservableProperty]
+    private bool _isSaving;
+
+    // The copy differs from what was read or last saved.
+    [ObservableProperty]
+    private bool _isEdited;
+
+    // General: Appearance (SettingsForm.vb:363-411), today's radio buttons.
+    [ObservableProperty]
+    private AppAppearance _appearance;
+
+    // General: Updates (:646-738).
+    [ObservableProperty]
+    private int _updateChannelIndex;
+
+    [ObservableProperty]
+    private bool _checkForUpdatesAutomatically;
+
+    // Attention & reminders: Reminders & Windows Notifications (:473-581).
+    [ObservableProperty]
+    private bool _reminderNotificationsEnabled;
+
+    public SettingsPageViewModel(ShellServices services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        _services = services;
+
+        Tabs =
+        [
+            new SettingsTab(SettingsTabKey.General, "General", 'G', GeneralSection),
+            new SettingsTab(SettingsTabKey.AttentionReminders, "Attention & reminders", 'A', AttentionSection),
+            new SettingsTab(SettingsTabKey.OnlineServices, "Online services", 'O', OnlineSection,
+                "Online services come with the next part of this page (issue #435): Work offline, each online service with what it contacts, what it sends and when, and the optional OpenAlex key."),
+            new SettingsTab(SettingsTabKey.AiAssistant, "AI assistant", 'I', AssistantSection,
+                "The AI assistant comes with the next part of this page (issue #435): turning the optional assistant on, where it runs, its key, Test Connection, and what it sends."),
+        ];
+
+        // Today's ranges and words (SettingsForm.vb:438-464, 542-554, 609-620).
+        FileDrawerThreshold = new NumberSetting("Settings.FileDrawerThreshold", "Suggest the File Drawer after", "rejections", 1, 20, SettingsTabKey.General);
+        LongReview = new NumberSetting("Settings.LongReviewDays", "Flag a long review after", "days", 1, 730, SettingsTabKey.AttentionReminders);
+        RevisionWarning = new NumberSetting("Settings.RevisionWarningDays", "Warn about revision deadlines", "days early", 1, 180, SettingsTabKey.AttentionReminders);
+        RecentRejection = new NumberSetting("Settings.RecentRejectionDays", "Treat a rejection as recent for", "days", 1, 365, SettingsTabKey.AttentionReminders);
+        ReminderDaysAhead = new NumberSetting("Settings.ReminderDaysAhead", "Include upcoming reminders", "days ahead", 0, 30, SettingsTabKey.AttentionReminders);
+        Numbers = [FileDrawerThreshold, LongReview, RevisionWarning, RecentRejection, ReminderDaysAhead];
+        foreach (NumberSetting number in Numbers)
+        {
+            number.PropertyChanged += OnNumberChanged;
+        }
+
+        SaveToolTip = "Save preferences (" + services.ShortcutNames.Save + ")";
+    }
+
+    // Raised on the interface thread once a save has written a new
+    // appearance: the view gives it to the application's theme (AppTheme),
+    // which repaints at once.
+    public event EventHandler<AppAppearance>? AppearanceSaved;
+
+    // Raised when a save is refused for a value: the view gives that box the
+    // keyboard, on the tab Save has just selected.
+    public event EventHandler<NumberSetting>? ProblemShown;
+
+    public event EventHandler? CanSaveChanged;
+
+    public string Title => PageTitle;
+
+    public IReadOnlyList<SettingsTab> Tabs { get; }
+
+    public SettingsTab SelectedTab => Tabs[Math.Clamp(SelectedTabIndex, 0, Tabs.Count - 1)];
+
+    public NumberSetting FileDrawerThreshold { get; }
+
+    public NumberSetting LongReview { get; }
+
+    public NumberSetting RevisionWarning { get; }
+
+    public NumberSetting RecentRejection { get; }
+
+    public NumberSetting ReminderDaysAhead { get; }
+
+    // Every number, in the order of the tabs and, on a tab, from the top.
+    public IReadOnlyList<NumberSetting> Numbers { get; }
+
+    // Today's radio button for the system's look says "Follow Windows"
+    // (SettingsForm.vb:383); elsewhere there is no Windows to follow.
+    public static string FollowSystemText => OperatingSystem.IsWindows() ? "Follow Windows" : "Follow the system";
+
+    public bool IsFollowSystem
+    {
+        get => Appearance == AppAppearance.System;
+        set
+        {
+            if (value)
+            {
+                Appearance = AppAppearance.System;
+            }
+        }
+    }
+
+    public bool IsLight
+    {
+        get => Appearance == AppAppearance.Light;
+        set
+        {
+            if (value)
+            {
+                Appearance = AppAppearance.Light;
+            }
+        }
+    }
+
+    public bool IsDark
+    {
+        get => Appearance == AppAppearance.Dark;
+        set
+        {
+            if (value)
+            {
+                Appearance = AppAppearance.Dark;
+            }
+        }
+    }
+
+    public IReadOnlyList<string> UpdateChannels { get; } = [StableChannel, PreviewChannel];
+
+    public AppUpdateChannel UpdateChannel => UpdateChannelIndex == 1 ? AppUpdateChannel.Preview : AppUpdateChannel.Stable;
+
+    // Save's tooltip, with the key the window binds to it.
+    public string SaveToolTip { get; }
+
+    // Save may run: the copy is read, no save runs, and no library work runs
+    // (the busy flag; shell design 2.6).
+    public bool CanSave => _canSave;
+
+    public void Shown(PageRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        SelectedTabIndex = TabIndexFor(request.Section);
+        if (!_listening)
+        {
+            _services.Session.LibraryChanged += OnLibraryChanged;
+            _services.Busy.PropertyChanged += OnBusyChanged;
+            _listening = true;
+        }
+
+        if (!IsLoaded)
+        {
+            Load();
+        }
+
+        UpdateCanSave();
+    }
+
+    public void Hidden()
+    {
+        _services.Session.LibraryChanged -= OnLibraryChanged;
+        _services.Busy.PropertyChanged -= OnBusyChanged;
+        _listening = false;
+    }
+
+    // Leaving drops the copy, as closing today's window did: nothing is asked.
+    public ValueTask<bool> CanLeaveAsync() => ValueTask.FromResult(true);
+
+    // The tab a section names: General with none, or with one no tab has.
+    public int TabIndexFor(string? section)
+    {
+        for (int index = 0; index < Tabs.Count; index++)
+        {
+            if (string.Equals(Tabs[index].Section, section, StringComparison.OrdinalIgnoreCase))
+            {
+                return index;
+            }
+        }
+
+        return 0;
+    }
+
+    // Selects the tab after (or before) the one shown, round the strip.
+    public void SelectNextTab(bool backwards = false)
+    {
+        int step = backwards ? Tabs.Count - 1 : 1;
+        SelectedTabIndex = (SelectedTabIndex + step) % Tabs.Count;
+    }
+
+    // Selects the tab with that access key; false when no tab has it.
+    public bool SelectTabByAccessKey(char key)
+    {
+        SettingsTab? tab = Tabs.FirstOrDefault(candidate => candidate.AccessKey == char.ToUpperInvariant(key));
+        if (tab is null)
+        {
+            return false;
+        }
+
+        SelectedTabIndex = (int)tab.Key;
+        return true;
+    }
+
+    // Save (SettingsForm.vb:1995-2034): a value that cannot be saved stops it,
+    // selects its tab and names it. Otherwise the copy is written into the
+    // session's settings and saved through the online gate, which follows the
+    // settings saved. A save that fails puts the settings back as they were,
+    // so nothing PaperRoute uses changes, and keeps the copy on the page.
+    public async Task SaveAsync()
+    {
+        if (!CanSave)
+        {
+            return;
+        }
+
+        if (Numbers.FirstOrDefault(number => number.HasProblem) is { } refused)
+        {
+            SelectedTabIndex = (int)refused.Tab;
+            _services.Interactions.Notice(RefusedNoticeStart + refused.Label + ": " + char.ToLowerInvariant(refused.Problem[0]) + refused.Problem[1..]);
+            ProblemShown?.Invoke(this, refused);
+            return;
+        }
+
+        IsSaving = true;
+        UpdateCanSave();
+        bool saved;
+        AppSettings target = _services.Session.Settings;
+        Kept before = Kept.From(target);
+        try
+        {
+            ApplyTo(target);
+            saved = await _services.Online.SaveSettingsAsync();
+
+            // A load that ran meanwhile replaced the settings and wrote what it
+            // read (ILibrarySession.SaveSettingsAsync): the change goes again.
+            AppSettings now = _services.Session.Settings;
+            if (saved && !ReferenceEquals(now, target))
+            {
+                before = Kept.From(now);
+                target = now;
+                ApplyTo(target);
+                saved = await _services.Online.SaveSettingsAsync();
+            }
+        }
+        catch
+        {
+            before.Restore(target);
+            throw;
+        }
+        finally
+        {
+            IsSaving = false;
+            UpdateCanSave();
+        }
+
+        if (!saved)
+        {
+            before.Restore(target);
+            _services.Interactions.Notice(_services.Session.IsReadOnly ? ReadOnlyNotice : FailedNotice);
+            return;
+        }
+
+        // The saved values, as the core normalized them.
+        Fill(target);
+        _services.Interactions.Notice(SavedNotice);
+        if (before.Appearance != target.Appearance)
+        {
+            AppearanceSaved?.Invoke(this, target.Appearance);
+        }
+    }
+
+    // Cancel: the copy is dropped and the page left for the one before, as
+    // today's Cancel closed the window (SettingsForm.vb:326-331).
+    [RelayCommand]
+    private async Task CancelAsync()
+    {
+        if (IsLoaded && !_services.Busy.IsLibraryBusy)
+        {
+            Fill(_services.Session.Settings);
+        }
+
+        if (_services.Navigator.BackTarget is not null)
+        {
+            await _services.Navigator.GoBackAsync();
+        }
+        else
+        {
+            await _services.Navigator.GoAsync(new PageRequest(PageKey.Board));
+        }
+    }
+
+    [RelayCommand]
+    private Task SaveSettingsAsync() => SaveAsync();
+
+    // Writes the copy into a settings object (ApplyTo, :1892-1941): these two
+    // tabs' values only; what the other tabs hold is left as it is.
+    private void ApplyTo(AppSettings target)
+    {
+        target.Appearance = Appearance;
+        target.FileDrawerSuggestionThreshold = FileDrawerThreshold.Number;
+        target.LongReviewThresholdDays = LongReview.Number;
+        target.RevisionWarningDays = RevisionWarning.Number;
+        target.RecentRejectionThresholdDays = RecentRejection.Number;
+        target.ReminderNotificationsEnabled = ReminderNotificationsEnabled;
+        target.ReminderNotificationDaysAhead = ReminderDaysAhead.Number;
+        target.UpdateChannel = UpdateChannel;
+        target.CheckForUpdatesAutomatically = CheckForUpdatesAutomatically;
+    }
+
+    // Reads the settings into the copy, unless library work runs: then the
+    // page waits for the busy flag to fall (shell design 2.6 rule 4).
+    private void Load()
+    {
+        if (_services.Busy.IsLibraryBusy)
+        {
+            return;
+        }
+
+        Fill(_services.Session.Settings);
+        IsLoaded = true;
+    }
+
+    // LoadValues (:1796-1843).
+    private void Fill(AppSettings settings)
+    {
+        _filling = true;
+        try
+        {
+            Appearance = settings.Appearance is AppAppearance.Light or AppAppearance.Dark ? settings.Appearance : AppAppearance.System;
+            FileDrawerThreshold.Show(settings.FileDrawerSuggestionThreshold);
+            LongReview.Show(settings.LongReviewThresholdDays);
+            RevisionWarning.Show(settings.RevisionWarningDays);
+            RecentRejection.Show(settings.RecentRejectionThresholdDays);
+            ReminderNotificationsEnabled = settings.ReminderNotificationsEnabled;
+            ReminderDaysAhead.Show(settings.ReminderNotificationDaysAhead);
+            UpdateChannelIndex = settings.UpdateChannel == AppUpdateChannel.Preview ? 1 : 0;
+            CheckForUpdatesAutomatically = settings.CheckForUpdatesAutomatically;
+            IsEdited = false;
+        }
+        finally
+        {
+            _filling = false;
+        }
+    }
+
+    // A load replaced the settings (ILibrarySession.SaveSettingsAsync): an
+    // untouched copy shows what it read; an edited one is kept, and Save
+    // writes it into the settings then held.
+    private void OnLibraryChanged(object? sender, EventArgs e)
+    {
+        if (!IsLoaded)
+        {
+            Load();
+        }
+        else if (!IsEdited && !IsSaving && !_services.Busy.IsLibraryBusy)
+        {
+            Fill(_services.Session.Settings);
+        }
+
+        UpdateCanSave();
+    }
+
+    private void OnBusyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(LibraryBusy.IsLibraryBusy))
+        {
+            return;
+        }
+
+        if (!IsLoaded)
+        {
+            Load();
+        }
+
+        UpdateCanSave();
+    }
+
+    private void OnNumberChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(NumberSetting.Value))
+        {
+            MarkEdited();
+        }
+    }
+
+    private void MarkEdited()
+    {
+        if (!_filling)
+        {
+            IsEdited = true;
+        }
+    }
+
+    partial void OnAppearanceChanged(AppAppearance value)
+    {
+        OnPropertyChanged(nameof(IsFollowSystem));
+        OnPropertyChanged(nameof(IsLight));
+        OnPropertyChanged(nameof(IsDark));
+        MarkEdited();
+    }
+
+    partial void OnUpdateChannelIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(UpdateChannel));
+        MarkEdited();
+    }
+
+    partial void OnCheckForUpdatesAutomaticallyChanged(bool value) => MarkEdited();
+
+    partial void OnReminderNotificationsEnabledChanged(bool value) => MarkEdited();
+
+    private void UpdateCanSave()
+    {
+        bool can = IsLoaded && !IsSaving && !_services.Busy.IsLibraryBusy;
+        if (can != _canSave)
+        {
+            _canSave = can;
+            OnPropertyChanged(nameof(CanSave));
+            CanSaveChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    // The values of these two tabs as the settings held them before a save,
+    // so a save that fails can put them back.
+    private sealed record Kept(
+        AppAppearance Appearance,
+        int FileDrawer,
+        int LongReview,
+        int RevisionWarning,
+        int RecentRejection,
+        bool Reminders,
+        int ReminderDays,
+        AppUpdateChannel Channel,
+        bool CheckAtStart)
+    {
+        public static Kept From(AppSettings settings) => new(
+            settings.Appearance,
+            settings.FileDrawerSuggestionThreshold,
+            settings.LongReviewThresholdDays,
+            settings.RevisionWarningDays,
+            settings.RecentRejectionThresholdDays,
+            settings.ReminderNotificationsEnabled,
+            settings.ReminderNotificationDaysAhead,
+            settings.UpdateChannel,
+            settings.CheckForUpdatesAutomatically);
+
+        public void Restore(AppSettings settings)
+        {
+            settings.Appearance = Appearance;
+            settings.FileDrawerSuggestionThreshold = FileDrawer;
+            settings.LongReviewThresholdDays = LongReview;
+            settings.RevisionWarningDays = RevisionWarning;
+            settings.RecentRejectionThresholdDays = RecentRejection;
+            settings.ReminderNotificationsEnabled = Reminders;
+            settings.ReminderNotificationDaysAhead = ReminderDays;
+            settings.UpdateChannel = Channel;
+            settings.CheckForUpdatesAutomatically = CheckAtStart;
+        }
+    }
+}

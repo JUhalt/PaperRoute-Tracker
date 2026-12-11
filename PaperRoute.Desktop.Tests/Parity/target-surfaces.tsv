@@ -56,8 +56,8 @@ Page/Manuscript/ReadinessPackets/PacketDetail	82,83	#428	planned	5b: New / Edit 
 Page/Manuscript/ReadinessPackets/PacketExport	84	#428	planned	5b: Export Submission Packet (84) becomes an export panel from the selected packet
 Page/Manuscript/Route	37	#429	planned	5a: the manuscript page's new Route section; 5c: The Route (37) merges into it
 Page/Settings	34,51,54	#435	planned	5a and 5c: Preferences (51) becomes a Settings page in the rail; 5c: About PaperRoute (34) and Diagnostics (54) become sections of it
-Page/Settings/General	24,28	#435	planned	#375: the tab General holds Appearance (24) and Updates (28)	The catalog keys the whole Preferences window (SettingsForm, to Page/Settings), not its sections.
-Page/Settings/AttentionReminders	25,26,27	#435	planned	#375: the tab Attention and reminders holds Needs Attention (25), Reminders & Windows Notifications (26) and File Drawer (27)	The catalog keys the whole Preferences window (SettingsForm, to Page/Settings), not its sections.
+Page/Settings/General	24,28	#435	built	#375: the tab General holds Appearance (24) and Updates (28)	The catalog keys the whole Preferences window (SettingsForm, to Page/Settings), not its sections.
+Page/Settings/AttentionReminders	25,26,27	#435	built	#375: the tab Attention and reminders holds Needs Attention (25), Reminders & Windows Notifications (26) and File Drawer (27)	The catalog keys the whole Preferences window (SettingsForm, to Page/Settings), not its sections.
 Page/Settings/OnlineServices	29	#435	planned	#375: the tab Online services holds Online services (29)	The catalog keys the whole Preferences window (SettingsForm, to Page/Settings), not its sections.
 Page/Settings/AiAssistant	30	#435	planned	#375: the tab AI assistant holds AI assistant (30)	The catalog keys the whole Preferences window (SettingsForm, to Page/Settings), not its sections.
 Page/Settings/KeyEntry	52,53	#435	planned	5b: Add OpenAlex Key (52), Add Claude / Server Key (53) become a masked key field in the Online services and AI assistant panels

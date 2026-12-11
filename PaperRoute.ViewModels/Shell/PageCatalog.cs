@@ -80,7 +80,8 @@ public sealed class PageCatalog
             services => new ManuscriptStandInViewModel(services.Session, "#424")),
 
         // == Settings (#435) ==
-        BeingBuilt(PageKey.Settings, "Settings", digit: null, RailPlace.Foot, "#435", kept: false),
+        new(PageKey.Settings, "Settings", "Settings", null, RailPlace.Foot, Kept: false,
+            services => new Settings.SettingsPageViewModel(services)),
     ]);
 
     public IReadOnlyList<PageCatalogRow> Rows { get; }
