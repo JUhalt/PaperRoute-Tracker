@@ -150,13 +150,13 @@ public sealed class RouteViewTests : StorageCheckedTests
                 onMap,
                 window.Page.SelectedSection?.Key ?? "nothing",
                 expectedKey,
-                PageWindow.Id(window.SelectedTab()));
+                window.FocusedId);
         }));
 
         Assert.AreEqual("RouteMap.Bar", mapFocused, "The drawn map is a stop of its own.");
         CollectionAssert.AreEqual(expected, walked, "Tab goes from waypoint to waypoint in route order.");
         Assert.AreEqual(asked, afterEnter, "Enter shows the waypoint's section.");
-        Assert.AreEqual("Manuscript.Section." + asked, keyboard);
+        Assert.AreEqual("Manuscript.Section." + asked, keyboard, "The keyboard is not on the shown section's tab.");
     }
 
     // A double-click on a waypoint's card opens it, as today's did; one click
