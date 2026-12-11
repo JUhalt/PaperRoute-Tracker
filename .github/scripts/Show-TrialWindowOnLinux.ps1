@@ -228,9 +228,10 @@ try {
     $last = @(Get-Content -LiteralPath (Join-Path $Out 'self-check-stdout.txt') -ErrorAction SilentlyContinue | Where-Object { $_.Trim() } | Select-Object -Last 1)
     if ($last.Count -gt 0) { Note 'self-check last line' $last[0] }
 
-    # --- the example library in a real window
+    # --- the example library in a real window. A plain start opens the
+    # person's own library, an empty profile on a runner: the example is named.
     $watch = [Diagnostics.Stopwatch]::StartNew()
-    $trial = Start-Trial 'example' @()
+    $trial = Start-Trial 'example' @('--example')
     $ids = @()
     while ($watch.Elapsed.TotalSeconds -lt 90 -and -not $trial.HasExited) {
         $ids = @(Find-Windows $MainTitle)

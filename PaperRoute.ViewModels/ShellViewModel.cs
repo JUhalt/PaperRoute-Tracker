@@ -3,9 +3,11 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PaperRoute.ViewModels.Board;
+using PaperRoute.ViewModels.Keys;
 using PaperRoute.ViewModels.Notices;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
+using PaperRoute.ViewModels.Startup.OwnLibrary;
 
 namespace PaperRoute.ViewModels;
 
@@ -21,6 +23,12 @@ namespace PaperRoute.ViewModels;
 // then Online, Settings and Help. Its library summary and Deadlines badge are
 // refreshed after each render of the Board as Form1.Shell.vb UpdateRailCounts
 // (:419-435) is.
+//
+// While library work runs (library save window design SV3a to SV3c, build
+// issues #422 and #423) the status line says "Saving your library...", the
+// window holds input (MainWindow, reading Busy), the navigator refuses to
+// move and an ordinary close is refused; a shutdown waits for the work. Each
+// save's line, and the standing warning after a failed one, follow it.
 public sealed partial class ShellViewModel : ObservableObject, IInteractions
 {
     public const string LoadingText = "Loading…";
@@ -57,21 +65,30 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     // catalog's Board row is made to give this Board, the one the window's
     // BoardView shows, so the app never holds a second Board. The dispatcher
     // and the debouncer go to the pages the navigator makes; the Board has
-    // its own.
-    public ShellViewModel(ILibrarySession session, BoardViewModel board, PageCatalog catalog, IUiDispatcher dispatcher, IDebouncer debouncer)
+    // its own. The shortcut names the rail, the Board and every page show are
+    // the PC's unless others are given (macOS design MC4a: the Mac's come
+    // with their Command keys, MC4b).
+    public ShellViewModel(ILibrarySession session, BoardViewModel board, PageCatalog catalog, IUiDispatcher dispatcher, IDebouncer debouncer, ShortcutNames? shortcutNames = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(catalog);
         _session = session;
+        ShortcutNames = shortcutNames ?? ShortcutNames.Pc;
         NoticeStrip.Notice(LoadingText);
         NoticeStrip.PropertyChanged += OnNoticeStripPropertyChanged;
         Board = board;
         Board.Interactions = this;
+        Board.ShortcutNames = ShortcutNames;
 
         var pages = new PageCatalog(catalog.Rows.Select(row => row.Key == PageKey.Board ? row with { Make = _ => board } : row));
-        _navigator = new Navigator(pages, session, this, dispatcher, debouncer);
+        _navigator = new Navigator(pages, session, this, dispatcher, debouncer, ShortcutNames);
         Board.Navigator = _navigator;
+
+        // A settings save renders the Board again (Form1.vb:5017, after
+        // Preferences' OK): new Needs Attention and File Drawer thresholds
+        // reach it with no library change.
+        _navigator.Services.Online.SettingsSaved += (_, _) => Board.Render();
 
         // The rail's pages in the catalog's order, each with its Ctrl+digit
         // from the catalog (Form1.Shell.vb:230-249; 3.1 rows 6 and 7).
@@ -84,7 +101,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         [
             new RailItemViewModel("Online", "Online", shortcut: null, OpenCommand(new PageRequest(PageKey.Settings, Section: OnlineSection))),
             .. pages.Rows.Where(row => row.Place == RailPlace.Foot).Select(PageItem),
-            new RailItemViewModel("Help", "Help", "F1", ShowHelpCommand) { ToolTipLabel = "User Guide" },
+            new RailItemViewModel("Help", "Help", ShortcutNames.Help, ShowHelpCommand) { ToolTipLabel = "User Guide" },
         ];
 
         // Ctrl+1 to Ctrl+6: the page of the catalog's row with that digit
@@ -119,7 +136,40 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
         Board.PropertyChanged += OnBoardPropertyChanged;
         UpdateRailCounts();
+
+        // The busy line and the standing warning (library save window design
+        // W-1 and W-11) follow the session's state, read on both of its
+        // events: a listener of StateChanged that throws stops the later
+        // ones, and LibraryChanged is raised after it in a finally.
+        session.StateChanged += OnLibraryStateChanged;
+        session.LibraryChanged += OnLibraryStateChanged;
+        ReadLibraryState();
+
+        // A person's own library opens to look at until its guard is lifted
+        // (OwnLibraryGuard): one standing line says so for every page, whose
+        // fields cannot be edited there.
+        if (session.Kind == LibraryKind.Own && session.IsReadOnly)
+        {
+            NoticeStrip.Show(new StandingNotice(LookOnlyNoticeKey, LookOnlyNotice, NoticeKind.Info, []));
+        }
     }
+
+    // The standing line over a person's own library that cannot be saved.
+    public const string LookOnlyNoticeKey = "Library.LookOnly";
+    public const string LookOnlyNotice = "This build opens your library to look at. It cannot save changes yet.";
+
+    // The status text the busy line replaced, while the busy line is up.
+    private string? _statusBeforeWork;
+
+    // Whether the busy line was put up for the work running now.
+    private bool _busyLineUp;
+
+    // Whether the standing warning of a failed save is shown.
+    private bool _notSavedShown;
+
+    // A shutdown close has begun: an ordinary close still pending starts
+    // nothing more (design W-4).
+    private bool _shuttingDown;
 
     // The Settings section the Online button opens (Form1.Online.vb:91).
     public const string OnlineSection = "Online";
@@ -127,17 +177,31 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     // The command each Ctrl+digit runs, by digit.
     private readonly Dictionary<int, AsyncRelayCommand> _pageShortcuts;
 
+    // Whether this is the development profile, asked only for a person's own
+    // library's title (Form1.vb:294-303); null asks the core
+    // (StorageEnvironment.IsDevelopmentProfile). Start-up and tests give theirs.
+    public Func<bool>? DevelopmentProfile { get; set; }
+
+    // A person's own library's title names the profile (Form1.vb:294-303).
     public string WindowTitle => _session.Kind switch
     {
         LibraryKind.Example => ExampleWindowTitle,
         LibraryKind.Snapshot => SnapshotWindowTitle(SnapshotSource()),
+        LibraryKind.Own => (DevelopmentProfile is { } development
+            ? LibraryWindowIdentity.For(LibraryKind.Own, development)
+            : LibraryWindowIdentity.For(LibraryKind.Own)).Title,
         _ => throw new InvalidOperationException($"No window title for a {_session.Kind} library."),
     };
+
+    // The banner across the top: the example's and a snapshot's; a person's
+    // own library has none, as today.
+    public bool ShowsBanner => _session.Kind != LibraryKind.Own;
 
     public string BannerName => _session.Kind switch
     {
         LibraryKind.Example => ExampleBannerName,
         LibraryKind.Snapshot => SnapshotBannerName,
+        LibraryKind.Own => string.Empty,
         _ => throw new InvalidOperationException($"No banner for a {_session.Kind} library."),
     };
 
@@ -147,6 +211,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     {
         LibraryKind.Example => ExampleBannerText,
         LibraryKind.Snapshot => SnapshotBannerText(SnapshotSource(), _session.Snapshot?.Copy?.TakenAt),
+        LibraryKind.Own => string.Empty,
         _ => throw new InvalidOperationException($"No banner for a {_session.Kind} library."),
     };
 
@@ -170,6 +235,15 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     public string Tagline => ProductInfo.Tagline;
 
     public BoardViewModel Board { get; }
+
+    // The names of the window's shortcuts, which the rail, the Board and the
+    // pages (ShellServices.ShortcutNames) show.
+    public ShortcutNames ShortcutNames { get; }
+
+    // Whether library work runs (shell design 2.6), the flag every page reads
+    // through ShellServices.Busy and the window reads to hold input while a
+    // save runs (library save window design W-2).
+    public LibraryBusy Busy => _navigator.Services.Busy;
 
     // The one way to switch pages (shell design 2.3): the rail and the Board's
     // links reach it, and the keys from B7 on.
@@ -285,7 +359,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
     // A rail item for a page of the catalog: its label, icon and Ctrl+digit.
     private RailItemViewModel PageItem(PageCatalogRow row) =>
-        new(row.Label, row.Glyph ?? row.Key.Name, row.Digit is int digit ? "Ctrl+" + digit.ToString(CultureInfo.InvariantCulture) : null, OpenCommand(new PageRequest(row.Key)))
+        new(row.Label, row.Glyph ?? row.Key.Name, row.Digit is int digit ? ShortcutNames.Page(digit) : null, OpenCommand(new PageRequest(row.Key)))
         {
             Page = row.Key,
         };
@@ -393,28 +467,84 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         }
     }
 
+    // The busy line and the standing warning, from the session's state
+    // (library save window design W-1 and W-11; Form1.LibraryWork.vb
+    // RunLibraryWork, :80-116; Form1.vb:655-661). As library work starts,
+    // the status text is kept and "Saving your library..." shown; once it has
+    // ended, the kept text comes back, only if the busy line still shows (a
+    // line shown during the work stays). The save's own result line follows
+    // from LibrarySaveReport. The Failure notice "Warning: latest changes were
+    // not saved." is shown when SaveFailed turns true and withdrawn when it
+    // turns false, once per run of failures. Read on StateChanged and
+    // LibraryChanged, and by LibrarySaveReport after a save whose listener
+    // threw.
+    internal void ReadLibraryState()
+    {
+        bool working = _session.IsWorking;
+        if (working && !_busyLineUp)
+        {
+            _busyLineUp = true;
+            _statusBeforeWork = NoticeStrip.Status;
+            NoticeStrip.Notice(LibrarySaveReport.SavingText);
+        }
+        else if (!working && _busyLineUp)
+        {
+            _busyLineUp = false;
+            if (string.Equals(NoticeStrip.Status, LibrarySaveReport.SavingText, StringComparison.Ordinal))
+            {
+                NoticeStrip.Notice(_statusBeforeWork);
+            }
+
+            _statusBeforeWork = null;
+        }
+
+        bool failed = _session.SaveFailed;
+        if (failed != _notSavedShown)
+        {
+            _notSavedShown = failed;
+            if (failed)
+            {
+                NoticeStrip.Show(LibrarySaveReport.NotSavedNotice);
+            }
+            else
+            {
+                NoticeStrip.Withdraw(LibrarySaveReport.FailedNoticeKey);
+            }
+        }
+    }
+
+    private void OnLibraryStateChanged(object? sender, EventArgs e) => ReadLibraryState();
+
     // The window's close step (shell design 3.1 row 5; Form1.ManuscriptPage.vb
     // OnFormClosing, :1413-1474). True: the window may close.
     //
     // At the operating system's shutdown or log-off it is never refused and
     // asks nothing: it blocks until running library work has ended
     // (WaitForWork, as today's FinishLibraryWorkForShutdown) and returns a
-    // finished true. A settings save held during that load is not written
+    // finished true; an ordinary close still pending then starts nothing
+    // more. The save's end, run later on this thread, is not run here. A
+    // settings save held during that load is not written
     // here: the session writes it on this thread once the load publishes,
     // which a shutdown may never let happen. Its loss loses nothing a person
     // changed, because a save held during a load writes the settings that
     // load has just read (ILibrarySession.SaveSettingsAsync). Recovery drafts
     // come with start-up (#421).
     //
-    // Otherwise the page shown is asked first, and a refusal keeps the window;
-    // then a running load is cancelled and its end awaited, whatever it ended
-    // in. Finished at once when the page answers at once and no load runs.
-    // The refusal while a save runs and the question after a failed save come
-    // with the library save (shell design 2.6).
+    // Otherwise it is refused at once while library work runs, before the
+    // page is asked, with no new text: the busy line says what runs, as
+    // today's refusal (Form1.ManuscriptPage.vb:1451-1456; design W-4). Then
+    // the page shown is asked, and a refusal keeps the window; then a running
+    // load is cancelled and its end awaited, whatever it ended in; then a save
+    // started meanwhile (during the page's question) is waited for. True only
+    // right after a check, in the same turn, that no work runs. Finished at
+    // once when the page answers at once and nothing runs. The question after
+    // a failed save comes with SV3e; until then such a close closes without
+    // asking (design row 12).
     public ValueTask<bool> CloseAsync(CloseKind kind)
     {
         if (kind == CloseKind.Shutdown)
         {
+            _shuttingDown = true;
             _session.WaitForWork();
             return ValueTask.FromResult(true);
         }
@@ -424,7 +554,12 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
     private async ValueTask<bool> CloseWhenAllowedAsync()
     {
-        if (!await CurrentPage.CanLeaveAsync())
+        if (_shuttingDown || _session.IsWorking)
+        {
+            return false;
+        }
+
+        if (!await CurrentPage.CanLeaveAsync() || _shuttingDown)
         {
             return false;
         }
@@ -435,7 +570,12 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
             await Task.WhenAny(load);
         }
 
-        return true;
+        while (_session.IsWorking && !_shuttingDown)
+        {
+            await LibraryWork.WhenIdleAsync(_session);
+        }
+
+        return !_shuttingDown;
     }
 
     private string SnapshotSource() =>

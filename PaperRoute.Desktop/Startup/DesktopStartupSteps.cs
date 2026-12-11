@@ -4,6 +4,7 @@ using Avalonia;
 using ManuscriptPipeline;
 using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Platform;
+using PaperRoute.Desktop.Startup.OwnLibrary;
 using PaperRoute.Desktop.Updates;
 using PaperRoute.ViewModels.Measurement;
 using PaperRoute.ViewModels.Platform;
@@ -15,12 +16,13 @@ namespace PaperRoute.Desktop.Startup;
 // Start-up's real steps 1 to 7 (start-up design 2.4, build 6 I3), which
 // StartupSequence calls in today's order after Velopack in Program.Main. It
 // names no Friend item of the core: what needs the core's friend grant is in
-// the view models (SessionStart). W1a adds the steps the app runs inside its
-// window (8 to 13).
+// the view models (SessionStart). A person's start goes on inside the app,
+// which runs steps 8 to 13 (WindowStartup, DesktopWindowStartup; W1a).
 //
-// The trial's modes run as before (d1 1.3 Modes). With none, the app opens a
-// real window on the example ("--example" says so by name), or with
-// "--snapshot-from <folder>" a read-only copy of the library in that folder
+// The trial's modes run as before (d1 1.3 Modes). With none, the app opens
+// the person's own library, read only until its guard is lifted
+// (OwnLibraryGuard); "--example" opens the example, in a session of its own;
+// with "--snapshot-from <folder>" a read-only copy of the library in that folder
 // (step 11b), refused before anything is read when the folder is, or lies
 // inside, one of the real profile's storage folders.
 // "--self-check" opens no window: it prints what step 0's OpenSSL probe
@@ -56,6 +58,7 @@ public sealed class DesktopStartupSteps : IStartupSteps
     private TrialOptions? _options;
     private ILibrarySession? _session;
     private IInstanceHold? _hold;
+    private DiskLibrarySession? _ownSession;
 
     // The real forms: this system's single instance, the protector
     // DesktopPlatform registered, this system's no-window message and the
@@ -264,6 +267,19 @@ public sealed class DesktopStartupSteps : IStartupSteps
             return UpdateCheckRun.Run(options, VelopackUpdates.FromFolder(options.Feed!, options.Track!.Value), Console.Out);
         }
 
+        if (SessionStart.OpensTheOwnLibrary(options) || (options.Example && ModeOf(options) == StartupMode.Person))
+        {
+            // A person's start, the own library or the example (build 6
+            // W1a): the app runs start-up's window steps 8 to 13 with this
+            // copy's hold, and opens the own library only once the storage
+            // step has passed.
+            IInstanceHold hold = _hold ?? throw new InvalidOperationException("A person's start holds no library.");
+            App? app = null;
+            int code = Program.Configure(AppBuilder.Configure(() => app = new App(new PersonStart(_session, hold)))).StartWithClassicDesktopLifetime(_args);
+            _ownSession = app?.PersonWindowSteps?.Session is DiskLibrarySession { Kind: LibraryKind.Own } own ? own : null;
+            return code;
+        }
+
         ILibrarySession session = _session ?? throw new InvalidOperationException("Start-up began no library session.");
         if (options.SelfCheck)
         {
@@ -286,14 +302,20 @@ public sealed class DesktopStartupSteps : IStartupSteps
 
         if (options.PlatformCheckFile is { } platformFile)
         {
-            return Program.Configure(AppBuilder.Configure(() => new App(session, platformFile, platformCheck: true))).StartWithClassicDesktopLifetime(_args);
+            return Program.Configure(AppBuilder.Configure(() => new App(session, platformFile, platformCheck: true, options.SkipFileDialog))).StartWithClassicDesktopLifetime(_args);
         }
 
         return Program.Configure(AppBuilder.Configure(() => new App(session))).StartWithClassicDesktopLifetime(_args);
     }
 
-    // The end, "end-session".
-    public void EndSession() => SessionStart.End(_session);
+    // The end, "end-session": the person's own library too, once the app
+    // has opened it.
+    public void EndSession()
+    {
+        SessionStart.EndLibrary(_ownSession);
+        _ownSession = null;
+        SessionStart.End(_session);
+    }
 
     // "no-window-message".
     public void NoWindowMessage(string text) => _noWindowMessage(text);

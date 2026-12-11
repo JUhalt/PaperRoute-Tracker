@@ -1,6 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
 using PaperRoute.ViewModels.ManuscriptPage;
+using PaperRoute.ViewModels.Platform;
+using PaperRoute.ViewModels.Startup;
+using PaperRoute.ViewModels.Startup.OwnLibrary;
 
 namespace PaperRoute.ViewModels.Session;
 
@@ -13,15 +16,23 @@ namespace PaperRoute.ViewModels.Session;
 public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 {
     // The kinds of library that may be saved (shell design 2.6), by a list of
-    // those that may, never of those that may not: a kind added later, such as
-    // the person's own library (start-up design W1a), refuses every save until
-    // it is added here on purpose. The example lives in a temporary session
-    // folder that is deleted at the end; a snapshot writes nothing.
+    // those that may, never of those that may not: a kind added later refuses
+    // every save until it is added here on purpose. The example lives in a
+    // temporary session folder that is deleted at the end; a snapshot writes
+    // nothing. The person's own library (start-up design W1a) is not on the
+    // list: it saves only once its one guard switch is lifted
+    // (OwnLibraryGuard.SavesThePersonsLibrary, at the Preview).
     private static readonly LibraryKind[] s_kindsThatMaySave = [LibraryKind.Example];
 
     private readonly string _dataDirectory;
     private readonly string _managedDirectory;
     private readonly string _settingsDirectory;
+
+    // Tests only: an own session over a copy in the temporary folder that may
+    // save before the guard is lifted, so its save is shown to work today
+    // (OpenOwn's internal form). Such a session is held to the temporary
+    // folder as every other kind is.
+    private readonly bool _ownGuardLiftedInTemporaryFolder;
 
     // Work done once, off the interface thread, before the first read: the
     // example's seed (TrialStartup). Null when there is none, or once done.
@@ -63,13 +74,81 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         string settingsDirectory,
         LibraryKind kind,
         DateTime today)
-        : this(dataDirectory, managedDirectory, settingsDirectory, kind, today, prepare: null, snapshot: null)
+        : this(dataDirectory, managedDirectory, settingsDirectory, RefuseOwn(kind), today, prepare: null, snapshot: null)
     {
         if (kind == LibraryKind.Snapshot)
         {
             throw new ArgumentException("A snapshot session is made over its copy (the SnapshotCopy constructor).", nameof(kind));
         }
     }
+
+    // A person's own library, the one a plain start opens (start-up design
+    // 2.4 step 12 and 2.6; build 6 W1a), in the folders the core's resolvers
+    // name, as today's Form1 reads them (StorageLocations: the data folder
+    // and the settings in the data root, and the managed library). Only with
+    // the proof tokens: this copy's hold on that data root (single instance,
+    // shared with PaperRoute 1.0.x on Windows) and a storage step that passed
+    // in this process (StorageReady, which only StorageStep makes). It loads
+    // as today's Form1 does, with the load's own repairs, and cannot save
+    // until its guard is lifted (OwnLibraryGuard).
+    public static DiskLibrarySession OpenOwn(IInstanceHold hold, StorageReady ready, DateTime today)
+    {
+        ArgumentNullException.ThrowIfNull(hold);
+        ArgumentNullException.ThrowIfNull(ready);
+        return OpenOwn(hold, ready, StorageMigrationService.CurrentDataRoot(), StorageMigrationService.CurrentManagedLibraryRoot(), today,
+            liftGuardInTemporaryFolder: false);
+    }
+
+    // The same over folders the caller names (tests: a copy in the temporary
+    // folder). With liftGuardInTemporaryFolder the session may save before the
+    // guard is lifted, but only inside the temporary folder.
+    internal static DiskLibrarySession OpenOwn(
+        IInstanceHold hold,
+        StorageReady ready,
+        string dataRoot,
+        string managedRoot,
+        DateTime today,
+        bool liftGuardInTemporaryFolder)
+    {
+        ArgumentNullException.ThrowIfNull(hold);
+        ArgumentNullException.ThrowIfNull(ready);
+        if (s_coreSchema != OwnLibraryGuard.SchemaOf1_0)
+        {
+            throw new InvalidOperationException(OwnLibraryGuard.SchemaPinMessage);
+        }
+
+        if (!SameFolder(hold.DataRoot, dataRoot))
+        {
+            throw new ArgumentException("This copy's hold is on another library: a person's own library opens only with its own hold.", nameof(hold));
+        }
+
+        return new DiskLibrarySession(
+            Path.Combine(dataRoot, "data"),
+            managedRoot,
+            dataRoot,
+            LibraryKind.Own,
+            today,
+            prepare: null,
+            snapshot: null,
+            ownGuardLiftedInTemporaryFolder: liftGuardInTemporaryFolder);
+    }
+
+    // The schema the storage step brings a library to, read once: an own
+    // library opens only while it is PaperRoute 1.0's, which 1.0.x can still
+    // open (OwnLibraryGuard.SchemaOf1_0). Read into a field so the check is
+    // made, not folded away.
+    private static readonly int s_coreSchema = StorageMigrationService.CurrentSchemaVersion;
+
+    private static LibraryKind RefuseOwn(LibraryKind kind) => kind == LibraryKind.Own
+        ? throw new ArgumentException("A person's own library is opened only with its hold and a passed storage step (OpenOwn).", nameof(kind))
+        : kind;
+
+    private static bool SameFolder(string first, string second) =>
+        !string.IsNullOrWhiteSpace(first) && !string.IsNullOrWhiteSpace(second) &&
+        string.Equals(
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(first)),
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(second)),
+            ManuscriptPipeline.PathComparison.Comparison);
 
     // A snapshot over a copy already made (ReadOnlySnapshot.Copy): the copy's
     // own folder is read, never the folder it was copied from.
@@ -95,16 +174,27 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         LibraryKind kind,
         DateTime today,
         Action? prepare,
-        LibrarySnapshot? snapshot)
+        LibrarySnapshot? snapshot,
+        bool ownGuardLiftedInTemporaryFolder = false)
     {
-        _dataDirectory = FullPath(dataDirectory, nameof(dataDirectory));
-        _managedDirectory = FullPath(managedDirectory, nameof(managedDirectory));
-        _settingsDirectory = FullPath(settingsDirectory, nameof(settingsDirectory));
+        // The person's own folders lie outside the temporary folder; every
+        // other kind, and an own session whose guard a test lifted, is held
+        // inside it.
+        bool confined = kind != LibraryKind.Own || ownGuardLiftedInTemporaryFolder;
+        _dataDirectory = FullPath(dataDirectory, nameof(dataDirectory), confined);
+        _managedDirectory = FullPath(managedDirectory, nameof(managedDirectory), confined);
+        _settingsDirectory = FullPath(settingsDirectory, nameof(settingsDirectory), confined);
         if ((kind == LibraryKind.Snapshot) != (snapshot is not null))
         {
             throw new ArgumentException("A snapshot session, and only one, names the folder it copies.", nameof(snapshot));
         }
 
+        if (ownGuardLiftedInTemporaryFolder && kind != LibraryKind.Own)
+        {
+            throw new ArgumentException("Only an own session has a guard to lift.", nameof(ownGuardLiftedInTemporaryFolder));
+        }
+
+        _ownGuardLiftedInTemporaryFolder = ownGuardLiftedInTemporaryFolder;
         Kind = kind;
         Today = today.Date;
         _prepare = prepare;
@@ -113,7 +203,14 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 
     public LibraryKind Kind { get; }
 
-    public bool IsReadOnly => IsReadOnlyKind(Kind);
+    public bool IsReadOnly => IsReadOnlyKind(Kind) && !_ownGuardLiftedInTemporaryFolder;
+
+    // Why the last load could not open the library, as today's load says it
+    // in the startup-failure window (Form1.vb:1412-1453, 1506-1541), or null.
+    // Only an own library sets it (build 6 W1a): start-up then shows that
+    // window in place of an empty Board. The example and a snapshot keep the
+    // trial's rule, an empty Board with the status line (W2 brings the panel).
+    public StartupFailure? LoadFailure { get; private set; }
 
     public bool IsWorking
     {
@@ -132,8 +229,11 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // library work, a load or a save, so a test can hold one there.
     internal Action? WorkerStarting { get; set; }
 
-    // Whether a kind of library cannot be saved: every kind not on the list.
-    internal static bool IsReadOnlyKind(LibraryKind kind) => !s_kindsThatMaySave.Contains(kind);
+    // Whether a kind of library cannot be saved: every kind not on the list,
+    // and the person's own library until its guard is lifted.
+    internal static bool IsReadOnlyKind(LibraryKind kind) => kind == LibraryKind.Own
+        ? !OwnLibraryGuard.SavesThePersonsLibrary
+        : !s_kindsThatMaySave.Contains(kind);
 
     public DateTime Today { get; }
 
@@ -183,6 +283,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             Settings = result.Settings;
             _settingsService = result.SettingsService;
             StartupNotice = result.Notice;
+            LoadFailure = result.Failure;
             LibraryChanged?.Invoke(this, EventArgs.Empty);
             return true;
         }
@@ -738,17 +839,30 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         }
 
         cancel.ThrowIfCancellationRequested();
-        (IReadOnlyList<Manuscript> manuscripts, ManuscriptRepository? repository, string notice) = ReadManuscripts();
+        (IReadOnlyList<Manuscript> manuscripts, ManuscriptRepository? repository, string notice, StartupFailure? failure) = ReadManuscripts();
 
         cancel.ThrowIfCancellationRequested();
-        AuthorLibraryData? authors;
-        try
+        AuthorLibraryData? authors = null;
+        if (failure is null)
         {
-            authors = new AuthorLibraryRepository(_dataDirectory).Load();
-        }
-        catch (Exception ex) when (IsReadFailure(ex))
-        {
-            authors = null;
+            try
+            {
+                authors = new AuthorLibraryRepository(_dataDirectory).Load();
+            }
+            catch (Exception ex) when (IsReadFailure(ex))
+            {
+                // Today's start-up ends at an author library it cannot read
+                // (Form1.vb:1506-1541), so an own library that cannot read it
+                // opens nothing: no Board, and no repository to save through.
+                if (Kind == LibraryKind.Own)
+                {
+                    failure = StartupFailure.IsInUse(ex)
+                        ? StartupFailure.ForLibraryInUse(ex, Path.Combine(_dataDirectory, AuthorsFileName))
+                        : StartupFailure.ForAuthorLibrary(ex, Path.Combine(_dataDirectory, AuthorsFileName));
+                    manuscripts = [];
+                    repository = null;
+                }
+            }
         }
 
         // A file the snapshot could not read is named (d1 1.3, lock 2).
@@ -758,8 +872,14 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             notice = SkippedNotice(notice, skipped, manuscripts.Count);
         }
 
-        return new LoadResult(manuscripts, repository, authors, settings, settingsService, notice);
+        return new LoadResult(manuscripts, repository, authors, settings, settingsService, notice, failure);
     }
+
+    // The library's two files in the data folder, as the core names them
+    // (ManuscriptRepository and AuthorLibraryRepository), for the failure's
+    // File and Folder lines.
+    private const string ManuscriptsFileName = "manuscripts.json";
+    private const string AuthorsFileName = "authors.json";
 
     // The status line of a snapshot that skipped files. Without the
     // manuscripts file the copy holds no library (or only the previous save),
@@ -796,10 +916,12 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // Board empty with its notice, in place of today's startup-failure window.
     // The repository comes back only from a load that read the library: a
     // save goes through it, and a library that could not be read is never
-    // saved over.
-    private (IReadOnlyList<Manuscript> Manuscripts, ManuscriptRepository? Repository, string Notice) ReadManuscripts()
+    // saved over. For an own library the failure comes back too, as today's
+    // load hands it to the startup-failure window (Form1.vb:1412-1453).
+    private (IReadOnlyList<Manuscript> Manuscripts, ManuscriptRepository? Repository, string Notice, StartupFailure? Failure) ReadManuscripts()
     {
         var repository = new ManuscriptRepository(_dataDirectory, _managedDirectory);
+        string libraryFile = Path.Combine(_dataDirectory, ManuscriptsFileName);
         try
         {
             List<Manuscript> manuscripts = repository.Load() ?? [];
@@ -812,17 +934,19 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
                 notice = "Library loaded with a managed-file recovery warning.";
             }
 
-            return (manuscripts, repository, notice);
+            return (manuscripts, repository, notice, null);
         }
-        catch (StorageFileInUseException)
+        catch (StorageFileInUseException ex)
         {
-            return ([], null, "The library file is in use by another program.");
+            return ([], null, "The library file is in use by another program.",
+                Kind == LibraryKind.Own ? StartupFailure.ForLibraryInUse(ex, libraryFile) : null);
         }
         catch (Exception ex) when (IsReadFailure(ex))
         {
             // Today's status line exactly (Form1.vb:1448-1449): the exception's
             // message goes to Form1's startup-failure window, not to the line.
-            return ([], null, "Library could not be loaded safely.");
+            return ([], null, "Library could not be loaded safely.",
+                Kind == LibraryKind.Own ? StartupFailure.ForManuscriptLibrary(ex, libraryFile) : null);
         }
     }
 
@@ -832,7 +956,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     private static bool IsReadFailure(Exception ex) =>
         ex is not (OperationCanceledException or OutOfMemoryException);
 
-    private static string FullPath(string path, string name)
+    private static string FullPath(string path, string name, bool confined)
     {
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
         {
@@ -841,11 +965,13 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 
         // ManuscriptRepository.Load can write (it creates the data folder and
         // can recover from a backup; d1 1.3), and lock 1 guards only the
-        // default roots. The trial reads only the example's session, a
-        // snapshot's copy inside its session (never the folder copied) and the
-        // tests' libraries, all inside the temporary folder.
+        // default roots. Every kind but the person's own library reads only
+        // the example's session, a snapshot's copy inside its session (never
+        // the folder copied) or the tests' libraries, all inside the
+        // temporary folder. The own library is the one exception, opened only
+        // through OpenOwn with its proof tokens.
         string full = Path.GetFullPath(path);
-        if (!TrialStartup.IsInside(full, Path.GetTempPath()))
+        if (confined && !TrialStartup.IsInside(full, Path.GetTempPath()))
         {
             throw new ArgumentException("The trial reads only libraries inside the temporary folder.", name);
         }
@@ -864,5 +990,6 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         AuthorLibraryData? AuthorLibrary,
         AppSettings Settings,
         AppSettingsService? SettingsService,
-        string Notice);
+        string Notice,
+        StartupFailure? Failure = null);
 }

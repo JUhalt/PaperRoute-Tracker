@@ -23,7 +23,8 @@ internal sealed class MemorySession : ILibrarySession
 
     public List<Manuscript> Library { get; }
 
-    public LibraryKind Kind => LibraryKind.Example;
+    // The example's unless a test names another kind.
+    public LibraryKind Kind { get; set; } = LibraryKind.Example;
 
     public LibrarySnapshot? Snapshot => null;
 
@@ -64,7 +65,10 @@ internal sealed class MemorySession : ILibrarySession
     }
 
     // Nothing is written: the library and its settings live in memory only.
-    public Task<bool> SaveSettingsAsync() => Task.FromResult(false);
+    // What a settings save answers: refused unless a test lets it succeed.
+    public bool SavesSettings { get; set; }
+
+    public Task<bool> SaveSettingsAsync() => Task.FromResult(SavesSettings);
 
     // A library save runs: set by a test that shows what a page does then.
     public bool IsWorking { get; set; }

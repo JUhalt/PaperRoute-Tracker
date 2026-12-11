@@ -257,8 +257,12 @@ jobs:
     # minutes. The limit leaves room for a slow runner: on green runs of
     # December 4, 2026 the test step alone took between 10 and 16 minutes for
     # the same 1038 tests, and a run whose step needed more than 17 minutes
-    # was cancelled by the limit of 20 this job had until then.
-    timeout-minutes: 40
+    # was cancelled by the limit of 20 this job had until then. Those 40
+    # minutes, plus the limits of the steps that have one added up (56
+    # minutes: PK3's pack and packed start 25, its judgement 1 and U1's
+    # update rehearsal 30), so that a step that runs out of time fails on its
+    # own limit and names itself.
+    timeout-minutes: 96
     env:
       # Avalonia.BuildServices reports build telemetry unless this is set.
       AVALONIA_TELEMETRY_OPTOUT: "1"
@@ -322,6 +326,127 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # Build 22 / PK3: the Windows row packed as a release packs it (the
+      # rehearsal identity, the .ico, --noPortable true, so the Setup is the
+      # one download), with the payload and feed checks. Then, report-only
+      # until it has run green three times: Setup --silent installs it under
+      # %LOCALAPPDATA%\<package id>, the installed program runs --self-check,
+      # its window (--window-check) and --platform-check
+      # (Show-TrialWindowOnWindows.ps1), Velopack's log is copied into logs/
+      # (its place is recorded, for PRIVACY.md), and Update.exe --uninstall
+      # --silent removes it. The step itself never fails the job; the next
+      # one judges the record's steps up to the packed signature checks.
+      - name: Pack the Windows row, install it and start it in a window
+        id: pack_windows
+        continue-on-error: true
+        timeout-minutes: 25
+        shell: pwsh
+        run: |
+          ./.github/scripts/Pack-PaperRoute.ps1 -Rid win-x64 -Mode ci -Identity rehearsal -Track preview `
+              -Version "1.1.0-ci.$env:GITHUB_RUN_NUMBER" -OutputDirectory "$env:GITHUB_WORKSPACE/artifacts/packed-win-x64"
+
+      # Judged: the steps before the packed start (Get-PackRecordVerdict in
+      # ReleaseRules.psm1): the publish, its payload and self-check, the pack
+      # and the packed checks. A failure from the packed start on is written
+      # as a warning.
+      - name: Judge the packed Windows row up to its start
+        if: always() && steps.pack_windows.outcome != 'skipped'
+        timeout-minutes: 1
+        shell: pwsh
+        run: |
+          Import-Module ./.github/scripts/ReleaseRules.psm1
+          $path = "$env:GITHUB_WORKSPACE/artifacts/packed-win-x64/row-win-x64.json"
+          $record = if (Test-Path -LiteralPath $path -PathType Leaf) { Get-Content -LiteralPath $path -Raw | ConvertFrom-Json } else { $null }
+          $verdict = Get-PackRecordVerdict -Record $record -Rid win-x64
+          foreach ($note in $verdict.Notes) { Write-Host "::warning title=Packed Windows row (report-only)::$note" }
+          foreach ($problem in $verdict.Problems) { Write-Host "::error title=Packed Windows row::$problem" }
+          if (-not $verdict.Passed) { exit 1 }
+          Write-Host "The steps up to the packed start passed; the pack step's outcome: ${{ steps.pack_windows.outcome }}."
+
+      # The Setup, kept 14 days, so that a person can install this build.
+      - name: Keep the Windows Setup
+        if: always() && steps.pack_windows.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PaperRoute-Setup-win-x64
+          path: artifacts/packed-win-x64/releases/*-Setup.exe
+          if-no-files-found: warn
+          retention-days: 14
+
+      # Also when a check failed: the record names the failed step; the
+      # window's notes, the programs' output, the install's record and
+      # Velopack's log (logs/velopack-windows-*) show why.
+      - name: Upload the packed Windows row
+        if: always() && steps.pack_windows.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PaperRoute-packed-win-x64
+          path: |
+            artifacts/packed-win-x64/releases/
+            artifacts/packed-win-x64/row-win-x64.json
+            artifacts/packed-win-x64/window/
+            artifacts/packed-win-x64/logs/
+          if-no-files-found: warn
+          retention-days: 14
+
+      # Build 22 / U1 on Windows, report-only: the publish above packed twice
+      # more, as N-1 = 1.1.0-ci.<run>.1 and N = ….2 with N-1's full package
+      # as its delta base, N into a feed folder in a test root. N-1's Setup
+      # installs it, and Test-UpdateRehearsal.ps1 starts the installed program
+      # with --update-check and waits up to 120 s for the copy Velopack starts
+      # after the update: it must be version N by Velopack, started from the
+      # same current\PaperRouteTracker.exe, after a delta. Then Update.exe
+      # removes it.
+      - name: Update N-1 to N in place from a local feed on Windows (report-only)
+        if: steps.pack_windows.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          $id = 'JUhalt.PaperRouteTracker.Rehearsal'
+          $channel = 'preview'
+          $older = "1.1.0-ci.$env:GITHUB_RUN_NUMBER.1"
+          $newer = "1.1.0-ci.$env:GITHUB_RUN_NUMBER.2"
+          $publish = "$env:GITHUB_WORKSPACE/artifacts/packed-win-x64/publish/win-x64"
+          $work = "$env:GITHUB_WORKSPACE/artifacts/update-win-x64"
+          $root = Join-Path ([IO.Path]::GetTempPath()) ('PaperRoute-Test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+          New-Item -ItemType Directory -Path $root, $work | Out-Null
+          ./.github/scripts/Pack-PaperRoute.ps1 -Rid win-x64 -Mode ci -Identity rehearsal -Track preview `
+              -Version $older -OutputDirectory "$work/older" -PublishDirectory $publish
+          New-Item -ItemType Directory -Path "$root/newer/releases" | Out-Null
+          Copy-Item -LiteralPath "$work/older/releases/$id-$older-$channel-full.nupkg" -Destination "$root/newer/releases/"
+          ./.github/scripts/Pack-PaperRoute.ps1 -Rid win-x64 -Mode ci -Identity rehearsal -Track preview `
+              -Version $newer -OutputDirectory "$root/newer" -PublishDirectory $publish
+          $installRoot = Join-Path $env:LOCALAPPDATA $id
+          $setup = [Diagnostics.Process]::Start("$work/older/releases/$id-$channel-Setup.exe", '--silent')
+          if (-not $setup.WaitForExit(300000)) { throw "N-1's Setup did not end within 300 s." }
+          if ($setup.ExitCode -ne 0) { throw "N-1's Setup ended with exit code $($setup.ExitCode)." }
+          Start-Sleep -Seconds 10
+          Get-Process | Where-Object { $p = try { $_.Path } catch { $null }; $p -and $p.StartsWith("$installRoot\", [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { $_.Kill($true) }
+          $code = 1
+          try {
+              ./.github/scripts/Test-UpdateRehearsal.ps1 -Program "$installRoot\current\PaperRouteTracker.exe" -Feed "$root/newer/releases" `
+                  -TestRoot $root -Version $newer -Out "$work/rehearsal" -WaitSeconds 120 -ReportOnly
+              $code = $LASTEXITCODE
+          } finally {
+              Get-ChildItem -LiteralPath $installRoot -Filter 'velopack*.log' -File -ErrorAction SilentlyContinue | Copy-Item -Destination "$work/rehearsal/" -ErrorAction SilentlyContinue
+              $uninstall = [Diagnostics.Process]::Start("$installRoot\Update.exe", '--uninstall --silent')
+              if (-not $uninstall.WaitForExit(300000)) { Write-Host '::warning title=Update rehearsal on Windows::Update.exe --uninstall --silent did not end within 300 s.' }
+              else { Write-Host "Update.exe --uninstall --silent: exit code $($uninstall.ExitCode)." }
+          }
+          exit $code
+
+      - name: Upload the Windows update rehearsal
+        if: always() && steps.pack_windows.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PaperRoute-update-win-x64
+          path: |
+            artifacts/update-win-x64/rehearsal/
+            artifacts/update-win-x64/older/row-win-x64.json
+            artifacts/update-win-x64/older/logs/
+          if-no-files-found: warn
+          retention-days: 14
   # The same trial on Ubuntu, judged as the Windows job is: the build must
   # succeed, and every trial test must pass, none skipped or inconclusive;
   # tests marked Manual are run by hand only. The timing rows are held here
@@ -844,10 +969,15 @@ jobs:
             runner: macos-26
             rid: osx-arm64
             slug: arm64
+            skipFileDialog: false
           - machine: Intel
             runner: macos-26-intel
             rid: osx-x64
             slug: x64
+            # GitHub's hosted Intel Mac never draws the file panel (#451):
+            # its platform checks leave the dialog out and say so (macOS
+            # design MC2), so they reach the launcher and the restart.
+            skipFileDialog: true
     env:
       # Avalonia.BuildServices reports build telemetry unless this is set.
       AVALONIA_TELEMETRY_OPTOUT: "1"
@@ -1235,6 +1365,10 @@ jobs:
           LANG: en_US.UTF-8
         run: ./.github/scripts/Show-TrialWindowOnMac.ps1 -Part Measure -Program "$env:RUNNER_TEMP/board-trial/PaperRoute.Desktop" -Out "$env:OUT" -Library "$env:GITHUB_WORKSPACE/TestResults/v11-trial/large-500"
 
+      # On the Intel row the check leaves the file dialog out and says so
+      # (-SkipFileDialog, the matrix's skipFileDialog; macOS design MC2,
+      # #451), so its launcher and restart are reached; the Apple silicon row
+      # still opens the panel and cancels it.
       - name: Run the platform check
         id: platform
         if: steps.publish.outcome == 'success'
@@ -1244,7 +1378,7 @@ jobs:
         env:
           TZ: Etc/UTC
           LANG: en_US.UTF-8
-        run: ./.github/scripts/Show-TrialWindowOnMac.ps1 -Part PlatformCheck -Program "$env:RUNNER_TEMP/board-trial/PaperRoute.Desktop" -Out "$env:OUT"
+        run: ./.github/scripts/Show-TrialWindowOnMac.ps1 -Part PlatformCheck -Program "$env:RUNNER_TEMP/board-trial/PaperRoute.Desktop" -Out "$env:OUT" -SkipFileDialog:$${{ matrix.skipFileDialog }}
 
       # Build 22 / PK2: this Mac row of the new app, packed and started as a
       # release will pack it (release design 2.4 and 2.5.1). Pack-PaperRoute.ps1
@@ -1268,7 +1402,9 @@ jobs:
       # in this step's log, and row-<rid>.json records each check. Like every
       # step here it only reports: a failed check fails this step (a warning)
       # and never the job. The Portable zip is kept 14 days as a download of
-      # its own (a test build, never a release), the rest beside it.
+      # its own (a test build, never a release), the rest beside it. On the
+      # Intel row the packed platform check leaves the file dialog out, as
+      # the step "Run the platform check" does (#451).
       - name: Pack the Mac row and start it in a window
         id: pack_mac
         if: steps.dotnet.outcome == 'success'
@@ -1280,7 +1416,7 @@ jobs:
           LANG: en_US.UTF-8
         run: |
           ./.github/scripts/Pack-PaperRoute.ps1 -Rid ${{ matrix.rid }} -Mode ci -Identity rehearsal -Track preview `
-              -Version "1.1.0-ci.$env:GITHUB_RUN_NUMBER" -OutputDirectory "$env:GITHUB_WORKSPACE/artifacts/packed-${{ matrix.rid }}"
+              -Version "1.1.0-ci.$env:GITHUB_RUN_NUMBER" -OutputDirectory "$env:GITHUB_WORKSPACE/artifacts/packed-${{ matrix.rid }}" -SkipFileDialog:$${{ matrix.skipFileDialog }}
 
       # The zip a person downloads, alone, so that a Mac can try this very
       # build. After a pass it must be there; after a failure it is kept when
@@ -1375,12 +1511,12 @@ jobs:
           New-Item -ItemType Directory -Path $root, $work | Out-Null
           "UPDATE_TEST_ROOT=$root" >> $env:GITHUB_ENV
           ./.github/scripts/Pack-PaperRoute.ps1 -Rid ${{ matrix.rid }} -Mode ci -Identity rehearsal -Track preview `
-              -Version $older -OutputDirectory "$work/older" -PublishDirectory $publish
+              -Version $older -OutputDirectory "$work/older" -PublishDirectory $publish -SkipFileDialog:$${{ matrix.skipFileDialog }}
           $olderFull = "$work/older/releases/$id-$older-$channel-full.nupkg"
           New-Item -ItemType Directory -Path "$root/newer/releases" | Out-Null
           Copy-Item -LiteralPath $olderFull -Destination "$root/newer/releases/"
           ./.github/scripts/Pack-PaperRoute.ps1 -Rid ${{ matrix.rid }} -Mode ci -Identity rehearsal -Track preview `
-              -Version $newer -OutputDirectory "$root/newer" -PublishDirectory $publish
+              -Version $newer -OutputDirectory "$root/newer" -PublishDirectory $publish -SkipFileDialog:$${{ matrix.skipFileDialog }}
           ditto -x -k "$work/older/releases/$id-$channel-Portable.zip" $root
           $bundle = @(Get-ChildItem -LiteralPath $root -Directory -Filter '*.app')
           if ($bundle.Count -ne 1) { throw "N-1's zip holds $($bundle.Count) bundles, not one." }

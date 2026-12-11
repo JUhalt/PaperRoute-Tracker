@@ -13,13 +13,34 @@ public static class PageViews
     // Board and for a page with no view here, which the host then shows as
     // nothing (ShellWindowTests.EveryRailPageOpensItsPage holds every page
     // of the catalog to a view).
+    //
+    // Each page puts its one arm under its own line "== <Page> (#issue) ==",
+    // XViewModel page => new XView { DataContext = page }, so builds of two
+    // pages never change the same lines. The stand-ins' arms stay first.
     public static Control? ViewFor(IPage page)
     {
         ArgumentNullException.ThrowIfNull(page);
         return page switch
         {
             PageBeingBuiltViewModel standIn => new PageBeingBuiltView { DataContext = standIn },
-            ManuscriptStandInViewModel manuscript => new ManuscriptStandInView { DataContext = manuscript },
+
+            // == Library (#430) ==
+            PaperRoute.ViewModels.Library.LibraryViewModel library => new PaperRoute.Desktop.Library.LibraryView { DataContext = library },
+
+            // == Journals (#431) ==
+
+            // == Deadlines (#432) ==
+
+            // == Insights (#433) ==
+
+            // == Import & Export (#434) ==
+
+            // == Manuscript (#424) ==
+            ViewModels.ManuscriptPage.ManuscriptEditorViewModel manuscript => new ManuscriptPage.ManuscriptPageView { DataContext = manuscript },
+
+            // == Settings (#435) ==
+            PaperRoute.ViewModels.Settings.SettingsPageViewModel settings => new PaperRoute.Desktop.Settings.SettingsPageView { DataContext = settings },
+
             _ => null,
         };
     }

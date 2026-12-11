@@ -77,8 +77,11 @@ $script:NativeFiles = @{
 $script:MachOMagic = @('FEEDFACE', 'FEEDFACF', 'CEFAEDFE', 'CFFAEDFE', 'CAFEBABE', 'BEBAFECA', 'CAFEBABF', 'BFBAFECA')
 
 # The files vpk 1.2.161 leaves out when it copies a pack folder into a package,
-# as its PackageBuilder's pattern says (case ignored); see Test-VpkLeavesOut.
-$script:VpkLeavesOut = '.*[\\\/]createdump.*|.*\.vshost\..*|.*\.nupkg$'
+# as its PackageBuilder's pattern says (case ignored), and its pack option
+# --exclude by default ('.*\.pdb', vpk.dll; a Windows publish holds the native
+# libSkiaSharp.pdb and libHarfBuzzSharp.pdb, which a local pack of win-x64 on
+# 2026-12-10 left out); see Test-VpkLeavesOut.
+$script:VpkLeavesOut = '.*[\\\/]createdump.*|.*\.vshost\..*|.*\.nupkg$|.*\.pdb'
 
 # How a Mac row is signed (release design 2.5.1): ad hoc (identity "-", no
 # certificate), with vpk sealing the finished bundle the way it does by
@@ -98,13 +101,14 @@ $script:MacSigningArguments = @('--signAppIdentity', '-')
 # The keys a Mac bundle's Info.plist must hold (release design 4, PK2):
 # vpk's own writer's keys (PlistWriter), Apple's CFBundleInfoDictionaryVersion,
 # and LSMinimumSystemVersion and NSAppleEventsUsageDescription, which vpk's
-# writer leaves out.
+# writer leaves out, and NSDocumentsFolderUsageDescription, which macOS shows
+# when the app first opens a library under ~/Documents (macOS design, RD (a)).
 $script:InfoPlistKeys = @(
     'CFBundleInfoDictionaryVersion', 'CFBundleName', 'CFBundleDisplayName',
     'CFBundleExecutable', 'CFBundleIdentifier', 'CFBundlePackageType', 'CFBundleSignature',
     'CFBundleShortVersionString', 'CFBundleVersion', 'CFBundleIconFile', 'NSPrincipalClass',
     'NSHighResolutionCapable', 'LSApplicationCategoryType', 'NSHumanReadableCopyright',
-    'LSMinimumSystemVersion', 'NSAppleEventsUsageDescription')
+    'LSMinimumSystemVersion', 'NSAppleEventsUsageDescription', 'NSDocumentsFolderUsageDescription')
 
 function New-RuleError([string] $Rule, [string] $Message) {
     return [InvalidOperationException]::new("Rule '$Rule': $Message")
@@ -875,7 +879,8 @@ When vpk copies the pack folder into a package (the AppImage's usr/bin, a Mac
 bundle's Contents/MacOS), it skips every file whose path matches the pattern
 its PackageBuilder holds, ".*[\\\/]createdump.*|.*\.vshost\..*|.*\.nupkg$",
 compiled with RegexOptions.IgnoreCase | Compiled (read from Velopack.Packaging.dll
-1.2.161; LinuxPackCommandRunner copies with that filter on). A self-contained
+1.2.161; LinuxPackCommandRunner copies with that filter on), and every file
+its --exclude option matches, by default ".*\.pdb" (vpk.dll 1.2.161). A self-contained
 publish holds createdump, the runtime's crash dump tool, so an AppImage never
 does. The path is the file's path from the publish folder, with / or \; it is
 matched as a path below a folder, as vpk matches the full path.
@@ -924,6 +929,145 @@ function Compare-PackedPayload {
         }
     }
     return [pscustomobject] @{ Problems = $problems.ToArray(); LeftOut = $leftOut.ToArray() }
+}
+
+<#
+.SYNOPSIS
+What a Windows row's full package lacks or carries wrong, as a list of
+sentences (release design 2.4, step 8, build 22 / PK3).
+.DESCRIPTION
+The full package is a zip whose lib/app/ folder Setup installs as current\:
+it must hold every published file vpk keeps, byte for byte, and none of those
+it leaves out (Compare-PackedPayload); the main program; and Velopack's own
+files beside them: Squirrel.exe (the copy of Update.exe an update brings with
+it) and sq.version, which names the package id and the version. Files only
+the package has (the execution stub) are not judged. A local pack of win-x64
+with vpk 1.2.161 on 2026-12-10 held exactly that. Returns Problems, LeftOut
+(the published files vpk left out) and Kept (how many it kept). Reads the
+package and the publish; changes nothing.
+#>
+function Get-WindowsPackageProblems {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [string] $FullPackage,
+        [Parameter(Mandatory)] [string] $PublishDirectory,
+        [Parameter(Mandatory)] [string] $PackId,
+        [Parameter(Mandatory)] [string] $Version,
+        [Parameter(Mandatory)] [string] $MainExe
+    )
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $problems = [Collections.Generic.List[string]]::new()
+    $published = [hashtable]::new([StringComparer]::Ordinal)
+    foreach ($file in Get-ChildItem -LiteralPath $PublishDirectory -Recurse -File) {
+        $published[([IO.Path]::GetRelativePath($PublishDirectory, $file.FullName) -replace '\\', '/')] = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+    $packed = [hashtable]::new([StringComparer]::Ordinal)
+    $manifest = $null
+    $zip = [IO.Compression.ZipFile]::OpenRead($FullPackage)
+    try {
+        foreach ($entry in $zip.Entries) {
+            $name = $entry.FullName -replace '\\', '/'
+            if (-not $name.StartsWith('lib/app/', [StringComparison]::Ordinal) -or $name.EndsWith('/', [StringComparison]::Ordinal)) { continue }
+            $relative = $name.Substring('lib/app/'.Length)
+            $stream = $entry.Open()
+            try {
+                $buffer = [IO.MemoryStream]::new()
+                $stream.CopyTo($buffer)
+                $bytes = $buffer.ToArray()
+            } finally { $stream.Dispose() }
+            $packed[$relative] = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+            if ($relative -ceq 'sq.version') { $manifest = [Text.Encoding]::UTF8.GetString($bytes) }
+        }
+    } finally { $zip.Dispose() }
+    $comparison = Compare-PackedPayload -Published $published -Packed $packed
+    if ($comparison.Problems.Count -gt 0) {
+        $problems.Add("The full package's lib/app does not hold the publish as vpk packs it: $(@($comparison.Problems | Select-Object -First 10) -join ', ')$(if ($comparison.Problems.Count -gt 10) { ", and $($comparison.Problems.Count - 10) more" }).")
+    }
+    if (-not $packed.ContainsKey($MainExe)) { $problems.Add("The full package has no lib/app/$MainExe, the program Setup installs as current\$MainExe.") }
+    if (-not $packed.ContainsKey('Squirrel.exe')) { $problems.Add("The full package has no lib/app/Squirrel.exe, the copy of Velopack's Update.exe that an update brings.") }
+    if ($null -eq $manifest) {
+        $problems.Add('The full package has no lib/app/sq.version, so Velopack could not tell what is installed.')
+    } else {
+        foreach ($text in "<id>$PackId</id>", "<version>$Version</version>") {
+            if (-not $manifest.Contains($text, [StringComparison]::Ordinal)) { $problems.Add("The full package's lib/app/sq.version lacks '$text'.") }
+        }
+    }
+    return [pscustomobject] @{
+        Problems = $problems.ToArray()
+        LeftOut  = $comparison.LeftOut
+        Kept     = $published.Count - $comparison.LeftOut.Count
+    }
+}
+
+<#
+.SYNOPSIS
+The packing script's steps before its packed start, in order, for a row: the
+steps a CI job judges when the packed start is report-only.
+.DESCRIPTION
+Every row: publish, payload checks, self-check of the publish; a Mac row then
+icon, ad hoc signing and Info.plist; every row: pack, packed checks and packed
+signature checks. The test WindowsRowTests.TheJudgedStepsAreThePackingScriptsStepsBeforeItsStart
+holds the list to the script.
+#>
+function Get-StepsBeforeThePackedStart {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] [string] $Rid)
+    $steps = [Collections.Generic.List[string]]::new()
+    $steps.AddRange([string[]] @('publish', 'payload checks', 'self-check of the publish'))
+    if ((Get-ReleaseSystem -Rid $Rid) -ceq 'macOS') { $steps.AddRange([string[]] @('icon', 'ad hoc signing', 'Info.plist')) }
+    $steps.AddRange([string[]] @('pack', 'packed checks', 'packed signature checks'))
+    return $steps.ToArray()
+}
+
+<#
+.SYNOPSIS
+The judgement of a row record when the row's packed start is report-only
+(the Windows row, build 22 / PK3: its Setup is installed, started and
+removed report-only until three green runs).
+.DESCRIPTION
+Takes the record row-<rid>.json as ConvertFrom-Json reads it, or $null when
+the script wrote none. Problems, which fail the job: no record, a record of
+another row, or a step before the packed start (Get-StepsBeforeThePackedStart)
+that failed or never ran. Notes, which are only reported: the step from the
+packed start on that failed, with its message, or a record that does not say
+it passed and names no failed step (the script ran out of time in a later
+step). Passed is true when there is no problem.
+#>
+function Get-PackRecordVerdict {
+    [CmdletBinding()]
+    param(
+        [AllowNull()] [object] $Record,
+        [Parameter(Mandatory)] [string] $Rid
+    )
+    $judged = Get-StepsBeforeThePackedStart -Rid $Rid
+    $problems = [Collections.Generic.List[string]]::new()
+    $notes = [Collections.Generic.List[string]]::new()
+    $field = {
+        param([object] $Object, [string] $Name)
+        if ($Object -isnot [Management.Automation.PSCustomObject]) { return $null }
+        $property = $Object.PSObject.Properties[$Name]
+        if ($null -eq $property) { return $null }
+        return $property.Value
+    }
+    if ($Record -isnot [Management.Automation.PSCustomObject]) {
+        $problems.Add("There is no row record row-$Rid.json: the packing script stopped before it wrote one, so not even its publish is known.")
+    } elseif ([string] (& $field $Record 'row') -cne $Rid) {
+        $problems.Add("The row record is of the row '$(& $field $Record 'row')', not '$Rid'.")
+    } else {
+        $checks = & $field $Record 'checks'
+        $failedStep = [string] (& $field $Record 'failedStep')
+        $failed = @($judged | Where-Object { $null -ne (& $field $checks $_) -and -not ([string] (& $field $checks $_)).StartsWith('passed', [StringComparison]::Ordinal) })
+        foreach ($step in $failed) { $problems.Add("The step '$step' $(& $field $checks $step)") }
+        if ($failed.Count -eq 0) {
+            foreach ($step in @($judged | Where-Object { $null -eq (& $field $checks $_) })) {
+                $problems.Add("The step '$step' never ran$(if ($failedStep) { ": the script stopped at '$failedStep'" })$(if (-not $failedStep) { ': the script ended before it' }).")
+            }
+        }
+        if ($problems.Count -eq 0 -and (& $field $Record 'passed') -ne $true) {
+            $notes.Add($(if ($failedStep) { "The step '$failedStep' $(& $field $checks $failedStep)" } else { 'The record does not say the row passed, and names no failed step: the script ended inside a step after the packed checks, at its time limit or by a crash.' }))
+        }
+    }
+    return [pscustomobject] @{ Passed = ($problems.Count -eq 0); Problems = $problems.ToArray(); Notes = $notes.ToArray() }
 }
 
 # A text value of a row record, or the rule 'row record' broken.
@@ -1141,6 +1285,7 @@ Export-ModuleMember -Function @(
     'Confirm-PackHost', 'Get-PackArguments',
     'Test-MachOHeader',
     'Read-AssemblyVersions', 'Get-PayloadProblems',
-    'Test-VpkLeavesOut', 'Compare-PackedPayload',
+    'Test-VpkLeavesOut', 'Compare-PackedPayload', 'Get-WindowsPackageProblems',
+    'Get-StepsBeforeThePackedStart', 'Get-PackRecordVerdict',
     'Get-ReleaseRunAssets',
     'ConvertTo-InfoPlist', 'Read-InfoPlist', 'Invoke-AdHocSigning')

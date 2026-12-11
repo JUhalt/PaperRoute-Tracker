@@ -163,9 +163,18 @@ public sealed class StartupFailureViewModel : ObservableObject
             if (SetProperty(ref _recovered, value))
             {
                 OnPropertyChanged(nameof(CanRecover));
+                OnPropertyChanged(nameof(CloseButtonText));
             }
         }
     }
+
+    // The window's close button: Close, and once a recovery has put a library
+    // in place Open PaperRoute, since closing then goes on to the library
+    // (the maintainer's decision b of 2026-12-04; build 6 W1a).
+    internal const string CloseText = "Close";
+    internal const string OpenPaperRouteText = "Open PaperRoute";
+
+    public string CloseButtonText => Recovered ? OpenPaperRouteText : CloseText;
 
     // Whether a recovery may begin: not once one succeeded or the view
     // closed, and not while a restore is under way, its picker and its

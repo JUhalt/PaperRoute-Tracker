@@ -17,6 +17,8 @@ public sealed class PageCatalogTests
         PageKey.Insights, PageKey.ImportExport, PageKey.Manuscript, PageKey.Settings,
     ];
 
+    public TestContext TestContext { get; set; } = null!;
+
     [TestMethod]
     public void TheRailListsTodaysPagesInOrder()
     {
@@ -79,41 +81,64 @@ public sealed class PageCatalogTests
             "A misspelt page is found.");
     }
 
-    // Each stand-in's issue is its page's "built by" in target-surfaces.tsv,
-    // written out here until B13's EveryPageBeingBuiltIsListedWithItsIssue
-    // reads it from there.
+    // Each page still being built names the issue that builds it, its page's
+    // "built by" in target-surfaces.tsv (StandInPages.Issues), and shows the
+    // page's title; the manuscript page's stand-in (B10) too. A page once
+    // built is no stand-in and is skipped here, so building a page changes
+    // nothing in this test. The Board is never a stand-in.
     [TestMethod]
     public void APageBeingBuiltNamesItsIssue()
     {
         ShellServices services = Services();
-        var issues = new Dictionary<PageKey, string>
+        CollectionAssert.AreEquivalent(
+            PageCatalog.Standard.Rows.Where(row => row.Key != PageKey.Board).Select(row => row.Key).ToArray(),
+            StandInPages.Issues.Keys.ToArray(),
+            "Every page but the Board has the issue that builds it.");
+
+        var named = new List<string>();
+        foreach (PageCatalogRow row in PageCatalog.Standard.Rows)
         {
-            [PageKey.Library] = "#430",
-            [PageKey.Journals] = "#431",
-            [PageKey.Deadlines] = "#432",
-            [PageKey.Insights] = "#433",
-            [PageKey.ImportExport] = "#434",
-            [PageKey.Manuscript] = "#424",
-            [PageKey.Settings] = "#435",
-        };
+            IPage page = row.Make(services);
+            if (StandInPages.IssueOf(page) is not { } issue)
+            {
+                continue;
+            }
 
-        PageCatalogRow[] standIns = [.. PageCatalog.Standard.Rows.Where(row => row.Key != PageKey.Board)];
-        CollectionAssert.AreEquivalent(issues.Keys.ToArray(), standIns.Select(row => row.Key).ToArray(), "Every page but the Board is a page being built.");
-
-        // The manuscript page's stand-in shows the manuscript asked for (B10),
-        // and still names the issue that builds the page.
-        var manuscript = PageCatalog.Standard.Find(PageKey.Manuscript).Make(services) as ManuscriptStandInViewModel;
-        Assert.IsNotNull(manuscript, "The manuscript page is its stand-in in build 5.");
-        Assert.AreEqual("Manuscript", manuscript.Title, "The manuscript page's stand-in is titled as the page.");
-        Assert.AreEqual(issues[PageKey.Manuscript], manuscript.Issue, "The manuscript page's stand-in names the issue that builds it.");
-
-        foreach (PageCatalogRow row in standIns.Where(row => row.Key != PageKey.Manuscript))
-        {
-            var standIn = row.Make(services) as PageBeingBuiltViewModel;
-            Assert.IsNotNull(standIn, $"{row.Key} is a page being built in build 5.");
-            Assert.AreEqual(row.Label, standIn.Title, $"{row.Key}'s stand-in shows the page's title.");
-            Assert.AreEqual(issues[row.Key], standIn.Issue, $"{row.Key}'s stand-in names the issue that builds it.");
+            Assert.AreNotEqual(PageKey.Board, row.Key, "The Board is a stand-in.");
+            Assert.AreEqual(row.Label, page.Title, $"{row.Key}'s stand-in shows the page's title.");
+            Assert.AreEqual(StandInPages.Issues[row.Key], issue, $"{row.Key}'s stand-in names the issue that builds it.");
+            named.Add(row.Key.Name);
         }
+
+        TestContext.WriteLine("Pages still being built: " + string.Join(", ", named));
+    }
+
+    // Every page of the catalog is made from what a factory is given, over
+    // the tests' in-memory library, with no window and no file: the
+    // constructor does no I/O (shell design 2.3). Its title is its row's
+    // label, which names the page host (PageHostTests) and the rail's item.
+    // A kept page is made once; a page made afresh, on each visit.
+    [TestMethod]
+    public void EveryPageIsMadeFromItsServicesAndTitledAsItsRow()
+    {
+        ShellServices services = Services();
+        var problems = new List<string>();
+        foreach (PageCatalogRow row in PageCatalog.Standard.Rows)
+        {
+            IPage page = row.Make(services);
+            if (page is null)
+            {
+                problems.Add($"{row.Key}: its factory made nothing");
+                continue;
+            }
+
+            if (page.Title != row.Label)
+            {
+                problems.Add($"{row.Key}: titled \"{page.Title}\", not \"{row.Label}\"");
+            }
+        }
+
+        Assert.IsEmpty(problems, string.Join(Environment.NewLine, problems));
     }
 
     [TestMethod]

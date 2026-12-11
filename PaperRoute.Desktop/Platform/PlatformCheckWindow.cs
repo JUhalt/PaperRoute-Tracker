@@ -49,7 +49,8 @@ public sealed class PlatformCheckWindow
         TextWriter output,
         TimeSpan restartLimit,
         Func<string, string?> environment,
-        Func<SystemTextSetting>? systemText = null)
+        Func<SystemTextSetting>? systemText = null,
+        bool skipFileDialog = false)
     {
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(shell);
@@ -66,7 +67,7 @@ public sealed class PlatformCheckWindow
         _environment = environment;
         _systemText = systemText;
         _scrubber = scrubber;
-        _check = new PlatformCheck(actions, restart, scrubber, Say, restartLimit);
+        _check = new PlatformCheck(actions, restart, scrubber, Say, restartLimit, skipFileDialog);
     }
 
     // True once the JSON was written, by the run or by CloseEarly.

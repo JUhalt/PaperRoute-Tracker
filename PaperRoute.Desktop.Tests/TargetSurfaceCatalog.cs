@@ -39,6 +39,66 @@ internal static class TargetSurfaceCatalog
                 return new BoardView { DataContext = shell.Board };
             }),
 
+        // Each page and each section of the manuscript page puts its entries
+        // under its own line "== <Page> (#issue): <keys> ==", so builds of two
+        // pages or sections never change the same lines.
+
+        // == Library (#430): Page/Library/... ==
+        // The Manuscripts table as a visit begins, on the example and on a
+        // library with no manuscripts (its empty line).
+        new TargetSurface("Page/Library/Manuscripts", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), session =>
+            Library.LibrarySurfaces.Table(session ?? throw new InvalidOperationException("Page/Library/Manuscripts needs a library.")))
+        {
+            State = "example",
+        },
+        new TargetSurface("Page/Library/Manuscripts", null, typeof(PaperRoute.Desktop.Library.LibraryView), _ => Library.LibrarySurfaces.Empty())
+        {
+            State = "empty",
+        },
+
+        // == Journals (#431): Page/Journals/... ==
+
+        // == Deadlines (#432): Page/Deadlines/... ==
+
+        // == Insights (#433): Page/Insights ==
+
+        // == Import & Export (#434): Page/ImportExport/... ==
+
+        // == Manuscript, the frame (#424): Page/Manuscript, Page/Manuscript/Missing ==
+        new TargetSurface("Page/Manuscript", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.Edited) { State = "edited" },
+        new TargetSurface("Page/Manuscript/Missing", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.Missing),
+
+        // == Manuscript, new manuscript (#425): Page/Manuscript/New/... ==
+
+        // == Manuscript, Overview (#424): Page/Manuscript/Overview/... ==
+        new TargetSurface("Page/Manuscript/Overview", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.StageMessage) { State = "stage-message" },
+
+        // == Manuscript, Authors (#424): Page/Manuscript/Authors/... ==
+
+        // == Manuscript, Versions (#426): Page/Manuscript/Versions/... ==
+
+        // == Manuscript, Submissions (#427): Page/Manuscript/Submissions/... ==
+
+        // == Manuscript, Readiness and Packets (#428): Page/Manuscript/ReadinessPackets/... ==
+
+        // == Manuscript, Route (#429): Page/Manuscript/Route ==
+
+        // == Stage panels (#422): Stage/... ==
+
+        // == Settings (#435): Page/Settings/... ==
+        // The Settings page on each tab built: General, and Attention &
+        // reminders (#375), at the main window's own height.
+        new TargetSurface("Page/Settings/General", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView),
+            session => Settings.SettingsSurfaces.View(session, PaperRoute.ViewModels.Settings.SettingsPageViewModel.GeneralSection))
+        {
+            Height = 840,
+        },
+        new TargetSurface("Page/Settings/AttentionReminders", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView),
+            session => Settings.SettingsSurfaces.View(session, PaperRoute.ViewModels.Settings.SettingsPageViewModel.AttentionSection))
+        {
+            Height = 840,
+        },
+
         // "PaperRoute could not start" before start-up (build 6 F2), at
         // today's frame (StartupFailureWindow): the storage step's failure
         // with both offers, the same for a library a newer PaperRoute wrote
@@ -70,6 +130,12 @@ internal static class TargetSurfaceCatalog
             Width = StartupFailureSurfaces.ConfirmationWidth,
             Height = StartupFailureSurfaces.ConfirmationHeight,
         },
+
+        // == Window parts (#435): Window/Main/..., Window/ExampleLibrary ==
+
+        // == Modal/DeleteManuscript (#423) ==
+
+        // == Modal/UnexpectedError (#421) ==
     ];
 }
 

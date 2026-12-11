@@ -17,6 +17,7 @@ using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Board;
 using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop.Tests;
 
@@ -1053,10 +1054,11 @@ internal sealed class BoardWindow : IDisposable
 
     // The app's own shell (App.CreateShell: the DispatcherTimer search wait
     // and the posted flush), over a library loaded already: the Board renders
-    // once here, as the load's LibraryChanged would.
-    public static BoardWindow Show(ILibrarySession session, ThemeVariant? variant = null, double width = 1280, double height = 800)
+    // once here, as the load's LibraryChanged would. The pages are the
+    // standard catalog's unless a test gives its own (Shell/StandInPages).
+    public static BoardWindow Show(ILibrarySession session, ThemeVariant? variant = null, double width = 1280, double height = 800, PageCatalog? catalog = null)
     {
-        ShellViewModel shell = App.CreateShell(session);
+        ShellViewModel shell = App.CreateShell(session, catalog ?? PageCatalog.Standard);
         shell.Board.Render();
         if (!string.IsNullOrEmpty(session.StartupNotice))
         {

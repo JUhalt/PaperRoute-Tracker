@@ -27,6 +27,7 @@
   <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,*,Auto">
 
     <Border x:Name="Banner" Grid.ColumnSpan="2" Classes="banner"
+            IsVisible="{Binding ShowsBanner, FallbackValue=True}"
             AutomationProperties.AutomationId="Banner"
             AutomationProperties.Name="{Binding BannerName}"
             AutomationProperties.LandmarkType="Banner">

@@ -5,12 +5,14 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ManuscriptPipeline.Models;
+using PaperRoute.Desktop.ManuscriptPage;
 using PaperRoute.Desktop.Shell;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.Desktop.Tests.Legibility;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Board;
+using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop.Tests.Shell;
@@ -20,7 +22,7 @@ namespace PaperRoute.Desktop.Tests.Shell;
 // rail checks the page it came from, Back and Forward skip a manuscript the
 // library no longer holds, a manuscript that is gone shows today's empty
 // page, and Back puts the keyboard on the card's title. The manuscript page
-// is a stand-in until #424 (ManuscriptStandInViewModel).
+// is the real one (#424, ManuscriptEditorViewModel and ManuscriptPageView).
 //
 // Each test opens a card both ways a person does: Enter on the card's title
 // (on View route for View route) with the keyboard there, and a click on it.
@@ -66,19 +68,19 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
             facts["Back"] = window.BackHistory;
             facts["Opened"] = string.Join(" | ", opened);
             facts["Notice"] = (window.Board.Shell.Notice == notice).ToString();
-            facts["Shown"] = window.StandInShows();
+            facts["Shown"] = window.PageShows();
             facts["Host"] = AutomationProperties.GetName(window.Host) ?? string.Empty;
 
             window.Press(Key.Left, RawInputModifiers.Alt);
             int backHandlers = library.Session.ChangedHandlers;
-            facts["KeptHidden"] = window.Host.Children.Any(child => child is ManuscriptStandInView && !child.IsVisible && ReferenceEquals(child.DataContext, first)).ToString();
+            facts["KeptHidden"] = window.Host.Children.Any(child => child is ManuscriptPageView && !child.IsVisible && ReferenceEquals(child.DataContext, first)).ToString();
             opened.Clear();
             window.OpenByTitle(SecondTitle, how);
             facts["SecondPage"] = window.Page;
-            facts["SecondShown"] = window.StandInShows();
+            facts["SecondShown"] = window.PageShows();
             facts["Opened2"] = string.Join(" | ", opened);
-            facts["SamePage"] = (first is ManuscriptStandInViewModel && ReferenceEquals(first, window.Board.Shell.Navigator.CurrentPage)).ToString();
-            facts["Views"] = window.Host.Children.Count(child => child is ManuscriptStandInView).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            facts["SamePage"] = (first is ManuscriptEditorViewModel && ReferenceEquals(first, window.Board.Shell.Navigator.CurrentPage)).ToString();
+            facts["Views"] = window.Host.Children.Count(child => child is ManuscriptPageView).ToString(System.Globalization.CultureInfo.InvariantCulture);
             facts["Handlers"] = $"shown {shownHandlers - boardHandlers}, back {backHandlers - boardHandlers}, again {library.Session.ChangedHandlers - boardHandlers}";
             return facts;
         });
@@ -88,11 +90,11 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
         Expect("Back", "Board");
         Expect("Opened", FirstTitle);
         Expect("Notice", "True");
-        Expect("Shown", $"title \"{FirstTitle}\", sentence \"This page is being built in issue #424.\"");
+        Expect("Shown", $"title \"{FirstTitle}\", section \"Overview\"");
         Expect("Host", "Manuscript");
         Expect("KeptHidden", "True");
         Expect("SecondPage", "Manuscript " + SecondTitle);
-        Expect("SecondShown", $"title \"{SecondTitle}\", sentence \"This page is being built in issue #424.\"");
+        Expect("SecondShown", $"title \"{SecondTitle}\", section \"Overview\"");
         Expect("Opened2", SecondTitle);
         Expect("SamePage", "True");
         Expect("Views", "1");
@@ -103,7 +105,8 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
     // design B10; today it opens the manuscript at a waypoint picked from its
     // route, Form1.vb OpenRouteView, :3712-3741), a recorded move like an
     // open, without raising OpenRequested. On the manuscript shown it changes
-    // only the section, with no new history entry (3.1 row 17).
+    // only the section, with no new history entry (3.1 row 17). Until the
+    // Route section is built (#429) the page shows its first section.
     [TestMethod]
     [DataRow("Enter")]
     [DataRow("Click")]
@@ -122,15 +125,15 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
             facts["Page"] = window.Page;
             facts["Back"] = window.BackHistory;
             facts["Opened"] = string.Join(" | ", opened);
-            facts["Shown"] = window.StandInShows();
+            facts["Shown"] = window.PageShows();
 
             window.Press(Key.Left, RawInputModifiers.Alt);
             window.OpenByTitle(SecondTitle, how);
-            facts["Plain"] = window.StandInShows();
+            facts["Plain"] = window.PageShows();
             window.Go(new PageRequest(PageKey.Manuscript, library.Second.Id, BoardViewModel.RouteSection));
             facts["Again"] = window.Page;
             facts["AgainBack"] = window.BackHistory;
-            facts["AgainShown"] = window.StandInShows();
+            facts["AgainShown"] = window.PageShows();
             return facts;
         });
 
@@ -138,11 +141,11 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
         Expect("Page", "Manuscript " + SecondTitle + " at Route");
         Expect("Back", "Board");
         Expect("Opened", string.Empty);
-        Expect("Shown", $"title \"{SecondTitle}\", section \"Opened at its Route section.\", sentence \"This page is being built in issue #424.\"");
-        Expect("Plain", $"title \"{SecondTitle}\", sentence \"This page is being built in issue #424.\"");
+        Expect("Shown", $"title \"{SecondTitle}\", section \"Overview\"");
+        Expect("Plain", $"title \"{SecondTitle}\", section \"Overview\"");
         Expect("Again", "Manuscript " + SecondTitle + " at Route");
         Expect("AgainBack", "Board");
-        Expect("AgainShown", $"title \"{SecondTitle}\", section \"Opened at its Route section.\", sentence \"This page is being built in issue #424.\"");
+        Expect("AgainShown", $"title \"{SecondTitle}\", section \"Overview\"");
     }
 
     // While a manuscript shows, the rail checks the page it was opened from
@@ -237,9 +240,10 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
     // (Form1.ManuscriptPage.vb:153-162; 3.1 row 23): when the manuscript
     // shown is deleted (the library announces the change) and when a request
     // names one the library lacks. A manuscript it holds shows again after.
-    // A request that arrives while a library save runs reads nothing (shell
-    // design 2.6 rule 4): the page names no manuscript and calls none
-    // missing, and shows the one asked for once the save has ended.
+    // A request that arrives while a library save runs is refused (library
+    // save window design W-3), so it reads nothing (shell design 2.6 rule 4)
+    // and the page shown stays; asked again once the save has ended, it
+    // shows the one asked for.
     [TestMethod]
     [DataRow("Enter")]
     [DataRow("Click")]
@@ -252,44 +256,46 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
             using RouteWindow window = RouteWindow.Show(library);
             var facts = new Dictionary<string, string>();
             window.OpenByTitle(FirstTitle, how);
-            facts["Before"] = window.StandInShows();
+            facts["Before"] = window.PageShows();
             library.Remove(library.First);
-            facts["Deleted"] = window.StandInShows();
+            facts["Deleted"] = window.PageShows();
             facts["DeletedPage"] = window.Page;
 
             window.Go(new PageRequest(PageKey.Manuscript, Guid.NewGuid()));
-            facts["Unknown"] = window.StandInShows();
+            facts["Unknown"] = window.PageShows();
 
             window.Go(new PageRequest(PageKey.Manuscript, library.Third.Id));
-            facts["Held"] = window.StandInShows();
+            facts["Held"] = window.PageShows();
 
             library.Session.IsWorking = true;
-            window.Go(new PageRequest(PageKey.Manuscript, library.Second.Id));
-            facts["DuringSave"] = window.StandInShows();
+            bool moved = window.Board.Shell.Navigator.GoAsync(new PageRequest(PageKey.Manuscript, library.Second.Id)).GetAwaiter().GetResult();
+            Dispatcher.UIThread.RunJobs();
+            facts["DuringSave"] = (moved ? "moved, " : "refused, ") + window.PageShows();
             library.Session.IsWorking = false;
             library.Session.RaiseChanged();
             Dispatcher.UIThread.RunJobs();
-            facts["AfterSave"] = window.StandInShows();
+            window.Go(new PageRequest(PageKey.Manuscript, library.Second.Id));
+            facts["AfterSave"] = window.PageShows();
             return facts;
         });
 
         void Expect(string key, string expected) => Assert.AreEqual(expected, facts[key], $"{how}: {key}");
-        Expect("Before", $"title \"{FirstTitle}\", sentence \"This page is being built in issue #424.\"");
+        Expect("Before", $"title \"{FirstTitle}\", section \"Overview\"");
         Expect("Deleted", "missing \"This manuscript is no longer in the library.\"");
         Expect("DeletedPage", "Manuscript (not in the library)");
         Expect("Unknown", "missing \"This manuscript is no longer in the library.\"");
-        Expect("Held", $"title \"{ThirdTitle}\", sentence \"This page is being built in issue #424.\"");
-        Expect("DuringSave", "title \"\", sentence \"This page is being built in issue #424.\"");
-        Expect("AfterSave", $"title \"{SecondTitle}\", sentence \"This page is being built in issue #424.\"");
+        Expect("Held", $"title \"{ThirdTitle}\", section \"Overview\"");
+        Expect("DuringSave", $"refused, title \"{ThirdTitle}\", section \"Overview\"");
+        Expect("AfterSave", $"title \"{SecondTitle}\", section \"Overview\"");
     }
 
-    // The manuscript page has no stop of its own, so the keyboard goes to the
-    // rail's page stop, the Board's item (shell design 3.2). Back with
-    // Alt+Left or the keyboard's Back key puts it on the card's title that
-    // opened the manuscript (today's ReturnFocusToBoard, #213, #276; B8's
-    // rule that Back returns the keyboard to the control that opened the
-    // page), and after View route on that card's View route link. The keys
-    // are B7's on every system (Alt is Option on a Mac).
+    // Opening a manuscript from the Board gives the keyboard to the page's
+    // selected section tab (build 9's design 6; today Form1.Shell.vb:707-722).
+    // Back with Alt+Left or the keyboard's Back key puts it on the card's
+    // title that opened the manuscript (today's ReturnFocusToBoard, #213,
+    // #276; B8's rule that Back returns the keyboard to the control that
+    // opened the page), and after View route on that card's View route link.
+    // The keys are B7's on every system (Alt is Option on a Mac).
     [TestMethod]
     [DataRow("Enter")]
     [DataRow("Click")]
@@ -317,28 +323,28 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
 
         AssertRows(
             [
-                $"{how} on the first title: page Manuscript {FirstTitle}, keyboard on Rail.Board",
-                $"Alt+Left from Rail.Board: page Board, keyboard on {found.FirstId}",
-                $"{how} on the second title: page Manuscript {SecondTitle}, keyboard on Rail.Board",
-                $"Browser Back from Rail.Board: page Board, keyboard on {found.SecondId}",
-                $"{how} on the third View route: page Manuscript {ThirdTitle} at Route, keyboard on Rail.Board",
-                $"Alt+Left from Rail.Board: page Board, keyboard on {found.ThirdRouteId}",
+                $"{how} on the first title: page Manuscript {FirstTitle}, keyboard on Manuscript.Section.Overview",
+                $"Alt+Left from Manuscript.Section.Overview: page Board, keyboard on {found.FirstId}",
+                $"{how} on the second title: page Manuscript {SecondTitle}, keyboard on Manuscript.Section.Overview",
+                $"Browser Back from Manuscript.Section.Overview: page Board, keyboard on {found.SecondId}",
+                $"{how} on the third View route: page Manuscript {ThirdTitle} at Route, keyboard on Manuscript.Section.Overview",
+                $"Alt+Left from Manuscript.Section.Overview: page Board, keyboard on {found.ThirdRouteId}",
             ],
             found.Rows,
             how);
     }
 
-    // Pictures of the stand-in for people to look at: a manuscript at its
-    // Route section, and the empty page of one the library no longer holds,
-    // in Light and in Dark. The page is shown before the window is, so
-    // nothing eases when the picture is taken.
+    // Pictures of the page reached by these routes for people to look at: a
+    // manuscript opened at its Route section, and the empty page of one the
+    // library no longer holds, in Light and in Dark. The page is shown before
+    // the window is, and the window is steady when the picture is taken.
     [TestMethod]
-    public void TheManuscriptStandInIsSavedInLight() => SaveStandIn(ThemeCase.Light, "light");
+    public void TheRoutedManuscriptPageIsSavedInLight() => SaveRoutedPage(ThemeCase.Light, "light");
 
     [TestMethod]
-    public void TheManuscriptStandInIsSavedInDark() => SaveStandIn(ThemeCase.Dark, "dark");
+    public void TheRoutedManuscriptPageIsSavedInDark() => SaveRoutedPage(ThemeCase.Dark, "dark");
 
-    private void SaveStandIn(ThemeCase themeCase, string theme)
+    private void SaveRoutedPage(ThemeCase themeCase, string theme)
     {
         RouteLibrary library = new();
         List<string> paths = Headless.Run(() =>
@@ -347,8 +353,8 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
             var paths = new List<string>();
             foreach ((string name, PageRequest request) in new[]
             {
-                ("manuscript-stand-in-" + theme, new PageRequest(PageKey.Manuscript, library.Second.Id, BoardViewModel.RouteSection)),
-                ("manuscript-missing-" + theme, new PageRequest(PageKey.Manuscript, Guid.NewGuid())),
+                ("manuscript-route-request-" + theme, new PageRequest(PageKey.Manuscript, library.Second.Id, BoardViewModel.RouteSection)),
+                ("manuscript-route-missing-" + theme, new PageRequest(PageKey.Manuscript, Guid.NewGuid())),
             })
             {
                 ShellViewModel shell = App.CreateShell(library.Session);
@@ -359,6 +365,7 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
                 Dispatcher.UIThread.RunJobs();
                 try
                 {
+                    Easing.WaitUntilSteady(window);
                     paths.Add(Pictures.Save(window, name, TestContext));
                 }
                 finally
@@ -481,41 +488,37 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
             return $"{name}: page {Page}, rail checks {checkedNow}, stop {stop}";
         }
 
-        // What the page host shows for the manuscript page: its visible texts,
-        // read from the stand-in's view, which must be the one visible child.
-        public string StandInShows()
+        // What the page host shows for the manuscript page: the title in its
+        // header, the section selected, or why nothing shows, read from the
+        // page's view, which must be the one visible child; "nothing" for none.
+        public string PageShows()
         {
             List<Control> visible = [.. Host.Children.Where(child => child.IsVisible)];
-            if (visible.Count != 1 || visible[0] is not ManuscriptStandInView view)
+            if (visible.Count != 1 || visible[0] is not ManuscriptPageView view)
             {
                 return $"the host shows {string.Join(", ", visible.Select(child => child.GetType().Name))}";
             }
 
-            static string? Shown(ManuscriptStandInView view, string name) =>
+            static string? Shown(ManuscriptPageView view, string name) =>
                 view.FindControl<TextBlock>(name) is { IsEffectivelyVisible: true } block ? block.Text : null;
 
             var parts = new List<string>();
-            if (Shown(view, "StandInTitle") is { } title)
+            if (Shown(view, "PageTitle") is { } title)
             {
                 parts.Add($"title \"{title}\"");
             }
 
-            if (Shown(view, "StandInSection") is { } section)
+            if (view.FindControl<Control>("SectionTabs") is { IsEffectivelyVisible: true } && view.SelectedTab() is { } tab)
             {
-                parts.Add($"section \"{section}\"");
+                parts.Add($"section \"{AutomationProperties.GetName(tab)}\"");
             }
 
-            if (Shown(view, "StandInSentence") is { } sentence)
-            {
-                parts.Add($"sentence \"{sentence}\"");
-            }
-
-            if (Shown(view, "MissingText") is { } missing)
+            if (Shown(view, "LoadProblem") is { } missing)
             {
                 parts.Add($"missing \"{missing}\"");
             }
 
-            return string.Join(", ", parts);
+            return parts.Count == 0 ? "nothing" : string.Join(", ", parts);
         }
 
         public void Dispose() => Board.Dispose();
