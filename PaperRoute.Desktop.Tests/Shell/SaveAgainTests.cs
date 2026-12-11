@@ -451,6 +451,123 @@ public sealed class SaveAgainTests : StorageCheckedTests
         Assert.AreEqual(MainWindow.ShutdownLine(WindowCloseReason.OSShutdown, SaveOutcomeKind.Failed, SaveOutcomeKind.Failed), error.ToString().Trim());
     }
 
+    // The shutdown's retry needs nothing from the blocked thread (design
+    // W-12 and section 6, R7): after an earlier failed save, a save held
+    // across the close fails once released, the shutdown ends it, and its
+    // retry starts and is ended while the interface thread stays blocked in
+    // the close. The retry's worker is held as well, and a thread of the
+    // test's own lets it go only once it has seen the interface thread
+    // blocked again, waiting for that retry, and has taken the folder out of
+    // the save's way: the retry then goes through, and the file read back
+    // holds it.
+    [TestMethod]
+    public void AShutdownRetryNeedsNothingFromTheBlockedThread()
+    {
+        using DiskLibrarySession session = OpenExample();
+        string blocker = BlockTheSave();
+        const string Retried = "Saved by the retry on the blocked thread";
+        TextWriter standardError = Console.Error;
+        using var error = new StringWriter(CultureInfo.InvariantCulture);
+
+        // Left undisposed, as HeldWork leaves its own: a worker still held
+        // when the test fails must find its gate open, not disposed.
+        var firstHeld = new ManualResetEventSlim();
+        var firstGate = new ManualResetEventSlim();
+        var retryHeld = new ManualResetEventSlim();
+        var retryGate = new ManualResetEventSlim();
+        int entries = 0;
+
+        (bool refused, bool closed, bool blockedForTheSave, bool blockedForTheRetry, int workers, int asked, SaveOutcomeKind? ended, SaveOutcomeKind? retry, bool failedAfter, bool workingAfter) = Headless.Run(() =>
+        {
+            BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light);
+            var dialogs = new ScriptedDialogs();
+            board.Shell.WindowDialogs = dialogs;
+            bool isClosed = false;
+            board.Window.Closed += (_, _) => isClosed = true;
+            Assert.AreEqual(SaveOutcomeKind.Failed, SaveThroughTheReport(board.Shell, session).Kind);
+            session.Manuscripts[0].Title = Retried;
+
+            session.WorkerStarting = () =>
+            {
+                switch (Interlocked.Increment(ref entries))
+                {
+                    case 1:
+                        firstHeld.Set();
+                        firstGate.Wait(s_limit);
+                        break;
+                    case 2:
+                        retryHeld.Set();
+                        retryGate.Wait(s_limit);
+                        break;
+                    default:
+                        break;
+                }
+            };
+
+            try
+            {
+                Task<SaveOutcome> save = LibrarySaveReport.SaveAndReportAsync(session, board.Shell, CancellationToken.None);
+                Assert.IsTrue(firstHeld.Wait(TimeSpan.FromSeconds(30)), "The save did not reach its worker.");
+
+                Thread ui = Thread.CurrentThread;
+                using var calling = new ManualResetEventSlim();
+                bool sawBlockedForTheSave = false;
+                bool sawBlockedForTheRetry = false;
+                var releaser = new Thread(() =>
+                {
+                    calling.Wait();
+                    sawBlockedForTheSave = WaitUntilBlocked(ui);
+                    firstGate.Set();
+                    if (retryHeld.Wait(TimeSpan.FromSeconds(30)))
+                    {
+                        sawBlockedForTheRetry = WaitUntilBlocked(ui);
+                        Directory.Delete(blocker);
+                    }
+
+                    retryGate.Set();
+                })
+                { IsBackground = true, Name = "Save again test releaser" };
+                releaser.Start();
+
+                Console.SetError(error);
+                bool cancelled;
+                try
+                {
+                    calling.Set();
+                    cancelled = PlatformClose(board.Window, WindowCloseReason.OSShutdown);
+                }
+                finally
+                {
+                    Console.SetError(standardError);
+                }
+
+                Assert.IsTrue(releaser.Join(TimeSpan.FromSeconds(60)), "The releasing thread did not end.");
+                Assert.IsTrue(BoardWindow.WaitFor(() => save.IsCompleted, s_limit), "The save's own end did not run afterwards.");
+                return (cancelled, isClosed, sawBlockedForTheSave, sawBlockedForTheRetry, Volatile.Read(ref entries), dialogs.Asked.Count,
+                    board.Shell.ShutdownEndedSave, board.Shell.ShutdownRetry, session.SaveFailed, session.IsWorking);
+            }
+            finally
+            {
+                firstGate.Set();
+                retryGate.Set();
+                session.WorkerStarting = null;
+            }
+        });
+
+        Assert.IsFalse(refused, "The shutdown's close was refused.");
+        Assert.IsTrue(closed, "The window did not close at the shutdown.");
+        Assert.IsTrue(blockedForTheSave, "The interface thread never blocked for the save.");
+        Assert.IsTrue(blockedForTheRetry, "The interface thread was not blocked while the retry's worker was held.");
+        Assert.AreEqual((2, 0), (workers, asked), "The save and one retry, with no question.");
+        Assert.AreEqual(SaveOutcomeKind.Failed, ended, "The save failing during the wait was not ended there.");
+        Assert.AreEqual(SaveOutcomeKind.Saved, retry, "The retry on the blocked thread did not go through.");
+        Assert.IsFalse(failedAfter, "The retry that went through did not clear SaveFailed.");
+        Assert.IsFalse(workingAfter, "The ends run afterwards left work running.");
+        Assert.AreEqual(MainWindow.ShutdownLine(WindowCloseReason.OSShutdown, SaveOutcomeKind.Failed, SaveOutcomeKind.Saved), error.ToString().Trim());
+        using DiskLibrarySession again = ReadBack();
+        Assert.AreEqual(Retried, again.Manuscripts[0].Title, "The file read back does not hold the retry's write.");
+    }
+
     // A page save the shutdown waited for, after an earlier failed library
     // save, is not ended there (design W-12 (c); section 6): it keeps its
     // hold, so the retry is refused and starts no worker, and the page save's
@@ -725,6 +842,19 @@ public sealed class SaveAgainTests : StorageCheckedTests
         releaser.Start();
         Assert.IsTrue(started.Wait(TimeSpan.FromSeconds(30)), "The releasing thread did not start.");
         return releaser;
+    }
+
+    // Waits, from another thread, until the interface thread is blocked;
+    // false if it was not within the limit.
+    private static bool WaitUntilBlocked(Thread ui)
+    {
+        var limit = Stopwatch.StartNew();
+        while ((ui.ThreadState & System.Threading.ThreadState.WaitSleepJoin) == 0 && limit.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            Thread.Yield();
+        }
+
+        return (ui.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0;
     }
 
     // The app's shell with the test's page shown, reached through the
