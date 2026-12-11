@@ -220,6 +220,36 @@ public sealed class ImportExportModelTests : StorageCheckedTests
         StringAssert.EndsWith(none.Log.Last, " " + HandOver.CouldNotRestartText);
     }
 
+    // The hand-over each kind restarts through: a person's own library waits
+    // for its replacement to say that it waits for the hold, and stays when
+    // none says so; the example's replacement holds a root of its own, so
+    // the example restarts with nothing to wait for and this copy ends, as
+    // 1.0.x's Application.Restart did, instead of staying beside it.
+    [TestMethod]
+    public async Task TheExampleRestartsWithoutWaitingForAHoldItsReplacementNeverTakes()
+    {
+        var instances = new SilentReplacement();
+        var dispatcher = new QueuedUiDispatcher();
+
+        int ownShutdowns = 0;
+        var own = new RestoreRestart(RestoreRestart.HandOverFor(isExample: false, new FakeRelauncher(), instances, "own-root"), [], () => ownShutdowns++);
+        HandOverOutcome stayed = await own.RunAsync(dispatcher);
+        dispatcher.RunAll();
+        Assert.IsFalse(stayed.HandedOver, "The own library ended without its replacement's word.");
+        Assert.AreEqual(0, ownShutdowns);
+        CollectionAssert.AreEqual(new[] { "own-root" }, instances.Watched);
+
+        int exampleShutdowns = 0;
+        var relauncher = new FakeRelauncher();
+        var example = new RestoreRestart(RestoreRestart.HandOverFor(isExample: true, relauncher, instances, "example-root"), ["--example"], () => exampleShutdowns++);
+        HandOverOutcome ended = await example.RunAsync(dispatcher);
+        dispatcher.RunAll();
+        Assert.IsTrue(ended.HandedOver, ended.Notice + " " + ended.WhyNot);
+        Assert.AreEqual(1, exampleShutdowns, "The example stayed beside its replacement.");
+        Assert.AreEqual("replacement", relauncher.Calls.Single().Call);
+        CollectionAssert.AreEqual(new[] { "own-root" }, instances.Watched, "The example waited for a hold its replacement never takes.");
+    }
+
     // The typed word (Form1.vb:4329-4347): anything but RESTORE, spaces
     // around it aside, in capitals, restores nothing; No restores nothing.
     [TestMethod]
@@ -349,6 +379,32 @@ public sealed class ImportExportModelTests : StorageCheckedTests
         var none = new ImportExportHarness(session);
         none.Page.ExploreExampleCommand.Execute(null);
         Assert.AreEqual(ExampleLaunch.CouldNotOpenText, none.Log.Last);
+    }
+
+    // A replacement that never says it waits: each watch answers at once
+    // that no word came, and records the root it watched.
+    private sealed class SilentReplacement : ISingleInstance
+    {
+        public List<string> Watched { get; } = [];
+
+        public IInstanceHold? TryHold(string dataRoot) => null;
+
+        public bool AskToComeForward(string dataRoot, TimeSpan limit) => false;
+
+        public IReplacementWatch WatchForReplacement(string dataRoot, int processId)
+        {
+            Watched.Add(dataRoot);
+            return new NoWord();
+        }
+
+        private sealed class NoWord : IReplacementWatch
+        {
+            public bool Wait(TimeSpan limit) => false;
+
+            public void Dispose()
+            {
+            }
+        }
     }
 
     // The page over a manuscript page with unsaved work: the navigator shows

@@ -21,6 +21,22 @@ public sealed class RestoreRestart
         Shutdown = shutdown;
     }
 
+    // The hand-over a window's restore restarts through. A person's own
+    // library hands its hold on the data root to a replacement that waits
+    // for it. The example's copy holds a root of its own, made new at each
+    // start (ExampleLibraryService.StartSession), so its replacement never
+    // waits for this copy's hold and would never say so: the example
+    // restarts as 1.0.x's Application.Restart did (Form1.vb:4572-4577), its
+    // replacement started and this copy ended with nothing to wait for,
+    // which opens a fresh example, as 1.0.x's did.
+    public static HandOver HandOverFor(bool isExample, IRelauncher relauncher, ISingleInstance instances, string dataRoot)
+    {
+        ArgumentNullException.ThrowIfNull(relauncher);
+        ArgumentNullException.ThrowIfNull(instances);
+        ArgumentException.ThrowIfNullOrWhiteSpace(dataRoot);
+        return isExample ? new HandOver(relauncher) : new HandOver(relauncher, instances, dataRoot);
+    }
+
     public HandOver HandOver { get; }
 
     public IReadOnlyList<string> ArgumentsOfThisStart { get; }

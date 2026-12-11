@@ -174,7 +174,7 @@ public partial class App : Application
 
                     // == What the shell is given for Restore's restart (#434, build 19, IEBACKUP) ==
                     shell.RestoreRestart = new ViewModels.ImportExport.RestoreRestart(
-                        new HandOver(ProcessRelauncher.ForThisProcess(), SingleInstanceForms.ForThisSystem(), start.Hold.DataRoot),
+                        ViewModels.ImportExport.RestoreRestart.HandOverFor(start.Example is not null, ProcessRelauncher.ForThisProcess(), SingleInstanceForms.ForThisSystem(), start.Hold.DataRoot),
                         desktop.Args ?? [],
                         () => desktop.Shutdown(0));
                 };

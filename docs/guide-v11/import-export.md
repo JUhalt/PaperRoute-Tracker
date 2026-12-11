@@ -29,7 +29,7 @@ A backup only reads your library, so you can back up any library that has manusc
 3. The confirmation shows where the backup came from, what it holds (manuscripts, submissions, editorial decisions, correspondence, managed files, archive entries and its expanded size), and how many manuscripts your library has now. If the backup has fewer manuscripts than your library, it says so.
 4. Type **RESTORE** in the box and choose **Yes**. If the box holds anything else, the confirmation says so and stays open. **No** or **Esc** changes nothing.
 
-Before anything is replaced, PaperRoute saves an emergency backup of your current library in the backups folder of its data folder. When the restore is done, PaperRoute says how many manuscripts it restored and where the emergency backup is, and then restarts to open the restored library. If it cannot restart, close PaperRoute and start it again.
+Before anything is replaced, PaperRoute saves an emergency backup of your current library in the backups folder of its data folder. When the restore is done, PaperRoute says how many manuscripts it restored and where the emergency backup is, and then restarts to open the restored library. If it cannot restart, close PaperRoute and start it again; until then, Backup Library and Restore Backup stay dimmed. In the example's own window, the restart opens a fresh example, as it always has.
 
 If PaperRoute is saving when you confirm, the restore waits until the save has finished. A read-only snapshot cannot be restored over.
 
