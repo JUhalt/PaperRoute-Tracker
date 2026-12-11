@@ -400,9 +400,13 @@ public sealed class SettingsPageViewModelTests
         Assert.IsTrue(harness.Navigator.GoAsync(new PageRequest(PageKey.Board)).GetAwaiter().GetResult());
     }
 
-    // Cancel always leaves, while library work runs too; the notice goes.
+    // Cancel drops the edits while library work runs too, and the notice
+    // goes; the move itself waits for the work, as every move does (library
+    // save window design W-3: the navigator refuses a move while the library
+    // works, and the window holds the click). Once the work has ended, Cancel
+    // leaves.
     [TestMethod]
-    public void CancelLeavesAnEditedPageWhileTheLibraryIsBusy()
+    public void CancelDropsTheEditsWhileTheLibraryIsBusyAndLeavesOnceItEnds()
     {
         var session = new SettingsSession();
         var harness = new SettingsHarness(session);
@@ -412,8 +416,15 @@ public sealed class SettingsPageViewModelTests
 
         harness.Page.CancelCommand.ExecuteAsync(null).GetAwaiter().GetResult();
 
-        Assert.AreEqual(PageKey.Board, harness.Navigator.Current?.Page);
+        Assert.AreEqual(PageKey.Settings, harness.Navigator.Current?.Page, "No move while the library works.");
         Assert.Contains(SettingsPageViewModel.UnsavedNoticeKey, harness.Notices.Withdrawn);
+        Assert.IsTrue(harness.Page.CanLeaveAsync().AsTask().GetAwaiter().GetResult(), "The edits were dropped.");
+        Assert.IsEmpty(session.Saves);
+
+        session.SetWorking(false);
+        harness.Page.CancelCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+
+        Assert.AreEqual(PageKey.Board, harness.Navigator.Current?.Page);
         Assert.IsEmpty(session.Saves);
     }
 
@@ -446,7 +457,7 @@ public sealed class SettingsPageViewModelTests
     {
         var session = new SettingsSession(new AppSettings { LongReviewThresholdDays = 77 });
         session.SetWorking(true);
-        var harness = new SettingsHarness(session);
+        var harness = SettingsHarness.ShownWhileTheLibraryIsBusy(session);
         SettingsPageViewModel page = harness.Page;
         int changes = 0;
         page.CanSaveChanged += (_, _) => changes++;
@@ -476,7 +487,7 @@ public sealed class SettingsPageViewModelTests
     public void APageShownDuringLibraryWorkReadsAtTheNextLibraryChange()
     {
         var session = new MemorySession([], Papers.Today, new AppSettings { RecentRejectionThresholdDays = 12 }) { IsWorking = true };
-        var harness = new SettingsHarness(session);
+        var harness = SettingsHarness.ShownWhileTheLibraryIsBusy(session);
         Assert.IsFalse(harness.Page.IsLoaded);
 
         session.IsWorking = false;

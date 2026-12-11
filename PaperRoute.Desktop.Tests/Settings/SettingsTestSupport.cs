@@ -123,14 +123,32 @@ internal static class SettingsCopy
 internal sealed class SettingsHarness
 {
     public SettingsHarness(ILibrarySession session, string? section = null, ShortcutNames? names = null)
+        : this(session, section, names, throughTheNavigator: true)
+    {
+    }
+
+    private SettingsHarness(ILibrarySession session, string? section, ShortcutNames? names, bool throughTheNavigator)
     {
         Session = session;
         Navigator = new Navigator(PageCatalog.Standard, session, Notices, new QueuedUiDispatcher(), new ManualDebouncer(), names);
+        if (!throughTheNavigator)
+        {
+            Page = new SettingsPageViewModel(Navigator.Services);
+            Page.Shown(new PageRequest(PageKey.Settings, Section: section));
+            return;
+        }
+
         Assert.IsTrue(Navigator.GoAsync(new PageRequest(PageKey.Board)).GetAwaiter().GetResult(), "The Board did not show.");
         Assert.IsTrue(Navigator.GoAsync(new PageRequest(PageKey.Settings, Section: section)).GetAwaiter().GetResult(), "Settings did not show.");
         Page = Navigator.CurrentPage as SettingsPageViewModel
             ?? throw new AssertFailedException($"The catalog made {Navigator.CurrentPage?.GetType().Name}, not the Settings page.");
     }
+
+    // The page shown while library work runs. The navigator refuses every
+    // move while the library works (library save window design W-3), so the
+    // page is made and shown as the surface catalog does it (SettingsSurfaces).
+    public static SettingsHarness ShownWhileTheLibraryIsBusy(ILibrarySession session) =>
+        new(session, section: null, names: null, throughTheNavigator: false);
 
     public ILibrarySession Session { get; }
 
