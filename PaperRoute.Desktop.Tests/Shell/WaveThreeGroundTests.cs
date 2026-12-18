@@ -153,10 +153,11 @@ public sealed class WaveThreeGroundTests
         Assert.AreEqual(0, session.SavesAsked);
     }
 
-    // The journal library's save is refused until #431 writes it, and a
-    // refused save shows nothing.
+    // A memory session refuses the journal library's save unless the test
+    // sets its SaveAnswer, as it does SaveAsync, and a refused save shows
+    // nothing.
     [TestMethod]
-    public async Task TheJournalLibrarysSaveIsRefusedUntilItsBuild()
+    public async Task AMemorySessionRefusesTheJournalLibrarysSaveByDefault()
     {
         var session = new MemorySession([], Papers.Today).Writable();
         var notices = new NoticeLog();
