@@ -125,6 +125,47 @@ public sealed class KeyNameTests
         Assert.AreEqual(expected, ShortcutNames.ForThisSystem().Style);
     }
 
+    // What a screen reader hears after a rail item's name (its help text, or
+    // its tooltip when it has none, as the accessibility tree reads it) names
+    // the item's key in the shell's style, with a count or without one, and
+    // keeps today's "N due" (RailItems.vb:265) after it. A Mac once heard
+    // only "2 due" on Deadlines.
+    [TestMethod]
+    [DataRow("Pc")]
+    [DataRow("Mac")]
+    public void EveryRailItemsHelpNamesItsKey(string style)
+    {
+        ShortcutNames names = style == "Mac" ? ShortcutNames.Mac : ShortcutNames.Pc;
+        var session = new MemorySession([], Papers.Today);
+        var board = new BoardViewModel(session, new ManualDebouncer(), new QueuedUiDispatcher());
+        var shell = new ShellViewModel(session, board, PageCatalog.Standard, new QueuedUiDispatcher(), new ManualDebouncer(), names);
+        List<RailItemViewModel> items = [.. shell.RailPages.Concat(shell.RailCommands)];
+        Assert.AreEqual(7, items.Count(item => item.Shortcut is not null), "The rail's six pages and Help have keys.");
+
+        var found = new List<string>();
+        foreach (RailItemViewModel item in items)
+        {
+            foreach (int count in new[] { 0, 2 })
+            {
+                item.Count = count;
+                string heard = item.HelpText.Length > 0 ? item.HelpText : item.ToolTip;
+                if (item.Shortcut is { } key && !heard.Contains(key, StringComparison.Ordinal))
+                {
+                    found.Add($"{item.Label} with {count}: \"{heard}\" does not name {key}");
+                }
+
+                if (count > 0 && !heard.EndsWith(", 2 due", StringComparison.Ordinal))
+                {
+                    found.Add($"{item.Label} with {count}: \"{heard}\" does not end with today's \"2 due\"");
+                }
+            }
+        }
+
+        shell.DeadlinesItem.Count = 2;
+        Assert.AreEqual("Deadlines (" + names.Page(4) + "), 2 due", shell.DeadlinesItem.HelpText);
+        Assert.IsEmpty(found, string.Join(Environment.NewLine, found));
+    }
+
     // The shell shows the PC's names unless it is given others, on every
     // system (the Command keys are bound with MC4b), and hands the same to
     // the rail, the Board and every page (ShellServices.ShortcutNames): with

@@ -40,7 +40,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                               None | name="" | help="" | id="" | tabstop=no | tab=-
                               Text | name="Journals" | help="" | id="" | tabstop=no | tab=-
                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                        RadioButton | name="Deadlines" | help="2 due" | id="Rail.Deadlines" | tabstop=no | tab=-
+                        RadioButton | name="Deadlines" | help="Deadlines (Ctrl+4), 2 due" | id="Rail.Deadlines" | tabstop=no | tab=-
                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                             None | name="" | help="" | id="" | tabstop=no | tab=-
                               None | name="" | help="" | id="" | tabstop=no | tab=-
