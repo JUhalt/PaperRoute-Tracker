@@ -102,6 +102,7 @@ internal static class TargetSurfaceCatalog
         // == Manuscript, Readiness and Packets (#428): Page/Manuscript/ReadinessPackets/... ==
 
         // == Manuscript, Route (#429): Page/Manuscript/Route ==
+        new TargetSurface("Page/Manuscript/Route", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), RouteMap.RouteSurfaces.Route) { State = "route" },
 
         // == Stage panels (#422): Stage/... ==
 

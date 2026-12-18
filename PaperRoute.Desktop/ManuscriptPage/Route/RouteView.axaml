@@ -1,0 +1,89 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Route"
+             xmlns:route="using:PaperRoute.Desktop.ManuscriptPage.Route"
+             xmlns:map="using:PaperRoute.Desktop.RouteMap"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Route.RouteView"
+             x:DataType="vm:RouteSection">
+  <!--
+    The Route section (#429, build 14; target map 5c, row 37), in place of
+    today's Route window (ManuscriptRouteViewForm.vb): the header card (the
+    eyebrow, the summary line, the hint), the route map card when a
+    submission is recorded (RouteMapView), today's empty line, and the
+    waypoints in route order, each a row of its date, its marker on the
+    line and its card: the kind's word in the waypoint's ink, the badges,
+    Open in Manuscript, the title, the details, the resulting state and the
+    versions. The keyboard goes from the map to each waypoint's Open in
+    route order, and Enter opens the one it is on; a double-click on a card
+    opens it too (RouteView.axaml.cs). The window's title and Close button
+    are the page's own now.
+  -->
+  <StackPanel x:Name="Cards" Spacing="12">
+
+    <Border x:Name="RouteHeader" Classes="card route-header">
+      <StackPanel>
+        <TextBlock x:Name="Eyebrow" Classes="route-eyebrow" Text="{x:Static vm:RouteTexts.Eyebrow}" />
+        <TextBlock x:Name="Summary" Classes="route-summary" Text="{Binding Summary}" />
+        <TextBlock x:Name="Hint" Classes="route-hint" Text="{x:Static vm:RouteTexts.Hint}" />
+      </StackPanel>
+    </Border>
+
+    <Panel IsVisible="{Binding HasMap}">
+      <map:RouteMapView x:Name="Map" DataContext="{Binding Map}" />
+    </Panel>
+
+    <TextBlock x:Name="EmptyLine" Classes="route-empty" Text="{x:Static vm:RouteTexts.Empty}"
+               IsVisible="{Binding ShowsEmpty}" />
+
+    <ItemsControl x:Name="Waypoints" ItemsSource="{Binding Waypoints}"
+                  IsVisible="{Binding HasWaypoints}"
+                  AutomationProperties.Name="{x:Static vm:RouteTexts.WaypointsName}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:WaypointRow">
+          <Grid Classes="route-waypoint" ColumnDefinitions="112,46,*">
+            <TextBlock Grid.Column="0" Classes="route-date" Text="{Binding DateText}" />
+            <route:WaypointMarker Grid.Column="1"
+                                  route:RouteInk.Key="{Binding InkKey}"
+                                  LineAbove="{Binding LineAbove}"
+                                  LineBelow="{Binding LineBelow}" />
+            <Border Grid.Column="2" Classes="route-card" Classes.current="{Binding IsCurrent}"
+                    AutomationProperties.Name="{Binding Title}">
+              <StackPanel>
+                <Grid ColumnDefinitions="*,Auto">
+                  <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Classes="route-kind" Text="{Binding KindText}" route:RouteInk.Key="{Binding InkKey}" />
+                    <ItemsControl ItemsSource="{Binding Badges}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:WaypointBadge">
+                          <TextBlock Classes="route-badge" Text="{Binding Text}"
+                                     route:RouteInk.Key="{Binding InkKey}"
+                                     ToolTip.Tip="{Binding Help}"
+                                     ToolTip.IsEnabled="{Binding HasHelp}"
+                                     AutomationProperties.HelpText="{Binding Help}" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </WrapPanel>
+                  <Button x:Name="OpenButton" Grid.Column="1" Classes="link route-open"
+                          Content="{x:Static vm:RouteTexts.OpenText}"
+                          Command="{Binding OpenCommand}"
+                          AutomationProperties.Name="{Binding OpenName}"
+                          AutomationProperties.AutomationId="Manuscript.Route.Open" />
+                </Grid>
+                <TextBlock Classes="route-title" Text="{Binding Title}" />
+                <TextBlock Classes="route-detail" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+                <TextBlock Classes="route-detail" Text="{Binding ResultingState}" IsVisible="{Binding HasResultingState}" />
+                <TextBlock Classes="route-versions" Text="{Binding VersionsText}" IsVisible="{Binding HasVersions}" />
+              </StackPanel>
+            </Border>
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

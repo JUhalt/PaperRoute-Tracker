@@ -105,8 +105,9 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
     // design B10; today it opens the manuscript at a waypoint picked from its
     // route, Form1.vb OpenRouteView, :3712-3741), a recorded move like an
     // open, without raising OpenRequested. On the manuscript shown it changes
-    // only the section, with no new history entry (3.1 row 17). Until the
-    // Route section is built (#429) the page shows its first section.
+    // only the section, with no new history entry (3.1 row 17). The page shows
+    // its Route section (#429), and opening the manuscript again from its
+    // title keeps the section shown.
     [TestMethod]
     [DataRow("Enter")]
     [DataRow("Click")]
@@ -141,11 +142,11 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
         Expect("Page", "Manuscript " + SecondTitle + " at Route");
         Expect("Back", "Board");
         Expect("Opened", string.Empty);
-        Expect("Shown", $"title \"{SecondTitle}\", section \"Overview\"");
-        Expect("Plain", $"title \"{SecondTitle}\", section \"Overview\"");
+        Expect("Shown", $"title \"{SecondTitle}\", section \"Route\"");
+        Expect("Plain", $"title \"{SecondTitle}\", section \"Route\"");
         Expect("Again", "Manuscript " + SecondTitle + " at Route");
         Expect("AgainBack", "Board");
-        Expect("AgainShown", $"title \"{SecondTitle}\", section \"Overview\"");
+        Expect("AgainShown", $"title \"{SecondTitle}\", section \"Route\"");
     }
 
     // While a manuscript shows, the rail checks the page it was opened from
@@ -295,6 +296,10 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
     // title that opened the manuscript (today's ReturnFocusToBoard, #213,
     // #276; B8's rule that Back returns the keyboard to the control that
     // opened the page), and after View route on that card's View route link.
+    // Since the Route section is built (#429), View route on the third card
+    // shows the Route while the page host gives back the tab the page had when
+    // it was left (PageHost's remembered control, the Overview tab), not the
+    // Route's: written here as it is, and raised with #429 for the frame.
     // The keys are B7's on every system (Alt is Option on a Mac).
     [TestMethod]
     [DataRow("Enter")]

@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.RouteMap"
+             xmlns:map="using:PaperRoute.Desktop.RouteMap"
+             x:Class="PaperRoute.Desktop.RouteMap.RouteMapView"
+             x:DataType="vm:RouteMapModel">
+  <!--
+    The route map card (#82; ManuscriptRouteViewForm.vb:485-599 and
+    RouteMapControls.vb): its title, the key of kinds (a swatch of each
+    kind's fill and pattern with its days), the route drawn to scale
+    (RouteMapBar, one stop for the keyboard), the numbered key of its
+    markers, and the hatch note when a stretch is not recorded. Its data
+    context is the map (RouteMapModel), so the Insights page can show the
+    same card.
+  -->
+  <Border x:Name="MapCard" Classes="card titled route-map"
+          AutomationProperties.Name="Route map">
+    <StackPanel>
+      <TextBlock x:Name="MapTitle" Classes="card-title" Text="{Binding Title}" AutomationProperties.HeadingLevel="2" />
+
+      <ItemsControl x:Name="Legend" ItemsSource="{Binding Legend}"
+                    AutomationProperties.Name="{Binding LegendName}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel Orientation="Horizontal" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:RouteLegendItem">
+            <StackPanel Classes="route-legend-item">
+              <map:RouteSwatch Classes="route-swatch" Kind="{Binding Kind}" />
+              <TextBlock Classes="route-legend-text" Text="{Binding Text}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <map:RouteMapBar x:Name="Bar" Classes="route-map-bar" Model="{Binding}"
+                       AutomationProperties.Name="{Binding AccessibleName}"
+                       AutomationProperties.HelpText="{Binding AccessibleDescription}"
+                       AutomationProperties.AutomationId="RouteMap.Bar" />
+
+      <ItemsControl x:Name="KeyList" ItemsSource="{Binding Key}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Columns="2" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:RouteKeyItem">
+            <Grid Classes="route-key-item" ColumnDefinitions="Auto,*">
+              <TextBlock Grid.Column="0" Classes="route-key-number" Text="{Binding Number}" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Classes="route-key-heading" Text="{Binding Heading}" />
+                <TextBlock Classes="route-key-note" Text="{Binding Note}" IsVisible="{Binding HasNote}" />
+              </StackPanel>
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <TextBlock x:Name="HatchNote" Classes="route-map-note" Text="{x:Static vm:RouteMapModel.HatchNote}"
+                 IsVisible="{Binding HasNotRecorded}" />
+    </StackPanel>
+  </Border>
+</UserControl>

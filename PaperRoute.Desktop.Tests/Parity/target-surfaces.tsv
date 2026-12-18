@@ -65,7 +65,7 @@ Page/Manuscript/ReadinessPackets/Notes	80	#428	planned	5b: Readiness Notes (80) 
 Page/Manuscript/ReadinessPackets/PacketDetail	82,83	#428	planned	5b: New / Edit Packet (82), Add / Edit Packet File (83) become the packet and file detail panels of the Packets part
 Page/Manuscript/ReadinessPackets/PacketExport	84	#428	planned	5b: Export Submission Packet (84) becomes an export panel from the selected packet
 # == Route (#429, build 14, ROUTE) ==
-Page/Manuscript/Route	37	#429	planned	5a: the manuscript page's new Route section; 5c: The Route (37) merges into it
+Page/Manuscript/Route	37	#429	built	5a: the manuscript page's new Route section; 5c: The Route (37) merges into it
 # == Settings, About and Diagnostics (#435, build 20, ABOUTDIAG) ==
 Page/Settings	34,51,54	#435	planned	5a and 5c: Preferences (51) becomes a Settings page in the rail; 5c: About PaperRoute (34) and Diagnostics (54) become sections of it
 Page/Settings/About	34	#435	built	5c: About PaperRoute (34) becomes the Settings page's About section, on the tab General	The catalog keys the About window (AboutForm, to Page/Settings), not the page's section.

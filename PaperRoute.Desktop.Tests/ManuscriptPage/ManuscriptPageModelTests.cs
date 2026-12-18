@@ -34,7 +34,7 @@ public sealed class ManuscriptPageModelTests : StorageCheckedTests
         ManuscriptEditorViewModel page = await shell.Open(shell.First.Id);
 
         Assert.AreEqual("Manuscript", page.Title);
-        CollectionAssert.AreEqual(new[] { "Overview", "Authors", "Versions", "Submissions" }, page.Sections.Select(section => section.Key).ToArray(), "Only built sections are in the strip (D13).");
+        CollectionAssert.AreEqual(new[] { "Overview", "Authors", "Versions", "Submissions", "Route" }, page.Sections.Select(section => section.Key).ToArray(), "Only built sections are in the strip (D13).");
         Assert.IsInstanceOfType<OverviewSection>(page.SelectedSection);
         Assert.IsTrue(page.IsLoaded);
         Assert.AreEqual(FirstTitle, page.HeaderTitle);
@@ -71,7 +71,7 @@ public sealed class ManuscriptPageModelTests : StorageCheckedTests
     }
 
     // Shown opens the manuscript asked for, at the section asked for; a
-    // section not built yet (Route, #429) leaves the selection as it is.
+    // section the page does not have leaves the selection as it is.
     [TestMethod]
     public async Task ShownOpensTheManuscriptAtTheSectionAskedFor()
     {
@@ -81,7 +81,7 @@ public sealed class ManuscriptPageModelTests : StorageCheckedTests
 
         ManuscriptEditorViewModel page = await shell.Open(first.Id, "Overview");
         IManuscriptSection? overview = page.SelectedSection;
-        await shell.Open(second.Id, "Route");
+        await shell.Open(second.Id, "NotASection");
 
         Assert.AreEqual("Overview", overview?.Key);
         Assert.AreSame(overview, page.SelectedSection);

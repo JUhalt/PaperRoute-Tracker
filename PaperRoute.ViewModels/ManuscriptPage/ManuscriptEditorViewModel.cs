@@ -529,6 +529,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     // == Submissions (#427, build 12, SUBMISSIONS) ==
 
     // == Route: a waypoint's section, else the Overview (#429, build 14, ROUTE) ==
+    // ShowWaypointAsync, RouteRecord and RouteToday are in Route/ManuscriptEditorViewModel.Route.cs.
 
     // == New manuscript: Add opens the page in a new state (#425, build 10, NEWMS) ==
     // OpenNew, IsNewManuscript and the rest are in NewManuscript/ManuscriptEditorViewModel.NewManuscript.cs.
