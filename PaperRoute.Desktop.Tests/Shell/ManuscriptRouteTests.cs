@@ -296,10 +296,9 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
     // title that opened the manuscript (today's ReturnFocusToBoard, #213,
     // #276; B8's rule that Back returns the keyboard to the control that
     // opened the page), and after View route on that card's View route link.
-    // Since the Route section is built (#429), View route on the third card
-    // shows the Route while the page host gives back the tab the page had when
-    // it was left (PageHost's remembered control, the Overview tab), not the
-    // Route's: written here as it is, and raised with #429 for the frame.
+    // View route on the third card shows the Route, and the keyboard lands on
+    // the Route's tab, not on the Overview tab the page host remembered from
+    // when the page was left (ManuscriptPageView.LandOnTheTab).
     // The keys are B7's on every system (Alt is Option on a Mac).
     [TestMethod]
     [DataRow("Enter")]
@@ -332,8 +331,8 @@ public sealed class ManuscriptRouteTests : StorageCheckedTests
                 $"Alt+Left from Manuscript.Section.Overview: page Board, keyboard on {found.FirstId}",
                 $"{how} on the second title: page Manuscript {SecondTitle}, keyboard on Manuscript.Section.Overview",
                 $"Browser Back from Manuscript.Section.Overview: page Board, keyboard on {found.SecondId}",
-                $"{how} on the third View route: page Manuscript {ThirdTitle} at Route, keyboard on Manuscript.Section.Overview",
-                $"Alt+Left from Manuscript.Section.Overview: page Board, keyboard on {found.ThirdRouteId}",
+                $"{how} on the third View route: page Manuscript {ThirdTitle} at Route, keyboard on Manuscript.Section.Route",
+                $"Alt+Left from Manuscript.Section.Route: page Board, keyboard on {found.ThirdRouteId}",
             ],
             found.Rows,
             how);

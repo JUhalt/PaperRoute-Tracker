@@ -95,12 +95,24 @@ public partial class ManuscriptPageView : UserControl
     // The page host moves the keyboard after it shows the view: onto the
     // Back link, the view's first stop, when it came from the page left. The
     // selected tab takes it then (design 6), unless the Back link had it
-    // when the page was left.
+    // when the page was left. A section's tab the host gave back that is no
+    // longer the selected one (the page was left at the Overview and View
+    // route showed the Route) hands the keyboard to the selected tab.
     private void LandOnTheTab()
     {
-        if (IsEffectivelyVisible && ReferenceEquals(Focused(), BackLink) && !ReferenceEquals(_focusedWhenHidden, BackLink) && SelectedTab() is not null)
+        if (!IsEffectivelyVisible || SelectedTab() is not { } selected)
+        {
+            return;
+        }
+
+        IInputElement? focused = Focused();
+        if (ReferenceEquals(focused, BackLink) && !ReferenceEquals(_focusedWhenHidden, BackLink))
         {
             FocusSelectedTab(BackLink.Classes.Contains(":focus-visible"));
+        }
+        else if (focused is TabStripItem { IsSelected: false } stale && !ReferenceEquals(stale, selected) && SectionTabs.IsVisualAncestorOf(stale))
+        {
+            FocusSelectedTab(stale.Classes.Contains(":focus-visible"));
         }
     }
 
