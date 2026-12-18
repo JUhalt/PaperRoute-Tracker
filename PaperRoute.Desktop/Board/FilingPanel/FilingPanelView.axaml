@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.Board.Filing"
+             x:Class="PaperRoute.Desktop.Board.FilingPanel.FilingPanelView"
+             x:DataType="vm:FilingPanelViewModel"
+             AutomationProperties.AccessibilityView="Raw">
+  <!--
+    The filing panel inside a Pipeline card (board design BD6, 3.3; today's
+    MoveToFileDrawerForm.vb), top to bottom: today's question, at most two
+    lines with the whole of it as tooltip; the reason box, its label now its
+    placeholder, named "File Drawer reason", the preservation sentence as its
+    help text; then Cancel and Move to File Drawer at the right, Move last
+    (today's buttons flow right to left). Tab goes box, Move, Cancel, today's
+    order. Enter in the box moves (today's AcceptButton), Esc anywhere in the
+    panel cancels (CancelButton); the arrow keys edit the reason in the box,
+    and on a button go to the panel's stop before or after it, never to
+    another card (FilingPanelView.axaml.cs). Move is off, saying why, while the
+    library cannot be written now.
+
+    For a screen reader the panel is a group named by the question, as the
+    card is a group named by its title; the view itself and the question's
+    text are left out of the tree, so the question is heard once.
+  -->
+  <Border x:Name="Panel" Classes="filing-panel"
+          AutomationProperties.ControlTypeOverride="Group"
+          AutomationProperties.AccessibilityView="Control"
+          AutomationProperties.Name="{Binding Heading}"
+          AutomationProperties.AutomationId="{Binding Card.AutomationKey, StringFormat='{}{0}.Filing'}">
+    <Grid RowDefinitions="Auto,*,Auto">
+
+      <TextBlock x:Name="Heading" Classes="filing-heading"
+                 Text="{Binding Heading}"
+                 ToolTip.Tip="{Binding Heading}"
+                 AutomationProperties.AccessibilityView="Raw" />
+
+      <TextBox x:Name="Reason" Grid.Row="1" Classes="filing-reason"
+               Text="{Binding Reason}"
+               PlaceholderText="{x:Static vm:FilingPanelViewModel.ReasonPrompt}"
+               AutomationProperties.Name="{x:Static vm:FilingPanelViewModel.ReasonName}"
+               AutomationProperties.HelpText="{x:Static vm:FilingPanelViewModel.ReasonHelp}"
+               AutomationProperties.AutomationId="{Binding Card.AutomationKey, StringFormat='{}{0}.FilingReason'}" />
+
+      <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto">
+        <Button x:Name="Move" Grid.Column="2" Classes="primary compact"
+                Content="{x:Static vm:FilingPanelViewModel.MoveText}"
+                Command="{Binding MoveCommand}"
+                ToolTip.Tip="{Binding MoveToolTip}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.Name="{x:Static vm:FilingPanelViewModel.MoveText}"
+                AutomationProperties.HelpText="{Binding MoveToolTip}"
+                AutomationProperties.AutomationId="{Binding Card.AutomationKey, StringFormat='{}{0}.FilingMove'}" />
+        <Button x:Name="Cancel" Grid.Column="1" Classes="compact filing-cancel"
+                Content="{x:Static vm:FilingPanelViewModel.CancelText}"
+                Command="{Binding CancelCommand}"
+                AutomationProperties.Name="{x:Static vm:FilingPanelViewModel.CancelText}"
+                AutomationProperties.AutomationId="{Binding Card.AutomationKey, StringFormat='{}{0}.FilingCancel'}" />
+      </Grid>
+
+    </Grid>
+  </Border>
+</UserControl>
