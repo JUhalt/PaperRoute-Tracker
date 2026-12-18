@@ -71,6 +71,86 @@ internal sealed class WindowQuestions(Control view) : IPageInteractions
     }
 
     // == Versions: Browse... and Open file (#426, build 11, VERSIONS) ==
+    // Browse...: the system's open picker, with today's title and two filters
+    // (ManuscriptVersionEditForm.vb:1462-1468); the local path, or null for
+    // Cancel, for a file with no local path, or with no window shown.
+    public async Task<string?> ChooseVersionFileAsync()
+    {
+        if (TopLevel.GetTopLevel(view) is not Window { IsVisible: true } owner)
+        {
+            return null;
+        }
+
+        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await owner.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        {
+            Title = ViewModels.ManuscriptPage.Versions.VersionTexts.PickerTitle,
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new Avalonia.Platform.Storage.FilePickerFileType(ViewModels.ManuscriptPage.Versions.VersionTexts.ManuscriptFiles) { Patterns = [.. ViewModels.ManuscriptPage.Versions.VersionTexts.ManuscriptPatterns] },
+                new Avalonia.Platform.Storage.FilePickerFileType(ViewModels.ManuscriptPage.Versions.VersionTexts.AllFiles) { Patterns = ["*.*"] },
+            ],
+        });
+        return files.Count > 0 ? Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]) : null;
+    }
+
+    // Open File: the system's launcher opens the file in its program; false
+    // with no window shown or when the system refuses it.
+    public async Task<bool> OpenVersionFileAsync(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (TopLevel.GetTopLevel(view) is not Window { IsVisible: true } owner)
+        {
+            return false;
+        }
+
+        try
+        {
+            return await Avalonia.Platform.Storage.LauncherExtensions.LaunchFileInfoAsync(owner.Launcher, new FileInfo(path));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    // Delete Version's question: today's caption and text, Yes and No, No by
+    // default and for Esc (ManuscriptVersionHistoryControl.vb:1181-1188).
+    public async Task<bool> ConfirmDeleteVersionAsync(string question)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        if (TopLevel.GetTopLevel(view) is not Window { IsVisible: true } owner)
+        {
+            return false;
+        }
+
+        var asked = new AskedQuestion(
+            ViewModels.ManuscriptPage.Versions.VersionTexts.DeleteCaption,
+            question,
+            [new QuestionChoice("_Yes"), new QuestionChoice("_No")],
+            DefaultChoice: 1,
+            CancelChoice: 1);
+        return await QuestionWindow.AskAsync(owner, asked) == 0;
+    }
+
+    // Open File on a program or script: today's question, Yes and No, No by
+    // default and for Esc (FileOpenService.vb:59-77).
+    public async Task<bool> ConfirmOpenProgramAsync(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (TopLevel.GetTopLevel(view) is not Window { IsVisible: true } owner)
+        {
+            return false;
+        }
+
+        var asked = new AskedQuestion(
+            ViewModels.ManuscriptPage.Versions.VersionTexts.OpenProgramCaption,
+            ViewModels.ManuscriptPage.Versions.VersionTexts.OpenProgramQuestion(path),
+            [new QuestionChoice("_Yes"), new QuestionChoice("_No")],
+            DefaultChoice: 1,
+            CancelChoice: 1);
+        return await QuestionWindow.AskAsync(owner, asked) == 0;
+    }
 
     // == Submissions: its questions and file choosers (#427, build 12, SUBMISSIONS) ==
 

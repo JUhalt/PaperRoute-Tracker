@@ -92,6 +92,8 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Page/Manuscript/Authors/AuthorRow", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Authors.AuthorsSurfaces.Editing) { State = "editing" },
 
         // == Manuscript, Versions (#426): Page/Manuscript/Versions/... ==
+        new TargetSurface("Page/Manuscript/Versions", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Versions.VersionsSurfaces.List) { State = "list" },
+        new TargetSurface("Page/Manuscript/Versions/VersionEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Versions.VersionsSurfaces.Editing) { State = "editing" },
 
         // == Manuscript, Submissions (#427): Page/Manuscript/Submissions/... ==
 

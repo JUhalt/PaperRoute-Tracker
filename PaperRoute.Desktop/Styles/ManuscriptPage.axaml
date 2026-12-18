@@ -216,6 +216,85 @@
   </Style>
 
   <!-- == Versions (#426) == -->
+  <!-- The version list (ManuscriptVersionHistoryControl.vb): as the Library's table draws its rows, the card's fill, the chosen row in the accent's muted fill; under a contrast theme the selection pair. -->
+  <Style Selector="ListBox.versions-list">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="160" />
+  </Style>
+  <Style Selector="ListBox.versions-list ListBoxItem">
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource AccentSecondaryBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ListBox.versions-list ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, ListBox.versions-list ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.versions-list ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="ListBox.versions-list ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.versions-list ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.versions-list ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, ListBox.versions-list ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast ListBox.versions-list ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.versions-list ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.versions-list ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.versions-list ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast ListBox.versions-list ListBoxItem:selected">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource PrimaryTextBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="TextBlock.versions-line">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+  </Style>
+  <!-- The list's own hint while there is no version (today's list hint), muted, inside the list's top. -->
+  <Style Selector="TextBlock.versions-empty">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="10,8" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <!-- The details pane (today's read-only details box): the card's fill in a 1 px outline, 10 px inside; the lines in primary text, wrapped. -->
+  <Style Selector="Border.versions-details">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="10" />
+  </Style>
+  <Style Selector="SelectableTextBlock.versions-details-text">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- The edit mode: the Authors editor's outline (authors-editor), with no top margin beside the list; its heading bold, as today's window title. -->
+  <Style Selector="Border.versions-editor">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="TextBlock.versions-heading">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <Style Selector="ComboBox.versions-box">
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <!-- The storage choices: as Settings' radio buttons, the window text in every state. -->
+  <Style Selector="RadioButton.versions-choice, RadioButton.versions-choice:checked, RadioButton.versions-choice:unchecked">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
 
   <!-- == Submissions (#427) == -->
 
