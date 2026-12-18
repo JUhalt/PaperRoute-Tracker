@@ -29,6 +29,7 @@ public static class ManuscriptSections
         yield return new Versions.VersionsSection(frame);
 
         // == Submissions (#427, build 12, SUBMISSIONS): key ManuscriptSectionKeys.Submissions ==
+        yield return new Submissions.SubmissionsSection(frame);
 
         // == Readiness and Packets (#428) ==
 

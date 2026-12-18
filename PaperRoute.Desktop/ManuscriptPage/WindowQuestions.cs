@@ -153,6 +153,25 @@ internal sealed class WindowQuestions(Control view) : IPageInteractions
     }
 
     // == Submissions: its questions and file choosers (#427, build 12, SUBMISSIONS) ==
+    // Delete Journal Submission in the owned question window: today's
+    // caption, the question, Yes and No, with No for Enter, Esc and a close
+    // (EditManuscriptForm.vb:4068-4080); false with no window shown.
+    public async Task<bool> ConfirmDeleteSubmissionAsync(string question)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(question);
+        if (TopLevel.GetTopLevel(view) is not Window { IsVisible: true } owner)
+        {
+            return false;
+        }
+
+        var asked = new AskedQuestion(
+            ViewModels.ManuscriptPage.Submissions.SubmissionsSection.DeleteCaption,
+            question,
+            [new QuestionChoice("_Yes"), new QuestionChoice("_No")],
+            DefaultChoice: 1,
+            CancelChoice: 1);
+        return await QuestionWindow.AskAsync(owner, asked) == 0;
+    }
 
     private static int IndexOf(IReadOnlyList<SaveChoice> choices, SaveChoice choice)
     {
