@@ -108,12 +108,31 @@ public partial class ManuscriptPageView : UserControl
         IInputElement? focused = Focused();
         if (ReferenceEquals(focused, BackLink) && !ReferenceEquals(_focusedWhenHidden, BackLink))
         {
-            FocusSelectedTab(BackLink.Classes.Contains(":focus-visible"));
+            if (!FocusNewTitle(BackLink.Classes.Contains(":focus-visible")))
+            {
+                FocusSelectedTab(BackLink.Classes.Contains(":focus-visible"));
+            }
         }
         else if (focused is TabStripItem { IsSelected: false } stale && !ReferenceEquals(stale, selected) && SectionTabs.IsVisualAncestorOf(stale))
         {
             FocusSelectedTab(stale.Classes.Contains(":focus-visible"));
         }
+    }
+
+    // The Add Manuscript page starts in its Title box, as today's Add
+    // Manuscript dialog did (AddManuscriptForm.vb, Title its first stop);
+    // a saved record's page starts on its tab.
+    private bool FocusNewTitle(bool showFocus)
+    {
+        if (_frame is not { IsNewManuscript: true })
+        {
+            return false;
+        }
+
+        UpdateLayout();
+        Control? title = SectionHost.GetVisualDescendants().OfType<Control>()
+            .FirstOrDefault(control => AutomationProperties.GetAutomationId(control) == "Manuscript.Title");
+        return title is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } && title.Focus(showFocus ? NavigationMethod.Tab : NavigationMethod.Unspecified);
     }
 
     // The section shown's tab, which takes the keyboard on arrival.

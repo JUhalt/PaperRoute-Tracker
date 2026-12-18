@@ -131,6 +131,40 @@ public sealed class NewManuscriptViewTests : StorageCheckedTests
         Assert.HasCount(8, session.Manuscripts);
     }
 
+    // The new page starts in its Title box, as today's Add Manuscript dialog
+    // did (AddManuscriptForm.vb: Title its first stop), by the keyboard and by
+    // a click on Add. A saved record's page still starts on its section's tab
+    // (ManuscriptRouteTests).
+    [TestMethod]
+    [DataRow("Enter")]
+    [DataRow("Click")]
+    public void TheNewPageStartsInItsTitleBox(string how)
+    {
+        using DiskLibrarySession session = OpenExample();
+
+        string onNew = Headless.Run(() =>
+        {
+            using PageWindow window = PageWindow.Show(session);
+            Button add = window.Board.Find<Button>("AddButton");
+            if (how == "Enter")
+            {
+                add.Focus(Avalonia.Input.NavigationMethod.Tab);
+                Dispatcher.UIThread.RunJobs();
+                window.Press(Avalonia.Input.Key.Enter);
+            }
+            else
+            {
+                window.Click(add);
+            }
+
+            Assert.IsTrue(BoardWindow.WaitFor(() => window.Board.Shell.Navigator.Current?.Page == PageKey.Manuscript, PageWindow.Limit), "Add did not open the manuscript page.");
+            Dispatcher.UIThread.RunJobs();
+            return window.FocusedId;
+        });
+
+        Assert.AreEqual("Manuscript.Title", onNew, $"{how}: the new page did not start in its Title box.");
+    }
+
     // On a read-only library Add is off on the Board and on the welcome,
     // and says why in its tooltip and its description (LibraryWrites).
     [TestMethod]
