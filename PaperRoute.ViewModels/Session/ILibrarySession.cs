@@ -187,6 +187,11 @@ public interface ILibrarySession : IDisposable
     // Writes AuthorLibrary, the journals in it, as library work (IsWorking,
     // StateChanged, then LibraryChanged). Refused, writing nothing, where the
     // read-only rule refuses (IsReadOnly) and while other library work runs.
+    // The caller changes AuthorLibrary's records in place first, and takes
+    // its change back unless the answer is Saved; a save never sets or
+    // clears SaveFailed. Since the session holds the one copy every page
+    // changes, a save of journals keeps the people as they are and a save of
+    // people keeps the journals, the guard of today's SaveKeepingJournals.
     // Called only through LibrarySaveReport.SaveAuthorLibraryAndReportAsync
     // (SaveAgainTests.EveryLibrarySaveGoesThroughTheReport).
     Task<SaveOutcome> SaveAuthorLibraryAsync(CancellationToken cancel) => Task.FromResult(SaveOutcome.Refused);

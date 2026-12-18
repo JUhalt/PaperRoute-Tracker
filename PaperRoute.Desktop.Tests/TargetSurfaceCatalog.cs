@@ -63,6 +63,18 @@ internal static class TargetSurfaceCatalog
         },
 
         // == Journals (#431): Page/Journals/... ==
+        // The list as a visit begins on the example, and the panel with its
+        // first journal open.
+        new TargetSurface("Page/Journals", ExampleLibrary, typeof(PaperRoute.Desktop.Journals.JournalsView), session =>
+            Journals.JournalsSurfaces.View(session, detail: false))
+        {
+            State = "list",
+        },
+        new TargetSurface("Page/Journals/Detail", ExampleLibrary, typeof(PaperRoute.Desktop.Journals.JournalsView), session =>
+            Journals.JournalsSurfaces.View(session, detail: true))
+        {
+            State = "edit",
+        },
 
         // == Deadlines (#432): Page/Deadlines/... ==
 
