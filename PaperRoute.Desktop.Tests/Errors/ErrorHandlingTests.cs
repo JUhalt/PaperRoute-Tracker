@@ -52,7 +52,7 @@ public sealed class ErrorHandlingTests : StorageCheckedTests
     [TestMethod]
     public void TheWindowOpensOnceAndTheReportAndDraftAreWritten()
     {
-        var path = new ErrorPath(new ErrorScene(new ErrorTestSession(), new UnsavedTestPage(s_paper, "Paper X"), _data));
+        var path = new ErrorPath(new ErrorScene(new ErrorTestSession(), new UnsavedTestPage(s_paper, "Paper X"), _data, new RecoveryDrafts(_data)));
         var failure = new InvalidOperationException("The probe broke.");
 
         path.Handling.Handle(failure);
@@ -79,7 +79,7 @@ public sealed class ErrorHandlingTests : StorageCheckedTests
     public void ASecondErrorWhileTheWindowShowsReportsOnly()
     {
         var page = new UnsavedTestPage(s_paper, "Paper X");
-        var path = new ErrorPath(new ErrorScene(new ErrorTestSession(), page, _data));
+        var path = new ErrorPath(new ErrorScene(new ErrorTestSession(), page, _data, new RecoveryDrafts(_data)));
         path.Handling.Handle(new InvalidOperationException("first"));
         path.Dispatcher.RunAll();
 
@@ -102,7 +102,7 @@ public sealed class ErrorHandlingTests : StorageCheckedTests
     public void AnErrorWithNoUnsavedWorkWritesNoDraft()
     {
         var page = new UnsavedTestPage(s_paper, "Paper X") { HasUnsavedWork = false };
-        var path = new ErrorPath(new ErrorScene(new ErrorTestSession(), page, _data));
+        var path = new ErrorPath(new ErrorScene(new ErrorTestSession(), page, _data, new RecoveryDrafts(_data)));
 
         path.Handling.Handle(new InvalidOperationException("probe"));
         path.Dispatcher.RunAll();
@@ -116,7 +116,7 @@ public sealed class ErrorHandlingTests : StorageCheckedTests
     public void ADraftThatCannotBeWrittenDoesNotHideTheWindow()
     {
         var page = new UnsavedTestPage(s_paper, "Paper X") { DraftThrows = new IOException("The disk is full.") };
-        var path = new ErrorPath(new ErrorScene(new ErrorTestSession(), page, _data));
+        var path = new ErrorPath(new ErrorScene(new ErrorTestSession(), page, _data, new RecoveryDrafts(_data)));
 
         path.Handling.Handle(new InvalidOperationException("probe"));
         path.Dispatcher.RunAll();
@@ -126,7 +126,7 @@ public sealed class ErrorHandlingTests : StorageCheckedTests
         Assert.AreEqual(UnexpectedErrorViewModel.UnsavedText, path.Windows.Shown[0].UnsavedLine, "The edits are still unsaved, and the window says so.");
 
         // Nor does a report that cannot be written.
-        var broken = new ErrorPath(new ErrorScene(new ErrorTestSession(), new UnsavedTestPage(s_paper, "Paper X"), _data));
+        var broken = new ErrorPath(new ErrorScene(new ErrorTestSession(), new UnsavedTestPage(s_paper, "Paper X"), _data, new RecoveryDrafts(_data)));
         broken.Reports.Throws = true;
         broken.Handling.Handle(new InvalidOperationException("probe"));
         broken.Dispatcher.RunAll();
@@ -141,7 +141,7 @@ public sealed class ErrorHandlingTests : StorageCheckedTests
     public void NoDraftGoesIntoALibraryThisBuildMayNotSave(LibraryKind kind)
     {
         var page = new UnsavedTestPage(s_paper, "Paper X");
-        var path = new ErrorPath(new ErrorScene(new ErrorTestSession { Kind = kind, IsReadOnly = true }, page, _data));
+        var path = new ErrorPath(new ErrorScene(new ErrorTestSession { Kind = kind, IsReadOnly = true }, page, _data, new RecoveryDrafts(_data)));
 
         path.Handling.Handle(new InvalidOperationException("probe"));
         path.Dispatcher.RunAll();
@@ -155,7 +155,7 @@ public sealed class ErrorHandlingTests : StorageCheckedTests
     [TestMethod]
     public void ASaveThatFailedCountsAsUnsaved()
     {
-        var path = new ErrorPath(new ErrorScene(new ErrorTestSession { SaveFailed = true }, null, _data));
+        var path = new ErrorPath(new ErrorScene(new ErrorTestSession { SaveFailed = true }, null, _data, new RecoveryDrafts(_data)));
 
         path.Handling.Handle(new InvalidOperationException("probe"));
         path.Dispatcher.RunAll();
@@ -167,14 +167,14 @@ public sealed class ErrorHandlingTests : StorageCheckedTests
     [TestMethod]
     public void KeepWorkingReturnsAndCloseGoesThroughTheClosePath()
     {
-        var keep = new ErrorPath(new ErrorScene(new ErrorTestSession(), null, _data));
+        var keep = new ErrorPath(new ErrorScene(new ErrorTestSession(), null, _data, new RecoveryDrafts(_data)));
         keep.Handling.Handle(new InvalidOperationException("probe"));
         keep.Dispatcher.RunAll();
         keep.Windows.Answer(ErrorChoice.KeepWorking);
         Assert.AreEqual(0, keep.Windows.Closes, "Keep Working goes back to the window.");
         Assert.AreEqual(0, keep.Windows.Ends);
 
-        var close = new ErrorPath(new ErrorScene(new ErrorTestSession(), null, _data));
+        var close = new ErrorPath(new ErrorScene(new ErrorTestSession(), null, _data, new RecoveryDrafts(_data)));
         close.Handling.Handle(new InvalidOperationException("probe"));
         close.Dispatcher.RunAll();
         close.Windows.Answer(ErrorChoice.ClosePaperRoute);
@@ -188,7 +188,7 @@ public sealed class ErrorHandlingTests : StorageCheckedTests
     public void CloseWaitsUntilLibraryWorkHasEnded()
     {
         var session = new ErrorTestSession { IsWorking = true };
-        var path = new ErrorPath(new ErrorScene(session, null, _data));
+        var path = new ErrorPath(new ErrorScene(session, null, _data, new RecoveryDrafts(_data)));
         path.Handling.Handle(new InvalidOperationException("probe"));
         path.Dispatcher.RunAll();
         path.Windows.Answer(ErrorChoice.ClosePaperRoute);
@@ -204,7 +204,7 @@ public sealed class ErrorHandlingTests : StorageCheckedTests
         var failure = new InvalidOperationException("The probe broke.");
         foreach ((ErrorChoice answer, int closes) in new[] { (ErrorChoice.KeepWorking, 0), (ErrorChoice.ClosePaperRoute, 1) })
         {
-            var path = new ErrorPath(new ErrorScene(new ErrorTestSession(), new UnsavedTestPage(s_paper, "Paper X"), _data));
+            var path = new ErrorPath(new ErrorScene(new ErrorTestSession(), new UnsavedTestPage(s_paper, "Paper X"), _data, new RecoveryDrafts(_data)));
             path.Windows.ShowThrows = new InvalidOperationException("The window could not be made.");
             path.Windows.AskAnswer = answer;
 
@@ -257,8 +257,8 @@ public sealed class ErrorHandlingTests : StorageCheckedTests
         Assert.AreEqual(1, failing.Windows.Ends);
     }
 
-    // The manuscript page gives its own draft until #424's R1 makes it a
-    // draft source: today's RecoveryCopy, the title trimmed.
+    // The manuscript page is its own draft source (#424's R1, build 9,
+    // DRAFTS): today's RecoveryCopy, the title trimmed.
     [TestMethod]
     public void TheManuscriptPagesEditsAreTheDraft()
     {
@@ -266,7 +266,7 @@ public sealed class ErrorHandlingTests : StorageCheckedTests
         var store = new FakeManuscriptStore([paper], new AuthorLibraryData());
         var frame = new ManuscriptEditorViewModel(store, new NoticeLog(), new ScriptedInteractions(), new ManualDebouncer(), [new StandInSection("Overview")]);
         Assert.IsTrue(frame.Open(paper.Id));
-        var scene = new ErrorScene(new ErrorTestSession(), frame, _data);
+        var scene = new ErrorScene(new ErrorTestSession(), frame, _data, new RecoveryDrafts(_data));
         Assert.IsNull(scene.DraftSource!.DraftForRecovery(RecoveryReasons.Error), "Nothing unsaved, no draft.");
 
         Assert.IsTrue(frame.Copy.Edit(working => working.Title = "  A Better Title  "));
@@ -287,7 +287,7 @@ public sealed class ErrorHandlingTests : StorageCheckedTests
     [TestMethod]
     public void AShutdownDraftHasTheShutdownsReason()
     {
-        var path = new ErrorPath(new ErrorScene(new ErrorTestSession(), new UnsavedTestPage(s_paper, "Paper X"), _data));
+        var path = new ErrorPath(new ErrorScene(new ErrorTestSession(), new UnsavedTestPage(s_paper, "Paper X"), _data, new RecoveryDrafts(_data)));
         Assert.IsTrue(path.Handling.WriteDraft(RecoveryReasons.Shutdown));
         Assert.AreEqual(RecoveryReasons.Shutdown, ReadDraft()?.Reason);
         Assert.IsEmpty(path.Reports.Written, "A shutdown is no error.");

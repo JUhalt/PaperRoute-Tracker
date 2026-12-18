@@ -194,6 +194,10 @@ public partial class App : Application
                         () => desktop.Shutdown(0));
 
                     // == Recovery drafts: the offers at start (#424, build 9, DRAFTS) ==
+                    // The offers come after the first render (DesktopWindowStartup.OfferRecoveryDrafts);
+                    // here, once the window has closed, a close that was not a shutdown ends this
+                    // session's drafts (ShellViewModel.DraftsAtWindowClosed).
+                    window.Closed += (_, _) => shell.DraftsAtWindowClosed();
 
                     // == About and Diagnostics (#435, build 20, ABOUTDIAG) ==
                     // The report's "Installed build:" line, from the updater this start has.

@@ -380,8 +380,8 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     private void ShowHelp() => NoticeStrip.Notice(HelpNotice);
 
     // == Recovery drafts (#424, build 9, DRAFTS): the shutdown's draft, in Recovery/ShellViewModel.Drafts.cs ==
-    // Writes the open page's draft through Services.Recovery; nothing until
-    // #424 implements it.
+    // Writes the open page's draft through Services.Recovery, or at a hand-off
+    // ends this session's drafts.
     partial void WriteDraftAtShutdown();
 
     // == Update offer (#435, build 20, UPDATENOTICE): UpdateCommand and the offer's notice ==

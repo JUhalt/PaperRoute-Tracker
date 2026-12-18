@@ -171,7 +171,9 @@ public sealed class DesktopWindowStartup : IWindowStartupSteps
 
     public void OfferRecoveryDrafts()
     {
-        // D2 offers recovery drafts here.
+        // == Recovery drafts: the offers after the first render (#424, build 9, DRAFTS) ==
+        // The drafts an earlier session kept, as notices (ShellViewModel.OfferRecoveryDrafts).
+        Shell?.OfferRecoveryDrafts();
     }
 
     public void WarnOfUnreadSettings()

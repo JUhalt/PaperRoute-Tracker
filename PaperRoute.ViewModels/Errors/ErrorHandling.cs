@@ -44,7 +44,6 @@ public sealed class ErrorHandling
     private readonly Func<ErrorScene> _scene;
     private readonly Func<string> _versionText;
     private readonly Func<DateTime> _now;
-    private RecoveryDrafts? _drafts;
 
     public ErrorHandling(IErrorReports reports, IErrorWindows windows, IUiDispatcher dispatcher, Func<ErrorScene> scene, Func<string> versionText, Func<DateTime> now)
     {
@@ -106,18 +105,20 @@ public sealed class ErrorHandling
     // The open page's unsaved edits as a draft, for a reason
     // (RecoveryReasons): true when one was written. Never throws; nothing is
     // written for a library this build may not save (ErrorScene.MayWriteDraft).
+    // It goes through the app's one RecoveryDrafts (ErrorScene.Drafts, the
+    // shell's Services.Recovery), so the page's save, its discard and a normal
+    // close delete it (#424, build 9, DRAFTS); with none, nothing is written.
     public bool WriteDraft(string reason) => WriteDraft(SceneNow(), reason);
 
     private bool WriteDraft(ErrorScene scene, string reason)
     {
         try
         {
-            if (!scene.MayWriteDraft || scene.DraftSource is not { } source)
+            if (!scene.MayWriteDraft || scene.DraftSource is not { } source || scene.Drafts is not { } drafts)
             {
                 return false;
             }
 
-            RecoveryDrafts drafts = scene.Drafts ?? (_drafts ??= new RecoveryDrafts(scene.LibraryDataFolder!));
             return drafts.WriteFrom(source, reason);
         }
         catch (Exception)

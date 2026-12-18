@@ -496,7 +496,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
 
         _libraryOnDisk = JsonSerializer.Serialize(library);
         LoadProblem = string.Empty;
-        Restart(() => Copy.Load(saved, library));
+        Restart(() => Copy.Load(saved, library, TakeDraftFor(id))); // DRAFTS (#424): a waiting draft is offered first
         return true;
     }
 
@@ -522,6 +522,9 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     // everything else in its own partial file (ManuscriptEditorViewModel.Sections.cs).
 
     // == Recovery drafts (#424, build 9, DRAFTS) ==
+    // The page as a draft source (IDraftSource), its offer before every load
+    // (Open's line, TakeDraftFor) and its two ends are in
+    // Recovery/ManuscriptEditorViewModel.Drafts.cs.
 
     // == Submissions (#427, build 12, SUBMISSIONS) ==
 
