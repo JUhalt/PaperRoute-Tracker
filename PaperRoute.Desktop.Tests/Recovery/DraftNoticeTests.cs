@@ -430,6 +430,78 @@ public sealed class DraftNoticeTests : StorageCheckedTests
         Assert.IsFalse(File.Exists(MainFile), "The first save left the new page's draft.");
     }
 
+    // A new page's Discard deletes the draft an error wrote for it, as the
+    // Discard of a saved record does (R-4): the page starts again empty.
+    [TestMethod]
+    public async Task ANewPagesDiscardDeletesItsErrorDraft()
+    {
+        Manuscript other = Papers.Paper("Another Study");
+        var rig = await Rig.Start(_data, other);
+        Assert.IsTrue(await rig.Shell.Navigator.GoAsync(PageRequest.NewManuscript()), "The new page did not show.");
+        ManuscriptEditorViewModel page = rig.Page;
+        rig.Overview.TitleText.Text = "A Study Begun Here";
+        Assert.IsTrue(rig.ErrorPath().WriteDraft(RecoveryReasons.Error), "The new page gave no draft.");
+        Assert.IsTrue(File.Exists(MainFile));
+
+        page.Discard();
+
+        Assert.IsTrue(page.IsNewManuscript);
+        Assert.IsFalse(File.Exists(MainFile), "A new page's Discard left the error's draft.");
+    }
+
+    // An edit applied in the Versions section is in the draft a shutdown
+    // writes, and the next start's Open shows it as unsaved work.
+    [TestMethod]
+    public async Task AVersionAddedOnThePageIsInTheShutdownDraftAndComesBack()
+    {
+        Manuscript paper = Papers.Paper("A Study of Tests");
+        var rig = await Rig.Start(_data, paper);
+        ManuscriptEditorViewModel page = await rig.Open(paper.Id);
+        var versions = page.Sections.OfType<PaperRoute.ViewModels.ManuscriptPage.Versions.VersionsSection>().Single();
+        versions.AddVersionCommand.Execute(null);
+        versions.Editor!.Label = "Kept through the shutdown";
+        versions.Editor.FinishCommand.Execute(null);
+        Assert.IsNull(versions.Editor, "The version was not applied.");
+        Assert.IsTrue(page.HasUnsavedWork);
+
+        Assert.IsTrue(rig.Shell.CloseAsync(CloseKind.Shutdown).IsCompletedSuccessfully);
+        rig.Shell.DraftsAtWindowClosed();
+        Assert.AreEqual("Kept through the shutdown", ReadMain()?.Manuscript.Versions.SingleOrDefault()?.Label, "The draft does not hold the version.");
+
+        var next = await Rig.Start(_data, paper);
+        next.Shell.OfferRecoveryDrafts();
+        ManuscriptEditorViewModel again = await next.Open(paper.Id);
+        Assert.AreEqual("Kept through the shutdown", again.Copy.Working.Versions.SingleOrDefault()?.Label);
+        Assert.IsTrue(again.HasUnsavedWork);
+        Assert.HasCount(1, again.Sections.OfType<PaperRoute.ViewModels.ManuscriptPage.Versions.VersionsSection>().Single().Rows);
+    }
+
+    // An edit applied in the Submissions section is in the draft a shutdown
+    // writes, and the next start's Open shows it as unsaved work.
+    [TestMethod]
+    public async Task ASubmissionEditedOnThePageIsInTheShutdownDraftAndComesBack()
+    {
+        Manuscript paper = Papers.Waiting("A Study of Tests", 30);
+        var rig = await Rig.Start(_data, paper);
+        ManuscriptEditorViewModel page = await rig.Open(paper.Id);
+        var submissions = page.Sections.OfType<PaperRoute.ViewModels.ManuscriptPage.Submissions.SubmissionsSection>().Single();
+        submissions.EditCommand.Execute(null);
+        submissions.Editor!.ManuscriptNumber = "KEPT-7";
+        await submissions.Editor.SaveCommand.ExecuteAsync(null);
+        Assert.IsNull(submissions.Editor, "The edit was not applied.");
+        Assert.IsTrue(page.HasUnsavedWork);
+
+        Assert.IsTrue(rig.Shell.CloseAsync(CloseKind.Shutdown).IsCompletedSuccessfully);
+        rig.Shell.DraftsAtWindowClosed();
+        Assert.AreEqual("KEPT-7", ReadMain()?.Manuscript.Submissions.Single().ManuscriptNumber, "The draft does not hold the edit.");
+
+        var next = await Rig.Start(_data, paper);
+        next.Shell.OfferRecoveryDrafts();
+        ManuscriptEditorViewModel again = await next.Open(paper.Id);
+        Assert.AreEqual("KEPT-7", again.Copy.Working.Submissions.Single().ManuscriptNumber);
+        Assert.IsTrue(again.HasUnsavedWork);
+    }
+
     // R-9: every route that opens a manuscript (a request, a waypoint's
     // section, a card, the notice's Open) offers its waiting draft first.
     [TestMethod]
