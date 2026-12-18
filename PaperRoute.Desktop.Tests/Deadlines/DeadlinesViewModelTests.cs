@@ -674,8 +674,7 @@ public sealed class DeadlinesViewModelTests : StorageCheckedTests
     }
 
     // OpenDeadline (:367-371): a follow-up opens the real manuscript page at
-    // its Submissions section when the page has that section (ShowSection;
-    // another item of the port builds it), else at the page's first.
+    // its Submissions section (ShowSubmission).
     [TestMethod]
     public void OpenAFollowUpLandsOnTheSubmissionsSection()
     {
@@ -689,10 +688,34 @@ public sealed class DeadlinesViewModelTests : StorageCheckedTests
 
         var manuscript = (PaperRoute.ViewModels.ManuscriptPage.ManuscriptEditorViewModel)navigator.CurrentPage!;
         Assert.AreEqual(Find(harness, "Waiting paper").Id, navigator.Current?.ManuscriptId);
-        bool hasSubmissions = manuscript.Sections.Any(section => section.Key == PaperRoute.ViewModels.ManuscriptPage.ManuscriptSectionKeys.Submissions);
-        Assert.AreEqual(
-            hasSubmissions ? PaperRoute.ViewModels.ManuscriptPage.ManuscriptSectionKeys.Submissions : manuscript.Sections[0].Key,
-            manuscript.SelectedSection?.Key);
+        Assert.AreEqual(PaperRoute.ViewModels.ManuscriptPage.ManuscriptSectionKeys.Submissions, manuscript.SelectedSection?.Key);
+    }
+
+    // OpenDeadline (:367-371) and ShowSubmission (EditManuscriptForm.vb:721-733):
+    // a follow-up on an older submission lands on the Submissions section with
+    // that submission selected, not the most recent one the list starts on.
+    [TestMethod]
+    public void OpenAFollowUpSelectsItsSubmission()
+    {
+        Manuscript paper = Waiting("Two journals paper", 30).With(Submission(200, (EditorialDecision.Rejected, 150, null)));
+        JournalSubmission older = paper.Submissions[1];
+        older.JournalName = "Older Journal";
+        older.FollowUpDate = Today.AddDays(-2);
+        JournalSubmission newer = paper.Submissions[0];
+        newer.JournalName = "Newer Journal";
+        var harness = new Harness(paper);
+        var catalog = new PageCatalog(PageCatalog.Standard.Rows.Select(row => row.Key == PageKey.Deadlines || row.Key == PageKey.Manuscript ? row : row with { Make = _ => new FakePage(row.Key) }));
+        var navigator = new Navigator(catalog, harness.Session, harness.Log, new QueuedUiDispatcher(), new ManualDebouncer());
+        Assert.IsTrue(navigator.GoAsync(PageRequest.ForPage(PageKey.Deadlines)).GetAwaiter().GetResult());
+        var page = (DeadlinesViewModel)navigator.CurrentPage!;
+
+        page.Rows.Single(row => row.Title == "Follow up with Older Journal").Action(DeadlineActionKind.Open).RunCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+
+        var manuscript = (PaperRoute.ViewModels.ManuscriptPage.ManuscriptEditorViewModel)navigator.CurrentPage!;
+        var submissions = manuscript.Sections.OfType<PaperRoute.ViewModels.ManuscriptPage.Submissions.SubmissionsSection>().Single();
+        Assert.AreSame(submissions, manuscript.SelectedSection);
+        Assert.AreEqual(older.Id, submissions.SelectedRow?.Id, "Open did not select the follow-up's submission.");
+        Assert.AreEqual("Older Journal", submissions.DetailJournal);
     }
 
     // The list's stops (DeadlineList.vb:772-793): Up and Down between rows,

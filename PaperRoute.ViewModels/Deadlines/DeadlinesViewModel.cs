@@ -532,7 +532,7 @@ public sealed partial class DeadlinesViewModel : ObservableObject, IPage
             && item.SubmissionId.HasValue
             && _services.Navigator.CurrentPage is ManuscriptEditorViewModel page)
         {
-            page.ShowSection(ManuscriptSectionKeys.Submissions);
+            page.ShowSubmission(item.SubmissionId.Value);
         }
     }
 

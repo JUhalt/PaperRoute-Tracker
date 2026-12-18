@@ -22,4 +22,12 @@ public sealed partial class ManuscriptEditorViewModel
             submissions.OpenRequired(stage);
         }
     }
+
+    // The Submissions section on one submission, for a deadline opened from
+    // the Deadlines page (EditManuscriptForm.vb ShowSubmission; its reviewer
+    // responses wait for their own tab): true when that row is selected.
+    public bool ShowSubmission(Guid submissionId) =>
+        ShowSection(ManuscriptSectionKeys.Submissions) &&
+        Sections.OfType<SubmissionsSection>().FirstOrDefault() is { } submissions &&
+        submissions.ShowSubmission(submissionId);
 }

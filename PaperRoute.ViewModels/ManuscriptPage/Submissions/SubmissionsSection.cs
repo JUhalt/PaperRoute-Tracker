@@ -483,6 +483,27 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         NotePendingInput();
     }
 
+    // A Route waypoint's submission selected (ApplyPendingRouteNavigation).
+    public bool TryShow(ManuscriptRouteWaypoint waypoint)
+    {
+        ArgumentNullException.ThrowIfNull(waypoint);
+        return waypoint.SubmissionId is Guid id && ShowSubmission(id);
+    }
+
+    // One submission selected (SelectSubmissionById), for a waypoint or a
+    // deadline opened from the Deadlines page; the list keeps its row while
+    // an editor is open.
+    public bool ShowSubmission(Guid submissionId)
+    {
+        if (!IsListEnabled || !_rows.TryGetValue(submissionId, out SubmissionRow? row))
+        {
+            return false;
+        }
+
+        SelectedRow = row;
+        return true;
+    }
+
     public IReadOnlyList<FieldProblem> Problems()
     {
         List<FieldProblem> found = [];

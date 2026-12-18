@@ -212,6 +212,20 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
         Refresh();
     }
 
+    // A Route waypoint's version selected (ApplyPendingRouteNavigation's
+    // SelectVersionById); an open edit mode stays as it is.
+    public bool TryShow(ManuscriptRouteWaypoint waypoint)
+    {
+        ArgumentNullException.ThrowIfNull(waypoint);
+        if (waypoint.VersionId is not Guid id || !_rows.TryGetValue(id, out VersionRow? row))
+        {
+            return false;
+        }
+
+        SelectedRow = row;
+        return true;
+    }
+
     public IReadOnlyList<FieldProblem> Problems()
     {
         if (Editor is not { HasChanges: true } editor)

@@ -142,8 +142,17 @@ public sealed class RouteViewTests : StorageCheckedTests
             window.Press(Key.Enter);
             BoardWindow.WaitFor(() => window.Page.SelectedSection is not RouteSection, PageWindow.Limit);
             Dispatcher.UIThread.RunJobs();
-            string key = ManuscriptEditorViewModel.WaypointSectionKey(row.Waypoint);
-            string expectedKey = window.Page.Sections.Any(item => item.Key == key) ? key : ManuscriptSectionKeys.Overview;
+            string expectedKey = ManuscriptEditorViewModel.WaypointSectionKey(row.Waypoint);
+            Guid? want = expectedKey == ManuscriptSectionKeys.Versions ? row.Waypoint.VersionId
+                : expectedKey == ManuscriptSectionKeys.Submissions ? row.Waypoint.SubmissionId
+                : null;
+            Guid? got = window.Page.SelectedSection switch
+            {
+                PaperRoute.ViewModels.ManuscriptPage.Versions.VersionsSection versions => versions.SelectedRow?.Id,
+                PaperRoute.ViewModels.ManuscriptPage.Submissions.SubmissionsSection submissions => submissions.SelectedRow?.Id,
+                _ => null,
+            };
+            Assert.AreEqual(want, got, "Enter did not select the waypoint's own version or submission.");
             return (
                 walked,
                 section.Waypoints.Select(item => item.OpenName).ToArray(),

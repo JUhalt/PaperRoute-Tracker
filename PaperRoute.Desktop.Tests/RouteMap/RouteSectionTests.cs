@@ -9,6 +9,8 @@ using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.ManuscriptPage.Overview;
 using PaperRoute.ViewModels.ManuscriptPage.Route;
+using PaperRoute.ViewModels.ManuscriptPage.Submissions;
+using PaperRoute.ViewModels.ManuscriptPage.Versions;
 using PaperRoute.ViewModels.RouteMap;
 using PaperRoute.ViewModels.Shell;
 
@@ -203,8 +205,9 @@ public sealed class RouteSectionTests
 
         WaypointRow decision = route.Waypoints.Single(row => row.Kind == ManuscriptRouteWaypointKind.Decision);
         Assert.IsTrue(await route.OpenAsync(decision));
-        string expected = frame.Sections.Any(section => section.Key == ManuscriptSectionKeys.Submissions) ? ManuscriptSectionKeys.Submissions : ManuscriptSectionKeys.Overview;
+        string expected = ManuscriptSectionKeys.Submissions;
         Assert.AreEqual(expected, frame.SelectedSection?.Key);
+        Assert.AreEqual(decision.Waypoint.SubmissionId, frame.Sections.OfType<SubmissionsSection>().Single().SelectedRow?.Id);
         Assert.AreEqual(PageRequest.ManuscriptAt(paper.Id, expected), navigator.Current);
         Assert.AreEqual("An edited title", frame.Copy.Working.Title, "The unsaved edit was lost.");
         Assert.AreEqual(token, frame.Copy.Token, "The record was read again.");
@@ -229,6 +232,47 @@ public sealed class RouteSectionTests
         Assert.IsTrue(await own.ShowWaypointAsync(new ManuscriptRouteWaypoint { Kind = ManuscriptRouteWaypointKind.Version }));
         Assert.AreEqual(ManuscriptSectionKeys.Overview, own.SelectedSection?.Key);
         Assert.HasCount(1, submissions.Shown);
+    }
+
+    // A waypoint of an older version or an older submission (TryShow, today's
+    // ApplyPendingRouteNavigation): its section shows with that row selected,
+    // not the row the section starts on (the current version, the most recent
+    // submission), and the unsaved edit stays.
+    [TestMethod]
+    [DataRow(ManuscriptRouteWaypointKind.Version)]
+    [DataRow(ManuscriptRouteWaypointKind.Submission)]
+    public async Task AWaypointSelectsItsOwnRowAndKeepsUnsavedEdits(ManuscriptRouteWaypointKind kind)
+    {
+        Manuscript paper = Papers.Waiting(Title, 30).With(Papers.Submission(200, (EditorialDecision.Rejected, 150, null)));
+        paper.Submissions[1].JournalName = "Older Journal";
+        var first = new ManuscriptVersion { Id = Guid.NewGuid(), Label = "First draft", CreatedDate = Papers.Today.AddDays(-300) };
+        var second = new ManuscriptVersion { Id = Guid.NewGuid(), Label = "Second draft", CreatedDate = Papers.Today.AddDays(-250) };
+        paper.Versions = [first, second];
+        paper.CurrentVersionId = second.Id;
+        var session = new MemorySession([paper], Papers.Today).Writable();
+        var navigator = new Navigator(PageCatalog.Standard, session, new NoticeLog(), new QueuedUiDispatcher(), new ManualDebouncer());
+        Assert.IsTrue(await navigator.GoAsync(PageRequest.ManuscriptAt(paper.Id, ManuscriptSectionKeys.Route)));
+        var frame = (ManuscriptEditorViewModel)navigator.CurrentPage!;
+        RouteSection route = frame.Sections.OfType<RouteSection>().Single();
+        VersionsSection versions = frame.Sections.OfType<VersionsSection>().Single();
+        SubmissionsSection submissions = frame.Sections.OfType<SubmissionsSection>().Single();
+        Assert.AreEqual(second.Id, versions.SelectedRow?.Id, "The Versions section starts on the current version.");
+        Assert.AreEqual(paper.Submissions[0].Id, submissions.SelectedRow?.Id, "The Submissions section starts on the most recent.");
+        frame.Sections.OfType<OverviewSection>().Single().TitleText.Text = "An edited title";
+        int token = frame.Copy.Token;
+
+        WaypointRow older = route.Waypoints.Single(row => row.Kind == kind &&
+            (kind == ManuscriptRouteWaypointKind.Version ? row.Waypoint.VersionId == first.Id : row.Waypoint.SubmissionId == paper.Submissions[1].Id));
+        Assert.IsTrue(await route.OpenAsync(older));
+
+        string key = kind == ManuscriptRouteWaypointKind.Version ? ManuscriptSectionKeys.Versions : ManuscriptSectionKeys.Submissions;
+        Assert.AreEqual(key, frame.SelectedSection?.Key);
+        Assert.AreEqual(PageRequest.ManuscriptAt(paper.Id, key), navigator.Current);
+        Guid? selected = kind == ManuscriptRouteWaypointKind.Version ? versions.SelectedRow?.Id : submissions.SelectedRow?.Id;
+        Assert.AreEqual(kind == ManuscriptRouteWaypointKind.Version ? first.Id : paper.Submissions[1].Id, selected, "The waypoint's own row is not selected.");
+        Assert.AreEqual("An edited title", frame.Copy.Working.Title, "The unsaved edit was lost.");
+        Assert.AreEqual(token, frame.Copy.Token, "The record was read again.");
+        Assert.IsTrue(frame.HasUnsavedWork);
     }
 
     // While library work runs no waypoint moves the page, and nothing changes.
