@@ -1,6 +1,228 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-  <!-- The rules of the Deadlines page (#432) alone, empty until it is built. The shared families (Button, Card, Pill, Chip, Tabs, Inputs; page-title) come first; brushes only as DynamicResource tokens. -->
+  <!-- The rules of the Deadlines page (#432) alone. The shared families (Button, Card, Pill, Chip, Tabs, Inputs; page-title) come first; brushes only as DynamicResource tokens. -->
+
+  <!-- The page header's controls, 8 px apart, as the Library's (CreatePageFrame). -->
+  <Style Selector="TextBox.deadlines-filter">
+    <Setter Property="MinWidth" Value="240" />
+    <Setter Property="Margin" Value="12,0,0,0" />
+  </Style>
+  <Style Selector="Button.deadlines-header-button">
+    <Setter Property="Margin" Value="8,0,0,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- The page's line under its title (CreatePageFrame, :1263-1270): SecondaryText, 4 px above and 12 below. -->
+  <Style Selector="TextBlock.deadlines-description">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Margin" Value="0,4,0,12" />
+  </Style>
+
+  <!-- The four counts (DeadlineGlance.vb): tiles at least 132 wide, 10 apart, wrapping; the count large and bold in its ink, the caption under it. -->
+  <Style Selector="ItemsControl.deadlines-glance">
+    <Setter Property="Margin" Value="0,0,0,2" />
+  </Style>
+  <Style Selector="Border.card.compact.deadlines-tile">
+    <Setter Property="MinWidth" Value="132" />
+    <Setter Property="Margin" Value="0,0,10,10" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+  </Style>
+  <Style Selector="TextBlock.deadlines-count">
+    <Setter Property="FontSize" Value="{DynamicResource BrandFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.deadlines-count.overdue">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="TextBlock.deadlines-count.today">
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+  </Style>
+  <Style Selector="TextBlock.deadlines-count.undated">
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.deadlines-caption">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+
+  <!-- The kind chips, 6 px apart, 8 above the list. -->
+  <Style Selector="ItemsControl.deadlines-chips">
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <Style Selector="Button.chip.deadlines-chip">
+    <Setter Property="Margin" Value="0,0,6,6" />
+  </Style>
+
+  <!-- The list: a group's heading in small capitals' place, danger, warning or muted (DeadlineList.vb:560-565). -->
+  <Style Selector="TextBlock.deadlines-heading">
+    <Setter Property="FontSize" Value="{DynamicResource CaptionFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+    <Setter Property="Margin" Value="2,12,0,6" />
+  </Style>
+  <Style Selector="TextBlock.deadlines-heading.overdue">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="TextBlock.deadlines-heading.today">
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+  </Style>
+  <Style Selector="TextBlock.empty.deadlines-message">
+    <Setter Property="Margin" Value="2,12,0,0" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="StackPanel.deadlines-done-line">
+    <Setter Property="Margin" Value="2,14,0,6" />
+  </Style>
+  <Style Selector="TextBlock.deadlines-done-text">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+
+  <!-- A row (DeadlineRow.vb): a card at least 64 high, 8 px under the next. -->
+  <Style Selector="UserControl.deadline-row">
+    <Setter Property="Margin" Value="0,0,0,8" />
+    <Setter Property="MinHeight" Value="64" />
+    <Setter Property="Cursor" Value="Hand" />
+    <!-- The accent edge is the row's focus mark, not the default adorner. -->
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+  </Style>
+  <Style Selector="Border.card.deadline-card">
+    <Setter Property="Padding" Value="{DynamicResource CardPadding}" />
+  </Style>
+  <!-- The keyboard's edge: 2 px of accent over the card's border (DeadlineRow.vb:341-343). -->
+  <Style Selector="Border.deadline-focus">
+    <Setter Property="CornerRadius" Value="{DynamicResource CardRadius}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+
+  <!-- When: the month small and secondary, the day large and bold, how far away small (DeadlineRow.vb:353-372). -->
+  <Style Selector="TextBlock.deadline-month">
+    <Setter Property="FontSize" Value="{DynamicResource CaptionFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.deadline-day">
+    <Setter Property="FontSize" Value="{DynamicResource BrandFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.deadline-day.primary">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.deadline-day.overdue">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="TextBlock.deadline-day.today">
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+  </Style>
+  <Style Selector="TextBlock.deadline-when">
+    <Setter Property="FontSize" Value="{DynamicResource CaptionFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.deadline-when.overdue">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="TextBlock.deadline-when.today">
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+  </Style>
+
+  <!-- The kind's badge: the stage pill's fill, its glyph drawn in the stage's ink. -->
+  <Style Selector="Border.pill.icon.deadline-kind">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Path.deadline-glyph">
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="Stretch" Value="None" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="StrokeThickness" Value="1.5" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="StrokeJoin" Value="Round" />
+  </Style>
+  <Style Selector="Border.pill.stage-revision > Path.deadline-glyph">
+    <Setter Property="Stroke" Value="{DynamicResource StageRevisionForegroundBrush}" />
+  </Style>
+  <Style Selector="Border.pill.stage-submitted > Path.deadline-glyph">
+    <Setter Property="Stroke" Value="{DynamicResource StageSubmittedForegroundBrush}" />
+  </Style>
+  <Style Selector="Border.pill.stage-under-review > Path.deadline-glyph">
+    <Setter Property="Stroke" Value="{DynamicResource StageUnderReviewForegroundBrush}" />
+  </Style>
+  <Style Selector="Border.pill.stage-published > Path.deadline-glyph">
+    <Setter Property="Stroke" Value="{DynamicResource StagePublishedForegroundBrush}" />
+  </Style>
+  <Style Selector="Border.pill.stage-draft > Path.deadline-glyph">
+    <Setter Property="Stroke" Value="{DynamicResource StageDraftForegroundBrush}" />
+  </Style>
+
+  <!-- What: the title bold in primary text (secondary once done), the manuscript and journal in secondary. -->
+  <Style Selector="TextBlock.deadline-title">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="1" />
+  </Style>
+  <Style Selector="TextBlock.deadline-title.done">
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.deadline-context">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="1" />
+    <Setter Property="Margin" Value="0,2,0,0" />
+  </Style>
+
+  <!-- Progress: a 120 by 6 track. Today's draws done in Success and in progress in AccentSecondary (DeadlineRow.vb:394-414); Success is too light for a part in Dark (R5) and neither is a surface of an R1 pair, so done is the accent and in progress the accent's muted fill. -->
+  <Style Selector="Border.deadline-progress-track">
+    <Setter Property="Width" Value="120" />
+    <Setter Property="Height" Value="6" />
+    <Setter Property="Background" Value="{DynamicResource SubtleBorderBrush}" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
+  <Style Selector="Border.deadline-progress-done">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="Border.deadline-progress-active">
+    <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
+  </Style>
+  <Style Selector="TextBlock.deadline-progress-text">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+
+  <!-- The row's buttons, 30 high. -->
+  <Style Selector="Button.deadline-action">
+    <Setter Property="MinHeight" Value="30" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- The date choices inline (DeadlineDateForm.vb): a hairline above them, 12 px in. -->
+  <Style Selector="Border.deadline-postpone">
+    <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Margin" Value="0,12,0,0" />
+    <Setter Property="Padding" Value="74,12,0,0" />
+  </Style>
+  <Style Selector="TextBlock.deadline-postpone-heading">
+    <Setter Property="FontSize" Value="{DynamicResource CardTitleFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.deadline-postpone-note">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="RadioButton.deadline-choice">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
 
 </Styles>
