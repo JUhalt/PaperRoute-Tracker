@@ -31,7 +31,7 @@ Page/Journals	6	#431	built	5a: Journals (6) becomes the Journals page: list and 
 Page/Journals/Detail	31,32,33,74	#431	built	5b: Edit journal (74) and its tabs (31-33) become the Journals page detail panel	Built with Edit journal (74) and its Journal tab (31); the checklist (32) and facts (33) tabs join the panel with their own items.
 Page/Journals/Detail/ListRows	75,76	#431	planned	5b: Add / Edit Requirement (75), Add / Edit Metric (76) become rows of the detail panel's two lists
 # == Deadlines (#432, build 17, DEADLINES) ==
-Page/Deadlines	7	#432	built	5a: Deadlines (7) stays the Deadlines page
+Page/Deadlines	7	#432	built	5a: Deadlines (7) stays the Deadlines page	Built without Export Calendar... (part of 7), which shows turned off until its own item; Add and Edit Reminder (50) and Mark Published (46) have rows of their own, and their buttons show turned off until then.
 Page/Deadlines/Postpone	49	#432	built	5b: Postpone / Set Deadline (49) becomes inline editing in the Deadlines row
 Page/Deadlines/Reminder	50	#432	planned	5b: Add / Edit Reminder (50) becomes an add row and in-row editing on the Deadlines page
 Page/Insights	8,14	#433	planned	5a: Insights (8), Your Citations (14) become the Insights page
@@ -51,10 +51,10 @@ Page/Manuscript/Overview/ShortlistEditor	70	#424	planned	5b: Shortlist journal (
 Page/Manuscript/Authors	16	#424	built	5a: the manuscript page's Authors section (16)	The catalog keys this section's editor (ManuscriptAuthorForm, to Page/Manuscript/Authors/AuthorRow), not the section.
 Page/Manuscript/Authors/AuthorRow	64	#424	built	5b: Add / Edit Author, manuscript (64) becomes an expanded author row in the Authors section
 # == Versions (#426, build 11, VERSIONS) ==
-Page/Manuscript/Versions	17	#426	built	5a: the manuscript page's Versions section (17)	The catalog keys this section's editor (ManuscriptVersionEditForm, to Page/Manuscript/Versions/VersionEditor), not the section.
+Page/Manuscript/Versions	17	#426	built	5a: the manuscript page's Versions section (17)	The catalog keys this section's editor (ManuscriptVersionEditForm, to Page/Manuscript/Versions/VersionEditor), not the section. Its Submission Packets... button comes with Readiness & Packets (#428).
 Page/Manuscript/Versions/VersionEditor	61	#426	built	5b: Add / Edit Version (61) becomes the edit mode of the Versions section's details pane
 # == Submissions (#427, build 12, SUBMISSIONS) ==
-Page/Manuscript/Submissions	18,19,20,21,22	#427	built	5a: the manuscript page's Submissions section (18); the submission detail pane (19) and its tabs (20-22) become native panels in it
+Page/Manuscript/Submissions	18,19,20,21,22	#427	built	5a: the manuscript page's Submissions section (18); the submission detail pane (19) and its tabs (20-22) become native panels in it	Built with the list (18), the detail pane (19) and Record / Edit (85); the Editorial History, Reviewer Responses and Correspondence & Files tabs (20-22) are only named in the pane until their own items of #427.
 Page/Manuscript/Submissions/SubmissionEditor	85	#427	built	5b: Record / Edit Submission (85) becomes the edit mode of the Submissions section's detail area
 Page/Manuscript/Submissions/DecisionEditor	86	#427	planned	5b: Add / Edit Decision (86) becomes the Editorial History decision row expanded to its fields
 Page/Manuscript/Submissions/CorrespondenceEditor	88	#427	planned	5b: Add / Edit Correspondence (88) becomes the Correspondence & Files details box, editable
@@ -65,7 +65,7 @@ Page/Manuscript/ReadinessPackets/Notes	80	#428	planned	5b: Readiness Notes (80) 
 Page/Manuscript/ReadinessPackets/PacketDetail	82,83	#428	planned	5b: New / Edit Packet (82), Add / Edit Packet File (83) become the packet and file detail panels of the Packets part
 Page/Manuscript/ReadinessPackets/PacketExport	84	#428	planned	5b: Export Submission Packet (84) becomes an export panel from the selected packet
 # == Route (#429, build 14, ROUTE) ==
-Page/Manuscript/Route	37	#429	built	5a: the manuscript page's new Route section; 5c: The Route (37) merges into it
+Page/Manuscript/Route	37	#429	built	5a: the manuscript page's new Route section; 5c: The Route (37) merges into it	Built as the section; the page header's View Route button (37) is not built yet, and the Route tab and a card's View route open the section meanwhile.
 # == Settings, About and Diagnostics (#435, build 20, ABOUTDIAG) ==
 Page/Settings	34,51,54	#435	planned	5a and 5c: Preferences (51) becomes a Settings page in the rail; 5c: About PaperRoute (34) and Diagnostics (54) become sections of it
 Page/Settings/About	34	#435	built	5c: About PaperRoute (34) becomes the Settings page's About section, on the tab General	The catalog keys the About window (AboutForm, to Page/Settings), not the page's section.
