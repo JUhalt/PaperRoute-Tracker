@@ -11,6 +11,14 @@ When signing begins, this section will read: "Free code signing provided by [Sig
 - Every signed file carries the product name "PaperRoute Tracker" and the version of the release it belongs to.
 
 <!-- == What 1.1's packages for Linux and macOS carry (#437, NOTES) == -->
+## Linux and macOS
+
+From v1.1, PaperRoute is also released for Linux and macOS, built by the same release workflow from the same tag.
+
+- **Windows**: as above. Setup and PaperRoute's program files are not code-signed until a signing application is approved ([#216](https://github.com/JUhalt/PaperRoute-Tracker/issues/216)).
+- **Linux**: the AppImage is not signed. Check it against `SHA256SUMS.txt`, as the User Guide's [Installing](docs/guide-v11/installing.md#checking-a-download) page describes.
+- **macOS**: each zipped app carries an ad hoc signature, made by the release workflow with `codesign` and no certificate. An ad hoc signature is not a Developer ID, and the app is not notarised by Apple, because the project pays no Apple fee; so macOS asks you to confirm the first time you open it. No step of the guide turns off Gatekeeper.
+- The ad hoc signature seals the whole bundle: PaperRoute's own program, `PaperRouteTracker`, and its libraries, and also the third-party libraries, the bundled .NET runtime and Velopack's updater inside it, because macOS runs no program file of a bundle without a signature. An ad hoc signature uses no certificate and names no one: it shows only that the bundle has not changed since the release workflow built it. The third-party files' names, versions and licenses are in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt).
 
 ## How a release is built and signed
 

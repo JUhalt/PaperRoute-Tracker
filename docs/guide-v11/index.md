@@ -7,6 +7,7 @@ The guide for the new interface, one file per page. Each page's build adds its l
 - [Settings](settings.md)
 
 <!-- == Installing (#437, NOTES): installing.md == -->
+- [Installing](installing.md)
 
 <!-- == Journals (#431, build 16, JOURNALS): journals.md == -->
 
