@@ -857,7 +857,7 @@ the assembly and file version A.B.C.0 of the version and an informational
 version that is the version (with Source Link's "+commit" allowed);
 PaperRoute.Platform.dll; no PaperRoute.Desktop.dll, the development name, which
 would mean the publish missed the shipped name; and the row's native files.
-The four documents and the runtime notices come with NT1.
+The four documents through Get-NoticeFileProblems (NT1); the runtime's notices at Stage (Verify-ReleaseAssets.ps1).
 #>
 function Get-PayloadProblems {
     [CmdletBinding()]
