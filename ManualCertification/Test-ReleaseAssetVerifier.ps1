@@ -42,8 +42,9 @@ $results = [Collections.Generic.List[object]]::new()
 Write-Host ('Release asset verifier self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTable.PSVersion, $PSVersionTable.PSEdition,
     [Runtime.InteropServices.RuntimeInformation]::OSDescription)
 # The number of Run-Case calls below: 25 for today's Windows row, 2 that show
-# that a call without -Matrix is today's, and 53 for every row (VF1).
-$definedCases = 81
+# that a call without -Matrix is today's, 53 for every row (VF1), and 13 for
+# the release job (RW2B).
+$definedCases = 94
 
 function Write-Bytes([string] $Path, [byte[]] $Bytes) {
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Path))
@@ -431,7 +432,9 @@ Run-Case 'windows-call-refuses-a-matrix-beside-its-version' {
 # upload.
 $matrixPath = Join-Path $repoRoot 'packaging/release-matrix.json'
 $matrixJson = Get-Content -LiteralPath $matrixPath -Raw | ConvertFrom-Json
-$rowDocuments = @('RELEASE_NOTES.md', 'USER_GUIDE.md', 'UPGRADE_NOTES.md', 'LICENSE.txt', 'NOTICE.md', 'THIRD-PARTY-NOTICES.txt')
+# Every row attaches the new app's install page as INSTALLING.md, not the
+# Windows Forms USER_GUIDE.md (RW2B).
+$rowDocuments = @('RELEASE_NOTES.md', 'INSTALLING.md', 'UPGRADE_NOTES.md', 'LICENSE.txt', 'NOTICE.md', 'THIRD-PARTY-NOTICES.txt')
 
 function New-RowsCase([string] $Name, [string] $Identity = 'release', [string] $RecordIdentity = '', [string] $Version = '1.1.0-preview.2',
     [string] $Tag = '', [string] $PackMode = 'release', [string[]] $FirstOnChannel = @()) {
@@ -441,7 +444,9 @@ function New-RowsCase([string] $Name, [string] $Identity = 'release', [string] $
     foreach ($file in 'Verify-ReleaseAssets.ps1', 'ReleaseRules.psm1') {
         Write-Bytes (Join-Path $root ".github/scripts/$file") ([IO.File]::ReadAllBytes((Join-Path $repoRoot ".github/scripts/$file")))
     }
-    foreach ($document in @("docs/releases/$Version.md", 'docs/USER_GUIDE.md', 'UPGRADE_NOTES.md', 'LICENSE.txt', 'NOTICE.md', 'THIRD-PARTY-NOTICES.txt')) {
+    # A rehearsal's notes are packaging/rehearsal-notes.md (release design 2.6).
+    $notes = if ($Tag.StartsWith('rehearsal-', [StringComparison]::Ordinal)) { 'packaging/rehearsal-notes.md' } else { "docs/releases/$Version.md" }
+    foreach ($document in @($notes, 'docs/guide-v11/installing.md', 'UPGRADE_NOTES.md', 'LICENSE.txt', 'NOTICE.md', 'THIRD-PARTY-NOTICES.txt')) {
         Write-Bytes (Join-Path $root $document) (Text-Bytes "Synthetic $document`nContent for fixture $Name.`n")
     }
     $track = if ($Version.Contains('-')) { 'preview' } else { 'stable' }
@@ -497,7 +502,7 @@ function New-RowsCase([string] $Name, [string] $Identity = 'release', [string] $
         Name = $Name; Root = $root; Script = (Join-Path $root '.github/scripts/Verify-ReleaseAssets.ps1'); Remote = $remote
         Records = $records; PackFeeds = $packFeeds; RecordDirectory = (Join-Path $root 'rows'); Identity = $Identity; Tag = $Tag; ReleaseName = "PaperRoute Tracker $Tag"
         Stage = (Join-Path $root 'ReleaseAssets'); Evidence = (Join-Path $root 'ReleaseVerification')
-        Release = [ordered]@{ databaseId = 404; isDraft = $true; isPrerelease = ($track -ceq 'preview'); tagName = $Tag; name = "PaperRoute Tracker $Tag"; body = [IO.File]::ReadAllText((Join-Path $root "docs/releases/$Version.md")) }
+        Release = [ordered]@{ databaseId = 404; isDraft = $true; isPrerelease = ($track -ceq 'preview'); tagName = $Tag; name = "PaperRoute Tracker $Tag"; body = [IO.File]::ReadAllText((Join-Path $root $notes)) }
         Calls = [Collections.Generic.List[string]]::new(); ApiCalls = 0; RaceOnApiCall = 0; OmitDigest = $false
     }
 }
@@ -572,6 +577,11 @@ function Assert-RowsDraftPasses([object] $Case) {
     if (@($evidence.Rows).Count -ne @($matrixJson.rows).Count -or $evidence.RuntimeVersion -cne '10.0.15' -or $evidence.Identity -cne $Case.Identity) {
         throw 'Stage did not record every row, the runtime and the identity.'
     }
+    # Each row's own package id (RW2B): on the Preview track the Windows row's
+    # previewIdentity, not the identity's id.
+    foreach ($row in @($evidence.Rows)) {
+        if ($row.PackId -cne $Case.Records[$row.Rid].packId) { throw "Stage recorded the package id '$($row.PackId)' for row '$($row.Rid)', not its own '$($Case.Records[$row.Rid].packId)'." }
+    }
     Publish-LocalStageToMock $Case
     Invoke-RowsVerifier $Case Verify
     Write-Host "  $($Case.Name): $($staged.Count) assets over $(@($evidence.Rows).Count) rows"
@@ -592,10 +602,8 @@ Run-Case 'rows-stable-release-keeps-todays-windows-names' {
 } '' @{ Version = '1.1.0' }
 Run-Case 'rows-rehearsal-identity-stage-and-verify' {
     param($c)
-    # The fixture writes docs/releases/1.1.0-rehearsal.12.md, which the
-    # repository never holds: a rehearsal's notes path comes with RW2
-    # (release design 2.6), so this case does not show what a real rehearsal
-    # meets there.
+    # The fixture writes packaging/rehearsal-notes.md and no
+    # docs/releases/<version>.md, as the repository holds them (RW2B).
     Assert-RowsDraftPasses $c
 } '' @{ Identity = 'rehearsal'; Version = '1.1.0-rehearsal.12'; Tag = 'rehearsal-12'; PackMode = 'rehearsal' }
 Run-Case 'rows-linux-row-without-appimage' {
@@ -812,8 +820,7 @@ Run-Case 'rows-rehearsal-tag-of-another-run' {
 Run-Case 'rows-stable-rehearsal-stage-and-verify' {
     param($c)
     # A Stable rehearsal's version is <A.B>.<run number>. As in the Preview
-    # rehearsal case, the fixture writes docs/releases/<version>.md, which the
-    # repository never holds for a rehearsal: its notes path comes with RW2.
+    # rehearsal case, its notes are packaging/rehearsal-notes.md (RW2B).
     Assert-RowsDraftPasses $c
 } '' @{ Identity = 'rehearsal'; Version = '1.1.12'; Tag = 'rehearsal-12'; PackMode = 'rehearsal' }
 Run-Case 'rows-stable-rehearsal-tag-of-another-run' {
@@ -876,7 +883,126 @@ Run-Case 'rows-checksums-malformed-line' {
 Run-Case 'rows-checksums-line-twice' {
     param($c)
     Invoke-VerifyWithChecksums $c { param($lines) @($lines) + $lines[0] }
-} "*SHA256SUMS.txt lists 'JUhalt.PaperRouteTracker-*' twice*"
+} "*SHA256SUMS.txt lists 'INSTALLING.md' twice*"
+
+# ------------------------------------------------ the release job (build 22 / RW2B)
+
+# A rehearsal's draft carries packaging/rehearsal-notes.md; a body from another
+# notes file is refused, as a v tag's is.
+Run-Case 'rows-rehearsal-body-from-other-notes' {
+    param($c)
+    Invoke-RowsVerifier $c Stage
+    Publish-LocalStageToMock $c
+    $c.Release.body = "Synthetic docs/releases/1.1.0-rehearsal.12.md`n"
+    Invoke-RowsVerifier $c Verify
+} '*The draft release body differs from the exact versioned release notes*' @{ Identity = 'rehearsal'; Version = '1.1.0-rehearsal.12'; Tag = 'rehearsal-12'; PackMode = 'rehearsal' }
+Run-Case 'rows-without-the-install-page' {
+    param($c)
+    Remove-Item -LiteralPath (Join-Path $c.Root 'docs/guide-v11/installing.md')
+    Invoke-RowsVerifier $c Stage
+} '*installing.md*'
+Run-Case 'rows-final-draft-attaches-the-user-guide' {
+    param($c)
+    Invoke-RowsVerifier $c Stage
+    Publish-LocalStageToMock $c
+    $c.Remote['USER_GUIDE.md'] = Text-Bytes 'The Windows Forms User Guide.'
+    Invoke-RowsVerifier $c Verify
+} "*The draft holds 'USER_GUIDE.md', which no row, feed or document of this run names*"
+
+# The four functions of ReleaseRules.psm1 that release.yml's build and release
+# jobs call, on the real matrix. These cases read only their arguments.
+Import-Module (Join-Path $repoRoot '.github/scripts/ReleaseRules.psm1') -Force
+$jobMatrix = Read-ReleaseMatrix -Path $matrixPath
+function Get-JobOption([string[]] $Arguments, [string] $Name) {
+    $at = @(for ($i = 0; $i -lt $Arguments.Count; $i++) { if ($Arguments[$i] -ceq "--$Name") { $i } })
+    if ($at.Count -eq 0) { return $null }
+    if ($at.Count -gt 1) { throw "--$Name is given $($at.Count) times: $($Arguments -join ' ')" }
+    return $Arguments[$at[0] + 1]
+}
+Run-Case 'job-download-takes-the-rows-own-channel' {
+    param($c)
+    foreach ($row in $jobMatrix.rows) {
+        foreach ($track in 'stable', 'preview') {
+            $got = @(Get-VpkDownloadArguments -Matrix $jobMatrix -Rid $row.rid -Track $track -Repository 'Synthetic/PaperRoute' -OutputDirectory 'OUT')
+            $wanted = @('--repoUrl', 'https://github.com/Synthetic/PaperRoute', '--channel', [string] $row.$track) +
+                $(if ($track -ceq 'preview') { @('--pre', 'true') } else { @() }) + @('--outputDir', 'OUT')
+            if (($got -join ' ') -cne ($wanted -join ' ')) { throw "Row $($row.rid) on $track downloads with '$($got -join ' ')', not '$($wanted -join ' ')'." }
+        }
+    }
+}
+Run-Case 'job-upload-never-publishes-and-merges-after-the-first' {
+    param($c)
+    $commit = 'a' * 40
+    $first = @(Get-VpkUploadArguments -Matrix $jobMatrix -Rid 'linux-x64' -Track 'preview' -Repository 'Synthetic/PaperRoute' -OutputDirectory 'OUT' `
+        -Tag 'rehearsal-12' -ReleaseName 'PaperRoute Tracker rehearsal-12' -Commit $commit -First)
+    $later = @(Get-VpkUploadArguments -Matrix $jobMatrix -Rid 'osx-x64' -Track 'stable' -Repository 'Synthetic/PaperRoute' -OutputDirectory 'OUT' `
+        -Tag 'v1.1.0' -ReleaseName 'PaperRoute Tracker v1.1.0' -Commit $commit)
+    foreach ($expected in @(@{ Got = $first; Merge = 'false'; Pre = 'true'; Channel = 'linux-x64-preview'; Tag = 'rehearsal-12' },
+            @{ Got = $later; Merge = 'true'; Pre = $null; Channel = 'osx-x64-stable'; Tag = 'v1.1.0' })) {
+        $got = $expected.Got
+        if ($got[0] -cne '--repoUrl' -or $got[1] -cne 'https://github.com/Synthetic/PaperRoute') { throw "The options start '$($got[0]) $($got[1])', not the repository." }
+        foreach ($pair in @(@('publish', 'false'), @('merge', $expected.Merge), @('pre', $expected.Pre), @('channel', $expected.Channel), @('tag', $expected.Tag),
+                @('releaseName', "PaperRoute Tracker $($expected.Tag)"), @('targetCommitish', $commit), @('outputDir', 'OUT'), @('token', $null))) {
+            $value = Get-JobOption $got $pair[0]
+            if ($value -cne $pair[1]) { throw "--$($pair[0]) is '$value', not '$($pair[1])': $($got -join ' ')" }
+        }
+    }
+}
+Run-Case 'job-upload-refuses-a-tag-of-neither-form' {
+    param($c)
+    [void] (Get-VpkUploadArguments -Matrix $jobMatrix -Rid 'linux-x64' -Track 'preview' -Repository 'Synthetic/PaperRoute' -OutputDirectory 'OUT' `
+        -Tag 'release-12' -ReleaseName 'PaperRoute Tracker release-12' -Commit ('a' * 40) -First)
+} "*Rule 'tag': 'release-12' is neither a release tag*"
+Run-Case 'job-upload-refuses-another-release-name' {
+    param($c)
+    [void] (Get-VpkUploadArguments -Matrix $jobMatrix -Rid 'linux-x64' -Track 'preview' -Repository 'Synthetic/PaperRoute' -OutputDirectory 'OUT' `
+        -Tag 'rehearsal-12' -ReleaseName 'PaperRoute Tracker' -Commit ('a' * 40))
+} "*Rule 'release name': The release name 'PaperRoute Tracker' is not 'PaperRoute Tracker rehearsal-12'*"
+$downloadedFiles = @(
+    'JUhalt.PaperRouteTracker-1.1.0-preview.2-linux-x64-preview-full.nupkg', 'JUhalt.PaperRouteTracker-1.1.0-preview.1-linux-x64-preview-full.nupkg',
+    'JUhalt.PaperRouteTracker-1.0.1-linux-x64-preview-full.nupkg', 'JUhalt.PaperRouteTracker-1.1.0-preview.3-linux-x64-preview-full.nupkg',
+    'JUhalt.PaperRouteTracker-1.1.0-preview.2-linux-x64-preview-delta.nupkg', 'JUhalt.PaperRouteTracker-1.1.0-preview.2-linux-x64-stable-full.nupkg',
+    'JUhalt.PaperRouteTracker.Rehearsal-1.1.0-preview.2-linux-x64-preview-full.nupkg', 'JUhalt.PaperRouteTracker-x-linux-x64-preview-full.nupkg',
+    'releases.linux-x64-preview.json', 'JUhalt.PaperRouteTracker-1.1.0-preview.1-win-x64-preview-full.nupkg',
+    'JUhalt.PaperRouteTracker.Preview-1.1.0-preview.1-win-x64-preview-full.nupkg')
+Run-Case 'job-delta-bases-kept-from-a-download' {
+    param($c)
+    $linux = @(Select-DownloadedDeltaBase -Matrix $jobMatrix -Rid 'linux-x64' -Identity 'release' -Track 'preview' -Version '1.1.0-preview.3' -FileName $downloadedFiles)
+    $wanted = 'JUhalt.PaperRouteTracker-1.1.0-preview.1-linux-x64-preview-full.nupkg, JUhalt.PaperRouteTracker-1.1.0-preview.2-linux-x64-preview-full.nupkg'
+    if (($linux -join ', ') -cne $wanted) { throw "Linux kept '$($linux -join ', ')', not '$wanted'." }
+    # The Windows Preview's own id, not the release id.
+    $windows = @(Select-DownloadedDeltaBase -Matrix $jobMatrix -Rid 'win-x64' -Identity 'release' -Track 'preview' -Version '1.1.0-preview.3' -FileName $downloadedFiles)
+    if (($windows -join ', ') -cne 'JUhalt.PaperRouteTracker.Preview-1.1.0-preview.1-win-x64-preview-full.nupkg') { throw "Windows kept '$($windows -join ', ')'." }
+}
+Run-Case 'job-rehearsal-identity-keeps-no-release-id-base' {
+    param($c)
+    # Only the rehearsal id's own package; release.yml gives a
+    # rehearsal-identity pack none at all.
+    $kept = @(Select-DownloadedDeltaBase -Matrix $jobMatrix -Rid 'linux-x64' -Identity 'rehearsal' -Track 'preview' -Version '1.1.0-rehearsal.12' -FileName $downloadedFiles)
+    if (($kept -join ', ') -cne 'JUhalt.PaperRouteTracker.Rehearsal-1.1.0-preview.2-linux-x64-preview-full.nupkg') { throw "A rehearsal-identity pack kept '$($kept -join ', ')' as bases." }
+    $none = @(Select-DownloadedDeltaBase -Matrix $jobMatrix -Rid 'linux-x64' -Identity 'release' -Track 'preview' -Version '1.1.0-preview.3' -FileName @())
+    if ($none.Count -ne 0) { throw 'An empty download kept a base.' }
+}
+$someReleases = @(
+    [pscustomobject] @{ id = 5; tag_name = 'v1.0.1'; draft = $false; name = 'PaperRoute Tracker v1.0.1' },
+    [pscustomobject] @{ id = 7; tag_name = 'rehearsal-12'; draft = $true; name = 'PaperRoute Tracker rehearsal-12' })
+Run-Case 'job-draft-id-of-the-one-draft' {
+    param($c)
+    $id = Get-DraftId -Release $someReleases -Tag 'rehearsal-12'
+    if ($id -ne 7) { throw "The draft id is '$id', not 7." }
+}
+Run-Case 'job-two-drafts-carry-the-tag' {
+    param($c)
+    [void] (Get-DraftId -Release (@($someReleases) + [pscustomobject] @{ id = 8; tag_name = 'rehearsal-12'; draft = $true; name = 'PaperRoute Tracker rehearsal-12' }) -Tag 'rehearsal-12')
+} "*Rule 'one draft': 2 releases carry the tag 'rehearsal-12' (7, 8)*"
+Run-Case 'job-published-release-carries-the-tag' {
+    param($c)
+    [void] (Get-DraftId -Release $someReleases -Tag 'v1.0.1')
+} "*Rule 'one draft': The release that carries the tag 'v1.0.1' (5) is not a draft*"
+Run-Case 'job-no-release-carries-the-tag' {
+    param($c)
+    [void] (Get-DraftId -Release $someReleases -Tag 'rehearsal-13')
+} "*Rule 'one draft': 0 releases carry the tag 'rehearsal-13'*"
 
 $report = [ordered]@{
     SourceScript = $sourceScript; SourceSha256 = (Get-FileHash -LiteralPath $sourceScript -Algorithm SHA256).Hash

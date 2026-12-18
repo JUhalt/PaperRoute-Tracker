@@ -1320,6 +1320,157 @@ function Get-ReleaseRunAssets {
 
 # == The release's jobs after the build job (#437, RW2B): their functions above Export-ModuleMember ==
 
+# The four functions below serve release.yml's build and release jobs.
+# ManualCertification/Test-ReleaseAssetVerifier.ps1 checks them, as it checks
+# Get-ReleaseRunAssets; Test-PackRules.ps1 does not.
+
+<#
+.SYNOPSIS
+The arguments of a build job's vpk download github for its row (release design
+2.6): the previous release of the row's own channel on the track, as today's
+release.yml downloaded the Windows row's (--pre true on the Preview track).
+.DESCRIPTION
+The caller runs "dnx vpk --version <the matrix's velopack> download github
+<these> --token <token>"; the token is left out here, so that these options can be
+printed.
+The channel comes from the matrix, never from release.yml.
+#>
+function Get-VpkDownloadArguments {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $Matrix,
+        [Parameter(Mandatory)] [string] $Rid,
+        [Parameter(Mandatory)] [string] $Track,
+        [Parameter(Mandatory)] [string] $Repository,
+        [Parameter(Mandatory)] [string] $OutputDirectory
+    )
+    if ($Repository -cnotmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
+        throw (New-RuleError 'repository' "'$Repository' is not an owner/name repository.")
+    }
+    $channel = Get-ReleaseChannel -Matrix $Matrix -Rid $Rid -Track $Track
+    $arguments = @('--repoUrl', "https://github.com/$Repository", '--channel', $channel)
+    if ($Track -ceq 'preview') { $arguments += @('--pre', 'true') }
+    return [string[]] ($arguments + @('--outputDir', $OutputDirectory))
+}
+
+<#
+.SYNOPSIS
+The arguments of the release job's vpk upload github for one row (release
+design 2.6): never published (--publish false), the first row into a new
+draft (--merge false), every other row into that draft (--merge true), each
+under the tag and the release name from prepare, on the row's own channel.
+.DESCRIPTION
+The caller runs "dnx vpk --version <the matrix's velopack> upload github <these>
+--token <token>". The tag is a release tag, v<version>, or a rehearsal's,
+rehearsal-<run number>, and the release name is "PaperRoute Tracker <tag>".
+#>
+function Get-VpkUploadArguments {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $Matrix,
+        [Parameter(Mandatory)] [string] $Rid,
+        [Parameter(Mandatory)] [string] $Track,
+        [Parameter(Mandatory)] [string] $Repository,
+        [Parameter(Mandatory)] [string] $OutputDirectory,
+        [Parameter(Mandatory)] [string] $Tag,
+        [Parameter(Mandatory)] [string] $ReleaseName,
+        [Parameter(Mandatory)] [string] $Commit,
+        [switch] $First
+    )
+    if ($Repository -cnotmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
+        throw (New-RuleError 'repository' "'$Repository' is not an owner/name repository.")
+    }
+    if ($Tag -cnotmatch '^(?:v\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?|rehearsal-[1-9][0-9]*)$') {
+        throw (New-RuleError 'tag' "'$Tag' is neither a release tag, 'v<version>', nor a rehearsal's, 'rehearsal-<run number>'.")
+    }
+    if ($ReleaseName -cne "PaperRoute Tracker $Tag") {
+        throw (New-RuleError 'release name' "The release name '$ReleaseName' is not 'PaperRoute Tracker $Tag'.")
+    }
+    if ($Commit -cnotmatch '^[0-9a-f]{40}$') {
+        throw (New-RuleError 'commit' "'$Commit' is not a full commit id.")
+    }
+    $channel = Get-ReleaseChannel -Matrix $Matrix -Rid $Rid -Track $Track
+    $merge = if ($First) { 'false' } else { 'true' }
+    $arguments = @('--repoUrl', "https://github.com/$Repository", '--channel', $channel,
+        '--outputDir', $OutputDirectory, '--publish', 'false')
+    if ($Track -ceq 'preview') { $arguments += @('--pre', 'true') }
+    return [string[]] ($arguments + @('--merge', $merge, '--releaseName', $ReleaseName, '--tag', $Tag, '--targetCommitish', $Commit))
+}
+
+<#
+.SYNOPSIS
+Of the files a build job's vpk download wrote, the full packages the row's
+pack may take as delta bases: this run's package id on the row's channel, a
+version lower than the run's and not below 1.1.0-0 (Test-DeltaBase).
+.DESCRIPTION
+Everything else is dropped: the feed and other files vpk writes, a package of
+another id (the release id in a rehearsal-identity run, whose bases are never
+read; the Windows Preview's id beside the release id) or of another channel,
+a delta package, a 1.0.x or WinForms base, and a version not lower than the
+run's. Returns the names to keep, in ordinal order (call it inside @()); none
+means a full package only.
+#>
+function Select-DownloadedDeltaBase {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $Matrix,
+        [Parameter(Mandatory)] [string] $Rid,
+        [Parameter(Mandatory)] [string] $Identity,
+        [Parameter(Mandatory)] [string] $Track,
+        [Parameter(Mandatory)] [string] $Version,
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [string[]] $FileName
+    )
+    Confirm-ReleaseVersion -Version $Version -Track $Track
+    $packId = (Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity -Rid $Rid -Track $Track).packId
+    $channel = Get-ReleaseChannel -Matrix $Matrix -Rid $Rid -Track $Track
+    $prefix = "$packId-"
+    $suffix = "-$channel-full.nupkg"
+    $kept = [Collections.Generic.List[string]]::new()
+    foreach ($name in $FileName) {
+        if ($name.Length -le $prefix.Length + $suffix.Length -or
+            -not $name.StartsWith($prefix, [StringComparison]::Ordinal) -or -not $name.EndsWith($suffix, [StringComparison]::Ordinal)) { continue }
+        $baseVersion = $name.Substring($prefix.Length, $name.Length - $prefix.Length - $suffix.Length)
+        try {
+            $allowed = (Test-DeltaBase -BaseVersion $baseVersion) -and (Compare-ReleaseVersion -Left $baseVersion -Right $Version) -lt 0
+        } catch {
+            $allowed = $false
+        }
+        if ($allowed) { $kept.Add($name) }
+    }
+    [string[]] $names = $kept.ToArray()
+    [Array]::Sort($names, [StringComparer]::Ordinal)
+    return $names
+}
+
+<#
+.SYNOPSIS
+The id of the one draft that carries the tag, from GitHub's list of releases
+(release design 2.6, the critic's S11).
+.DESCRIPTION
+The release job reads it right after the first upload, by the unique
+v<version> or rehearsal-<run number> tag, and again after every upload, when
+it must be the same id. Throws unless exactly one release carries the tag and
+it is a draft.
+#>
+function Get-DraftId {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Release,
+        [Parameter(Mandatory)] [string] $Tag
+    )
+    $carrying = @($Release | Where-Object { $null -ne $_ -and [string] $_.tag_name -ceq $Tag })
+    if ($carrying.Count -ne 1) {
+        $ids = @($carrying | ForEach-Object { [string] $_.id }) -join ', '
+        throw (New-RuleError 'one draft' "$($carrying.Count) releases carry the tag '$Tag'$(if ($ids) { " ($ids)" }); a run uploads into exactly one draft.")
+    }
+    if (-not [bool] $carrying[0].draft) {
+        throw (New-RuleError 'one draft' "The release that carries the tag '$Tag' ($($carrying[0].id)) is not a draft; the run uploads only into its own draft.")
+    }
+    $id = [long] $carrying[0].id
+    if ($id -le 0) { throw (New-RuleError 'one draft' "The draft that carries the tag '$Tag' has no id.") }
+    return $id
+}
+
 # == The notice files (#437, build 22, NT1): their functions above Export-ModuleMember ==
 
 # The four documents every publish carries beside the program, by their path
@@ -1375,6 +1526,7 @@ Export-ModuleMember -Function @(
     'ConvertTo-InfoPlist', 'Read-InfoPlist', 'Invoke-AdHocSigning'
 
     # == The release's jobs after the build job (#437, RW2B): their functions, on lines of their own ==
+    'Get-VpkDownloadArguments', 'Get-VpkUploadArguments', 'Select-DownloadedDeltaBase', 'Get-DraftId'
 
     # == The notice files (#437, build 22, NT1): their functions, on lines of their own ==
     'Get-NoticeFileProblems'

@@ -26,9 +26,12 @@ the pack's own feed, which sits beside the record in releases/ with the size
 and SHA-256 the record gives it. Rows mode does not check the bundled
 runtime's notices: NT1 adds that check to each row's pack (release design
 3.1, row 16), and RW2, which first calls this mode, needs NT1 first. Rows mode
-takes the draft's body and RELEASE_NOTES.md from docs/releases/<version>.md;
-a rehearsal's notes path (packaging/rehearsal-notes.md) comes with RW2
-(release design 2.6).
+takes the draft's body and RELEASE_NOTES.md from docs/releases/<version>.md
+for a v tag and from packaging/rehearsal-notes.md for a rehearsal's tag
+(release design 2.6), and attaches the new app's install page,
+docs/guide-v11/installing.md, as INSTALLING.md where today's Windows row
+attaches the Windows Forms USER_GUIDE.md (RW2B). Its evidence records each
+row's own package id (a row's previewIdentity on the Preview track).
 #>
 [CmdletBinding(DefaultParameterSetName = 'Windows')]
 param(
@@ -76,7 +79,8 @@ if ($rowsMode) {
     for ($index = 0; $index -lt $records.Count; $index++) {
         $packFolders[[string] $records[$index].row] = [IO.Path]::GetDirectoryName($recordFiles[$index])
     }
-    $notesPath = Join-Path $repoRoot "docs/releases/$($run.Version).md"
+    # Get-ReleaseRunAssets took the tag as a v tag or a rehearsal's.
+    $notesPath = if ($Tag -cmatch '^rehearsal-') { Join-Path $repoRoot 'packaging/rehearsal-notes.md' } else { Join-Path $repoRoot "docs/releases/$($run.Version).md" }
     $isPrerelease = $run.Prerelease
 } else {
     $notesPath = Join-Path $repoRoot "docs/releases/$Version.md"
@@ -88,14 +92,18 @@ if ($rowsMode) {
 if ($Mode -eq 'Verify' -and $ExpectedReleaseId -le 0) { throw 'Verify requires the staged release ID.' }
 $utf8 = [Text.UTF8Encoding]::new($false)
 # The documents every release attaches beside its packages, by asset name.
-$documents = [ordered]@{
-    'RELEASE_NOTES.md' = $notesPath
-    'USER_GUIDE.md' = (Join-Path $repoRoot 'docs/USER_GUIDE.md')
-    'UPGRADE_NOTES.md' = (Join-Path $repoRoot 'UPGRADE_NOTES.md')
-    'LICENSE.txt' = (Join-Path $repoRoot 'LICENSE.txt')
-    'NOTICE.md' = (Join-Path $repoRoot 'NOTICE.md')
-    'THIRD-PARTY-NOTICES.txt' = (Join-Path $repoRoot 'THIRD-PARTY-NOTICES.txt')
+# Every row (RW2B): the new app's install page where today's Windows row has
+# the Windows Forms User Guide.
+$documents = [ordered]@{ 'RELEASE_NOTES.md' = $notesPath }
+if ($rowsMode) {
+    $documents['INSTALLING.md'] = Join-Path $repoRoot 'docs/guide-v11/installing.md'
+} else {
+    $documents['USER_GUIDE.md'] = Join-Path $repoRoot 'docs/USER_GUIDE.md'
 }
+$documents['UPGRADE_NOTES.md'] = Join-Path $repoRoot 'UPGRADE_NOTES.md'
+$documents['LICENSE.txt'] = Join-Path $repoRoot 'LICENSE.txt'
+$documents['NOTICE.md'] = Join-Path $repoRoot 'NOTICE.md'
+$documents['THIRD-PARTY-NOTICES.txt'] = Join-Path $repoRoot 'THIRD-PARTY-NOTICES.txt'
 
 function Get-Hash([string] $Path) {
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -494,7 +502,7 @@ if ($rowsMode) {
     $evidence.Identity = $Identity
     $evidence.PackId = $run.PackId
     $evidence.Version = $run.Version
-    $evidence.Rows = @($run.Rows | ForEach-Object { [ordered]@{ Rid = $_.Rid; Channel = $_.Channel; Files = @($_.Files.Name) } })
+    $evidence.Rows = @($run.Rows | ForEach-Object { [ordered]@{ Rid = $_.Rid; Channel = $_.Channel; PackId = $_.PackId; Files = @($_.Files.Name) } })
 }
 [IO.File]::WriteAllText((Join-Path $evidenceRoot "$Mode-verification.json"),
     (ConvertTo-Json -Depth 6 -InputObject $evidence), $utf8)
