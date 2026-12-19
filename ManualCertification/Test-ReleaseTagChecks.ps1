@@ -263,6 +263,70 @@ foreach ($case in $windowCases) {
     }
 }
 
+# release.yml's metadata step on this repository's own projects, as a pushed
+# tag runs it: a tag of the version PaperRoute.Desktop.csproj states passes
+# every version check made before anything is built (the four projects state
+# the tag's version and its A.B.C.0, its notes and documents exist, one
+# Velopack), and a tag of another version is refused. The step's own lines are
+# run, read from release.yml, in a pwsh of their own from the repository.
+function Get-StepScript([string] $Workflow, [string] $Step) {
+    $lines = [IO.File]::ReadAllLines($Workflow)
+    $at = [Array]::IndexOf($lines, "      - name: $Step")
+    if ($at -lt 0) { throw "release.yml has no step '$Step'." }
+    $run = -1
+    for ($i = $at + 1; $i -lt $lines.Count -and -not $lines[$i].StartsWith('      - ', [StringComparison]::Ordinal); $i++) {
+        if ($lines[$i] -ceq '        run: |') { $run = $i; break }
+    }
+    if ($run -lt 0) { throw "The step '$Step' has no 'run: |' block." }
+    $body = [Collections.Generic.List[string]]::new()
+    for ($i = $run + 1; $i -lt $lines.Count; $i++) {
+        $line = $lines[$i]
+        if ($line.Trim().Length -gt 0 -and -not $line.StartsWith('          ', [StringComparison]::Ordinal)) { break }
+        $body.Add($(if ($line.Length -ge 10) { $line.Substring(10) } else { '' }))
+    }
+    return ($body -join "`n")
+}
+$metadataScript = Join-Path $runRoot 'metadata-step.ps1'
+[IO.File]::WriteAllText($metadataScript, (Get-StepScript (Join-Path $repoRoot '.github/workflows/release.yml') 'Resolve release metadata'))
+$desktopProject = [xml]::new()
+$desktopProject.XmlResolver = $null
+$desktopProject.Load((Join-Path $repoRoot 'PaperRoute.Desktop/PaperRoute.Desktop.csproj'))
+$statedVersion = @($desktopProject.SelectNodes('/Project/PropertyGroup/Version[not(@Condition)]') | ForEach-Object { $_.InnerText })
+function Test-MetadataStep([string] $Tag, [string[]] $ExpectOutputs, [string] $ExpectRefusal) {
+    $name = "metadata step: tag $Tag on this repository's projects"
+    $saved = @{}
+    try {
+        $outputFile = Join-Path $runRoot ('metadata-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.txt')
+        [IO.File]::WriteAllText($outputFile, '')
+        $environment = @{ GITHUB_EVENT_NAME = 'push'; GITHUB_REF_NAME = $Tag; GITHUB_WORKSPACE = $repoRoot; GITHUB_OUTPUT = $outputFile }
+        foreach ($key in $environment.Keys) { $saved[$key] = [Environment]::GetEnvironmentVariable($key); [Environment]::SetEnvironmentVariable($key, $environment[$key]) }
+        $command = "`$ErrorActionPreference = 'Stop'; try { & $(ConvertTo-Literal $metadataScript); exit 0 } catch { 'REFUSED: ' + `$_.Exception.Message; exit 1 }"
+        $output = @(& pwsh -NoProfile -NonInteractive -WorkingDirectory $repoRoot -Command $command 2>&1 | ForEach-Object { "$_" })
+        $exit = $LASTEXITCODE
+        $written = @([IO.File]::ReadAllLines($outputFile))
+        if ($ExpectRefusal) {
+            $refusals = @($output | Where-Object { $_.StartsWith('REFUSED: ', [StringComparison]::Ordinal) })
+            Add-Result $name ($exit -eq 1 -and $refusals.Count -eq 1 -and $refusals[0].Contains($ExpectRefusal, [StringComparison]::Ordinal) -and $written.Count -eq 0) "exit $exit; $($output -join ' | ')"
+        } else {
+            $missing = @($ExpectOutputs | Where-Object { $written -cnotcontains $_ })
+            Add-Result $name ($exit -eq 0 -and $missing.Count -eq 0) "exit $exit; missing $($missing -join ', '); $($output -join ' | ')"
+        }
+    } catch {
+        Add-Result $name $false $_.Exception.Message
+    } finally {
+        foreach ($key in $saved.Keys) { [Environment]::SetEnvironmentVariable($key, $saved[$key]) }
+    }
+}
+if ($statedVersion.Count -ne 1) {
+    Add-Result 'metadata step: PaperRoute.Desktop.csproj states one version' $false "it states '$($statedVersion -join ', ')'"
+} else {
+    $stated = $statedVersion[0]
+    Write-Host "PaperRoute.Desktop.csproj states $stated."
+    Test-MetadataStep "v$stated" -ExpectOutputs @("version=$stated", "tag=v$stated", "track=$(if ($stated.Contains('-')) { 'preview' } else { 'stable' })",
+        "numeric_version=$(($stated -split '-', 2)[0]).0", "notes_path=docs/releases/$stated.md", 'mode=release', 'identity=release')
+    Test-MetadataStep 'v1.0.1-rc.1' -ExpectRefusal "PaperRoute.Desktop/PaperRoute.Desktop.csproj must state the Version '1.0.1-rc.1' of the tag; it states '$stated'."
+}
+
 $failed = @($results | Where-Object { -not $_.Passed })
 $summary = "Release tag checks: $($results.Count - $failed.Count) passed, $($failed.Count) failed, of $($results.Count)."
 $results | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $runRoot 'report.json') -Encoding utf8NoBOM

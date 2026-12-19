@@ -12,8 +12,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
-    <!-- A trial version, so no trial file can claim the app's version. -->
-    <Version>0.1.0-trial</Version>
+    <!-- The app's version, the first Preview of v1.1: the same three nodes in PaperRoute.ViewModels, PaperRoute.Core and PaperRoute.Platform, where release.yml checks a tag against them (PreviewVersionTests). About, the Diagnostics report and the updater read it from the built assemblies. -->
+    <Version>1.1.0-preview.1</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 

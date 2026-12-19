@@ -10,7 +10,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
-    <Version>0.1.0-trial</Version>
+    <!-- The app's version, as PaperRoute.Desktop.csproj states it; the tests ship nowhere. -->
+    <Version>1.1.0-preview.1</Version>
   </PropertyGroup>
 
   <ItemGroup>
