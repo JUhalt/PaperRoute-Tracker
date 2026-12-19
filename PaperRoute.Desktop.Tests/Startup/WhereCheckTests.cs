@@ -115,11 +115,16 @@ public sealed class WhereCheckTests
         Assert.AreEqual(WhereCheck.NoHomeLine + Environment.NewLine, output.ToString());
     }
 
-    // The real program off Windows, in a child process whose home folder is
+    // The real program on Linux, in a child process whose home folder is
     // new and empty: exit 0, the data folder inside that home, and none of
-    // the folders and files it names exists afterwards. (On Windows the
-    // system's folders do not follow an environment variable, so a child
-    // would read the real profile; the test above covers Windows.)
+    // the folders and files it names exists afterwards. On macOS the child
+    // runs too, but the system gives .NET the user's Library and Documents
+    // folders whatever HOME says (GitHub's Apple silicon runner printed
+    // /Users/runner/Library/Application Support/PaperRoute with HOME moved),
+    // so there the data folder must be the system's own, and the "makes
+    // nothing" part is left to the in-process tests above. (On Windows the
+    // system's folders do not follow an environment variable either, and a
+    // child would read the real profile; the tests above cover Windows.)
     [TestMethod]
     public void TheProgramPrintsAndMakesNothingInAnEmptyHome()
     {
@@ -165,6 +170,15 @@ public sealed class WhereCheckTests
             string[] lines = text.Split(["\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries);
             string[] named = [.. lines.Where(line => s_unixLines.Any(what => line.StartsWith(what + ": ", StringComparison.Ordinal)))];
             Assert.HasCount(s_unixLines.Length, named, report);
+            if (OperatingSystem.IsMacOS())
+            {
+                string system = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
+                    "PaperRoute");
+                Assert.StartsWith("data folder: " + system + " (", named[0], report);
+                return;
+            }
+
             Assert.StartsWith("data folder: " + home + Path.DirectorySeparatorChar, named[0], report);
             foreach (string line in named)
             {
