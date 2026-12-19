@@ -82,7 +82,8 @@ internal static class FirstSaveBackup
     // And the plain copy Restore keeps of a library with no manuscripts.json
     // before it replaces it (RestoreFileName): the core's restore keeps its
     // emergency ZIP only of a library with manuscripts.json, so without this
-    // a library of people and journals alone would be replaced with no copy.
+    // a library of people and journals alone, or of stored files alone,
+    // would be replaced with no copy.
     public const string RestoreCopy = "restore";
 
     // The words the core's proof begins with when a stored file the library
@@ -102,6 +103,17 @@ internal static class FirstSaveBackup
     public static bool HoldsRecords(string dataFolder) =>
         RecordFiles.Any(name => File.Exists(Path.Combine(dataFolder, name)));
 
+    // Whether a restore over a library with no manuscripts.json, whose
+    // emergency ZIP the core skips, would replace anything a person could
+    // want back: any storage file but the storage marker (a record file, or
+    // the previous save of one, which the restore overwrites), or any stored
+    // file in the managed folder outside its removed folder (the restore
+    // keeps only that folder of the managed library it replaces). A data
+    // folder that was lost or reset can leave the stored files alone.
+    public static bool HoldsAnythingToKeep(string dataFolder, string managedFolder) =>
+        StorageFiles.Any(name => name != "schema.json" && File.Exists(Path.Combine(dataFolder, name)))
+        || ManagedEntries(managedFolder).Any();
+
     // The plain copy: every storage file that exists, every managed file
     // that exists under "files" (the removed folder left out, as the core's
     // backup leaves it), and AboutFileName. Written beside the destination
@@ -119,16 +131,9 @@ internal static class FirstSaveBackup
                     archive.CreateEntryFromFile(Path.Combine(dataFolder, name), name, CompressionLevel.Optimal);
                 }
 
-                if (Directory.Exists(managedFolder))
+                foreach ((string file, string entry) in ManagedEntries(managedFolder))
                 {
-                    foreach (string file in Directory.EnumerateFiles(managedFolder, "*", SearchOption.AllDirectories))
-                    {
-                        string[] parts = Path.GetRelativePath(managedFolder, file).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                        if (!string.Equals(parts[0], ManagedLibraryService.RemovedFolderName, ManuscriptPipeline.PathComparison.Comparison))
-                        {
-                            archive.CreateEntryFromFile(file, "files/" + string.Join('/', parts), CompressionLevel.Optimal);
-                        }
-                    }
+                    archive.CreateEntryFromFile(file, entry, CompressionLevel.Optimal);
                 }
 
                 using var about = new StreamWriter(archive.CreateEntry(AboutFileName).Open());
@@ -150,12 +155,34 @@ internal static class FirstSaveBackup
         }
     }
 
+    // Every file in the managed folder but those in its removed folder, with
+    // its entry in a plain copy: under "files", as in the managed library.
+    private static IEnumerable<(string File, string Entry)> ManagedEntries(string managedFolder)
+    {
+        if (!Directory.Exists(managedFolder))
+        {
+            yield break;
+        }
+
+        foreach (string file in Directory.EnumerateFiles(managedFolder, "*", SearchOption.AllDirectories))
+        {
+            string[] parts = Path.GetRelativePath(managedFolder, file).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (!string.Equals(parts[0], ManagedLibraryService.RemovedFolderName, ManuscriptPipeline.PathComparison.Comparison))
+            {
+                yield return (file, "files/" + string.Join('/', parts));
+            }
+        }
+    }
+
     private static string AboutText(string version, string copy) =>
         "PaperRoute " + version
         + (copy == RestoreCopy ? " kept this copy of your library before a restore replaced it." : " kept this copy of your library before its first save to it.") + Environment.NewLine
-        + (copy == PartialCopy
-            ? "A file your library keeps in the PaperRoute Library folder was missing, so it holds every file that was there."
-            : "Your library had no manuscripts yet, so it holds the files your library had: your people and journals, and any saved citations.") + Environment.NewLine
+        + copy switch
+        {
+            PartialCopy => "A file your library keeps in the PaperRoute Library folder was missing, so it holds every file that was there.",
+            RestoreCopy => "Your library had no manuscripts yet, so it holds the files your library had: any people and journals, saved citations, and files in the PaperRoute Library folder.",
+            _ => "Your library had no manuscripts yet, so it holds the files your library had: your people and journals, and any saved citations.",
+        } + Environment.NewLine
         + "Restore Backup... does not take this copy. To take a file back, close PaperRoute and copy the file from this ZIP into your library's data folder (a file in the files folder goes into the PaperRoute Library folder)." + Environment.NewLine;
 
     // Whether this version has made its backup of this library already.
@@ -218,6 +245,16 @@ internal static class FirstSaveBackup
         + Reason(failure)
         + ", so nothing in your library was changed.";
 
+    // The core's own account of a restore that failed during the swap
+    // (RestoreFailedException), which names no emergency ZIP when the
+    // library had no manuscripts.json, with the place of the copy kept first
+    // (RestoreCopy), in the words the core uses for its own ZIP.
+    public static string RestoreFailedMessage(string coreMessage, string copy) =>
+        coreMessage
+        + Environment.NewLine + Environment.NewLine
+        + "A copy of your library from just before the restore is at:"
+        + Environment.NewLine + copy;
+
     private static string Reason(Exception failure) => failure switch
     {
         IOException io when IsDiskFull(io) => "because the disk is full",
@@ -257,3 +294,8 @@ internal sealed record FirstSaveEntry(string Library, string Version, string Bac
 // message is FirstSaveBackup.FailureSentence, or for a restore
 // FirstSaveBackup.RestoreFailureSentence.
 internal sealed class FirstSaveBackupException(string message, Exception inner) : Exception(message, inner);
+
+// A restore that failed during the swap after the copy before it
+// (FirstSaveBackup.RestoreCopy) was kept: the core's own account, inner,
+// with the copy's place added (FirstSaveBackup.RestoreFailedMessage).
+internal sealed class RestoreFailedAfterCopyException(string message, Exception inner) : Exception(message, inner);

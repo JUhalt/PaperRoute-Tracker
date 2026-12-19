@@ -111,9 +111,32 @@ internal sealed class OwnLibraryFolder : IDisposable
         }
     }
 
+    // A library whose data folder was lost or reset while the managed library
+    // kept its stored files: the storage marker alone in the data folder, and
+    // one stored file under the managed library root (StoredVersionFile).
+    public static OwnLibraryFolder StoredFilesOnly()
+    {
+        var folder = new OwnLibraryFolder();
+        try
+        {
+            folder.Ready();
+            string stored = Path.Combine(folder.ManagedLibraryRoot, Guid.NewGuid().ToString("N"), "versions", Guid.NewGuid().ToString("N"), "Draft 1.docx");
+            Directory.CreateDirectory(Path.GetDirectoryName(stored)!);
+            File.WriteAllText(stored, "The first draft, stored in the library before its data folder was lost.");
+            folder.StoredVersionFile = stored;
+            return folder;
+        }
+        catch
+        {
+            folder.Dispose();
+            throw;
+        }
+    }
+
     public string AuthorsFile => Path.Combine(DataFolder, "authors.json");
 
-    // The stored copy of the first manuscript's version (WithStoredVersion).
+    // The stored copy of the first manuscript's version (WithStoredVersion),
+    // or the stored file a lost data folder left (StoredFilesOnly).
     public string StoredVersionFile { get; private set; } = string.Empty;
 
     // A library whose manuscripts.json is cut in half, with no previous save
