@@ -75,6 +75,14 @@
   <x:Double x:Key="CardTitleHeight">36</x:Double>
   <!-- Fluent's own text size for buttons, boxes and lists (14 by default), set to the body size. -->
   <x:Double x:Key="ControlContentThemeFontSize">13</x:Double>
+  <!--
+    Technical text, such as the Diagnostics report: today's Consolas
+    (DiagnosticsForm.vb:90, StartupFailureForm.vb:356, TitlePageImportForm.vb:135)
+    on Windows, then the monospace family each other system ships: Menlo on
+    macOS, DejaVu Sans Mono or Liberation Mono on most Linux desktops, Noto
+    Sans Mono elsewhere, and the system's own monospace name last.
+  -->
+  <FontFamily x:Key="TechnicalFontFamily">Consolas, Menlo, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace</FontFamily>
 
   <!-- Motion: a hover eases over 100 ms (UiMotion.vb:31-33). ATimeSpanTokenDrivesATransition shows a transition takes it. -->
   <x:TimeSpan x:Key="HoverDuration">0:0:0.1</x:TimeSpan>

@@ -8,8 +8,8 @@
     Diagnostics window (DiagnosticsForm.vb:45-176) on the General tab. Its line
     says what the report is (the help line's first sentence); Show opens
     today's content under it: the help line's second sentence, so the first
-    is not said twice, the read-only report (no wrapping, both scroll bars, opening with
-    nothing selected), then Open Data Folder, Save Report... and Copy Report
+    is not said twice, the read-only report in the technical font (no
+    wrapping, both scroll bars, opening with nothing selected), then Open Data Folder, Save Report... and Copy Report
     at the right in today's order, and the note line that says what the last
     of them did. The view gives the model the window's clipboard, save picker
     and launcher (WindowAboutPlatform) unless a test gave one.

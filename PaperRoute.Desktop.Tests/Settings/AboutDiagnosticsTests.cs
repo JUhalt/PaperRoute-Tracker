@@ -739,6 +739,41 @@ public sealed class AboutDiagnosticsTests : StorageCheckedTests
         Assert.AreNotEqual("0", current, "This core's schema is a real version.");
     }
 
+    // The report box draws in the technical font, a monospace family with a
+    // name each system has (Consolas on Windows, Menlo on macOS, DejaVu Sans
+    // Mono on Ubuntu), so the report's lines read as today's Consolas did
+    // (DiagnosticsForm.vb:90); the join's check found it in Inter. The box's
+    // own family is the token's, and the help line beside it keeps Inter.
+    [TestMethod]
+    public void TheReportBoxIsMonospace()
+    {
+        (FontFamily box, FontFamily help, object? token) = Headless.Run(() =>
+        {
+            var view = (SettingsPageView)AboutDiagnosticsSurfaces.DiagnosticsOpen(new MemorySession([], Papers.Today));
+            var window = new Window { Width = DefaultWidth, Height = DefaultHeight, Content = view };
+            window.Show();
+            try
+            {
+                Dispatcher.UIThread.RunJobs();
+                TextBlock line = view.GetVisualDescendants().OfType<TextBlock>()
+                    .Single(block => block.Text == DiagnosticsSectionViewModel.PrivacyText);
+                window.TryFindResource("TechnicalFontFamily", window.ActualThemeVariant, out object? found);
+                return (Named<TextBox>(view, "DiagnosticsReportBox").FontFamily, line.FontFamily, found);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        string[] names = [.. box.FamilyNames];
+        Assert.AreEqual(token, box, "The report box does not take TechnicalFontFamily.");
+        CollectionAssert.IsSubsetOf(new[] { "Consolas", "Menlo", "DejaVu Sans Mono" }, names,
+            "The report box's family lacks a monospace face of Windows, macOS or Ubuntu: " + string.Join(", ", names));
+        Assert.AreEqual("Consolas", box.FamilyNames.PrimaryFamilyName, "Windows draws the report in today's Consolas.");
+        Assert.AreEqual("Inter", help.FamilyNames.PrimaryFamilyName, "The help line beside the box left Inter.");
+    }
+
     // The report's "Storage schema:" line for the facts of this process now.
     private static string SchemaLine()
     {

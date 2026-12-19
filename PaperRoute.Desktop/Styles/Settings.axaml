@@ -158,9 +158,10 @@
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <!-- Today's report box: read-only, no wrapping, scrolling both ways, about as tall as today's window left it. -->
+  <!-- Today's report box: read-only, no wrapping, scrolling both ways, about as tall as today's window left it, in today's monospace (the technical font), so its columns line up. -->
   <Style Selector="TextBox.diagnostics-report">
     <Setter Property="Height" Value="260" />
+    <Setter Property="FontFamily" Value="{DynamicResource TechnicalFontFamily}" />
     <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
     <Setter Property="VerticalContentAlignment" Value="Top" />
   </Style>
