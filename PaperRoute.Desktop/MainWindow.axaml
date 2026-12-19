@@ -41,12 +41,17 @@
     <Border x:Name="Rail" Grid.Row="1" Grid.RowSpan="2" Classes="rail-column" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="0">
       <Grid RowDefinitions="Auto,*,Auto">
 
-        <!-- Brand: the logo, the name, the tagline and the library summary (Form1.Shell.vb:139-213). -->
+        <!-- Brand: the logo, the name, the tagline and the library summary (Form1.Shell.vb:139-213).
+             The logo and the name, double-clicked, open About (Form1.Shell.vb:158-177); the logo has today's name and tooltip.
+             The name is read as its text, as a text block's is. -->
         <Grid Margin="0,0,0,18" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
-          <Image Grid.RowSpan="3" Width="30" Height="30" Margin="5,0,8,0" VerticalAlignment="Center"
+          <Image x:Name="RailLogo" Grid.RowSpan="3" Width="30" Height="30" Margin="5,0,8,0" VerticalAlignment="Center"
                  Source="/Assets/PaperRoute.png"
-                 AutomationProperties.Name="PaperRoute logo" />
-          <TextBlock Grid.Column="1" Classes="rail-brand" Text="PaperRoute" />
+                 ToolTip.Tip="Double-click for About PaperRoute"
+                 DoubleTapped="OnBrandDoubleTapped"
+                 AutomationProperties.Name="PaperRoute logo. Double-click for About PaperRoute." />
+          <TextBlock x:Name="RailBrand" Grid.Column="1" Classes="rail-brand" Text="PaperRoute"
+                     DoubleTapped="OnBrandDoubleTapped" />
           <TextBlock Grid.Column="1" Grid.Row="1" Margin="0,1,0,0" Classes="rail-tagline" Text="{Binding Tagline}" />
           <TextBlock x:Name="RailSummary" Grid.Column="1" Grid.Row="2" Margin="0,2,0,0" Classes="rail-summary"
                      Text="{Binding RailSummary}" IsVisible="{Binding RailSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

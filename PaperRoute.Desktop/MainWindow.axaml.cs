@@ -383,6 +383,18 @@ public partial class MainWindow : Window
         _ => 0,
     };
 
+    // The rail's logo or name, double-clicked, opens About (Form1.Shell.vb:164,
+    // 177; target map row 34): the shell's own move to Settings, tab General,
+    // with the About section open, as the Mac's application menu asks it.
+    private void OnBrandDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (DataContext is ShellViewModel shell && shell.OpenAboutCommand.CanExecute(null))
+        {
+            shell.OpenAboutCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
     // The rail's six page items, in order.
     private List<RadioButton> RailPageButtons() => [.. RailPages.GetVisualDescendants().OfType<RadioButton>()];
 

@@ -37,7 +37,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     // The window title, today's for the example window (Form1.vb:294-303;
     // shell design 3.1 row 1). Nothing marks it apart from the Windows Forms
     // app's: the two programs' process names differ.
-    public const string ExampleWindowTitle = "PaperRoute Tracker - Example Library";
+    public const string ExampleWindowTitle = ProductInfo.ProductName + " - Example Library";
 
     // The banner's accessible name, as today's (Form1.Example.vb:48).
     public const string ExampleBannerName = "Example library";

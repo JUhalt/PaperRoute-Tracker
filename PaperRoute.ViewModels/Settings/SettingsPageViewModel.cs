@@ -260,6 +260,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
     {
         ArgumentNullException.ThrowIfNull(request);
         SelectedTabIndex = TabIndexFor(request.Section);
+        OpenTheSectionNamed(request.Section);
         if (!_listening)
         {
             _services.Session.LibraryChanged += OnLibraryChanged;

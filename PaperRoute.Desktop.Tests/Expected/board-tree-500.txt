@@ -13,8 +13,8 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
           None | name="" | help="" | id="Rail" | tabstop=no | tab=-
             None | name="" | help="" | id="" | tabstop=no | tab=-
               None | name="" | help="" | id="" | tabstop=no | tab=-
-                Image | name="PaperRoute logo" | help="" | id="" | tabstop=no | tab=-
-                Text | name="PaperRoute" | help="" | id="" | tabstop=no | tab=-
+                Image | name="PaperRoute logo. Double-click for About PaperRoute." | help="Double-click for About PaperRoute" | id="RailLogo" | tabstop=no | tab=-
+                Text | name="PaperRoute" | help="" | id="RailBrand" | tabstop=no | tab=-
                 Text | name="Track • Submit • Publish" | help="" | id="" | tabstop=no | tab=-
                 Text | name="500 manuscripts" | help="" | id="RailSummary" | tabstop=no | tab=-
               List | name="Pages" | help="" | id="RailPages" | tabstop=no | tab=-

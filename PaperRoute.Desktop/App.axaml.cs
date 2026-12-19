@@ -135,9 +135,12 @@ public partial class App : Application
     // and its item "Hide PaperRoute Tracker" (AvaloniaNativeMenuExporter.cs:156).
     // On Linux it names the application to AT-SPI, which Orca reads
     // (ApplicationAtSpiNode.cs:18-19), and to the input method over D-Bus.
+    // On a Mac the application menu is the app's own (Shell.AppMenu): About
+    // and Settings, then macOS's items, with nothing named Avalonia.
     public override void Initialize()
     {
         Name = ProductInfo.ProductName;
+        Shell.AppMenu.Give(this, OperatingSystem.IsMacOS(), () => (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow?.DataContext as ShellViewModel);
         AvaloniaXamlLoader.Load(this);
         if (ThemeTokens.AddDerivedToAll(Resources) == 0)
         {

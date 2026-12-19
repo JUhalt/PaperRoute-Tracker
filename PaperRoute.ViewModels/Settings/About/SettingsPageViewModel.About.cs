@@ -24,6 +24,22 @@ public sealed partial class SettingsPageViewModel
 
     public DiagnosticsSectionViewModel Diagnostics => _diagnostics ??= MakeDiagnostics();
 
+    // A request that names About or Diagnostics (the rail's logo, the Mac's
+    // application menu) opens that section on the tab General, as today's
+    // About and Diagnostics windows opened in front. Any other leaves both
+    // as they are.
+    private void OpenTheSectionNamed(string? section)
+    {
+        if (string.Equals(section, AboutSection, StringComparison.OrdinalIgnoreCase))
+        {
+            About.IsOpen = true;
+        }
+        else if (string.Equals(section, DiagnosticsSection, StringComparison.OrdinalIgnoreCase))
+        {
+            Diagnostics.IsOpen = true;
+        }
+    }
+
     private DiagnosticsSectionViewModel MakeDiagnostics()
     {
         var diagnostics = new DiagnosticsSectionViewModel(() => _services.Session.Settings, workingOffline: () => _services.Online.IsWorkingOffline);
