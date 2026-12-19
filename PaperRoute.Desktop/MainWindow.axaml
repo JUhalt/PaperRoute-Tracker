@@ -48,10 +48,10 @@
           <Image x:Name="RailLogo" Grid.RowSpan="3" Width="30" Height="30" Margin="5,0,8,0" VerticalAlignment="Center"
                  Source="/Assets/PaperRoute.png"
                  ToolTip.Tip="Double-click for About PaperRoute"
-                 DoubleTapped="OnBrandDoubleTapped"
+                 PointerPressed="OnBrandPressed"
                  AutomationProperties.Name="PaperRoute logo. Double-click for About PaperRoute." />
           <TextBlock x:Name="RailBrand" Grid.Column="1" Classes="rail-brand" Text="PaperRoute"
-                     DoubleTapped="OnBrandDoubleTapped" />
+                     PointerPressed="OnBrandPressed" />
           <TextBlock Grid.Column="1" Grid.Row="1" Margin="0,1,0,0" Classes="rail-tagline" Text="{Binding Tagline}" />
           <TextBlock x:Name="RailSummary" Grid.Column="1" Grid.Row="2" Margin="0,2,0,0" Classes="rail-summary"
                      Text="{Binding RailSummary}" IsVisible="{Binding RailSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

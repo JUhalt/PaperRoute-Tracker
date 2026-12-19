@@ -386,9 +386,16 @@ public partial class MainWindow : Window
     // The rail's logo or name, double-clicked, opens About (Form1.Shell.vb:164,
     // 177; target map row 34): the shell's own move to Settings, tab General,
     // with the About section open, as the Mac's application menu asks it.
-    private void OnBrandDoubleTapped(object? sender, TappedEventArgs e)
+    // The second press of a left double-click, not the toolkit's double-tap
+    // gesture, which comes even when the library's wait has held the presses
+    // (design W-2), as the Library's and the Route's double-clicks do.
+    private void OnBrandPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (DataContext is ShellViewModel shell && shell.OpenAboutCommand.CanExecute(null))
+        if (e.ClickCount % 2 == 0
+            && sender is Visual part
+            && e.GetCurrentPoint(part).Properties.IsLeftButtonPressed
+            && DataContext is ShellViewModel shell
+            && shell.OpenAboutCommand.CanExecute(null))
         {
             shell.OpenAboutCommand.Execute(null);
             e.Handled = true;
