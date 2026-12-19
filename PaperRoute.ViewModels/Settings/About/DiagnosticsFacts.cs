@@ -35,7 +35,7 @@ public sealed record DiagnosticsFacts
 
     public required string StorageProfile { get; init; }
 
-    // The storage marker's version, or today's "Could not be read".
+    // The library's storage schema (SchemaVersionText), or today's "Could not be read".
     public required string SchemaVersion { get; init; }
 
     public bool OpenAlexKeyStored { get; init; }
@@ -161,13 +161,24 @@ public sealed record DiagnosticsFacts
         }
     }
 
-    // Start-up can fail on this very file, so the report says so rather than
-    // failing with it (DiagnosticsForm.vb:299-310).
+    // The storage schema of the library this process has open: the version
+    // its marker (the data folder's schema.json, SchemaFilePath) holds. A
+    // library with no marker has this core's version, the one the core's
+    // storage step writes for it (StorageMigrationService.EnsureSchemaVersion)
+    // and a backup of it records (PortableBackupService): the new
+    // interface's example is written by this core's seed with no marker, as
+    // the trial never runs the storage step, and the core's ReadSchemaVersion
+    // reads a missing marker as 0, which no library has. Start-up can fail on
+    // this very file, so the report says so rather than failing with it
+    // (DiagnosticsForm.vb:299-310).
     private static string SchemaVersionText()
     {
         try
         {
-            return StorageMigrationService.ReadSchemaVersion().ToString(CultureInfo.InvariantCulture);
+            int version = File.Exists(StorageMigrationService.SchemaFilePath())
+                ? StorageMigrationService.ReadSchemaVersion()
+                : StorageMigrationService.CurrentSchemaVersion;
+            return version.ToString(CultureInfo.InvariantCulture);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

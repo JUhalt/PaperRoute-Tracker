@@ -686,6 +686,68 @@ public sealed class AboutDiagnosticsTests : StorageCheckedTests
         Assert.AreEqual(1, drawn.Count(text => text == DiagnosticsSectionViewModel.PrivacyText), "The help line's second sentence is not shown once.");
     }
 
+    // The report's "Storage schema:" names the schema of the library this
+    // process has open, read where the core reads it (the data root's
+    // data\schema.json). The example, written as the new interface's seed
+    // writes it (the core's files, no marker), is this core's schema, not 0,
+    // the core's answer for a missing marker (the join's check read "Storage
+    // schema: 0" on the example). A library whose marker says 7 is 7, one
+    // that holds this core's version says it, and a marker that cannot be
+    // read says so.
+    [TestMethod]
+    public void TheReportNamesTheOpenLibrarysSchema()
+    {
+        string current = StorageMigrationService.CurrentSchemaVersion.ToString(CultureInfo.InvariantCulture);
+        string? rootBefore = StorageEnvironment.RootOverride;
+        var seen = new List<string>();
+        try
+        {
+            StorageEnvironment.RootOverride = Path.Combine(_root, "example-profile");
+            LargeLibraryFixture.WriteExample(StorageMigrationService.CurrentDataRoot());
+            Assert.IsTrue(File.Exists(Path.Combine(StorageMigrationService.CurrentDataRoot(), "data", "manuscripts.json")), "The example was not written where the core reads it.");
+            Assert.IsFalse(File.Exists(StorageMigrationService.SchemaFilePath()), "The example's seed writes no marker; this test needs none.");
+            Assert.AreEqual(0, StorageMigrationService.ReadSchemaVersion(), "The core reads a missing marker as 0.");
+            seen.Add("example " + SchemaLine());
+
+            StorageEnvironment.RootOverride = Path.Combine(_root, "older-profile");
+            string marker = StorageMigrationService.SchemaFilePath();
+            Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
+            File.WriteAllText(marker, "{\"SchemaVersion\":7}");
+            seen.Add("older " + SchemaLine());
+
+            File.WriteAllText(marker, "{\"SchemaVersion\":" + current + "}");
+            seen.Add("current " + SchemaLine());
+
+            File.WriteAllText(marker, "{\"SchemaVersion\":");
+            seen.Add("unreadable " + SchemaLine());
+        }
+        finally
+        {
+            StorageEnvironment.RootOverride = rootBefore;
+        }
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "example Storage schema: " + current,
+                "older Storage schema: 7",
+                "current Storage schema: " + current,
+                "unreadable Storage schema: " + DiagnosticsReport.CouldNotBeReadText,
+            },
+            seen,
+            string.Join(Environment.NewLine, seen));
+        Assert.AreNotEqual("0", current, "This core's schema is a real version.");
+    }
+
+    // The report's "Storage schema:" line for the facts of this process now.
+    private static string SchemaLine()
+    {
+        DiagnosticsFacts facts = DiagnosticsFacts.ForThisProcess();
+        string line = DiagnosticsReport.Build(facts, null).Split(Environment.NewLine).Single(text => text.StartsWith("Storage schema: ", StringComparison.Ordinal));
+        Assert.AreEqual("Storage schema: " + facts.SchemaVersion, line, "The report's line is not the facts' schema.");
+        return line;
+    }
+
     private static SettingsPageViewModel Page(ILibrarySession session) => new SettingsHarness(session).Page;
 
     // Facts of a made-up copy, with no folder or name of this computer's.
