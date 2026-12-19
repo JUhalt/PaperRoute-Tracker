@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.Platform;
+using PaperRoute.ViewModels.Settings.About;
 using PaperRoute.ViewModels.Startup;
 using PaperRoute.ViewModels.Startup.OwnLibrary;
 
@@ -27,6 +28,11 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     private readonly string _dataDirectory;
     private readonly string _managedDirectory;
     private readonly string _settingsDirectory;
+
+    // Whether this session made, or found already made, this version's one
+    // backup of a person's own library before its first save to it
+    // (FirstSaveBackup, PREVIEW1). Set on the worker, by one write at a time.
+    private bool _firstSaveBackupDone;
 
     // Work done once, off the interface thread, before the first read: the
     // example's seed (TrialStartup). Null when there is none, or once done.
@@ -738,10 +744,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // of folders a file in use kept in place.
     private string SaveLibrary(ManuscriptRepository repository, List<Manuscript> library)
     {
-        if (IsReadOnly)
-        {
-            throw new InvalidOperationException("This library cannot be saved.");
-        }
+        BeforeLibraryWrite();
 
         // Lock 3's library write (shell design 2.6 rule 9): only for a kind
         // that may save, into the data and managed folders this session was
@@ -793,10 +796,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // never dropped, journals included.
     private AuthorLibraryData WriteAuthors(LibraryChanges added)
     {
-        if (IsReadOnly)
-        {
-            throw new InvalidOperationException("This library cannot be saved.");
-        }
+        BeforeLibraryWrite();
 
         var authors = new AuthorLibraryRepository(_dataDirectory);
         AuthorLibraryData onDisk = authors.Load();
@@ -1059,6 +1059,70 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         return destination;
     }
 
+    // The version of this app, which names the backup before the first save
+    // to a person's own library and its record (FirstSaveBackup): the one
+    // About shows. A test sets another to stand for a later version.
+    internal string AppVersion { get; set; } = AboutSectionViewModel.ProgramVersion();
+
+    // Before every write of the library's own files (SaveLibrary, WriteAuthors,
+    // WriteAuthorLibrary), on the worker: refused for a kind that cannot save;
+    // and for a person's own library, the first write of this version waits
+    // for its one backup (FirstSaveBackup, PREVIEW1). A backup that cannot be
+    // made refuses the write with one sentence that says why and that nothing
+    // was changed; the next write tries again. Settings and recovery drafts
+    // are the app's own files, not the library's, and do not wait for it.
+    private void BeforeLibraryWrite()
+    {
+        if (IsReadOnly)
+        {
+            throw new InvalidOperationException("This library cannot be saved.");
+        }
+
+        if (Kind != LibraryKind.Own || _firstSaveBackupDone)
+        {
+            return;
+        }
+
+        // Already made by an earlier session of this version, or nothing to
+        // keep yet: a library with no library file has nothing 1.0.x wrote.
+        if (FirstSaveBackup.IsMade(_settingsDirectory, _dataDirectory, AppVersion)
+            || !File.Exists(Path.Combine(_dataDirectory, "manuscripts.json")))
+        {
+            _firstSaveBackupDone = true;
+            return;
+        }
+
+        string backup = BackUpBeforeFirstSave();
+        _firstSaveBackupDone = true;
+        FirstSaveBackup.Record(_settingsDirectory, _dataDirectory, AppVersion, backup, ManuscriptPipeline.CoreClock.Now.ToUniversalTime());
+    }
+
+    // The one backup (the lifted ban on PortableBackupService), as the Backup
+    // command makes it, of the library as it is on disk (a fresh read, not
+    // the session's edits), into the data folder's backups folder, where
+    // 1.0.x keeps its own safety copies. Returns its path.
+    private string BackUpBeforeFirstSave()
+    {
+        try
+        {
+            string folder = FirstSaveBackup.BackupsFolder(_dataDirectory);
+            Directory.CreateDirectory(folder);
+            string destination = FirstSaveBackup.FreePath(folder, AppVersion, ManuscriptPipeline.CoreClock.Now);
+            var onDisk = new ManuscriptRepository(_dataDirectory, _managedDirectory);
+            List<Manuscript> library = onDisk.Load();
+
+            // The backup before this version's first save to a person's own library: it reads the library and writes only its ZIP in the data folder's backups folder.
+#pragma warning disable RS0030
+            new PortableBackupService(_managedDirectory).CreateBackup(destination, library, onDisk);
+#pragma warning restore RS0030
+            return destination;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            throw new FirstSaveBackupException(FirstSaveBackup.FailureSentence(ex), ex);
+        }
+    }
+
     // The backup read and checked (the lifted ban on PortableRestoreService):
     // extracted into the temporary folder to count what it holds, then removed.
     private BackupInspection Inspect(string backupZipPath)
@@ -1141,10 +1205,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // was given: inside the temporary folder, or the person's own (OpenOwn).
     private AuthorLibraryData WriteAuthorLibrary(AuthorLibraryData library)
     {
-        if (IsReadOnly)
-        {
-            throw new InvalidOperationException("This library cannot be saved.");
-        }
+        BeforeLibraryWrite();
 
         // The journal library's save (#431): the session's own author library, written whole, as today's Journals page writes it (JournalLibraryForm.vb:760).
 #pragma warning disable RS0030
