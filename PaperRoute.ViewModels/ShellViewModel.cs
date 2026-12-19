@@ -36,8 +36,12 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
     // The window title, today's for the example window (Form1.vb:294-303;
     // shell design 3.1 row 1). Nothing marks it apart from the Windows Forms
-    // app's: the two programs' process names differ.
-    public const string ExampleWindowTitle = ProductInfo.ProductName + " - Example Library";
+    // app's: the two programs' process names differ. It stays one string
+    // literal, ProductInfo.ProductName's text and " - Example Library",
+    // because CI's packed-start judge reads it from this file
+    // (.github/scripts/Test-AppImageStart.ps1, Get-SourceConstant);
+    // WindowFrameTests checks it against the window's own title.
+    public const string ExampleWindowTitle = "PaperRoute Tracker - Example Library";
 
     // The banner's accessible name, as today's (Form1.Example.vb:48).
     public const string ExampleBannerName = "Example library";
