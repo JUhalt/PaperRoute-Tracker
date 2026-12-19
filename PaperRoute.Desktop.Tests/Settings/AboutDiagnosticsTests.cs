@@ -659,7 +659,7 @@ public sealed class AboutDiagnosticsTests : StorageCheckedTests
     {
         Assert.AreEqual(
             "Safe technical information for troubleshooting. Manuscript titles, notes, reviewer comments, and document contents are not included.",
-            DiagnosticsSectionViewModel.Summary + " " + DiagnosticsSectionViewModel.PrivacyText,
+            string.Join(" ", DiagnosticsSectionViewModel.Summary, DiagnosticsSectionViewModel.PrivacyText),
             "The two sentences are not today's help line.");
 
         string[] drawn = Headless.Run(() =>
