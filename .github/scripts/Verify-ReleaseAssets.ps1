@@ -185,8 +185,21 @@ function Complete-Stage {
     $lines = @(Get-ChildItem -LiteralPath $stageRoot -File | Sort-Object Name | ForEach-Object {
         '{0}  {1}' -f (Get-Hash $_.FullName), $_.Name
     })
-    [IO.File]::WriteAllLines((Join-Path $stageRoot 'SHA256SUMS.txt'), [string[]] $lines, $utf8)
+    # Each line ends in one LF, the last too, never in CR LF as WriteAllLines
+    # writes them on Windows: the notes tell Linux users to run sha256sum -c,
+    # which before GNU coreutils 9.0 reads a CR as part of each name.
+    [IO.File]::WriteAllText((Join-Path $stageRoot 'SHA256SUMS.txt'), (-join @($lines | ForEach-Object { "$_`n" })), $utf8)
     if ($env:GITHUB_OUTPUT) { "release_id=$ExpectedReleaseId" >> $env:GITHUB_OUTPUT }
+}
+
+# Verify: the lines of the uploaded SHA256SUMS.txt. A file with a CR is
+# refused, so that a change back to CR LF fails the run before it reaches
+# people who run sha256sum -c on Linux.
+function Get-ChecksumLines([string] $Path) {
+    if ([Array]::IndexOf([IO.File]::ReadAllBytes($Path), [byte] 13) -ge 0) {
+        throw 'SHA256SUMS.txt holds a carriage return, which sha256sum -c before GNU coreutils 9.0 reads as part of the file name; each line must end in LF alone.'
+    }
+    return @(Get-Content -LiteralPath $Path)
 }
 
 # Every row (VF1), Verify: each line of the uploaded SHA256SUMS.txt is read, so
@@ -478,7 +491,7 @@ if ($Mode -eq 'Stage' -and $rowsMode) {
         }
         Write-Host "$hash  $($file.Name)"
     }
-    $checksumLines = @(Get-Content -LiteralPath (Join-Path $downloadRoot 'SHA256SUMS.txt'))
+    $checksumLines = @(Get-ChecksumLines (Join-Path $downloadRoot 'SHA256SUMS.txt'))
     if ($rowsMode) { Assert-ChecksumLines $checksumLines @($expectedFiles | Where-Object Name -cne 'SHA256SUMS.txt') }
     $expectedLines = @($expectedFiles | Where-Object Name -cne 'SHA256SUMS.txt' | Sort-Object Name | ForEach-Object {
         '{0}  {1}' -f (Get-Hash $_.FullName), $_.Name

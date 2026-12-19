@@ -42,9 +42,9 @@ $results = [Collections.Generic.List[object]]::new()
 Write-Host ('Release asset verifier self-test: PowerShell {0} ({1}) on {2}' -f $PSVersionTable.PSVersion, $PSVersionTable.PSEdition,
     [Runtime.InteropServices.RuntimeInformation]::OSDescription)
 # The number of Run-Case calls below: 25 for today's Windows row, 2 that show
-# that a call without -Matrix is today's, 53 for every row (VF1), and 13 for
-# the release job (RW2B).
-$definedCases = 94
+# that a call without -Matrix is today's, 54 for every row (VF1), 13 for the
+# release job (RW2B), and 2 for SHA256SUMS.txt's line ends.
+$definedCases = 96
 
 function Write-Bytes([string] $Path, [byte[]] $Bytes) {
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Path))
@@ -1003,6 +1003,32 @@ Run-Case 'job-no-release-carries-the-tag' {
     param($c)
     [void] (Get-DraftId -Release $someReleases -Tag 'rehearsal-13')
 } "*Rule 'one draft': 0 releases carry the tag 'rehearsal-13'*"
+
+# ------------------------------------------------ SHA256SUMS.txt's line ends
+
+# The notes tell Linux users to run sha256sum -c, which before GNU coreutils
+# 9.0 reads a CR as part of each name: Stage ends every line in one LF, the
+# last too, with no byte order mark, and Verify refuses a file with CR LF.
+Run-Case 'rows-staged-checksums-end-every-line-in-lf' {
+    param($c)
+    Invoke-RowsVerifier $c Stage
+    $bytes = [IO.File]::ReadAllBytes((Join-Path $c.Stage 'SHA256SUMS.txt'))
+    if ([Array]::IndexOf($bytes, [byte] 13) -ge 0) { throw 'Stage wrote SHA256SUMS.txt with a CR.' }
+    if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { throw 'Stage wrote SHA256SUMS.txt with a byte order mark.' }
+    $wanted = -join @(Get-ChildItem -LiteralPath $c.Stage -File | Where-Object Name -cne 'SHA256SUMS.txt' | Sort-Object Name | ForEach-Object {
+        '{0}  {1}{2}' -f (Byte-Hash ([IO.File]::ReadAllBytes($_.FullName))), $_.Name, "`n"
+    })
+    if ($utf8.GetString($bytes) -cne $wanted) { throw 'Stage did not write SHA256SUMS.txt as one line for each other staged file, each ending in one LF.' }
+}
+Run-Case 'rows-uploaded-checksums-with-crlf-line-ends' {
+    param($c)
+    # As WriteAllLines wrote SHA256SUMS.txt on the Windows runner before.
+    Invoke-RowsVerifier $c Stage
+    $checksum = Join-Path $c.Stage 'SHA256SUMS.txt'
+    Write-Bytes $checksum (Text-Bytes ((@(Get-Content -LiteralPath $checksum) -join "`r`n") + "`r`n"))
+    Publish-LocalStageToMock $c
+    Invoke-RowsVerifier $c Verify
+} '*SHA256SUMS.txt holds a carriage return, which sha256sum -c before GNU coreutils 9.0 reads as part of the file name; each line must end in LF alone.*'
 
 $report = [ordered]@{
     SourceScript = $sourceScript; SourceSha256 = (Get-FileHash -LiteralPath $sourceScript -Algorithm SHA256).Hash
