@@ -813,6 +813,61 @@ public sealed class DraftNoticeTests : StorageCheckedTests
             string.Join(Environment.NewLine, seen));
     }
 
+    // W2 (a), the window's close: after an error kept a draft, an ordinary
+    // close asks the page once; Cancel keeps the window and the draft, No
+    // closes and deletes it, and the closed window ends the session's drafts.
+    [TestMethod]
+    public async Task AnOrdinaryCloseAsksAndItsAnswerEndsTheDraft()
+    {
+        Manuscript paper = Papers.Paper("A Study of Tests");
+        var rig = await Rig.Start(_data, paper);
+        ManuscriptEditorViewModel page = await rig.Open(paper.Id);
+        var questions = new ScriptedInteractions();
+        page.PageInteractions = questions;
+        rig.Overview.TitleText.Text = "Typed before the error";
+        Assert.IsTrue(rig.ErrorPath().WriteDraft(RecoveryReasons.Error));
+
+        questions.Answers.Enqueue(SaveChoice.Cancel);
+        Assert.IsFalse(await rig.Shell.CloseAsync(CloseKind.Ordinary), "Cancel let the window close.");
+        Assert.IsTrue(File.Exists(MainFile), "Cancel deleted the draft.");
+
+        questions.Answers.Enqueue(SaveChoice.No);
+        Assert.IsTrue(await rig.Shell.CloseAsync(CloseKind.Ordinary), "No kept the window open.");
+        Assert.IsFalse(File.Exists(MainFile), "No left the draft.");
+        rig.Shell.DraftsAtWindowClosed();
+
+        Assert.HasCount(2, questions.Questions, "The page was not asked once for each close.");
+        Assert.IsTrue(rig.Drafts.HasEnded, "The closed window left the session's drafts going.");
+        Assert.IsFalse(rig.Drafts.WriteFrom(rig.Page, RecoveryReasons.Shutdown), "A draft was written after the close.");
+    }
+
+    // W2 (b), a SIGTERM: the shell's shutdown close writes the page's draft
+    // through the shell's drafts and asks nothing; the app then ends once with
+    // 0, and its forced end closes the window with an ordinary close, which
+    // asks nothing either and keeps the draft for the next start.
+    [TestMethod]
+    public async Task ASigtermKeepsTheDraftAndAsksNothing()
+    {
+        Manuscript paper = Papers.Paper("A Study of Tests");
+        var rig = await Rig.Start(_data, paper);
+        ManuscriptEditorViewModel page = await rig.Open(paper.Id);
+        var questions = new ScriptedInteractions();
+        page.PageInteractions = questions;
+        rig.Overview.TitleText.Text = "Typed before the signal";
+        var ended = new List<int>();
+        using var errors = new InterfaceErrors(() => null, ended.Add);
+
+        await errors.CloseAsAShutdownAsync(rig.Shell);
+        ValueTask<bool> forced = rig.Shell.CloseAsync(CloseKind.Ordinary);
+        rig.Shell.DraftsAtWindowClosed();
+
+        Assert.IsTrue(forced.IsCompleted, "The forced end's close waited.");
+        Assert.IsEmpty(questions.Questions, "The SIGTERM's close asked the page.");
+        CollectionAssert.AreEqual(new[] { 0 }, ended.ToArray(), "The app did not end once with 0.");
+        RecoveryDraft? draft = ReadMain();
+        Assert.AreEqual(("Typed before the signal", RecoveryReasons.Shutdown), (draft?.Manuscript.Title, draft?.Reason));
+    }
+
     private static string Named(Button button) => button.Content + ": " + AutomationProperties.GetName(button);
 
     private static WorkingCopy Loaded(Manuscript original)
