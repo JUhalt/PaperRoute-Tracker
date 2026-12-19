@@ -1122,11 +1122,23 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             var onDisk = new ManuscriptRepository(_dataDirectory, _managedDirectory);
             List<Manuscript> library = onDisk.Load();
 
-            // The backup before this version's first save to a person's own library: it reads the library and writes only its ZIP in the data folder's backups folder.
+            try
+            {
+                // The backup before this version's first save to a person's own library: it reads the library and writes only its ZIP in the data folder's backups folder.
 #pragma warning disable RS0030
-            new PortableBackupService(_managedDirectory).CreateBackup(destination, library, onDisk);
+                new PortableBackupService(_managedDirectory).CreateBackup(destination, library, onDisk);
 #pragma warning restore RS0030
-            return (destination, null);
+                return (destination, null);
+            }
+            catch (InvalidDataException missing) when (FirstSaveBackup.IsMissingStoredFile(missing))
+            {
+                // A stored file the library names is missing (removed by
+                // hand): the core's proof refuses its backup, so the files
+                // that are there are kept as a partial copy, and the save
+                // goes on. A disk or permission failure still refuses it.
+                FirstSaveBackup.WritePlainCopy(destination, _dataDirectory, _managedDirectory, AppVersion, FirstSaveBackup.PartialCopy);
+                return (destination, FirstSaveBackup.PartialCopy);
+            }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

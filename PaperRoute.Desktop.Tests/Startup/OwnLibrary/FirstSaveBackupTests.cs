@@ -184,6 +184,40 @@ public sealed class FirstSaveBackupTests : StorageCheckedTests
         StringAssert.Contains(File.ReadAllText(folder.LibraryFile), "The first manuscript", "The page save did not reach the library file.");
     }
 
+    // A stored file the library names, removed by hand: the core's backup
+    // cannot prove itself without it, so the first save keeps a partial copy
+    // of the files that are there, recorded as partial, and goes through. A
+    // backups folder that cannot be written still refuses the save first.
+    [TestMethod]
+    public async Task AMissingStoredFileKeepsAPartialCopyAndTheSaveGoesThrough()
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.WithStoredVersion();
+        File.Delete(folder.StoredVersionFile);
+        byte[] library = File.ReadAllBytes(folder.LibraryFile);
+        byte[] authors = File.ReadAllBytes(folder.AuthorsFile);
+        using DiskLibrarySession session = Open(folder, Preview1);
+        string blocker = Backups(folder);
+        File.WriteAllText(blocker, "a file where the backups folder goes");
+        SortedDictionary<string, string> before = folder.Hashes();
+        session.Manuscripts[1].Title = "Saved after the partial copy";
+
+        SaveOutcome refused = await session.SaveAsync(CancellationToken.None);
+        Assert.AreEqual(SaveOutcomeKind.Failed, refused.Kind, "A save went on when its copy could not be written.");
+        StorageFixture.AssertSame(before, folder.Hashes(), "A write went on without its copy.");
+
+        File.Delete(blocker);
+        SaveOutcome saved = await session.SaveAsync(CancellationToken.None);
+        Assert.AreEqual(SaveOutcomeKind.Saved, saved.Kind, saved.Message);
+        StringAssert.Contains(File.ReadAllText(folder.LibraryFile), "Saved after the partial copy", "The save did not reach the library file.");
+
+        string zip = Directory.GetFiles(Backups(folder)).Single();
+        StringAssert.StartsWith(Path.GetFileName(zip), "Before PaperRoute " + Preview1 + " ");
+        CollectionAssert.AreEqual(library, EntryBytes(zip, "manuscripts.json"), "The copy does not hold the library file as it was.");
+        CollectionAssert.AreEqual(authors, EntryBytes(zip, "authors.json"), "The copy does not hold the author file as it was.");
+        StringAssert.Contains(Entry(zip, FirstSaveBackup.AboutFileName), "was missing", "The copy does not say it is partial.");
+        Assert.AreEqual(FirstSaveBackup.PartialCopy, Record(folder).Single().Copy, "The record does not say the copy is partial.");
+    }
+
     // The sentence names the reason a person can act on.
     [TestMethod]
     public void TheFailureSaysWhyInOneSentence()

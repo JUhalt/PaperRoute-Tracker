@@ -63,8 +63,25 @@ internal static class FirstSaveBackup
     // the core's backup cannot take.
     public const string PlainCopy = "plain";
 
+    // And a partial copy: the same plain ZIP, for a library that names a
+    // stored file (a version's copy in the managed library) that is missing,
+    // as when a person removed one by hand. The core's backup proves itself
+    // with Restore's check, which refuses a backup without that file, so
+    // without this every save of the library would be refused.
+    public const string PartialCopy = "partial";
+
+    // The words the core's proof begins with when a stored file the library
+    // names is not in the backup (PortableRestoreService.ValidateManagedFiles:
+    // a version's, a Submission Packet's or a correspondence record's file).
+    private const string MissingStoredFile = "The backup is missing a managed";
+
     // The text file in a plain copy that says what it is.
     public const string AboutFileName = "about-this-copy.txt";
+
+    // Whether the core's backup failed only because a stored file the
+    // library names is missing; any other failure refuses the write.
+    public static bool IsMissingStoredFile(Exception failure) =>
+        failure is InvalidDataException && failure.Message.StartsWith(MissingStoredFile, StringComparison.Ordinal);
 
     // Whether the data folder holds any record file.
     public static bool HoldsRecords(string dataFolder) =>
@@ -122,8 +139,8 @@ internal static class FirstSaveBackup
         "PaperRoute " + version + " kept this copy of your library before its first save to it." + Environment.NewLine
         + (copy == PlainCopy
             ? "Your library had no manuscripts yet, so it holds the files your library had: your people and journals, and any saved citations."
-            : string.Empty) + Environment.NewLine
-        + "Restore Backup... does not take this copy. To take a file back, close PaperRoute and copy the file from this ZIP into your library's data folder." + Environment.NewLine;
+            : "A file your library keeps in the PaperRoute Library folder was missing, so it holds every file that was there.") + Environment.NewLine
+        + "Restore Backup... does not take this copy. To take a file back, close PaperRoute and copy the file from this ZIP into your library's data folder (a file in the files folder goes into the PaperRoute Library folder)." + Environment.NewLine;
 
     // Whether this version has made its backup of this library already.
     public static bool IsMade(string settingsFolder, string dataFolder, string version) =>
@@ -209,7 +226,7 @@ internal static class FirstSaveBackup
 // One entry of the record: which library (its data folder), which version,
 // the backup it made and when; Copy is null for the core's backup, which
 // Restore Backup... takes, and names a plain copy otherwise
-// (FirstSaveBackup.PlainCopy).
+// (FirstSaveBackup.PlainCopy, FirstSaveBackup.PartialCopy).
 internal sealed record FirstSaveEntry(string Library, string Version, string Backup, DateTime MadeUtc, string? Copy = null);
 
 // A write refused because the backup before it could not be made; its

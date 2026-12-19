@@ -91,7 +91,30 @@ internal sealed class OwnLibraryFolder : IDisposable
         }
     }
 
+    // Every record file a library keeps: the two manuscripts, the first
+    // with a version stored in the managed library (StoredVersionFile), the
+    // author file and saved citations.
+    public static OwnLibraryFolder WithStoredVersion()
+    {
+        var folder = new OwnLibraryFolder();
+        try
+        {
+            folder.SaveLibrary(storedVersion: true);
+            folder.SaveAuthors();
+            new CitationStore(folder.DataFolder).Save(new CitationSnapshot { Orcid = "0000-0002-1825-0097", Source = "Example" });
+            return folder;
+        }
+        catch
+        {
+            folder.Dispose();
+            throw;
+        }
+    }
+
     public string AuthorsFile => Path.Combine(DataFolder, "authors.json");
+
+    // The stored copy of the first manuscript's version (WithStoredVersion).
+    public string StoredVersionFile { get; private set; } = string.Empty;
 
     // A library whose manuscripts.json is cut in half, with no previous save
     // to fall back on, at a storage marker the storage step accepts: the
@@ -162,15 +185,29 @@ internal sealed class OwnLibraryFolder : IDisposable
         }
     }
 
-    private void SaveLibrary()
+    private void SaveLibrary(bool storedVersion = false)
     {
         // The storage step first, so the library is saved under the marker
         // it writes, as a library the 1.0 app has used is.
         Ready();
         var repository = new ManuscriptRepository(DataFolder, ManagedLibraryRoot);
         List<Manuscript> library = [.. Titles.Select(title => new Manuscript { Title = title })];
+        if (storedVersion)
+        {
+            string source = Path.Combine(Root, "Draft 1.docx");
+            File.WriteAllText(source, "The first draft, stored in the library.");
+            library[0].Versions.Add(new ManuscriptVersion { Label = "Draft 1", IsManagedCopy = true, LocalFilePath = source });
+        }
+
         repository.Save(library);
         repository.Save(library);
+        if (storedVersion)
+        {
+            StoredVersionFile = library[0].Versions[0].LocalFilePath;
+            Assert.IsTrue(
+                File.Exists(StoredVersionFile) && StoredVersionFile.StartsWith(ManagedLibraryRoot, StringComparison.Ordinal),
+                "The version was not stored in the managed library.");
+        }
     }
 
     private void SaveAuthors()
