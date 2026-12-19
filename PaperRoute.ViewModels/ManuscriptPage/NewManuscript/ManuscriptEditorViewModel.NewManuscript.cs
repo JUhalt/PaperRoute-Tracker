@@ -106,6 +106,7 @@ public sealed partial class ManuscriptEditorViewModel
         Restart(() => Copy.StartNew(id, library));
         OnPropertyChanged(nameof(IsNewManuscript));
         _interactions.Notice(Discarded);
+        FrameDiscarded(id);
     }
 
     // SaveAsync's line for a new page: the created event and the Pipeline

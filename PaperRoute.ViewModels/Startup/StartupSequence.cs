@@ -6,7 +6,8 @@ namespace PaperRoute.ViewModels.Startup;
 // DesktopStartupSteps (build 6, G1 and I3).
 //
 // The order, by record name (IStartupSteps):
-//   openssl, options, platform, session, data-root, error-reports, single-instance,
+//   openssl, options, then for a mode that only answers (--where-check) its
+//   answer and the end, else platform, session, data-root, error-reports, single-instance,
 //   then avalonia for the copy that holds the library, or
 //   ask-to-come-forward for a second copy, and at the end the hold's release
 //   and end-session.
@@ -56,7 +57,7 @@ public static class StartupSequence
 
     // What a Linux system with no usable OpenSSL library is told, before any
     // window can exist (issue #509). What is missing is any OpenSSL library
-    // the runtime can load. The bundled runtime, 10.0.15, takes OpenSSL 3
+    // the runtime can load. The bundled runtime, 10.0.16, takes OpenSSL 3
     // and OpenSSL 4 alike (and older versions; OpenSslProbe), so the
     // sentence says that none is there and names both current versions by
     // their files (TheMessageNamesOnlyLibrariesTheBundledRuntimeTries), so
@@ -114,6 +115,11 @@ public static class StartupSequence
         if (steps.ReadOptions(args) is not { } mode)
         {
             return RefusedExitCode;
+        }
+
+        if (steps.AnswerWithoutStarting() is { } answered)
+        {
+            return answered;
         }
 
         steps.RegisterPlatform();

@@ -37,6 +37,32 @@ public interface IPageInteractions
     // title (EditManuscriptForm.vb:4175-4193): true only when DELETE was
     // typed and Delete Manuscript chosen. With no window to ask in, false.
     Task<bool> ConfirmDeleteManuscriptAsync(string title) => Task.FromResult(false);
+
+    // == Versions: Browse... and Open file (#426, build 11, VERSIONS) ==
+    // Browse... in a version's edit mode: the system's file picker, titled
+    // and filtered as VersionTexts says; the local path chosen, or null for
+    // Cancel. With no window to open it from, null.
+    Task<string?> ChooseVersionFileAsync() => Task.FromResult<string?>(null);
+
+    // Open File: the file in the program the system opens it with; true when
+    // the system took it. With no window to open it from, false.
+    Task<bool> OpenVersionFileAsync(string path) => Task.FromResult(false);
+
+    // Delete Version's question (caption VersionTexts.DeleteCaption, Yes and
+    // No, No by default): true only for Yes. With no window to ask in, false.
+    Task<bool> ConfirmDeleteVersionAsync(string question) => Task.FromResult(false);
+
+    // Open File on a program or script (ProgramFileRule): today's question
+    // (FileOpenService.AskToOpen; caption VersionTexts.OpenProgramCaption,
+    // Yes and No, No by default): true only for Yes. With no window to ask
+    // in, false, and the file stays closed.
+    Task<bool> ConfirmOpenProgramAsync(string path) => Task.FromResult(false);
+
+    // == Submissions: its questions and file choosers (#427, build 12, SUBMISSIONS) ==
+    // Delete Journal Submission (EditManuscriptForm.vb:4068-4080): the
+    // destructive confirmation with the question given, Yes and No, No the
+    // default: true only for Yes. With no window to ask in, false.
+    Task<bool> ConfirmDeleteSubmissionAsync(string question) => Task.FromResult(false);
 }
 
 // The save question as today's message box asks it

@@ -31,9 +31,10 @@ public sealed class FluentPopupTests : StorageCheckedTests
 
     // The ⋯ menu of the Board's first card, opened as a click opens it
     // (MenuFlyout.ShowAt on the ⋯ button), against the gallery's hosted menu:
-    // the menu's background, an off item's text colour (the first item off on
-    // the example: Move to File Drawer..., not built yet; until #423 every item
-    // was off and the danger class's Delete… was read), its separators'
+    // the menu's background, an off item's text colour (Move to File Drawer...,
+    // set off here as the read-only rule sets an item off, since every item is
+    // on over the example since #423's FILING; before CARDMENU every item was
+    // off and the danger class's Delete… was read), its separators'
     // colour, which must be the card border's (Board.axaml), and the off item's font, which must name Inter first, as
     // the window's text does (EveryTextOnTheBoardAndGalleryResolvesToInter).
     // A picture of each real menu, card-menu-<case>.png, is cut from the
@@ -59,7 +60,8 @@ public sealed class FluentPopupTests : StorageCheckedTests
                 (CardView card, MenuFlyoutPresenter menu) = OpenCardMenu(window);
                 try
                 {
-                    MenuItem off = card.MoreMenu.Items.OfType<MenuItem>().First(item => !item.IsEnabled);
+                    MenuItem off = card.MoreMenu.Items.OfType<MenuItem>().First(item => (string?)item.Header == "Move to File Drawer...");
+                    off.IsEnabled = false;
                     Easing.WaitUntilSteady(window);
                     PixelRect around = Pixels(Bounds(menu, window));
                     Pictures.Save(

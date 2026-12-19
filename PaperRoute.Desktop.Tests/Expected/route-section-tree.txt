@@ -1,0 +1,103 @@
+# tree
+Custom | name="" | help="" | id="" | tabstop=no
+  None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no
+    None | name="" | help="" | id="Cards" | tabstop=no
+      None | name="" | help="" | id="RouteHeader" | tabstop=no
+        None | name="" | help="" | id="" | tabstop=no
+          Text | name="MANUSCRIPT ROUTE" | help="" | id="Eyebrow" | tabstop=no
+          Text | name="Draft  •  1 submission  •  1 rejection  •  0 tracked versions" | help="" | id="Summary" | tabstop=no
+          Text | name="Double-click a route card—or use Open in Manuscript—to inspect the authoritative record." | help="" | id="Hint" | tabstop=no
+      None | name="" | help="" | id="" | tabstop=no
+        Custom | name="" | help="" | id="Map" | tabstop=no
+          None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no
+            None | name="Route map" | help="" | id="MapCard" | tabstop=no
+              None | name="" | help="" | id="" | tabstop=no
+                Text | name="70 days from first submission to today, and counting" | help="" | id="MapTitle" | tabstop=no
+                List | name="64 days with the journal, 6 days with you" | help="" | id="Legend" | tabstop=no
+                  None | name="" | help="" | id="" | tabstop=no
+                    None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no
+                      None | name="" | help="" | id="" | tabstop=no
+                        None | name="" | help="" | id="" | tabstop=no
+                          None | name="" | help="" | id="" | tabstop=no
+                            None | name="" | help="" | id="" | tabstop=no
+                            Text | name="64 days with the journal" | help="" | id="" | tabstop=no
+                        None | name="" | help="" | id="" | tabstop=no
+                          None | name="" | help="" | id="" | tabstop=no
+                            None | name="" | help="" | id="" | tabstop=no
+                            Text | name="6 days with you" | help="" | id="" | tabstop=no
+                Image | name="Route drawn to scale. 70 days from first submission to today: 64 days with the journal, 6 days with you." | help="1: Rejected after review, Oct 10, 64 days after submission" | id="RouteMap.Bar" | tabstop=yes
+                List | name="" | help="" | id="KeyList" | tabstop=no
+                  None | name="" | help="" | id="" | tabstop=no
+                    None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no
+                      None | name="" | help="" | id="" | tabstop=no
+                        None | name="" | help="" | id="" | tabstop=no
+                          None | name="" | help="" | id="" | tabstop=no
+                            Text | name="1" | help="" | id="" | tabstop=no
+                            None | name="" | help="" | id="" | tabstop=no
+                              Text | name="Rejected after review, Oct 10" | help="" | id="" | tabstop=no
+                              Text | name="64 days after submission" | help="" | id="" | tabstop=no
+      List | name="Route waypoints" | help="" | id="Waypoints" | tabstop=no
+        None | name="" | help="" | id="" | tabstop=no
+          None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no
+            None | name="" | help="" | id="" | tabstop=no
+              None | name="" | help="" | id="" | tabstop=no
+                None | name="" | help="" | id="" | tabstop=no
+                  Text | name="Aug 7, 2026" | help="" | id="" | tabstop=no
+                  None | name="" | help="" | id="" | tabstop=no
+                  None | name="Submitted to Fictional Journal of Research Methods" | help="" | id="" | tabstop=no
+                    None | name="" | help="" | id="" | tabstop=no
+                      None | name="" | help="" | id="" | tabstop=no
+                        None | name="" | help="" | id="" | tabstop=no
+                          Text | name="SUBMISSION" | help="" | id="" | tabstop=no
+                          List | name="" | help="" | id="" | tabstop=no
+                            None | name="" | help="" | id="" | tabstop=no
+                              None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no
+                                None | name="" | help="" | id="" | tabstop=no
+                        Button | name="Open in Manuscript: Submitted to Fictional Journal of Research Methods, Aug 7, 2026" | help="" | id="Manuscript.Route.Open" | tabstop=yes
+                          None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no
+                            None | name="" | help="" | id="" | tabstop=no
+                      Text | name="Submitted to Fictional Journal of Research Methods" | help="" | id="" | tabstop=no
+                      Text | name="Journal manuscript ID: EX-260807" | help="" | id="" | tabstop=no
+              None | name="" | help="" | id="" | tabstop=no
+                None | name="" | help="" | id="" | tabstop=no
+                  Text | name="Sep 10, 2026" | help="" | id="" | tabstop=no
+                  None | name="" | help="" | id="" | tabstop=no
+                  None | name="Idea" | help="" | id="" | tabstop=no
+                    None | name="" | help="" | id="" | tabstop=no
+                      None | name="" | help="" | id="" | tabstop=no
+                        None | name="" | help="" | id="" | tabstop=no
+                          Text | name="STAGE" | help="" | id="" | tabstop=no
+                          List | name="" | help="" | id="" | tabstop=no
+                            None | name="" | help="" | id="" | tabstop=no
+                              None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no
+                                None | name="" | help="" | id="" | tabstop=no
+                        Button | name="Open in Manuscript: Idea, Sep 10, 2026" | help="" | id="Manuscript.Route.Open" | tabstop=yes
+                          None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no
+                            None | name="" | help="" | id="" | tabstop=no
+                      Text | name="Idea" | help="" | id="" | tabstop=no
+                      Text | name="Fictional example." | help="" | id="" | tabstop=no
+              None | name="" | help="" | id="" | tabstop=no
+                None | name="" | help="" | id="" | tabstop=no
+                  Text | name="Oct 10, 2026" | help="" | id="" | tabstop=no
+                  None | name="" | help="" | id="" | tabstop=no
+                  None | name="Rejected after review - Fictional Journal of Research Methods" | help="" | id="" | tabstop=no
+                    None | name="" | help="" | id="" | tabstop=no
+                      None | name="" | help="" | id="" | tabstop=no
+                        None | name="" | help="" | id="" | tabstop=no
+                          Text | name="DECISION" | help="" | id="" | tabstop=no
+                          List | name="" | help="" | id="" | tabstop=no
+                            None | name="" | help="" | id="" | tabstop=no
+                              None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no
+                                None | name="" | help="" | id="" | tabstop=no
+                                  None | name="" | help="" | id="" | tabstop=no
+                                    Text | name="CURRENT STATE" | help="Where the manuscript is in the publication workflow right now, such as Submitted, Revision, Accepted, or Draft after a rejection/withdrawal." | id="" | tabstop=no
+                        Button | name="Open in Manuscript: Rejected after review - Fictional Journal of Research Methods, Oct 10, 2026" | help="" | id="Manuscript.Route.Open" | tabstop=yes
+                          None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no
+                            None | name="" | help="" | id="" | tabstop=no
+                      Text | name="Rejected after review - Fictional Journal of Research Methods" | help="" | id="" | tabstop=no
+                      Text | name="Resulting state: Draft" | help="" | id="" | tabstop=no
+# tab order
+1 | RouteMapBar | Image | name="Route drawn to scale. 70 days from first submission to today: 64 days with the journal, 6 days with you." | id="RouteMap.Bar"
+2 | Button | Button | name="Open in Manuscript: Submitted to Fictional Journal of Research Methods, Aug 7, 2026" | id="Manuscript.Route.Open"
+3 | Button | Button | name="Open in Manuscript: Idea, Sep 10, 2026" | id="Manuscript.Route.Open"
+4 | Button | Button | name="Open in Manuscript: Rejected after review - Fictional Journal of Research Methods, Oct 10, 2026" | id="Manuscript.Route.Open"

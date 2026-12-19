@@ -199,6 +199,59 @@ public sealed class WorkingCopy
 
     // == Authors: new person and affiliation in place (#424, build 9, AUTHORS) ==
 
+    // == Recovery drafts: a draft's copy and its offer (#424, build 9, DRAFTS) ==
+    // The copy as a recovery draft (build 9's design R1; today's
+    // EditManuscriptForm.RecoveryCopy and RecoveryLibrary, :616-647 and
+    // :3002-3025): a clone of Working with the pending input given put in as
+    // typed, the title trimmed (the saved title when none is typed), the
+    // target journal's text trimmed and its link kept by today's rule, the
+    // File Drawer reason trimmed while filed; the held stage is left out, as
+    // Save completes it. The page's people, affiliations and tag colours go
+    // with it, and typed records too; journals cannot (the core's draft
+    // holds none), so a link to a journal only the page has made falls back
+    // to the text. Nothing here changes the copy.
+    public RecoveryDraft ToRecoveryDraft(Guid id, string reason, DateTime writtenAtUtc, Action<Manuscript>? pending = null, LibraryChanges? typed = null)
+    {
+        Manuscript draft = ManuscriptCloneService.CloneManuscript(Working);
+        pending?.Invoke(draft);
+        draft.Id = id;
+        draft.Title = ManuscriptRules.IsTitleMissing(draft.Title) ? (Original?.Title ?? string.Empty).Trim() : draft.Title.Trim();
+        string journalText = (draft.TargetJournal ?? string.Empty).Trim();
+        Guid? link = ManuscriptRules.TargetJournalIdFor(draft.TargetJournalId, Stamps.TargetJournal, journalText, Library.Journals);
+        draft.TargetJournalId = link is Guid kept && Delta.Journals.OfType<JournalRecord>().Any(journal => journal.Id == kept) ? null : link;
+        draft.TargetJournal = journalText;
+        if (draft.Location == ManuscriptLocation.FileDrawer)
+        {
+            draft.FileDrawerReason = (draft.FileDrawerReason ?? string.Empty).Trim();
+        }
+
+        return new RecoveryDraft
+        {
+            ManuscriptId = id,
+            WrittenAtUtc = writtenAtUtc,
+            Reason = reason ?? string.Empty,
+            Manuscript = draft,
+            UnsavedLibrary = ToRecoveryLibrary(typed),
+        };
+    }
+
+    // The draft's library: the delta's people, affiliations and tag colours,
+    // then the typed records given; null when there are none (the shape of a
+    // 1.0.0 draft, L-3).
+    public RecoveryDraftLibrary? ToRecoveryLibrary(LibraryChanges? typed = null)
+    {
+        List<AuthorRecord> authors = [.. Delta.Authors.OfType<AuthorRecord>(), .. typed?.Authors.OfType<AuthorRecord>() ?? Enumerable.Empty<AuthorRecord>()];
+        List<AffiliationRecord> affiliations = [.. Delta.Affiliations.OfType<AffiliationRecord>(), .. typed?.Affiliations.OfType<AffiliationRecord>() ?? Enumerable.Empty<AffiliationRecord>()];
+        List<TagColor> colors = [.. Delta.TagColors.OfType<TagColor>(), .. typed?.TagColors.OfType<TagColor>() ?? Enumerable.Empty<TagColor>()];
+        return authors.Count == 0 && affiliations.Count == 0 && colors.Count == 0
+            ? null
+            : new RecoveryDraftLibrary { Authors = authors, Affiliations = affiliations, TagColors = colors };
+    }
+
+    // == Versions: managed copies waiting for Save (#426, build 11, VERSIONS) ==
+
+    // == Submissions: a submission recorded or edited inline (#427, build 12, SUBMISSIONS) ==
+
     // == Overview: a journal added inline from the chooser (#424, build 9, OVERVIEW) ==
     // A journal chosen from the Journal Library as the target journal: its
     // name and id through the edit door, and the name as the text the link is

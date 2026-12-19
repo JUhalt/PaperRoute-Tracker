@@ -40,7 +40,7 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="notices:NoticeAction">
                     <Button Classes="compact" Content="{Binding Label}" Command="{Binding Command}"
-                            AutomationProperties.Name="{Binding Label}" />
+                            AutomationProperties.Name="{Binding AccessibleName}" />
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>

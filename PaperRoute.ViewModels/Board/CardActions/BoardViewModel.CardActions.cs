@@ -11,8 +11,8 @@ namespace PaperRoute.ViewModels.Board;
 // (IWindowDialogs.ConfirmDeleteManuscriptAsync) and removes the card's own
 // record through the session (DeleteManuscriptRecordAsync), which writes the
 // library first and drops the record from memory only after the write.
-// Move to File Drawer... and Restore to Pipeline come with BD5 and BD6; until
-// then they stay off with the trial's line.
+// Move to File Drawer... opens the card's filing panel and Restore to
+// Pipeline writes at once (BD5 and BD6, Filing/BoardViewModel.Filing.cs).
 //
 // Every write follows the read-only rule (LibraryWrites): off, and saying
 // why, on a library that cannot be saved and while library work runs, a
@@ -46,17 +46,16 @@ public sealed partial class BoardViewModel
     // and View Route write nothing, so a read-only library leaves them on;
     // while library work runs the navigator refuses every move, so they are
     // off then with the busy line. A writing item is off with the read-only
-    // rule's line (WhyNotNow); Move and Restore, not built yet, otherwise
-    // with the trial's line.
+    // rule's line (WhyNotNow), and with the busy line while a delete, a move
+    // or a restore of the Board's runs.
     public string WhyNot(CardViewModel card, CardAction action)
     {
         ArgumentNullException.ThrowIfNull(card);
-        string rule = _deleting ? LibrarySaveReport.SavingText : LibraryWrites.WhyNotNow(_session);
+        string rule = _deleting || _filingRuns ? LibrarySaveReport.SavingText : LibraryWrites.WhyNotNow(_session);
         return action switch
         {
             CardAction.Open or CardAction.ViewRoute => _session.IsWorking ? LibrarySaveReport.SavingText : string.Empty,
-            CardAction.Delete => rule,
-            _ => rule.Length > 0 ? rule : RailItemViewModel.NotInTrial,
+            _ => rule,
         };
     }
 
@@ -74,6 +73,8 @@ public sealed partial class BoardViewModel
             CardAction.Open => OpenCardCommand.ExecuteAsync(card),
             CardAction.ViewRoute => ViewRouteCommand.ExecuteAsync(card),
             CardAction.Delete => DeleteCardAsync(card),
+            CardAction.MoveToFileDrawer => OpenFilingPanelAsync(card),
+            CardAction.RestoreToPipeline => RestoreCardAsync(card),
             _ => Task.CompletedTask,
         };
     }

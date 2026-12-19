@@ -210,6 +210,7 @@ public sealed partial class TokenTests
         ("CardTitleLineHeight", "18"),
         ("CardTitleHeight", "36"),
         ("ControlContentThemeFontSize", "13"),
+        ("TechnicalFontFamily", "Consolas, Menlo, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace"),
         ("HoverDuration", "0:0:0.1"),
     ];
 

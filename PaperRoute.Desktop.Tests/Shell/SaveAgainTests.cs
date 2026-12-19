@@ -714,7 +714,8 @@ public sealed class SaveAgainTests : StorageCheckedTests
             "PaperRoute.ViewModels/Session/DiskLibrarySession.cs",
             "PaperRoute.ViewModels/ShellViewModel.cs",
         ];
-        var save = new Regex(@"\bSaveAsync\s*\(\s*[^\s)]", RegexOptions.CultureInvariant);
+        // The journal library's save (#431, JOURNALS) is a library save too.
+        var save = new Regex(@"\b(?:SaveAsync|SaveAuthorLibraryAsync)\s*\(\s*[^\s)]", RegexOptions.CultureInvariant);
         var finish = new Regex(@"\bFinishWorkForShutdown\s*\(", RegexOptions.CultureInvariant);
         string root = ReleaseMatrix.RepositoryRoot();
         var found = new List<string>();

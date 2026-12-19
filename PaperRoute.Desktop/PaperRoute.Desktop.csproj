@@ -47,6 +47,26 @@
     <AssemblyMetadata Include="PaperRoute.BundledRuntime" Value="$(BundledNETCoreAppPackageVersion)" />
   </ItemGroup>
 
+  <!-- The four documents beside the program, as ManuscriptPipeline.vbproj copies them (release design NT1, build 22): the guide under docs, the licence and both notices at the top. TheDesktopOutputShipsTheFourDocuments checks them, and Get-PayloadProblems each row's publish. -->
+  <ItemGroup>
+    <None Include="..\docs\USER_GUIDE.md" Link="docs\USER_GUIDE.md">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+    <None Include="..\LICENSE.txt" Link="LICENSE.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+    <None Include="..\NOTICE.md" Link="NOTICE.md">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+    <None Include="..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\PaperRoute.ViewModels\PaperRoute.ViewModels.csproj" />
     <!-- The Windows parts the core asks for (WindowsPlatform: DPAPI keys, the launcher, file identity), registered by DesktopPlatform.Register behind OperatingSystem.IsWindows(). The project targets plain net10.0, so it builds on every runner. -->

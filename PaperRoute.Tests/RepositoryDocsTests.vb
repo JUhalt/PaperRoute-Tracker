@@ -12,74 +12,13 @@ Imports Microsoft.VisualStudio.TestTools.UnitTesting
 <TestClass>
 Public Class RepositoryDocsTests
 
-    ' #153: only the 0.9 releases update straight to 1.0, and Windows 11
-    ' on x64 is the one Windows that is tested. The upgrade notes and the
-    ' security policy each say so under "Supported versions", in the
-    ' guide's words for Windows, so the three cannot drift apart.
-    ' The guide's sentence is a guard: it predates #153, so only the other
-    ' two documents could fail before it.
-    <TestMethod>
-    Public Sub TheUpgradeNotesAndSecurityPolicyNameTheSupportedVersions()
-
-        Const untested As String =
-            "Windows 10 and Windows on ARM may work, but they are not tested."
-
-        ' #153's decision, worded for what the update check does: an older
-        ' version is offered 1.0 too, so the documents say which path is
-        ' supported and what to do before taking the other one.
-        Const updatePath As String =
-            "Only the 0.9 releases are supported for updating straight to 1.0. An older version's update check offers 1.0 as well: the migration tests cover that update, but no release certification does, so create a backup with **Settings → Backup Library...** first."
-
-        StringAssert.Contains(
-            Section(
-                ReadDocument(
-                    Path.Combine("docs", "USER_GUIDE.md")
-                ),
-                "## Installing"
-            ),
-            untested,
-            "The guide's Installing section says which Windows versions are not tested."
-        )
-
-        For Each document As String In {
-            "UPGRADE_NOTES.md",
-            Path.Combine(".github", "SECURITY.md")
-        }
-
-            Dim supported As String =
-                Section(
-                    ReadDocument(
-                        document
-                    ),
-                    "## Supported versions"
-                )
-
-            Assert.IsFalse(
-                supported.Contains(
-                    "certified",
-                    StringComparison.Ordinal
-                ),
-                document & " promises nothing about certification under Supported versions."
-            )
-
-            For Each expected As String In {
-                "Windows 11",
-                "x64",
-                untested,
-                updatePath
-            }
-
-                StringAssert.Contains(
-                    supported,
-                    expected,
-                    document & " says under Supported versions: " & expected
-                )
-
-            Next
-
-        Next
-
-    End Sub
+    ' #153 and its successor for 1.1: the supported systems in the upgrade
+    ' notes, the security policy and the 1.1 install page, with 1.0.x's
+    ' system and update path, are checked by
+    ' PaperRoute.Desktop.Tests/Release/ReleaseNotesRuleTests.cs
+    ' (TheSupportedSystemsAreTheSameInEveryDocument, #437, item NOTES), so
+    ' they run on every system CI builds on and stay when this project
+    ' leaves master.
 
 
     ' #154: PaperRoute bundles the .NET runtime, so a runtime security fix

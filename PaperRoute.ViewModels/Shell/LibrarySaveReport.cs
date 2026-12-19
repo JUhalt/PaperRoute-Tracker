@@ -70,15 +70,85 @@ public static class LibrarySaveReport
     // line when SaveFailed, else the success line with no warning. Then the
     // fault goes on. A cancelled token throws before anything is
     // written, with no line. The clock is the core's unless a test gives one.
-    public static async Task<SaveOutcome> SaveAndReportAsync(ILibrarySession session, IInteractions interactions, CancellationToken cancel, Func<DateTime>? clock = null)
+    public static Task<SaveOutcome> SaveAndReportAsync(ILibrarySession session, IInteractions interactions, CancellationToken cancel, Func<DateTime>? clock = null)
     {
         ArgumentNullException.ThrowIfNull(session);
+        return ReportAsync(session, interactions, token => session.SaveAsync(token), cancel, clock);
+    }
+
+    // A change to records the library holds, made in place and then saved
+    // through SaveAndReportAsync: the one way a page writes a step that is
+    // not the manuscript page's own save (#423's Move to File Drawer and
+    // Restore to Pipeline, FILING; #432's Postpone and Mark Done, DEADLINES).
+    // Refused at once, changing nothing, where the read-only rule says no
+    // now (LibraryWrites.MayWriteNow: a library that cannot be saved, or
+    // library work running). Otherwise change runs on the caller's thread
+    // and returns how to take the change back, or null when it changed
+    // nothing (then nothing is saved and the answer is Refused). A Refused
+    // save takes the change back, so the records stay as the disk holds
+    // them; Saved and Failed keep it, as today's writers keep an edit whose
+    // save failed and show the failure line.
+    public static async Task<SaveOutcome> ChangeAndSaveAsync(
+        ILibrarySession session,
+        IInteractions interactions,
+        Func<Action?> change,
+        CancellationToken cancel,
+        Func<DateTime>? clock = null)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(interactions);
+        ArgumentNullException.ThrowIfNull(change);
+        if (!LibraryWrites.MayWriteNow(session))
+        {
+            return SaveOutcome.Refused;
+        }
+
+        if (change() is not { } undo)
+        {
+            return SaveOutcome.Refused;
+        }
+
+        SaveOutcome outcome;
+        try
+        {
+            outcome = await SaveAndReportAsync(session, interactions, cancel, clock);
+        }
+        catch (OperationCanceledException)
+        {
+            undo();
+            throw;
+        }
+
+        if (outcome.Kind == SaveOutcomeKind.Refused)
+        {
+            undo();
+        }
+
+        return outcome;
+    }
+
+    // == The journal library's save (#431, build 16, JOURNALS): SaveAuthorLibraryAndReportAsync ==
+    // The journal library's save, with the same lines as SaveAndReportAsync.
+    public static Task<SaveOutcome> SaveAuthorLibraryAndReportAsync(ILibrarySession session, IInteractions interactions, CancellationToken cancel, Func<DateTime>? clock = null)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return ReportAsync(session, interactions, token => session.SaveAuthorLibraryAsync(token), cancel, clock);
+    }
+
+    // The save's line, for each of the session's saves above.
+    private static async Task<SaveOutcome> ReportAsync(
+        ILibrarySession session,
+        IInteractions interactions,
+        Func<CancellationToken, Task<SaveOutcome>> save,
+        CancellationToken cancel,
+        Func<DateTime>? clock)
+    {
         ArgumentNullException.ThrowIfNull(interactions);
         Func<DateTime> now = clock ?? (static () => CoreClock.Now);
         SaveOutcome outcome;
         try
         {
-            outcome = await session.SaveAsync(cancel);
+            outcome = await save(cancel);
         }
         catch (Exception fault) when (fault is not OperationCanceledException and not OutOfMemoryException)
         {

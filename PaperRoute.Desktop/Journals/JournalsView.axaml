@@ -1,0 +1,250 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:jr="using:PaperRoute.ViewModels.Journals"
+             x:Class="PaperRoute.Desktop.Journals.JournalsView"
+             x:DataType="jr:JournalsViewModel"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
+  <!--
+    The Journals page (#431): today's Journal Library window
+    (JournalLibraryForm.vb) as the rail's page, laid out as the Library page
+    is: the title with the search at its right, the page's line, the intro
+    and the count. Under them, the list of journals with its buttons at the
+    left (today's list and its button row, :170-262), and at the right the
+    panel that holds today's Edit journal window's Journal tab
+    (JournalEditForm.vb:187-343), its fields in today's order, Save and
+    Cancel under them. For a screen reader the page is a group that is not
+    an element of its own, as the Library is; the title is a level-1
+    heading, the panel's heading level 2.
+  -->
+  <Grid x:Name="JournalsBody" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" Margin="22,14,22,8">
+
+    <!-- Row 0: the title and the search. -->
+    <Grid x:Name="Header" Grid.Row="0" ColumnDefinitions="*,Auto">
+      <TextBlock x:Name="PageTitle" Classes="page-title" VerticalAlignment="Center"
+                 Text="{Binding Title}"
+                 AutomationProperties.HeadingLevel="1" />
+      <TextBox x:Name="JournalSearch" Grid.Column="1" Width="280" VerticalAlignment="Center"
+               Text="{Binding SearchText, Mode=TwoWay}"
+               IsEnabled="{Binding IsListEnabled}"
+               PlaceholderText="{x:Static jr:JournalsViewModel.SearchPlaceholder}"
+               AutomationProperties.Name="{x:Static jr:JournalsViewModel.SearchName}"
+               AutomationProperties.AutomationId="JournalSearch" />
+    </Grid>
+
+    <!-- Rows 1 to 4: the page's line, today's intro, the count, and why nothing can be changed now. -->
+    <TextBlock x:Name="PageDescription" Grid.Row="1" Classes="journals-description" TextWrapping="Wrap"
+               Text="{x:Static jr:JournalsViewModel.Description}" />
+    <TextBlock x:Name="IntroLine" Grid.Row="2" Classes="journals-line" TextWrapping="Wrap"
+               Text="{x:Static jr:JournalsViewModel.Intro}" />
+    <TextBlock x:Name="CountLine" Grid.Row="3" Classes="journals-count"
+               Text="{Binding CountLine}" />
+    <TextBlock x:Name="WhyNotLine" Grid.Row="4" Classes="journals-why-not" TextWrapping="Wrap"
+               Text="{Binding WhyNotLine}"
+               IsVisible="{Binding HasWhyNotLine}"
+               AutomationProperties.LiveSetting="Polite" />
+
+    <!-- Row 5: the list at the left, the panel at the right. -->
+    <Grid x:Name="Body" Grid.Row="5" ColumnDefinitions="320,16,*" Margin="0,10,0,0">
+
+      <Grid x:Name="ListSide" Grid.Column="0" RowDefinitions="*,Auto,Auto,Auto,Auto">
+        <ListBox x:Name="JournalList" Grid.Row="0" Classes="journals-list"
+                 ItemsSource="{Binding Rows}"
+                 SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+                 SelectionMode="Single"
+                 IsEnabled="{Binding IsListEnabled}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 AutomationProperties.Name="{x:Static jr:JournalsViewModel.ListName}"
+                 AutomationProperties.AutomationId="JournalList">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem" x:DataType="jr:JournalRow">
+              <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="jr:JournalRow">
+              <StackPanel Spacing="2">
+                <TextBlock Classes="journals-row-name" Text="{Binding Text}" />
+                <TextBlock Classes="journals-row-publisher" Text="{Binding Publisher}" IsVisible="{Binding HasPublisher}" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock x:Name="ListLine" Grid.Row="0" Classes="journals-list-line"
+                   Text="{Binding ListLine}"
+                   IsVisible="{Binding HasListLine}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <StackPanel x:Name="ListButtons" Grid.Row="1" Classes="journals-buttons">
+          <Button x:Name="AddJournal" Classes="primary"
+                  Content="{x:Static jr:JournalsViewModel.AddHeading}"
+                  Command="{Binding AddCommand}"
+                  ToolTip.Tip="{Binding WhyNotLine}"
+                  ToolTip.ServiceEnabled="{Binding HasWhyNotLine}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding WhyNotLine}"
+                  AutomationProperties.AutomationId="AddJournal" />
+          <Button x:Name="DeleteJournal"
+                  Content="Delete"
+                  Command="{Binding DeleteCommand}"
+                  ToolTip.Tip="{Binding WhyNotLine}"
+                  ToolTip.ServiceEnabled="{Binding HasWhyNotLine}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding WhyNotLine}"
+                  AutomationProperties.AutomationId="DeleteJournal" />
+        </StackPanel>
+        <StackPanel x:Name="LinkButtons" Grid.Row="2" Classes="journals-buttons">
+          <Button x:Name="OpenHomepage"
+                  Content="Open Homepage"
+                  Command="{Binding OpenHomepageCommand}"
+                  ToolTip.Tip="{Binding HomepageReason}"
+                  ToolTip.ServiceEnabled="{Binding HomepageReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding HomepageReason}"
+                  AutomationProperties.AutomationId="OpenHomepage" />
+          <Button x:Name="OpenPortal"
+                  Content="Open Portal"
+                  Command="{Binding OpenPortalCommand}"
+                  ToolTip.Tip="{Binding PortalReason}"
+                  ToolTip.ServiceEnabled="{Binding PortalReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding PortalReason}"
+                  AutomationProperties.AutomationId="OpenPortal" />
+        </StackPanel>
+        <TextBlock x:Name="LinkMessage" Grid.Row="3" Classes="journals-problem"
+                   Text="{Binding LinkMessage}"
+                   IsVisible="{Binding HasLinkMessage}"
+                   AutomationProperties.LiveSetting="Assertive" />
+      </Grid>
+
+      <!-- The panel: nothing chosen, or the journal's fields. -->
+      <Border x:Name="DetailPanel" Grid.Column="2" Classes="journals-panel"
+              AutomationProperties.Name="{Binding DetailHeading}"
+              AutomationProperties.AutomationId="JournalDetail">
+        <Panel>
+          <TextBlock x:Name="NothingLine" Classes="journals-line" TextWrapping="Wrap"
+                     Text="{Binding NothingLine}"
+                     IsVisible="{Binding !IsDetailOpen}" />
+          <ScrollViewer x:Name="DetailScroller" IsVisible="{Binding IsDetailOpen}"
+                        HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="DetailFields" Spacing="4" Margin="0,0,12,0">
+              <TextBlock x:Name="DetailHeading" Classes="journals-heading"
+                         Text="{Binding DetailHeading}"
+                         AutomationProperties.HeadingLevel="2" />
+              <TextBlock x:Name="UsageLine" Classes="journals-line" TextWrapping="Wrap"
+                         Text="{Binding UsageLine}"
+                         IsVisible="{Binding UsageLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+              <TextBlock x:Name="NameLabel" Classes="journals-label" Text="{x:Static jr:JournalEditor.NameLabel}" />
+              <TextBox x:Name="NameBox" Text="{Binding Editor.Name, Mode=TwoWay}" IsReadOnly="{Binding Editor.IsReadOnly}"
+                       AutomationProperties.Name="{x:Static jr:JournalEditor.NameLabel}"
+                       AutomationProperties.HelpText="{Binding Editor.NameProblem}"
+                       AutomationProperties.LabeledBy="{Binding #NameLabel}"
+                       AutomationProperties.AutomationId="JournalName" />
+              <TextBlock x:Name="NameProblem" Classes="journals-problem" Text="{Binding Editor.NameProblem}" IsVisible="{Binding Editor.HasNameProblem}"
+                         AutomationProperties.LiveSetting="Assertive" />
+
+              <TextBlock x:Name="PublisherLabel" Classes="journals-label" Text="{x:Static jr:JournalEditor.PublisherLabel}" />
+              <TextBox x:Name="PublisherBox" Text="{Binding Editor.Publisher, Mode=TwoWay}" IsReadOnly="{Binding Editor.IsReadOnly}"
+                       AutomationProperties.Name="{x:Static jr:JournalEditor.PublisherLabel}"
+                       AutomationProperties.LabeledBy="{Binding #PublisherLabel}"
+                       AutomationProperties.AutomationId="JournalPublisher" />
+
+              <TextBlock x:Name="IssnsLabel" Classes="journals-label" Text="{x:Static jr:JournalEditor.IssnsLabel}" />
+              <TextBox x:Name="IssnsBox" Text="{Binding Editor.Issns, Mode=TwoWay}" IsReadOnly="{Binding Editor.IsReadOnly}"
+                       PlaceholderText="{x:Static jr:JournalEditor.IssnsPlaceholder}"
+                       AutomationProperties.Name="{x:Static jr:JournalEditor.IssnsLabel}"
+                       AutomationProperties.HelpText="{Binding Editor.IssnsProblem}"
+                       AutomationProperties.LabeledBy="{Binding #IssnsLabel}"
+                       AutomationProperties.AutomationId="JournalIssns" />
+              <TextBlock x:Name="IssnsProblem" Classes="journals-problem" Text="{Binding Editor.IssnsProblem}" IsVisible="{Binding Editor.HasIssnsProblem}"
+                         AutomationProperties.LiveSetting="Assertive" />
+
+              <TextBlock x:Name="HomepageLabel" Classes="journals-label" Text="{x:Static jr:JournalEditor.HomepageLabel}" />
+              <TextBox x:Name="HomepageBox" Text="{Binding Editor.HomepageUrl, Mode=TwoWay}" IsReadOnly="{Binding Editor.IsReadOnly}"
+                       AutomationProperties.Name="{x:Static jr:JournalEditor.HomepageLabel}"
+                       AutomationProperties.HelpText="{Binding Editor.HomepageProblem}"
+                       AutomationProperties.LabeledBy="{Binding #HomepageLabel}"
+                       AutomationProperties.AutomationId="JournalHomepage" />
+              <TextBlock x:Name="HomepageProblem" Classes="journals-problem" Text="{Binding Editor.HomepageProblem}" IsVisible="{Binding Editor.HasHomepageProblem}"
+                         AutomationProperties.LiveSetting="Assertive" />
+
+              <TextBlock x:Name="AimsScopeLabel" Classes="journals-label" Text="{x:Static jr:JournalEditor.AimsScopeLabel}" />
+              <TextBox x:Name="AimsScopeBox" Text="{Binding Editor.AimsScopeUrl, Mode=TwoWay}" IsReadOnly="{Binding Editor.IsReadOnly}"
+                       PlaceholderText="{x:Static jr:JournalEditor.LinkPlaceholder}"
+                       AutomationProperties.Name="{x:Static jr:JournalEditor.AimsScopeLabel}"
+                       AutomationProperties.HelpText="{Binding Editor.AimsScopeProblem}"
+                       AutomationProperties.LabeledBy="{Binding #AimsScopeLabel}"
+                       AutomationProperties.AutomationId="JournalAimsScope" />
+              <TextBlock x:Name="AimsScopeProblem" Classes="journals-problem" Text="{Binding Editor.AimsScopeProblem}" IsVisible="{Binding Editor.HasAimsScopeProblem}"
+                         AutomationProperties.LiveSetting="Assertive" />
+
+              <TextBlock x:Name="InstructionsLabel" Classes="journals-label" Text="{x:Static jr:JournalEditor.InstructionsLabel}" />
+              <TextBox x:Name="InstructionsBox" Text="{Binding Editor.AuthorInstructionsUrl, Mode=TwoWay}" IsReadOnly="{Binding Editor.IsReadOnly}"
+                       PlaceholderText="{x:Static jr:JournalEditor.LinkPlaceholder}"
+                       AutomationProperties.Name="{x:Static jr:JournalEditor.InstructionsLabel}"
+                       AutomationProperties.HelpText="{Binding Editor.InstructionsProblem}"
+                       AutomationProperties.LabeledBy="{Binding #InstructionsLabel}"
+                       AutomationProperties.AutomationId="JournalInstructions" />
+              <TextBlock x:Name="InstructionsProblem" Classes="journals-problem" Text="{Binding Editor.InstructionsProblem}" IsVisible="{Binding Editor.HasInstructionsProblem}"
+                         AutomationProperties.LiveSetting="Assertive" />
+
+              <TextBlock x:Name="BoardLabel" Classes="journals-label" Text="{x:Static jr:JournalEditor.BoardLabel}" />
+              <TextBox x:Name="BoardBox" Text="{Binding Editor.EditorialBoardUrl, Mode=TwoWay}" IsReadOnly="{Binding Editor.IsReadOnly}"
+                       PlaceholderText="{x:Static jr:JournalEditor.LinkPlaceholder}"
+                       AutomationProperties.Name="{x:Static jr:JournalEditor.BoardLabel}"
+                       AutomationProperties.HelpText="{Binding Editor.BoardProblem}"
+                       AutomationProperties.LabeledBy="{Binding #BoardLabel}"
+                       AutomationProperties.AutomationId="JournalBoard" />
+              <TextBlock x:Name="BoardProblem" Classes="journals-problem" Text="{Binding Editor.BoardProblem}" IsVisible="{Binding Editor.HasBoardProblem}"
+                         AutomationProperties.LiveSetting="Assertive" />
+
+              <TextBlock x:Name="PortalLabel" Classes="journals-label" Text="{x:Static jr:JournalEditor.PortalLabel}" />
+              <TextBox x:Name="PortalBox" Text="{Binding Editor.SubmissionPortalUrl, Mode=TwoWay}" IsReadOnly="{Binding Editor.IsReadOnly}"
+                       AutomationProperties.Name="{x:Static jr:JournalEditor.PortalLabel}"
+                       AutomationProperties.HelpText="{Binding Editor.PortalProblem}"
+                       AutomationProperties.LabeledBy="{Binding #PortalLabel}"
+                       AutomationProperties.AutomationId="JournalPortal" />
+              <TextBlock x:Name="PortalProblem" Classes="journals-problem" Text="{Binding Editor.PortalProblem}" IsVisible="{Binding Editor.HasPortalProblem}"
+                         AutomationProperties.LiveSetting="Assertive" />
+
+              <TextBlock x:Name="ListStatusLabel" Classes="journals-label" Text="{x:Static jr:JournalEditor.ListStatusLabel}" />
+              <StackPanel Orientation="Horizontal" Spacing="16">
+                <CheckBox x:Name="FavoriteBox" Classes="journals-choice"
+                          Content="{x:Static jr:JournalEditor.FavoriteText}"
+                          IsChecked="{Binding Editor.IsFavorite, Mode=TwoWay}"
+                          IsEnabled="{Binding !Editor.IsReadOnly}"
+                          AutomationProperties.AutomationId="JournalFavorite" />
+                <CheckBox x:Name="WatchListBox" Classes="journals-choice"
+                          Content="{x:Static jr:JournalEditor.WatchListText}"
+                          IsChecked="{Binding Editor.IsWatchList, Mode=TwoWay}"
+                          IsEnabled="{Binding !Editor.IsReadOnly}"
+                          AutomationProperties.AutomationId="JournalWatchList" />
+              </StackPanel>
+
+              <TextBlock x:Name="NotesLabel" Classes="journals-label" Text="{x:Static jr:JournalEditor.NotesLabel}" />
+              <TextBox x:Name="NotesBox" Classes="journals-notes" Text="{Binding Editor.Notes, Mode=TwoWay}" IsReadOnly="{Binding Editor.IsReadOnly}"
+                       AcceptsReturn="True" TextWrapping="Wrap"
+                       AutomationProperties.Name="{x:Static jr:JournalEditor.NotesLabel}"
+                       AutomationProperties.LabeledBy="{Binding #NotesLabel}"
+                       AutomationProperties.AutomationId="JournalNotes" />
+
+              <StackPanel x:Name="DetailButtons" Classes="journals-buttons">
+                <Button x:Name="SaveJournal" Classes="primary"
+                        Content="Save"
+                        Command="{Binding SaveJournalCommand}"
+                        ToolTip.Tip="{Binding SaveToolTip}"
+                        ToolTip.ShowOnDisabled="True"
+                        AutomationProperties.HelpText="{Binding WhyNotLine}"
+                        AutomationProperties.AutomationId="SaveJournal" />
+                <Button x:Name="CancelJournal"
+                        Content="Cancel"
+                        Command="{Binding CancelCommand}"
+                        AutomationProperties.AutomationId="CancelJournal" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Panel>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

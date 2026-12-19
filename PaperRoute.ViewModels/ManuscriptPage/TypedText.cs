@@ -29,11 +29,14 @@ public enum TypedField
 // - After every change to the working copy, the box rereads it when the
 //   copy's trimmed value differs from the box's trimmed text: a step that
 //   changed the field wins, and a step that left it keeps what was typed.
-//   After a load, a discard or a save the box shows the record as it is.
+//   After a load of another record the box shows the record as it is; a
+//   save or a discard of the record shown leaves a box whose trimmed text
+//   is the stored value as typed, as today's Save left its boxes.
 public sealed class TypedText : ObservableObject
 {
     private readonly WorkingCopy _copy;
     private int _token;
+    private Guid _id;
     private string _text;
 
     public TypedText(WorkingCopy copy, TypedField field)
@@ -42,6 +45,7 @@ public sealed class TypedText : ObservableObject
         _copy = copy;
         Field = field;
         _token = copy.Token;
+        _id = copy.Working.Id;
         _text = Read(copy.Working);
         copy.Changed += OnCopyChanged;
     }
@@ -76,8 +80,18 @@ public sealed class TypedText : ObservableObject
         string stored = Read(_copy.Working);
         if (_token != _copy.Token)
         {
+            // A save, or a discard, of the record shown leaves a box whose
+            // trimmed text is the stored value as it is, as today's Save left
+            // its boxes (EditManuscriptForm.vb:4670-4676): its text is not
+            // set again, so the caret and the selection stay where they were.
             _token = _copy.Token;
-            SetProperty(ref _text, stored, nameof(Text));
+            Guid id = _copy.Working.Id;
+            bool sameRecord = id == _id;
+            _id = id;
+            if (!sameRecord || !string.Equals(stored.Trim(), _text.Trim(), StringComparison.Ordinal))
+            {
+                SetProperty(ref _text, stored, nameof(Text));
+            }
         }
         else if (!string.Equals(stored.Trim(), _text.Trim(), StringComparison.Ordinal))
         {

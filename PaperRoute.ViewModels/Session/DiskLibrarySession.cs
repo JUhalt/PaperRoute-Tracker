@@ -209,6 +209,11 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 
     public LibraryKind Kind { get; }
 
+    // The library's data folder (manuscripts.json and the rest), whose
+    // recovery folder holds the drafts: the one RecoveryDrafts of the shell
+    // is made over it (App.CreateShell; ShellServices.Recovery).
+    public string DataFolder => _dataDirectory;
+
     public bool IsReadOnly => IsReadOnlyKind(Kind) && !_ownGuardLiftedInTemporaryFolder;
 
     // Why the last load could not open the library, as today's load says it
@@ -1085,6 +1090,74 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 #pragma warning disable RS0030
         return new PortableRestoreService(_managedDirectory).RestoreBackup(backupZipPath, library, repository);
 #pragma warning restore RS0030
+    }
+
+    // == The journal library's save (#431, build 16, JOURNALS): SaveAuthorLibraryAsync ==
+    // The author library as the session holds it, written whole to
+    // authors.json (ILibrarySession). Its records are the one copy every page
+    // of the new interface reads and changes in place, and every other writer
+    // of the file (the manuscript page's save, KeepAuthors) leaves this copy
+    // as the file it wrote, so the write keeps the people a journal's save did
+    // not touch, and the journals a save of people did not touch: today's
+    // SaveKeepingJournals guards the same thing for its windows' older copies
+    // (AuthorLibraryRepository.vb:243-270). Library work like a page save:
+    // refused, writing nothing and raising nothing, for a kind that cannot
+    // save, before a load has read the library, when the author library
+    // could not be read (it is never written over as if empty), and while
+    // other library work runs. The copy written is taken on the caller's
+    // thread, so the worker never touches the page's records; once it is
+    // written, the session's author library is that copy as the core
+    // normalized it. A failure keeps the session's author library and leaves
+    // SaveFailed as it was: SaveFailed is the manuscripts' flag, and the page
+    // that asked takes its change back (Journals page, today's SaveAndRefresh,
+    // JournalLibraryForm.vb:754-797).
+    public async Task<SaveOutcome> SaveAuthorLibraryAsync(CancellationToken cancel)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        cancel.ThrowIfCancellationRequested();
+
+        Task<AuthorLibraryData>? worker = StartWrite<AuthorLibraryData>(_ =>
+        {
+            if (AuthorLibrary is not { } held)
+            {
+                return null;
+            }
+
+            AuthorLibraryData copy = JsonSerializer.Deserialize<AuthorLibraryData>(JsonSerializer.Serialize(held)) ?? new AuthorLibraryData();
+            return () => WriteAuthorLibrary(copy);
+        });
+        if (worker is null)
+        {
+            return SaveOutcome.Refused;
+        }
+
+        return await FinishWrite(
+            worker,
+            SaveOutcome.Refused,
+            written =>
+            {
+                AuthorLibrary = written;
+                SearchIndex = new AuthorLibrarySearchIndex(written);
+                return SaveOutcome.Saved(string.Empty);
+            },
+            ex => SaveOutcome.Failed(MessageOf(ex.Message)));
+    }
+
+    // The author file's whole write, on the worker (the journal library's
+    // save): only for a kind that may save, into the data folder this session
+    // was given, which FullPath admits only inside the temporary folder.
+    private AuthorLibraryData WriteAuthorLibrary(AuthorLibraryData library)
+    {
+        if (IsReadOnly)
+        {
+            throw new InvalidOperationException("This library cannot be saved.");
+        }
+
+        // The journal library's save (#431): the session's own author library, written whole, as today's Journals page writes it (JournalLibraryForm.vb:760).
+#pragma warning disable RS0030
+        new AuthorLibraryRepository(_dataDirectory).Save(library);
+#pragma warning restore RS0030
+        return library;
     }
 
     public void Dispose()

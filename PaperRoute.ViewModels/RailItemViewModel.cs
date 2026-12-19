@@ -79,9 +79,11 @@ public sealed partial class RailItemViewModel : ObservableObject
     // page of the rail (shell design 6, the Settings row).
     public const string CurrentPageHelp = "Current page";
 
-    // "Current page" for a current command item; else today's description of
-    // a count ("3 due", RailItems.vb:265); empty without one.
-    public string HelpText => IsCurrent ? CurrentPageHelp : HasCount ? CountText + " due" : string.Empty;
+    // "Current page" for a current command item; else, with a count, the
+    // tooltip that names the item's key and today's description of the count
+    // ("Deadlines (Ctrl+4), 3 due"; RailItems.vb:265); empty without one, so
+    // the tooltip is what is read, as for every other item.
+    public string HelpText => IsCurrent ? CurrentPageHelp : HasCount ? ToolTip + ", " + CountText + " due" : string.Empty;
 
     // Says IsSelected again, unchanged: after a refused leave, a clicked radio
     // button has checked itself, and the rail must show the page still shown

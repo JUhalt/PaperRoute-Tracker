@@ -216,12 +216,400 @@
   </Style>
 
   <!-- == Versions (#426) == -->
+  <!-- The version list (ManuscriptVersionHistoryControl.vb): as the Library's table draws its rows, the card's fill, the chosen row in the accent's muted fill; under a contrast theme the selection pair. -->
+  <Style Selector="ListBox.versions-list">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="160" />
+  </Style>
+  <Style Selector="ListBox.versions-list ListBoxItem">
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource AccentSecondaryBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ListBox.versions-list ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, ListBox.versions-list ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.versions-list ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="ListBox.versions-list ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.versions-list ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.versions-list ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, ListBox.versions-list ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast ListBox.versions-list ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.versions-list ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.versions-list ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.versions-list ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast ListBox.versions-list ListBoxItem:selected">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource PrimaryTextBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="TextBlock.versions-line">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+  </Style>
+  <!-- The list's own hint while there is no version (today's list hint), muted, inside the list's top. -->
+  <Style Selector="TextBlock.versions-empty">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="10,8" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <!-- The details pane (today's read-only details box): the card's fill in a 1 px outline, 10 px inside; the lines in primary text, wrapped. -->
+  <Style Selector="Border.versions-details">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="10" />
+  </Style>
+  <Style Selector="SelectableTextBlock.versions-details-text">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- The edit mode: the Authors editor's outline (authors-editor), with no top margin beside the list; its heading bold, as today's window title. -->
+  <Style Selector="Border.versions-editor">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="TextBlock.versions-heading">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <Style Selector="ComboBox.versions-box">
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <!-- The storage choices: as Settings' radio buttons, the window text in every state. -->
+  <Style Selector="RadioButton.versions-choice, RadioButton.versions-choice:checked, RadioButton.versions-choice:unchecked">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
 
   <!-- == Submissions (#427) == -->
+  <!-- The info lines (EditManuscriptForm.vb:3655-3665): today's grey text, wrapped. -->
+  <Style Selector="TextBlock.submissions-info">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,0,0,6" />
+  </Style>
+  <!-- Record Submission..., Edit and Delete, 8 px apart, wrapping on a narrow page. -->
+  <Style Selector="WrapPanel.submissions-buttons > Button">
+    <Setter Property="Margin" Value="0,0,8,4" />
+  </Style>
+  <!-- Why Delete was refused, and a portal that did not open: warning ink. -->
+  <Style Selector="TextBlock.submissions-message">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+  <!-- The list (EditManuscriptForm.vb:3770-3834): rows on the card's fill, a subtle rule under each, the chosen row in the accent's muted fill. -->
+  <Style Selector="ListBox.submissions-list">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0,0,12,0" />
+  </Style>
+  <Style Selector="ListBox.submissions-list ListBoxItem">
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource AccentSecondaryBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ListBox.submissions-list ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, ListBox.submissions-list ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.submissions-list ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="ListBox.submissions-list ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.submissions-list ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.submissions-list ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, ListBox.submissions-list ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <!-- Under a contrast theme the chosen row takes the selection pair, as the Library's and the chooser's do, and its focus ring the window's text colour. -->
+  <Style Selector=":is(TopLevel).contrast ListBox.submissions-list ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.submissions-list ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.submissions-list ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.submissions-list ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast ListBox.submissions-list ListBoxItem:selected">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource PrimaryTextBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <!-- A row's three lines (EditManuscriptForm.vb:3790-3830): the journal in bold primary text, the dates in secondary text, the outcome in bold in its colour (OutcomeColor). -->
+  <Style Selector="TextBlock.submissions-journal">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.submissions-dates">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.submissions-outcome">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.submissions-outcome.muted">
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.submissions-outcome.accepted">
+    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+  </Style>
+  <!-- On the chosen row the outcome is the secondary text colour, as muted and amber text on the selection fall short of 4.5:1 (#106). -->
+  <Style Selector="ListBox.submissions-list ListBoxItem:selected TextBlock.submissions-outcome">
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast ListBox.submissions-list ListBoxItem:selected TextBlock.submissions-journal, :is(TopLevel).contrast ListBox.submissions-list ListBoxItem:selected TextBlock.submissions-dates, :is(TopLevel).contrast ListBox.submissions-list ListBoxItem:selected TextBlock.submissions-outcome">
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
+  </Style>
+  <!-- The detail pane and the header (SubmissionDetailsForm.vb:692-773): the journal in bold, larger; the dates in secondary text; the notes in primary text. -->
+  <Style Selector="Border.submissions-detail">
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="TextBlock.submissions-detail-journal">
+    <Setter Property="FontSize" Value="{DynamicResource CardTitleFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,0,0,2" />
+  </Style>
+  <Style Selector="TextBlock.submissions-detail-meta">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.submissions-detail-notes">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,6,0,0" />
+  </Style>
+  <!-- The editors (AddSubmissionForm.vb, and the deadline's row of AddDecisionForm.vb), as the Authors editor: a 1 px card-border outline on the header's fill, 12 px inside. -->
+  <Style Selector="Border.submissions-editor">
+    <Setter Property="Background" Value="{DynamicResource HeaderBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="12" />
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
+  <Style Selector="TextBlock.submissions-heading">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <!-- Record and Save's line: what the held stage needs, in warning ink. -->
+  <Style Selector="TextBlock.submissions-step">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <!-- The editor's field rows: as the Overview's (label in secondary text, 12 px before its field; 8 px between rows). -->
+  <Style Selector="TextBlock.submissions-label">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Margin" Value="0,8,12,8" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="TextBlock.submissions-value">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Margin" Value="0,8,8,8" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="StackPanel.submissions-field">
+    <Setter Property="Margin" Value="0,0,0,8" />
+    <Setter Property="Spacing" Value="4" />
+  </Style>
+  <Style Selector="WrapPanel.submissions-follow-up > :is(Control)">
+    <Setter Property="Margin" Value="0,0,12,8" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- Submission Notes: today's bold label over a box of several lines. -->
+  <Style Selector="TextBlock.submissions-notes-label">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,4,0,4" />
+  </Style>
+  <Style Selector="TextBox.submissions-notes">
+    <Setter Property="MinHeight" Value="72" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <!-- A field's inline problem (D4): danger ink. -->
+  <Style Selector="TextBlock.submissions-problem">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- Cancel then the primary button, at the left, 8 px apart, as the Authors editor's. -->
+  <Style Selector="StackPanel.submissions-editor-buttons">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="8" />
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+  <!-- The check boxes: as the Authors editor's (the window text in every state; under a contrast theme the frame too, R9). -->
+  <Style Selector="CheckBox.submissions-choice">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="CheckBox.submissions-choice:checked, CheckBox.submissions-choice:unchecked">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast CheckBox.submissions-choice /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.submissions-choice:checked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.submissions-choice:unchecked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.submissions-choice:pointerover /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.submissions-choice:checked:pointerover /template/ Border#NormalRectangle">
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
 
   <!-- == Readiness and Packets (#428) == -->
 
-  <!-- == Route (#429) == -->
+  <!-- == Route, and its map (#429, build 14, ROUTE) == -->
+  <!-- The header card (ManuscriptRouteViewForm.vb:150-215): the accent's eyebrow, then the summary and the hint in today's grey. -->
+  <Style Selector="TextBlock.route-eyebrow">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Margin" Value="0,0,0,4" />
+  </Style>
+  <Style Selector="TextBlock.route-summary, TextBlock.route-hint, TextBlock.route-empty">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.route-hint">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+  <!-- A waypoint's row (:687-990): the date in a 112-unit column, the marker in 46, then the card. -->
+  <Style Selector="Grid.route-waypoint">
+    <Setter Property="Margin" Value="0,0,0,10" />
+  </Style>
+  <Style Selector="TextBlock.route-date">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextAlignment" Value="Right" />
+    <Setter Property="Margin" Value="0,18,8,0" />
+  </Style>
+  <!-- The card: the card's colours, or the current waypoint's accent outline on the accent's muted fill. -->
+  <Style Selector="Border.route-card">
+    <Setter Property="CornerRadius" Value="{DynamicResource CardRadius}" />
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="12,10" />
+  </Style>
+  <Style Selector="Border.route-card.current">
+    <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+  <Style Selector="TextBlock.route-kind">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Margin" Value="0,2,8,2" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.route-badge">
+    <Setter Property="FontSize" Value="{DynamicResource BadgeFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Margin" Value="0,2,10,2" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.link.route-open">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="TextBlock.route-title">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,6,0,0" />
+  </Style>
+  <Style Selector="TextBlock.route-detail">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+  <Style Selector="TextBlock.route-versions">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentSecondaryBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
+  <!-- The map card (RouteMapControls.vb): the key of kinds, the bar (one stop for the keyboard, with the buttons' focus ring), the numbered key, the hatch note. -->
+  <Style Selector="StackPanel.route-legend-item">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="6" />
+    <Setter Property="Margin" Value="0,0,16,4" />
+  </Style>
+  <Style Selector="StackPanel.route-legend-item > TextBlock.route-legend-text">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.route-legend-item > :is(Control).route-swatch">
+    <Setter Property="Width" Value="12" />
+    <Setter Property="Height" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector=":is(Control).route-map-bar">
+    <Setter Property="Margin" Value="0,10,0,8" />
+    <Setter Property="TextElement.FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border Margin="-4" BorderThickness="2" CornerRadius="{DynamicResource FocusRingRadius}"
+                BorderBrush="{DynamicResource AccentSecondaryBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Grid.route-key-item">
+    <Setter Property="Margin" Value="0,0,12,6" />
+  </Style>
+  <Style Selector="Grid.route-key-item TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="Grid.route-key-item TextBlock.route-key-number, Grid.route-key-item TextBlock.route-key-heading">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="Grid.route-key-item TextBlock.route-key-number">
+    <Setter Property="Margin" Value="0,0,8,0" />
+    <Setter Property="MinWidth" Value="16" />
+  </Style>
+  <Style Selector="TextBlock.route-map-note">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
 
   <!-- == Stage panel (#422) == -->
 

@@ -28,12 +28,15 @@ public static class ManuscriptSectionViews
             ViewModels.ManuscriptPage.Authors.AuthorsSection authors => new Authors.AuthorsView { DataContext = authors },
 
             // == Versions (#426) ==
+            ViewModels.ManuscriptPage.Versions.VersionsSection versions => new Versions.VersionsView { DataContext = versions },
 
             // == Submissions (#427) ==
+            ViewModels.ManuscriptPage.Submissions.SubmissionsSection submissions => new Submissions.SubmissionsView { DataContext = submissions },
 
             // == Readiness and Packets (#428) ==
 
             // == Route (#429) ==
+            ViewModels.ManuscriptPage.Route.RouteSection route => new Route.RouteView { DataContext = route },
 
             // == Stage panel (#422) ==
 

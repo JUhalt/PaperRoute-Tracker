@@ -10,6 +10,16 @@ When signing begins, this section will read: "Free code signing provided by [Sig
 - Third-party libraries and the bundled .NET runtime are shipped as their publishers released them and are never signed with PaperRoute's certificate. Their names, versions and licenses are in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt).
 - Every signed file carries the product name "PaperRoute Tracker" and the version of the release it belongs to.
 
+<!-- == What 1.1's packages for Linux and macOS carry (#437, NOTES) == -->
+## Linux and macOS
+
+From v1.1, PaperRoute is also released for Linux and macOS, built by the same release workflow from the same tag.
+
+- **Windows**: as above. Setup and PaperRoute's program files are not code-signed until a signing application is approved ([#216](https://github.com/JUhalt/PaperRoute-Tracker/issues/216)).
+- **Linux**: the AppImage is not signed. Check it against `SHA256SUMS.txt`, as the User Guide's [Installing](docs/guide-v11/installing.md#checking-a-download) page describes.
+- **macOS**: each zipped app carries an ad hoc signature, made by the release workflow with `codesign` and no certificate. An ad hoc signature is not a Developer ID, and the app is not notarised by Apple, because the project pays no Apple fee; so macOS asks you to confirm the first time you open it. No step of the guide turns off Gatekeeper.
+- The ad hoc signature seals the whole bundle: PaperRoute's own program, `PaperRouteTracker`, and its libraries, and also the third-party libraries, the bundled .NET runtime and Velopack's updater inside it, because macOS runs no program file of a bundle without a signature. An ad hoc signature uses no certificate and names no one: it shows only that the bundle has not changed since the release workflow built it. The third-party files' names, versions and licenses are in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt).
+
 ## How a release is built and signed
 
 - Releases are built only by [`.github/workflows/release.yml`](.github/workflows/release.yml), on GitHub-hosted runners, from a clean checkout of a `v*` tag on `master`, or of a `v1.0.*` patch tag on `release/v1.0.x`, with no files carried over from earlier builds. Before it builds anything, the workflow refuses a tag whose commit is not on `master`, unless it is a 1.0 tag whose commit is on `release/v1.0.x`; no other branch counts. The maintainer checks the same before making the tag.
@@ -19,6 +29,10 @@ When signing begins, this section will read: "Free code signing provided by [Sig
 - Build scripts and workflow files are source code too: they change only through the same reviewed pull requests as the app.
 
 The signing step is added to the release workflow if a signing application is approved; until then the workflow publishes unsigned builds as described above.
+
+<!-- == The release's jobs after the build job (#437, RW2B) == -->
+
+The same workflow can be started by hand as a rehearsal, by someone with write access to the repository: it builds every system's files from the branch it is started on, under a test identity unless the maintainer chooses the release identity from `master`, uploads them into one draft release named `rehearsal-<run number>`, checks the draft as it would check a release, and then deletes the draft, unless the person who started a test-identity rehearsal asked to keep it. A rehearsal never publishes and never makes a git tag: only the run of a pushed `v*` tag reaches the publish step, and a rehearsal is never a substitute for that run.
 
 ## Team and roles
 

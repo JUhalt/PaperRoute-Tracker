@@ -95,7 +95,7 @@ public sealed class InterfaceErrors : IErrorWindows, IDisposable
     // data folder, <data root>/data, where today's drafts go
     // (Form1.RecoveryDraft.vb:33-38; DiskLibrarySession's data folder).
     public static ErrorScene SceneOf(ShellViewModel? shell, ILibrarySession? session, string? dataRoot) =>
-        new(session, shell?.CurrentPage, string.IsNullOrWhiteSpace(dataRoot) ? null : Path.Combine(dataRoot, "data"));
+        new(session, shell?.CurrentPage, string.IsNullOrWhiteSpace(dataRoot) ? null : Path.Combine(dataRoot, "data"), shell?.Services.Recovery);
 
     // Hooks the interface thread's errors to this path, with these reports
     // and this scene. Once.

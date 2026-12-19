@@ -47,7 +47,15 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
     // Today's help lines, word for word, but the theme's, which no longer waits
     // for a restart (SettingsForm.vb:396, 558).
     public const string AppearanceHelp = "Theme changes take effect when you save.";
-    public const string RemindersHelp = "Notifications are optional. The Deadlines page remains available even if Windows suppresses notifications.";
+    // The reminder card's words on this system (ReminderWords): Windows
+    // keeps today's.
+    public static ReminderWords Reminders { get; } = ReminderWords.ForThisSystem();
+
+    public static string RemindersTitle => Reminders.Title;
+
+    public static string RemindersShowAtStart => Reminders.ShowAtStart;
+
+    public static string RemindersHelp => Reminders.Help;
 
     // What a save says in the status line.
     public const string SavedNotice = "Preferences saved.";
@@ -232,6 +240,10 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
 
     private bool CanCheckForUpdates() => UpdateOffer is not null;
 
+    // == About (#435, build 20, ABOUTDIAG): its members in About/ ==
+
+    // == Diagnostics (#435, build 20, ABOUTDIAG): its members in About/ ==
+
     // Save's tooltip, with the key the window binds to it.
     public string SaveToolTip { get; }
 
@@ -248,6 +260,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
     {
         ArgumentNullException.ThrowIfNull(request);
         SelectedTabIndex = TabIndexFor(request.Section);
+        OpenTheSectionNamed(request.Section);
         if (!_listening)
         {
             _services.Session.LibraryChanged += OnLibraryChanged;

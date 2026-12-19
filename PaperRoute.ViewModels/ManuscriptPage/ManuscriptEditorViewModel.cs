@@ -312,7 +312,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     // Something on the page is unsaved: the working copy, or text in a
     // section that is not in it yet (critique M4). Recomputed whenever it is
     // read, never taken from the bar.
-    public bool HasUnsavedWork => IsLoaded && (Copy.HasUnsavedChanges() || Sections.Any(section => section.HasPendingInput()));
+    public bool HasUnsavedWork => IsLoaded && (Copy.HasUnsavedChanges() || Sections.Any(section => section.HasPendingInput()) || FramePending());
 
     // Library work runs (the shell's flag); never for a frame with no shell.
     public bool IsLibraryBusy => _busy?.IsLibraryBusy ?? false;
@@ -496,7 +496,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
 
         _libraryOnDisk = JsonSerializer.Serialize(library);
         LoadProblem = string.Empty;
-        Restart(() => Copy.Load(saved, library));
+        Restart(() => Copy.Load(saved, library, TakeDraftFor(id))); // DRAFTS (#424): a waiting draft is offered first
         return true;
     }
 
@@ -517,6 +517,19 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         SelectedSection = asked;
         return true;
     }
+
+    // Members of an item that must live in this file go under its line;
+    // everything else in its own partial file (ManuscriptEditorViewModel.Sections.cs).
+
+    // == Recovery drafts (#424, build 9, DRAFTS) ==
+    // The page as a draft source (IDraftSource), its offer before every load
+    // (Open's line, TakeDraftFor) and its two ends are in
+    // Recovery/ManuscriptEditorViewModel.Drafts.cs.
+
+    // == Submissions (#427, build 12, SUBMISSIONS) ==
+
+    // == Route: a waypoint's section, else the Overview (#429, build 14, ROUTE) ==
+    // ShowWaypointAsync, RouteRecord and RouteToday are in Route/ManuscriptEditorViewModel.Route.cs.
 
     // == New manuscript: Add opens the page in a new state (#425, build 10, NEWMS) ==
     // OpenNew, IsNewManuscript and the rest are in NewManuscript/ManuscriptEditorViewModel.NewManuscript.cs.
@@ -575,6 +588,8 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
             found.AddRange(section.Problems());
         }
 
+        FrameProblems(found);
+
         Problems = found;
         if (found.Count > 0)
         {
@@ -592,6 +607,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
             {
                 _stageMessageFor = Copy.HeldStage;
                 StageMessage = $"PaperRoute did not find {attempt.Requirement}, so the current stage was not changed.";
+                HeldStageStoppedSave(attempt);
             }
 
             return false;
@@ -658,6 +674,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         ShowHeader(saved);
         Restart(() => Copy.Discard(saved, library));
         _interactions.Notice(notice);
+        FrameDiscarded(id);
     }
 
     // The save question on leaving (3.3, Form1.ManuscriptPage.vb:1261-1291),
@@ -699,7 +716,12 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
                         return false;
                     }
 
-                    if (kind == LeaveKind.Leave)
+                    if (kind == LeaveKind.Leave && _shownId is Guid left)
+                    {
+                        Abandon();
+                        FrameDiscarded(left);
+                    }
+                    else if (kind == LeaveKind.Leave)
                     {
                         Abandon();
                     }
@@ -806,6 +828,11 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
                     _libraryOnDisk = JsonSerializer.Serialize(Copy.Library);
                     RefreshHeader();
                     _interactions.Notice(LibrarySaveReport.SavedLocally(CoreClock.Now, result.Warning));
+                    if (candidate is not null)
+                    {
+                        FrameSaved(candidate.Id);
+                    }
+
                     return true;
 
                 case ManuscriptSaveOutcome.Failed:
@@ -980,6 +1007,8 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
             {
                 section.Refresh();
             }
+
+            FrameRefresh();
         }
 
         if (_stageMessageFor is not null && Copy.HeldStage != _stageMessageFor)

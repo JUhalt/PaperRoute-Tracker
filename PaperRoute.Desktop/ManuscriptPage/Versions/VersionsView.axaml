@@ -1,0 +1,256 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:versions="using:PaperRoute.ViewModels.ManuscriptPage.Versions"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Versions.VersionsView"
+             x:DataType="versions:VersionsSection">
+  <!--
+    The Versions section (#426, build 11; target map rows 17 and 61), in
+    place of today's Versions tab (ManuscriptVersionHistoryControl.vb): the
+    info line, the buttons in today's order, the version list oldest to
+    newest, and beside it the selected version's details. Add Version and
+    Edit Details turn the details pane into its edit mode, today's Add / Edit
+    Manuscript Version window (ManuscriptVersionEditForm.vb) in place, with
+    every field in today's order. The keys (Enter and Esc in the edit mode, a
+    double-click on the list) and moving the keyboard are the view's code.
+  -->
+  <StackPanel x:Name="Cards" Spacing="12">
+
+    <Border x:Name="VersionsCard" Classes="card titled">
+      <StackPanel>
+        <TextBlock Classes="card-title" Text="{x:Static versions:VersionTexts.CardTitle}" AutomationProperties.HeadingLevel="2" />
+
+        <TextBlock x:Name="VersionInfo" Classes="authors-info"
+                   Text="{Binding InfoText}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="ReadOnlyLine" Classes="authors-info"
+                   Text="{Binding ReadOnlyLine}"
+                   IsVisible="{Binding HasReadOnlyLine}" />
+
+        <WrapPanel x:Name="VersionButtons" Classes="overview-actions" Margin="0,0,0,6">
+          <Button x:Name="AddVersion" Content="{x:Static versions:VersionTexts.AddVersion}"
+                  Command="{Binding AddVersionCommand}"
+                  AutomationProperties.HelpText="{Binding ReadOnlyLine}"
+                  AutomationProperties.AutomationId="Manuscript.Versions.Add" />
+          <Button x:Name="EditDetails" Content="{x:Static versions:VersionTexts.EditDetails}"
+                  Command="{Binding EditDetailsCommand}"
+                  AutomationProperties.HelpText="{Binding ReadOnlyLine}"
+                  AutomationProperties.AutomationId="Manuscript.Versions.Edit" />
+          <Button x:Name="OpenFile" Content="{x:Static versions:VersionTexts.OpenFile}"
+                  Command="{Binding OpenFileCommand}"
+                  AutomationProperties.AutomationId="Manuscript.Versions.Open" />
+          <Button x:Name="SetCurrent" Content="{x:Static versions:VersionTexts.SetCurrent}"
+                  Command="{Binding SetCurrentCommand}"
+                  AutomationProperties.HelpText="{Binding ReadOnlyLine}"
+                  AutomationProperties.AutomationId="Manuscript.Versions.SetCurrent" />
+          <Button x:Name="DeleteVersion" Classes="danger" Content="{x:Static versions:VersionTexts.DeleteVersion}"
+                  Command="{Binding DeleteVersionCommand}"
+                  AutomationProperties.HelpText="{Binding ReadOnlyLine}"
+                  AutomationProperties.AutomationId="Manuscript.Versions.Delete" />
+        </WrapPanel>
+
+        <TextBlock x:Name="VersionMessage" Classes="authors-problem" Margin="0,0,0,6"
+                   Text="{Binding Message}"
+                   IsVisible="{Binding HasMessage}"
+                   AutomationProperties.LiveSetting="Assertive" />
+
+        <Grid x:Name="VersionPanes" ColumnDefinitions="2*,3*">
+          <Panel Grid.Column="0" Margin="0,0,12,0">
+            <ListBox x:Name="VersionList" Classes="versions-list"
+                     ItemsSource="{Binding Rows}"
+                     SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+                     SelectionMode="Single"
+                     IsEnabled="{Binding IsShowingDetails}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                     AutomationProperties.Name="{x:Static versions:VersionTexts.ListName}"
+                     AutomationProperties.AutomationId="Manuscript.Versions.List">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem" x:DataType="versions:VersionRow">
+                  <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="versions:VersionRow">
+                  <TextBlock x:Name="VersionLine" Classes="versions-line" Text="{Binding Text}" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="EmptyHint" Classes="versions-empty"
+                       Text="{x:Static versions:VersionTexts.EmptyHint}"
+                       IsVisible="{Binding IsEmpty}" />
+          </Panel>
+
+          <Border Grid.Column="1" x:Name="DetailsPane" Classes="versions-details"
+                  IsVisible="{Binding IsShowingDetails}">
+            <SelectableTextBlock x:Name="VersionDetails" Classes="versions-details-text"
+                                 Text="{Binding DetailsText}"
+                                 AutomationProperties.Name="{x:Static versions:VersionTexts.DetailsName}" />
+          </Border>
+
+          <ContentControl Grid.Column="1" x:Name="EditorHost" Content="{Binding Editor}" IsVisible="{Binding IsEditing}">
+            <ContentControl.ContentTemplate>
+              <DataTemplate x:DataType="versions:VersionEditor">
+                <Border Classes="authors-editor versions-editor" AutomationProperties.Name="{Binding Heading}">
+                  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+
+                    <TextBlock x:Name="EditorHeading" Grid.Row="0" Grid.ColumnSpan="2" Classes="versions-heading"
+                               Text="{Binding Heading}" AutomationProperties.HeadingLevel="3" />
+
+                    <!-- Label -->
+                    <TextBlock x:Name="LabelLabel" Grid.Row="1" Classes="authors-label" Text="{x:Static versions:VersionTexts.LabelLabel}" />
+                    <StackPanel Grid.Row="1" Grid.Column="1" Classes="authors-field">
+                      <TextBox x:Name="LabelBox" Text="{Binding Label, Mode=TwoWay}"
+                               AutomationProperties.Name="{x:Static versions:VersionTexts.LabelLabel}"
+                               AutomationProperties.HelpText="{Binding LabelProblem}"
+                               AutomationProperties.LabeledBy="{Binding #LabelLabel}"
+                               AutomationProperties.AutomationId="Manuscript.Versions.Label" />
+                      <TextBlock x:Name="LabelProblem" Classes="authors-problem"
+                                 Text="{Binding LabelProblem}" IsVisible="{Binding HasLabelProblem}"
+                                 AutomationProperties.LiveSetting="Assertive" />
+                    </StackPanel>
+
+                    <!-- Version date, with its hint (WorkflowHelpCatalog.VersionDate) -->
+                    <TextBlock x:Name="DateLabel" Grid.Row="2" Classes="authors-label" Text="{x:Static versions:VersionTexts.DateLabel}" />
+                    <StackPanel Grid.Row="2" Grid.Column="1" Classes="authors-field">
+                      <CalendarDatePicker x:Name="DateBox" SelectedDate="{Binding VersionDate, Mode=TwoWay}"
+                                          ToolTip.Tip="{x:Static versions:VersionTexts.DateHelp}"
+                                          AutomationProperties.Name="{x:Static versions:VersionTexts.DateLabel}"
+                                          AutomationProperties.HelpText="{x:Static versions:VersionTexts.DateHelp}"
+                                          AutomationProperties.AutomationId="Manuscript.Versions.Date" />
+                    </StackPanel>
+
+                    <!-- Version file: the path, read only; Browse... and Clear -->
+                    <TextBlock x:Name="FileLabel" Grid.Row="3" Classes="authors-label" Text="{x:Static versions:VersionTexts.FileLabel}" />
+                    <StackPanel Grid.Row="3" Grid.Column="1" Classes="authors-field">
+                      <Grid ColumnDefinitions="*,Auto,Auto">
+                        <TextBox x:Name="FileBox" Grid.Column="0" IsReadOnly="True"
+                                 Text="{Binding FilePath}"
+                                 AutomationProperties.Name="{x:Static versions:VersionTexts.FileLabel}"
+                                 AutomationProperties.HelpText="{Binding FileProblem}"
+                                 AutomationProperties.LabeledBy="{Binding #FileLabel}"
+                                 AutomationProperties.AutomationId="Manuscript.Versions.File" />
+                        <Button x:Name="BrowseButton" Grid.Column="1" Margin="8,0,0,0"
+                                Content="{x:Static versions:VersionTexts.Browse}"
+                                Command="{Binding BrowseCommand}"
+                                AutomationProperties.AutomationId="Manuscript.Versions.Browse" />
+                        <Button x:Name="ClearButton" Grid.Column="2" Margin="8,0,0,0"
+                                Content="{x:Static versions:VersionTexts.Clear}"
+                                Command="{Binding ClearCommand}"
+                                AutomationProperties.AutomationId="Manuscript.Versions.Clear" />
+                      </Grid>
+                      <TextBlock x:Name="FileProblem" Classes="authors-problem"
+                                 Text="{Binding FileProblem}" IsVisible="{Binding HasFileProblem}"
+                                 AutomationProperties.LiveSetting="Assertive" />
+                    </StackPanel>
+
+                    <!-- Storage: the three choices and what the chosen one does -->
+                    <TextBlock x:Name="StorageLabel" Grid.Row="4" Classes="authors-label" Text="{x:Static versions:VersionTexts.StorageLabel}" />
+                    <StackPanel Grid.Row="4" Grid.Column="1" Classes="authors-field">
+                      <RadioButton x:Name="ManagedChoice" Classes="versions-choice" GroupName="VersionStorage"
+                                   Content="{x:Static versions:VersionTexts.ManagedChoice}"
+                                   IsChecked="{Binding IsManagedCopyChosen, Mode=TwoWay}"
+                                   IsEnabled="{Binding CanChooseStorage}"
+                                   AutomationProperties.HelpText="{Binding StorageProblem}"
+                                   AutomationProperties.AutomationId="Manuscript.Versions.Storage" />
+                      <RadioButton x:Name="LinkedChoice" Classes="versions-choice" GroupName="VersionStorage"
+                                   Content="{x:Static versions:VersionTexts.LinkedChoice}"
+                                   IsChecked="{Binding IsLinkedFileChosen, Mode=TwoWay}"
+                                   IsEnabled="{Binding CanChooseStorage}"
+                                   AutomationProperties.AutomationId="Manuscript.Versions.Linked" />
+                      <RadioButton x:Name="MetadataChoice" Classes="versions-choice" GroupName="VersionStorage"
+                                   Content="{x:Static versions:VersionTexts.MetadataChoice}"
+                                   IsChecked="{Binding IsMetadataOnlyChosen, Mode=TwoWay}"
+                                   IsEnabled="{Binding CanChooseStorage}"
+                                   AutomationProperties.AutomationId="Manuscript.Versions.MetadataOnly" />
+                      <TextBlock x:Name="FileHelp" Classes="authors-info" Text="{Binding FileHelp}" />
+                      <TextBlock x:Name="StorageProblem" Classes="authors-problem"
+                                 Text="{Binding StorageProblem}" IsVisible="{Binding HasStorageProblem}"
+                                 AutomationProperties.LiveSetting="Assertive" />
+                    </StackPanel>
+
+                    <!-- Submission and Decision, with their hints -->
+                    <TextBlock x:Name="SubmissionLabel" Grid.Row="5" Classes="authors-label" Text="{x:Static versions:VersionTexts.SubmissionLabel}" />
+                    <ComboBox x:Name="SubmissionBox" Grid.Row="5" Grid.Column="1" Classes="versions-box" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding Submissions}"
+                              SelectedItem="{Binding SelectedSubmission, Mode=TwoWay}"
+                              ToolTip.Tip="{x:Static versions:VersionTexts.SubmissionHelp}"
+                              AutomationProperties.Name="{x:Static versions:VersionTexts.SubmissionLabel}"
+                              AutomationProperties.HelpText="{x:Static versions:VersionTexts.SubmissionHelp}"
+                              AutomationProperties.AutomationId="Manuscript.Versions.Submission">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="versions:VersionLink">
+                          <TextBlock Text="{Binding Text}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock x:Name="DecisionLabel" Grid.Row="6" Classes="authors-label" Text="{x:Static versions:VersionTexts.DecisionLabel}" />
+                    <ComboBox x:Name="DecisionBox" Grid.Row="6" Grid.Column="1" Classes="versions-box" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding Decisions}"
+                              SelectedItem="{Binding SelectedDecision, Mode=TwoWay}"
+                              ToolTip.Tip="{x:Static versions:VersionTexts.DecisionHelp}"
+                              AutomationProperties.Name="{x:Static versions:VersionTexts.DecisionLabel}"
+                              AutomationProperties.HelpText="{x:Static versions:VersionTexts.DecisionHelp}"
+                              AutomationProperties.AutomationId="Manuscript.Versions.Decision">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="versions:VersionLink">
+                          <TextBlock Text="{Binding Text}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock x:Name="AssociationHelp" Grid.Row="7" Grid.Column="1" Classes="authors-info"
+                               Text="{x:Static versions:VersionTexts.AssociationHelp}" />
+
+                    <!-- Revision round: tracked or not, and its number -->
+                    <TextBlock x:Name="RoundLabel" Grid.Row="8" Classes="authors-label" Text="{x:Static versions:VersionTexts.RevisionRoundLabel}" />
+                    <StackPanel Grid.Row="8" Grid.Column="1" Classes="authors-field" Orientation="Horizontal">
+                      <CheckBox x:Name="TrackRoundBox" Classes="authors-choice" Margin="0,0,12,0"
+                                Content="{x:Static versions:VersionTexts.TrackRevisionRound}"
+                                IsChecked="{Binding TracksRevisionRound, Mode=TwoWay}"
+                                ToolTip.Tip="{x:Static versions:VersionTexts.RevisionRoundHelp}"
+                                AutomationProperties.HelpText="{x:Static versions:VersionTexts.RevisionRoundHelp}"
+                                AutomationProperties.AutomationId="Manuscript.Versions.TrackRound" />
+                      <NumericUpDown x:Name="RoundBox" Width="120"
+                                     Value="{Binding RevisionRound, Mode=TwoWay}"
+                                     Minimum="1" Maximum="2147483647" Increment="1" FormatString="0"
+                                     IsEnabled="{Binding TracksRevisionRound}"
+                                     AutomationProperties.Name="{x:Static versions:VersionTexts.RevisionRoundLabel}"
+                                     AutomationProperties.AutomationId="Manuscript.Versions.Round" />
+                    </StackPanel>
+
+                    <!-- Current version -->
+                    <TextBlock x:Name="CurrentLabel" Grid.Row="9" Classes="authors-label" Text="{x:Static versions:VersionTexts.CurrentVersionLabel}" />
+                    <CheckBox x:Name="MakeCurrentBox" Grid.Row="9" Grid.Column="1" Classes="authors-choice"
+                              Content="{Binding MakeCurrentText}"
+                              IsChecked="{Binding MakeCurrent, Mode=TwoWay}"
+                              IsEnabled="{Binding CanChooseMakeCurrent}"
+                              ToolTip.Tip="{x:Static versions:VersionTexts.CurrentVersionHelp}"
+                              AutomationProperties.HelpText="{x:Static versions:VersionTexts.CurrentVersionHelp}"
+                              AutomationProperties.AutomationId="Manuscript.Versions.MakeCurrent" />
+
+                    <!-- Version Notes -->
+                    <TextBlock x:Name="NotesLabel" Grid.Row="10" Classes="authors-label" Text="{x:Static versions:VersionTexts.NotesTitle}" />
+                    <TextBox x:Name="NotesBox" Grid.Row="10" Grid.Column="1" Classes="authors-box authors-notes"
+                             Text="{Binding Notes, Mode=TwoWay}"
+                             AcceptsReturn="True" TextWrapping="Wrap"
+                             AutomationProperties.Name="{x:Static versions:VersionTexts.NotesName}"
+                             AutomationProperties.AutomationId="Manuscript.Versions.Notes" />
+
+                    <TextBlock x:Name="Provenance" Grid.Row="11" Grid.Column="1" Classes="authors-info"
+                               Text="{Binding Provenance}" />
+
+                    <StackPanel Grid.Row="12" Grid.Column="1" Classes="authors-buttons">
+                      <Button x:Name="CancelEdit" Content="{x:Static versions:VersionTexts.Cancel}" Command="{Binding CancelCommand}"
+                              AutomationProperties.AutomationId="Manuscript.Versions.Cancel" />
+                      <Button x:Name="DoneEdit" Classes="primary" Content="{Binding DoneText}" Command="{Binding FinishCommand}"
+                              AutomationProperties.AutomationId="Manuscript.Versions.Done" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ContentControl.ContentTemplate>
+          </ContentControl>
+        </Grid>
+      </StackPanel>
+    </Border>
+
+  </StackPanel>
+</UserControl>

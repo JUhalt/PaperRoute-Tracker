@@ -7,9 +7,10 @@ namespace PaperRoute.ViewModels.Startup.OwnLibrary;
 // today's Form1 has them (Form1.vb:294-303; Form1.Example.vb:36-82).
 public sealed class LibraryWindowIdentity
 {
-    // Today's titles (Form1.vb:294-303).
-    public const string OwnTitle = "PaperRoute Tracker";
-    public const string DevelopmentTitle = "PaperRoute Tracker [Development]";
+    // Today's titles (Form1.vb:294-303), from the product's name, which the
+    // application is named by too (App.Initialize).
+    public const string OwnTitle = ProductInfo.ProductName;
+    public const string DevelopmentTitle = ProductInfo.ProductName + " [Development]";
 
     // Today's button across the example's banner and what it says to a
     // screen reader (Form1.Example.vb:64-72).

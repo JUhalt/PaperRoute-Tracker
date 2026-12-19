@@ -112,8 +112,14 @@ public partial class App : Application
         ArgumentNullException.ThrowIfNull(catalog);
         var dispatcher = new UiThreadDispatcher(Dispatcher.UIThread);
         var board = new BoardViewModel(session, new UiThreadDebouncer(Dispatcher.UIThread), dispatcher);
-        return new ShellViewModel(session, board, catalog, dispatcher, new UiThreadDebouncer(Dispatcher.UIThread), ShortcutNames.For(style));
+        return new ShellViewModel(session, board, catalog, dispatcher, new UiThreadDebouncer(Dispatcher.UIThread), ShortcutNames.For(style), RecoveryFor(session));
     }
+
+    // The app's one RecoveryDrafts (ShellServices.Recovery; #424, build 9,
+    // DRAFTS), over the data folder of a session on disk; none for a session
+    // in memory. Making it reads and writes nothing.
+    public static ViewModels.Recovery.RecoveryDrafts? RecoveryFor(ILibrarySession session) =>
+        session is DiskLibrarySession disk ? new ViewModels.Recovery.RecoveryDrafts(disk.DataFolder) : null;
 
     // The computed brushes (ThemeTokens) join Tokens.axaml's Light and Dark
     // dictionaries before any control looks them up, and the two contrast
@@ -129,9 +135,12 @@ public partial class App : Application
     // and its item "Hide PaperRoute Tracker" (AvaloniaNativeMenuExporter.cs:156).
     // On Linux it names the application to AT-SPI, which Orca reads
     // (ApplicationAtSpiNode.cs:18-19), and to the input method over D-Bus.
+    // On a Mac the application menu is the app's own (Shell.AppMenu): About
+    // and Settings, then macOS's items, with nothing named Avalonia.
     public override void Initialize()
     {
         Name = ProductInfo.ProductName;
+        Shell.AppMenu.Give(this, OperatingSystem.IsMacOS(), () => (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow?.DataContext as ShellViewModel);
         AvaloniaXamlLoader.Load(this);
         if (ThemeTokens.AddDerivedToAll(Resources) == 0)
         {
@@ -186,6 +195,16 @@ public partial class App : Application
                         ViewModels.ImportExport.RestoreRestart.HandOverFor(start.Example is not null, ProcessRelauncher.ForThisProcess(), SingleInstanceForms.ForThisSystem(), start.Hold.DataRoot),
                         desktop.Args ?? [],
                         () => desktop.Shutdown(0));
+
+                    // == Recovery drafts: the offers at start (#424, build 9, DRAFTS) ==
+                    // The offers come after the first render (DesktopWindowStartup.OfferRecoveryDrafts);
+                    // here, once the window has closed, a close that was not a shutdown ends this
+                    // session's drafts (ShellViewModel.DraftsAtWindowClosed).
+                    window.Closed += (_, _) => shell.DraftsAtWindowClosed();
+
+                    // == About and Diagnostics (#435, build 20, ABOUTDIAG) ==
+                    // The report's "Installed build:" line, from the updater this start has.
+                    ViewModels.Settings.About.DiagnosticsFacts.InstalledBuildAnswer = () => new Updates.GitHubSourceUpdates().IsInstalled;
                 };
                 bool isExample = start.Example is not null;
                 Dispatcher.UIThread.Post(async () => await ViewModels.Startup.OwnLibrary.WindowStartup.RunAsync(steps, isExample));

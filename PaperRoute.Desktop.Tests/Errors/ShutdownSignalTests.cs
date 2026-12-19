@@ -66,7 +66,8 @@ public sealed class ShutdownSignalTests : StorageCheckedTests
                 using var session = new MemorySession([], Papers.Today) { IsReadOnly = false };
                 BoardWindow board = BoardWindow.Show(session);
                 using var errors = new InterfaceErrors(() => board.Window, ended.Add);
-                errors.HookOn(reports, () => new ErrorScene(session, page, data));
+                var drafts = new RecoveryDrafts(data);
+                errors.HookOn(reports, () => new ErrorScene(session, page, data, drafts));
                 Task close = errors.CloseAsAShutdownAsync(board.Shell);
                 bool finished = BoardWindow.WaitFor(() => close.IsCompleted, s_limit);
                 int windows = board.Window.OwnedWindows.Count;

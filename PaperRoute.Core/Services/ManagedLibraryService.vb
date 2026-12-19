@@ -162,6 +162,22 @@ Namespace Services
             manuscripts As IEnumerable(Of Manuscript)
         )
 
+            CommitManagedCopiesForSave(
+                manuscripts
+            )
+
+        End Sub
+
+
+        ' The same copies, for a save that may still fail after them
+        ' (ManuscriptRepository.Save): the result takes them back, the
+        ' files it made and the references it rewrote, when the library
+        ' file is not replaced (#426, build 11). Nothing when nothing was
+        ' copied.
+        Friend Function CommitManagedCopiesForSave(
+            manuscripts As IEnumerable(Of Manuscript)
+        ) As ManagedCopyCommit
+
             Dim operations As New List(Of CopyOperation)()
 
             For Each manuscript As Manuscript In manuscripts
@@ -381,7 +397,7 @@ Namespace Services
             Next
 
             If operations.Count = 0 Then
-                Return
+                Return Nothing
             End If
 
             Dim createdFiles As New List(Of String)()
@@ -389,6 +405,10 @@ Namespace Services
             Try
 
                 For Each operation As CopyOperation In operations
+
+                    operation.NoteMissingDirectories(
+                        _rootDirectory
+                    )
 
                     Directory.CreateDirectory(
                         operation.DestinationDirectory
@@ -422,6 +442,19 @@ Namespace Services
 
                 Next
 
+                ' The folders the copies made, newest first, each only
+                ' while it is empty: a copy that fails part-way leaves
+                ' no folder behind that no record names (#426).
+                For index As Integer = operations.Count - 1 To 0 Step -1
+
+                    Try
+                        operations(index).DeleteMadeDirectories()
+                    Catch
+                        ' Best-effort rollback only.
+                    End Try
+
+                Next
+
                 Throw
 
             End Try
@@ -430,7 +463,67 @@ Namespace Services
                 operation.CommitReference()
             Next
 
-        End Sub
+            Return New ManagedCopyCommit(
+                operations
+            )
+
+        End Function
+
+
+        ' The copies one save made (CommitManagedCopiesForSave). Rollback
+        ' puts each record's reference back as it was before the copy and
+        ' deletes the copied file and the folders made for it, newest
+        ' first, as far as it can: a file that cannot be deleted is left
+        ' behind, as before this existed, and the references go back all
+        ' the same.
+        Friend NotInheritable Class ManagedCopyCommit
+
+            Private ReadOnly _operations As List(Of CopyOperation)
+
+
+            Friend Sub New(
+                operations As List(Of CopyOperation)
+            )
+
+                _operations = operations
+
+            End Sub
+
+
+            Friend ReadOnly Property CopiedFiles As IReadOnlyList(Of String)
+                Get
+                    Return _operations.Select(Function(operation) operation.DestinationPath).ToList()
+                End Get
+            End Property
+
+
+            Friend Sub Rollback()
+
+                For index As Integer = _operations.Count - 1 To 0 Step -1
+
+                    Dim operation As CopyOperation =
+                        _operations(index)
+
+                    operation.RevertReference()
+
+                    Try
+
+                        If File.Exists(operation.DestinationPath) Then
+                            File.Delete(operation.DestinationPath)
+                        End If
+
+                        operation.DeleteMadeDirectories()
+
+                    Catch cleanupFailure As Exception When TypeOf cleanupFailure Is IOException OrElse
+                                                           TypeOf cleanupFailure Is UnauthorizedAccessException
+                        ' Best-effort: the copy stays, unreferenced.
+                    End Try
+
+                Next
+
+            End Sub
+
+        End Class
 
 
         Friend Function BeginVersionDeletionTransaction(
@@ -1516,15 +1609,88 @@ Namespace Services
         End Class
 
 
-        Private Class CopyOperation
+        Friend Class CopyOperation
 
             Private ReadOnly _correspondenceItem As CorrespondenceItem
             Private ReadOnly _version As ManuscriptVersion
             Private ReadOnly _packetFile As SubmissionPacketFile
 
+            ' The folders this copy made, deepest first (ManagedCopyCommit).
+            Private ReadOnly _madeDirectories As New List(Of String)()
+
+            ' What CommitReference changed, as it was before.
+            Private _oldManaged As Boolean
+            Private _oldStorageMode As SubmissionPacketFileStorageMode
+            Private _oldOriginalFileName As String
+
             Public ReadOnly Property SourcePath As String
             Public ReadOnly Property DestinationDirectory As String
             Public ReadOnly Property DestinationPath As String
+
+
+            ' Notes the folders from DestinationDirectory up to the root
+            ' that do not exist yet, before they are made.
+            Public Sub NoteMissingDirectories(
+                rootDirectory As String
+            )
+
+                Dim root As String =
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootDirectory))
+
+                Dim directory As String =
+                    Path.GetFullPath(DestinationDirectory)
+
+                While directory IsNot Nothing AndAlso
+                      directory.Length > root.Length AndAlso
+                      directory.StartsWith(root, PathComparison.Comparison) AndAlso
+                      Not IO.Directory.Exists(directory)
+
+                    _madeDirectories.Add(directory)
+                    directory = Path.GetDirectoryName(directory)
+
+                End While
+
+            End Sub
+
+
+            ' Deletes the folders NoteMissingDirectories noted, deepest
+            ' first, each only while it is empty.
+            Public Sub DeleteMadeDirectories()
+
+                For Each directory As String In _madeDirectories
+
+                    If IO.Directory.Exists(directory) AndAlso
+                       Not IO.Directory.EnumerateFileSystemEntries(directory).Any() Then
+                        IO.Directory.Delete(directory)
+                    End If
+
+                Next
+
+            End Sub
+
+
+            ' Puts back what CommitReference changed.
+            Public Sub RevertReference()
+
+                If _correspondenceItem IsNot Nothing Then
+                    _correspondenceItem.LocalFilePath = SourcePath
+                    _correspondenceItem.IsManagedCopy = _oldManaged
+                    Return
+                End If
+
+                If _version IsNot Nothing Then
+                    _version.LocalFilePath = SourcePath
+                    _version.IsManagedCopy = _oldManaged
+                    Return
+                End If
+
+                If _packetFile IsNot Nothing Then
+                    _packetFile.LocalFilePath = SourcePath
+                    _packetFile.StorageMode = _oldStorageMode
+                    _packetFile.OriginalFileName = _oldOriginalFileName
+                End If
+
+            End Sub
 
 
             Public Sub New(
@@ -1574,6 +1740,9 @@ Namespace Services
 
                 If _correspondenceItem IsNot Nothing Then
 
+                    _oldManaged =
+                        _correspondenceItem.IsManagedCopy
+
                     _correspondenceItem.LocalFilePath =
                         DestinationPath
 
@@ -1586,6 +1755,9 @@ Namespace Services
 
                 If _version IsNot Nothing Then
 
+                    _oldManaged =
+                        _version.IsManagedCopy
+
                     _version.LocalFilePath =
                         DestinationPath
 
@@ -1597,6 +1769,12 @@ Namespace Services
                 End If
 
                 If _packetFile IsNot Nothing Then
+
+                    _oldStorageMode =
+                        _packetFile.StorageMode
+
+                    _oldOriginalFileName =
+                        _packetFile.OriginalFileName
 
                     _packetFile.LocalFilePath =
                         DestinationPath

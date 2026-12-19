@@ -1,0 +1,340 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Submissions"
+             xmlns:sharedvm="using:PaperRoute.ViewModels.Shared"
+             xmlns:shared="using:PaperRoute.Desktop.Shared"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Submissions.SubmissionsView"
+             x:DataType="vm:SubmissionsSection">
+  <!--
+    The Submissions section (#427, build 12; target map rows 18, 19 and 85),
+    in place of today's Submissions tab (EditManuscriptForm.vb:3458-4175):
+    Record Submission..., Edit and Delete, the info line, then the list of
+    submissions beside the detail pane. A row reads as today's drawn row: the
+    journal in bold, "Submitted <date>  ·  <ID>", and the outcome in its
+    colour. The detail pane holds the selected submission's header (today's
+    SubmissionDetailsForm.vb:692-773: the journal, its dates and ID, its
+    notes, Open Portal), the revision deadline beside the latest submission's
+    dates, and the tab list whose three tabs wave 4 of #427 builds, each
+    dimmed until then. Record Submission... and Edit open today's Record /
+    Edit Journal Submission window (AddSubmissionForm.vb) in the detail area
+    in place of the header. The keys (Enter, Esc) and where the keyboard goes
+    are the view's code (SubmissionsView.axaml.cs).
+  -->
+  <StackPanel x:Name="Cards" Spacing="12">
+
+    <Border x:Name="SubmissionsCard" Classes="card titled">
+      <StackPanel>
+        <TextBlock Classes="card-title" Text="{x:Static vm:SubmissionsSection.CardTitle}" AutomationProperties.HeadingLevel="2" />
+
+        <TextBlock x:Name="ReadOnlyLine" Classes="submissions-info"
+                   Text="{Binding ReadOnlyLine}"
+                   IsVisible="{Binding HasReadOnlyLine}" />
+
+        <!-- Today's order: the buttons, then the info line, then the list (EditManuscriptForm.vb:1617-1619). -->
+        <WrapPanel x:Name="SubmissionButtons" Classes="submissions-buttons">
+          <Button x:Name="RecordButton" Classes="primary"
+                  Content="{x:Static vm:SubmissionsSection.RecordText}"
+                  Command="{Binding RecordCommand}"
+                  ToolTip.Tip="{Binding WhyNoWrite}"
+                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.AutomationId="Manuscript.Submissions.Record" />
+          <Button x:Name="EditButton"
+                  Content="{x:Static vm:SubmissionsSection.EditText}"
+                  Command="{Binding EditCommand}"
+                  ToolTip.Tip="{Binding WhyNoWrite}"
+                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.Name="{x:Static vm:SubmissionsSection.EditName}"
+                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.AutomationId="Manuscript.Submissions.Edit" />
+          <Button x:Name="DeleteButton"
+                  Content="{x:Static vm:SubmissionsSection.DeleteText}"
+                  Command="{Binding DeleteCommand}"
+                  ToolTip.Tip="{Binding WhyNoWrite}"
+                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.Name="{x:Static vm:SubmissionsSection.DeleteName}"
+                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.AutomationId="Manuscript.Submissions.Delete" />
+        </WrapPanel>
+        <TextBlock x:Name="DeleteMessage" Classes="submissions-message"
+                   Text="{Binding Message}"
+                   IsVisible="{Binding HasMessage}"
+                   AutomationProperties.LiveSetting="Assertive" />
+        <TextBlock x:Name="SubmissionInfo" Classes="submissions-info"
+                   Text="{Binding InfoText}"
+                   AutomationProperties.LiveSetting="Polite" />
+
+        <Grid x:Name="SubmissionsBody" ColumnDefinitions="2*,3*" Margin="0,8,0,0">
+
+          <!-- The list (EditManuscriptForm.vb:3770-3851): today's drawn rows. -->
+          <ListBox x:Name="SubmissionList" Grid.Column="0" Classes="submissions-list"
+                   VerticalAlignment="Top"
+                   ItemsSource="{Binding Rows}"
+                   SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+                   IsEnabled="{Binding IsListEnabled}"
+                   IsVisible="{Binding HasSubmissions}"
+                   AutomationProperties.Name="{x:Static vm:SubmissionsSection.ListName}"
+                   AutomationProperties.AutomationId="Manuscript.Submissions.List">
+            <!-- The row's item, which a screen reader reads, takes today's list text. -->
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem" x:DataType="vm:SubmissionRow">
+                <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+              </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:SubmissionRow">
+                <StackPanel AutomationProperties.Name="{Binding AutomationName}">
+                  <TextBlock Classes="submissions-journal" Text="{Binding Journal}" />
+                  <TextBlock Classes="submissions-dates" Text="{Binding DatesLine}" />
+                  <TextBlock Classes="submissions-outcome"
+                             Classes.muted="{Binding IsMuted}"
+                             Classes.accepted="{Binding IsAccepted}"
+                             Classes.other="{Binding IsOther}"
+                             Text="{Binding Outcome}" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+
+          <Border x:Name="DetailPane" Grid.Column="1" Classes="submissions-detail">
+            <StackPanel>
+
+              <TextBlock x:Name="NothingSelected" Classes="submissions-info"
+                         Text="{x:Static vm:SubmissionsSection.NothingSelected}"
+                         IsVisible="{Binding ShowsNothingSelected}" />
+
+              <!-- The header (SubmissionDetailsForm.vb:692-773, 974-992). -->
+              <StackPanel x:Name="DetailHeader" IsVisible="{Binding ShowsDetail}">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Grid.Column="0">
+                    <TextBlock x:Name="DetailJournal" Classes="submissions-detail-journal"
+                               Text="{Binding DetailJournal}"
+                               AutomationProperties.HeadingLevel="3" />
+                    <TextBlock x:Name="DetailMeta" Classes="submissions-detail-meta" Text="{Binding DetailMeta}" />
+                    <TextBlock x:Name="DetailNotes" Classes="submissions-detail-notes"
+                               Text="{Binding DetailNotes}"
+                               IsVisible="{Binding HasDetailNotes}"
+                               AutomationProperties.Name="{x:Static vm:SubmissionsSection.NotesName}" />
+                  </StackPanel>
+                  <Button x:Name="OpenPortalButton" Grid.Column="1" VerticalAlignment="Top" Margin="8,0,0,0"
+                          Content="{x:Static vm:SubmissionsSection.OpenPortalText}"
+                          Command="{Binding OpenPortalCommand}"
+                          IsVisible="{Binding HasPortal}"
+                          AutomationProperties.Name="{x:Static vm:SubmissionsSection.OpenPortalName}"
+                          AutomationProperties.AutomationId="Manuscript.Submissions.OpenPortal" />
+                </Grid>
+                <TextBlock x:Name="PortalMessage" Classes="submissions-message"
+                           Text="{Binding PortalMessage}"
+                           IsVisible="{Binding HasPortalMessage}"
+                           AutomationProperties.LiveSetting="Assertive" />
+
+                <!-- The revision deadline (EditManuscriptForm.vb:2426-2620), beside the latest submission's dates. -->
+                <Grid x:Name="DeadlineRow" ColumnDefinitions="Auto,*,Auto" Margin="0,8,0,0" IsVisible="{Binding ShowsDeadline}">
+                  <TextBlock x:Name="DeadlineLabel" Grid.Column="0" Classes="submissions-label"
+                             Text="{x:Static vm:SubmissionsSection.DeadlineLabel}" />
+                  <TextBlock x:Name="DeadlineValue" Grid.Column="1" Classes="submissions-value"
+                             Text="{Binding DeadlineText}"
+                             AutomationProperties.LabeledBy="{Binding #DeadlineLabel}" />
+                  <Button x:Name="DeadlineButton" Grid.Column="2" VerticalAlignment="Center"
+                          Content="{Binding DeadlineButtonText}"
+                          Command="{Binding EditDeadlineCommand}"
+                          IsVisible="{Binding ShowsDeadlineButton}"
+                          ToolTip.Tip="{Binding DeadlineHint}"
+                          ToolTip.ServiceEnabled="{Binding DeadlineHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                          ToolTip.ShowOnDisabled="True"
+                          AutomationProperties.Name="{x:Static vm:SubmissionsSection.DeadlineLabel}"
+                          AutomationProperties.HelpText="{Binding DeadlineHint}"
+                          AutomationProperties.AutomationId="Manuscript.Submissions.RevisionDeadline" />
+                </Grid>
+                <Border x:Name="DeadlineEditorHost" Classes="submissions-editor"
+                        IsVisible="{Binding IsEditingDeadline}">
+                  <ContentControl x:Name="DeadlineEditorContent" Content="{Binding Deadline}">
+                    <ContentControl.ContentTemplate>
+                      <DataTemplate x:DataType="vm:DeadlineEditor">
+                  <StackPanel x:Name="DeadlineEditor">
+                    <WrapPanel Classes="submissions-follow-up">
+                      <CheckBox x:Name="DeadlineSetBox" Classes="submissions-choice"
+                                Content="{x:Static vm:DeadlineEditor.SetDeadlineText}"
+                                IsChecked="{Binding IsSet, Mode=TwoWay}"
+                                AutomationProperties.AutomationId="Manuscript.Submissions.DeadlineSet" />
+                      <CalendarDatePicker x:Name="DeadlineDateBox"
+                                          SelectedDate="{Binding Date, Mode=TwoWay}"
+                                          IsVisible="{Binding IsSet}"
+                                          AutomationProperties.Name="{x:Static vm:DeadlineEditor.DateName}"
+                                          AutomationProperties.AutomationId="Manuscript.Submissions.DeadlineDate" />
+                    </WrapPanel>
+                    <StackPanel Classes="submissions-editor-buttons">
+                      <Button x:Name="DeadlineCancel" Content="{x:Static vm:DeadlineEditor.CancelText}" Command="{Binding CancelCommand}"
+                              AutomationProperties.AutomationId="Manuscript.Submissions.DeadlineCancel" />
+                      <Button x:Name="DeadlineSave" Classes="primary" Content="{x:Static vm:DeadlineEditor.SaveChangesText}" Command="{Binding SaveCommand}"
+                              AutomationProperties.AutomationId="Manuscript.Submissions.DeadlineSave" />
+                    </StackPanel>
+                    <TextBlock x:Name="DeadlineUnfinished" Classes="submissions-problem"
+                               Text="{Binding UnfinishedProblem}"
+                               IsVisible="{Binding HasUnfinishedProblem}"
+                               AutomationProperties.LiveSetting="Assertive" />
+                  </StackPanel>
+                      </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                  </ContentControl>
+                </Border>
+
+                <!--
+                  The tab list (SubmissionDetailsForm.vb:458-548): named anchors
+                  for Decisions, Reviewer Responses and Correspondence & Files,
+                  which wave 4 of #427 builds, each dimmed until then.
+                -->
+                <TabStrip x:Name="DetailTabs" Margin="0,12,0,0"
+                          AutomationProperties.Name="{x:Static vm:SubmissionsSection.DetailTabsName}">
+                  <TabStripItem x:Name="DecisionsTab" IsEnabled="False"
+                                Content="{x:Static vm:SubmissionsSection.DecisionsTabText}"
+                                ToolTip.Tip="{x:Static vm:SubmissionsSection.BuildingLine}"
+                                ToolTip.ShowOnDisabled="True"
+                                AutomationProperties.HelpText="{x:Static vm:SubmissionsSection.BuildingLine}"
+                                AutomationProperties.AutomationId="Manuscript.Submissions.Decisions" />
+                  <TabStripItem x:Name="ReviewerResponsesTab" IsEnabled="False"
+                                Content="{x:Static vm:SubmissionsSection.ResponsesTabText}"
+                                ToolTip.Tip="{x:Static vm:SubmissionsSection.BuildingLine}"
+                                ToolTip.ShowOnDisabled="True"
+                                AutomationProperties.HelpText="{x:Static vm:SubmissionsSection.BuildingLine}"
+                                AutomationProperties.AutomationId="Manuscript.Submissions.ReviewerResponses" />
+                  <TabStripItem x:Name="CorrespondenceTab" IsEnabled="False"
+                                Content="{x:Static vm:SubmissionsSection.CorrespondenceTabText}"
+                                ToolTip.Tip="{x:Static vm:SubmissionsSection.BuildingLine}"
+                                ToolTip.ShowOnDisabled="True"
+                                AutomationProperties.HelpText="{x:Static vm:SubmissionsSection.BuildingLine}"
+                                AutomationProperties.AutomationId="Manuscript.Submissions.Correspondence" />
+                </TabStrip>
+                <Border Classes="hairline" />
+                <TextBlock x:Name="DetailTabsLine" Classes="submissions-info" Margin="0,8,0,0"
+                           Text="{x:Static vm:SubmissionsSection.BuildingLine}" />
+              </StackPanel>
+
+              <!-- Record / Edit Journal Submission (AddSubmissionForm.vb), in place of the header. -->
+              <Border x:Name="EditorHost" Classes="submissions-editor" IsVisible="{Binding IsEditing}">
+                <ContentControl x:Name="EditorContent" Content="{Binding Editor}">
+                  <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="vm:SubmissionEditor">
+                <StackPanel x:Name="Editor">
+                  <TextBlock x:Name="EditorHeading" Classes="submissions-heading" Text="{Binding Heading}"
+                             AutomationProperties.HeadingLevel="3" />
+                  <TextBlock x:Name="StepLine" Classes="submissions-step" Text="{Binding StepLine}" IsVisible="{Binding HasStepLine}"
+                             AutomationProperties.LiveSetting="Polite" />
+                  <Grid x:Name="EditorFields" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+
+                    <TextBlock x:Name="JournalLabel" Grid.Row="0" Grid.Column="0" Classes="submissions-label"
+                               Text="{x:Static vm:SubmissionEditor.JournalLabel}" />
+                    <StackPanel Grid.Row="0" Grid.Column="1" Classes="submissions-field">
+                      <TextBox x:Name="JournalBox"
+                               Text="{Binding JournalName, Mode=TwoWay}"
+                               AutomationProperties.LabeledBy="{Binding #JournalLabel}"
+                               AutomationProperties.HelpText="{Binding JournalProblem}"
+                               AutomationProperties.AutomationId="Manuscript.Submissions.Journal" />
+                      <TextBlock x:Name="JournalProblem" Classes="submissions-problem"
+                                 Text="{Binding JournalProblem}"
+                                 IsVisible="{Binding HasJournalProblem}"
+                                 AutomationProperties.LiveSetting="Assertive" />
+                      <WrapPanel x:Name="JournalActions">
+                        <Button x:Name="ChooseFromLibrary"
+                                Content="{x:Static sharedvm:JournalChooserViewModel.OpenText}"
+                                Command="{Binding Chooser.OpenCommand}"
+                                ToolTip.Tip="{Binding Chooser.WhyOff}"
+                                ToolTip.ServiceEnabled="{Binding Chooser.WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                ToolTip.ShowOnDisabled="True"
+                                AutomationProperties.HelpText="{Binding Chooser.WhyOff}"
+                                AutomationProperties.AutomationId="Manuscript.Submissions.ChooseJournal" />
+                      </WrapPanel>
+                      <Panel x:Name="ChooserHost" IsVisible="{Binding Chooser.IsOpen}">
+                        <shared:JournalChooserView x:Name="Chooser"
+                                                   DataContext="{Binding Chooser}"
+                                                   Opener="{Binding #ChooseFromLibrary}" />
+                      </Panel>
+                    </StackPanel>
+
+                    <TextBlock x:Name="IdLabel" Grid.Row="1" Grid.Column="0" Classes="submissions-label"
+                               Text="{x:Static vm:SubmissionEditor.IdLabel}"
+                               ToolTip.Tip="{x:Static vm:SubmissionEditor.IdHelp}" />
+                    <StackPanel Grid.Row="1" Grid.Column="1" Classes="submissions-field">
+                      <TextBox x:Name="IdBox"
+                               Text="{Binding ManuscriptNumber, Mode=TwoWay}"
+                               ToolTip.Tip="{x:Static vm:SubmissionEditor.IdHelp}"
+                               AutomationProperties.LabeledBy="{Binding #IdLabel}"
+                               AutomationProperties.HelpText="{x:Static vm:SubmissionEditor.IdHelp}"
+                               AutomationProperties.AutomationId="Manuscript.Submissions.ManuscriptId" />
+                    </StackPanel>
+
+                    <TextBlock x:Name="SubmittedLabel" Grid.Row="2" Grid.Column="0" Classes="submissions-label"
+                               Text="{x:Static vm:SubmissionEditor.SubmittedLabel}" />
+                    <StackPanel Grid.Row="2" Grid.Column="1" Classes="submissions-field">
+                      <CalendarDatePicker x:Name="SubmittedBox"
+                                          SelectedDate="{Binding SubmittedDate, Mode=TwoWay}"
+                                          AutomationProperties.Name="{x:Static vm:SubmissionEditor.SubmittedLabel}"
+                                          AutomationProperties.AutomationId="Manuscript.Submissions.Submitted" />
+                    </StackPanel>
+
+                    <TextBlock x:Name="PortalLabel" Grid.Row="3" Grid.Column="0" Classes="submissions-label"
+                               Text="{x:Static vm:SubmissionEditor.PortalLabel}" />
+                    <StackPanel Grid.Row="3" Grid.Column="1" Classes="submissions-field">
+                      <TextBox x:Name="PortalBox"
+                               Text="{Binding PortalUrl, Mode=TwoWay}"
+                               AutomationProperties.LabeledBy="{Binding #PortalLabel}"
+                               AutomationProperties.HelpText="{Binding PortalProblem}"
+                               AutomationProperties.AutomationId="Manuscript.Submissions.Portal" />
+                      <TextBlock x:Name="PortalProblem" Classes="submissions-problem"
+                                 Text="{Binding PortalProblem}"
+                                 IsVisible="{Binding HasPortalProblem}"
+                                 AutomationProperties.LiveSetting="Assertive" />
+                    </StackPanel>
+
+                    <TextBlock x:Name="FollowUpLabel" Grid.Row="4" Grid.Column="0" Classes="submissions-label"
+                               Text="{x:Static vm:SubmissionEditor.FollowUpLabel}" />
+                    <WrapPanel Grid.Row="4" Grid.Column="1" Classes="submissions-follow-up">
+                      <CheckBox x:Name="FollowUpBox" Classes="submissions-choice"
+                                Content="{x:Static vm:SubmissionEditor.RemindText}"
+                                IsChecked="{Binding RemindFollowUp, Mode=TwoWay}"
+                                AutomationProperties.AutomationId="Manuscript.Submissions.RemindFollowUp" />
+                      <CalendarDatePicker x:Name="FollowUpDateBox"
+                                          SelectedDate="{Binding FollowUpDate, Mode=TwoWay}"
+                                          IsVisible="{Binding RemindFollowUp}"
+                                          AutomationProperties.Name="{x:Static vm:SubmissionEditor.FollowUpDateName}"
+                                          AutomationProperties.AutomationId="Manuscript.Submissions.FollowUpDate" />
+                    </WrapPanel>
+
+                    <TextBlock x:Name="NotesLabel" Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" Classes="submissions-notes-label"
+                               Text="{x:Static vm:SubmissionEditor.NotesLabel}" />
+                    <TextBox x:Name="NotesBox" Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="2" Classes="submissions-notes"
+                             Text="{Binding Notes, Mode=TwoWay}"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             AutomationProperties.LabeledBy="{Binding #NotesLabel}"
+                             AutomationProperties.AutomationId="Manuscript.Submissions.Notes" />
+                  </Grid>
+
+                  <StackPanel Classes="submissions-editor-buttons">
+                    <Button x:Name="EditorCancel" Content="{x:Static vm:SubmissionEditor.CancelText}" Command="{Binding CancelCommand}"
+                            AutomationProperties.AutomationId="Manuscript.Submissions.Cancel" />
+                    <Button x:Name="EditorSave" Classes="primary" Content="{Binding SaveText}" Command="{Binding SaveCommand}"
+                            AutomationProperties.HelpText="{Binding UnfinishedProblem}"
+                            AutomationProperties.AutomationId="Manuscript.Submissions.Save" />
+                  </StackPanel>
+                  <TextBlock x:Name="EditorUnfinished" Classes="submissions-problem"
+                             Text="{Binding UnfinishedProblem}"
+                             IsVisible="{Binding HasUnfinishedProblem}"
+                             AutomationProperties.LiveSetting="Assertive" />
+                </StackPanel>
+                    </DataTemplate>
+                  </ContentControl.ContentTemplate>
+                </ContentControl>
+              </Border>
+
+            </StackPanel>
+          </Border>
+        </Grid>
+      </StackPanel>
+    </Border>
+
+  </StackPanel>
+</UserControl>

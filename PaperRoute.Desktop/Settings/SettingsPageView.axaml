@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:settings="using:PaperRoute.ViewModels.Settings"
+             xmlns:about="using:PaperRoute.Desktop.Settings.About"
              x:Class="PaperRoute.Desktop.Settings.SettingsPageView"
              x:DataType="settings:SettingsPageViewModel"
              AutomationProperties.ControlTypeOverride="Group"
@@ -124,6 +125,17 @@
               </StackPanel>
             </Border>
 
+            <!-- == About (#435, build 20, ABOUTDIAG) == -->
+            <!-- About and Diagnostics share one card, each a line with Show; on in every library, a read-only one too (Settings/About). -->
+            <Border x:Name="AboutDiagnosticsCard" Classes="card settings-card">
+              <StackPanel Classes="about-sections">
+                <about:AboutSectionView x:Name="AboutSection" DataContext="{Binding About}" />
+
+            <!-- == Diagnostics (#435, build 20, ABOUTDIAG) == -->
+                <about:DiagnosticsSectionView x:Name="DiagnosticsSection" DataContext="{Binding Diagnostics}" />
+              </StackPanel>
+            </Border>
+
           </StackPanel>
         </ScrollViewer>
       </TabItem>
@@ -152,9 +164,9 @@
             <!-- Reminders & Windows Notifications (SettingsForm.vb:473-581). -->
             <Border x:Name="RemindersCard" Classes="card titled settings-card">
               <StackPanel>
-                <TextBlock Classes="card-title" Text="Reminders &amp; Windows Notifications" AutomationProperties.HeadingLevel="2" />
+                <TextBlock Classes="card-title" Text="{x:Static settings:SettingsPageViewModel.RemindersTitle}" AutomationProperties.HeadingLevel="2" />
                 <CheckBox x:Name="ReminderNotificationsBox" Classes="settings-choice"
-                          Content="Show a Windows reminder notification when PaperRoute starts"
+                          Content="{x:Static settings:SettingsPageViewModel.RemindersShowAtStart}"
                           IsChecked="{Binding ReminderNotificationsEnabled}"
                           AutomationProperties.AutomationId="Settings.ReminderNotifications" />
                 <ContentControl Content="{Binding ReminderDaysAhead}" />

@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using PaperRoute.ViewModels.Board;
 using PaperRoute.ViewModels.Keys;
 using PaperRoute.ViewModels.Notices;
+using PaperRoute.ViewModels.Recovery;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
 using PaperRoute.ViewModels.Startup.OwnLibrary;
@@ -35,7 +36,11 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
     // The window title, today's for the example window (Form1.vb:294-303;
     // shell design 3.1 row 1). Nothing marks it apart from the Windows Forms
-    // app's: the two programs' process names differ.
+    // app's: the two programs' process names differ. It stays one string
+    // literal, ProductInfo.ProductName's text and " - Example Library",
+    // because CI's packed-start judge reads it from this file
+    // (.github/scripts/Test-AppImageStart.ps1, Get-SourceConstant);
+    // WindowFrameTests checks it against the window's own title.
     public const string ExampleWindowTitle = "PaperRoute Tracker - Example Library";
 
     // The banner's accessible name, as today's (Form1.Example.vb:48).
@@ -68,7 +73,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     // its own. The shortcut names the rail, the Board and every page show are
     // the PC's unless others are given (macOS design MC4a: the Mac's come
     // with their Command keys, MC4b).
-    public ShellViewModel(ILibrarySession session, BoardViewModel board, PageCatalog catalog, IUiDispatcher dispatcher, IDebouncer debouncer, ShortcutNames? shortcutNames = null)
+    public ShellViewModel(ILibrarySession session, BoardViewModel board, PageCatalog catalog, IUiDispatcher dispatcher, IDebouncer debouncer, ShortcutNames? shortcutNames = null, RecoveryDrafts? recovery = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(board);
@@ -82,7 +87,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         Board.ShortcutNames = ShortcutNames;
 
         var pages = new PageCatalog(catalog.Rows.Select(row => row.Key == PageKey.Board ? row with { Make = _ => board } : row));
-        _navigator = new Navigator(pages, session, this, dispatcher, debouncer, ShortcutNames);
+        _navigator = new Navigator(pages, session, this, dispatcher, debouncer, ShortcutNames, recovery);
         Board.Navigator = _navigator;
 
         // A settings save renders the Board again (Form1.vb:5017, after
@@ -265,6 +270,11 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     // links reach it, and the keys from B7 on.
     public INavigator Navigator => _navigator;
 
+    // What every page is given (ShellServices), the one RecoveryDrafts among
+    // them (Services.Recovery), which the error path reads too
+    // (Errors.InterfaceErrors.SceneOf).
+    public ShellServices Services => _navigator.Services;
+
     // The page shown, the navigator's, whose leave guard the window's close
     // asks (shell design 3.1 row 5) and whose title names the page host
     // (B6a). It changes, and says so, whenever the navigator moves. Never
@@ -373,6 +383,11 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     [RelayCommand]
     private void ShowHelp() => NoticeStrip.Notice(HelpNotice);
 
+    // == Recovery drafts (#424, build 9, DRAFTS): the shutdown's draft, in Recovery/ShellViewModel.Drafts.cs ==
+    // Writes the open page's draft through Services.Recovery, or at a hand-off
+    // ends this session's drafts.
+    partial void WriteDraftAtShutdown();
+
     // == Update offer (#435, build 20, UPDATENOTICE): UpdateCommand and the offer's notice ==
     // Updates, OfferUpdatesFrom and UpdateCommand are in Updates/ShellViewModel.Updates.cs.
 
@@ -466,6 +481,8 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
         int count = Board.ManuscriptCount;
         RailSummary = count.ToString(CultureInfo.CurrentCulture) + (count == 1 ? " manuscript" : " manuscripts");
+
+        // == The rail's Deadlines badge (#432, build 17, DEADLINES): this line ==
         DeadlinesItem.Count = Board.DeadlinesDueCount;
     }
 
@@ -590,8 +607,11 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
             _shuttingDown = true;
             SaveOutcome? ended = _session.FinishWorkForShutdown();
 
-            // The open page's recovery draft goes here, between the end of
-            // the work and the retry, as today's WriteRecoveryDraft (#421, D2).
+            // == The open page's recovery draft at shutdown (#424, build 9, DRAFTS): WriteDraftAtShutdown ==
+            // Between the end of the work and the retry, as today's
+            // WriteRecoveryDraft (#421, D2), through Services.Recovery.
+            WriteDraftAtShutdown();
+
             SaveOutcome? retried = _session.SaveFailed ? RetryAtShutdown(_session) : null;
             ShutdownEndedSave = ended?.Kind;
             ShutdownRetry = retried?.Kind;

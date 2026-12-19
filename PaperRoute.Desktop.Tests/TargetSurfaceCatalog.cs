@@ -39,6 +39,12 @@ internal static class TargetSurfaceCatalog
                 return new BoardView { DataContext = shell.Board };
             }),
 
+        // == Board, Move to File Drawer (#423, build 8, FILING): Page/Board/MoveToFileDrawer ==
+        // The Board over the example with the filing panel open on its first
+        // Pipeline card and a reason typed (board design BD6).
+        new TargetSurface("Page/Board/MoveToFileDrawer", ExampleLibrary, typeof(BoardView), session =>
+            Board.FilingPanelSurfaces.Board(session ?? throw new InvalidOperationException("Page/Board/MoveToFileDrawer needs a library."))),
+
         // Each page and each section of the manuscript page puts its entries
         // under its own line "== <Page> (#issue): <keys> ==", so builds of two
         // pages or sections never change the same lines.
@@ -57,9 +63,32 @@ internal static class TargetSurfaceCatalog
         },
 
         // == Journals (#431): Page/Journals/... ==
+        // The list as a visit begins on the example, and the panel with its
+        // first journal open.
+        new TargetSurface("Page/Journals", ExampleLibrary, typeof(PaperRoute.Desktop.Journals.JournalsView), session =>
+            Journals.JournalsSurfaces.View(session, detail: false))
+        {
+            State = "list",
+        },
+        new TargetSurface("Page/Journals/Detail", ExampleLibrary, typeof(PaperRoute.Desktop.Journals.JournalsView), session =>
+            Journals.JournalsSurfaces.View(session, detail: true))
+        {
+            State = "edit",
+        },
 
         // == Deadlines (#432): Page/Deadlines/... ==
-
+        // The page as a visit begins on the example (its four groups); and the
+        // date choices of Postpone open in the reminder due today.
+        new TargetSurface("Page/Deadlines", ExampleLibrary, typeof(PaperRoute.Desktop.Deadlines.DeadlinesView), session =>
+            Deadlines.DeadlinesSurfaces.Page(session ?? throw new InvalidOperationException("Page/Deadlines needs a library.")))
+        {
+            State = "example",
+        },
+        new TargetSurface("Page/Deadlines/Postpone", ExampleLibrary, typeof(PaperRoute.Desktop.Deadlines.DeadlinesView), session =>
+            Deadlines.DeadlinesSurfaces.Postponing(session ?? throw new InvalidOperationException("Page/Deadlines/Postpone needs a library.")))
+        {
+            State = "open",
+        },
         // == Insights (#433): Page/Insights ==
 
         // == Import & Export (#434): Page/ImportExport/... ==
@@ -90,12 +119,17 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Page/Manuscript/Authors/AuthorRow", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Authors.AuthorsSurfaces.Editing) { State = "editing" },
 
         // == Manuscript, Versions (#426): Page/Manuscript/Versions/... ==
+        new TargetSurface("Page/Manuscript/Versions", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Versions.VersionsSurfaces.List) { State = "list" },
+        new TargetSurface("Page/Manuscript/Versions/VersionEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Versions.VersionsSurfaces.Editing) { State = "editing" },
 
         // == Manuscript, Submissions (#427): Page/Manuscript/Submissions/... ==
+        new TargetSurface("Page/Manuscript/Submissions", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.SubmissionsSurfaces.Rows) { State = "rows" },
+        new TargetSurface("Page/Manuscript/Submissions/SubmissionEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.SubmissionsSurfaces.Editing) { State = "editing" },
 
         // == Manuscript, Readiness and Packets (#428): Page/Manuscript/ReadinessPackets/... ==
 
         // == Manuscript, Route (#429): Page/Manuscript/Route ==
+        new TargetSurface("Page/Manuscript/Route", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), RouteMap.RouteSurfaces.Route) { State = "route" },
 
         // == Stage panels (#422): Stage/... ==
 
@@ -110,6 +144,20 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Page/Settings/AttentionReminders", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView),
             session => Settings.SettingsSurfaces.View(session, PaperRoute.ViewModels.Settings.SettingsPageViewModel.AttentionSection))
         {
+            Height = 840,
+        },
+
+        // == Settings, About and Diagnostics (#435, build 20, ABOUTDIAG): Page/Settings/About, Page/Settings/Diagnostics ==
+        // The General tab with each section opened, at the main window's own
+        // height, over a recording platform: nothing is copied, saved or opened.
+        new TargetSurface("Page/Settings/About", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.AboutDiagnosticsSurfaces.AboutOpen)
+        {
+            State = "open",
+            Height = 840,
+        },
+        new TargetSurface("Page/Settings/Diagnostics", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.AboutDiagnosticsSurfaces.DiagnosticsOpen)
+        {
+            State = "open",
             Height = 840,
         },
 

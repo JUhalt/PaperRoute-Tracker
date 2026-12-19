@@ -123,7 +123,7 @@ public sealed class SettingsPageViewTests : StorageCheckedTests
 
             board.Press(Key.A, RawInputModifiers.Alt);
             found.AddRange(Shows(view, "Attention & reminders", "Needs Attention", "Flag a long review after", "Warn about revision deadlines", "days early",
-                "Treat a rejection as recent for", "Reminders & Windows Notifications", "Show a Windows reminder notification when PaperRoute starts",
+                "Treat a rejection as recent for", SettingsPageViewModel.RemindersTitle, SettingsPageViewModel.RemindersShowAtStart,
                 "Include upcoming reminders", "days ahead", SettingsPageViewModel.RemindersHelp));
             found.AddRange(HasIds(view, "Attention & reminders", "Settings.LongReviewDays", "Settings.RevisionWarningDays", "Settings.RecentRejectionDays",
                 "Settings.ReminderNotifications", "Settings.ReminderDaysAhead"));

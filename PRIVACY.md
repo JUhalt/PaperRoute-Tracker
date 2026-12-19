@@ -1,6 +1,10 @@
 # Privacy policy
 
-PaperRoute Tracker is a desktop app for Windows. It needs no account, and your library stays on your computer: the manuscript records, settings and backups under `%LocalAppData%\PaperRoute\`, and the copies of your files under `Documents\PaperRoute Library\`. The project does not run a server and receives nothing from the app.
+PaperRoute Tracker is a desktop app for Windows, Linux and macOS. It needs no account, and your library stays on your computer: the manuscript records, settings and backups in PaperRoute's data folder, and the copies of your files in `PaperRoute Library` in your Documents folder. The project does not run a server and receives nothing from the app.
+
+- Windows: the data folder `%LocalAppData%\PaperRoute\`, and `Documents\PaperRoute Library\`;
+- Linux: the data folder `~/.local/share/PaperRoute/`, and `PaperRoute Library` in your Documents folder;
+- macOS: the data folder `~/Library/Application Support/PaperRoute/`, and `~/Documents/PaperRoute Library/`.
 
 ## What PaperRoute never sends
 
@@ -34,7 +38,17 @@ When PaperRoute contacts a service, that service also sees what any internet req
 
 ## Keys you add
 
-Keys for OpenAlex or the AI assistant are encrypted for your Windows account and are never stored in PaperRoute's settings, backups, exports or diagnostic reports. Each key is sent only to the service it belongs to. PaperRoute ships with no keys of its own.
+Keys for OpenAlex or the AI assistant are kept by your system for your account: encrypted for your Windows account on Windows, in your login keychain on macOS, and in your keyring (the Secret Service) on Linux. On a Linux desktop with no keyring, PaperRoute keeps no keys. Keys are never stored in PaperRoute's settings, backups, exports or diagnostic reports. Each key is sent only to the service it belongs to. PaperRoute ships with no keys of its own.
+
+## The updater's log
+
+From v1.1, Velopack, the updater PaperRoute is installed with, writes a short log on your computer: what it did at each start, install or update, with the paths it worked in, which include your user folder. It stays on your computer, and nothing in it is sent.
+
+- Windows: `%LocalAppData%\velopack\velopack_<package id>.log`, and Setup's own `%LocalAppData%\velopack\velopack.log`;
+- Linux: `velopack_<package id>.log` in the temporary folder, `/tmp`;
+- macOS: `velopack_<package id>.log` in `~/Library/Logs`.
+
+The package id is `JUhalt.PaperRouteTracker`, or `JUhalt.PaperRouteTracker.Preview` for a Windows Preview.
 
 ## Changes and contact
 

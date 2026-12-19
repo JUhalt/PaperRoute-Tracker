@@ -26,6 +26,12 @@ public interface IStartupSteps
     // has said why on standard error, and no other step runs.
     StartupMode? ReadOptions(IReadOnlyList<string> args);
 
+    // 1b "answer": a mode that only answers and starts nothing, such as
+    // "--where-check" (DesktopStartupSteps): its exit code, after it has
+    // written its answer; null for every other start, which goes on to step
+    // 2. It runs before any session, root or hold, so it creates nothing.
+    int? AnswerWithoutStarting() => null;
+
     // 2 "platform": registers the system's own services, such as stored keys,
     // before anything could read a key (Program.vb:44).
     void RegisterPlatform();

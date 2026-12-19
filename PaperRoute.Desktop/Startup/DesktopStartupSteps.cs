@@ -25,6 +25,8 @@ namespace PaperRoute.Desktop.Startup;
 // with "--snapshot-from <folder>" a read-only copy of the library in that folder
 // (step 11b), refused before anything is read when the folder is, or lies
 // inside, one of the real profile's storage folders.
+// "--where-check" opens no window and starts nothing: it prints where a plain
+// start keeps its files and exits 0 (WhereCheck).
 // "--self-check" opens no window: it prints what step 0's OpenSSL probe
 // answered, loads the session, checks where storage went, ends the session
 // and exits 0 or 1.
@@ -165,10 +167,15 @@ public sealed class DesktopStartupSteps : IStartupSteps
     {
         ArgumentNullException.ThrowIfNull(options);
         return options.SelfCheck || options.MeasureFile is not null || options.PlatformCheckFile is not null || options.StartCheckFile is not null ||
-            options.WindowCheckFile is not null || options.UpdateCheck || options.UpdateCheckAfter
+            options.WindowCheckFile is not null || options.UpdateCheck || options.UpdateCheckAfter || options.WhereCheck
             ? StartupMode.Check
             : StartupMode.Person;
     }
+
+    // 1b "answer": "--where-check" prints where a plain start keeps its
+    // files, through this class's own data-root step, and starts nothing
+    // (WhereCheck); every other start goes on.
+    public int? AnswerWithoutStarting() => Options.WhereCheck ? WhereCheck.Run(FindDataRoot, Console.Out) : null;
 
     // 2 "platform".
     public void RegisterPlatform() => DesktopPlatform.Register();

@@ -69,5 +69,12 @@
                                  DataContext="{Binding Chooser}"
                                  Opener="{Binding #ChooseFromLibrary}" />
     </Panel>
+    <!-- == Go to Journals (#431, build 16, JOURNALS): today's Manage Journals... (map row 73), under the open chooser; through the frame's GoAsync, so the leave question asks first == -->
+    <Button x:Name="GoToJournals" Margin="0,4,0,0"
+            IsVisible="{Binding Chooser.IsOpen}"
+            Content="{x:Static overview:OverviewSection.GoToJournalsText}"
+            Command="{Binding GoToJournalsCommand}"
+            AutomationProperties.HelpText="{x:Static overview:OverviewSection.GoToJournalsHelp}"
+            AutomationProperties.AutomationId="GoToJournals" />
   </StackPanel>
 </UserControl>
