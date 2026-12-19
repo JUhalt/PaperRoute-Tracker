@@ -302,7 +302,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
 
     // The one line every section shows on a control that writes and is off
     // because the library cannot be saved (the read-only rule, LibraryWrites):
-    // LookOnlyLine on a person's own library, ReadOnlyLine on any other;
+    // ReadOnlyLine (a snapshot; a person's own library saves since the Preview);
     // empty when the library can be saved.
     public string WhyReadOnly =>
         !IsReadOnly ? string.Empty

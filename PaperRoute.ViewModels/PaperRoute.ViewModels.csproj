@@ -10,8 +10,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
-    <!-- A trial version, so no trial file can claim the app's version. -->
-    <Version>0.1.0-trial</Version>
+    <!-- The app's version, as PaperRoute.Desktop.csproj states it; About and the Diagnostics report read it from this assembly (AboutSectionViewModel.ProgramVersion). -->
+    <Version>1.1.0-preview.1</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
   </PropertyGroup>
 
   <!-- The shelves draw rows of N only (d1 4.4 option (b)). The every-card build that ShelfOption=a once selected was removed once rows of N was confirmed (2026-11-27), so a build still given the property stops here instead of quietly building rows of N. -->

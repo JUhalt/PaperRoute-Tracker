@@ -376,8 +376,10 @@ public sealed class NewManuscriptModelTests : StorageCheckedTests
         Assert.IsFalse(shell.Board.AddManuscriptCommand.CanExecute(null));
         Assert.AreEqual(LibraryWrites.ReadOnlyLine, shell.Board.AddManuscriptHelp);
 
+        // Any kind that cannot be saved says the one read-only line (a
+        // person's own library said a look-only line until 1.1.0-preview.1).
         session.Kind = LibraryKind.Own;
-        Assert.AreEqual(LibraryWrites.LookOnlyLine, shell.Board.AddManuscriptHelp);
+        Assert.AreEqual(LibraryWrites.ReadOnlyLine, shell.Board.AddManuscriptHelp);
 
         await shell.Board.AddManuscriptCommand.ExecuteAsync(null);
         Assert.AreEqual(PageKey.Board, shell.Navigator.Current?.Page, "Add opened a page on a read-only library.");

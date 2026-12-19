@@ -114,14 +114,14 @@ public sealed class DeleteOnThePageTests : StorageCheckedTests
         Assert.IsTrue(page.CanDeleteManuscript, "Delete stayed off after the failed write.");
     }
 
-    // A person's own library (read-only until its guard is lifted): the item
-    // is off with the look-only line, the More button hides, and running it
-    // anyway asks nothing.
+    // A library that cannot be saved, a snapshot (a person's own library was
+    // shown here until 1.1.0-preview.1 lifted its guard): the item is off
+    // with the read-only line, the More button hides, and running it anyway
+    // asks nothing.
     [TestMethod]
-    public async Task OnAnOwnLibraryDeleteIsOffAndSaysWhy()
+    public async Task OnALibraryThatCannotBeSavedDeleteIsOffAndSaysWhy()
     {
-        LargeLibraryFixture.WriteExample(_root);
-        using var session = new DiskLibrarySession(Path.Combine(_root, "data"), Path.Combine(_root, "library"), _root, LibraryKind.Own, LargeLibraryFixture.Today, prepare: null, snapshot: null);
+        using DiskLibrarySession session = PaperRoute.Desktop.Tests.Shell.ReadOnlyLibraries.Snapshot(_root);
         Assert.IsTrue(await session.LoadAsync(CancellationToken.None));
         NewPageShell shell = await NewPageShell.Start(session);
         Manuscript paper = session.Manuscripts[0];
@@ -133,7 +133,7 @@ public sealed class DeleteOnThePageTests : StorageCheckedTests
         (bool on, bool command, bool more, string why) = (page.CanDeleteManuscript, page.DeleteManuscriptCommand.CanExecute(null), page.ShowsMoreActions, page.WhyNoDelete);
         await page.DeleteManuscriptCommand.ExecuteAsync(null);
 
-        Assert.AreEqual((false, false, false, LibraryWrites.LookOnlyLine), (on, command, more, why));
+        Assert.AreEqual((false, false, false, LibraryWrites.ReadOnlyLine), (on, command, more, why));
         Assert.IsEmpty(answers.Asked, "An off item asked the window.");
         Assert.HasCount(7, session.Manuscripts);
     }

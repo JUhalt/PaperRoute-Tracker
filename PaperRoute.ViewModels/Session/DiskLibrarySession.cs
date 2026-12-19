@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.Platform;
+using PaperRoute.ViewModels.Settings.About;
 using PaperRoute.ViewModels.Startup;
 using PaperRoute.ViewModels.Startup.OwnLibrary;
 
@@ -20,19 +21,18 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // every save until it is added here on purpose. The example lives in a
     // temporary session folder that is deleted at the end; a snapshot writes
     // nothing. The person's own library (start-up design W1a) is not on the
-    // list: it saves only once its one guard switch is lifted
-    // (OwnLibraryGuard.SavesThePersonsLibrary, at the Preview).
+    // list: it saves through its one guard switch, lifted for
+    // 1.1.0-preview.1 (OwnLibraryGuard.SavesThePersonsLibrary, PREVIEW1).
     private static readonly LibraryKind[] s_kindsThatMaySave = [LibraryKind.Example];
 
     private readonly string _dataDirectory;
     private readonly string _managedDirectory;
     private readonly string _settingsDirectory;
 
-    // Tests only: an own session over a copy in the temporary folder that may
-    // save before the guard is lifted, so its save is shown to work today
-    // (OpenOwn's internal form). Such a session is held to the temporary
-    // folder as every other kind is.
-    private readonly bool _ownGuardLiftedInTemporaryFolder;
+    // Whether this session made, or found already made, this version's one
+    // backup of a person's own library before its first save to it
+    // (FirstSaveBackup, PREVIEW1). Set on the worker, by one write at a time.
+    private bool _firstSaveBackupDone;
 
     // Work done once, off the interface thread, before the first read: the
     // example's seed (TrialStartup). Null when there is none, or once done.
@@ -95,26 +95,27 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // the proof tokens: this copy's hold on that data root (single instance,
     // shared with PaperRoute 1.0.x on Windows) and a storage step that passed
     // in this process (StorageReady, which only StorageStep makes). It loads
-    // as today's Form1 does, with the load's own repairs, and cannot save
-    // until its guard is lifted (OwnLibraryGuard).
+    // as today's Form1 does, with the load's own repairs, and saves since its
+    // guard was lifted for the Preview (OwnLibraryGuard).
     public static DiskLibrarySession OpenOwn(IInstanceHold hold, StorageReady ready, DateTime today)
     {
         ArgumentNullException.ThrowIfNull(hold);
         ArgumentNullException.ThrowIfNull(ready);
         return OpenOwn(hold, ready, StorageMigrationService.CurrentDataRoot(), StorageMigrationService.CurrentManagedLibraryRoot(), today,
-            liftGuardInTemporaryFolder: false);
+            confineToTemporaryFolder: false);
     }
 
     // The same over folders the caller names (tests: a copy in the temporary
-    // folder). With liftGuardInTemporaryFolder the session may save before the
-    // guard is lifted, but only inside the temporary folder.
+    // folder). With confineToTemporaryFolder the session is held to the
+    // temporary folder, as every other kind is, so a test's own session can
+    // never reach a folder outside it.
     internal static DiskLibrarySession OpenOwn(
         IInstanceHold hold,
         StorageReady ready,
         string dataRoot,
         string managedRoot,
         DateTime today,
-        bool liftGuardInTemporaryFolder)
+        bool confineToTemporaryFolder)
     {
         ArgumentNullException.ThrowIfNull(hold);
         ArgumentNullException.ThrowIfNull(ready);
@@ -136,7 +137,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             today,
             prepare: null,
             snapshot: null,
-            ownGuardLiftedInTemporaryFolder: liftGuardInTemporaryFolder);
+            ownConfinedToTemporaryFolder: confineToTemporaryFolder);
     }
 
     // The schema the storage step brings a library to, read once: an own
@@ -181,12 +182,11 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         DateTime today,
         Action? prepare,
         LibrarySnapshot? snapshot,
-        bool ownGuardLiftedInTemporaryFolder = false)
+        bool ownConfinedToTemporaryFolder = false)
     {
         // The person's own folders lie outside the temporary folder; every
-        // other kind, and an own session whose guard a test lifted, is held
-        // inside it.
-        bool confined = kind != LibraryKind.Own || ownGuardLiftedInTemporaryFolder;
+        // other kind, and an own session a test confined, is held inside it.
+        bool confined = kind != LibraryKind.Own || ownConfinedToTemporaryFolder;
         _dataDirectory = FullPath(dataDirectory, nameof(dataDirectory), confined);
         _managedDirectory = FullPath(managedDirectory, nameof(managedDirectory), confined);
         _settingsDirectory = FullPath(settingsDirectory, nameof(settingsDirectory), confined);
@@ -195,12 +195,11 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             throw new ArgumentException("A snapshot session, and only one, names the folder it copies.", nameof(snapshot));
         }
 
-        if (ownGuardLiftedInTemporaryFolder && kind != LibraryKind.Own)
+        if (ownConfinedToTemporaryFolder && kind != LibraryKind.Own)
         {
-            throw new ArgumentException("Only an own session has a guard to lift.", nameof(ownGuardLiftedInTemporaryFolder));
+            throw new ArgumentException("Only an own session is confined on request; every other kind always is.", nameof(ownConfinedToTemporaryFolder));
         }
 
-        _ownGuardLiftedInTemporaryFolder = ownGuardLiftedInTemporaryFolder;
         Kind = kind;
         Today = today.Date;
         _prepare = prepare;
@@ -214,7 +213,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // is made over it (App.CreateShell; ShellServices.Recovery).
     public string DataFolder => _dataDirectory;
 
-    public bool IsReadOnly => IsReadOnlyKind(Kind) && !_ownGuardLiftedInTemporaryFolder;
+    public bool IsReadOnly => IsReadOnlyKind(Kind);
 
     // Why the last load could not open the library, as today's load says it
     // in the startup-failure window (Form1.vb:1412-1453, 1506-1541), or null.
@@ -241,7 +240,8 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     internal Action? WorkerStarting { get; set; }
 
     // Whether a kind of library cannot be saved: every kind not on the list,
-    // and the person's own library until its guard is lifted.
+    // and the person's own library while its guard is down (lifted for
+    // 1.1.0-preview.1, so an own library saves).
     internal static bool IsReadOnlyKind(LibraryKind kind) => kind == LibraryKind.Own
         ? !OwnLibraryGuard.SavesThePersonsLibrary
         : !s_kindsThatMaySave.Contains(kind);
@@ -359,8 +359,8 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         {
             // One of lock 3's allowed writes (d1 1.3; shell design 2.5): the
             // settings, through the service that loaded them, into the
-            // settings folder this session was given, which FullPath admits
-            // only inside the temporary folder, for a kind that may save.
+            // settings folder this session was given, for a kind that may
+            // save: inside the temporary folder, or the person's own (OpenOwn).
 #pragma warning disable RS0030
             service.Save(Settings);
 #pragma warning restore RS0030
@@ -744,14 +744,11 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // of folders a file in use kept in place.
     private string SaveLibrary(ManuscriptRepository repository, List<Manuscript> library)
     {
-        if (IsReadOnly)
-        {
-            throw new InvalidOperationException("This library cannot be saved.");
-        }
+        BeforeLibraryWrite();
 
         // Lock 3's library write (shell design 2.6 rule 9): only for a kind
         // that may save, into the data and managed folders this session was
-        // given, which FullPath admits only inside the temporary folder.
+        // given: inside the temporary folder, or the person's own (OpenOwn).
 #pragma warning disable RS0030
         repository.Save(library);
 #pragma warning restore RS0030
@@ -799,18 +796,15 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // never dropped, journals included.
     private AuthorLibraryData WriteAuthors(LibraryChanges added)
     {
-        if (IsReadOnly)
-        {
-            throw new InvalidOperationException("This library cannot be saved.");
-        }
+        BeforeLibraryWrite();
 
         var authors = new AuthorLibraryRepository(_dataDirectory);
         AuthorLibraryData onDisk = authors.Load();
         added.ApplyTo(onDisk);
 
         // The author file's one write (build 9's design 2.5 step 3): only for
-        // a kind that may save, into the data folder this session was given,
-        // which FullPath admits only inside the temporary folder.
+        // a kind that may save, into the data folder this session was given:
+        // inside the temporary folder, or the person's own (OpenOwn).
 #pragma warning disable RS0030
         authors.Save(onDisk);
 #pragma warning restore RS0030
@@ -925,11 +919,10 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // == Backup and Restore (#434, build 19, IEBACKUP) ==
 
     // The kinds of library a backup may replace, by a list of those that may:
-    // a person's own, as 1.0.x and the start-up recovery window restore it,
-    // although the session's own saves are refused there until its guard is
-    // lifted (that guard is about the new save path, not the core's restore);
-    // and the example, whose window offers Restore today. A snapshot never
-    // changes.
+    // a person's own, as 1.0.x and the start-up recovery window restore it
+    // (allowed before its save guard was lifted: that guard was about the new
+    // save path, not the core's restore); and the example, whose window
+    // offers Restore today. A snapshot never changes.
     private static readonly LibraryKind[] s_kindsThatMayBeRestored = [LibraryKind.Own, LibraryKind.Example];
 
     public bool CanRestore => s_kindsThatMayBeRestored.Contains(Kind);
@@ -990,7 +983,11 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // nothing this session holds is ever saved over the restored library
     // (today's handingOverAfterRestore, :4440), and the failed-save flag of
     // the replaced library goes with it. A failure during the swap keeps the
-    // core's own account (RestoreFailedException).
+    // core's own account (RestoreFailedException), with the place of the
+    // copy kept first when the core kept no ZIP of its own
+    // (RestoreFailedAfterCopyException), and a copy of a library with no
+    // manuscripts that could not be kept first says its own one sentence
+    // (FirstSaveBackup.RestoreFailureSentence).
     public async Task<ImportExport.ArchiveOutcome<RestoreResult>> RestoreAsync(string backupZipPath, CancellationToken cancel)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -1024,7 +1021,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
                 SaveFailed = false;
                 return ImportExport.ArchiveOutcome<RestoreResult>.Done(result);
             },
-            ex => ImportExport.ArchiveOutcome<RestoreResult>.Failed(ex.Message, ex is RestoreFailedException));
+            ex => ImportExport.ArchiveOutcome<RestoreResult>.Failed(ex.Message, ex is RestoreFailedException or RestoreFailedAfterCopyException or FirstSaveBackupException));
     }
 
     // Starts a piece of archive work under the one state, as StartWrite does
@@ -1066,6 +1063,98 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         return destination;
     }
 
+    // The version of this app, which names the backup before the first save
+    // to a person's own library and its record (FirstSaveBackup): the one
+    // About shows. A test sets another to stand for a later version.
+    internal string AppVersion { get; set; } = AboutSectionViewModel.ProgramVersion();
+
+    // Before every write of the library's own files (SaveLibrary, WriteAuthors,
+    // WriteAuthorLibrary), on the worker: refused for a kind that cannot save;
+    // and for a person's own library, the first write of this version waits
+    // for its one backup (FirstSaveBackup, PREVIEW1). A backup that cannot be
+    // made refuses the write with one sentence that says why and that nothing
+    // was changed; the next write tries again. Settings and recovery drafts
+    // are the app's own files, not the library's, and do not wait for it.
+    private void BeforeLibraryWrite()
+    {
+        if (IsReadOnly)
+        {
+            throw new InvalidOperationException("This library cannot be saved.");
+        }
+
+        if (Kind != LibraryKind.Own || _firstSaveBackupDone)
+        {
+            return;
+        }
+
+        // Already made by an earlier session of this version, or nothing to
+        // keep yet: a library with none of its record files (manuscripts,
+        // people and journals, saved citations) has nothing 1.0.x wrote. A
+        // save to it changes nothing that is there, unlike a restore
+        // (KeepCopyBeforeRestore): stored files alone stay where they are
+        // (the core's save stages for removal only folders a loaded library
+        // named, and there were none), and a previous save alone (a .bak)
+        // stays as it is (a save keeps one only of a file that is there).
+        if (FirstSaveBackup.IsMade(_settingsDirectory, _dataDirectory, AppVersion)
+            || !FirstSaveBackup.HoldsRecords(_dataDirectory))
+        {
+            _firstSaveBackupDone = true;
+            return;
+        }
+
+        (string backup, string? copy) = BackUpBeforeFirstSave();
+        _firstSaveBackupDone = true;
+        FirstSaveBackup.Record(_settingsDirectory, _dataDirectory, AppVersion, backup, ManuscriptPipeline.CoreClock.Now.ToUniversalTime(), copy);
+    }
+
+    // The one backup (the lifted ban on PortableBackupService), as the Backup
+    // command makes it, of the library as it is on disk (a fresh read, not
+    // the session's edits), into the data folder's backups folder, where
+    // 1.0.x keeps its own safety copies. Returns its path, and what kind of
+    // copy it is when it is not the core's backup: a library 1.0.x's Author
+    // Library or Journals window saved before any manuscript has people and
+    // journals but no manuscripts.json, which the core's backup needs, so
+    // its files are kept in a plain ZIP (FirstSaveBackup.PlainCopy).
+    private (string Backup, string? Copy) BackUpBeforeFirstSave()
+    {
+        try
+        {
+            string folder = FirstSaveBackup.BackupsFolder(_dataDirectory);
+            Directory.CreateDirectory(folder);
+            string destination = FirstSaveBackup.FreePath(folder, AppVersion, ManuscriptPipeline.CoreClock.Now);
+            if (!File.Exists(Path.Combine(_dataDirectory, "manuscripts.json")))
+            {
+                FirstSaveBackup.WritePlainCopy(destination, _dataDirectory, _managedDirectory, AppVersion, FirstSaveBackup.PlainCopy);
+                return (destination, FirstSaveBackup.PlainCopy);
+            }
+
+            var onDisk = new ManuscriptRepository(_dataDirectory, _managedDirectory);
+            List<Manuscript> library = onDisk.Load();
+
+            try
+            {
+                // The backup before this version's first save to a person's own library: it reads the library and writes only its ZIP in the data folder's backups folder.
+#pragma warning disable RS0030
+                new PortableBackupService(_managedDirectory).CreateBackup(destination, library, onDisk);
+#pragma warning restore RS0030
+                return (destination, null);
+            }
+            catch (InvalidDataException missing) when (FirstSaveBackup.IsMissingStoredFile(missing))
+            {
+                // A stored file the library names is missing (removed by
+                // hand): the core's proof refuses its backup, so the files
+                // that are there are kept as a partial copy, and the save
+                // goes on. A disk or permission failure still refuses it.
+                FirstSaveBackup.WritePlainCopy(destination, _dataDirectory, _managedDirectory, AppVersion, FirstSaveBackup.PartialCopy);
+                return (destination, FirstSaveBackup.PartialCopy);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            throw new FirstSaveBackupException(FirstSaveBackup.FailureSentence(ex), ex);
+        }
+    }
+
     // The backup read and checked (the lifted ban on PortableRestoreService):
     // extracted into the temporary folder to count what it holds, then removed.
     private BackupInspection Inspect(string backupZipPath)
@@ -1078,7 +1167,13 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 
     // The restore (the lifted ban on PortableRestoreService): only for the
     // kinds CanRestore names, over the data and managed folders this session
-    // was given, after the person confirmed with the typed RESTORE.
+    // was given, after the person confirmed with the typed RESTORE. The
+    // core's emergency ZIP is of a library with manuscripts.json only; a
+    // person's own library without it that has anything to replace (people
+    // and journals from 1.0.x's Author Library or Journals window, saved
+    // citations, or stored files whose data folder was lost) gets a plain
+    // copy here first, in the same backups folder, and the result, or the
+    // failure's message, names it.
     private RestoreResult RestoreOver(string backupZipPath, List<Manuscript> library, ManuscriptRepository repository)
     {
         if (!CanRestore)
@@ -1086,10 +1181,66 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             throw new InvalidOperationException("A backup may not replace this library.");
         }
 
-        // Replaces the library on disk once the person confirmed, keeping an emergency ZIP of it first.
+        string? copy = Kind == LibraryKind.Own ? KeepCopyBeforeRestore() : null;
+
+        RestoreResult result;
+        try
+        {
+            // Replaces the library on disk once the person confirmed, keeping an emergency ZIP of it first.
 #pragma warning disable RS0030
-        return new PortableRestoreService(_managedDirectory).RestoreBackup(backupZipPath, library, repository);
+            result = new PortableRestoreService(_managedDirectory).RestoreBackup(backupZipPath, library, repository);
 #pragma warning restore RS0030
+        }
+        catch (RestoreFailedException failed) when (copy is not null && string.IsNullOrWhiteSpace(failed.EmergencyBackupPath))
+        {
+            // The core's account names no ZIP of its own here: it says
+            // where the copy kept first is too.
+            throw new RestoreFailedAfterCopyException(FirstSaveBackup.RestoreFailedMessage(failed.Message, copy), failed);
+        }
+
+        if (copy is not null && string.IsNullOrWhiteSpace(result.EmergencyBackupPath))
+        {
+            result.EmergencyBackupPath = copy;
+        }
+
+        return result;
+    }
+
+    // The plain copy before a restore of a person's own library with no
+    // manuscripts.json (FirstSaveBackup.RestoreCopy), whenever it has
+    // anything the restore replaces (FirstSaveBackup.HoldsAnythingToKeep:
+    // people and journals, saved citations, a previous save of one, or
+    // stored files in the managed folder alone); null when the core's
+    // emergency ZIP covers it (manuscripts.json is there) or there is
+    // nothing to keep. A copy that cannot be written refuses the restore
+    // before anything is written, with one sentence that says why and that
+    // nothing was changed. It does not stand as this version's first-save
+    // backup: that keeps the library the next save writes over, which after
+    // a restore is the restored one.
+    private string? KeepCopyBeforeRestore()
+    {
+        if (File.Exists(Path.Combine(_dataDirectory, "manuscripts.json")))
+        {
+            return null;
+        }
+
+        try
+        {
+            if (!FirstSaveBackup.HoldsAnythingToKeep(_dataDirectory, _managedDirectory))
+            {
+                return null;
+            }
+
+            string folder = FirstSaveBackup.BackupsFolder(_dataDirectory);
+            Directory.CreateDirectory(folder);
+            string destination = FirstSaveBackup.FreeRestorePath(folder, ManuscriptPipeline.CoreClock.Now);
+            FirstSaveBackup.WritePlainCopy(destination, _dataDirectory, _managedDirectory, AppVersion, FirstSaveBackup.RestoreCopy);
+            return destination;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            throw new FirstSaveBackupException(FirstSaveBackup.RestoreFailureSentence(ex), ex);
+        }
     }
 
     // == The journal library's save (#431, build 16, JOURNALS): SaveAuthorLibraryAsync ==
@@ -1145,13 +1296,10 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 
     // The author file's whole write, on the worker (the journal library's
     // save): only for a kind that may save, into the data folder this session
-    // was given, which FullPath admits only inside the temporary folder.
+    // was given: inside the temporary folder, or the person's own (OpenOwn).
     private AuthorLibraryData WriteAuthorLibrary(AuthorLibraryData library)
     {
-        if (IsReadOnly)
-        {
-            throw new InvalidOperationException("This library cannot be saved.");
-        }
+        BeforeLibraryWrite();
 
         // The journal library's save (#431): the session's own author library, written whole, as today's Journals page writes it (JournalLibraryForm.vb:760).
 #pragma warning disable RS0030

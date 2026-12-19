@@ -72,6 +72,73 @@ internal sealed class OwnLibraryFolder : IDisposable
         }
     }
 
+    // A library 1.0.x's Author Library or Journals window saved before any
+    // manuscript: authors.json, with a person and a journal, and no
+    // manuscripts.json.
+    public static OwnLibraryFolder AuthorsOnly()
+    {
+        var folder = new OwnLibraryFolder();
+        try
+        {
+            folder.Ready();
+            folder.SaveAuthors();
+            return folder;
+        }
+        catch
+        {
+            folder.Dispose();
+            throw;
+        }
+    }
+
+    // Every record file a library keeps: the two manuscripts, the first
+    // with a version stored in the managed library (StoredVersionFile), the
+    // author file and saved citations.
+    public static OwnLibraryFolder WithStoredVersion()
+    {
+        var folder = new OwnLibraryFolder();
+        try
+        {
+            folder.SaveLibrary(storedVersion: true);
+            folder.SaveAuthors();
+            new CitationStore(folder.DataFolder).Save(new CitationSnapshot { Orcid = "0000-0002-1825-0097", Source = "Example" });
+            return folder;
+        }
+        catch
+        {
+            folder.Dispose();
+            throw;
+        }
+    }
+
+    // A library whose data folder was lost or reset while the managed library
+    // kept its stored files: the storage marker alone in the data folder, and
+    // one stored file under the managed library root (StoredVersionFile).
+    public static OwnLibraryFolder StoredFilesOnly()
+    {
+        var folder = new OwnLibraryFolder();
+        try
+        {
+            folder.Ready();
+            string stored = Path.Combine(folder.ManagedLibraryRoot, Guid.NewGuid().ToString("N"), "versions", Guid.NewGuid().ToString("N"), "Draft 1.docx");
+            Directory.CreateDirectory(Path.GetDirectoryName(stored)!);
+            File.WriteAllText(stored, "The first draft, stored in the library before its data folder was lost.");
+            folder.StoredVersionFile = stored;
+            return folder;
+        }
+        catch
+        {
+            folder.Dispose();
+            throw;
+        }
+    }
+
+    public string AuthorsFile => Path.Combine(DataFolder, "authors.json");
+
+    // The stored copy of the first manuscript's version (WithStoredVersion),
+    // or the stored file a lost data folder left (StoredFilesOnly).
+    public string StoredVersionFile { get; private set; } = string.Empty;
+
     // A library whose manuscripts.json is cut in half, with no previous save
     // to fall back on, at a storage marker the storage step accepts: the
     // storage step passes and the library's own load fails, as today's
@@ -112,9 +179,11 @@ internal sealed class OwnLibraryFolder : IDisposable
             .WaitAsync(TimeSpan.FromSeconds(60)).GetAwaiter().GetResult()
         ?? throw new AssertFailedException("The storage step passed nothing.");
 
-    // The own session over the folder, as a plain start opens it.
-    public DiskLibrarySession Open(StorageReady ready, bool liftGuardForTest = false) =>
-        DiskLibrarySession.OpenOwn(Hold, ready, DataRoot, ManagedLibraryRoot, LargeLibraryFixture.Today, liftGuardForTest);
+    // The own session over the folder, as a plain start opens it, which saves
+    // since 1.1.0-preview.1; held to the temporary folder, so a test's own
+    // session can never write outside it.
+    public DiskLibrarySession Open(StorageReady ready) =>
+        DiskLibrarySession.OpenOwn(Hold, ready, DataRoot, ManagedLibraryRoot, LargeLibraryFixture.Today, confineToTemporaryFolder: true);
 
     // Every file under the folder with its SHA-256.
     public SortedDictionary<string, string> Hashes() => StorageFixture.HashesOf(Root);
@@ -139,14 +208,36 @@ internal sealed class OwnLibraryFolder : IDisposable
         }
     }
 
-    private void SaveLibrary()
+    private void SaveLibrary(bool storedVersion = false)
     {
         // The storage step first, so the library is saved under the marker
         // it writes, as a library the 1.0 app has used is.
         Ready();
         var repository = new ManuscriptRepository(DataFolder, ManagedLibraryRoot);
         List<Manuscript> library = [.. Titles.Select(title => new Manuscript { Title = title })];
+        if (storedVersion)
+        {
+            string source = Path.Combine(Root, "Draft 1.docx");
+            File.WriteAllText(source, "The first draft, stored in the library.");
+            library[0].Versions.Add(new ManuscriptVersion { Label = "Draft 1", IsManagedCopy = true, LocalFilePath = source });
+        }
+
         repository.Save(library);
         repository.Save(library);
+        if (storedVersion)
+        {
+            StoredVersionFile = library[0].Versions[0].LocalFilePath;
+            Assert.IsTrue(
+                File.Exists(StoredVersionFile) && StoredVersionFile.StartsWith(ManagedLibraryRoot, StringComparison.Ordinal),
+                "The version was not stored in the managed library.");
+        }
+    }
+
+    private void SaveAuthors()
+    {
+        var authors = new AuthorLibraryData();
+        authors.Authors.Add(new AuthorRecord { GivenName = "Avery", FamilyName = "Example", IsMe = true });
+        authors.Journals.Add(new JournalRecord { Name = "Journal of Coastal Notes" });
+        new AuthorLibraryRepository(DataFolder).Save(authors);
     }
 }

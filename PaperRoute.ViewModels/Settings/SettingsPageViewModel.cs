@@ -252,8 +252,9 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
     public bool CanSave => _canSave;
 
     // The fields can be edited, unless the library is a person's own that
-    // cannot be saved yet (OwnLibraryGuard): the shell's standing line then
-    // says so, and Save is off.
+    // cannot be saved (only while OwnLibraryGuard is down, which it no longer
+    // is since 1.1.0-preview.1); a snapshot's fields can, and its Save says
+    // why it saved nothing (ReadOnlyNotice).
     public bool IsEditable => !(_services.Session.Kind == LibraryKind.Own && _services.Session.IsReadOnly);
 
     public void Shown(PageRequest request)

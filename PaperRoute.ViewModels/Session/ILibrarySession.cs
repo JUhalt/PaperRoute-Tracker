@@ -3,8 +3,9 @@ namespace PaperRoute.ViewModels.Session;
 // The library session: the plan's application-services object (d1 3.1;
 // shell design 2.5 and 2.6). It loads, saves the settings it loaded, and
 // saves the library through the repository that loaded it. Only the kinds
-// of library allowed to save may (DiskLibrarySession: the example alone);
-// every other kind refuses every save. Backup and restore come with build
+// of library allowed to save may (DiskLibrarySession: the example, and a
+// person's own since 1.1.0-preview.1 lifted its guard); every other kind (a
+// snapshot) refuses every save. Backup and restore come with build
 // 19 (#434), under their line at the end, and tests pin the save members:
 // SaveSettingsAsync, SaveAsync and SaveFailed.
 public interface ILibrarySession : IDisposable

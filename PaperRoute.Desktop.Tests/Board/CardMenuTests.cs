@@ -130,14 +130,16 @@ public sealed class CardMenuTests : StorageCheckedTests
     // The writing items are off on a library that cannot be saved, and while
     // library work runs, each with the read-only rule's line (LibraryWrites);
     // Move and Restore (FILING) are on, as Delete is, on a library that may
-    // be written. Open and View Route are off only while library work runs
-    // (the navigator refuses every move then).
+    // be written: the example, and a person's own since 1.1.0-preview.1.
+    // Open and View Route are off only while library work runs (the
+    // navigator refuses every move then).
     [TestMethod]
     [DataRow("example", false, false, "", "", "")]
     [DataRow("snapshot", true, false, "", LibraryWrites.ReadOnlyLine, LibraryWrites.ReadOnlyLine)]
-    [DataRow("own", true, false, "", LibraryWrites.LookOnlyLine, LibraryWrites.LookOnlyLine)]
+    [DataRow("own", false, false, "", "", "")]
     [DataRow("example busy", false, true, LibrarySaveReport.SavingText, LibrarySaveReport.SavingText, LibrarySaveReport.SavingText)]
-    [DataRow("own busy", true, true, LibrarySaveReport.SavingText, LibraryWrites.LookOnlyLine, LibraryWrites.LookOnlyLine)]
+    [DataRow("own busy", false, true, LibrarySaveReport.SavingText, LibrarySaveReport.SavingText, LibrarySaveReport.SavingText)]
+    [DataRow("snapshot busy", true, true, LibrarySaveReport.SavingText, LibraryWrites.ReadOnlyLine, LibraryWrites.ReadOnlyLine)]
     public void WritingItemsStayOffWithTheirReason(string library, bool readOnly, bool working, string open, string delete, string filing)
     {
         var harness = new BoardHarness(

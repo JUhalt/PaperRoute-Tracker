@@ -324,7 +324,9 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
         {
             case ArchiveOutcomeKind.Failed:
                 // A failure during the swap says what was put back and names
-                // the emergency ZIP (#116); before the swap nothing changed.
+                // the emergency ZIP (#116), and a copy that could not be kept
+                // first says why in its own sentence; before the swap nothing
+                // changed.
                 _services.Interactions.Notice(restored.Explained
                     ? restored.Message
                     : WithMessage(CouldNotRestore, restored.Message) + " " + LibraryNotChanged);

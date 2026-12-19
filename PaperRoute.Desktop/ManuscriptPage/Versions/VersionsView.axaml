@@ -60,7 +60,7 @@
                      SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
                      SelectionMode="Single"
                      IsEnabled="{Binding IsShowingDetails}"
-                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      AutomationProperties.Name="{x:Static versions:VersionTexts.ListName}"
                      AutomationProperties.AutomationId="Manuscript.Versions.List">
               <ListBox.Styles>
@@ -70,7 +70,8 @@
               </ListBox.Styles>
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="versions:VersionRow">
-                  <TextBlock x:Name="VersionLine" Classes="versions-line" Text="{Binding Text}" />
+                  <!-- A row wraps inside the list (the list never scrolls sideways), so its end is never cut off at the window's smallest size. -->
+                  <TextBlock x:Name="VersionLine" Classes="versions-line" Text="{Binding Text}" TextWrapping="Wrap" />
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>

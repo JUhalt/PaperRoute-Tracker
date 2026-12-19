@@ -46,11 +46,11 @@ internal sealed class PageWindow : IDisposable
 
     public string FocusedId => Id(Focused as Control);
 
-    // The window over the session, the Board shown; then, with an id, the
-    // manuscript page at that manuscript.
-    public static PageWindow Show(ILibrarySession session, Guid? id = null, Avalonia.Styling.ThemeVariant? variant = null)
+    // The window over the session, the Board shown, at 1280x800 unless a size
+    // is given; then, with an id, the manuscript page at that manuscript.
+    public static PageWindow Show(ILibrarySession session, Guid? id = null, Avalonia.Styling.ThemeVariant? variant = null, double width = 1280, double height = 800)
     {
-        var window = new PageWindow(BoardWindow.Show(session, variant));
+        var window = new PageWindow(BoardWindow.Show(session, variant, width, height));
         if (id is Guid manuscript)
         {
             window.Go(new PageRequest(PageKey.Manuscript, manuscript));

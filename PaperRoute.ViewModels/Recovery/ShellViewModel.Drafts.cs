@@ -21,9 +21,9 @@ namespace PaperRoute.ViewModels;
 //   file it owns is deleted (today's DiscardRecoveryDraft at a close,
 //   Form1.ManuscriptPage.vb:1441-1446, 1466-1470), and nothing is written
 //   after.
-// On a library that cannot be written (a person's own library before the
-// first Preview lifts its guard, a snapshot) nothing is read, offered,
-// written or deleted.
+// On a library that cannot be written (a snapshot) nothing is read, offered,
+// written or deleted; a person's own library, which saves since
+// 1.1.0-preview.1 lifted its guard, keeps drafts as the example does.
 public sealed partial class ShellViewModel
 {
     // The notices of the drafts, once offered; null before step 13, and for

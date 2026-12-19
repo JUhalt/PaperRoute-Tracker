@@ -599,7 +599,7 @@ public sealed class PlatformCheckTests : StorageCheckedTests
             ["DISPLAY"] = ":secret.9",
         };
         PlatformFacts facts = PlatformFacts.Read(name => environment.GetValueOrDefault(name), 1.25, "Dark", "NoPreference")
-            with { TrialVersion = "0.1.0-trial+0123abc", Build = "Release" };
+            with { TrialVersion = "1.1.0-preview.1+0123abc", Build = "Release" };
         var actions = new StandInActions { Chosen = [ChosenName, "two.txt"], Launched = false, ExitCode = 1 };
         (PlatformCheckOutcomes outcomes, _) = Run(actions, Target());
         var report = new PlatformCheckReport { TakenAt = new DateTime(2026, 11, 21, 9, 30, 0), Facts = facts, Outcomes = outcomes };
@@ -615,7 +615,7 @@ public sealed class PlatformCheckTests : StorageCheckedTests
         Assert.AreEqual("platform-check", root.GetProperty("mode").GetString());
         Assert.AreEqual(1, root.GetProperty("formatVersion").GetInt32());
         Assert.AreEqual("2026-11-21T09:30:00.0000000", root.GetProperty("takenAt").GetString());
-        Assert.AreEqual("0.1.0-trial+0123abc", root.GetProperty("trialVersion").GetString());
+        Assert.AreEqual("1.1.0-preview.1+0123abc", root.GetProperty("trialVersion").GetString());
         Assert.AreEqual("Release", root.GetProperty("build").GetString());
         Assert.AreEqual(System.Runtime.InteropServices.RuntimeInformation.OSDescription, root.GetProperty("operatingSystem").GetString());
         Assert.AreEqual(System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier, root.GetProperty("runtimeIdentifier").GetString());

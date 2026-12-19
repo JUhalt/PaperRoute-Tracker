@@ -217,8 +217,8 @@ public sealed class PlatformCheckWindow
         return control.DesiredSize.Height;
     }
 
-    // The trial's version as it was built: "0.1.0-trial+" and the hash of the
-    // commit the build was made from (the SDK adds the hash).
+    // The program's version as it was built: "1.1.0-preview.1+" and the hash
+    // of the commit the build was made from (the SDK adds the hash).
     public static string? TrialVersion =>
         typeof(PlatformCheckWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
 

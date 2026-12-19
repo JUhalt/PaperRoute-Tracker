@@ -14,11 +14,11 @@ PaperRoute Tracker is a desktop app for Windows, Linux and macOS. It needs no ac
 
 ## The one request PaperRoute makes by itself
 
-When PaperRoute starts, it checks GitHub for a newer release. The check reads the list of PaperRoute releases and sends nothing about you or your library. **Settings > Preferences > Updates** turns it off, and **Work offline** stops every online feature.
+When PaperRoute starts, it checks GitHub for a newer release. The check reads the list of PaperRoute releases and sends nothing about you or your library. In PaperRoute 1.1, **Check for updates when PaperRoute starts**, under **Updates** on the **General** tab of **Settings**, turns it off; in 1.0.x, **Settings > Preferences > Updates** does, and **Work offline** stops every online feature. PaperRoute 1.1 keeps that choice with its other settings, and its own state (the record of the one backup each version makes before its first save to your library, recovery drafts and error reports), in the data folder named above: `%LocalAppData%\PaperRoute\` on Windows, `~/.local/share/PaperRoute/` on Linux and `~/Library/Application Support/PaperRoute/` on macOS.
 
 ## Online features you start
 
-Apart from the update check at startup, described above, each of these runs only when you choose it, shows what it will send first where it sends anything of yours, and stops under **Work offline**. **Settings > Preferences > Online services** lists them with the hosts each one contacts.
+Apart from the update check at startup, described above, each of these runs only when you choose it, shows what it will send first where it sends anything of yours, and stops under **Work offline**. In 1.0.x, **Settings > Preferences > Online services** lists them with the hosts each one contacts. In PaperRoute 1.1, the **Online services** tab of **Settings** is still being built ([#435](https://github.com/JUhalt/PaperRoute-Tracker/issues/435)), and so are these features; until they are, the table below lists them.
 
 | Feature | Contacts | Sends | Their privacy policy |
 | --- | --- | --- | --- |

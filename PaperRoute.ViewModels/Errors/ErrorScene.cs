@@ -28,9 +28,8 @@ public sealed record ErrorScene(ILibrarySession? Session, IPage? Page, string? L
     public IDraftSource? DraftSource => Page as IDraftSource;
 
     // A draft is written only into the data folder of a library this build
-    // may save (the example): a draft is a file PaperRoute 1.0.x reads and
-    // offers at its next start, and a person's own library, which stays read
-    // only until its guard is lifted (OwnLibraryGuard), and a snapshot are
-    // written nothing.
+    // may save (the example, and a person's own library since 1.1.0-preview.1
+    // lifted its guard, OwnLibraryGuard): a draft is a file PaperRoute 1.0.x
+    // reads and offers at its next start. A snapshot is written nothing.
     public bool MayWriteDraft => Session is { IsReadOnly: false } && !string.IsNullOrWhiteSpace(LibraryDataFolder);
 }

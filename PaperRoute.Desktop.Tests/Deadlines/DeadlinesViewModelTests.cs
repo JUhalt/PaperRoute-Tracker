@@ -624,7 +624,7 @@ public sealed class DeadlinesViewModelTests : StorageCheckedTests
     [TestMethod]
     public void AReadOnlyLibraryTurnsTheWritesOffWithItsLine()
     {
-        foreach ((LibraryKind kind, string line) in new[] { (LibraryKind.Example, LibraryWrites.ReadOnlyLine), (LibraryKind.Own, LibraryWrites.LookOnlyLine) })
+        foreach ((LibraryKind kind, string line) in new[] { (LibraryKind.Example, LibraryWrites.ReadOnlyLine), (LibraryKind.Snapshot, LibraryWrites.ReadOnlyLine) })
         {
             var harness = new Harness(Library());
             harness.Session.Kind = kind;

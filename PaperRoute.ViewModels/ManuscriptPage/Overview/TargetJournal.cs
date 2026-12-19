@@ -81,7 +81,7 @@ public sealed partial class OverviewSection
         : LinkGone;
 
     // Why a control that writes is off now: the library cannot be saved (the
-    // frame's line, LookOnlyLine on a person's own library), or a save or
+    // frame's line, ReadOnlyLine on a snapshot), or a save or
     // library work runs; else empty.
     public string WhyNoWrite =>
         IsReadOnly || !_frame.IsLoaded ? (_frame.WhyReadOnly is { Length: > 0 } line ? line : LibraryWrites.ReadOnlyLine)

@@ -118,7 +118,7 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
     public bool IsEditable => !IsReadOnly;
 
     // What Add Author says while it is off on a library that cannot be
-    // saved: the frame's line (LookOnlyLine on a person's own library).
+    // saved: the frame's line (ReadOnlyLine on a snapshot).
     public string ReadOnlyLine => _frame.IsLoaded && IsReadOnly ? _frame.WhyReadOnly : string.Empty;
 
     public bool HasReadOnlyLine => ReadOnlyLine.Length > 0;

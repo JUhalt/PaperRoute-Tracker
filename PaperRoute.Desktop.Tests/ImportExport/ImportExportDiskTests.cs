@@ -171,11 +171,12 @@ public sealed class ImportExportDiskTests : StorageCheckedTests
         Assert.IsTrue(File.Exists(Path.Combine(target, "data", "manuscripts.json")));
     }
 
-    // A person's own library may be backed up and restored although the
-    // session's own saves are still refused there (OwnLibraryGuard), as 1.0.x
-    // and the start-up recovery window restore it: the read-only case.
+    // A person's own library is saved (since 1.1.0-preview.1 lifted its
+    // guard), backed up and restored, as 1.0.x and the start-up recovery
+    // window restore it (it was restored while its saves were refused until
+    // the Preview; a snapshot's restore is refused, below).
     [TestMethod]
-    public async Task AnOwnLibraryIsRestoredWhileItsSavesAreRefused()
+    public async Task AnOwnLibraryIsSavedBackedUpAndRestored()
     {
         string source = Path.Combine(_root, "source");
         LargeLibraryFixture.Create(source, 2);
@@ -190,10 +191,11 @@ public sealed class ImportExportDiskTests : StorageCheckedTests
         LargeLibraryFixture.Create(own, 4);
         using var session = new DiskLibrarySession(Path.Combine(own, "data"), Path.Combine(own, "library"), own, LibraryKind.Own, LargeLibraryFixture.Today, prepare: null, snapshot: null);
         Assert.IsTrue(await session.LoadAsync(CancellationToken.None));
-        Assert.IsTrue(session.IsReadOnly && session.CanRestore);
-        Assert.AreEqual(SaveOutcome.Refused, await session.SaveAsync(CancellationToken.None), "The own library saved before its guard was lifted.");
+        Assert.IsTrue(!session.IsReadOnly && session.CanRestore);
+        SaveOutcome saved = await session.SaveAsync(CancellationToken.None);
+        Assert.AreEqual(SaveOutcomeKind.Saved, saved.Kind, "The own library did not save: " + saved.Message);
         ArchiveOutcome<string> copy = await session.BackupAsync(Path.Combine(_root, "own-before.zip"), CancellationToken.None);
-        Assert.AreEqual(ArchiveOutcomeKind.Done, copy.Kind, "A read-only library was not backed up: " + copy.Message);
+        Assert.AreEqual(ArchiveOutcomeKind.Done, copy.Kind, "The own library was not backed up: " + copy.Message);
 
         ArchiveOutcome<RestoreResult> restored = await session.RestoreAsync(zip, CancellationToken.None);
 

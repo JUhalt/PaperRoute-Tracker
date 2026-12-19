@@ -108,10 +108,11 @@ jobs:
       # version and the mode from these outputs; none reads the ref's name
       # again (ReleaseWorkflowTests.NoStepAfterPrepareReadsTheRefName).
       # A tag run: the tag's version, which the Desktop, view model, core and
-      # Platform projects must state. The Desktop project says 0.1.0-trial
-      # until the switch (SW1), so every v1.1 tag on master is refused here,
-      # before anything is built. A rehearsal: release design 2.6's values,
-      # from the core's version and this run's number.
+      # Platform projects must state (1.1.0-preview.1 from the first Preview
+      # on), so a tag of any other version is refused here, before anything
+      # is built (Test-ReleaseTagChecks.ps1 runs this step on the projects).
+      # A rehearsal: release design 2.6's values, from the core's version and
+      # this run's number.
       - name: Resolve release metadata
         id: meta
         shell: pwsh
