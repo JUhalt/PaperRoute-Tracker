@@ -442,6 +442,19 @@ Namespace Services
 
                 Next
 
+                ' The folders the copies made, newest first, each only
+                ' while it is empty: a copy that fails part-way leaves
+                ' no folder behind that no record names (#426).
+                For index As Integer = operations.Count - 1 To 0 Step -1
+
+                    Try
+                        operations(index).DeleteMadeDirectories()
+                    Catch
+                        ' Best-effort rollback only.
+                    End Try
+
+                Next
+
                 Throw
 
             End Try
