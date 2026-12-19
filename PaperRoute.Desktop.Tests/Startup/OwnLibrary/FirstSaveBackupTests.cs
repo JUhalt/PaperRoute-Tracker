@@ -1,4 +1,6 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using ManuscriptPipeline;
 using ManuscriptPipeline.Models;
@@ -218,6 +220,139 @@ public sealed class FirstSaveBackupTests : StorageCheckedTests
         Assert.AreEqual(FirstSaveBackup.PartialCopy, Record(folder).Single().Copy, "The record does not say the copy is partial.");
     }
 
+    // Whatever the first write of a session is, the backup comes first: a
+    // page save that adds a person (the author file is written first), a
+    // Journals save, a delete. Each in a library of its own, whose backup
+    // holds the library file and the author file as they were.
+    [TestMethod]
+    public async Task EachKindOfFirstWriteLeavesTheBackupFirst()
+    {
+        (string Kind, Func<DiskLibrarySession, Task<string>> Write, Func<OwnLibraryFolder, bool> Written)[] firstWrites =
+        [
+            ("a page save that adds a person",
+                async session => (await PageSave(session, "Saved with a new person", Person("Newcomer"))).Message,
+                folder => File.ReadAllText(folder.AuthorsFile).Contains("Newcomer", StringComparison.Ordinal)
+                    && File.ReadAllText(folder.LibraryFile).Contains("Saved with a new person", StringComparison.Ordinal)),
+            ("a Journals save",
+                async session =>
+                {
+                    session.AuthorLibrary!.Journals.Add(new JournalRecord { Name = "Journal of Later Changes" });
+                    SaveOutcome saved = await session.SaveAuthorLibraryAsync(CancellationToken.None);
+                    return saved.Kind == SaveOutcomeKind.Saved ? string.Empty : "not saved: " + saved.Message;
+                },
+                folder => File.ReadAllText(folder.AuthorsFile).Contains("Journal of Later Changes", StringComparison.Ordinal)),
+            ("a delete",
+                async session => (await session.DeleteManuscriptAsync(session.Manuscripts.Single(manuscript => manuscript.Title == OwnLibraryFolder.Titles[1]).Id, CancellationToken.None)).Message,
+                folder => !File.ReadAllText(folder.LibraryFile).Contains(OwnLibraryFolder.Titles[1], StringComparison.Ordinal)),
+        ];
+
+        foreach ((string kind, Func<DiskLibrarySession, Task<string>> write, Func<OwnLibraryFolder, bool> written) in firstWrites)
+        {
+            using OwnLibraryFolder folder = OwnLibraryFolder.WithStoredVersion();
+            byte[] library = File.ReadAllBytes(folder.LibraryFile);
+            byte[] authors = File.ReadAllBytes(folder.AuthorsFile);
+            using DiskLibrarySession session = Open(folder, Preview1);
+
+            string failure = await write(session);
+            Assert.IsTrue(written(folder), $"{kind} did not reach the library: {failure}");
+            string zip = Directory.GetFiles(Backups(folder)).Single();
+            CollectionAssert.AreEqual(library, EntryBytes(zip, "manuscripts.json"), $"The backup before {kind} does not hold the library file as it was.");
+            CollectionAssert.AreEqual(authors, EntryBytes(zip, "authors.json"), $"The backup before {kind} does not hold the author file as it was.");
+            Assert.IsNull(Record(folder).Single().Copy, $"The backup before {kind} is not the core's backup.");
+        }
+    }
+
+    // A backup that cannot be made refuses the writes of the author file
+    // too, a page save that adds a person and a Journals save, and leaves
+    // the author file, and every other file, the same by hash.
+    [TestMethod]
+    public async Task AFailedBackupRefusesTheAuthorWritesAndLeavesTheAuthorFileUnchanged()
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.WithStoredVersion();
+        using DiskLibrarySession session = Open(folder, Preview1);
+        File.WriteAllText(Backups(folder), "a file where the backups folder goes");
+        string authors = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(folder.AuthorsFile)));
+        SortedDictionary<string, string> before = folder.Hashes();
+
+        ManuscriptSaveResult page = await PageSave(session, "Never written by the page", Person("Never Written"));
+        session.AuthorLibrary!.Journals.Add(new JournalRecord { Name = "Journal Never Written" });
+        SaveOutcome journals = await session.SaveAuthorLibraryAsync(CancellationToken.None);
+
+        Assert.AreEqual(ManuscriptSaveOutcome.Failed, page.Outcome);
+        StringAssert.Contains(page.Message, "could not be written because the backups folder");
+        Assert.AreEqual(SaveOutcomeKind.Failed, journals.Kind);
+        StringAssert.Contains(journals.Message, "could not be written because the backups folder");
+        Assert.AreEqual(authors, Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(folder.AuthorsFile))), "The author file changed without its backup.");
+        StorageFixture.AssertSame(before, folder.Hashes(), "A write went on without its backup.");
+    }
+
+    // The backup of a library with a stored version holds the library file,
+    // the author file, the saved citations and the stored file itself.
+    [TestMethod]
+    public async Task TheBackupHoldsTheRecordFilesAndTheStoredFiles()
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.WithStoredVersion();
+        byte[] library = File.ReadAllBytes(folder.LibraryFile);
+        byte[] authors = File.ReadAllBytes(folder.AuthorsFile);
+        byte[] stored = File.ReadAllBytes(folder.StoredVersionFile);
+        using DiskLibrarySession session = Open(folder, Preview1);
+        session.Manuscripts[0].Title = "Changed after the backup";
+        SaveOutcome saved = await session.SaveAsync(CancellationToken.None);
+        Assert.AreEqual(SaveOutcomeKind.Saved, saved.Kind, saved.Message);
+
+        string zip = Directory.GetFiles(Backups(folder)).Single();
+        CollectionAssert.AreEqual(library, EntryBytes(zip, "manuscripts.json"), "The backup does not hold the library file as it was.");
+        CollectionAssert.AreEqual(authors, EntryBytes(zip, "authors.json"), "The backup does not hold the author file.");
+        StringAssert.Contains(Entry(zip, CitationStore.FileName), "0000-0002-1825-0097", "The backup does not hold the saved citations.");
+        CollectionAssert.AreEqual(stored, EntryBytes(zip, StoredEntry(folder)), "The backup does not hold the stored file.");
+    }
+
+    // The backup, restored with the core's restore into a fresh temporary
+    // folder, gives every record file and the stored file back byte for
+    // byte; the library file names the stored file at its new place, as
+    // Restore writes it for the computer it restores on, and nothing else in
+    // it changes.
+    [TestMethod]
+    public async Task RestoringTheBackupGivesEveryRecordFileBack()
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.WithStoredVersion();
+        Dictionary<string, byte[]> records = FirstSaveBackup.RecordFiles.ToDictionary(name => name, name => File.ReadAllBytes(Path.Combine(folder.DataFolder, name)));
+        byte[] stored = File.ReadAllBytes(folder.StoredVersionFile);
+        string storedEntry = StoredEntry(folder);
+        using DiskLibrarySession session = Open(folder, Preview1);
+        session.Manuscripts[0].Title = "Changed after the backup";
+        Assert.AreEqual(SaveOutcomeKind.Saved, (await session.SaveAsync(CancellationToken.None)).Kind);
+        string zip = Directory.GetFiles(Backups(folder)).Single();
+
+        string fresh = Path.Combine(Path.GetTempPath(), "PaperRoute-FirstSaveRestore-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            string data = Path.Combine(fresh, "data");
+            string managed = Path.Combine(fresh, "PaperRoute Library");
+            new PortableRestoreService(managed).RestoreBackup(zip, [], new ManuscriptRepository(data, managed));
+
+            string library = Encoding.UTF8.GetString(records["manuscripts.json"]).Replace(Json(folder.ManagedLibraryRoot), Json(managed), StringComparison.Ordinal);
+            CollectionAssert.AreEqual(Encoding.UTF8.GetBytes(library), File.ReadAllBytes(Path.Combine(data, "manuscripts.json")), "The library file did not come back.");
+            foreach (string name in FirstSaveBackup.RecordFiles.Where(name => name != "manuscripts.json"))
+            {
+                CollectionAssert.AreEqual(records[name], File.ReadAllBytes(Path.Combine(data, name)), $"{name} did not come back byte for byte.");
+            }
+
+            CollectionAssert.AreEqual(stored, File.ReadAllBytes(Path.Combine(managed, storedEntry["files/".Length..])), "The stored file did not come back.");
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(fresh, recursive: true);
+            }
+            catch (IOException)
+            {
+                // Left for the system's temporary-file clean-up.
+            }
+        }
+    }
+
     // The sentence names the reason a person can act on.
     [TestMethod]
     public void TheFailureSaysWhyInOneSentence()
@@ -273,15 +408,30 @@ public sealed class FirstSaveBackupTests : StorageCheckedTests
         return session;
     }
 
-    private static Task<ManuscriptSaveResult> PageSave(DiskLibrarySession session, string title)
+    private static Task<ManuscriptSaveResult> PageSave(DiskLibrarySession session, string title, LibraryChanges? added = null)
     {
         var copy = new WorkingCopy();
         copy.Load(session.Manuscripts[0], session.ReadAuthorLibrary());
         copy.Edit(working => working.Title = title);
         SaveAttempt attempt = copy.BuildCandidate(CoreClock.Now);
         Assert.IsTrue(attempt.IsReady, $"The page would not save: {attempt.Refusal} {attempt.Requirement}");
-        return session.SaveManuscriptAsync(attempt.Candidate!, copy.Delta, CancellationToken.None);
+        return session.SaveManuscriptAsync(attempt.Candidate!, added ?? copy.Delta, CancellationToken.None);
     }
+
+    // A delta that adds one person, as the page's Authors section makes it.
+    private static LibraryChanges Person(string familyName)
+    {
+        var added = new LibraryChanges();
+        added.Authors.Add(new AuthorRecord { GivenName = "Robin", FamilyName = familyName });
+        return added;
+    }
+
+    // The stored file's entry in a backup: under "files", as in the managed library.
+    private static string StoredEntry(OwnLibraryFolder folder) =>
+        "files/" + Path.GetRelativePath(folder.ManagedLibraryRoot, folder.StoredVersionFile).Replace(Path.DirectorySeparatorChar, '/');
+
+    // A path as the library file writes it, inside a JSON string.
+    private static string Json(string path) => JsonSerializer.Serialize(path)[1..^1];
 
     // The save reached the author file, after one plain copy that holds the
     // author file as it was and no manuscripts.json, recorded as a plain copy.
