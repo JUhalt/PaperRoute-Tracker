@@ -62,9 +62,9 @@ An installed PaperRoute checks GitHub Releases for a newer version when it start
 
 ### Going back
 
-Your library stays when you go back, and PaperRoute 1.1 keeps it on Schema 9, which 1.0.x reads. At its next start, the older copy offers the newer version again; decline it. Before its first save to your library, each 1.1 version keeps one backup of it, named "Before PaperRoute" with that version and the date, in the `backups` folder of the data folder; to have the library back as it was then, choose **Import & Export > Restore Backup...** (in 1.0.x, **Settings > Restore Backup...**) and pick that backup.
+Your library stays when you go back, and PaperRoute 1.1 keeps it on Schema 9, which 1.0.x reads. At its next start, the older copy offers the newer version again; decline it. Before its first save to your library, each 1.1 version keeps one backup of it, named "Before PaperRoute" with that version and the date, in the `backups` folder of the data folder; to have the library back as it was then, choose **Import & Export > Restore Backup...** (in 1.0.x, **Settings > Restore Backup...**) and pick that backup. If your library had no manuscripts yet, or a file it keeps in the `PaperRoute Library` folder was missing, that backup is a plain copy of the files that were there, which Restore Backup... does not take: to take a file back, close PaperRoute, open the ZIP and copy the file back into the data folder (a document from its `files` folder goes back into the `PaperRoute Library` folder).
 
-- Windows: uninstall PaperRoute (below), then run the older version's Setup. A Preview needs no going back: uninstall it, and the Stable PaperRoute beside it stays.
+- Windows: uninstall PaperRoute (below), then run the older version's Setup. To stop using a Preview, uninstall it; the Stable PaperRoute beside it stays. What you saved in the Preview stays in your library after you uninstall it, and 1.0.x shows those changes. To have your library back as it was before the Preview first saved to it, choose **Settings > Restore Backup...** in 1.0.x and pick the "Before PaperRoute 1.1.0-preview.1" backup.
 - Linux: open the older AppImage instead.
 - macOS: replace PaperRoute Tracker in Applications with the app from the older zip.
 
