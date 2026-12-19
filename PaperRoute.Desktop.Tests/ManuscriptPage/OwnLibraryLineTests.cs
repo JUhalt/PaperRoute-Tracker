@@ -51,8 +51,8 @@ public sealed class OwnLibraryLineTests : StorageCheckedTests
 
     // The Overview's chooser button and its section line.
     [TestMethod]
-    [DataRow("own", DisplayName = "a person's own library")]
-    [DataRow("snapshot", DisplayName = "a snapshot")]
+    [DataRow("own", DisplayName = "TheOverviewCardsSayTheLibrarysLineOnAPersonsOwnLibrary")]
+    [DataRow("snapshot", DisplayName = "TheOverviewCardsSayTheLibrarysLineOnASnapshot")]
     public void TheOverviewCardsSayTheLibrarysLine(string library)
     {
         using DiskLibrarySession session = Open(library);
@@ -88,8 +88,8 @@ public sealed class OwnLibraryLineTests : StorageCheckedTests
 
     // The Authors section's line and Add Author.
     [TestMethod]
-    [DataRow("own", DisplayName = "a person's own library")]
-    [DataRow("snapshot", DisplayName = "a snapshot")]
+    [DataRow("own", DisplayName = "TheAuthorsSectionSaysTheLibrarysLineOnAPersonsOwnLibrary")]
+    [DataRow("snapshot", DisplayName = "TheAuthorsSectionSaysTheLibrarysLineOnASnapshot")]
     public void TheAuthorsSectionSaysTheLibrarysLine(string library)
     {
         using DiskLibrarySession session = Open(library);
