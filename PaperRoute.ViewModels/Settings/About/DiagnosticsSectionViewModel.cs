@@ -21,7 +21,13 @@ public sealed partial class DiagnosticsSectionViewModel : ObservableObject
 {
     // Today's words (DiagnosticsForm.vb:62-123, 286-414).
     public const string Title = "Diagnostics";
-    public const string HelpText = "Safe technical information for troubleshooting. Manuscript titles, notes, reviewer comments, and document contents are not included.";
+
+    // Today's help line (DiagnosticsForm.vb:76) in its two sentences. The
+    // first is the section's line under its title (Summary), shown open or
+    // closed; the open section shows only the second under it (PrivacyText),
+    // so the first is said once, not twice.
+    public const string Summary = "Safe technical information for troubleshooting.";
+    public const string PrivacyText = "Manuscript titles, notes, reviewer comments, and document contents are not included.";
     public const string ReportName = "Diagnostics report";
     public const string CopyReportText = "Copy Report";
     public const string SaveReportText = "Save Report...";
@@ -34,9 +40,6 @@ public sealed partial class DiagnosticsSectionViewModel : ObservableObject
     public const string HeldText = " is open in another program. Close it there, then try again.";
     public const string PickerTitle = "Save PaperRoute Diagnostic Report";
     public const string FileNameStart = "PaperRoute_Diagnostics_";
-
-    // The section's first line while it is closed: the help line's first sentence.
-    public const string Summary = "Safe technical information for troubleshooting.";
 
     private readonly Func<AppSettings> _settings;
     private readonly Func<DiagnosticsFacts> _readFacts;

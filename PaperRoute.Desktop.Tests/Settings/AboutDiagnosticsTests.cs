@@ -610,7 +610,7 @@ public sealed class AboutDiagnosticsTests : StorageCheckedTests
             var platform = new RecordingAboutPlatform { Chosen = chosen };
             page.Diagnostics.Platform = platform;
             board.Click(Named<Button>(view, "DiagnosticsToggle"));
-            found.AddRange(Shows(view, DiagnosticsSectionViewModel.HelpText, "Open Data Folder", "Save Report...", "Copy Report"));
+            found.AddRange(Shows(view, DiagnosticsSectionViewModel.Summary, DiagnosticsSectionViewModel.PrivacyText, "Open Data Folder", "Save Report...", "Copy Report"));
             TextBox box = Named<TextBox>(view, "DiagnosticsReportBox");
             if (box.Text != page.Diagnostics.ReportText || !box.IsReadOnly || box.TextWrapping != TextWrapping.NoWrap
                 || AutomationProperties.GetName(box) != "Diagnostics report" || box.SelectionEnd != box.SelectionStart)
@@ -648,6 +648,42 @@ public sealed class AboutDiagnosticsTests : StorageCheckedTests
 
         Assert.IsEmpty(problems, string.Join(Environment.NewLine, problems));
         Assert.AreEqual(File.ReadAllText(chosen), DiagnosticsReport.Build(DiagnosticsFacts.ForThisProcess(), session.Settings), "The saved report is not the one shown.");
+    }
+
+    // The open section says the help line's first sentence once (the join's
+    // check saw it twice in settings-diagnostics-open-light.png: under the
+    // title and again as the body's first line), and still says both of
+    // today's sentences (DiagnosticsForm.vb:76).
+    [TestMethod]
+    public void TheOpenSectionSaysItsFirstSentenceOnce()
+    {
+        Assert.AreEqual(
+            "Safe technical information for troubleshooting. Manuscript titles, notes, reviewer comments, and document contents are not included.",
+            DiagnosticsSectionViewModel.Summary + " " + DiagnosticsSectionViewModel.PrivacyText,
+            "The two sentences are not today's help line.");
+
+        string[] drawn = Headless.Run(() =>
+        {
+            var view = (SettingsPageView)AboutDiagnosticsSurfaces.DiagnosticsOpen(new MemorySession([], Papers.Today));
+            var window = new Window { Width = DefaultWidth, Height = DefaultHeight, Content = view };
+            window.Show();
+            try
+            {
+                Dispatcher.UIThread.RunJobs();
+                Control body = Named<StackPanel>(view, "DiagnosticsBody").Parent as Control
+                    ?? throw new AssertFailedException("The Diagnostics body has no parent.");
+                return body.GetVisualDescendants().Where(visual => visual is Visual { IsEffectivelyVisible: true }).SelectMany(TextsOf).ToArray();
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        string sentence = DiagnosticsSectionViewModel.Summary;
+        Assert.AreEqual(1, drawn.Count(text => text.Contains(sentence, StringComparison.Ordinal)),
+            $"\"{sentence}\" is shown other than once: " + string.Join(" | ", drawn));
+        Assert.AreEqual(1, drawn.Count(text => text == DiagnosticsSectionViewModel.PrivacyText), "The help line's second sentence is not shown once.");
     }
 
     private static SettingsPageViewModel Page(ILibrarySession session) => new SettingsHarness(session).Page;
