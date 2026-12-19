@@ -62,7 +62,7 @@ An installed PaperRoute checks GitHub Releases for a newer version when it start
 
 ### Going back
 
-Your library stays when you go back, and PaperRoute 1.1 keeps it on Schema 9, which 1.0.x reads. At its next start, the older copy offers the newer version again; decline it.
+Your library stays when you go back, and PaperRoute 1.1 keeps it on Schema 9, which 1.0.x reads. At its next start, the older copy offers the newer version again; decline it. Before its first save to your library, each 1.1 version keeps one backup of it, named "Before PaperRoute" with that version and the date, in the `backups` folder of the data folder; to have the library back as it was then, choose **Import & Export > Restore Backup...** (in 1.0.x, **Settings > Restore Backup...**) and pick that backup.
 
 - Windows: uninstall PaperRoute (below), then run the older version's Setup. A Preview needs no going back: uninstall it, and the Stable PaperRoute beside it stays.
 - Linux: open the older AppImage instead.

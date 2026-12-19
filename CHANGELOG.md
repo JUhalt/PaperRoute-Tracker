@@ -4,6 +4,10 @@ All notable changes to PaperRoute Tracker will be documented here.
 
 ## [Unreleased] — v1.1 macOS and Linux
 
+### Changed
+
+- **The first Preview saves to your library** ([#437](https://github.com/JUhalt/PaperRoute-Tracker/issues/437)): PaperRoute 1.1.0-preview.1 saves a person's own library, which earlier trial builds of the new interface only opened to look at, and before its first save to it keeps one backup, "Before PaperRoute 1.1.0-preview.1" with the date and time, in the `backups` folder of the data folder; the library stays on Schema 9, so 1.0.x still opens it.
+
 ### Build and release
 
 - **The .NET SDK and the runtime the app bundles** ([#509](https://github.com/JUhalt/PaperRoute-Tracker/issues/509)): `global.json` pins SDK 10.0.404 instead of 10.0.403, so the app bundles .NET runtime 10.0.15 instead of 10.0.14, and `THIRD-PARTY-NOTICES.txt` names runtime 10.0.15 and its source commit; the runtime's own notices, which the file reproduces, are the same text as 10.0.14's. 10.0.15 is a security release of .NET. It is also the first .NET 10 runtime that starts on a Linux system where only OpenSSL 4 is installed, as on Ubuntu 26.10: built with 10.0.14, the new app ended at once there with "No usable version of libssl was found". Nothing changes that a Windows user would notice.
