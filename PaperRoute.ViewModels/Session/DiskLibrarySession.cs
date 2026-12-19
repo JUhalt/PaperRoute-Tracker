@@ -1084,30 +1084,41 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         }
 
         // Already made by an earlier session of this version, or nothing to
-        // keep yet: a library with no library file has nothing 1.0.x wrote.
+        // keep yet: a library with none of its record files (manuscripts,
+        // people and journals, saved citations) has nothing 1.0.x wrote.
         if (FirstSaveBackup.IsMade(_settingsDirectory, _dataDirectory, AppVersion)
-            || !File.Exists(Path.Combine(_dataDirectory, "manuscripts.json")))
+            || !FirstSaveBackup.HoldsRecords(_dataDirectory))
         {
             _firstSaveBackupDone = true;
             return;
         }
 
-        string backup = BackUpBeforeFirstSave();
+        (string backup, string? copy) = BackUpBeforeFirstSave();
         _firstSaveBackupDone = true;
-        FirstSaveBackup.Record(_settingsDirectory, _dataDirectory, AppVersion, backup, ManuscriptPipeline.CoreClock.Now.ToUniversalTime());
+        FirstSaveBackup.Record(_settingsDirectory, _dataDirectory, AppVersion, backup, ManuscriptPipeline.CoreClock.Now.ToUniversalTime(), copy);
     }
 
     // The one backup (the lifted ban on PortableBackupService), as the Backup
     // command makes it, of the library as it is on disk (a fresh read, not
     // the session's edits), into the data folder's backups folder, where
-    // 1.0.x keeps its own safety copies. Returns its path.
-    private string BackUpBeforeFirstSave()
+    // 1.0.x keeps its own safety copies. Returns its path, and what kind of
+    // copy it is when it is not the core's backup: a library 1.0.x's Author
+    // Library or Journals window saved before any manuscript has people and
+    // journals but no manuscripts.json, which the core's backup needs, so
+    // its files are kept in a plain ZIP (FirstSaveBackup.PlainCopy).
+    private (string Backup, string? Copy) BackUpBeforeFirstSave()
     {
         try
         {
             string folder = FirstSaveBackup.BackupsFolder(_dataDirectory);
             Directory.CreateDirectory(folder);
             string destination = FirstSaveBackup.FreePath(folder, AppVersion, ManuscriptPipeline.CoreClock.Now);
+            if (!File.Exists(Path.Combine(_dataDirectory, "manuscripts.json")))
+            {
+                FirstSaveBackup.WritePlainCopy(destination, _dataDirectory, _managedDirectory, AppVersion, FirstSaveBackup.PlainCopy);
+                return (destination, FirstSaveBackup.PlainCopy);
+            }
+
             var onDisk = new ManuscriptRepository(_dataDirectory, _managedDirectory);
             List<Manuscript> library = onDisk.Load();
 
@@ -1115,7 +1126,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 #pragma warning disable RS0030
             new PortableBackupService(_managedDirectory).CreateBackup(destination, library, onDisk);
 #pragma warning restore RS0030
-            return destination;
+            return (destination, null);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

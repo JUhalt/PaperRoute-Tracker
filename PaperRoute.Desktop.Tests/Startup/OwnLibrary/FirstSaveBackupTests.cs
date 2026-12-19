@@ -143,6 +143,47 @@ public sealed class FirstSaveBackupTests : StorageCheckedTests
         StringAssert.Contains(File.ReadAllText(folder.LibraryFile), "Never written", "The retried save did not reach the library file.");
     }
 
+    // A library 1.0.x's Author Library or Journals window saved before any
+    // manuscript holds authors.json and no manuscripts.json, which the core's
+    // backup needs. Its first Journals save keeps a plain copy of its files
+    // first, with the author file byte for byte, recorded as the backup is;
+    // once, whatever follows.
+    [TestMethod]
+    public async Task AJournalsSaveToALibraryWithNoManuscriptsKeepsAPlainCopyFirst()
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.AuthorsOnly();
+        byte[] original = File.ReadAllBytes(folder.AuthorsFile);
+        using DiskLibrarySession session = Open(folder, Preview1);
+        Assert.IsFalse(File.Exists(folder.LibraryFile), "The library has a manuscripts.json.");
+
+        session.AuthorLibrary!.Journals.Add(new JournalRecord { Name = "Journal of Later Changes" });
+        SaveOutcome saved = await session.SaveAuthorLibraryAsync(CancellationToken.None);
+        Assert.AreEqual(SaveOutcomeKind.Saved, saved.Kind, saved.Message);
+
+        AssertPlainCopyFirst(folder, original, "Journal of Later Changes");
+        Assert.AreEqual(SaveOutcomeKind.Saved, (await session.SaveAuthorLibraryAsync(CancellationToken.None)).Kind);
+        Assert.HasCount(1, Directory.GetFiles(Backups(folder)), "A later write made another copy.");
+    }
+
+    // The same library's first page save that adds a person (the author
+    // file is written first) keeps the plain copy first too.
+    [TestMethod]
+    public async Task APageSaveAddingAPersonToALibraryWithNoManuscriptsKeepsAPlainCopyFirst()
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.AuthorsOnly();
+        byte[] original = File.ReadAllBytes(folder.AuthorsFile);
+        using DiskLibrarySession session = Open(folder, Preview1);
+        Assert.IsFalse(File.Exists(folder.LibraryFile), "The library has a manuscripts.json.");
+
+        var delta = new LibraryChanges();
+        delta.Authors.Add(new AuthorRecord { GivenName = "Robin", FamilyName = "Newcomer" });
+        ManuscriptSaveResult saved = await session.SaveManuscriptAsync(new Manuscript { Title = "The first manuscript" }, delta, CancellationToken.None);
+        Assert.AreEqual(ManuscriptSaveOutcome.Saved, saved.Outcome, saved.Message);
+
+        AssertPlainCopyFirst(folder, original, "Newcomer");
+        StringAssert.Contains(File.ReadAllText(folder.LibraryFile), "The first manuscript", "The page save did not reach the library file.");
+    }
+
     // The sentence names the reason a person can act on.
     [TestMethod]
     public void TheFailureSaysWhyInOneSentence()
@@ -206,6 +247,36 @@ public sealed class FirstSaveBackupTests : StorageCheckedTests
         SaveAttempt attempt = copy.BuildCandidate(CoreClock.Now);
         Assert.IsTrue(attempt.IsReady, $"The page would not save: {attempt.Refusal} {attempt.Requirement}");
         return session.SaveManuscriptAsync(attempt.Candidate!, copy.Delta, CancellationToken.None);
+    }
+
+    // The save reached the author file, after one plain copy that holds the
+    // author file as it was and no manuscripts.json, recorded as a plain copy.
+    private static void AssertPlainCopyFirst(OwnLibraryFolder folder, byte[] original, string written)
+    {
+        StringAssert.Contains(File.ReadAllText(folder.AuthorsFile), written, "The save did not reach the author file.");
+        string zip = Directory.GetFiles(Backups(folder)).Single();
+        StringAssert.StartsWith(Path.GetFileName(zip), "Before PaperRoute " + Preview1 + " ");
+        CollectionAssert.AreEqual(original, EntryBytes(zip, "authors.json"), "The copy does not hold the author file as it was.");
+        using (ZipArchive archive = ZipFile.OpenRead(zip))
+        {
+            Assert.IsNull(archive.GetEntry("manuscripts.json"), "The copy holds a library file the library did not have.");
+            Assert.IsNotNull(archive.GetEntry(FirstSaveBackup.AboutFileName), "The copy does not say what it is.");
+        }
+
+        FirstSaveEntry entry = Record(folder).Single();
+        Assert.AreEqual((Path.GetFullPath(folder.DataFolder), Preview1, zip, FirstSaveBackup.PlainCopy), (entry.Library, entry.Version, entry.Backup, entry.Copy));
+    }
+
+    private static string Backups(OwnLibraryFolder folder) => Path.Combine(folder.DataFolder, FirstSaveBackup.BackupsFolderName);
+
+    private static byte[] EntryBytes(string zip, string name)
+    {
+        using ZipArchive archive = ZipFile.OpenRead(zip);
+        ZipArchiveEntry entry = archive.GetEntry(name) ?? throw new AssertFailedException($"The backup holds no {name}.");
+        using Stream stream = entry.Open();
+        using var bytes = new MemoryStream();
+        stream.CopyTo(bytes);
+        return bytes.ToArray();
     }
 
     private static IReadOnlyList<FirstSaveEntry> Record(OwnLibraryFolder folder) => FirstSaveBackup.Read(folder.DataRoot);

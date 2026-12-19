@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Text.Json;
+using ManuscriptPipeline.Services;
 
 namespace PaperRoute.ViewModels.Session;
 
@@ -46,6 +48,83 @@ internal static class FirstSaveBackup
         return path;
     }
 
+    // The core's storage files in a library's data folder, as its restore's
+    // emergency copy names them (PortableRestoreService.ZipStorageFiles): the
+    // record files, the previous save of each, and the storage marker.
+    public static readonly string[] StorageFiles =
+        ["manuscripts.json", "manuscripts.bak", "authors.json", "authors.bak", CitationStore.FileName, "citations.bak", "schema.json"];
+
+    // The record files: the manuscripts, the people and journals, and the
+    // saved citations. A library with none of them has nothing to keep.
+    public static readonly string[] RecordFiles = ["manuscripts.json", "authors.json", CitationStore.FileName];
+
+    // What the record says of a backup that is not the core's (FirstSaveEntry.Copy):
+    // a plain ZIP of the files a library with no manuscripts.json has, which
+    // the core's backup cannot take.
+    public const string PlainCopy = "plain";
+
+    // The text file in a plain copy that says what it is.
+    public const string AboutFileName = "about-this-copy.txt";
+
+    // Whether the data folder holds any record file.
+    public static bool HoldsRecords(string dataFolder) =>
+        RecordFiles.Any(name => File.Exists(Path.Combine(dataFolder, name)));
+
+    // The plain copy: every storage file that exists, every managed file
+    // that exists under "files" (the removed folder left out, as the core's
+    // backup leaves it), and AboutFileName. Written beside the destination
+    // and moved into its place only once whole, so a failure leaves no ZIP
+    // that looks like a backup; the failure goes to the caller.
+    public static void WritePlainCopy(string destination, string dataFolder, string managedFolder, string version, string copy)
+    {
+        string partial = destination + ".partial";
+        try
+        {
+            using (ZipArchive archive = ZipFile.Open(partial, ZipArchiveMode.Create))
+            {
+                foreach (string name in StorageFiles.Where(name => File.Exists(Path.Combine(dataFolder, name))))
+                {
+                    archive.CreateEntryFromFile(Path.Combine(dataFolder, name), name, CompressionLevel.Optimal);
+                }
+
+                if (Directory.Exists(managedFolder))
+                {
+                    foreach (string file in Directory.EnumerateFiles(managedFolder, "*", SearchOption.AllDirectories))
+                    {
+                        string[] parts = Path.GetRelativePath(managedFolder, file).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                        if (!string.Equals(parts[0], ManagedLibraryService.RemovedFolderName, ManuscriptPipeline.PathComparison.Comparison))
+                        {
+                            archive.CreateEntryFromFile(file, "files/" + string.Join('/', parts), CompressionLevel.Optimal);
+                        }
+                    }
+                }
+
+                using var about = new StreamWriter(archive.CreateEntry(AboutFileName).Open());
+                about.Write(AboutText(version, copy));
+            }
+
+            File.Move(partial, destination);
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(partial);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Left beside the backups; it is not one of them.
+            }
+        }
+    }
+
+    private static string AboutText(string version, string copy) =>
+        "PaperRoute " + version + " kept this copy of your library before its first save to it." + Environment.NewLine
+        + (copy == PlainCopy
+            ? "Your library had no manuscripts yet, so it holds the files your library had: your people and journals, and any saved citations."
+            : string.Empty) + Environment.NewLine
+        + "Restore Backup... does not take this copy. To take a file back, close PaperRoute and copy the file from this ZIP into your library's data folder." + Environment.NewLine;
+
     // Whether this version has made its backup of this library already.
     public static bool IsMade(string settingsFolder, string dataFolder, string version) =>
         Read(settingsFolder).Any(entry => Same(entry, dataFolder, version));
@@ -71,12 +150,12 @@ internal static class FirstSaveBackup
     // False when the record could not be written: the backup is made, this
     // session makes no other, and the next session of this version makes one
     // more.
-    public static bool Record(string settingsFolder, string dataFolder, string version, string backup, DateTime madeUtc)
+    public static bool Record(string settingsFolder, string dataFolder, string version, string backup, DateTime madeUtc, string? copy = null)
     {
         try
         {
             List<FirstSaveEntry> entries = [.. Read(settingsFolder).Where(entry => !Same(entry, dataFolder, version))];
-            entries.Add(new FirstSaveEntry(Path.GetFullPath(dataFolder), version, backup, madeUtc));
+            entries.Add(new FirstSaveEntry(Path.GetFullPath(dataFolder), version, backup, madeUtc, copy));
             Directory.CreateDirectory(settingsFolder);
             string path = Path.Combine(settingsFolder, RecordFileName);
             string temporary = path + ".tmp";
@@ -128,8 +207,10 @@ internal static class FirstSaveBackup
 }
 
 // One entry of the record: which library (its data folder), which version,
-// the backup it made and when.
-internal sealed record FirstSaveEntry(string Library, string Version, string Backup, DateTime MadeUtc);
+// the backup it made and when; Copy is null for the core's backup, which
+// Restore Backup... takes, and names a plain copy otherwise
+// (FirstSaveBackup.PlainCopy).
+internal sealed record FirstSaveEntry(string Library, string Version, string Backup, DateTime MadeUtc, string? Copy = null);
 
 // A write refused because the backup before it could not be made; its
 // message is FirstSaveBackup.FailureSentence.

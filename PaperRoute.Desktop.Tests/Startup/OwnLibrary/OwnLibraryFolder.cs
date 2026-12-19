@@ -72,6 +72,27 @@ internal sealed class OwnLibraryFolder : IDisposable
         }
     }
 
+    // A library 1.0.x's Author Library or Journals window saved before any
+    // manuscript: authors.json, with a person and a journal, and no
+    // manuscripts.json.
+    public static OwnLibraryFolder AuthorsOnly()
+    {
+        var folder = new OwnLibraryFolder();
+        try
+        {
+            folder.Ready();
+            folder.SaveAuthors();
+            return folder;
+        }
+        catch
+        {
+            folder.Dispose();
+            throw;
+        }
+    }
+
+    public string AuthorsFile => Path.Combine(DataFolder, "authors.json");
+
     // A library whose manuscripts.json is cut in half, with no previous save
     // to fall back on, at a storage marker the storage step accepts: the
     // storage step passes and the library's own load fails, as today's
@@ -150,5 +171,13 @@ internal sealed class OwnLibraryFolder : IDisposable
         List<Manuscript> library = [.. Titles.Select(title => new Manuscript { Title = title })];
         repository.Save(library);
         repository.Save(library);
+    }
+
+    private void SaveAuthors()
+    {
+        var authors = new AuthorLibraryData();
+        authors.Authors.Add(new AuthorRecord { GivenName = "Avery", FamilyName = "Example", IsMe = true });
+        authors.Journals.Add(new JournalRecord { Name = "Journal of Coastal Notes" });
+        new AuthorLibraryRepository(DataFolder).Save(authors);
     }
 }
