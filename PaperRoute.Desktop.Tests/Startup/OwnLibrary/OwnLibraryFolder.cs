@@ -112,9 +112,11 @@ internal sealed class OwnLibraryFolder : IDisposable
             .WaitAsync(TimeSpan.FromSeconds(60)).GetAwaiter().GetResult()
         ?? throw new AssertFailedException("The storage step passed nothing.");
 
-    // The own session over the folder, as a plain start opens it.
-    public DiskLibrarySession Open(StorageReady ready, bool liftGuardForTest = false) =>
-        DiskLibrarySession.OpenOwn(Hold, ready, DataRoot, ManagedLibraryRoot, LargeLibraryFixture.Today, liftGuardForTest);
+    // The own session over the folder, as a plain start opens it, which saves
+    // since 1.1.0-preview.1; held to the temporary folder, so a test's own
+    // session can never write outside it.
+    public DiskLibrarySession Open(StorageReady ready) =>
+        DiskLibrarySession.OpenOwn(Hold, ready, DataRoot, ManagedLibraryRoot, LargeLibraryFixture.Today, confineToTemporaryFolder: true);
 
     // Every file under the folder with its SHA-256.
     public SortedDictionary<string, string> Hashes() => StorageFixture.HashesOf(Root);

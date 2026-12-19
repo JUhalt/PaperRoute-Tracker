@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ManuscriptPipeline;
 using ManuscriptPipeline.Models;
 using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Tests.Board;
@@ -20,9 +21,12 @@ namespace PaperRoute.Desktop.Tests.Startup.OwnLibrary;
 
 // The person's own library as a session (build 6 W1a): opened only with this
 // copy's hold and a storage step that passed, only at PaperRoute 1.0's
-// schema, and refusing every save until its guard is lifted; its save shown
-// to work over a copy in the temporary folder. Every library here is an
-// OwnLibraryFolder in the temporary folder: no default root is resolved.
+// schema, and, since 1.1.0-preview.1 lifted its guard, saving: the library,
+// a page, a delete and the settings reach the disk, the core reads them back
+// and the storage marker still says 1.0's schema. The writes it refused
+// before the Preview are refused, writing nothing, by a snapshot. Every own
+// library here is an OwnLibraryFolder in the temporary folder: no default
+// root is resolved.
 [TestClass]
 public sealed class OwnSessionTests : StorageCheckedTests
 {
@@ -60,60 +64,101 @@ public sealed class OwnSessionTests : StorageCheckedTests
         StorageFixture.AssertSame(before, newer.Hashes(), "A library from a newer PaperRoute was changed.");
     }
 
-    // Guard 3: an own session refuses every save, the library, a page, a
-    // delete and the settings, and writes nothing, while the guard is down.
+    // Guard 3, lifted for 1.1.0-preview.1: an own session saves the library,
+    // a page, a delete and the settings; the core reads each back from the
+    // disk, and data/schema.json still holds 1.0's storage version.
     [TestMethod]
-    public void AnOwnSessionRefusesToSave()
+    public void AnOwnSessionSavesAndTheCoreReadsItBack()
     {
-        Assert.IsFalse(OwnLibraryGuard.SavesThePersonsLibrary, "The guard is lifted before the Preview (PREVIEW1).");
-        Assert.IsTrue(DiskLibrarySession.IsReadOnlyKind(LibraryKind.Own), "An own library may be saved while its guard is down.");
+        Assert.IsTrue(OwnLibraryGuard.SavesThePersonsLibrary, "The guard is down in the Preview (PREVIEW1).");
+        Assert.IsFalse(DiskLibrarySession.IsReadOnlyKind(LibraryKind.Own), "An own library cannot be saved with its guard lifted.");
 
         using OwnLibraryFolder folder = OwnLibraryFolder.WithLibrary();
-        using DiskLibrarySession session = folder.Open(folder.Ready());
-        Assert.IsTrue(session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult());
-        SortedDictionary<string, string> before = folder.Hashes();
-        Manuscript first = session.Manuscripts[0];
-        first.Title = "Saved by an own session";
-        session.Settings.NavigationCollapsed = !session.Settings.NavigationCollapsed;
+        string schema = folder.SchemaText();
+        bool collapsed;
+        Guid deleted;
+        using (DiskLibrarySession session = folder.Open(folder.Ready()))
+        {
+            Assert.IsTrue(session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult());
+            Assert.IsFalse(session.IsReadOnly, "The own session cannot save.");
+            Assert.IsTrue(session.CanSave, "The own session does not offer its save.");
 
-        Assert.IsTrue(session.IsReadOnly, "The own session can save.");
-        Assert.IsFalse(session.CanSave, "The own session offers its save.");
-        Assert.AreEqual(SaveOutcomeKind.Refused, session.SaveAsync(CancellationToken.None).GetAwaiter().GetResult().Kind, "The own library was saved.");
-        Assert.IsFalse(session.SaveSettingsAsync().GetAwaiter().GetResult(), "The own library's settings were saved.");
-        Assert.AreEqual(ManuscriptSaveOutcome.Refused, session.RetryLibrarySaveAsync(CancellationToken.None).GetAwaiter().GetResult().Outcome, "The own library's retry saved.");
-        Assert.AreEqual(ManuscriptSaveOutcome.Refused, session.DeleteManuscriptAsync(first.Id, CancellationToken.None).GetAwaiter().GetResult().Outcome, "A manuscript of the own library was deleted.");
-        StorageFixture.AssertSame(before, folder.Hashes(), "A refused save of the own library wrote a file.");
+            session.Manuscripts[0].Title = "Saved by the library save";
+            SaveOutcome saved = session.SaveAsync(CancellationToken.None).GetAwaiter().GetResult();
+            Assert.AreEqual(SaveOutcomeKind.Saved, saved.Kind, saved.Message);
+
+            var copy = new WorkingCopy();
+            copy.Load(session.Manuscripts[0], session.ReadAuthorLibrary());
+            copy.Edit(working => working.Title = "Saved by the page");
+            SaveAttempt attempt = copy.BuildCandidate(CoreClock.Now);
+            Assert.IsTrue(attempt.IsReady, $"The page would not save: {attempt.Refusal} {attempt.Requirement}");
+            ManuscriptSaveResult page = session.SaveManuscriptAsync(attempt.Candidate!, copy.Delta, CancellationToken.None).GetAwaiter().GetResult();
+            Assert.AreEqual(ManuscriptSaveOutcome.Saved, page.Outcome, "The page save of the own library did not go through.");
+
+            deleted = session.Manuscripts[1].Id;
+            Assert.AreEqual(ManuscriptSaveOutcome.Saved, session.DeleteManuscriptAsync(deleted, CancellationToken.None).GetAwaiter().GetResult().Outcome, "The delete did not go through.");
+
+            collapsed = !session.Settings.NavigationCollapsed;
+            session.Settings.NavigationCollapsed = collapsed;
+            Assert.IsTrue(session.SaveSettingsAsync().GetAwaiter().GetResult(), "The own library's settings were not saved.");
+        }
+
+        List<Manuscript> read = new ManuscriptRepository(folder.DataFolder, folder.ManagedLibraryRoot).Load();
+        CollectionAssert.AreEqual(new[] { "Saved by the page" }, read.Select(manuscript => manuscript.Title).ToArray(), "The core does not read the saves back.");
+        Assert.IsFalse(read.Any(manuscript => manuscript.Id == deleted), "The deleted manuscript is still in the library file.");
+        Assert.AreEqual(collapsed, new AppSettingsService(folder.DataRoot).Load().NavigationCollapsed, "The core does not read the saved settings back.");
+        Assert.AreEqual(schema, folder.SchemaText(), "A save changed the storage marker.");
+        Assert.AreEqual(OwnLibraryGuard.SchemaOf1_0, JsonDocument.Parse(folder.SchemaText()).RootElement.GetProperty("SchemaVersion").GetInt32(), "data/schema.json no longer says 1.0's storage version.");
     }
 
-    // An own session that cannot save traps no one: one standing line says
-    // the library is opened to look at; the manuscript page's fields cannot
-    // be edited and its Save is off; the Settings page's fields cannot be
-    // edited and its Save is off; and either page may be left. The example
-    // keeps saving, with no such line.
+    // The same writes on a library that cannot be saved, a snapshot (an own
+    // session refused them until 1.1.0-preview.1): the library, a page's
+    // retry, a delete and the settings are refused, and nothing is written.
     [TestMethod]
-    public async Task AnOwnSessionsPagesSayTheyCannotSaveAndLetThePersonLeave()
+    public void ASnapshotSessionRefusesToSave()
+    {
+        using var snapshot = new SnapshotFolder();
+        DiskLibrarySession session = snapshot.Session;
+        SortedDictionary<string, string> before = snapshot.Hashes();
+        Manuscript first = session.Manuscripts[0];
+        first.Title = "Saved by a snapshot";
+        session.Settings.NavigationCollapsed = !session.Settings.NavigationCollapsed;
+
+        Assert.IsTrue(session.IsReadOnly, "The snapshot can save.");
+        Assert.IsFalse(session.CanSave, "The snapshot offers its save.");
+        Assert.AreEqual(SaveOutcomeKind.Refused, session.SaveAsync(CancellationToken.None).GetAwaiter().GetResult().Kind, "The snapshot was saved.");
+        Assert.IsFalse(session.SaveSettingsAsync().GetAwaiter().GetResult(), "The snapshot's settings were saved.");
+        Assert.AreEqual(ManuscriptSaveOutcome.Refused, session.RetryLibrarySaveAsync(CancellationToken.None).GetAwaiter().GetResult().Outcome, "The snapshot's retry saved.");
+        Assert.AreEqual(ManuscriptSaveOutcome.Refused, session.DeleteManuscriptAsync(first.Id, CancellationToken.None).GetAwaiter().GetResult().Outcome, "A manuscript of the snapshot was deleted.");
+        StorageFixture.AssertSame(before, snapshot.Hashes(), "A refused save of the snapshot wrote a file.");
+    }
+
+    // An own session's pages may be edited and saved, with no standing line:
+    // the manuscript page's fields are editable, and the Settings page's
+    // fields and Save are on. The example is the same.
+    [TestMethod]
+    public async Task AnOwnSessionsPagesCanBeEditedAndSaved()
     {
         using OwnLibraryFolder folder = OwnLibraryFolder.WithLibrary();
         using DiskLibrarySession session = folder.Open(folder.Ready());
         Assert.IsTrue(await session.LoadAsync(CancellationToken.None), "The own library did not load.");
         ShellViewModel shell = LibrarySessionTests.ShellOver(session);
 
-        CollectionAssert.AreEqual(new[] { ShellViewModel.LookOnlyNotice }, shell.NoticeStrip.StandingNotices.Select(notice => notice.Text).ToArray(), "Not one standing line.");
+        Assert.IsEmpty(shell.NoticeStrip.StandingNotices, "A standing line stands over the own library.");
 
         Assert.IsTrue(await shell.Navigator.GoAsync(new PageRequest(PageKey.Manuscript, session.Manuscripts[0].Id)), "The manuscript page did not show.");
         var page = (ManuscriptEditorViewModel)shell.CurrentPage;
         Assert.IsTrue(page.IsLoaded);
-        Assert.IsTrue(page.IsReadOnly && ((OverviewSection)page.SelectedSection!).IsReadOnly, "The manuscript page's fields can be edited.");
-        Assert.IsFalse(page.CanSave, "The manuscript page offers Save.");
-        Assert.IsFalse(await page.SaveAsync(), "The manuscript page saved.");
+        Assert.IsFalse(page.IsReadOnly || ((OverviewSection)page.SelectedSection!).IsReadOnly, "The manuscript page's fields cannot be edited.");
+        Assert.AreEqual(string.Empty, page.WhyReadOnly, "The manuscript page says why it cannot save.");
         Assert.IsTrue(await shell.Navigator.GoAsync(new PageRequest(PageKey.Settings)), "The manuscript page could not be left.");
 
         var settings = (SettingsPageViewModel)shell.CurrentPage;
         Assert.IsTrue(settings.IsLoaded);
-        Assert.IsFalse(settings.IsEditable, "The Settings page's fields can be edited.");
-        Assert.IsFalse(settings.CanSave, "The Settings page offers Save.");
+        Assert.IsTrue(settings.IsEditable, "The Settings page's fields cannot be edited.");
+        Assert.IsTrue(settings.CanSave, "The Settings page does not offer Save.");
         Assert.IsTrue(await shell.Navigator.GoAsync(new PageRequest(PageKey.Board)), "The Settings page could not be left.");
-        CollectionAssert.AreEqual(new[] { ShellViewModel.LookOnlyNotice }, shell.NoticeStrip.StandingNotices.Select(notice => notice.Text).ToArray(), "The standing line did not stay, alone.");
+        Assert.IsEmpty(shell.NoticeStrip.StandingNotices, "A standing line came over the own library.");
 
         var example = new MemorySession([], LargeLibraryFixture.Today);
         Assert.IsEmpty(LibrarySessionTests.ShellOver(example).NoticeStrip.StandingNotices, "The example says it cannot save.");
@@ -121,31 +166,39 @@ public sealed class OwnSessionTests : StorageCheckedTests
             "The example's Settings cannot be edited.");
     }
 
-    // The own session's save works today, shown over a copy in the temporary
-    // folder with the guard lifted for the test alone: the Preview lifts the
-    // switch, not a save path still to be written. The lift holds the
-    // session to the temporary folder.
+    // A library that cannot be saved traps no one (an own session that could
+    // not save was shown so until 1.1.0-preview.1; a snapshot now): the
+    // manuscript page's fields cannot be edited and its Save is off, with the
+    // read-only line; the page may be left, and the Settings page too.
     [TestMethod]
-    public void AnOwnSessionWhoseGuardATestLiftedSavesItsCopy()
+    public async Task ASnapshotsPagesSayTheyCannotSaveAndLetThePersonLeave()
+    {
+        using var snapshot = new SnapshotFolder();
+        DiskLibrarySession session = snapshot.Session;
+        ShellViewModel shell = LibrarySessionTests.ShellOver(session);
+
+        Assert.IsTrue(await shell.Navigator.GoAsync(new PageRequest(PageKey.Manuscript, session.Manuscripts[0].Id)), "The manuscript page did not show.");
+        var page = (ManuscriptEditorViewModel)shell.CurrentPage;
+        Assert.IsTrue(page.IsLoaded);
+        Assert.IsTrue(page.IsReadOnly && ((OverviewSection)page.SelectedSection!).IsReadOnly, "The manuscript page's fields can be edited.");
+        Assert.AreEqual(LibraryWrites.ReadOnlyLine, page.WhyReadOnly);
+        Assert.IsFalse(page.CanSave, "The manuscript page offers Save.");
+        Assert.IsFalse(await page.SaveAsync(), "The manuscript page saved.");
+        Assert.IsTrue(await shell.Navigator.GoAsync(new PageRequest(PageKey.Settings)), "The manuscript page could not be left.");
+        Assert.IsTrue(((SettingsPageViewModel)shell.CurrentPage).IsLoaded);
+        Assert.IsTrue(await shell.Navigator.GoAsync(new PageRequest(PageKey.Board)), "The Settings page could not be left.");
+    }
+
+    // An own session a test opens is held to the temporary folder: opened
+    // over a folder outside it, it is refused before any folder is made.
+    [TestMethod]
+    public void AnOwnSessionATestOpensIsHeldToTheTemporaryFolder()
     {
         using OwnLibraryFolder folder = OwnLibraryFolder.WithLibrary();
-        using (DiskLibrarySession session = folder.Open(folder.Ready(), liftGuardForTest: true))
-        {
-            Assert.IsTrue(session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult());
-            Assert.IsFalse(session.IsReadOnly, "The test's lift did not reach the session.");
-            session.Manuscripts[0].Title = "Saved through the own session";
-
-            SaveOutcome outcome = session.SaveAsync(CancellationToken.None).GetAwaiter().GetResult();
-            Assert.AreEqual(SaveOutcomeKind.Saved, outcome.Kind, outcome.Message);
-        }
-
-        List<Manuscript> read = new ManuscriptRepository(folder.DataFolder, folder.ManagedLibraryRoot).Load();
-        CollectionAssert.Contains(read.Select(manuscript => manuscript.Title).ToArray(), "Saved through the own session", "The save did not reach the library file.");
-
         string outside = Path.Combine(Path.GetPathRoot(Path.GetTempPath())!, "PaperRoute-not-made-" + Guid.NewGuid().ToString("N"));
         Assert.ThrowsExactly<ArgumentException>(
-            () => DiskLibrarySession.OpenOwn(folder.Hold, folder.Ready(), outside, folder.ManagedLibraryRoot, LargeLibraryFixture.Today, liftGuardInTemporaryFolder: true),
-            "An own session that may save was opened outside the temporary folder.");
+            () => DiskLibrarySession.OpenOwn(folder.Hold, folder.Ready(), outside, folder.ManagedLibraryRoot, LargeLibraryFixture.Today, confineToTemporaryFolder: true),
+            "An own session a test opened was opened outside the temporary folder.");
         Assert.IsFalse(Directory.Exists(outside), "A refused session made its folder.");
     }
 
@@ -160,13 +213,13 @@ public sealed class OwnSessionTests : StorageCheckedTests
         using IInstanceHold other = instances.TryHold(Path.Combine(folder.Root, "another-data-root"))!;
 
         Assert.ThrowsExactly<ArgumentException>(
-            () => DiskLibrarySession.OpenOwn(other, ready, folder.DataRoot, folder.ManagedLibraryRoot, LargeLibraryFixture.Today, liftGuardInTemporaryFolder: false),
+            () => DiskLibrarySession.OpenOwn(other, ready, folder.DataRoot, folder.ManagedLibraryRoot, LargeLibraryFixture.Today, confineToTemporaryFolder: true),
             "The own library opened with a hold on another library.");
         Assert.ThrowsExactly<ArgumentNullException>(
-            () => DiskLibrarySession.OpenOwn(folder.Hold, null!, folder.DataRoot, folder.ManagedLibraryRoot, LargeLibraryFixture.Today, liftGuardInTemporaryFolder: false),
+            () => DiskLibrarySession.OpenOwn(folder.Hold, null!, folder.DataRoot, folder.ManagedLibraryRoot, LargeLibraryFixture.Today, confineToTemporaryFolder: true),
             "The own library opened without a storage step that passed.");
         Assert.ThrowsExactly<ArgumentNullException>(
-            () => DiskLibrarySession.OpenOwn(null!, ready, folder.DataRoot, folder.ManagedLibraryRoot, LargeLibraryFixture.Today, liftGuardInTemporaryFolder: false),
+            () => DiskLibrarySession.OpenOwn(null!, ready, folder.DataRoot, folder.ManagedLibraryRoot, LargeLibraryFixture.Today, confineToTemporaryFolder: true),
             "The own library opened without a hold.");
         Assert.ThrowsExactly<ArgumentException>(
             () => new DiskLibrarySession(folder.DataFolder, folder.ManagedLibraryRoot, folder.DataRoot, LibraryKind.Own, LargeLibraryFixture.Today),

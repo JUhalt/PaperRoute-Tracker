@@ -14,10 +14,12 @@ namespace PaperRoute.Desktop.Tests.ManuscriptPage;
 // The second wave's join (P2): the manuscript page's frame gives the one
 // line a control that writes shows when the library cannot be saved
 // (ManuscriptEditorViewModel.WhyReadOnly), and every section reads it. On a
-// person's own library, which stays read-only (OwnLibraryGuard), that line
-// is LookOnlyLine on the Overview cards and in the Authors section, shown by
-// the app's own shell over an own library written to a folder of the test's
-// own; a snapshot keeps ReadOnlyLine (OverviewCardsViewTests).
+// person's own library, which saves since 1.1.0-preview.1 (OwnLibraryGuard),
+// there is no such line: the Overview cards' chooser and the Authors
+// section's Add Author are on. On a snapshot, which cannot be saved, the line
+// is ReadOnlyLine on both (it was the own library's look-only line until the
+// Preview). Shown by the app's own shell over a library written to a folder
+// of the test's own.
 [TestClass]
 public sealed class OwnLibraryLineTests : StorageCheckedTests
 {
@@ -47,11 +49,13 @@ public sealed class OwnLibraryLineTests : StorageCheckedTests
         }
     }
 
-    // The Overview's chooser button and its section line, on an own library.
+    // The Overview's chooser button and its section line.
     [TestMethod]
-    public void TheOverviewCardsSayTheLookOnlyLineOnAnOwnLibrary()
+    [DataRow("own", DisplayName = "a person's own library")]
+    [DataRow("snapshot", DisplayName = "a snapshot")]
+    public void TheOverviewCardsSayTheLibrarysLine(string library)
     {
-        using DiskLibrarySession session = OpenOwn();
+        using DiskLibrarySession session = Open(library);
         Manuscript paper = session.Manuscripts.First(manuscript => manuscript.Location == ManuscriptLocation.Pipeline);
 
         string[] shown = Headless.Run(() =>
@@ -59,31 +63,36 @@ public sealed class OwnLibraryLineTests : StorageCheckedTests
             using PageWindow window = PageWindow.Show(session, paper.Id);
             OverviewSection overview = (OverviewSection)window.Page.SelectedSection!;
             Button choose = window.Part<Button>("ChooseFromLibrary");
-            return new[]
-            {
-                window.Page.WhyReadOnly,
-                overview.WhyNoWrite,
-                overview.Chooser.WhyOff,
-                choose.IsEffectivelyEnabled + "|" + ToolTip.GetTip(choose) + "|" + AutomationProperties.GetHelpText(choose),
-            };
+            return library == "own"
+                ? [window.Page.WhyReadOnly, overview.WhyNoWrite, overview.Chooser.WhyOff, choose.IsEffectivelyEnabled.ToString()]
+                : new[]
+                {
+                    window.Page.WhyReadOnly,
+                    overview.WhyNoWrite,
+                    overview.Chooser.WhyOff,
+                    choose.IsEffectivelyEnabled + "|" + ToolTip.GetTip(choose) + "|" + AutomationProperties.GetHelpText(choose),
+                };
         });
 
-        CollectionAssert.AreEqual(
-            new[]
-            {
-                LibraryWrites.LookOnlyLine,
-                LibraryWrites.LookOnlyLine,
-                LibraryWrites.LookOnlyLine,
-                "False|" + LibraryWrites.LookOnlyLine + "|" + LibraryWrites.LookOnlyLine,
-            },
-            shown);
+        string[] expected = library == "own"
+            ? ["", "", "", "True"]
+            :
+            [
+                LibraryWrites.ReadOnlyLine,
+                LibraryWrites.ReadOnlyLine,
+                LibraryWrites.ReadOnlyLine,
+                "False|" + LibraryWrites.ReadOnlyLine + "|" + LibraryWrites.ReadOnlyLine,
+            ];
+        CollectionAssert.AreEqual(expected, shown);
     }
 
-    // The Authors section's line and Add Author, on an own library.
+    // The Authors section's line and Add Author.
     [TestMethod]
-    public void TheAuthorsSectionSaysTheLookOnlyLineOnAnOwnLibrary()
+    [DataRow("own", DisplayName = "a person's own library")]
+    [DataRow("snapshot", DisplayName = "a snapshot")]
+    public void TheAuthorsSectionSaysTheLibrarysLine(string library)
     {
-        using DiskLibrarySession session = OpenOwn();
+        using DiskLibrarySession session = Open(library);
         Manuscript paper = session.Manuscripts.First(manuscript => manuscript.Location == ManuscriptLocation.Pipeline);
 
         string[] shown = Headless.Run(() =>
@@ -94,32 +103,44 @@ public sealed class OwnLibraryLineTests : StorageCheckedTests
             AuthorsSection section = window.Page.Sections.OfType<AuthorsSection>().Single();
             TextBlock line = window.Part<TextBlock>("ReadOnlyLine");
             Button add = window.Part<Button>("AddAuthor");
-            return new[]
-            {
-                section.ReadOnlyLine,
-                line.IsEffectivelyVisible + "|" + line.Text,
-                add.IsEffectivelyEnabled + "|" + AutomationProperties.GetHelpText(add),
-            };
+            return library == "own"
+                ? [section.ReadOnlyLine, line.IsEffectivelyVisible.ToString(), add.IsEffectivelyEnabled.ToString()]
+                : new[]
+                {
+                    section.ReadOnlyLine,
+                    line.IsEffectivelyVisible + "|" + line.Text,
+                    add.IsEffectivelyEnabled + "|" + AutomationProperties.GetHelpText(add),
+                };
         });
 
-        CollectionAssert.AreEqual(
-            new[]
-            {
-                LibraryWrites.LookOnlyLine,
-                "True|" + LibraryWrites.LookOnlyLine,
-                "False|" + LibraryWrites.LookOnlyLine,
-            },
-            shown);
+        string[] expected = library == "own"
+            ? ["", "False", "True"]
+            :
+            [
+                LibraryWrites.ReadOnlyLine,
+                "True|" + LibraryWrites.ReadOnlyLine,
+                "False|" + LibraryWrites.ReadOnlyLine,
+            ];
+        CollectionAssert.AreEqual(expected, shown);
     }
 
-    // A person's own library over the example's files, read-only as every
-    // own library is until its guard is lifted.
-    private DiskLibrarySession OpenOwn()
+    // A person's own library over the example's files, which saves, or a
+    // snapshot copied from them, which cannot be saved.
+    private DiskLibrarySession Open(string library)
     {
-        LargeLibraryFixture.WriteExample(_root);
-        var session = new DiskLibrarySession(Path.Combine(_root, "data"), Path.Combine(_root, "library"), _root, LibraryKind.Own, LargeLibraryFixture.Today, prepare: null, snapshot: null);
+        DiskLibrarySession session;
+        if (library == "own")
+        {
+            LargeLibraryFixture.WriteExample(_root);
+            session = new DiskLibrarySession(Path.Combine(_root, "data"), Path.Combine(_root, "library"), _root, LibraryKind.Own, LargeLibraryFixture.Today, prepare: null, snapshot: null);
+        }
+        else
+        {
+            session = PaperRoute.Desktop.Tests.Shell.ReadOnlyLibraries.Snapshot(_root);
+        }
+
         session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
-        Assert.IsTrue(session.IsReadOnly, "The own library could be saved.");
+        Assert.AreEqual(library != "own", session.IsReadOnly, $"The {library} library's read-only state.");
         Assert.HasCount(7, session.Manuscripts);
         return session;
     }

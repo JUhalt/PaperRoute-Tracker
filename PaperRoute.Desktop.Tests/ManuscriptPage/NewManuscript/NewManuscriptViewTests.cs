@@ -171,7 +171,7 @@ public sealed class NewManuscriptViewTests : StorageCheckedTests
     public void AddIsOffOnAReadOnlyLibraryOnTheBoardAndTheWelcome()
     {
         var full = new MemorySession([Papers.Paper("A Study Already Saved")], Papers.Today);
-        var empty = new MemorySession([], Papers.Today) { Kind = LibraryKind.Own };
+        var empty = new MemorySession([], Papers.Today) { Kind = LibraryKind.Snapshot };
 
         (string board, string welcome) = Headless.Run(() =>
         {
@@ -190,7 +190,7 @@ public sealed class NewManuscriptViewTests : StorageCheckedTests
         });
 
         Assert.AreEqual($"False | {LibraryWrites.ReadOnlyLine} | {LibraryWrites.ReadOnlyLine} | True", board);
-        Assert.AreEqual($"False | {LibraryWrites.LookOnlyLine} | {LibraryWrites.LookOnlyLine} | True", welcome);
+        Assert.AreEqual($"False | {LibraryWrites.ReadOnlyLine} | {LibraryWrites.ReadOnlyLine} | True", welcome);
     }
 
     // Add on the welcome of an empty library that can be saved opens the new page.
@@ -215,12 +215,13 @@ public sealed class NewManuscriptViewTests : StorageCheckedTests
 
     // The welcome's "Paste a title page" chip runs Add Manuscript, as today's
     // (Form1.Welcome.vb:124): it opens the new page on a library that can be
-    // saved, and is off, saying why, on a person's own library.
+    // saved, and is off, saying why, on a library that cannot be saved (a
+    // snapshot; a person's own library until 1.1.0-preview.1).
     [TestMethod]
     public void PasteATitlePageOnTheWelcomeOpensTheNewPage()
     {
         var session = new NewPageSession();
-        var own = new MemorySession([], Papers.Today) { Kind = LibraryKind.Own };
+        var own = new MemorySession([], Papers.Today) { Kind = LibraryKind.Snapshot };
 
         (string off, bool enabled, bool isNew) = Headless.Run(() =>
         {
@@ -239,7 +240,7 @@ public sealed class NewManuscriptViewTests : StorageCheckedTests
             return (described, on, window.Page.IsNewManuscript);
         });
 
-        Assert.AreEqual($"False | {LibraryWrites.LookOnlyLine} | True", off);
+        Assert.AreEqual($"False | {LibraryWrites.ReadOnlyLine} | True", off);
         Assert.IsTrue(enabled, "Paste a title page is off on the welcome of a library that can be saved.");
         Assert.IsTrue(isNew, "Paste a title page on the welcome did not open a new page.");
     }

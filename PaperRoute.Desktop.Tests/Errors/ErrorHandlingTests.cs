@@ -133,10 +133,10 @@ public sealed class ErrorHandlingTests : StorageCheckedTests
         Assert.HasCount(1, broken.Windows.Shown);
     }
 
-    // A person's own library stays read-only until its guard is lifted, and
-    // a snapshot is never written: no draft goes into their folders.
+    // A snapshot is never written: no draft goes into its folders (a
+    // person's own library was shown so too until 1.1.0-preview.1 lifted its
+    // guard; its drafts are DraftNoticeTests').
     [TestMethod]
-    [DataRow(LibraryKind.Own, DisplayName = "a person's own library")]
     [DataRow(LibraryKind.Snapshot, DisplayName = "a snapshot")]
     public void NoDraftGoesIntoALibraryThisBuildMayNotSave(LibraryKind kind)
     {

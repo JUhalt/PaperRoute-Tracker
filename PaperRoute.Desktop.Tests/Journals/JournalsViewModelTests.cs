@@ -392,11 +392,10 @@ public sealed class JournalsViewModelTests : StorageCheckedTests
     }
 
     // A library that cannot be saved: every field read-only, Add, Save and
-    // Delete off, and the line says why, for a snapshot and for a person's
-    // own library this build only looks at.
+    // Delete off, and the line says why, for a snapshot (and for a person's
+    // own library until 1.1.0-preview.1, which saves since).
     [TestMethod]
     [DataRow(LibraryKind.Snapshot, LibraryWrites.ReadOnlyLine, DisplayName = "a snapshot")]
-    [DataRow(LibraryKind.Own, LibraryWrites.LookOnlyLine, DisplayName = "a person's own")]
     public void ALibraryThatCannotBeSavedOnlyShowsItsJournals(LibraryKind kind, string line)
     {
         MemorySession session = JournalBooks.Library(out _).Writable(false);

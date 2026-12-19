@@ -102,13 +102,13 @@ public sealed class ImportExportModelTests : StorageCheckedTests
         Assert.HasCount(1, session.Store.Manuscripts, "Opening the new page wrote a record.");
     }
 
-    // Off where the library cannot be written, saying why: the look-only line
-    // on a person's own library, the read-only line on any other, the busy
-    // line while library work runs.
+    // Off where the library cannot be written, saying why: the read-only line
+    // on a snapshot, the busy line while library work runs; on a person's own
+    // library, which saves since 1.1.0-preview.1, it is on.
     [TestMethod]
     public void AddManuscriptIsOffWhereTheLibraryCannotBeWritten()
     {
-        using var own = new ArchiveSession(LibraryKind.Own);
+        using var own = new ArchiveSession(LibraryKind.Own) { IsReadOnly = false };
         using var snapshot = new ArchiveSession(LibraryKind.Snapshot);
         var rows = new List<(bool, string)>();
         foreach (ArchiveSession session in new[] { own, snapshot })
@@ -127,7 +127,7 @@ public sealed class ImportExportModelTests : StorageCheckedTests
         rows.Add((shown.AddManuscriptCommand.CanExecute(null), shown.AddManuscriptRow.WhyOff));
 
         CollectionAssert.AreEqual(
-            new[] { (false, LibraryWrites.LookOnlyLine), (false, LibraryWrites.ReadOnlyLine), (false, LibrarySaveReport.SavingText), (true, string.Empty) },
+            new[] { (true, string.Empty), (false, LibraryWrites.ReadOnlyLine), (false, LibrarySaveReport.SavingText), (true, string.Empty) },
             rows);
     }
 
@@ -158,7 +158,7 @@ public sealed class ImportExportModelTests : StorageCheckedTests
     [TestMethod]
     public async Task BackupOfAReadOnlyLibrarySavesNothingAndAFailedSaveStopsIt()
     {
-        using var readOnly = new ArchiveSession(LibraryKind.Own) { IsReadOnly = true };
+        using var readOnly = new ArchiveSession(LibraryKind.Snapshot) { IsReadOnly = true };
         var plain = new ImportExportHarness(readOnly);
         await plain.Page.BackupCommand.ExecuteAsync(null);
         CollectionAssert.AreEqual(new[] { "backup backups/chosen.zip" }, readOnly.Calls);

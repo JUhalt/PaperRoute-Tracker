@@ -566,11 +566,37 @@ public sealed class DraftNoticeTests : StorageCheckedTests
         Assert.IsFalse(File.Exists(MainFile), "The deleted manuscript's draft stayed.");
     }
 
-    // A library that cannot be written (a person's own before the first
-    // Preview, a snapshot): nothing is offered, opened from a draft,
-    // written or deleted, by the shutdown or the error path.
+    // A person's own library, which saves since 1.1.0-preview.1, keeps
+    // drafts as the example does: the draft an earlier session kept is
+    // offered, and a shutdown writes the page's unsaved work, with today's
+    // reason.
     [TestMethod]
-    [DataRow(LibraryKind.Own, DisplayName = "a person's own library")]
+    public async Task APersonsOwnLibraryKeepsDraftsAsALibraryThatSaves()
+    {
+        Manuscript paper = Papers.Paper("A Study of Tests");
+        Manuscript other = Papers.Paper("Another Study");
+        Keep(Path.Combine(_data, "recovery", RecoveryDrafts.WaitingSlotPrefix + other.Id.ToString("N")), other.Id, "Kept title", s_older);
+        var rig = await Rig.Start(_data, paper, other);
+        rig.Session.Kind = LibraryKind.Own;
+
+        rig.Shell.OfferRecoveryDrafts();
+        Assert.IsNotNull(rig.Shell.DraftNotices, "The kept draft was not offered.");
+        CollectionAssert.AreEqual(new[] { DraftNotices.KeyOf(other.Id) }, rig.Shell.NoticeStrip.StandingNotices.Select(notice => notice.Key).ToArray());
+        ManuscriptEditorViewModel page = await rig.Open(paper.Id);
+        rig.Overview.TitleText.Text = "Typed on a person's own library";
+        Assert.IsTrue(page.HasUnsavedWork);
+
+        Assert.IsTrue(rig.Shell.CloseAsync(CloseKind.Shutdown).IsCompletedSuccessfully);
+        rig.Shell.DraftsAtWindowClosed();
+
+        RecoveryDraft? draft = ReadMain();
+        Assert.AreEqual(("Typed on a person's own library", RecoveryReasons.Shutdown), (draft?.Manuscript.Title, draft?.Reason), "The shutdown wrote no draft for the own library.");
+    }
+
+    // A library that cannot be written (a snapshot; a person's own library
+    // too until 1.1.0-preview.1 lifted its guard): nothing is offered, opened
+    // from a draft, written or deleted, by the shutdown or the error path.
+    [TestMethod]
     [DataRow(LibraryKind.Snapshot, DisplayName = "a snapshot")]
     public async Task NoDraftIsReadOrWrittenForALibraryThatCannotBeWritten(LibraryKind kind)
     {

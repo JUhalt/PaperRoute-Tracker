@@ -16,16 +16,17 @@ using PaperRoute.ViewModels.Updates;
 
 namespace PaperRoute.Desktop.Tests.Shell;
 
-// The second wave's read-only sweep: a person's own library, which stays
-// read-only (OwnLibraryGuard), opened in the app's own window over a folder
-// of the test's own. Every control of the wave that writes is on screen and
-// off, with LibraryWrites' line; Backup runs, Restore is on (by decision; not
-// run here, ImportExportDiskTests restores), the update offer and its
-// Download & Restart are on; and the library's files are the same, byte for
-// byte, at the end. The welcome's chips, shown only over an empty library,
-// are NewManuscriptViewTests'.
+// The second wave's read-only sweep: a library that cannot be saved, a
+// snapshot of the example's files, opened in the app's own window over a
+// folder of the test's own (until 1.1.0-preview.1 this swept a person's own
+// library, which saves now and is shown saving in OwnSessionTests and the
+// wave walks). Every control of the wave that writes is on screen and off,
+// with LibraryWrites' line; Backup runs, Restore is off (a snapshot is never
+// replaced), the update offer and its Download & Restart are on; and the
+// library's files are the same, byte for byte, at the end. The welcome's
+// chips, shown only over an empty library, are NewManuscriptViewTests'.
 [TestClass]
-public sealed class OwnLibrarySweepTests : StorageCheckedTests
+public sealed class WaveTwoReadOnlySweepTests : StorageCheckedTests
 {
     private string _root = string.Empty;
 
@@ -56,14 +57,13 @@ public sealed class OwnLibrarySweepTests : StorageCheckedTests
     [TestMethod]
     public void EveryWriteIsOffBackupRunsAndTheLibraryIsUnchanged()
     {
-        LargeLibraryFixture.WriteExample(_root);
-        string data = Path.Combine(_root, "data");
-        string library = Path.Combine(_root, "library");
+        using DiskLibrarySession session = ReadOnlyLibraries.Snapshot(_root);
+        string data = Path.Combine(_root, "session");
+        string library = Path.Combine(_root, "source");
         IReadOnlyDictionary<string, string> dataBefore = LibrarySaveTests.FileState(data);
         IReadOnlyDictionary<string, string> libraryBefore = LibrarySaveTests.FileState(library);
-        using var session = new DiskLibrarySession(data, library, _root, LibraryKind.Own, LargeLibraryFixture.Today, prepare: null, snapshot: null);
         Assert.IsTrue(session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult());
-        Assert.IsTrue(session.IsReadOnly, "The own library could be saved.");
+        Assert.IsTrue(session.IsReadOnly, "The snapshot could be saved.");
         Manuscript pipeline = session.Manuscripts.First(manuscript => manuscript.Location == ManuscriptLocation.Pipeline);
         Manuscript drawer = session.Manuscripts.First(manuscript => manuscript.Location == ManuscriptLocation.FileDrawer);
         string zip = Path.Combine(_root, "out", "sweep.zip");
@@ -109,7 +109,7 @@ public sealed class OwnLibrarySweepTests : StorageCheckedTests
             return (offRows.ToArray(), onRows.ToArray());
         });
 
-        string look = LibraryWrites.LookOnlyLine;
+        string look = LibraryWrites.ReadOnlyLine;
         CollectionAssert.AreEqual(
             new[]
             {
@@ -123,9 +123,9 @@ public sealed class OwnLibrarySweepTests : StorageCheckedTests
                 $"Import & Export Add Manuscript: False {look}",
             },
             off);
-        CollectionAssert.AreEqual(new[] { "Restore Backup: True", "Backup: True True", "Download & Restart: True" }, on);
-        CollectionAssert.AreEqual(Array.Empty<string>(), LibrarySaveTests.Changed(dataBefore, LibrarySaveTests.FileState(data)), "The sweep changed the library's data folder.");
-        CollectionAssert.AreEqual(Array.Empty<string>(), LibrarySaveTests.Changed(libraryBefore, LibrarySaveTests.FileState(library)), "The sweep changed the library's managed files.");
+        CollectionAssert.AreEqual(new[] { "Restore Backup: False", "Backup: True True", "Download & Restart: True" }, on);
+        CollectionAssert.AreEqual(Array.Empty<string>(), LibrarySaveTests.Changed(dataBefore, LibrarySaveTests.FileState(data)), "The sweep changed the snapshot's copy.");
+        CollectionAssert.AreEqual(Array.Empty<string>(), LibrarySaveTests.Changed(libraryBefore, LibrarySaveTests.FileState(library)), "The sweep changed the folder the snapshot was copied from.");
     }
 
     private static CardViewModel Card(PageWindow window, Guid id) =>

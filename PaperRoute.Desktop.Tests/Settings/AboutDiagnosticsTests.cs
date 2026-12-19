@@ -370,8 +370,9 @@ public sealed class AboutDiagnosticsTests : StorageCheckedTests
     }
 
     // Nothing here writes the library: every command works on a read-only
-    // snapshot, on a person's own library that cannot be saved, and while
-    // library work runs, and no library save is asked for.
+    // snapshot, on a person's own library (read-only here as it was until
+    // 1.1.0-preview.1; the commands do not ask), and while library work runs,
+    // and no library save is asked for.
     [TestMethod]
     public void EveryCommandWorksOnAReadOnlyLibraryAndWhileTheLibraryIsBusy()
     {

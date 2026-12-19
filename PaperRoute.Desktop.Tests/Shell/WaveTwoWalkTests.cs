@@ -41,10 +41,11 @@ namespace PaperRoute.Desktop.Tests.Shell;
 // new author; Delete from a card and from the page's More menu after the typed
 // word; Backup, a change, and Restore with the typed word; a failed save and
 // the close; an error on the interface thread and Keep Working; the update
-// offer, its close step and the held window; and a person's own library, which
-// writes nothing. Headless, in the app's own window, over the example library
-// written to a folder of the test's own in the temporary folder (a person's
-// own library in a temporary profile); what was saved is read back from the
+// offer, its close step and the held window; and a snapshot, which writes
+// nothing (a person's own library until 1.1.0-preview.1). Headless, in the
+// app's own window, over the example library written to a folder of the
+// test's own in the temporary folder (a snapshot over a temporary profile);
+// what was saved is read back from the
 // disk. The pickers, the relauncher and the updater are the tests' stand-ins.
 [TestClass]
 public sealed class WaveTwoWalkTests : StorageCheckedTests
@@ -459,87 +460,62 @@ public sealed class WaveTwoWalkTests : StorageCheckedTests
         Assert.AreEqual(title, reread.Manuscripts.Single(manuscript => manuscript.Id == paper.Id).Title, "The close step's save is not on disk.");
     }
 
-    // (h) A person's own library, a copy of the example's files in a
-    // temporary profile, opened by a person's start: every writing control of
-    // this wave is off with the look-only line; Restore Backup... is on (not
-    // run); Backup Library... writes its archive outside the profile; and the
-    // profile's files are unchanged, byte for byte.
+    // (h) A library that cannot be saved, a snapshot of the example's files,
+    // in the app's own window (until 1.1.0-preview.1 this was the person's
+    // own library opened by a person's start, which saves now and is shown
+    // saving in OwnSessionTests and WaveOneWalkTests; a person's start never
+    // shows a snapshot): every writing control of this wave is off with the
+    // read-only line; Restore Backup... is off, as a snapshot is never
+    // replaced; Backup Library... writes its archive outside the snapshot; no
+    // standing line is shown; and the snapshot's files are unchanged, byte
+    // for byte.
     [TestMethod]
-    public void APersonsOwnLibraryRefusesEveryWriteOfTheWaveAndKeepsItsFiles()
+    public void ALibraryThatCannotBeSavedRefusesEveryWriteOfTheWaveAndKeepsItsFiles()
     {
-        using OwnLibraryFolder folder = OwnLibraryFolder.Empty();
-        folder.Ready();
-        string source = Path.Combine(_root, "example");
-        LargeLibraryFixture.WriteExample(source);
-        foreach (string file in Directory.GetFiles(Path.Combine(source, "data")))
-        {
-            File.Copy(file, Path.Combine(folder.DataFolder, Path.GetFileName(file)));
-        }
-
-        string zip = Path.Combine(_root, "out", "own.zip");
+        string zip = Path.Combine(_root, "out", "snapshot.zip");
         Directory.CreateDirectory(Path.GetDirectoryName(zip)!);
-        SortedDictionary<string, string> before = folder.Hashes();
-        ILibrarySession? opened = null;
-        string[] off;
-        string[] on;
-        try
+        string snapshotRoot = Path.Combine(_root, "snapshot");
+        using DiskLibrarySession snapshot = ReadOnlyLibraries.Snapshot(snapshotRoot);
+        Assert.IsTrue(snapshot.LoadAsync(CancellationToken.None).GetAwaiter().GetResult(), "The snapshot did not load.");
+        SortedDictionary<string, string> snapshotBefore = StorageFixture.HashesOf(snapshotRoot);
+        (string[] off, string[] on) = Headless.Run(() =>
         {
-            (off, on) = Headless.Run(() =>
-            {
-                var steps = new DesktopWindowStartup(new RecordingHost(), folder.Hold, ready => folder.Open(ready), folder.Step(),
-                    failure => throw new AssertFailedException(failure.Heading), () => false);
-                Task<bool> run = WindowStartup.RunAsync(steps, false);
-                Assert.IsTrue(BoardWindow.WaitFor(() => run.IsCompleted, s_limit), "Start-up did not end.");
-                Assert.IsTrue(run.Result, "Start-up ended without its main window.");
-                opened = steps.Session;
-                MainWindow window = steps.Window ?? throw new AssertFailedException("No main window was shown.");
-                ShellViewModel shell = steps.Shell!;
-                ILibrarySession session = steps.Session!;
-                Dispatcher.UIThread.RunJobs();
-                shell.WindowDialogs = new PaperRoute.Desktop.Tests.ImportExport.ScriptedDialogs { Destination = zip };
-                var offRows = new List<string>();
-                var onRows = new List<string>();
-                try
-                {
-                    Button add = window.FindControl<BoardView>("BoardView")!.FindControl<Button>("AddButton")!;
-                    offRows.Add($"Board Add Manuscript: {add.IsEffectivelyEnabled} {ToolTip.GetTip(add)}");
-                    Manuscript pipeline = session.Manuscripts.First(manuscript => manuscript.Location == ManuscriptLocation.Pipeline);
-                    CardViewModel card = shell.Board.Shelves.SelectMany(shelf => shelf.Cards).First(item => item.Id == pipeline.Id);
-                    offRows.Add($"card Delete: {card.CanAct(CardAction.Delete)} {card.OffReason(CardAction.Delete)}");
-                    offRows.Add($"card Move to File Drawer: {card.CanAct(CardAction.MoveToFileDrawer)} {card.OffReason(CardAction.MoveToFileDrawer)}");
+            using PageWindow shown = PageWindow.Show(snapshot);
+            Window window = shown.Window;
+            ShellViewModel shell = shown.Board.Shell;
+            ILibrarySession session = snapshot;
+            shell.WindowDialogs = new PaperRoute.Desktop.Tests.ImportExport.ScriptedDialogs { Destination = zip };
+            var offRows = new List<string>();
+            var onRows = new List<string>();
+            Button add = shown.Board.View.FindControl<Button>("AddButton") ?? throw new AssertFailedException("The Board has no Add Manuscript button.");
+            offRows.Add($"Board Add Manuscript: {add.IsEffectivelyEnabled} {ToolTip.GetTip(add)}");
+            Manuscript pipeline = session.Manuscripts.First(manuscript => manuscript.Location == ManuscriptLocation.Pipeline);
+            CardViewModel card = shell.Board.Shelves.SelectMany(shelf => shelf.Cards).First(item => item.Id == pipeline.Id);
+            offRows.Add($"card Delete: {card.CanAct(CardAction.Delete)} {card.OffReason(CardAction.Delete)}");
+            offRows.Add($"card Move to File Drawer: {card.CanAct(CardAction.MoveToFileDrawer)} {card.OffReason(CardAction.MoveToFileDrawer)}");
 
-                    Go(shell, new PageRequest(PageKey.Manuscript, pipeline.Id));
-                    var page = (ManuscriptEditorViewModel)shell.CurrentPage;
-                    offRows.Add($"page Delete: {page.CanDeleteManuscript} {page.WhyNoDelete}");
-                    OverviewSection overview = page.Sections.OfType<OverviewSection>().Single();
-                    offRows.Add($"Overview journal chooser: {overview.Chooser.WhyOff.Length == 0} {overview.WhyNoWrite}");
-                    Go(shell, new PageRequest(PageKey.Manuscript, pipeline.Id, AuthorsSection.SectionKey));
-                    Button addAuthor = window.GetVisualDescendants().OfType<Button>().First(button => button.Name == "AddAuthor" && button.IsEffectivelyVisible);
-                    offRows.Add($"Authors Add Author: {addAuthor.IsEffectivelyEnabled} {page.Sections.OfType<AuthorsSection>().Single().ReadOnlyLine}");
+            Go(shell, new PageRequest(PageKey.Manuscript, pipeline.Id));
+            var page = (ManuscriptEditorViewModel)shell.CurrentPage;
+            offRows.Add($"page Delete: {page.CanDeleteManuscript} {page.WhyNoDelete}");
+            OverviewSection overview = page.Sections.OfType<OverviewSection>().Single();
+            offRows.Add($"Overview journal chooser: {overview.Chooser.WhyOff.Length == 0} {overview.WhyNoWrite}");
+            Go(shell, new PageRequest(PageKey.Manuscript, pipeline.Id, AuthorsSection.SectionKey));
+            Dispatcher.UIThread.RunJobs();
+            Button addAuthor = window.GetVisualDescendants().OfType<Button>().First(button => button.Name == "AddAuthor" && button.IsEffectivelyVisible);
+            offRows.Add($"Authors Add Author: {addAuthor.IsEffectivelyEnabled} {page.Sections.OfType<AuthorsSection>().Single().ReadOnlyLine}");
 
-                    Go(shell, new PageRequest(PageKey.ImportExport));
-                    var importExport = (ImportExportViewModel)shell.CurrentPage;
-                    offRows.Add($"Import & Export Add Manuscript: {importExport.AddManuscriptCommand.CanExecute(null)} {importExport.AddManuscriptRow.WhyOff}");
-                    onRows.Add($"Restore Backup: {importExport.RestoreCommand.CanExecute(null)}");
-                    Run(importExport.BackupCommand.ExecuteAsync(null));
-                    onRows.Add($"Backup: {File.Exists(zip)} {shell.Notice.StartsWith(ImportExportViewModel.BackedUpLead, StringComparison.Ordinal)}");
-                    onRows.Add("standing " + string.Join(" | ", shell.NoticeStrip.StandingNotices.Select(notice => notice.Text)));
-                }
-                finally
-                {
-                    window.Close();
-                    Dispatcher.UIThread.RunJobs();
-                }
+            Go(shell, new PageRequest(PageKey.ImportExport));
+            var importExport = (ImportExportViewModel)shell.CurrentPage;
+            offRows.Add($"Import & Export Add Manuscript: {importExport.AddManuscriptCommand.CanExecute(null)} {importExport.AddManuscriptRow.WhyOff}");
+            onRows.Add($"Restore Backup: {importExport.RestoreCommand.CanExecute(null)}");
+            Run(importExport.BackupCommand.ExecuteAsync(null));
+            Dispatcher.UIThread.RunJobs();
+            onRows.Add($"Backup: {File.Exists(zip)} {shell.Notice.StartsWith(ImportExportViewModel.BackedUpLead, StringComparison.Ordinal)}");
+            onRows.Add("standing " + string.Join(" | ", shell.NoticeStrip.StandingNotices.Select(notice => notice.Text)));
+            return (offRows.ToArray(), onRows.ToArray());
+        });
 
-                return (offRows.ToArray(), onRows.ToArray());
-            });
-        }
-        finally
-        {
-            SessionStart.EndLibrary(opened);
-        }
-
-        string look = LibraryWrites.LookOnlyLine;
+        string look = LibraryWrites.ReadOnlyLine;
         CollectionAssert.AreEqual(
             new[]
             {
@@ -553,8 +529,8 @@ public sealed class WaveTwoWalkTests : StorageCheckedTests
             },
             off,
             string.Join(Environment.NewLine, off));
-        CollectionAssert.AreEqual(new[] { "Restore Backup: True", "Backup: True True", "standing " + look }, on, string.Join(Environment.NewLine, on));
-        StorageFixture.AssertSame(before, folder.Hashes(), "The own library's files changed.");
+        CollectionAssert.AreEqual(new[] { "Restore Backup: False", "Backup: True True", "standing " }, on, string.Join(Environment.NewLine, on));
+        StorageFixture.AssertSame(snapshotBefore, StorageFixture.HashesOf(snapshotRoot), "The snapshot's files changed.");
     }
 
     // The example as the trial writes it, in this test's folder, loaded.

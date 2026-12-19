@@ -194,10 +194,10 @@ public sealed class SubmissionsViewTests : StorageCheckedTests
         Assert.IsFalse(unsaved, "Esc kept what was typed.");
     }
 
-    // A person's own library, which this build opens to look at: Record,
-    // Edit and Delete are off and say why in the frame's line.
+    // A person's own library, which saves since 1.1.0-preview.1: Record is
+    // on and the frame says no read-only line (a snapshot's are off, below).
     [TestMethod]
-    public void APersonsOwnLibraryOffersNoWrite()
+    public void APersonsOwnLibraryOffersItsWrites()
     {
         using DiskLibrarySession session = OpenOwn();
         Manuscript paper = WithSubmissions(session);
@@ -206,17 +206,10 @@ public sealed class SubmissionsViewTests : StorageCheckedTests
         {
             using PageWindow window = Show(session, paper);
             Button record = window.Part<Button>("RecordButton");
-            return new[]
-            {
-                record.IsEffectivelyEnabled + "|" + ToolTip.GetTip(record) + "|" + AutomationProperties.GetHelpText(record),
-                window.Part<Button>("EditButton").IsEffectivelyEnabled.ToString(),
-                window.Part<Button>("DeleteButton").IsEffectivelyEnabled.ToString(),
-            };
+            return new[] { record.IsEffectivelyEnabled.ToString(), window.Page.WhyReadOnly };
         });
 
-        CollectionAssert.AreEqual(
-            new[] { "False|" + LibraryWrites.LookOnlyLine + "|" + LibraryWrites.LookOnlyLine, "False", "False" },
-            shown);
+        CollectionAssert.AreEqual(new[] { "True", string.Empty }, shown);
     }
 
     // A read-only snapshot: the controls that write are off with the frame's
@@ -281,7 +274,7 @@ public sealed class SubmissionsViewTests : StorageCheckedTests
         LargeLibraryFixture.WriteExample(_root);
         var session = new DiskLibrarySession(Path.Combine(_root, "data"), Path.Combine(_root, "library"), _root, LibraryKind.Own, LargeLibraryFixture.Today, prepare: null, snapshot: null);
         session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
-        Assert.IsTrue(session.IsReadOnly, "The own library could be saved.");
+        Assert.IsFalse(session.IsReadOnly, "The own library cannot be saved.");
         return session;
     }
 

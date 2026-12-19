@@ -738,13 +738,13 @@ public sealed class PageSaveOnDiskTests : StorageCheckedTests
         Assert.AreEqual(1, changes, "LibraryChanged is raised once as the save ends.");
     }
 
-    // Only the example may save (start-up's W1a guard, "a session that cannot
-    // save", rests on this): CanSave is false for every other kind, and so for
-    // a kind added later until it is allowed on purpose. A session of such a
+    // Only a kind allowed on purpose may save (the example, and a person's own
+    // since 1.1.0-preview.1; a snapshot never): CanSave is false for a kind
+    // added later until it is allowed on purpose. A session of such a
     // kind refuses every write of the page's store, the author write and the
     // delete included, and writes nothing.
     [TestMethod]
-    public async Task OnlyTheExampleCanSaveAManuscript()
+    public async Task OnlyAKindAllowedOnPurposeCanSaveAManuscript()
     {
         LibraryKind[] kinds = Enum.GetValues<LibraryKind>();
         var later = (LibraryKind)(kinds.Max(kind => (int)kind) + 1);

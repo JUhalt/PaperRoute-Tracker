@@ -21,8 +21,10 @@ using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop.Tests.Shell;
 
-// The read-only sweep after the third wave: on a person's own library (read
-// only until the first Preview, OwnLibraryGuard) and on a snapshot, every
+// The read-only sweep after the third wave: on a snapshot, the library that
+// cannot be saved (a person's own saved from 1.1.0-preview.1 on and is
+// shown saving in OwnSessionTests and WaveOneWalkTests; it was swept here
+// until then), every
 // control of this wave that writes is off, not hidden, and says why with the
 // read-only rule's line (LibraryWrites): Move to File Drawer and Restore to
 // Pipeline on a card; the writing buttons of the Versions and Submissions
@@ -72,7 +74,6 @@ public sealed class ReadOnlySweepTests : StorageCheckedTests
     }
 
     [TestMethod]
-    [DataRow("own", DisplayName = "a person's own library")]
     [DataRow("snapshot", DisplayName = "a snapshot")]
     public void EveryWriteOfTheThirdWaveIsOffAndSaysWhy(string library)
     {
@@ -228,26 +229,12 @@ public sealed class ReadOnlySweepTests : StorageCheckedTests
         }
     }
 
-    // A person's own library over the example's files, or a snapshot copied
-    // from them, with the line each says.
+    // A snapshot copied from the example's files, with the line it says.
     private (DiskLibrarySession Session, string Line) Open(string library)
     {
-        DiskLibrarySession session;
-        string line;
-        if (library == "own")
-        {
-            LargeLibraryFixture.WriteExample(_root);
-            session = new DiskLibrarySession(Path.Combine(_root, "data"), Path.Combine(_root, "library"), _root, LibraryKind.Own, LargeLibraryFixture.Today, prepare: null, snapshot: null);
-            line = LibraryWrites.LookOnlyLine;
-        }
-        else
-        {
-            string source = Path.Combine(_root, "source");
-            LargeLibraryFixture.WriteExample(source);
-            SnapshotCopy copy = ReadOnlySnapshot.Copy(source, Path.Combine(_root, "session", "copy"), Path.Combine(_root, "session"));
-            session = new DiskLibrarySession(copy, Path.Combine(_root, "session", "managed-library"), LargeLibraryFixture.Today);
-            line = LibraryWrites.ReadOnlyLine;
-        }
+        Assert.AreEqual("snapshot", library);
+        DiskLibrarySession session = ReadOnlyLibraries.Snapshot(_root);
+        string line = LibraryWrites.ReadOnlyLine;
 
         session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
         Assert.IsTrue(session.IsReadOnly, $"The {library} library could be saved.");

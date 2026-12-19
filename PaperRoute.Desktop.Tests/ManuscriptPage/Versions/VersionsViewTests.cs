@@ -170,13 +170,14 @@ public sealed class VersionsViewTests : StorageCheckedTests
         StringAssert.StartsWith(afterRetry[0], paper.Id.ToString("N") + "/versions/");
     }
 
-    // A person's own library opens read-only: nothing that writes is on,
+    // A library that cannot be saved, a snapshot (a person's own library
+    // until 1.1.0-preview.1 lifted its guard): nothing that writes is on,
     // each says why, a command run anyway changes nothing, Save writes
     // nothing, and no file anywhere under the library is written.
     [TestMethod]
-    public void AnOwnLibraryWritesNoFile()
+    public void ALibraryThatCannotBeSavedWritesNoFile()
     {
-        using DiskLibrarySession session = OpenOwn();
+        using DiskLibrarySession session = OpenSnapshot();
         Manuscript paper = VersionsSurfaces.Paper(session);
         IReadOnlyDictionary<string, string> before = LibrarySaveTests.FileState(_root);
 
@@ -202,7 +203,7 @@ public sealed class VersionsViewTests : StorageCheckedTests
         Assert.IsFalse(addOn);
         Assert.IsFalse(editOn);
         Assert.IsFalse(deleteOn);
-        Assert.AreEqual(LibraryWrites.LookOnlyLine, line);
+        Assert.AreEqual(LibraryWrites.ReadOnlyLine, line);
         Assert.IsFalse(opened, "The edit mode opened on a read-only library.");
         Assert.AreEqual(0, asked, "Delete Version asked on a read-only library.");
         Assert.IsFalse(saved, "Save went on over a read-only library.");
@@ -267,12 +268,11 @@ public sealed class VersionsViewTests : StorageCheckedTests
 
     // A person's own library over the example's files, read-only as every
     // own library is until its guard is lifted.
-    private DiskLibrarySession OpenOwn()
+    private DiskLibrarySession OpenSnapshot()
     {
-        LargeLibraryFixture.WriteExample(_root);
-        var session = new DiskLibrarySession(Path.Combine(_root, "data"), ManagedDirectory, _root, LibraryKind.Own, LargeLibraryFixture.Today, prepare: null, snapshot: null);
+        DiskLibrarySession session = PaperRoute.Desktop.Tests.Shell.ReadOnlyLibraries.Snapshot(_root);
         session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
-        Assert.IsTrue(session.IsReadOnly, "The own library could be saved.");
+        Assert.IsTrue(session.IsReadOnly, "The snapshot could be saved.");
         return session;
     }
 

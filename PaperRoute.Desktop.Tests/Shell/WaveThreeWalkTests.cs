@@ -42,10 +42,11 @@ namespace PaperRoute.Desktop.Tests.Shell;
 // first, a journal added on the Journals page and offered by the manuscript
 // page's chooser; the Deadlines page listing that deadline, Postpone and
 // Open; an unsaved title kept at a shutdown and offered, opened and saved by
-// the next session; About and Diagnostics in Settings; and a person's own
-// library, which writes nothing. Headless, in the app's own window, over the
-// example library written to a folder of the test's own in the temporary
-// folder (a person's own library in a temporary profile); what was saved is
+// the next session; About and Diagnostics in Settings; and a snapshot, which
+// writes nothing (a person's own library until 1.1.0-preview.1). Headless,
+// in the app's own window, over the example library written to a folder of
+// the test's own in the temporary folder (a snapshot over a temporary
+// profile); what was saved is
 // read back from the disk by a new session. The file pickers are the tests'
 // stand-ins.
 [TestClass]
@@ -448,104 +449,77 @@ public sealed class WaveThreeWalkTests : StorageCheckedTests
         StringAssert.Contains(written, "PaperRoute");
     }
 
-    // (h) A person's own library, a copy of the example's files in a
-    // temporary profile, opened by a person's start: every writing control
-    // of this wave is off with the look-only line (Move to File Drawer and
-    // Restore on the cards, the Versions and Submissions sections, the
-    // Journals page, the Deadlines page's writing actions); an edit made
-    // anyway is kept in no draft at a shutdown; and the profile's files are
-    // unchanged, byte for byte, with none added.
+    // (h) A library that cannot be saved, a snapshot of the example's files,
+    // in the app's own window (until 1.1.0-preview.1 this was the person's
+    // own library opened by a person's start, which saves now and is shown
+    // saving in OwnSessionTests and WaveOneWalkTests; a person's start never
+    // shows a snapshot): every writing control of this wave is off with the
+    // read-only line (Move to File Drawer and Restore on the cards, the
+    // Versions and Submissions sections, the Journals page, the Deadlines
+    // page's writing actions); an edit made anyway is kept in no draft at a
+    // shutdown; and the snapshot's files are unchanged, byte for byte, with
+    // none added.
     [TestMethod]
-    public void APersonsOwnLibraryRefusesEveryWriteOfTheThirdWave()
+    public void ALibraryThatCannotBeSavedRefusesEveryWriteOfTheThirdWave()
     {
-        using OwnLibraryFolder folder = OwnLibraryFolder.Empty();
-        folder.Ready();
-        string source = Path.Combine(_root, "example");
-        LargeLibraryFixture.WriteExample(source);
-        foreach (string file in Directory.GetFiles(Path.Combine(source, "data")))
+        string snapshotRoot = Path.Combine(_root, "snapshot");
+        using DiskLibrarySession snapshot = ReadOnlyLibraries.Snapshot(snapshotRoot);
+        Assert.IsTrue(snapshot.LoadAsync(CancellationToken.None).GetAwaiter().GetResult(), "The snapshot did not load.");
+        SortedDictionary<string, string> snapshotBefore = StorageFixture.HashesOf(snapshotRoot);
+        string[] found = Headless.Run(() =>
         {
-            File.Copy(file, Path.Combine(folder.DataFolder, Path.GetFileName(file)));
-        }
+            using PageWindow shown = PageWindow.Show(snapshot);
+            Window window = shown.Window;
+            ShellViewModel shell = shown.Board.Shell;
+            ILibrarySession session = snapshot;
+            string look = LibraryWrites.ReadOnlyLine;
+            var rows = new List<string>();
+            Assert.IsTrue(session.IsReadOnly, "The snapshot could be saved.");
+            List<CardViewModel> cards = [.. shell.Board.Shelves.SelectMany(shelf => shelf.Cards)];
+            CardViewModel pipeline = cards.First(card => card.Location == ManuscriptLocation.Pipeline);
+            CardViewModel drawer = cards.First(card => card.Location == ManuscriptLocation.FileDrawer);
+            Off(rows, "card Move to File Drawer", pipeline.CanAct(CardAction.MoveToFileDrawer), pipeline.OffReason(CardAction.MoveToFileDrawer), look);
+            Off(rows, "card Restore to Pipeline", drawer.CanAct(CardAction.RestoreToPipeline), drawer.OffReason(CardAction.RestoreToPipeline), look);
 
-        SortedDictionary<string, string> before = folder.Hashes();
-        ILibrarySession? opened = null;
-        string[] found;
-        try
-        {
-            found = Headless.Run(() =>
+            Manuscript paper = session.Manuscripts.Single(manuscript => manuscript.Title == Revising);
+            Go(shell, PageRequest.ManuscriptAt(paper.Id, ManuscriptSectionKeys.Versions));
+            var page = (ManuscriptEditorViewModel)shell.CurrentPage;
+            VersionsSection versions = page.Sections.OfType<VersionsSection>().Single();
+            Off(rows, "Versions Add Version", versions.AddVersionCommand.CanExecute(null), versions.ReadOnlyLine, look);
+            Buttons(rows, window, ["AddVersion", "EditDetails", "SetCurrent", "DeleteVersion"], look);
+
+            Go(shell, PageRequest.ManuscriptAt(paper.Id, ManuscriptSectionKeys.Submissions));
+            SubmissionsSection submissions = page.Sections.OfType<SubmissionsSection>().Single();
+            Off(rows, "Submissions Record", submissions.RecordCommand.CanExecute(null), submissions.WhyNoWrite, look);
+            Off(rows, "Submissions Revision deadline", submissions.EditDeadlineCommand.CanExecute(null), submissions.ReadOnlyLine, look);
+            Buttons(rows, window, ["RecordButton", "EditButton", "DeleteButton"], look);
+
+            Go(shell, PageRequest.ForPage(PageKey.Journals));
+            var journals = (JournalsViewModel)shell.CurrentPage;
+            Off(rows, "Journals Add Journal", journals.AddCommand.CanExecute(null), journals.WhyNotLine, look);
+
+            Go(shell, PageRequest.ForPage(PageKey.Deadlines));
+            var deadlines = (DeadlinesViewModel)shell.CurrentPage;
+            List<DeadlineActionViewModel> writes = [.. deadlines.Rows.SelectMany(row => row.Actions).Where(action => action.Writes && action.IsBuilt)];
+            rows.Add("Deadlines writing actions " + (writes.Count > 0));
+            foreach (DeadlineActionViewModel action in writes)
             {
-                var steps = new DesktopWindowStartup(new LightHost(), folder.Hold, ready => folder.Open(ready), folder.Step(),
-                    failure => throw new AssertFailedException(failure.Heading), () => false);
-                Task<bool> run = WindowStartup.RunAsync(steps, false);
-                Assert.IsTrue(BoardWindow.WaitFor(() => run.IsCompleted, s_limit), "Start-up did not end.");
-                Assert.IsTrue(run.Result, "Start-up ended without its main window.");
-                opened = steps.Session;
-                MainWindow window = steps.Window ?? throw new AssertFailedException("No main window was shown.");
-                ShellViewModel shell = steps.Shell!;
-                ILibrarySession session = steps.Session!;
-                Dispatcher.UIThread.RunJobs();
-                string look = LibraryWrites.LookOnlyLine;
-                var rows = new List<string>();
-                try
-                {
-                    Assert.IsTrue(session.IsReadOnly, "The person's own library could be saved.");
-                    List<CardViewModel> cards = [.. shell.Board.Shelves.SelectMany(shelf => shelf.Cards)];
-                    CardViewModel pipeline = cards.First(card => card.Location == ManuscriptLocation.Pipeline);
-                    CardViewModel drawer = cards.First(card => card.Location == ManuscriptLocation.FileDrawer);
-                    Off(rows, "card Move to File Drawer", pipeline.CanAct(CardAction.MoveToFileDrawer), pipeline.OffReason(CardAction.MoveToFileDrawer), look);
-                    Off(rows, "card Restore to Pipeline", drawer.CanAct(CardAction.RestoreToPipeline), drawer.OffReason(CardAction.RestoreToPipeline), look);
+                Off(rows, "Deadlines " + action.Text, action.IsEnabled || action.RunCommand.CanExecute(null), action.WhyOff, look);
+            }
 
-                    Manuscript paper = session.Manuscripts.Single(manuscript => manuscript.Title == Revising);
-                    Go(shell, PageRequest.ManuscriptAt(paper.Id, ManuscriptSectionKeys.Versions));
-                    var page = (ManuscriptEditorViewModel)shell.CurrentPage;
-                    VersionsSection versions = page.Sections.OfType<VersionsSection>().Single();
-                    Off(rows, "Versions Add Version", versions.AddVersionCommand.CanExecute(null), versions.ReadOnlyLine, look);
-                    Buttons(rows, window, ["AddVersion", "EditDetails", "SetCurrent", "DeleteVersion"], look);
-
-                    Go(shell, PageRequest.ManuscriptAt(paper.Id, ManuscriptSectionKeys.Submissions));
-                    SubmissionsSection submissions = page.Sections.OfType<SubmissionsSection>().Single();
-                    Off(rows, "Submissions Record", submissions.RecordCommand.CanExecute(null), submissions.WhyNoWrite, look);
-                    Off(rows, "Submissions Revision deadline", submissions.EditDeadlineCommand.CanExecute(null), submissions.ReadOnlyLine, look);
-                    Buttons(rows, window, ["RecordButton", "EditButton", "DeleteButton"], look);
-
-                    Go(shell, PageRequest.ForPage(PageKey.Journals));
-                    var journals = (JournalsViewModel)shell.CurrentPage;
-                    Off(rows, "Journals Add Journal", journals.AddCommand.CanExecute(null), journals.WhyNotLine, look);
-
-                    Go(shell, PageRequest.ForPage(PageKey.Deadlines));
-                    var deadlines = (DeadlinesViewModel)shell.CurrentPage;
-                    List<DeadlineActionViewModel> writes = [.. deadlines.Rows.SelectMany(row => row.Actions).Where(action => action.Writes && action.IsBuilt)];
-                    rows.Add("Deadlines writing actions " + (writes.Count > 0));
-                    foreach (DeadlineActionViewModel action in writes)
-                    {
-                        Off(rows, "Deadlines " + action.Text, action.IsEnabled || action.RunCommand.CanExecute(null), action.WhyOff, look);
-                    }
-
-                    Go(shell, PageRequest.ManuscriptAt(paper.Id));
-                    var edited = (ManuscriptEditorViewModel)shell.CurrentPage;
-                    edited.Copy.Edit(working => working.Title = "Typed on a library that saves nothing");
-                    Assert.IsTrue(shell.CloseAsync(CloseKind.Shutdown).IsCompletedSuccessfully, "The shutdown's close waited for an answer.");
-                    shell.DraftsAtWindowClosed();
-                    edited.Abandon();
-                }
-                finally
-                {
-                    window.Close();
-                    Dispatcher.UIThread.RunJobs();
-                }
-
-                return rows.ToArray();
-            });
-        }
-        finally
-        {
-            SessionStart.EndLibrary(opened);
-        }
+            Go(shell, PageRequest.ManuscriptAt(paper.Id));
+            var edited = (ManuscriptEditorViewModel)shell.CurrentPage;
+            edited.Copy.Edit(working => working.Title = "Typed on a library that saves nothing");
+            Assert.IsTrue(shell.CloseAsync(CloseKind.Shutdown).IsCompletedSuccessfully, "The shutdown's close waited for an answer.");
+            shell.DraftsAtWindowClosed();
+            edited.Abandon();
+            return rows.ToArray();
+        });
 
         CollectionAssert.AreEqual(new[] { "Deadlines writing actions True" }, found, string.Join(Environment.NewLine, found));
-        SortedDictionary<string, string> after = folder.Hashes();
-        Assert.IsFalse(after.Keys.Any(path => path.Contains("recovery", StringComparison.OrdinalIgnoreCase)), "A recovery draft was written: " + string.Join(", ", after.Keys));
-        StorageFixture.AssertSame(before, after, "The own library's files changed.");
+        SortedDictionary<string, string> snapshotAfter = StorageFixture.HashesOf(snapshotRoot);
+        Assert.IsFalse(snapshotAfter.Keys.Any(path => path.Contains("recovery", StringComparison.OrdinalIgnoreCase)), "A recovery draft was written: " + string.Join(", ", snapshotAfter.Keys));
+        StorageFixture.AssertSame(snapshotBefore, snapshotAfter, "The snapshot's files changed.");
     }
 
     // The example as the trial writes it, in this test's folder, loaded.

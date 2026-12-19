@@ -20,19 +20,13 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // every save until it is added here on purpose. The example lives in a
     // temporary session folder that is deleted at the end; a snapshot writes
     // nothing. The person's own library (start-up design W1a) is not on the
-    // list: it saves only once its one guard switch is lifted
-    // (OwnLibraryGuard.SavesThePersonsLibrary, at the Preview).
+    // list: it saves through its one guard switch, lifted for
+    // 1.1.0-preview.1 (OwnLibraryGuard.SavesThePersonsLibrary, PREVIEW1).
     private static readonly LibraryKind[] s_kindsThatMaySave = [LibraryKind.Example];
 
     private readonly string _dataDirectory;
     private readonly string _managedDirectory;
     private readonly string _settingsDirectory;
-
-    // Tests only: an own session over a copy in the temporary folder that may
-    // save before the guard is lifted, so its save is shown to work today
-    // (OpenOwn's internal form). Such a session is held to the temporary
-    // folder as every other kind is.
-    private readonly bool _ownGuardLiftedInTemporaryFolder;
 
     // Work done once, off the interface thread, before the first read: the
     // example's seed (TrialStartup). Null when there is none, or once done.
@@ -95,26 +89,27 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // the proof tokens: this copy's hold on that data root (single instance,
     // shared with PaperRoute 1.0.x on Windows) and a storage step that passed
     // in this process (StorageReady, which only StorageStep makes). It loads
-    // as today's Form1 does, with the load's own repairs, and cannot save
-    // until its guard is lifted (OwnLibraryGuard).
+    // as today's Form1 does, with the load's own repairs, and saves since its
+    // guard was lifted for the Preview (OwnLibraryGuard).
     public static DiskLibrarySession OpenOwn(IInstanceHold hold, StorageReady ready, DateTime today)
     {
         ArgumentNullException.ThrowIfNull(hold);
         ArgumentNullException.ThrowIfNull(ready);
         return OpenOwn(hold, ready, StorageMigrationService.CurrentDataRoot(), StorageMigrationService.CurrentManagedLibraryRoot(), today,
-            liftGuardInTemporaryFolder: false);
+            confineToTemporaryFolder: false);
     }
 
     // The same over folders the caller names (tests: a copy in the temporary
-    // folder). With liftGuardInTemporaryFolder the session may save before the
-    // guard is lifted, but only inside the temporary folder.
+    // folder). With confineToTemporaryFolder the session is held to the
+    // temporary folder, as every other kind is, so a test's own session can
+    // never reach a folder outside it.
     internal static DiskLibrarySession OpenOwn(
         IInstanceHold hold,
         StorageReady ready,
         string dataRoot,
         string managedRoot,
         DateTime today,
-        bool liftGuardInTemporaryFolder)
+        bool confineToTemporaryFolder)
     {
         ArgumentNullException.ThrowIfNull(hold);
         ArgumentNullException.ThrowIfNull(ready);
@@ -136,7 +131,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             today,
             prepare: null,
             snapshot: null,
-            ownGuardLiftedInTemporaryFolder: liftGuardInTemporaryFolder);
+            ownConfinedToTemporaryFolder: confineToTemporaryFolder);
     }
 
     // The schema the storage step brings a library to, read once: an own
@@ -181,12 +176,11 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         DateTime today,
         Action? prepare,
         LibrarySnapshot? snapshot,
-        bool ownGuardLiftedInTemporaryFolder = false)
+        bool ownConfinedToTemporaryFolder = false)
     {
         // The person's own folders lie outside the temporary folder; every
-        // other kind, and an own session whose guard a test lifted, is held
-        // inside it.
-        bool confined = kind != LibraryKind.Own || ownGuardLiftedInTemporaryFolder;
+        // other kind, and an own session a test confined, is held inside it.
+        bool confined = kind != LibraryKind.Own || ownConfinedToTemporaryFolder;
         _dataDirectory = FullPath(dataDirectory, nameof(dataDirectory), confined);
         _managedDirectory = FullPath(managedDirectory, nameof(managedDirectory), confined);
         _settingsDirectory = FullPath(settingsDirectory, nameof(settingsDirectory), confined);
@@ -195,12 +189,11 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             throw new ArgumentException("A snapshot session, and only one, names the folder it copies.", nameof(snapshot));
         }
 
-        if (ownGuardLiftedInTemporaryFolder && kind != LibraryKind.Own)
+        if (ownConfinedToTemporaryFolder && kind != LibraryKind.Own)
         {
-            throw new ArgumentException("Only an own session has a guard to lift.", nameof(ownGuardLiftedInTemporaryFolder));
+            throw new ArgumentException("Only an own session is confined on request; every other kind always is.", nameof(ownConfinedToTemporaryFolder));
         }
 
-        _ownGuardLiftedInTemporaryFolder = ownGuardLiftedInTemporaryFolder;
         Kind = kind;
         Today = today.Date;
         _prepare = prepare;
@@ -214,7 +207,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // is made over it (App.CreateShell; ShellServices.Recovery).
     public string DataFolder => _dataDirectory;
 
-    public bool IsReadOnly => IsReadOnlyKind(Kind) && !_ownGuardLiftedInTemporaryFolder;
+    public bool IsReadOnly => IsReadOnlyKind(Kind);
 
     // Why the last load could not open the library, as today's load says it
     // in the startup-failure window (Form1.vb:1412-1453, 1506-1541), or null.
@@ -241,7 +234,8 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     internal Action? WorkerStarting { get; set; }
 
     // Whether a kind of library cannot be saved: every kind not on the list,
-    // and the person's own library until its guard is lifted.
+    // and the person's own library while its guard is down (lifted for
+    // 1.1.0-preview.1, so an own library saves).
     internal static bool IsReadOnlyKind(LibraryKind kind) => kind == LibraryKind.Own
         ? !OwnLibraryGuard.SavesThePersonsLibrary
         : !s_kindsThatMaySave.Contains(kind);
@@ -359,8 +353,8 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         {
             // One of lock 3's allowed writes (d1 1.3; shell design 2.5): the
             // settings, through the service that loaded them, into the
-            // settings folder this session was given, which FullPath admits
-            // only inside the temporary folder, for a kind that may save.
+            // settings folder this session was given, for a kind that may
+            // save: inside the temporary folder, or the person's own (OpenOwn).
 #pragma warning disable RS0030
             service.Save(Settings);
 #pragma warning restore RS0030
@@ -751,7 +745,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 
         // Lock 3's library write (shell design 2.6 rule 9): only for a kind
         // that may save, into the data and managed folders this session was
-        // given, which FullPath admits only inside the temporary folder.
+        // given: inside the temporary folder, or the person's own (OpenOwn).
 #pragma warning disable RS0030
         repository.Save(library);
 #pragma warning restore RS0030
@@ -809,8 +803,8 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         added.ApplyTo(onDisk);
 
         // The author file's one write (build 9's design 2.5 step 3): only for
-        // a kind that may save, into the data folder this session was given,
-        // which FullPath admits only inside the temporary folder.
+        // a kind that may save, into the data folder this session was given:
+        // inside the temporary folder, or the person's own (OpenOwn).
 #pragma warning disable RS0030
         authors.Save(onDisk);
 #pragma warning restore RS0030
@@ -925,11 +919,10 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // == Backup and Restore (#434, build 19, IEBACKUP) ==
 
     // The kinds of library a backup may replace, by a list of those that may:
-    // a person's own, as 1.0.x and the start-up recovery window restore it,
-    // although the session's own saves are refused there until its guard is
-    // lifted (that guard is about the new save path, not the core's restore);
-    // and the example, whose window offers Restore today. A snapshot never
-    // changes.
+    // a person's own, as 1.0.x and the start-up recovery window restore it
+    // (allowed before its save guard was lifted: that guard was about the new
+    // save path, not the core's restore); and the example, whose window
+    // offers Restore today. A snapshot never changes.
     private static readonly LibraryKind[] s_kindsThatMayBeRestored = [LibraryKind.Own, LibraryKind.Example];
 
     public bool CanRestore => s_kindsThatMayBeRestored.Contains(Kind);
@@ -1145,7 +1138,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 
     // The author file's whole write, on the worker (the journal library's
     // save): only for a kind that may save, into the data folder this session
-    // was given, which FullPath admits only inside the temporary folder.
+    // was given: inside the temporary folder, or the person's own (OpenOwn).
     private AuthorLibraryData WriteAuthorLibrary(AuthorLibraryData library)
     {
         if (IsReadOnly)

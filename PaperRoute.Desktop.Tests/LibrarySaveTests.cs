@@ -295,18 +295,18 @@ public sealed class LibrarySaveTests
     }
 
     // Safety, by a list of the kinds that may save: every value of LibraryKind
-    // but the example cannot be saved, and so cannot a kind the list does not
-    // know, as one added later would be until it is allowed on purpose. A
+    // but the example and a person's own (since 1.1.0-preview.1 lifted its
+    // guard) cannot be saved, and so cannot a kind the list does not know, as one added later would be until it is allowed on purpose. A
     // session of that unknown kind refuses both save members and writes
     // nothing.
     [TestMethod]
-    public async Task OnlyTheExampleMaySave()
+    public async Task OnlyTheExampleAndAPersonsOwnMaySave()
     {
         LibraryKind[] kinds = Enum.GetValues<LibraryKind>();
         foreach (LibraryKind kind in kinds)
         {
-            Assert.AreEqual(kind != LibraryKind.Example, DiskLibrarySession.IsReadOnlyKind(kind),
-                $"{kind}: only the example may be saved.");
+            Assert.AreEqual(kind is not (LibraryKind.Example or LibraryKind.Own), DiskLibrarySession.IsReadOnlyKind(kind),
+                $"{kind}: only the example and a person's own may be saved.");
         }
 
         var later = (LibraryKind)(kinds.Max(kind => (int)kind) + 1);

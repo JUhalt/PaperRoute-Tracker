@@ -391,13 +391,13 @@ public sealed class UpdateNoticeTests : StorageCheckedTests
         Assert.IsEmpty(offline.Updates.Checks);
     }
 
-    // Nothing in the offer writes the library: on a person's own library
-    // that opens read-only, the offer, Download & Restart and the restart
-    // work as on any other.
+    // Nothing in the offer writes the library: on a library that cannot be
+    // saved, a snapshot (a person's own library until 1.1.0-preview.1), the
+    // offer, Download & Restart and the restart work as on any other.
     [TestMethod]
     public void TheOfferWorksOnAReadOnlyLibrary()
     {
-        var harness = new OfferHarness(LibraryKind.Own, readOnly: true);
+        var harness = new OfferHarness(LibraryKind.Snapshot, readOnly: true);
         Assert.IsTrue(harness.Session.IsReadOnly);
         Assert.IsFalse(LibraryWrites.MayWrite(harness.Session));
 
@@ -631,6 +631,9 @@ public sealed class UpdateNoticeTests : StorageCheckedTests
     [TestMethod]
     public void CheckForUpdatesStaysOnOverAReadOnlyLibrary()
     {
+        // A person's own library that cannot be saved: the one state whose
+        // Settings fields are not editable (SettingsPageViewModel.IsEditable),
+        // as before 1.1.0-preview.1 lifted the guard, which would bring it back.
         var harness = new OfferHarness(LibraryKind.Own, readOnly: true);
         Assert.IsTrue(harness.Shell.Navigator.GoAsync(new PageRequest(PageKey.Settings)).GetAwaiter().GetResult());
         var page = (SettingsPageViewModel)harness.Shell.CurrentPage;

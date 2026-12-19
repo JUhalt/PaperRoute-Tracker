@@ -145,19 +145,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         session.StateChanged += OnLibraryStateChanged;
         session.LibraryChanged += OnLibraryStateChanged;
         ReadLibraryState();
-
-        // A person's own library opens to look at until its guard is lifted
-        // (OwnLibraryGuard): one standing line says so for every page, whose
-        // fields cannot be edited there (the read-only rule, LibraryWrites).
-        if (LibraryWrites.ShowsStandingLine(session))
-        {
-            NoticeStrip.Show(new StandingNotice(LookOnlyNoticeKey, LookOnlyNotice, NoticeKind.Info, []));
-        }
     }
-
-    // The standing line over a person's own library that cannot be saved.
-    public const string LookOnlyNoticeKey = "Library.LookOnly";
-    public const string LookOnlyNotice = LibraryWrites.LookOnlyLine;
 
     // The window's own dialogs (IWindowDialogs): the owned question window and
     // the windows each build adds there. The main window gives its own when it

@@ -246,12 +246,13 @@ public sealed class FilingPanelTests : StorageCheckedTests
         Assert.AreEqual("Not saved", (move ? harness.FileDrawer : harness.Pipeline).Cards.Single().Title, "The card did not move.");
     }
 
-    // A snapshot, a person's own library and a library at work: Move and
-    // Restore are shown off with the read-only rule's line (LibraryWrites);
-    // no panel opens; a restore called anyway says why and writes nothing.
+    // A snapshot and a library at work (the example, or a person's own, which
+    // saves since 1.1.0-preview.1): Move and Restore are shown off with the
+    // read-only rule's line (LibraryWrites); no panel opens; a restore called
+    // anyway says why and writes nothing.
     [TestMethod]
     [DataRow(LibraryKind.Snapshot, true, false, LibraryWrites.ReadOnlyLine, DisplayName = "snapshot")]
-    [DataRow(LibraryKind.Own, true, false, LibraryWrites.LookOnlyLine, DisplayName = "own library")]
+    [DataRow(LibraryKind.Own, false, true, LibrarySaveReport.SavingText, DisplayName = "own library at work")]
     [DataRow(LibraryKind.Example, false, true, LibrarySaveReport.SavingText, DisplayName = "library at work")]
     public async Task MoveAndRestoreAreOffWithTheirReason(LibraryKind kind, bool readOnly, bool working, string line)
     {

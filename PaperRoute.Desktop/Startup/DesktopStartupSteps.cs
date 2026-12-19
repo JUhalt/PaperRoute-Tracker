@@ -20,8 +20,8 @@ namespace PaperRoute.Desktop.Startup;
 // which runs steps 8 to 13 (WindowStartup, DesktopWindowStartup; W1a).
 //
 // The trial's modes run as before (d1 1.3 Modes). With none, the app opens
-// the person's own library, read only until its guard is lifted
-// (OwnLibraryGuard); "--example" opens the example, in a session of its own;
+// the person's own library, which it saves since 1.1.0-preview.1 lifted its
+// guard (OwnLibraryGuard); "--example" opens the example, in a session of its own;
 // with "--snapshot-from <folder>" a read-only copy of the library in that folder
 // (step 11b), refused before anything is read when the folder is, or lies
 // inside, one of the real profile's storage folders.
