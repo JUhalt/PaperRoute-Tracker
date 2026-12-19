@@ -36,9 +36,18 @@ internal static class FirstSaveBackup
 
     // The path of the backup in the folder, with " (2)", " (3)"... before the
     // extension when a file of that name is there already.
-    public static string FreePath(string folder, string version, DateTime local)
+    public static string FreePath(string folder, string version, DateTime local) => FreePath(folder, FileName(version, local));
+
+    // The plain copy Restore keeps of a library with no manuscripts.json, as
+    // a person tells it apart in the same folder:
+    // "Before Restore 2026-12-19 143005.zip".
+    public static string RestoreFileName(DateTime local) =>
+        "Before Restore " + local.ToString("yyyy-MM-dd HHmmss", CultureInfo.InvariantCulture) + ".zip";
+
+    public static string FreeRestorePath(string folder, DateTime local) => FreePath(folder, RestoreFileName(local));
+
+    private static string FreePath(string folder, string name)
     {
-        string name = FileName(version, local);
         string path = Path.Combine(folder, name);
         for (int copy = 2; File.Exists(path); copy++)
         {
@@ -69,6 +78,12 @@ internal static class FirstSaveBackup
     // with Restore's check, which refuses a backup without that file, so
     // without this every save of the library would be refused.
     public const string PartialCopy = "partial";
+
+    // And the plain copy Restore keeps of a library with no manuscripts.json
+    // before it replaces it (RestoreFileName): the core's restore keeps its
+    // emergency ZIP only of a library with manuscripts.json, so without this
+    // a library of people and journals alone would be replaced with no copy.
+    public const string RestoreCopy = "restore";
 
     // The words the core's proof begins with when a stored file the library
     // names is not in the backup (PortableRestoreService.ValidateManagedFiles:
@@ -136,10 +151,11 @@ internal static class FirstSaveBackup
     }
 
     private static string AboutText(string version, string copy) =>
-        "PaperRoute " + version + " kept this copy of your library before its first save to it." + Environment.NewLine
-        + (copy == PlainCopy
-            ? "Your library had no manuscripts yet, so it holds the files your library had: your people and journals, and any saved citations."
-            : "A file your library keeps in the PaperRoute Library folder was missing, so it holds every file that was there.") + Environment.NewLine
+        "PaperRoute " + version
+        + (copy == RestoreCopy ? " kept this copy of your library before a restore replaced it." : " kept this copy of your library before its first save to it.") + Environment.NewLine
+        + (copy == PartialCopy
+            ? "A file your library keeps in the PaperRoute Library folder was missing, so it holds every file that was there."
+            : "Your library had no manuscripts yet, so it holds the files your library had: your people and journals, and any saved citations.") + Environment.NewLine
         + "Restore Backup... does not take this copy. To take a file back, close PaperRoute and copy the file from this ZIP into your library's data folder (a file in the files folder goes into the PaperRoute Library folder)." + Environment.NewLine;
 
     // Whether this version has made its backup of this library already.
@@ -194,6 +210,14 @@ internal static class FirstSaveBackup
         + Reason(failure)
         + ", so nothing in your library was changed.";
 
+    // The one plain sentence a restore says, whole, when the copy it keeps
+    // first (RestoreCopy) could not be written: why, and that nothing was
+    // changed.
+    public static string RestoreFailureSentence(Exception failure) =>
+        "PaperRoute did not restore the backup: the copy of your library it keeps before a restore could not be written "
+        + Reason(failure)
+        + ", so nothing in your library was changed.";
+
     private static string Reason(Exception failure) => failure switch
     {
         IOException io when IsDiskFull(io) => "because the disk is full",
@@ -230,5 +254,6 @@ internal static class FirstSaveBackup
 internal sealed record FirstSaveEntry(string Library, string Version, string Backup, DateTime MadeUtc, string? Copy = null);
 
 // A write refused because the backup before it could not be made; its
-// message is FirstSaveBackup.FailureSentence.
+// message is FirstSaveBackup.FailureSentence, or for a restore
+// FirstSaveBackup.RestoreFailureSentence.
 internal sealed class FirstSaveBackupException(string message, Exception inner) : Exception(message, inner);

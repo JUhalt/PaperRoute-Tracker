@@ -353,6 +353,92 @@ public sealed class FirstSaveBackupTests : StorageCheckedTests
         }
     }
 
+    // A typed RESTORE over a library with people and journals but no
+    // manuscripts.json, whose emergency ZIP the core skips: the session
+    // keeps a plain copy first, in the same backups folder, under a name a
+    // person tells apart, holding every storage file as it was byte for
+    // byte (the author file and the saved citations among them), and the
+    // result names it. It does not stand as this version's first-save
+    // backup.
+    [TestMethod]
+    public async Task ARestoreOverALibraryWithNoManuscriptsKeepsAPlainCopyFirst()
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.AuthorsOnly();
+        new CitationStore(folder.DataFolder).Save(new CitationSnapshot { Orcid = "0000-0002-1825-0097", Source = "Example" });
+        string zip = BackupOfAnotherLibrary(folder);
+        Dictionary<string, byte[]> original = FirstSaveBackup.StorageFiles
+            .Where(name => File.Exists(Path.Combine(folder.DataFolder, name)))
+            .ToDictionary(name => name, name => File.ReadAllBytes(Path.Combine(folder.DataFolder, name)));
+        CollectionAssert.IsSubsetOf(new[] { "authors.json", CitationStore.FileName }, original.Keys.ToArray(), "The library does not hold its people and citations.");
+        using DiskLibrarySession session = Open(folder, Preview1);
+        Assert.IsFalse(File.Exists(folder.LibraryFile), "The library has a manuscripts.json.");
+
+        ArchiveOutcome<RestoreResult> restored = await session.RestoreAsync(zip, CancellationToken.None);
+
+        Assert.AreEqual(ArchiveOutcomeKind.Done, restored.Kind, restored.Message);
+        Assert.IsTrue(File.Exists(folder.LibraryFile), "The restore did not reach the library.");
+        CollectionAssert.AreNotEqual(original["authors.json"], File.ReadAllBytes(folder.AuthorsFile), "The restore did not replace the author file.");
+        string copy = Directory.GetFiles(Backups(folder)).Single();
+        StringAssert.StartsWith(Path.GetFileName(copy), "Before Restore ");
+        StringAssert.EndsWith(copy, ".zip");
+        Assert.AreEqual(copy, restored.Value!.EmergencyBackupPath, "The result does not name the copy.");
+        foreach ((string name, byte[] bytes) in original)
+        {
+            CollectionAssert.AreEqual(bytes, EntryBytes(copy, name), $"The copy does not hold {name} as it was.");
+        }
+
+        StringAssert.Contains(Entry(copy, FirstSaveBackup.AboutFileName), "before a restore replaced it", "The copy does not say what it is.");
+        Assert.IsEmpty(Record(folder), "The copy before the restore stands as this version's first-save backup.");
+    }
+
+    // A copy that cannot be kept (a file stands where the backups folder
+    // goes) refuses the restore: one sentence says why and that nothing was
+    // changed, and every file is the same by hash. Once the copy can be
+    // kept, the restore goes through.
+    [TestMethod]
+    public async Task ARestoreWhoseCopyCannotBeKeptChangesNothing()
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.AuthorsOnly();
+        string zip = BackupOfAnotherLibrary(folder);
+        using DiskLibrarySession session = Open(folder, Preview1);
+        string blocker = Backups(folder);
+        File.WriteAllText(blocker, "a file where the backups folder goes");
+        SortedDictionary<string, string> before = folder.Hashes();
+
+        ArchiveOutcome<RestoreResult> refused = await session.RestoreAsync(zip, CancellationToken.None);
+
+        Assert.AreEqual(ArchiveOutcomeKind.Failed, refused.Kind, "A restore went on when its copy could not be kept.");
+        Assert.IsTrue(refused.Explained, "The page would add its own words to the sentence.");
+        Assert.AreEqual(
+            "PaperRoute did not restore the backup: the copy of your library it keeps before a restore could not be written"
+            + " because the backups folder in your library's data folder could not be written, so nothing in your library was changed.",
+            refused.Message);
+        StorageFixture.AssertSame(before, folder.Hashes(), "A restore went on without its copy.");
+
+        File.Delete(blocker);
+        ArchiveOutcome<RestoreResult> restored = await session.RestoreAsync(zip, CancellationToken.None);
+        Assert.AreEqual(ArchiveOutcomeKind.Done, restored.Kind, restored.Message);
+        StringAssert.StartsWith(Path.GetFileName(Directory.GetFiles(blocker).Single()), "Before Restore ");
+    }
+
+    // A library with manuscripts.json keeps the core's emergency ZIP, as
+    // before: the session adds no copy of its own.
+    [TestMethod]
+    public async Task ARestoreOverALibraryWithManuscriptsKeepsTheCoresEmergencyZip()
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.WithLibrary();
+        string zip = BackupOfAnotherLibrary(folder);
+        using DiskLibrarySession session = Open(folder, Preview1);
+
+        ArchiveOutcome<RestoreResult> restored = await session.RestoreAsync(zip, CancellationToken.None);
+
+        Assert.AreEqual(ArchiveOutcomeKind.Done, restored.Kind, restored.Message);
+        string emergency = Directory.GetFiles(Backups(folder)).Single();
+        StringAssert.StartsWith(Path.GetFileName(emergency), "PaperRoute_PreRestore_");
+        Assert.AreEqual(emergency, restored.Value!.EmergencyBackupPath, "The result does not name the core's emergency ZIP.");
+        StringAssert.Contains(Entry(emergency, "manuscripts.json"), OwnLibraryFolder.Titles[0], "The emergency ZIP does not hold the library replaced.");
+    }
+
     // The sentence names the reason a person can act on.
     [TestMethod]
     public void TheFailureSaysWhyInOneSentence()
@@ -406,6 +492,20 @@ public sealed class FirstSaveBackupTests : StorageCheckedTests
         session.AppVersion = version;
         Assert.IsTrue(session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult(), "The own library did not load.");
         return session;
+    }
+
+    // A backup of another library, made by the Backup command of an example
+    // session in the folder's own root (in the temporary folder).
+    private static string BackupOfAnotherLibrary(OwnLibraryFolder folder)
+    {
+        string source = Path.Combine(folder.Root, "another-library");
+        LargeLibraryFixture.Create(source, 2);
+        string zip = Path.Combine(folder.Root, "another-library.zip");
+        using var session = new DiskLibrarySession(Path.Combine(source, "data"), Path.Combine(source, "library"), Path.Combine(source, "settings"), LibraryKind.Example, LargeLibraryFixture.Today);
+        Assert.IsTrue(session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult(), "The other library did not load.");
+        ArchiveOutcome<string> made = session.BackupAsync(zip, CancellationToken.None).GetAwaiter().GetResult();
+        Assert.AreEqual(ArchiveOutcomeKind.Done, made.Kind, made.Message);
+        return zip;
     }
 
     private static Task<ManuscriptSaveResult> PageSave(DiskLibrarySession session, string title, LibraryChanges? added = null)

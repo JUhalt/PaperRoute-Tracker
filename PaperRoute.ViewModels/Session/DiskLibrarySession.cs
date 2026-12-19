@@ -983,7 +983,9 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // nothing this session holds is ever saved over the restored library
     // (today's handingOverAfterRestore, :4440), and the failed-save flag of
     // the replaced library goes with it. A failure during the swap keeps the
-    // core's own account (RestoreFailedException).
+    // core's own account (RestoreFailedException), and a copy of a library
+    // with no manuscripts that could not be kept first says its own one
+    // sentence (FirstSaveBackup.RestoreFailureSentence).
     public async Task<ImportExport.ArchiveOutcome<RestoreResult>> RestoreAsync(string backupZipPath, CancellationToken cancel)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -1017,7 +1019,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
                 SaveFailed = false;
                 return ImportExport.ArchiveOutcome<RestoreResult>.Done(result);
             },
-            ex => ImportExport.ArchiveOutcome<RestoreResult>.Failed(ex.Message, ex is RestoreFailedException));
+            ex => ImportExport.ArchiveOutcome<RestoreResult>.Failed(ex.Message, ex is RestoreFailedException or FirstSaveBackupException));
     }
 
     // Starts a piece of archive work under the one state, as StartWrite does
@@ -1158,7 +1160,11 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 
     // The restore (the lifted ban on PortableRestoreService): only for the
     // kinds CanRestore names, over the data and managed folders this session
-    // was given, after the person confirmed with the typed RESTORE.
+    // was given, after the person confirmed with the typed RESTORE. The
+    // core's emergency ZIP is of a library with manuscripts.json only; a
+    // person's own library with people and journals but no manuscripts
+    // (1.0.x's Author Library or Journals window) gets a plain copy here
+    // first, in the same backups folder, and the result names it.
     private RestoreResult RestoreOver(string backupZipPath, List<Manuscript> library, ManuscriptRepository repository)
     {
         if (!CanRestore)
@@ -1166,10 +1172,47 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             throw new InvalidOperationException("A backup may not replace this library.");
         }
 
+        string? copy = Kind == LibraryKind.Own ? KeepCopyBeforeRestore() : null;
+
         // Replaces the library on disk once the person confirmed, keeping an emergency ZIP of it first.
 #pragma warning disable RS0030
-        return new PortableRestoreService(_managedDirectory).RestoreBackup(backupZipPath, library, repository);
+        RestoreResult result = new PortableRestoreService(_managedDirectory).RestoreBackup(backupZipPath, library, repository);
 #pragma warning restore RS0030
+        if (copy is not null && string.IsNullOrWhiteSpace(result.EmergencyBackupPath))
+        {
+            result.EmergencyBackupPath = copy;
+        }
+
+        return result;
+    }
+
+    // The plain copy before a restore of a person's own library that holds
+    // record files but no manuscripts.json (FirstSaveBackup.RestoreCopy), or
+    // null when the core's emergency ZIP covers it (manuscripts.json is
+    // there) or there is nothing to keep. A copy that cannot be written
+    // refuses the restore before anything is written, with one sentence
+    // that says why and that nothing was changed. It does not stand as this
+    // version's first-save backup: that keeps the library the next save
+    // writes over, which after a restore is the restored one.
+    private string? KeepCopyBeforeRestore()
+    {
+        if (File.Exists(Path.Combine(_dataDirectory, "manuscripts.json")) || !FirstSaveBackup.HoldsRecords(_dataDirectory))
+        {
+            return null;
+        }
+
+        try
+        {
+            string folder = FirstSaveBackup.BackupsFolder(_dataDirectory);
+            Directory.CreateDirectory(folder);
+            string destination = FirstSaveBackup.FreeRestorePath(folder, ManuscriptPipeline.CoreClock.Now);
+            FirstSaveBackup.WritePlainCopy(destination, _dataDirectory, _managedDirectory, AppVersion, FirstSaveBackup.RestoreCopy);
+            return destination;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            throw new FirstSaveBackupException(FirstSaveBackup.RestoreFailureSentence(ex), ex);
+        }
     }
 
     // == The journal library's save (#431, build 16, JOURNALS): SaveAuthorLibraryAsync ==

@@ -6,7 +6,7 @@ All notable changes to PaperRoute Tracker will be documented here.
 
 ### Changed
 
-- **The first Preview saves to your library** ([#437](https://github.com/JUhalt/PaperRoute-Tracker/issues/437)): PaperRoute 1.1.0-preview.1 saves a person's own library, which earlier trial builds of the new interface only opened to look at, and before its first save to it keeps one backup, "Before PaperRoute 1.1.0-preview.1" with the date and time, in the `backups` folder of the data folder; the library stays on Schema 9, so 1.0.x still opens it.
+- **The first Preview saves to your library** ([#437](https://github.com/JUhalt/PaperRoute-Tracker/issues/437)): PaperRoute 1.1.0-preview.1 saves a person's own library, which earlier trial builds of the new interface only opened to look at, and before its first save to it keeps one backup, "Before PaperRoute 1.1.0-preview.1" with the date and time, in the `backups` folder of the data folder; the library stays on Schema 9, so 1.0.x still opens it. Restore over a library with people and journals but no manuscripts, which the restore's emergency ZIP leaves out, first keeps a plain copy, "Before Restore" with the date and time, in the same folder, and restores nothing when that copy cannot be written.
 
 ### Build and release
 
