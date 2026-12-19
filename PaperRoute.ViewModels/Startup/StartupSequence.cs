@@ -57,7 +57,7 @@ public static class StartupSequence
 
     // What a Linux system with no usable OpenSSL library is told, before any
     // window can exist (issue #509). What is missing is any OpenSSL library
-    // the runtime can load. The bundled runtime, 10.0.15, takes OpenSSL 3
+    // the runtime can load. The bundled runtime, 10.0.16, takes OpenSSL 3
     // and OpenSSL 4 alike (and older versions; OpenSslProbe), so the
     // sentence says that none is there and names both current versions by
     // their files (TheMessageNamesOnlyLibrariesTheBundledRuntimeTries), so

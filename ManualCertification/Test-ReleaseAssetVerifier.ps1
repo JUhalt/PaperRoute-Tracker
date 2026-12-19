@@ -493,7 +493,7 @@ function New-RowsCase([string] $Name, [string] $Identity = 'release', [string] $
             mode = $PackMode; identity = $RecordIdentity; packId = $id.packId; title = $id.title
             channel = $channel; version = $Version; numericVersion = "$($Version -replace '-.*$', '').0"
             velopack = $matrixJson.velopack; program = $matrixJson.program; host = 'Synthetic host'
-            bundledRuntime = 'Microsoft.NETCore.App 10.0.15'; minimumSystemVersion = $null
+            bundledRuntime = 'Microsoft.NETCore.App 10.0.16'; minimumSystemVersion = $null
             files = $files.ToArray(); checks = [ordered]@{ 'row record' = 'passed in 0.1 s: synthetic' }
             signing = [ordered]@{}; packedStart = [ordered]@{}; failedStep = $null; passed = $true
         }
@@ -574,7 +574,7 @@ function Assert-RowsDraftPasses([object] $Case) {
     }
     if ((Get-Content -LiteralPath (Join-Path $Case.Root 'github-output.txt')) -cne 'release_id=404') { throw 'Stage did not return the verified draft ID.' }
     $evidence = Get-Content -LiteralPath (Join-Path $Case.Evidence 'Stage-verification.json') -Raw | ConvertFrom-Json
-    if (@($evidence.Rows).Count -ne @($matrixJson.rows).Count -or $evidence.RuntimeVersion -cne '10.0.15' -or $evidence.Identity -cne $Case.Identity) {
+    if (@($evidence.Rows).Count -ne @($matrixJson.rows).Count -or $evidence.RuntimeVersion -cne '10.0.16' -or $evidence.Identity -cne $Case.Identity) {
         throw 'Stage did not record every row, the runtime and the identity.'
     }
     # Each row's own package id (RW2B): on the Preview track the Windows row's
@@ -666,7 +666,7 @@ Run-Case 'rows-rows-bundle-different-runtimes' {
     param($c)
     $c.Records['osx-x64'].bundledRuntime = 'Microsoft.NETCore.App 10.0.14'
     Invoke-RowsVerifier $c Stage
-} "*Rule 'one runtime': Row 'osx-x64' bundles .NET runtime 10.0.14, row 'win-x64' 10.0.15*"
+} "*Rule 'one runtime': Row 'osx-x64' bundles .NET runtime 10.0.14, row 'win-x64' 10.0.16*"
 Run-Case 'rows-record-of-a-failed-pack' {
     param($c)
     $c.Records['linux-x64'].passed = $false

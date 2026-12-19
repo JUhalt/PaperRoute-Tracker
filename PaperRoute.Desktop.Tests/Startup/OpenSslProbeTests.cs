@@ -18,12 +18,17 @@ namespace PaperRoute.Desktop.Tests.Startup;
 [TestClass]
 public sealed class OpenSslProbeTests
 {
-    // The runtime the SDK pin bundles (global.json, SDK 10.0.404), which the
+    // The runtime the SDK pin bundles (global.json, SDK 10.0.405), which the
     // tests take as this build's; EveryBundledRuntimeHasItsListRead holds
     // the build to it.
-    private const string Bundled = "10.0.15";
+    private const string Bundled = "10.0.16";
 
-    // The runtime the pin bundled before (SDK 10.0.403), whose list is kept.
+    // The runtime the pin bundled before it (SDK 10.0.404), the first that
+    // tries OpenSSL 4, whose list is kept.
+    private const string Previous = "10.0.15";
+
+    // The runtime the pin bundled before that (SDK 10.0.403), which tries no
+    // OpenSSL 4 (issue #509), whose list is kept.
     private const string Before = "10.0.14";
 
     private static readonly string[] s_all =
@@ -159,13 +164,14 @@ public sealed class OpenSslProbeTests
 
     // The runtime's own names, in its own order, as read in opensslshim.c,
     // OpenLibraryOnce (v10.0.14: lines 100-129; v10.0.15: lines 100-135,
-    // where "4" comes last, at line 134, after "10"). A change here must come
-    // from reading that file again.
+    // where "4" comes last, at line 134, after "10"; v10.0.16: the same file
+    // as v10.0.15). A change here must come from reading that file again.
     [TestMethod]
     public void TheNamesAreTheRuntimesOwnInItsOrder()
     {
-        CollectionAssert.AreEquivalent(new[] { Before, Bundled }, OpenSslProbe.VersionsTriedByRuntime.Keys.ToArray());
+        CollectionAssert.AreEquivalent(new[] { Before, Previous, Bundled }, OpenSslProbe.VersionsTriedByRuntime.Keys.ToArray());
         Assert.AreEqual("3 1.1 1.0.2 1.0.0 10", string.Join(' ', OpenSslProbe.VersionsTriedByRuntime[Before]));
+        Assert.AreEqual("3 1.1 1.0.2 1.0.0 10 4", string.Join(' ', OpenSslProbe.VersionsTriedByRuntime[Previous]));
         Assert.AreEqual("3 1.1 1.0.2 1.0.0 10 4", string.Join(' ', OpenSslProbe.VersionsTriedByRuntime[Bundled]));
         Assert.AreEqual(string.Join(' ', s_all), string.Join(' ', OpenSslProbe.NamesTried(Bundled, null)!));
         Assert.AreEqual("DOTNET_OPENSSL_VERSION_OVERRIDE", OpenSslProbe.OverrideVariable, "The variable opensslshim.c reads (line 73).");
@@ -210,7 +216,7 @@ public sealed class OpenSslProbeTests
             Assert.Contains(name, tried, $"The message names {name}, which runtime {bundled} never tries.");
         }
 
-        CollectionAssert.AreEqual(new[] { "libssl.so.3", "libssl.so.4" }, named, "The message names OpenSSL 3 and OpenSSL 4, the versions runtime 10.0.15 takes, in its order.");
+        CollectionAssert.AreEqual(new[] { "libssl.so.3", "libssl.so.4" }, named, $"The message names OpenSSL 3 and OpenSSL 4, the versions runtime {bundled} takes, in its order.");
         StringAssert.Contains(StartupSequence.NoOpenSslMessage, "the OpenSSL 3 or OpenSSL 4 library (libssl.so.3 or libssl.so.4)");
         StringAssert.Contains(StartupSequence.NoOpenSslMessage, "libssl4 on Ubuntu 26.10", "Ubuntu 26.10 is pointed to the OpenSSL 4 it offers.");
     }
@@ -381,9 +387,9 @@ public sealed class OpenSslProbeTests
         string notRead = OpenSslProbe.Describe(new OpenSslAnswer(OpenSslState.RuntimeNotRead, "10.0.99", null, []), Bundled);
         string otherRuntime = OpenSslProbe.Describe(new OpenSslAnswer(OpenSslState.Found, Before, "libssl.so.3", ["libssl.so.3"]), Bundled);
 
-        Assert.AreEqual("OpenSSL probe: Found libssl.so.3 with runtime 10.0.15 (this build bundles 10.0.15); tried: libssl.so.3.", found);
-        Assert.AreEqual("OpenSSL probe: RuntimeNotRead with runtime 10.0.99 (this build bundles 10.0.15); tried: nothing.", notRead);
-        Assert.AreEqual("OpenSSL probe: NotLinux with runtime 10.0.15 (this build bundles a runtime it did not record); tried: nothing.",
+        Assert.AreEqual("OpenSSL probe: Found libssl.so.3 with runtime 10.0.16 (this build bundles 10.0.16); tried: libssl.so.3.", found);
+        Assert.AreEqual("OpenSSL probe: RuntimeNotRead with runtime 10.0.99 (this build bundles 10.0.16); tried: nothing.", notRead);
+        Assert.AreEqual("OpenSSL probe: NotLinux with runtime 10.0.16 (this build bundles a runtime it did not record); tried: nothing.",
             OpenSslProbe.Describe(new OpenSslAnswer(OpenSslState.NotLinux, Bundled, null, []), null));
 
         string workflow = ReleaseMatrix.ReadRepositoryFile(".github/workflows/build.yml");

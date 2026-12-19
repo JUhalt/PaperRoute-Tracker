@@ -12,18 +12,23 @@ namespace PaperRoute.Desktop.Startup;
 // (exit code 134) before PaperRoute can say a word (opensslshim.c in
 // src/native/libs/System.Security.Cryptography.Native of dotnet/runtime,
 // InitializeOpenSSLShim: lines 177-181 at the tag v10.0.14, 183-187 at
-// v10.0.15). So start-up asks first, the same way the runtime will. Line
-// numbers below are the same at the tags v10.0.14 and v10.0.15 unless a tag
-// is named. The SDK pin (global.json, SDK 10.0.404) bundles 10.0.15.
+// v10.0.15 and v10.0.16). So start-up asks first, the same way the runtime
+// will. Line numbers below are the same at the tags v10.0.14 and v10.0.15
+// unless a tag is named. The SDK pin (global.json, SDK 10.0.405) bundles
+// 10.0.16. At the tag v10.0.16 the four files cited here (opensslshim.c,
+// System.Security.Cryptography.csproj, module.cpp and nativelibrary.cpp)
+// are the same as at v10.0.15, line for line and byte for byte (the same
+// git blobs; read on 2026-12-18), so every line cited at v10.0.15 holds at
+// v10.0.16 too.
 //
 // Only Linux. On macOS the runtime's cryptography uses Apple's own libraries
 // (System.Security.Cryptography.csproj, line 19: UseAppleCrypto for osx; line
 // 1462: OpenSsl.NotSupported.cs for osx), and on Windows Windows' own (CNG:
 // line 1586, BCryptGenRandom). OpenSSL is the Unix form only (line 20:
 // UseOpenSsl for unix; lines 974 and 1107: the shim's initializer and the
-// random numbers through it). All lines are the same at the tags v10.0.14
-// and v10.0.15, and so are those of module.cpp and nativelibrary.cpp in
-// the next paragraph.
+// random numbers through it). All lines are the same at the tags v10.0.14,
+// v10.0.15 and v10.0.16, and so are those of module.cpp and
+// nativelibrary.cpp in the next paragraph.
 //
 // How the probe asks without changing what the runtime loads afterwards:
 // - It never uses .NET cryptography. It asks the system's loader directly,
@@ -66,17 +71,22 @@ public static class OpenSslProbe
     // Linux (not Android, not FreeBSD), read in opensslshim.c,
     // OpenLibraryOnce:
     // - v10.0.14: lines 100-129: "3", "1.1", "1.0.2", "1.0.0", "10".
-    // - v10.0.15, the runtime the SDK pin bundles: lines 100-135: the same
-    //   five in the same order, OpenSSL 3 still first ("Prefer OpenSSL 3.x",
-    //   line 102), then "4" last, at line 134 ("OpenSSL 4 is supported as a
-    //   non-preferred fallback.", line 133; dotnet/runtime#135534). So where
-    //   both are installed the runtime loads OpenSSL 3, and where only
-    //   OpenSSL 4 is, as on Ubuntu 26.10, it loads that.
+    // - v10.0.15: lines 100-135: the same five in the same order, OpenSSL 3
+    //   still first ("Prefer OpenSSL 3.x", line 102), then "4" last, at line
+    //   134 ("OpenSSL 4 is supported as a non-preferred fallback.", line 133;
+    //   dotnet/runtime#135534). So where both are installed the runtime loads
+    //   OpenSSL 3, and where only OpenSSL 4 is, as on Ubuntu 26.10, it loads
+    //   that.
+    // - v10.0.16, the runtime the SDK pin bundles: the file is v10.0.15's,
+    //   unchanged (git blob e83f42d), so lines 100-135 try the same six in
+    //   the same order, "4" last at line 134.
+    // The older rows stay: a build of another runtime may run this code.
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> VersionsTriedByRuntime =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
             ["10.0.14"] = ["3", "1.1", "1.0.2", "1.0.0", "10"],
             ["10.0.15"] = ["3", "1.1", "1.0.2", "1.0.0", "10", "4"],
+            ["10.0.16"] = ["3", "1.1", "1.0.2", "1.0.0", "10", "4"],
         };
 
     // The file the runtime asks the loader for (opensslshim.c, lines 42-44).
