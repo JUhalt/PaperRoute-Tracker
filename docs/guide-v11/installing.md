@@ -13,7 +13,7 @@ The `.nupkg` and `.json` files are for updates; you do not need them. On a Mac, 
 
 ### Windows
 
-Download the Setup file and run it. PaperRoute is installed for your Windows account, under `%LocalAppData%\JUhalt.PaperRouteTracker`, with a Start menu entry; no administrator password is needed. A Preview installs beside a Stable PaperRoute, as a separate app named **PaperRoute Tracker Preview**, under `%LocalAppData%\JUhalt.PaperRouteTracker.Preview`.
+Download the Setup file and run it. PaperRoute is installed for your Windows account, under `%LocalAppData%\JUhalt.PaperRouteTracker`, with a Start menu entry and a Desktop shortcut; no administrator password is needed. A Preview installs beside a Stable PaperRoute, as a separate app named **PaperRoute Tracker Preview**, under `%LocalAppData%\JUhalt.PaperRouteTracker.Preview`.
 
 Setup is not code-signed, so your browser and Windows may warn before it runs. In Microsoft Edge, the download says the file "isn't commonly downloaded": choose **More actions**, then **Keep**. Edge then asks you to make sure you trust the file, and shows its name and "Publisher: Unknown"; check the name, open the menu on **Delete**, and choose **Keep anyway**. Other browsers may only offer to delete the file; keep it. When you open the file, Microsoft Defender SmartScreen may show **Windows protected your PC** ("Microsoft Defender SmartScreen prevented an unrecognized app from starting"). If it does, choose **More info** (press Tab to reach it), check the app's name and that the publisher is unknown, and choose **Run anyway**. On Windows 11 with Edge, once Edge had kept the file, Setup opened without that window.
 
