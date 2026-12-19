@@ -8,6 +8,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PaperRoute.Desktop.Tests.Board;
@@ -73,29 +74,36 @@ public sealed class EmbeddedFontTests : StorageCheckedTests
     // is reported, and a text beside it that inherits the window's is not.
     // This judges the declared name only; that Inter's face really loads and
     // draws is proved by EveryCharacterTheAppShowsHasAGlyphInInter and
-    // TheEmbeddedFamilyDrawsTheText.
+    // TheEmbeddedFamilyDrawsTheText. The one exception is the Diagnostics
+    // report box, which takes the technical font (IsTheReportBox); the teeth
+    // show that the same font anywhere else is reported.
     [TestMethod]
     public void EveryTextOnTheBoardAndGalleryResolvesToInter()
     {
+        FontFamily technical = TechnicalFamily();
         IReadOnlyList<string> teeth = Headless.Run(() =>
         {
             var lines = new StackPanel();
             lines.Children.Add(new TextBlock { Name = "Inherits", Text = "Inherits the window's family" });
             lines.Children.Add(new TextBlock { Name = "Names", Text = "Names its own family", FontFamily = new FontFamily("Segoe UI") });
+            var other = new TextBlock { Name = "Technical", Text = "Takes the technical font outside the report box" };
+            other.Bind(TextBlock.FontFamilyProperty, other.GetResourceObservable(TechnicalFontKey));
+            lines.Children.Add(other);
             var window = new Window { Width = 400, Height = 120, Content = lines };
             window.Show();
             try
             {
                 Dispatcher.UIThread.RunJobs();
-                return NotInterFirst(TextsIn(window, "Teeth"));
+                return NotInterFirst(TextsIn(window, "Teeth").Where(text => !IsTheReportBox(text, technical)));
             }
             finally
             {
                 window.Close();
             }
         });
-        Assert.HasCount(1, teeth, "The teeth: only the text that names Segoe UI:" + Environment.NewLine + string.Join(Environment.NewLine, teeth));
+        Assert.HasCount(2, teeth, "The teeth: only the text that names Segoe UI and the one in the technical font:" + Environment.NewLine + string.Join(Environment.NewLine, teeth));
         StringAssert.Contains(teeth[0], "TextBlock#Names");
+        StringAssert.Contains(teeth[1], "TextBlock#Technical");
 
         IReadOnlyList<ShownText> texts = ShownTexts();
         foreach (IGrouping<string, ShownText> place in texts.GroupBy(text => text.Place))
@@ -103,7 +111,8 @@ public sealed class EmbeddedFontTests : StorageCheckedTests
             TestContext.WriteLine($"{place.Key}: {place.Count()} texts, families {string.Join(" | ", place.Select(text => text.Family.ToString()).Distinct())}");
         }
 
-        IReadOnlyList<string> problems = NotInterFirst(texts);
+        Assert.IsTrue(texts.Any(text => IsTheReportBox(text, technical)), "No sweep showed the Diagnostics report box in the technical font.");
+        IReadOnlyList<string> problems = NotInterFirst(texts.Where(text => !IsTheReportBox(text, technical)));
         Assert.IsEmpty(problems, "Texts whose resolved family does not name Inter first:" + Environment.NewLine + string.Join(Environment.NewLine, problems));
     }
 
@@ -113,10 +122,13 @@ public sealed class EmbeddedFontTests : StorageCheckedTests
     // another font that differs by system. Text a person types is not judged:
     // nothing is typed here. First, the teeth: the card's old ⋯ (U+22EF),
     // which Inter lacks, is reported, and its "···" (three U+00B7) is not.
+    // The Diagnostics report box is not judged: it takes the technical font,
+    // whose face is each system's own monospace (IsTheReportBox).
     [TestMethod]
     public void EveryCharacterTheAppShowsHasAGlyphInInter()
     {
-        IReadOnlyList<ShownText> texts = ShownTexts();
+        FontFamily technical = TechnicalFamily();
+        IReadOnlyList<ShownText> texts = [.. ShownTexts().Where(text => !IsTheReportBox(text, technical))];
         var teeth = new List<ShownText>
         {
             texts[0] with { Place = "Teeth", Element = "TextBlock#Old", Text = "⋯" },
@@ -505,6 +517,27 @@ public sealed class EmbeddedFontTests : StorageCheckedTests
 
         return texts;
     }
+
+    // The technical font (Tokens.axaml): a monospace family each system has
+    // (Consolas, Menlo, DejaVu Sans Mono and the rest), which the Diagnostics
+    // report box takes so the report reads as today's Consolas did
+    // (AboutDiagnosticsTests.TheReportBoxIsMonospace).
+    private const string TechnicalFontKey = "TechnicalFontFamily";
+
+    // The one control whose text may take the technical font instead of
+    // Inter: the Diagnostics report box (Settings.axaml,
+    // TextBox.diagnostics-report). Its face is the system's own, so it is
+    // held to that family here, and to no glyph of Inter's.
+    private const string ReportBoxElement = "TextBox#DiagnosticsReportBox/";
+
+    private static bool IsTheReportBox(ShownText text, FontFamily technical) =>
+        text.Element.StartsWith(ReportBoxElement, StringComparison.Ordinal)
+        && text.Family.FamilyNames.SequenceEqual(technical.FamilyNames, StringComparer.Ordinal);
+
+    private static FontFamily TechnicalFamily() => Headless.Run(() =>
+        Application.Current!.TryGetResource(TechnicalFontKey, ThemeVariant.Light, out object? value) && value is FontFamily family
+            ? family
+            : throw new AssertFailedException($"The app has no {TechnicalFontKey} (Tokens.axaml)."));
 
     private static List<string> NotInterFirst(IEnumerable<ShownText> texts) =>
     [
