@@ -72,6 +72,14 @@ public sealed class DraftNotices
 
     public static string DiscardedText(string title) => "Discarded the kept changes to '" + title + "'.";
 
+    // What a screen reader names each button: what it acts on, with the
+    // manuscript's title (start-up design D2, the accessibility table).
+    public static string OpenName(string title) => "Open the kept changes to '" + title + "'";
+
+    public static string DiscardName(string title) => "Discard the kept changes to '" + title + "'";
+
+    public static string UndoName(string title) => "Undo discarding the changes to '" + title + "'";
+
     // Step 13's recovery offer, once, after the first render: every slot is
     // read against the library's manuscripts, open is registered as the way
     // a notice opens its manuscript (the navigator, to the manuscript page),
@@ -105,7 +113,7 @@ public sealed class DraftNotices
         }
 
         _interactions.Show(new StandingNotice(DiscardedKeyOf(manuscriptId), DiscardedText(title), NoticeKind.Info,
-            [new NoticeAction(UndoText, new RelayCommand(() => Undo(manuscriptId)))]));
+            [new NoticeAction(UndoText, new RelayCommand(() => Undo(manuscriptId)), UndoName(title))]));
     }
 
     // Undo on a discarded draft's notice: offered again, as before Discard.
@@ -122,8 +130,11 @@ public sealed class DraftNotices
     // stands on top (the strip puts a new notice above those of its kind).
     private void Sync()
     {
-        List<(string Key, string Text, Guid Id)> wanted = [.. _drafts.Offers.Select(offer =>
-            (KeyOf(offer.ManuscriptId), OfferText(TitleOf(offer.ManuscriptId, offer.Title), offer.WrittenAtUtc, offer.SavedAfter), offer.ManuscriptId))];
+        List<(string Key, string Text, Guid Id, string Title)> wanted = [.. _drafts.Offers.Select(offer =>
+        {
+            string title = TitleOf(offer.ManuscriptId, offer.Title);
+            return (KeyOf(offer.ManuscriptId), OfferText(title, offer.WrittenAtUtc, offer.SavedAfter), offer.ManuscriptId, title);
+        })];
         foreach ((string Key, string Text) gone in _shown.Where(shown => !wanted.Any(offer => offer.Key == shown.Key)).ToList())
         {
             _interactions.Withdraw(gone.Key);
@@ -143,11 +154,11 @@ public sealed class DraftNotices
         _shown.Clear();
         for (int index = wanted.Count - 1; index >= 0; index--)
         {
-            (string key, string text, Guid id) = wanted[index];
+            (string key, string text, Guid id, string title) = wanted[index];
             _interactions.Show(new StandingNotice(key, text, NoticeKind.Info,
             [
-                new NoticeAction(OpenText, new AsyncRelayCommand(() => _drafts.OpenAsync(id))),
-                new NoticeAction(DiscardText, new RelayCommand(() => Discard(id))),
+                new NoticeAction(OpenText, new AsyncRelayCommand(() => _drafts.OpenAsync(id)), OpenName(title)),
+                new NoticeAction(DiscardText, new RelayCommand(() => Discard(id)), DiscardName(title)),
             ]));
         }
 

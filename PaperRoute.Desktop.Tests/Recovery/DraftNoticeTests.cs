@@ -748,7 +748,7 @@ public sealed class DraftNoticeTests : StorageCheckedTests
             Dispatcher.UIThread.RunJobs();
             found.Add("notice " + StripTexts(window.Window).Single(text => text.StartsWith("PaperRoute closed", StringComparison.Ordinal)).Contains(paper.Title, StringComparison.Ordinal));
             Button[] buttons = [.. NoticeButtons(window.Window)];
-            found.Add("buttons " + string.Join(", ", buttons.Select(button => AutomationProperties.GetName(button))));
+            found.Add("buttons " + string.Join(", ", buttons.Select(button => button.Content)));
             window.Click(buttons[0]);
             Assert.IsTrue(BoardWindow.WaitFor(() => window.Board.Shell.Navigator.Current?.Page == PageKey.Manuscript, PageWindow.Limit), "Open did not show the page.");
             Dispatcher.UIThread.RunJobs();
@@ -772,6 +772,49 @@ public sealed class DraftNoticeTests : StorageCheckedTests
         Assert.IsNull(next.PendingDraftFor(paper.Id), "The next start would offer the saved draft again.");
     }
 
+    // The kept-changes notices' buttons, for a screen reader, say what they
+    // act on (start-up design D2, the accessibility table): Open and Discard
+    // the kept changes to the manuscript's title, and after Discard, Undo
+    // discarding them. Every other notice's buttons are named by their labels.
+    [TestMethod]
+    public void TheKeptChangesButtonsAreNamedWithTheTitle()
+    {
+        LargeLibraryFixture.WriteExample(_root);
+        using var session = new DiskLibrarySession(_data, Path.Combine(_root, "library"), _root, LibraryKind.Example, LargeLibraryFixture.Today);
+        session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+        Manuscript paper = session.Manuscripts.First(item => item.Location == ManuscriptLocation.Pipeline);
+        Keep(_data, paper.Id, paper.Title + " (kept)", s_older);
+
+        string[] seen = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            using BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light);
+            board.Shell.OfferRecoveryDrafts();
+            Dispatcher.UIThread.RunJobs();
+            found.AddRange(NoticeStripViewTests.Buttons(board.Window).Select(Named));
+            board.Click(NoticeStripViewTests.Buttons(board.Window).Single(button => button.Content is DraftNotices.DiscardText));
+            Dispatcher.UIThread.RunJobs();
+            ((IInteractions)board.Shell).Show(new StandingNotice("save-failed", "Warning: latest changes were not saved.", NoticeKind.Failure,
+                [new NoticeAction("Try again", new RelayCommand(() => { }))]));
+            Dispatcher.UIThread.RunJobs();
+            found.AddRange(NoticeStripViewTests.Buttons(board.Window).Select(Named));
+            return found.ToArray();
+        });
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "Open: Open the kept changes to '" + paper.Title + "'",
+                "Discard: Discard the kept changes to '" + paper.Title + "'",
+                "Try again: Try again",
+                "Undo: Undo discarding the changes to '" + paper.Title + "'",
+            },
+            seen,
+            string.Join(Environment.NewLine, seen));
+    }
+
+    private static string Named(Button button) => button.Content + ": " + AutomationProperties.GetName(button);
+
     private static WorkingCopy Loaded(Manuscript original)
     {
         var copy = new WorkingCopy();
@@ -791,7 +834,7 @@ public sealed class DraftNoticeTests : StorageCheckedTests
         NoticeStripViewTests.Strip(window).GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible).Select(block => block.Text ?? string.Empty);
 
     private static IEnumerable<Button> NoticeButtons(Window window) =>
-        NoticeStripViewTests.Buttons(window).Where(button => AutomationProperties.GetName(button) is DraftNotices.OpenText or DraftNotices.DiscardText);
+        NoticeStripViewTests.Buttons(window).Where(button => button.Content is DraftNotices.OpenText or DraftNotices.DiscardText);
 
     // The shell over a library in memory whose page store is the fake store:
     // the manuscript page is the catalog's own, every other page a fake; the
