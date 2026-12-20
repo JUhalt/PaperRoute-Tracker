@@ -17,7 +17,7 @@ namespace PaperRoute.Desktop.Tests.ManuscriptPage.Submissions;
 // Build 12 (#427) in the window: the Submissions section shown by the app's
 // own shell over the example library, written to a folder of the test's own
 // and read through the session (DiskLibrarySession). Its main parts and
-// names, the detail pane's three dimmed tabs, an edit kept with Save Changes
+// names, the detail pane's tabs (Editorial History on, two dimmed), an edit kept with Save Changes
 // and a new submission kept with Add Submission, each saved, then read back
 // from the disk by a new session, Esc in the
 // editor, and the off controls of a person's own library. A save writes that
@@ -53,15 +53,15 @@ public sealed class SubmissionsViewTests : StorageCheckedTests
 
     // The section's tab, its info line and buttons, a list row per
     // submission named as today's list reads it, the selected one's header,
-    // and the detail pane's tab list: three named tabs, each dimmed, with
-    // the line that says where they are built.
+    // and the detail pane's tab list: three named tabs, Editorial History on
+    // and selected with its view under it (DECISIONS), the other two dimmed.
     [TestMethod]
     public void TheExampleShowsItsSubmissions()
     {
         using DiskLibrarySession session = OpenExample();
         Manuscript paper = WithSubmissions(session);
 
-        (string tab, string info, int rows, string[] names, string journal, string[] tabs, bool[] tabsOn, string tabsLine, string tabsName, bool recordOn) = Headless.Run(() =>
+        (string tab, string info, int rows, string[] names, string journal, string[] tabs, bool[] tabsOn, bool decisionsShown, string tabsName, bool recordOn) = Headless.Run(() =>
         {
             using PageWindow window = Show(session, paper);
             ListBox list = window.Part<ListBox>("SubmissionList");
@@ -75,7 +75,7 @@ public sealed class SubmissionsViewTests : StorageCheckedTests
                 window.Part<TextBlock>("DetailJournal").Text ?? string.Empty,
                 items.Select(item => item.Content as string ?? string.Empty).ToArray(),
                 items.Select(item => item.IsEffectivelyEnabled).ToArray(),
-                window.Part<TextBlock>("DetailTabsLine").Text ?? string.Empty,
+                window.Part<Control>("DecisionsPanel").IsEffectivelyVisible && items[0].IsSelected,
                 AutomationProperties.GetName(strip) ?? string.Empty,
                 window.Part<Button>("RecordButton").IsEffectivelyEnabled);
         });
@@ -86,8 +86,8 @@ public sealed class SubmissionsViewTests : StorageCheckedTests
         CollectionAssert.AreEqual(paper.Submissions.Select(SubmissionRow.Text).ToArray(), names);
         Assert.AreEqual(paper.Submissions.OrderBy(item => item.SubmittedDate).Last().JournalName, journal);
         CollectionAssert.AreEqual(new[] { "Editorial History", "Reviewer Responses", "Correspondence & Files" }, tabs);
-        CollectionAssert.AreEqual(new[] { false, false, false }, tabsOn, "A tab wave 4 builds is on.");
-        Assert.AreEqual("This is being built in issue #427.", tabsLine);
+        CollectionAssert.AreEqual(new[] { true, false, false }, tabsOn, "A tab not built yet is on, or Editorial History is off.");
+        Assert.IsTrue(decisionsShown, "The Editorial History is not shown under its tab.");
         Assert.AreEqual("Submission details", tabsName);
         Assert.IsTrue(recordOn);
     }
