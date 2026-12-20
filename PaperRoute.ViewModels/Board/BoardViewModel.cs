@@ -16,8 +16,8 @@ namespace PaperRoute.ViewModels.Board;
 // opens its manuscript and View route opens it at its Route section (shell
 // design B10), and the tag strip puts a card's first tag in the search. View
 // in Deadlines and the welcome's page links open their pages (shell
-// design B6b); the welcome's other buttons and links give the trial's
-// notices. A shelf is realized (its cards made by the view) when it is first
+// design B6b); its Read the Quick Start gives the notice F1 gives until the
+// Help panel (#435). A shelf is realized (its cards made by the view) when it is first
 // shown (d1 4.4).
 // It is a page (shell design 2.3): titled, kept, and never refusing a leave.
 public sealed partial class BoardViewModel : ObservableObject, IPage
@@ -172,7 +172,8 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
     // Deadlines' digit in the page catalog (PageCatalog.Standard).
     private const int DeadlinesDigit = 4;
 
-    // The end of every notice a control the trial leaves out gives.
+    // The end of the notice a control the trial leaves out gives: now only
+    // the example link with no relauncher (OpenExample), which the app always gives.
     public const string NotInTrialSuffix = " is not part of the trial.";
 
     // The seven sort texts (Form1.vb:546-552).
@@ -432,9 +433,14 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
         shown.IsRealized = true;
     }
 
-    // The welcome's buttons and links (d1 1.2): "<subject> is not part of the
-    // trial." The view names the subject: "The User Guide".
+    // The welcome's Read the Quick Start (Form1.Welcome.vb:183-193, 224-228)
+    // opens Help at the Quick Start today; until the Help panel (#435) it
+    // gives the notice F1 and the rail's Help give.
     [RelayCommand]
+    private void ReadQuickStart() => Interactions?.Notice(ShellViewModel.HelpNotice);
+
+    // The example link's notice when no relauncher is given (d1 1.2):
+    // "<subject> is not part of the trial."
     private void NotInTrial(string? subject)
     {
         if (!string.IsNullOrWhiteSpace(subject))

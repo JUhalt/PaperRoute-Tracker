@@ -52,9 +52,10 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         "Example library: a fictional research group's manuscripts, to explore and to teach with. " +
         "Change anything; it is discarded when this window closes, and your own library is never opened.";
 
-    // F1 opens the User Guide today (Form1.vb:2589-2591); in the trial it gives
-    // a notice only (d1 1.2), worded as the trial's other notices are.
-    public const string HelpNotice = "The User Guide is not part of the trial.";
+    // F1 opens the User Guide today (Form1.vb:2589-2591). Until the Help panel
+    // (#435) it gives a notice only, which names that issue as a page being
+    // built does; the rail's Help and the welcome's Read the Quick Start give it too.
+    public const string HelpNotice = "The User Guide is not in this Preview yet; it is being built in issue #435.";
 
     private readonly ILibrarySession _session;
 
@@ -367,7 +368,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task GoForwardAsync() => await _navigator.GoForwardAsync();
 
-    // F1 and the rail's Help (d1 1.2): a notice only, until the Help panel (B9).
+    // F1 and the rail's Help (d1 1.2): a notice only, until the Help panel (B9, #435).
     [RelayCommand]
     private void ShowHelp() => NoticeStrip.Notice(HelpNotice);
 

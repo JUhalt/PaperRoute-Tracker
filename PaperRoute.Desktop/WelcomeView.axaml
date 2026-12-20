@@ -14,8 +14,8 @@
     today's imports (:126-127), open Import & Export, where those imports
     live; Add Manuscript, and the Paste a title page chip as
     today's (:124), open the new-manuscript page (#425), and are off, saying
-    why, on a library that cannot be saved now; every
-    other button and link gives the trial's notice (d1 1.2);
+    why, on a library that cannot be saved now; Read the Quick Start gives
+    the notice F1 gives until the Help panel (#435);
     the example link is left out of the example window (:215), so the trial
     never shows it.
   -->
@@ -74,7 +74,7 @@
 
       <Button x:Name="QuickStart" Classes="link" Margin="-4,12,-4,-4" HorizontalAlignment="Left"
               Content="Read the Quick Start"
-              Command="{Binding NotInTrialCommand}" CommandParameter="The User Guide"
+              Command="{Binding ReadQuickStartCommand}"
               AutomationProperties.HelpText="Opens Help at the Quick Start."
               AutomationProperties.ControlTypeOverride="Hyperlink"
               AutomationProperties.AutomationId="QuickStart" />

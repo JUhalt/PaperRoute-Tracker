@@ -888,12 +888,13 @@ public sealed class BoardViewTests : StorageCheckedTests
         // interface has it (Settings, General tab, Updates; SettingsPageView's
         // CheckAtStartBox), not today's Preferences.
         Expect("PrivacyText", "PaperRoute keeps your library on this computer. No account is needed, and your library is never uploaded. The one request PaperRoute makes by itself is a check for updates when it starts; it sends nothing about you, and you can turn it off under Updates on the General tab of Settings.");
-        Expect("QuickStartNotice", "The User Guide" + BoardViewModel.NotInTrialSuffix);
+        // Read the Quick Start gives the notice F1 gives, until the Help panel (#435).
+        Expect("QuickStartNotice", ShellViewModel.HelpNotice);
 
         // Import Existing Work opens Import & Export (Form1.Welcome.vb:104-107;
         // shell design B6b) and gives no notice of its own.
         Expect("ImportPage", "ImportExport");
-        Expect("ImportNotice", "The User Guide" + BoardViewModel.NotInTrialSuffix);
+        Expect("ImportNotice", ShellViewModel.HelpNotice);
 
         // The BibTeX or RIS and Spreadsheet chips start today's imports
         // (Form1.Welcome.vb:126-127); here they open Import & Export, where
