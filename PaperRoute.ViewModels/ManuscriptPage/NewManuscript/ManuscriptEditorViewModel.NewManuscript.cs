@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Text.Json;
 using ManuscriptPipeline;
+using PaperRoute.ViewModels.ManuscriptPage.NewManuscript.TitlePage;
+using PaperRoute.ViewModels.ManuscriptPage.Overview;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.ViewModels.ManuscriptPage;
@@ -41,6 +43,21 @@ public sealed partial class ManuscriptEditorViewModel
     // The id of the new manuscript the last request asked for; null for a
     // request of a saved record.
     private Guid? _newId;
+
+    // The last request for a new manuscript asked for Paste a Title Page
+    // ready (TitlePagePanel.RequestKey, the welcome's chip).
+    private bool _pasteAsked;
+
+    // The author file could not be read when the new page started, so it
+    // edits an empty library and Paste a Title Page is off, as today's
+    // (AddManuscriptForm.vb:24-26, 374-378).
+    private bool _newLibraryUnreadable;
+
+    public bool NewLibraryUnreadable
+    {
+        get => _newLibraryUnreadable;
+        private set => SetProperty(ref _newLibraryUnreadable, value);
+    }
 
     // The page shows a new manuscript the library does not hold yet.
     public bool IsNewManuscript => IsLoaded && Copy.IsNew;
@@ -83,11 +100,28 @@ public sealed partial class ManuscriptEditorViewModel
         LoadProblem = string.Empty;
         Restart(() => Copy.StartNew(id, library));
         OnPropertyChanged(nameof(IsNewManuscript));
+        if (_pasteAsked)
+        {
+            _pasteAsked = false;
+            Sections.OfType<OverviewSection>().FirstOrDefault()?.TitlePage.OpenCommand.Execute(null); // TITLEPAGE (#425)
+        }
+
         return true;
     }
 
-    // Shown's line: a request for a new manuscript names its id.
-    private void NoteNewRequest(PageRequest request) => _newId = request.IsNew ? request.ManuscriptId : null;
+    // Shown's line: a request for a new manuscript names its id. One that
+    // names Paste a Title Page (TitlePagePanel.RequestKey) shows the
+    // Overview, where the panel is, and opens the panel once the page has
+    // started (OpenNew).
+    private void NoteNewRequest(PageRequest request)
+    {
+        _newId = request.IsNew ? request.ManuscriptId : null;
+        _pasteAsked = request.IsNew && string.Equals(request.Section, TitlePagePanel.RequestKey, StringComparison.Ordinal);
+        if (_pasteAsked)
+        {
+            _requestedSection = OverviewSection.SectionKey;
+        }
+    }
 
     // Open's line: the id of the new request, and the library has no record
     // of it yet (once saved, the request opens the saved record).
@@ -153,8 +187,12 @@ public sealed partial class ManuscriptEditorViewModel
         catch (InvalidDataException)
         {
             library = new AuthorLibraryData();
+            NewLibraryUnreadable = true;
+            _libraryOnDisk = JsonSerializer.Serialize(library);
+            return library;
         }
 
+        NewLibraryUnreadable = false;
         _libraryOnDisk = JsonSerializer.Serialize(library);
         return library;
     }

@@ -4,6 +4,8 @@
              xmlns:cards="using:PaperRoute.Desktop.ManuscriptPage.Overview"
              xmlns:sharedvm="using:PaperRoute.ViewModels.Shared"
              xmlns:shared="using:PaperRoute.Desktop.Shared"
+             xmlns:titlepagevm="using:PaperRoute.ViewModels.ManuscriptPage.NewManuscript.TitlePage"
+             xmlns:titlepage="using:PaperRoute.Desktop.ManuscriptPage.NewManuscript.TitlePage"
              x:Class="PaperRoute.Desktop.ManuscriptPage.OverviewView"
              x:DataType="overview:OverviewSection">
   <!--
@@ -21,7 +23,7 @@
     <Border x:Name="ManuscriptCard" Classes="card titled">
       <StackPanel>
         <TextBlock Classes="card-title" Text="Manuscript" AutomationProperties.HeadingLevel="2" />
-        <Grid x:Name="ManuscriptFields" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto">
+        <Grid x:Name="ManuscriptFields" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
 
           <TextBlock x:Name="TitleLabel" Grid.Row="0" Grid.Column="0" Classes="overview-label" Text="Title" />
           <StackPanel Grid.Row="0" Grid.Column="1" Classes="overview-field">
@@ -80,8 +82,9 @@
             deadline rows: the target journal as the dialog's plain text in
             row 1, with the Overview's Journal Library chooser (O1/J1) under
             it, so a new manuscript's journal is typed, chosen or added as a
-            saved one's is; the starting stage, Idea or Draft, in row 2 in place of Current stage, and the first
-            deadline in row 3: Remind me, its label and its due date, the two
+            saved one's is; the starting stage, Idea or Draft, in row 2 in place of Current stage, From a draft
+            (Paste a Title Page, TITLEPAGE) in row 3, and the first
+            deadline in row 4: Remind me, its label and its due date, the two
             on only while Remind me is checked.
           -->
           <TextBlock x:Name="NewJournalLabel" Grid.Row="1" Grid.Column="0" Classes="overview-label" Text="Target journal"
@@ -128,10 +131,17 @@
             </ComboBox>
           </StackPanel>
 
-          <TextBlock x:Name="FirstDeadlineLabel" Grid.Row="3" Grid.Column="0" Classes="overview-label"
+          <TextBlock x:Name="TitlePageLabel" Grid.Row="3" Grid.Column="0" Classes="overview-label"
+                     Text="{x:Static titlepagevm:TitlePagePanel.RowLabel}"
+                     IsVisible="{Binding IsNewManuscript}" />
+          <Panel Grid.Row="3" Grid.Column="1" IsVisible="{Binding IsNewManuscript}">
+            <titlepage:TitlePageRow x:Name="TitlePageRow" DataContext="{Binding TitlePage}" />
+          </Panel>
+
+          <TextBlock x:Name="FirstDeadlineLabel" Grid.Row="4" Grid.Column="0" Classes="overview-label"
                      Text="{x:Static overview:OverviewSection.FirstDeadlineLabel}"
                      IsVisible="{Binding IsNewManuscript}" />
-          <WrapPanel x:Name="FirstDeadline" Grid.Row="3" Grid.Column="1" Classes="new-manuscript-deadline"
+          <WrapPanel x:Name="FirstDeadline" Grid.Row="4" Grid.Column="1" Classes="new-manuscript-deadline"
                      IsVisible="{Binding IsNewManuscript}">
             <CheckBox x:Name="RemindMeBox" Classes="new-manuscript-choice"
                       Content="{x:Static overview:OverviewSection.RemindMeText}"

@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Input;
+using PaperRoute.ViewModels.ManuscriptPage.NewManuscript.TitlePage;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.ViewModels.Board;
@@ -28,10 +29,26 @@ public sealed partial class BoardViewModel
         await navigator.GoAsync(PageRequest.NewManuscript());
     }
 
+    // The welcome's "Paste a title page" chip (Form1.Welcome.vb:124): the
+    // new page with its Paste a Title Page panel open (TITLEPAGE, #425),
+    // where today's chip opened Add Manuscript and left the paste a button
+    // away. On and off with Add, saying the same.
+    [RelayCommand(CanExecute = nameof(CanAddManuscript))]
+    private async Task PasteTitlePageAsync()
+    {
+        if (!CanAddManuscript || Navigator is not { } navigator)
+        {
+            return;
+        }
+
+        await navigator.GoAsync(PageRequest.NewManuscript() with { Section = TitlePagePanel.RequestKey });
+    }
+
     partial void AddManuscriptWriteStateChanged()
     {
         OnPropertyChanged(nameof(CanAddManuscript));
         OnPropertyChanged(nameof(AddManuscriptHelp));
         AddManuscriptCommand.NotifyCanExecuteChanged();
+        PasteTitlePageCommand.NotifyCanExecuteChanged();
     }
 }

@@ -1,5 +1,6 @@
 using ManuscriptPipeline;
 using PaperRoute.ViewModels.Board;
+using PaperRoute.ViewModels.ManuscriptPage.NewManuscript.TitlePage;
 
 namespace PaperRoute.ViewModels.ManuscriptPage.Overview;
 
@@ -46,8 +47,15 @@ public sealed partial class OverviewSection
     private string _deadlineText = string.Empty;
     private DateTime? _deadlineDate;
 
+    private TitlePagePanel? _titlePage;
+
     // The page is a new manuscript's.
     public bool IsNewManuscript => _frame.IsNewManuscript;
+
+    // The "From a draft" row and its Paste a Title Page panel (TITLEPAGE,
+    // #425), between the starting stage and the first deadline as today's
+    // dialog orders them (AddManuscriptForm.vb:159-176).
+    public TitlePagePanel TitlePage => _titlePage ??= new TitlePagePanel(_frame);
 
     // The Current stage row is a saved record's only.
     public bool ShowsCurrentStage => !IsNewManuscript;

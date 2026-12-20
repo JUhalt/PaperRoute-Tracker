@@ -1,0 +1,167 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:tp="using:PaperRoute.ViewModels.ManuscriptPage.NewManuscript.TitlePage"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.NewManuscript.TitlePage.TitlePageRow"
+             x:DataType="tp:TitlePagePanel">
+  <!--
+    The new manuscript's "From a draft" field (#425, build 10, TITLEPAGE):
+    today's row of the Add Manuscript dialog (AddManuscriptForm.vb:254-290),
+    Paste a Title Page..., the line that says what the proposal adds, and
+    Clear; and under it, while open, today's Paste a Title Page dialog
+    (TitlePageImportForm.vb) as a panel in place, in its order: the text
+    pasted and its hint on the left; what PaperRoute found on the right (the
+    title, the authors' grid with Use, Author, Affiliations, Corresponding and
+    Library, the abstract, the keywords and the lines not placed); then the
+    summary, Cancel and Use These Details. Every cell of the grid is a stop of
+    the keyboard and is named by its column and its author's number. Enter is
+    Use These Details and Esc Cancel, as the dialog's buttons were, except in
+    the boxes that take several lines (TitlePageRow.axaml.cs).
+  -->
+  <StackPanel x:Name="TitlePageField" Classes="overview-field">
+    <WrapPanel x:Name="TitlePageActions" Classes="overview-actions">
+      <Button x:Name="PasteTitlePage"
+              Content="{x:Static tp:TitlePagePanel.OpenText}"
+              Command="{Binding OpenCommand}"
+              ToolTip.Tip="{Binding WhyOff}"
+              ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+              ToolTip.ShowOnDisabled="True"
+              AutomationProperties.HelpText="{Binding ProposalSummary}"
+              AutomationProperties.AutomationId="Manuscript.New.PasteTitlePage" />
+      <TextBlock x:Name="ProposalLine" Classes="overview-link-line" VerticalAlignment="Center" Margin="0,0,8,4"
+                 Text="{Binding ProposalSummary}"
+                 AutomationProperties.LiveSetting="Polite" />
+      <Button x:Name="ClearProposal" Classes="link"
+              Content="{x:Static tp:TitlePagePanel.ClearText}"
+              Command="{Binding ClearCommand}"
+              IsVisible="{Binding HasProposal}"
+              AutomationProperties.HelpText="{Binding ProposalSummary}"
+              AutomationProperties.AutomationId="Manuscript.New.ClearTitlePage" />
+    </WrapPanel>
+
+    <Border x:Name="TitlePagePanelBox" Classes="authors-editor"
+            IsVisible="{Binding IsOpen}"
+            AutomationProperties.Name="{x:Static tp:TitlePagePanel.Heading}">
+      <Grid ColumnDefinitions="42*,58*" RowDefinitions="Auto,Auto">
+
+        <!-- The text pasted (TitlePageImportForm.vb:124-160). -->
+        <StackPanel x:Name="SourcePart" Grid.Row="0" Grid.Column="0" Margin="0,0,12,0" Spacing="4">
+          <TextBlock x:Name="SourceHeading" Classes="card-title"
+                     Text="{x:Static tp:TitlePagePanel.Heading}"
+                     AutomationProperties.HeadingLevel="3" />
+          <TextBox x:Name="SourceBox" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" MinHeight="320"
+                   FontFamily="{DynamicResource TechnicalFontFamily}"
+                   Text="{Binding SourceText, Mode=TwoWay}"
+                   AutomationProperties.Name="{x:Static tp:TitlePagePanel.SourceName}"
+                   AutomationProperties.HelpText="{x:Static tp:TitlePagePanel.SourceHint}"
+                   AutomationProperties.AutomationId="Manuscript.New.TitlePage.Source" />
+          <TextBlock x:Name="SourceHint" Classes="authors-info"
+                     Text="{x:Static tp:TitlePagePanel.SourceHint}" />
+        </StackPanel>
+
+        <!-- What PaperRoute found (TitlePageImportForm.vb:162-245). -->
+        <StackPanel x:Name="FoundPart" Grid.Row="0" Grid.Column="1" Grid.IsSharedSizeScope="True">
+          <TextBlock x:Name="FoundHeading" Classes="card-title"
+                     Text="{x:Static tp:TitlePagePanel.FoundHeading}"
+                     AutomationProperties.HeadingLevel="3" />
+
+          <TextBlock x:Name="ProposedTitleLabel" Classes="authors-label" Text="{x:Static tp:TitlePagePanel.TitleLabel}" />
+          <TextBox x:Name="ProposedTitleBox"
+                   Text="{Binding ProposedTitle, Mode=TwoWay}"
+                   AutomationProperties.Name="{x:Static tp:TitlePagePanel.TitleName}"
+                   AutomationProperties.LabeledBy="{Binding #ProposedTitleLabel}"
+                   AutomationProperties.AutomationId="Manuscript.New.TitlePage.Title" />
+
+          <TextBlock x:Name="AuthorsLabel" Classes="authors-label" Text="{x:Static tp:TitlePagePanel.AuthorsLabel}" />
+          <Grid x:Name="AuthorColumns" Margin="0,0,0,4">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" SharedSizeGroup="TitlePageUse" />
+              <ColumnDefinition Width="2*" />
+              <ColumnDefinition Width="3*" />
+              <ColumnDefinition Width="Auto" SharedSizeGroup="TitlePageCorresponding" />
+              <ColumnDefinition Width="Auto" SharedSizeGroup="TitlePageLibrary" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Classes="overview-link-line" Margin="0,0,8,0" Text="{x:Static tp:TitlePagePanel.UseColumn}" />
+            <TextBlock Grid.Column="1" Classes="overview-link-line" Margin="0,0,8,0" Text="{x:Static tp:TitlePagePanel.AuthorColumn}" />
+            <TextBlock Grid.Column="2" Classes="overview-link-line" Margin="0,0,8,0" Text="{x:Static tp:TitlePagePanel.AffiliationsColumn}" />
+            <TextBlock Grid.Column="3" Classes="overview-link-line" Margin="0,0,8,0" Text="{x:Static tp:TitlePagePanel.CorrespondingColumn}" />
+            <TextBlock Grid.Column="4" Classes="overview-link-line" Text="{x:Static tp:TitlePagePanel.LibraryColumn}" />
+          </Grid>
+          <ItemsControl x:Name="AuthorGrid" ItemsSource="{Binding Rows}"
+                        AutomationProperties.Name="{x:Static tp:TitlePagePanel.AuthorsName}"
+                        AutomationProperties.AutomationId="Manuscript.New.TitlePage.Authors">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="tp:TitlePageAuthorRow">
+                <Grid x:Name="AuthorRow" Margin="0,0,0,4">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="TitlePageUse" />
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="3*" />
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="TitlePageCorresponding" />
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="TitlePageLibrary" />
+                  </Grid.ColumnDefinitions>
+                  <CheckBox x:Name="UseBox" Grid.Column="0" Classes="authors-choice" Margin="0,0,8,0"
+                            IsChecked="{Binding Use, Mode=TwoWay}"
+                            AutomationProperties.Name="{Binding UseName}"
+                            AutomationProperties.AutomationId="Manuscript.New.TitlePage.UseAuthor" />
+                  <TextBox x:Name="AuthorBox" Grid.Column="1" Margin="0,0,8,0"
+                           Text="{Binding Author, Mode=TwoWay}"
+                           AutomationProperties.Name="{Binding AuthorName}"
+                           AutomationProperties.AutomationId="Manuscript.New.TitlePage.Author" />
+                  <TextBox x:Name="AffiliationsBox" Grid.Column="2" Margin="0,0,8,0"
+                           Text="{Binding Affiliations, Mode=TwoWay}"
+                           ToolTip.Tip="{Binding Affiliations}"
+                           AutomationProperties.Name="{Binding AffiliationsName}"
+                           AutomationProperties.AutomationId="Manuscript.New.TitlePage.Affiliations" />
+                  <CheckBox x:Name="CorrespondingBox" Grid.Column="3" Classes="authors-choice" Margin="0,0,8,0"
+                            IsChecked="{Binding Corresponding, Mode=TwoWay}"
+                            AutomationProperties.Name="{Binding CorrespondingName}"
+                            AutomationProperties.AutomationId="Manuscript.New.TitlePage.Corresponding" />
+                  <TextBlock x:Name="LibraryCell" Grid.Column="4" Classes="overview-link-line" VerticalAlignment="Center"
+                             Text="{Binding Library}"
+                             AutomationProperties.Name="{Binding LibraryName}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <TextBlock x:Name="AbstractLabel" Classes="authors-label" Text="{x:Static tp:TitlePagePanel.AbstractLabel}" />
+          <TextBox x:Name="AbstractBox" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" MinHeight="90"
+                   Text="{Binding AbstractText, Mode=TwoWay}"
+                   AutomationProperties.Name="{x:Static tp:TitlePagePanel.AbstractName}"
+                   AutomationProperties.LabeledBy="{Binding #AbstractLabel}"
+                   AutomationProperties.AutomationId="Manuscript.New.TitlePage.Abstract" />
+
+          <TextBlock x:Name="KeywordsLabel" Classes="authors-label" Text="{x:Static tp:TitlePagePanel.KeywordsLabel}" />
+          <TextBox x:Name="KeywordsBox"
+                   Text="{Binding KeywordsText, Mode=TwoWay}"
+                   AutomationProperties.Name="{x:Static tp:TitlePagePanel.KeywordsName}"
+                   AutomationProperties.LabeledBy="{Binding #KeywordsLabel}"
+                   AutomationProperties.AutomationId="Manuscript.New.TitlePage.Keywords" />
+
+          <TextBlock x:Name="UnplacedLabel" Classes="authors-label" Text="{x:Static tp:TitlePagePanel.UnplacedLabel}" />
+          <TextBox x:Name="UnplacedBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" MinHeight="60"
+                   Text="{Binding UnplacedText}"
+                   AutomationProperties.Name="{x:Static tp:TitlePagePanel.UnplacedName}"
+                   AutomationProperties.LabeledBy="{Binding #UnplacedLabel}"
+                   AutomationProperties.AutomationId="Manuscript.New.TitlePage.Unplaced" />
+        </StackPanel>
+
+        <!-- The footer (TitlePageImportForm.vb:320-367): the summary, Cancel, then Use These Details. -->
+        <Grid x:Name="TitlePageFooter" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
+          <TextBlock x:Name="TitlePageSummary" Grid.Column="0" Classes="authors-info" VerticalAlignment="Center" Margin="0,0,12,0"
+                     Text="{Binding Summary}"
+                     AutomationProperties.LiveSetting="Polite" />
+          <StackPanel Grid.Column="1" Classes="authors-buttons">
+            <Button x:Name="CancelTitlePage" Content="{x:Static tp:TitlePagePanel.CancelText}"
+                    Command="{Binding CancelCommand}"
+                    AutomationProperties.AutomationId="Manuscript.New.TitlePage.Cancel" />
+            <Button x:Name="UseTitlePage" Classes="primary" Content="{x:Static tp:TitlePagePanel.UseText}"
+                    Command="{Binding UseCommand}"
+                    AutomationProperties.HelpText="{Binding Summary}"
+                    AutomationProperties.AutomationId="Manuscript.New.TitlePage.Use" />
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </Border>
+  </StackPanel>
+</UserControl>
