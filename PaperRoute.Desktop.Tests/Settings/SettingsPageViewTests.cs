@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -13,6 +14,7 @@ using PaperRoute.Desktop.Styles;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.TestFixtures;
+using PaperRoute.ViewModels.ImportExport;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Settings;
 using PaperRoute.ViewModels.Shell;
@@ -210,7 +212,12 @@ public sealed class SettingsPageViewTests : StorageCheckedTests
         Assert.AreEqual("3 0 2 1 2 1", string.Join(" ", lettered));
     }
 
-    // Each tab fits the main window at its own size: nothing scrolls (#375).
+    // Each tab fits the main window at its own size: nothing scrolls (#375),
+    // but for Keep it safe, the last card on General. The maintainer put
+    // Backup Library... and Restore Backup... on General, as 1.0.x's Settings
+    // menu held them, when General had no room left at this size; General
+    // may scroll to that card (it does in the example's window, whose banner
+    // takes room), and everything above it still fits.
     [TestMethod]
     public void NoTabScrollsAtTheDefaultWindowSize()
     {
@@ -230,16 +237,63 @@ public sealed class SettingsPageViewTests : StorageCheckedTests
                 strip.SelectedIndex = index;
                 Dispatcher.UIThread.RunJobs();
                 ScrollViewer scroller = Named<ScrollViewer>(view, scrollers[index]);
+                double keepItSafe = index == 0 ? KeepItSafeHeight(view) : 0;
                 if (!scroller.IsEffectivelyVisible || scroller.Viewport.Height <= 0)
                 {
                     found.Add($"{scrollers[index]} is not shown on its tab");
                 }
-                else if (scroller.Extent.Height > scroller.Viewport.Height + 0.5)
+                else if (scroller.Extent.Height - keepItSafe > scroller.Viewport.Height + 0.5)
                 {
-                    found.Add($"{scrollers[index]} needs {scroller.Extent.Height:0} px in {scroller.Viewport.Height:0}");
+                    found.Add($"{scrollers[index]} needs {scroller.Extent.Height - keepItSafe:0} px in {scroller.Viewport.Height:0} above Keep it safe");
                 }
             }
 
+            return found;
+        });
+
+        Assert.IsEmpty(problems, string.Join(Environment.NewLine, problems));
+    }
+
+    // Backup Library... and Restore Backup... on the General tab (#435, build
+    // 20), where 1.0.x's Settings menu held them: under Keep it safe, with
+    // Import & Export's words, on, and running the very commands of the
+    // Import & Export page the navigator keeps (SettingsBackupRestoreTests
+    // runs them).
+    [TestMethod]
+    public void TheGeneralTabHasImportAndExportsBackupAndRestore()
+    {
+        using DiskLibrarySession session = OpenSession();
+
+        List<string> problems = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            using BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light, DefaultWidth, DefaultHeight);
+            Assert.IsTrue(board.Shell.Navigator.GoAsync(new PageRequest(PageKey.Settings)).GetAwaiter().GetResult());
+            Dispatcher.UIThread.RunJobs();
+            SettingsPageView view = PageView(board);
+            var importExport = board.Shell.Navigator.KeptPage(PageKey.ImportExport) as ImportExportViewModel
+                ?? throw new AssertFailedException("The navigator keeps no Import & Export page.");
+
+            found.AddRange(Shows(view, "General", ImportExportViewModel.KeepItSafe, ImportExportViewModel.BackupText, ImportExportViewModel.RestoreText));
+            found.AddRange(HasIds(view, "General", "Settings.Backup", "Settings.Restore"));
+            foreach ((string name, ICommand command) in new (string, ICommand)[] { ("BackupButton", importExport.BackupCommand), ("RestoreButton", importExport.RestoreCommand) })
+            {
+                Button button = Named<Button>(view, name);
+                if (!ReferenceEquals(button.Command, command))
+                {
+                    found.Add($"{name} runs a command other than Import & Export's");
+                }
+
+                if (!button.IsEffectivelyVisible || !button.IsEffectivelyEnabled)
+                {
+                    found.Add($"{name} is hidden or off");
+                }
+            }
+
+            Named<Border>(view, "KeepItSafeCard").BringIntoView();
+            Dispatcher.UIThread.RunJobs();
+            Easing.WaitUntilSteady(board.Window);
+            Pictures.Save(board.Window, "settings-keepitsafe-light", TestContext);
             return found;
         });
 
@@ -586,6 +640,16 @@ public sealed class SettingsPageViewTests : StorageCheckedTests
     private static T Named<T>(Control view, string name)
         where T : Control =>
         view.FindControl<T>(name) ?? throw new AssertFailedException($"The Settings page has no {typeof(T).Name} named {name}.");
+
+    // The height General's last card, Keep it safe, adds with the space
+    // above it: the part of General that may lie below the default window.
+    internal static double KeepItSafeHeight(Control view)
+    {
+        Border card = Named<Border>(view, "KeepItSafeCard");
+        StackPanel tab = card.Parent as StackPanel ?? throw new AssertFailedException("Keep it safe is not a card of General.");
+        Assert.AreSame(card, tab.Children[^1], "Keep it safe is not General's last card.");
+        return card.Bounds.Height + tab.Spacing;
+    }
 
     private static IReadOnlyList<TabItem> Tabs(SettingsPageView view) =>
         [.. Named<TabControl>(view, "SettingsTabs").GetVisualDescendants().OfType<TabItem>()];

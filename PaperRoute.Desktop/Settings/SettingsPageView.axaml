@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:settings="using:PaperRoute.ViewModels.Settings"
+             xmlns:ie="using:PaperRoute.ViewModels.ImportExport"
              xmlns:about="using:PaperRoute.Desktop.Settings.About"
              x:Class="PaperRoute.Desktop.Settings.SettingsPageView"
              x:DataType="settings:SettingsPageViewModel"
@@ -12,11 +13,14 @@
     tab look (Tabs.axaml), and Save and Cancel under them for every tab, Save
     at the right as today's (FlowDirection.RightToLeft, :311-342). Each of
     today's group boxes is a titled card (SectionCard), in today's order:
-    General holds Appearance, File Drawer and Updates; Attention & reminders
+    General holds Appearance, File Drawer and Updates, About and Diagnostics,
+    then Keep it safe, with Backup Library... and Restore Backup... from
+    1.0.x's Settings menu (Form1.Shell.vb:376-377); Attention & reminders
     holds Needs Attention and Reminders & Windows Notifications. Each tab
     scrolls if the window is made small, and fits the default window with no
-    scroll bar. Enter saves and Escape cancels, as the window's AcceptButton
-    and CancelButton did (:356-357). The keys between tabs and each tab's
+    scroll bar, but for Keep it safe, which General may scroll to. Enter saves
+    and Escape cancels, as the window's AcceptButton and CancelButton did
+    (:356-357). The keys between tabs and each tab's
     access key are the view's (SettingsPageView.axaml.cs).
   -->
   <UserControl.DataTemplates>
@@ -133,6 +137,40 @@
 
             <!-- == Diagnostics (#435, build 20, ABOUTDIAG) == -->
                 <about:DiagnosticsSectionView x:Name="DiagnosticsSection" DataContext="{Binding Diagnostics}" />
+              </StackPanel>
+            </Border>
+
+            <!-- == Backup Library... and Restore Backup... (#435, build 20): the Import & Export page's own rows, as 1.0.x's Settings menu held them == -->
+            <!-- The same commands as on that page (SettingsPageViewModel.ImportExport); each row's own rules turn it off, not IsEditable, and the line under the buttons says why. -->
+            <!-- The last card, after Diagnostics as in 1.0.x's menu, one line as About and Diagnostics are: General may scroll to it at the default window size, and everything above it still fits (SettingsPageViewTests.NoTabScrollsAtTheDefaultWindowSize). -->
+            <Border x:Name="KeepItSafeCard" Classes="card settings-card"
+                    IsVisible="{Binding ImportExport, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <StackPanel>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Grid.Column="0" Classes="about-title" VerticalAlignment="Center"
+                             Text="{x:Static ie:ImportExportViewModel.KeepItSafe}"
+                             AutomationProperties.HeadingLevel="2" />
+                  <StackPanel Grid.Column="1" Classes="settings-keepitsafe">
+                    <Button x:Name="BackupButton"
+                            Content="{Binding ImportExport.BackupRow.Text}"
+                            Command="{Binding ImportExport.BackupRow.Command}"
+                            ToolTip.Tip="{Binding ImportExport.BackupRow.Description}"
+                            AutomationProperties.AutomationId="Settings.Backup"
+                            AutomationProperties.HelpText="{Binding ImportExport.BackupRow.Description}" />
+                    <Button x:Name="RestoreButton"
+                            Content="{Binding ImportExport.RestoreRow.Text}"
+                            Command="{Binding ImportExport.RestoreRow.Command}"
+                            ToolTip.Tip="{Binding ImportExport.RestoreRow.Description}"
+                            AutomationProperties.AutomationId="Settings.Restore"
+                            AutomationProperties.HelpText="{Binding ImportExport.RestoreRow.Description}" />
+                  </StackPanel>
+                </Grid>
+                <TextBlock x:Name="BackupWhyOff" Classes="settings-help"
+                           Text="{Binding ImportExport.BackupRow.WhyOff}"
+                           IsVisible="{Binding ImportExport.BackupRow.HasWhyOff, FallbackValue=False}" />
+                <TextBlock x:Name="RestoreWhyOff" Classes="settings-help"
+                           Text="{Binding ImportExport.RestoreRow.WhyOff}"
+                           IsVisible="{Binding ImportExport.RestoreRow.HasWhyOff, FallbackValue=False}" />
               </StackPanel>
             </Border>
 

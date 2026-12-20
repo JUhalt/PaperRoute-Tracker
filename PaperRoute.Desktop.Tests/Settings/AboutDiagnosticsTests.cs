@@ -539,7 +539,8 @@ public sealed class AboutDiagnosticsTests : StorageCheckedTests
     }
 
     // The page in the real window over the example: General shows the card
-    // with both sections closed and still fits the window; Show opens About
+    // with both sections closed and, above Keep it safe, still fits the
+    // window; Show opens About
     // with today's words, and Copy Version Info goes to the window's own
     // clipboard with the note; Show opens Diagnostics with the report, and
     // its three commands go through the platform. Pictures in Light and Dark.
@@ -561,10 +562,13 @@ public sealed class AboutDiagnosticsTests : StorageCheckedTests
             SettingsPageView view = PageView(board);
             var page = (SettingsPageViewModel)view.DataContext!;
 
+            // Everything above Keep it safe, General's last card, fits
+            // (SettingsPageViewTests.NoTabScrollsAtTheDefaultWindowSize).
             ScrollViewer general = Named<ScrollViewer>(view, "GeneralScroller");
-            if (general.Extent.Height > general.Viewport.Height + 0.5)
+            double above = general.Extent.Height - SettingsPageViewTests.KeepItSafeHeight(view);
+            if (above > general.Viewport.Height + 0.5)
             {
-                found.Add($"General needs {general.Extent.Height:0} px in {general.Viewport.Height:0}");
+                found.Add($"General needs {above:0} px in {general.Viewport.Height:0} above Keep it safe");
             }
 
             found.AddRange(Shows(view, "About PaperRoute", page.About.Summary, "Diagnostics", DiagnosticsSectionViewModel.Summary, "Show"));

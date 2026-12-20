@@ -39,6 +39,9 @@ namespace PaperRoute.ViewModels.ImportExport;
 //
 // Today's result boxes are lines in the window (the map's "in-window notice",
 // rows 34 to 40): each box's lines as one status line.
+//
+// Settings' General tab shows the Backup and Restore rows of this page, the
+// one the navigator keeps, with the same commands (SettingsPageViewModel.ImportExport).
 public sealed partial class ImportExportViewModel : ObservableObject, IPage
 {
     // The page's title and line (Form1.Shell.vb:1939-1940).
@@ -200,6 +203,13 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
             _services.Busy.PropertyChanged -= OnBusyChanged;
         }
     }
+
+    // == Backup and Restore on Settings' General tab (#435, build 20), as 1.0.x's Settings menu had them ==
+    // Settings shows BackupRow and RestoreRow, with these commands, while this
+    // page may be hidden and not listening: Settings, which listens while it
+    // shows, has the two rows read the library and the busy flag again here,
+    // so they are on and off, and say why, as on this page.
+    public void Refresh() => ReadLibrary();
 
     // The save picker's name: today's, by the core's clock (Form1.vb:4219-4222).
     public static string SuggestedBackupName(DateTime now) =>

@@ -2,7 +2,7 @@
 
 Choose **Settings** at the foot of the rail to change how PaperRoute looks and works. Settings is a page with four tabs:
 
-- **General**: appearance, the File Drawer suggestion, and updates;
+- **General**: appearance, the File Drawer suggestion, updates, and Backup and Restore;
 - **Attention & reminders**: the Needs Attention thresholds and startup reminders;
 - **Online services**: Work offline and each online service (see **Online Services and Working Offline**); and
 - **AI assistant**: the optional assistant (see **AI Assistant**).
@@ -28,12 +28,14 @@ A number typed above or below a box's range is brought into the range. If a box 
 - **Update channel**: **Stable**, or **Preview** to receive preview releases (see **Updates and the Preview channel**).
 - **Automatic checks**: **Check for updates when PaperRoute starts**, on at first.
 
-**About PaperRoute** and **Diagnostics** close the General tab. Each is a line with a **Show** button that opens it (and **Hide** to close it again); neither is saved with **Save**.
+**About PaperRoute** and **Diagnostics** come next. Each is a line with a **Show** button that opens it (and **Hide** to close it again); neither is saved with **Save**.
 
 - **About PaperRoute** shows the version, the licence and a short description. **Copy Version Info** copies the version, the .NET version and your system's name and version, to paste into a bug report.
 - **Diagnostics** shows a report of safe technical facts for troubleshooting: the version, the update channel, the online services turned off, whether keys are added (never the keys themselves), the storage version, your system, PaperRoute's folders, and the time and file name of the last error report. It holds no manuscript titles, notes, reviewer comments or document contents, and your user name, your computer's name and your home folder are replaced by `<user>`, `<computer>` and `<home>`. **Copy Report** copies it, **Save Report...** saves it as a text file where you choose, and **Open Data Folder** opens the folder that holds your library's data.
 
 A line by the buttons says what the last one did, or why it could not.
+
+**Keep it safe** closes the General tab, under About and Diagnostics; scroll down to it if the window does not show it. Its **Backup Library...** and **Restore Backup...** are the same commands as on the **Import & Export** page, with the same questions and the same confirmation (see **Backup Library** and **Restore Backup** there). Each is dimmed when it cannot run, and a line under the buttons says why. Neither is saved with **Save**; a restore restarts PaperRoute, so save or cancel any changes on this page first.
 
 ### Attention & reminders
 

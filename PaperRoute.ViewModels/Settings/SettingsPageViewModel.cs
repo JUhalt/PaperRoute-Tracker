@@ -2,6 +2,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ManuscriptPipeline.Models;
+using PaperRoute.ViewModels.ImportExport;
 using PaperRoute.ViewModels.Notices;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
@@ -10,8 +11,8 @@ namespace PaperRoute.ViewModels.Settings;
 
 // The Settings page (#375, #435): today's Preferences window
 // (SettingsForm.vb), made a page at the rail's foot with four tabs. This
-// build holds General (Appearance, File Drawer, Updates) and Attention &
-// reminders (Needs Attention; Reminders & Windows Notifications); the Online
+// build holds General (Appearance, File Drawer, Updates, and Backup and
+// Restore from 1.0.x's Settings menu) and Attention & reminders (Needs Attention; Reminders & Windows Notifications); the Online
 // services and AI assistant tabs are in the strip and say what their build
 // adds.
 //
@@ -148,6 +149,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
         }
 
         SaveToolTip = "Save settings (" + services.ShortcutNames.Save + ")";
+        ImportExport = services.Navigator.KeptPage(PageKey.ImportExport) as ImportExportViewModel;
     }
 
     // Raised on the interface thread once a save has written a new
@@ -242,6 +244,19 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
 
     private bool CanCheckForUpdates() => UpdateOffer is not null;
 
+    // == General: Backup Library... and Restore Backup... (#435, build 20): Import & Export's own two rows ==
+    // 1.0.x's Settings menu held Backup Library... and Restore Backup...
+    // (Form1.Shell.vb:376-377). Here they are the Import & Export page's own
+    // BackupRow and RestoreRow, of the page the navigator keeps: the same
+    // commands, with the same questions, the same confirmation and the same
+    // rules for library work and a library that may not be restored over,
+    // each row saying why it is off. Neither writes the settings, so
+    // IsEditable does not turn them off. While this page shows, the rows read
+    // the library again when it changes and when library work begins or ends
+    // (ImportExportViewModel.Refresh). Null where the navigator keeps no
+    // Import & Export page.
+    public ImportExportViewModel? ImportExport { get; }
+
     // == About (#435, build 20, ABOUTDIAG): its members in About/ ==
 
     // == Diagnostics (#435, build 20, ABOUTDIAG): its members in About/ ==
@@ -277,6 +292,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
         }
 
         UpdateCanSave();
+        ImportExport?.Refresh();
     }
 
     public void Hidden()
@@ -535,6 +551,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
         }
 
         UpdateCanSave();
+        ImportExport?.Refresh();
     }
 
     private void OnBusyChanged(object? sender, PropertyChangedEventArgs e)
@@ -550,6 +567,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
         }
 
         UpdateCanSave();
+        ImportExport?.Refresh();
     }
 
     private void OnNumberChanged(object? sender, PropertyChangedEventArgs e)
