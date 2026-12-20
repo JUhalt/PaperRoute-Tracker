@@ -80,6 +80,25 @@ internal sealed class PageWindow : IDisposable
 
     public TabStripItem SelectedTab() => View.SelectedTab() ?? throw new AssertFailedException("No section tab is selected.");
 
+    // Clicks the section's tab in the strip, as a person does.
+    public void ClickTab(string name)
+    {
+        TabStripItem tab = Part<TabStrip>("SectionTabs").GetVisualDescendants().OfType<TabStripItem>()
+            .FirstOrDefault(item => AutomationProperties.GetName(item) == name)
+            ?? throw new AssertFailedException($"The section strip has no tab named {name}.");
+        Click(tab);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // What the closed list box shows: the texts of its visible parts.
+    public static string Shown(ComboBox box)
+    {
+        ArgumentNullException.ThrowIfNull(box);
+        return string.Join(" ", box.GetVisualDescendants().OfType<TextBlock>()
+            .Where(text => text.IsEffectivelyVisible && !string.IsNullOrEmpty(text.Text))
+            .Select(text => text.Text));
+    }
+
     public void Press(Key key, RawInputModifiers modifiers = RawInputModifiers.None)
     {
         Keyboard.Press(Window, key, modifiers);

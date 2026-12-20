@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using ManuscriptPipeline.Models;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.TestFixtures;
+using PaperRoute.ViewModels.ManuscriptPage.Overview;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
@@ -162,6 +163,60 @@ public sealed class SubmissionsViewTests : StorageCheckedTests
         Assert.IsNull(added.JournalId, "A journal typed by hand was linked.");
         Assert.AreEqual(added.SubmittedDate.AddDays(30), added.FollowUpDate);
         Assert.IsNotNull(added.RecordedAtUtc, "The submission was not stamped as created.");
+    }
+
+    // Issue 368, case 2, in the window: Under Review chosen in the Current
+    // stage box of a Draft manuscript with no active submission, and Save;
+    // the submission that stage needs typed and kept with Record and Save.
+    // Back on the Overview, the stage box shows Under Review, the stage
+    // saved, not Submitted, the stage of the step recorded (1.0.x's fault),
+    // and a new session reads Under Review and the submission from the disk.
+    [TestMethod]
+    public void Issue368TheStageBoxShowsTheStageSavedAfterRecordAndSave()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = session.Manuscripts.FirstOrDefault(item => item.Location == ManuscriptLocation.Pipeline && item.CurrentStage == PaperStage.Draft)
+            ?? throw new AssertFailedException("The example has no Pipeline manuscript in Draft.");
+        HashSet<Guid> before = [.. paper.Submissions.Select(item => item.Id)];
+
+        (string[] steps, string chosen, PaperStage? selected, string shown) = Headless.Run(() =>
+        {
+            using PageWindow window = PageWindow.Show(session, paper.Id);
+            var steps = new List<string>();
+            ComboBox box = window.Part<ComboBox>("StageBox");
+            StageChoice underReview = ((OverviewSection)window.Page.SelectedSection!).Stages.Single(choice => choice.Stage == PaperStage.UnderReview);
+            box.SelectedItem = underReview;
+            Dispatcher.UIThread.RunJobs();
+            window.Click(window.Part<Button>("Save"));
+            window.Settle();
+
+            var section = (SubmissionsSection)window.Page.SelectedSection!;
+            Button record = window.Part<Button>("EditorSave");
+            steps.Add($"stopped on {section.Editor?.Kind.ToString() ?? "no editor"}, {record.Content}");
+            window.Part<TextBox>("JournalBox").Text = "Annals of Stage Tests";
+            Dispatcher.UIThread.RunJobs();
+            record.BringIntoView();
+            Dispatcher.UIThread.RunJobs();
+            window.Click(record);
+            window.Settle();
+            window.WaitForSave();
+            Dispatcher.UIThread.RunJobs();
+            steps.Add($"editor {(section.Editor is null ? "closed" : "open")}, unsaved {window.Page.HasUnsavedWork}" +
+                string.Concat(window.Page.Problems.Select(problem => ", problem: " + problem.Message)));
+
+            window.ClickTab("Overview");
+            steps.Add("on " + (AutomationProperties.GetName(window.SelectedTab()) ?? string.Empty));
+            ComboBox shownBox = window.Part<ComboBox>("StageBox");
+            return (steps.ToArray(), underReview.Name, (shownBox.SelectedItem as StageChoice)?.Stage, PageWindow.Shown(shownBox));
+        });
+
+        CollectionAssert.AreEqual(new[] { $"stopped on {SubmissionEditorKind.Required}, {SubmissionEditor.RecordAndSaveText}", "editor closed, unsaved False", "on Overview" }, steps,
+            "Found: " + string.Join(" | ", steps));
+        Assert.AreEqual(PaperStage.UnderReview, selected, "The stage box does not hold the stage saved.");
+        Assert.AreEqual(chosen, shown, "The stage box does not show the stage saved.");
+        Manuscript read = ReadBack(paper.Id);
+        Assert.AreEqual(PaperStage.UnderReview, read.CurrentStage);
+        Assert.AreEqual("Annals of Stage Tests", read.Submissions.Single(item => !before.Contains(item.Id)).JournalName);
     }
 
     // Esc in the editor is its Cancel: nothing is kept, and the header is
