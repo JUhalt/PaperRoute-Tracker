@@ -135,6 +135,9 @@ public sealed partial class TitlePagePanel : ObservableObject
         _token = frame.Copy.Token;
         frame.Copy.Changed += OnCopyChanged;
         frame.PropertyChanged += OnFrameChanged;
+
+        // A library that became read-only, or a save that began or ended.
+        frame.CanSaveChanged += (_, _) => RefreshWriteState();
     }
 
     // The panel opened or closed; the view moves the keyboard into it, or
@@ -635,14 +638,19 @@ public sealed partial class TitlePagePanel : ObservableObject
             case nameof(ManuscriptEditorViewModel.IsLoaded):
             case nameof(ManuscriptEditorViewModel.IsInputBlocked):
             case nameof(ManuscriptEditorViewModel.NewLibraryUnreadable):
-                OnPropertyChanged(nameof(CanChange));
-                OnPropertyChanged(nameof(WhyOff));
-                OnPropertyChanged(nameof(ProposalSummary));
-                OpenCommand.NotifyCanExecuteChanged();
-                UseCommand.NotifyCanExecuteChanged();
-                ClearCommand.NotifyCanExecuteChanged();
+                RefreshWriteState();
                 break;
         }
+    }
+
+    private void RefreshWriteState()
+    {
+        OnPropertyChanged(nameof(CanChange));
+        OnPropertyChanged(nameof(WhyOff));
+        OnPropertyChanged(nameof(ProposalSummary));
+        OpenCommand.NotifyCanExecuteChanged();
+        UseCommand.NotifyCanExecuteChanged();
+        ClearCommand.NotifyCanExecuteChanged();
     }
 
     // What the proposal in use put into the copy: the people its author rows

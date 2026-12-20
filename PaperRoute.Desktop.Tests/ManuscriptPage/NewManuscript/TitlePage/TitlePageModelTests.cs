@@ -289,6 +289,8 @@ public sealed class TitlePageModelTests : StorageCheckedTests
         Pasted(shell);
         string snapshot = page.Copy.Snapshot();
         int pending = page.Copy.Delta.Authors.Count;
+        int told = 0;
+        panel.UseCommand.CanExecuteChanged += (_, _) => told++;
 
         if (state == "read-only")
         {
@@ -302,6 +304,7 @@ public sealed class TitlePageModelTests : StorageCheckedTests
         string expected = state == "read-only" ? page.WhyReadOnly : LibrarySaveReport.SavingText;
         Assert.IsFalse(string.IsNullOrEmpty(expected), "No line says why.");
         Assert.AreEqual(expected, panel.WhyOff);
+        Assert.IsTrue(told > 0, $"Use These Details was not told its state changed ({state}).");
         Assert.IsFalse(panel.UseCommand.CanExecute(null), $"Use These Details is on ({state}).");
         Assert.IsFalse(panel.ClearCommand.CanExecute(null), $"Clear is on ({state}).");
         panel.UseCommand.Execute(null);
