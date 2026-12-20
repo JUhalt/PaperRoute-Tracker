@@ -45,6 +45,10 @@ internal sealed class ReminderSession : ILibrarySession
     // What SaveSettingsAsync answers when the kind may save.
     public bool SaveAnswer { get; set; } = true;
 
+    // What SaveSettingsAsync throws at once, as the real session lets through
+    // a fault that is not an IOException or UnauthorizedAccessException.
+    public Exception? SaveFault { get; set; }
+
     // The day recorded in the settings as each save found it.
     public List<DateTime?> Saves { get; } = [];
 
@@ -70,6 +74,11 @@ internal sealed class ReminderSession : ILibrarySession
         }
 
         Saves.Add(Settings.LastReminderNotificationDate);
+        if (SaveFault is { } fault)
+        {
+            throw fault;
+        }
+
         return Task.FromResult(SaveAnswer);
     }
 
@@ -97,9 +106,17 @@ internal sealed class RecordingNotifier : INotifier
 
     public List<(string Title, string Message)> Calls { get; } = [];
 
+    // What TryShow throws after recording the call.
+    public Exception? Fault { get; set; }
+
     public bool TryShow(string title, string message)
     {
         Calls.Add((title, message));
+        if (Fault is { } fault)
+        {
+            throw fault;
+        }
+
         return Answer;
     }
 }

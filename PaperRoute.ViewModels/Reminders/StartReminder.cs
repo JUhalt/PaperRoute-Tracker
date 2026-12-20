@@ -108,10 +108,41 @@ public sealed class StartReminder
         }
 
         Show(summary);
-        Notified = _notifier?.TryShow(Title, summary) == true;
+        Notified = TryNotify(summary);
         session.Settings.LastReminderNotificationDate = session.Today.Date;
-        Recorded = session.SaveSettingsAsync();
+        Recorded = RecordDayAsync(session);
         return true;
+    }
+
+    // The system notification, if there is one: a fault in it is a "not
+    // shown", as today's TryShow catches every exception
+    // (WindowsNotificationService.vb:104-108), so it never stops start-up.
+    private bool TryNotify(string summary)
+    {
+        try
+        {
+            return _notifier?.TryShow(Title, summary) == true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return false;
+        }
+    }
+
+    // The settings save that records the day: false when it failed, whatever
+    // it failed with, as today's Catch around settingsService.Save
+    // (Form1.RemindersHelp.vb:88-96): "Reminder persistence must never block
+    // normal PaperRoute use", so start-up goes on to the update check.
+    private static async Task<bool> RecordDayAsync(ILibrarySession session)
+    {
+        try
+        {
+            return await session.SaveSettingsAsync();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return false;
+        }
     }
 
     // The notice with these words, in the strip; nothing is recorded.

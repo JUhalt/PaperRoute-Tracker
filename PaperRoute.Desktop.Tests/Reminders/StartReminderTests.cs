@@ -198,6 +198,28 @@ public sealed class StartReminderTests
         Assert.IsFalse(StartReminder.IsWanted(session), "This session reminds once, saved or not.");
     }
 
+    // A settings save or a system notification that throws stops nothing, as
+    // today's two catch-alls: the start goes on, the notice stays, the save
+    // answers false and the system notification counts as not shown.
+    [TestMethod]
+    public void AFaultInTheSaveOrTheSystemNotificationStopsNothing()
+    {
+        var session = new ReminderSession([ReminderPapers.Due()], ReminderPapers.On()) { SaveFault = new InvalidOperationException("The settings could not be written.") };
+        var harness = new ReminderHarness(session);
+        var notifier = new RecordingNotifier { Fault = new InvalidOperationException("The system refused.") };
+        var reminder = new StartReminder(harness.Services, notifier);
+
+        Assert.IsTrue(reminder.ShowAtStart());
+
+        Assert.HasCount(1, notifier.Calls);
+        Assert.IsFalse(reminder.Notified);
+        Assert.HasCount(1, session.Saves);
+        Assert.IsTrue(reminder.Recorded!.IsCompletedSuccessfully, "The save's fault came out of the reminder.");
+        Assert.IsFalse(reminder.Recorded.Result);
+        Assert.AreEqual(ReminderPapers.ThreeDaysWords, harness.Notices.Shown.Single().Text);
+        Assert.IsEmpty(harness.Notices.Withdrawn);
+    }
+
     // Open Deadlines goes to the Deadlines page, as the rail does, and puts
     // the notice away; Dismiss only puts it away.
     [TestMethod]
