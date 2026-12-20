@@ -89,6 +89,25 @@ internal static class TargetSurfaceCatalog
         {
             State = "open",
         },
+
+        // The add row open at the top of the page, the editor in the first
+        // reminder's row, and Mark Published in a possible publication's row
+        // (#432, build 17, DEADLINEREMIND).
+        new TargetSurface("Page/Deadlines/Reminder", ExampleLibrary, typeof(PaperRoute.Desktop.Deadlines.DeadlinesView), session =>
+            Deadlines.RemindersSurfaces.Adding(session ?? throw new InvalidOperationException("Page/Deadlines/Reminder needs a library.")))
+        {
+            State = "add",
+        },
+        new TargetSurface("Page/Deadlines/Reminder", ExampleLibrary, typeof(PaperRoute.Desktop.Deadlines.DeadlinesView), session =>
+            Deadlines.RemindersSurfaces.Editing(session ?? throw new InvalidOperationException("Page/Deadlines/Reminder needs a library.")))
+        {
+            State = "edit",
+        },
+        new TargetSurface("Part/MarkPublished", ExampleLibrary, typeof(PaperRoute.Desktop.Deadlines.DeadlinesView), session =>
+            Deadlines.RemindersSurfaces.Marking(session ?? throw new InvalidOperationException("Part/MarkPublished needs a library.")))
+        {
+            State = "deadlines-row",
+        },
         // == Insights (#433): Page/Insights ==
 
         // == Import & Export (#434): Page/ImportExport/... ==
