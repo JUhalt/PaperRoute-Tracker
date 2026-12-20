@@ -23,6 +23,12 @@ internal sealed class NewPageSession : ILibrarySession, IManuscriptStore
         Store = new FakeManuscriptStore(manuscripts);
     }
 
+    // The same over an author file of its own (TITLEPAGE's tests).
+    public NewPageSession(AuthorLibraryData authorFile, params Manuscript[] manuscripts)
+    {
+        Store = new FakeManuscriptStore(manuscripts, authorFile);
+    }
+
     public FakeManuscriptStore Store { get; }
 
     public event EventHandler? LibraryChanged

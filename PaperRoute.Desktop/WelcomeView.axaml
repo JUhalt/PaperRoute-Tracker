@@ -46,7 +46,7 @@
                  AutomationProperties.Name="Ways to start"
                  AutomationProperties.AccessibilityView="Control">
         <Button x:Name="WelcomePasteTitlePage" Classes="quiet compact" Margin="0,0,8,6" Content="Paste a title page"
-                Command="{Binding AddManuscriptCommand}"
+                Command="{Binding PasteTitlePageCommand}"
                 ToolTip.Tip="{Binding AddManuscriptHelp}"
                 ToolTip.ShowOnDisabled="True"
                 AutomationProperties.HelpText="Start by importing: Paste a title page" />

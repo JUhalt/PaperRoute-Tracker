@@ -127,6 +127,15 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
 
     partial void ProblemsOfRevisionDeadline(List<FieldProblem> found);
 
+    // == New manuscript: the open Paste a Title Page panel's text is pending input (#425, build 10, TITLEPAGE) ==
+    partial void HasPendingInTitlePage(ref bool pending);
+
+    partial void ApplyPendingOfTitlePage(PendingUse use);
+
+    partial void ClearPendingOfTitlePage();
+
+    partial void ProblemsOfTitlePage(List<FieldProblem> found);
+
     // The working copy itself is the frame's; the section reads it. A new
     // record, a discard or a save closes the deadline's editor.
     public void Attach(WorkingCopy copy)
@@ -148,6 +157,7 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
         bool pending = false;
         HasPendingInOverviewCards(ref pending);
         HasPendingInRevisionDeadline(ref pending);
+        HasPendingInTitlePage(ref pending);
         return pending;
     }
 
@@ -155,12 +165,14 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
     {
         ApplyPendingOfOverviewCards(target, use);
         ApplyPendingOfRevisionDeadline(use);
+        ApplyPendingOfTitlePage(use);
     }
 
     public void ClearPending()
     {
         ClearPendingOfOverviewCards();
         ClearPendingOfRevisionDeadline();
+        ClearPendingOfTitlePage();
     }
 
     public IReadOnlyList<FieldProblem> Problems()
@@ -168,6 +180,7 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
         List<FieldProblem> found = [];
         ProblemsOfOverviewCards(found);
         ProblemsOfRevisionDeadline(found);
+        ProblemsOfTitlePage(found);
         return found;
     }
 

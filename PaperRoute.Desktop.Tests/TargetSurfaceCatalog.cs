@@ -124,6 +124,8 @@ internal static class TargetSurfaceCatalog
 
         // == Manuscript, new manuscript (#425): Page/Manuscript/New/... ==
         new TargetSurface("Page/Manuscript/New", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.NewManuscript.NewManuscriptSurfaces.Filled) { State = "filled" },
+        // Paste a Title Page (TITLEPAGE): the panel open with a title page pasted.
+        new TargetSurface("Page/Manuscript/New/TitlePage", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.NewManuscript.TitlePage.TitlePageSurfaces.Pasted) { State = "pasted" },
 
         // == Manuscript, Overview (#424): Page/Manuscript/Overview/... ==
         new TargetSurface("Page/Manuscript/Overview", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.StageMessage) { State = "stage-message" },
