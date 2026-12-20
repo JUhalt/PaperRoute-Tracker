@@ -213,8 +213,8 @@ public sealed class NewManuscriptViewTests : StorageCheckedTests
         Assert.IsTrue(isNew, "Add on the welcome did not open a new page.");
     }
 
-    // The welcome's "Paste a title page" chip runs Add Manuscript, as today's
-    // (Form1.Welcome.vb:124): it opens the new page on a library that can be
+    // The welcome's "Paste a title page" chip, as today's (Form1.Welcome.vb:124),
+    // with its panel ready (TitlePageViewTests): it opens the new page on a library that can be
     // saved, and is off, saying why, on a library that cannot be saved (a
     // snapshot; a person's own library until 1.1.0-preview.1).
     [TestMethod]

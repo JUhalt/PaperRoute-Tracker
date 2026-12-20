@@ -129,8 +129,12 @@ public partial class ManuscriptPageView : UserControl
             return false;
         }
 
+        // Opened with Paste a Title Page ready (the welcome's chip,
+        // TITLEPAGE): its text box, as today's dialog opened in it.
         UpdateLayout();
         Control? title = SectionHost.GetVisualDescendants().OfType<Control>()
+            .FirstOrDefault(control => AutomationProperties.GetAutomationId(control) == "Manuscript.New.TitlePage.Source" && control.IsEffectivelyVisible)
+            ?? SectionHost.GetVisualDescendants().OfType<Control>()
             .FirstOrDefault(control => AutomationProperties.GetAutomationId(control) == "Manuscript.Title");
         return title is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } && title.Focus(showFocus ? NavigationMethod.Tab : NavigationMethod.Unspecified);
     }

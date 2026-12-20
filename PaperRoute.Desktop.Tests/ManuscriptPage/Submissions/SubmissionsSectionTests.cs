@@ -445,17 +445,20 @@ public sealed class SubmissionsSectionTests : StorageCheckedTests
         Assert.AreEqual(Nature, page.Saved.TargetJournal);
     }
 
-    // A stage that needs a decision keeps its message alone: the decision
-    // editor is wave 4's.
+    // A stage that needs a decision, with no submission yet: the submission
+    // comes first, in today's words (EditManuscriptForm.vb:4366-4379); the
+    // decision is the Editorial History's (DECISIONS).
     [TestMethod]
-    public async Task AStageThatNeedsADecisionOpensNoSubmission()
+    public async Task AStageThatNeedsADecisionRecordsTheSubmissionFirst()
     {
         SubmissionsTestPage page = await SubmissionsTestPage.Open(Paper(PaperStage.Draft, Lancet));
         page.ChooseStage(PaperStage.Accepted);
 
         Assert.IsFalse(await page.Frame.SaveAsync());
 
-        Assert.IsNull(page.Section.Editor);
+        SubmissionEditor editor = page.Section.Editor ?? throw new AssertFailedException("The new submission did not open.");
+        Assert.AreEqual(SubmissionEditorKind.Required, editor.Kind);
+        Assert.AreEqual("This stage requires an editorial decision attached to a Journal Submission." + Environment.NewLine + Environment.NewLine + "Record the submission first?", editor.StepLine);
         Assert.AreEqual(0, page.Store.Writes);
         Assert.AreEqual(PaperStage.Accepted, page.Frame.Copy.HeldStage);
     }
@@ -698,9 +701,10 @@ public sealed class SubmissionsSectionTests : StorageCheckedTests
     }
 
     // Off the Revision stage, today's line and Set / Edit... off; on it with
-    // no decision yet, off with the line that wave 4 builds the decision.
+    // no decision yet, Set / Edit... opens a new decision in the Editorial
+    // History, as today's opened Add Decision (EditManuscriptForm.vb:2564-2586).
     [TestMethod]
-    public async Task TheDeadlineButtonIsOffWithoutARevisionDecision()
+    public async Task TheDeadlineButtonOpensAddDecisionWithoutADecision()
     {
         Manuscript paper = Paper(PaperStage.Submitted, Lancet);
         paper.Submissions.Add(Submission(FirstId, Lancet, new DateTime(2026, 3, 2)));
@@ -712,8 +716,13 @@ public sealed class SubmissionsSectionTests : StorageCheckedTests
 
         page.ChooseStage(PaperStage.Revision);
         Assert.AreEqual("Not set", page.Section.DeadlineText);
-        Assert.IsFalse(page.Section.EditDeadlineCommand.CanExecute(null));
-        Assert.AreEqual("This is being built in issue #427.", page.Section.DeadlineHint);
+        Assert.AreEqual(string.Empty, page.Section.DeadlineHint);
+        Assert.IsTrue(page.Section.EditDeadlineCommand.CanExecute(null));
+
+        page.Section.EditDeadlineCommand.Execute(null);
+        Assert.IsNull(page.Section.Deadline, "The deadline-only editor opened with no decision to hold the deadline.");
+        Assert.AreEqual(ViewModels.ManuscriptPage.Submissions.Decisions.DecisionEditorKind.New, page.Section.Decisions.Editor?.Kind);
+        Assert.IsFalse(page.Section.EditDeadlineCommand.CanExecute(null), "Set / Edit... is on while the decision editor is open.");
     }
 
     private static void Choose(SubmissionsTestPage page, Guid journal)

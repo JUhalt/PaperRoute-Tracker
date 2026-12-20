@@ -48,6 +48,23 @@ internal sealed class SubmissionsInteractions : IPageInteractions
         Opened.Add(address);
         return Task.FromResult(OpenAnswer);
     }
+
+    // Delete Decision's question (DECISIONS): from its own queue, No when it
+    // is empty; WhileAsking runs meanwhile, as for a submission.
+    public Queue<bool> DecisionAnswers { get; } = new();
+
+    public List<string> DecisionQuestions { get; } = [];
+
+    public async Task<bool> ConfirmDeleteDecisionAsync(string question)
+    {
+        DecisionQuestions.Add(question);
+        if (WhileAsking is { } meanwhile)
+        {
+            await meanwhile();
+        }
+
+        return DecisionAnswers.Count > 0 && DecisionAnswers.Dequeue();
+    }
 }
 
 // The shell's manuscript page at the paper's Submissions section, over a

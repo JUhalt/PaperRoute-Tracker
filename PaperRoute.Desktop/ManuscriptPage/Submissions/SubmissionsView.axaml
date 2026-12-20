@@ -3,6 +3,7 @@
              xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Submissions"
              xmlns:sharedvm="using:PaperRoute.ViewModels.Shared"
              xmlns:shared="using:PaperRoute.Desktop.Shared"
+             xmlns:decisions="using:PaperRoute.Desktop.ManuscriptPage.Submissions.Decisions"
              x:Class="PaperRoute.Desktop.ManuscriptPage.Submissions.SubmissionsView"
              x:DataType="vm:SubmissionsSection">
   <!--
@@ -14,8 +15,8 @@
     colour. The detail pane holds the selected submission's header (today's
     SubmissionDetailsForm.vb:692-773: the journal, its dates and ID, its
     notes, Open Portal), the revision deadline beside the latest submission's
-    dates, and the tab list whose three tabs wave 4 of #427 builds, each
-    dimmed until then. Record Submission... and Edit open today's Record /
+    dates, and the tab list: Editorial History (DecisionsView, DECISIONS),
+    and two tabs dimmed until their items. Record Submission... and Edit open today's Record /
     Edit Journal Submission window (AddSubmissionForm.vb) in the detail area
     in place of the header. The keys (Enter, Esc) and where the keyboard goes
     are the view's code (SubmissionsView.axaml.cs).
@@ -183,17 +184,15 @@
                 </Border>
 
                 <!--
-                  The tab list (SubmissionDetailsForm.vb:458-548): named anchors
-                  for Decisions, Reviewer Responses and Correspondence & Files,
-                  which wave 4 of #427 builds, each dimmed until then.
+                  The tab list (SubmissionDetailsForm.vb:458-548): Editorial
+                  History (DECISIONS, shown under the list), then named anchors
+                  for Reviewer Responses and Correspondence & Files, which their
+                  own items of #427 build, each dimmed until then.
                 -->
                 <TabStrip x:Name="DetailTabs" Margin="0,12,0,0"
                           AutomationProperties.Name="{x:Static vm:SubmissionsSection.DetailTabsName}">
-                  <TabStripItem x:Name="DecisionsTab" IsEnabled="False"
+                  <TabStripItem x:Name="DecisionsTab" IsSelected="True"
                                 Content="{x:Static vm:SubmissionsSection.DecisionsTabText}"
-                                ToolTip.Tip="{x:Static vm:SubmissionsSection.BuildingLine}"
-                                ToolTip.ShowOnDisabled="True"
-                                AutomationProperties.HelpText="{x:Static vm:SubmissionsSection.BuildingLine}"
                                 AutomationProperties.AutomationId="Manuscript.Submissions.Decisions" />
                   <TabStripItem x:Name="ReviewerResponsesTab" IsEnabled="False"
                                 Content="{x:Static vm:SubmissionsSection.ResponsesTabText}"
@@ -209,8 +208,7 @@
                                 AutomationProperties.AutomationId="Manuscript.Submissions.Correspondence" />
                 </TabStrip>
                 <Border Classes="hairline" />
-                <TextBlock x:Name="DetailTabsLine" Classes="submissions-info" Margin="0,8,0,0"
-                           Text="{x:Static vm:SubmissionsSection.BuildingLine}" />
+                <decisions:DecisionsView x:Name="DecisionsPanel" DataContext="{Binding Decisions}" />
               </StackPanel>
 
               <!-- Record / Edit Journal Submission (AddSubmissionForm.vb), in place of the header. -->

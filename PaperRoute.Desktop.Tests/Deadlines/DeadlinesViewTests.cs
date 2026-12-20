@@ -51,8 +51,8 @@ public sealed class DeadlinesViewTests : StorageCheckedTests
         }
     }
 
-    // The page on the example: title, line, filter, the two commands still
-    // to come (off, saying so), the four counts, the chips, the four groups
+    // The page on the example: title, line, filter, Export Calendar... and
+    // + Add Reminder (on, DEADLINEREMIND), the four counts, the chips, the four groups
     // and their rows, each named for a screen reader; in Light and in Dark.
     [TestMethod]
     public void TheExampleOpensWithEveryPartNamed()
@@ -75,10 +75,10 @@ public sealed class DeadlinesViewTests : StorageCheckedTests
 
                 foreach (string name in new[] { "ExportCalendar", "AddReminder" })
                 {
-                    Button command = Find<Button>(view, name);
-                    Assert.IsFalse(command.IsEffectivelyEnabled, $"{name} comes with a later step.");
-                    Assert.AreEqual(DeadlineWords.BeingBuilt, AutomationProperties.GetHelpText(command));
+                    Assert.IsTrue(Find<Button>(view, name).IsEffectivelyEnabled, $"{name} is off on the example.");
                 }
+
+                Assert.AreEqual(DeadlineWords.ExportCalendarHelp, AutomationProperties.GetHelpText(Find<Button>(view, "ExportCalendar")));
 
                 Assert.AreEqual("Add Reminder", AutomationProperties.GetName(Find<Button>(view, "AddReminder")));
                 Assert.AreEqual("At a glance", AutomationProperties.GetName(Find<ItemsControl>(view, "Glance")));

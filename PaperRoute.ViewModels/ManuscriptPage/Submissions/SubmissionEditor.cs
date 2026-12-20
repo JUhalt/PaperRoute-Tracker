@@ -167,10 +167,13 @@ public sealed partial class SubmissionEditor : ObservableObject
         _ => NewUnfinished,
     };
 
-    // Record and Save's line: today's question (EditManuscriptForm.vb:4310-4330).
-    public string StepLine => RequestedStage is PaperStage stage
-        ? "PaperRoute ties " + BoardRulesStage(stage) + " to an active Journal Submission record." + Environment.NewLine + Environment.NewLine + "Record the submission details now?"
-        : string.Empty;
+    // Record and Save's line: today's question (EditManuscriptForm.vb:4310-4330);
+    // for a stage that needs a decision, today's "Record the submission
+    // first?" (:4366-4379), whose Save then opens the decision (DECISIONS).
+    public string StepLine => RequestedStage is not PaperStage stage ? string.Empty
+        : ManuscriptStagePolicyService.GetRequirement(stage) == ManuscriptStageWorkflowRequirement.ActiveSubmission
+            ? "PaperRoute ties " + BoardRulesStage(stage) + " to an active Journal Submission record." + Environment.NewLine + Environment.NewLine + "Record the submission details now?"
+            : Decisions.DecisionTexts.RecordSubmissionFirst;
 
     public bool HasStepLine => StepLine.Length > 0;
 

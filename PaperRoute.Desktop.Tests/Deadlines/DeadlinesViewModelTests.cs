@@ -262,7 +262,7 @@ public sealed class DeadlinesViewModelTests : StorageCheckedTests
             string.Join(", ", row.Actions.Select(action => action.Text + (action.MenuOnly ? " (menu)" : string.Empty)));
 
         Assert.AreEqual("Open, Postpone..., Clear Follow-up... (menu)", Describe(harness.Row("Follow up with Journal of Tests")));
-        Assert.AreEqual("Done, Postpone..., Edit Reminder... (menu), Open Manuscript (menu)", Describe(harness.Row("Draft the cover letter")));
+        Assert.AreEqual("Done, Postpone..., Edit Reminder... (menu), Delete Reminder... (menu), Open Manuscript (menu)", Describe(harness.Row("Draft the cover letter")));
         Assert.AreEqual("Open, Postpone...", Describe(harness.Row("Revision due")));
         Assert.AreEqual("Set Deadline..., Open", Describe(harness.Row("Revision has no deadline")));
         Assert.AreEqual("Open Manuscript (menu)", Describe(harness.Row("Thank the reviewers")));
@@ -275,8 +275,8 @@ public sealed class DeadlinesViewModelTests : StorageCheckedTests
         Assert.AreEqual(DeadlineActionKind.OpenManuscript, harness.Row("Thank the reviewers").Primary?.Kind, "A done row's one action is Enter's.");
 
         DeadlineActionViewModel edit = harness.Row("Draft the cover letter").Action(DeadlineActionKind.EditReminder);
-        Assert.IsFalse(edit.IsEnabled, "Edit Reminder comes with a later step.");
-        Assert.AreEqual("This action is being built in issue #432.", edit.WhyOff);
+        Assert.IsFalse(edit.IsEnabled, "Edit Reminder writes, and this library is read-only.");
+        Assert.AreEqual(LibraryWrites.ReadOnlyLine, edit.WhyOff);
     }
 
     // RefreshDeadlineChips (:220-240) and the chips' clicks (:183-187): each
