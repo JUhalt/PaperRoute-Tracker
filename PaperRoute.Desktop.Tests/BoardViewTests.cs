@@ -812,7 +812,7 @@ public sealed class BoardViewTests : StorageCheckedTests
     // welcome links to the Quick Start; the example link is left out of the
     // example window (Form1.Welcome.vb:215). Import Existing Work, and the
     // BibTeX or RIS and Spreadsheet chips, open Import & Export (shell design
-    // B6b); in the trial the welcome's other buttons give notices and Add is
+    // B6b); Read the Quick Start gives the notice F1 gives, and Add is
     // disabled (d1 1.2).
     [TestMethod]
     public void H1_AnEmptyLibraryShowsTheWelcomeUntilTheFirstManuscript()
