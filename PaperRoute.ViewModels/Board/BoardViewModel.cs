@@ -15,7 +15,7 @@ namespace PaperRoute.ViewModels.Board;
 // The cards' commands (step 9) are here, as d1 3.3 lists them: opening a card
 // opens its manuscript and View route opens it at its Route section (shell
 // design B10), and the tag strip puts a card's first tag in the search. View
-// in Deadlines and the welcome's two page links open their pages (shell
+// in Deadlines and the welcome's page links open their pages (shell
 // design B6b); the welcome's other buttons and links give the trial's
 // notices. A shelf is realized (its cards made by the view) when it is first
 // shown (d1 4.4).
@@ -366,6 +366,8 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
 
     // The welcome's links to a page (Form1.Welcome.vb:104-107, 241-243):
     // Import Existing Work opens Import & Export, ORCID works the Library.
+    // The BibTeX or RIS and Spreadsheet chips start today's imports
+    // (:126-127); here they open Import & Export, where those imports live.
     [RelayCommand]
     private async Task OpenPageAsync(PageKey? page)
     {
@@ -431,7 +433,7 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
     }
 
     // The welcome's buttons and links (d1 1.2): "<subject> is not part of the
-    // trial." The view names the subject: "Import & Export", "The Library".
+    // trial." The view names the subject: "The User Guide".
     [RelayCommand]
     private void NotInTrial(string? subject)
     {

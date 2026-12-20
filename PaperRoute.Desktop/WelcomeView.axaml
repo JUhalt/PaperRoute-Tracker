@@ -10,7 +10,9 @@
     (Form1.Welcome.vb:37-221): it replaces the whole Board, header included,
     while the library has no manuscripts. Its texts are today's. Import
     Existing Work opens Import & Export and ORCID works the Library, as today
-    (shell design B6b); Add Manuscript, and the Paste a title page chip as
+    (shell design B6b); the BibTeX or RIS and Spreadsheet chips, which start
+    today's imports (:126-127), open Import & Export, where those imports
+    live; Add Manuscript, and the Paste a title page chip as
     today's (:124), open the new-manuscript page (#425), and are off, saying
     why, on a library that cannot be saved now; every
     other button and link gives the trial's notice (d1 1.2);
@@ -53,11 +55,11 @@
         <Button Classes="quiet compact" Margin="0,0,8,6" Content="ORCID works"
                 Command="{Binding OpenPageCommand}" CommandParameter="{x:Static shell:PageKey.Library}"
                 AutomationProperties.HelpText="Start by importing: ORCID works" />
-        <Button Classes="quiet compact" Margin="0,0,8,6" Content="BibTeX or RIS"
-                Command="{Binding NotInTrialCommand}" CommandParameter="Import &amp; Export"
+        <Button x:Name="WelcomeBibliography" Classes="quiet compact" Margin="0,0,8,6" Content="BibTeX or RIS"
+                Command="{Binding OpenPageCommand}" CommandParameter="{x:Static shell:PageKey.ImportExport}"
                 AutomationProperties.HelpText="Start by importing: BibTeX or RIS" />
-        <Button Classes="quiet compact" Margin="0,0,8,6" Content="Spreadsheet"
-                Command="{Binding NotInTrialCommand}" CommandParameter="Import &amp; Export"
+        <Button x:Name="WelcomeSpreadsheet" Classes="quiet compact" Margin="0,0,8,6" Content="Spreadsheet"
+                Command="{Binding OpenPageCommand}" CommandParameter="{x:Static shell:PageKey.ImportExport}"
                 AutomationProperties.HelpText="Start by importing: Spreadsheet" />
       </WrapPanel>
 
