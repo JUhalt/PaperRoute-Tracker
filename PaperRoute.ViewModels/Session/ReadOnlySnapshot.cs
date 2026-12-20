@@ -64,11 +64,24 @@ public static class ReadOnlySnapshot
     // The real profile's default storage folders: the data roots under
     // %LOCALAPPDATA% and the managed-library roots under Documents, for both
     // profiles, current and legacy. Paths only; nothing is read.
-    public static IReadOnlyList<string> DefaultStorageRoots()
+    //
+    // Each parent is asked for without the system's check that it exists
+    // (SpecialFolderOption.DoNotVerify, #413): macOS and Linux answer an
+    // empty string for a folder not made yet, such as ~/Documents on a fresh
+    // profile, and Windows for a redirected folder missing right now, so a
+    // default root there went unrefused, to be written into once the folder
+    // appeared. On a Mac the data root is ~/Library/Application
+    // Support/PaperRoute. A refused folder that does not exist costs nothing.
+    public static IReadOnlyList<string> DefaultStorageRoots() => DefaultStorageRoots(Environment.GetFolderPath);
+
+    // The same, with the system's answer given: tests play a profile whose
+    // folders are not made yet.
+    internal static IReadOnlyList<string> DefaultStorageRoots(Func<Environment.SpecialFolder, Environment.SpecialFolderOption, string> ask)
     {
+        ArgumentNullException.ThrowIfNull(ask);
         var roots = new List<string>();
-        AddUnder(roots, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), s_dataFolderNames);
-        AddUnder(roots, Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), s_managedFolderNames);
+        AddUnder(roots, ask(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), s_dataFolderNames);
+        AddUnder(roots, ask(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify), s_managedFolderNames);
         return roots;
     }
 

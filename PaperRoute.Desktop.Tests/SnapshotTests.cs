@@ -122,16 +122,17 @@ public sealed class SnapshotTests : StorageCheckedTests
     {
         string probe = "trial-refusal-probe-" + Guid.NewGuid().ToString("N");
 
-        // A system that reports no Documents folder (a Linux CI runner) has no
-        // default managed-library folder to refuse, as in DefaultStorageRoots.
+        // Each parent asked for without the check that it exists, as
+        // DefaultStorageRoots asks (#413): a runner whose Documents folder is
+        // not made yet still has the default managed-library folder refused.
         var sources = new List<string>();
-        string localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
         if (!string.IsNullOrEmpty(localData))
         {
             sources.Add(Path.Combine(localData, "PaperRoute", probe));
         }
 
-        string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify);
         if (!string.IsNullOrEmpty(documents))
         {
             sources.Add(Path.Combine(documents, "PaperRoute Library", probe));
@@ -339,11 +340,12 @@ public sealed class SnapshotTests : StorageCheckedTests
         CollectionAssert.AreEqual(before, SourceState(profile), "Nothing in the refused folder changed.");
 
         // The default roots: the data folder under the local data folder and
-        // the managed library under Documents, each only when the system
-        // reports that parent (a Linux CI runner reports no Documents folder).
+        // the managed library under Documents, each parent asked for without
+        // the check that it exists (#413), so a runner whose Documents folder
+        // is not made yet has that root refused too.
         IReadOnlyList<string> defaults = ReadOnlySnapshot.DefaultStorageRoots();
-        string localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        string localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+        string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify);
         var expected = new List<string>();
         if (!string.IsNullOrEmpty(localData))
         {
