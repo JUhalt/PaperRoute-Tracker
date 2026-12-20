@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:dl="using:PaperRoute.ViewModels.Deadlines"
              xmlns:view="using:PaperRoute.Desktop.Deadlines"
+             xmlns:reminders="using:PaperRoute.Desktop.Deadlines.Reminders"
              x:Class="PaperRoute.Desktop.Deadlines.DeadlineRowView"
              x:DataType="dl:DeadlineRowViewModel"
              Classes="deadline-row"
@@ -19,7 +20,7 @@
     buttons line up down the list). The row itself is the stop: its buttons
     and ⋯ are no tab stops, and the menu key opens every action. The menus are
     declared here, as the Board's card declares its own (CardView.axaml). The date choices
-    of Postpone open under the row's line, inside the card.
+    of Postpone, a reminder's editor and Mark Published open under the row's line, inside the card.
   -->
   <Panel>
     <Border x:Name="Card" Classes="card striped deadline-card">
@@ -114,6 +115,14 @@
           <Panel IsVisible="{Binding IsPostponing}">
             <view:DeadlinePostponeView x:Name="PostponeChoices" DataContext="{Binding Postpone}" />
           </Panel>
+
+          <!-- Edit Reminder... and Mark Published..., inline (DEADLINEREMIND): one at a time. -->
+          <Border Classes="deadline-postpone" IsVisible="{Binding IsEditing}">
+            <reminders:ReminderEditorView x:Name="RowEditor" DataContext="{Binding Editor}" />
+          </Border>
+          <Border Classes="deadline-postpone" IsVisible="{Binding IsMarking}">
+            <reminders:MarkPublishedView x:Name="RowMarking" DataContext="{Binding Marking}" />
+          </Border>
         </StackPanel>
       </Panel>
     </Border>

@@ -24,7 +24,8 @@ namespace PaperRoute.ViewModels.Deadlines;
 // Every action that changes a record changes the record that owns the row,
 // in place, and saves the library through LibrarySaveReport.ChangeAndSaveAsync
 // (Postpone and Set Deadline through the date choices inline in the row,
-// Clear Follow-up after its question, Done); a refused save takes the change
+// Clear Follow-up after its question, Done; the reminders, the calendar export
+// and the publication matches are DeadlinesViewModel.Reminders.cs's); a refused save takes the change
 // back, so the row stays as it was. On a library that cannot be saved, and
 // while library work runs, those actions are off and say why with the
 // read-only rule's line (LibraryWrites.WhyNotNow). Open goes through the
@@ -119,9 +120,6 @@ public sealed partial class DeadlinesViewModel : ObservableObject, IPage
 
     public string AddReminderName => DeadlineWords.AddReminderName;
 
-    // Add Reminder and Export Calendar come with a later step of #432: off, saying so.
-    public string BeingBuilt => DeadlineWords.BeingBuilt;
-
     // All, Revisions, Follow-ups, Reminders, Preparation, Publications.
     public IReadOnlyList<DeadlineChipViewModel> Chips { get; }
 
@@ -163,6 +161,7 @@ public sealed partial class DeadlinesViewModel : ObservableObject, IPage
         }
 
         ClosePostpone(notify: false);
+        CloseReminderPanels();
         Fill(resetPosition: true);
         VisitStarted?.Invoke(this, EventArgs.Empty);
     }
@@ -173,6 +172,7 @@ public sealed partial class DeadlinesViewModel : ObservableObject, IPage
         _services.Busy.PropertyChanged -= OnBusyChanged;
         _listening = false;
         ClosePostpone(notify: false);
+        CloseReminderPanels();
     }
 
     // The keyboard's stop moved (an arrow key, Home, End, a click): it is the current one.
@@ -228,6 +228,7 @@ public sealed partial class DeadlinesViewModel : ObservableObject, IPage
     {
         ArgumentNullException.ThrowIfNull(row);
         ClosePostpone(notify: true);
+        CloseRowPanels(notify: true);
         var choices = new DeadlinePostponeViewModel(this, row.Item, _session.Today);
         choices.WhyOff = LibraryWrites.WhyNotNow(_services);
         _postponing = choices;
@@ -265,6 +266,7 @@ public sealed partial class DeadlinesViewModel : ObservableObject, IPage
                 await CompleteAsync(item);
                 break;
             default:
+                await RunMoreAsync(action);
                 break;
         }
     }
@@ -369,15 +371,19 @@ public sealed partial class DeadlinesViewModel : ObservableObject, IPage
                 choices.WhyOff = LibraryWrites.WhyNotNow(_services);
             }
         }
+
+        UpdateReminderStates();
     }
 
     private void UpdateAction(DeadlineActionViewModel action) => action.SetWhyOff(WhyOff(action));
 
-    // Why an action is off now: a later step builds it; it writes, and the
-    // read-only rule says no now; it opens a page, and library work runs (the
-    // navigator refuses every move then). Empty when it can act.
+    // Why an action is off now: a later step builds it; Review Match on a
+    // match with no address; it writes, and the read-only rule says no now;
+    // it opens a page or a browser, and library work runs (the navigator
+    // refuses every move then). Empty when it can act.
     private string WhyOff(DeadlineActionViewModel action) =>
         !action.IsBuilt ? DeadlineWords.BeingBuilt
+        : ReviewMatchWhyOff(action) is { Length: > 0 } noAddress ? noAddress
         : action.Writes ? LibraryWrites.WhyNotNow(_services)
         : _services.Busy.IsLibraryBusy ? LibrarySaveReport.SavingText
         : string.Empty;
@@ -487,6 +493,7 @@ public sealed partial class DeadlinesViewModel : ObservableObject, IPage
             _postponingKey = null;
         }
 
+        KeepRowPanels(rows);
         Refilling?.Invoke(this, EventArgs.Empty);
         Entries = entries;
         UpdateActions();

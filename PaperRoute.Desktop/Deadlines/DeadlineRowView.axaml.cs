@@ -238,7 +238,8 @@ public partial class DeadlineRowView : UserControl
     // A press focuses the row; the second press of a double-click runs its
     // first action (DeadlineList.vb:883-893), there rather than on the
     // toolkit's double tap, so that the library save's wait holds it (design
-    // W-2). A press on the row's buttons or in its date choices is theirs.
+    // W-2). A press on the row's buttons, in its date choices, its reminder's
+    // editor or Mark Published is theirs.
     private void OnRowPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (IsInChoices(e.Source) || (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null)
@@ -261,5 +262,8 @@ public partial class DeadlineRowView : UserControl
         }
     }
     private static bool IsInChoices(object? source) =>
-        source is Visual visual && visual.FindAncestorOfType<DeadlinePostponeView>(includeSelf: true) is not null;
+        source is Visual visual
+        && (visual.FindAncestorOfType<DeadlinePostponeView>(includeSelf: true) is not null
+            || visual.FindAncestorOfType<Reminders.ReminderEditorView>(includeSelf: true) is not null
+            || visual.FindAncestorOfType<Reminders.MarkPublishedView>(includeSelf: true) is not null);
 }

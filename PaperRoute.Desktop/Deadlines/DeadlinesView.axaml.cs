@@ -33,6 +33,7 @@ public partial class DeadlinesView : UserControl
         DataContextChanged += (_, _) => Attach(DataContext as DeadlinesViewModel);
         DetachedFromVisualTree += (_, _) => Attach(null);
         AttachedToVisualTree += (_, _) => Attach(DataContext as DeadlinesViewModel);
+        AttachedToVisualTree += (_, _) => GiveLauncher();
     }
 
     // The control a stop is drawn as: a row, or the Done line's link.
@@ -85,6 +86,7 @@ public partial class DeadlinesView : UserControl
             _page.PropertyChanged -= OnPageChanged;
             _page.PostponeOpened -= OnPostponeOpened;
             _page.PostponeClosed -= OnPostponeClosed;
+            DetachReminders(_page);
         }
 
         _page = page;
@@ -95,6 +97,7 @@ public partial class DeadlinesView : UserControl
             _page.PropertyChanged += OnPageChanged;
             _page.PostponeOpened += OnPostponeOpened;
             _page.PostponeClosed += OnPostponeClosed;
+            AttachReminders(_page);
         }
     }
 

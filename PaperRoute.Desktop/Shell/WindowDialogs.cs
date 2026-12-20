@@ -107,4 +107,34 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
         bool yes = await new PaperRoute.Desktop.Startup.RestoreConfirmationWindow(confirmation).ShowDialog<bool>(Owner);
         return yes && confirmation.IsConfirmed;
     }
+
+    // == Deadlines: Export Calendar's save picker (#432, build 17, DEADLINEREMIND) ==
+
+    // The system's save picker, which asks before it replaces a file, with
+    // today's title, filter and name (Form1.Deadlines.vb:568-576).
+    public async Task<string?> ChooseCalendarFileAsync(string suggestedName)
+    {
+        if (!Owner.IsVisible)
+        {
+            return null;
+        }
+
+        Avalonia.Platform.Storage.IStorageFile? file = await Owner.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        {
+            Title = ViewModels.Deadlines.Reminders.ReminderEditWords.PickerTitle,
+            SuggestedFileName = suggestedName,
+            DefaultExtension = "ics",
+            FileTypeChoices =
+            [
+                new Avalonia.Platform.Storage.FilePickerFileType(ViewModels.Deadlines.Reminders.ReminderEditWords.CalendarFileType)
+                {
+                    Patterns = ["*.ics"],
+                    AppleUniformTypeIdentifiers = ["com.apple.ical.ics"],
+                    MimeTypes = ["text/calendar"],
+                },
+            ],
+            ShowOverwritePrompt = true,
+        });
+        return file is null ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(file);
+    }
 }
