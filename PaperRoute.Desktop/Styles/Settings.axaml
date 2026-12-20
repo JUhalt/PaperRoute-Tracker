@@ -37,8 +37,10 @@
   <Style Selector="TextBlock.settings-suffix">
     <Setter Property="Margin" Value="8,0,0,0" />
   </Style>
+  <!-- The box's own text box takes its text colour from the box (Fluent's template), so the box carries the token. -->
   <Style Selector="NumericUpDown.settings-number">
     <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     <Setter Property="MinHeight" Value="{DynamicResource ControlMinHeight}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="VerticalAlignment" Value="Center" />
