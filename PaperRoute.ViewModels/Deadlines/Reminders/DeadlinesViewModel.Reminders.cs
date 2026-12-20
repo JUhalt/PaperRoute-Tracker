@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PaperRoute.ViewModels.Deadlines.Reminders;
+using PaperRoute.ViewModels.Notices;
 using PaperRoute.ViewModels.Online;
 using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Session;
@@ -30,6 +31,9 @@ public sealed partial class DeadlinesViewModel
     // The editor or Mark Published open in a row, kept across fills by their row's key.
     private ReminderEditorViewModel? _rowEditor;
     private MarkPublishedViewModel? _marking;
+
+    // The unsaved-reminder notice is in the strip.
+    private bool _unsavedShown;
 
     // The add row, while it is open.
     [ObservableProperty]
@@ -74,11 +78,23 @@ public sealed partial class DeadlinesViewModel
     // (the view gives it); a test gives a stand-in. None: nothing opens.
     public IPlatformActions? Platform { get; set; }
 
+    // The leave guard: an add row or a reminder's editor with changes keeps
+    // the page, and the notice offers Save and Discard, as the Journals page
+    // does; today's window was modal, so nothing else could be done while it
+    // held a reminder not yet saved.
+    public ValueTask<bool> CanLeaveAsync() => ValueTask.FromResult(!HoldsUnsaved(rowsOnly: false));
+
     // Opens Edit Reminder inside a reminder's row.
     public void OpenEditReminder(DeadlineRowViewModel row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        if (FindReminder(row.Item) is not ({ } manuscript, { } reminder))
+        if (_rowEditor is { } open && open.RowKey == row.Key && row.IsEditing)
+        {
+            RowPanelOpened?.Invoke(this, row);
+            return;
+        }
+
+        if (HoldsUnsaved(rowsOnly: true) || FindReminder(row.Item) is not ({ } manuscript, { } reminder))
         {
             return;
         }
@@ -99,7 +115,7 @@ public sealed partial class DeadlinesViewModel
     public void OpenMarkPublished(DeadlineRowViewModel row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        if (FindMatch(row.Item) is not ({ } manuscript, { } match))
+        if (HoldsUnsaved(rowsOnly: true) || FindMatch(row.Item) is not ({ } manuscript, { } match))
         {
             return;
         }
@@ -186,7 +202,11 @@ public sealed partial class DeadlinesViewModel
                         return null;
                     }
 
+                    // Its done state as the record holds it now: Done may
+                    // have been pressed on its row while the editor was open.
                     ManuscriptReminder before = reminders[at];
+                    written.IsCompleted = before.IsCompleted;
+                    written.CompletedDate = before.CompletedDate;
                     reminders[at] = written;
                     return () =>
                     {
@@ -281,6 +301,18 @@ public sealed partial class DeadlinesViewModel
     {
         UpdateReminderStates();
         if (!CanAddReminder())
+        {
+            return;
+        }
+
+        // An add row with changes stays as it is; the keyboard goes back to it.
+        if (Adding is { IsEdited: true })
+        {
+            AddOpened?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        if (HoldsUnsaved(rowsOnly: true))
         {
             return;
         }
@@ -388,6 +420,12 @@ public sealed partial class DeadlinesViewModel
             return;
         }
 
+        // Its editor, if open, has nothing left to save.
+        if (_rowEditor?.Existing is { } editing && editing.Id == reminder.Id)
+        {
+            CloseRowPanels(notify: false);
+        }
+
         Fill();
     }
 
@@ -486,14 +524,17 @@ public sealed partial class DeadlinesViewModel
         }
     }
 
-    // A fill keeps a row's editor or Mark Published on its row's record; they close when it is gone.
+    // A fill keeps a row's editor or Mark Published on its row's record; they
+    // close when it is gone, but an editor with changes is kept, unseen, until
+    // its row shows again (a chip or the filter hid it) or it is saved or
+    // discarded from the unsaved notice.
     private void KeepRowPanels(List<DeadlineRowViewModel> rows)
     {
         if (_rowEditor is { RowKey: { } editorKey } editor && rows.FirstOrDefault(row => row.Key == editorKey) is { } edited)
         {
             edited.Editor = editor;
         }
-        else
+        else if (_rowEditor is not { IsEdited: true })
         {
             _rowEditor = null;
         }
@@ -523,6 +564,7 @@ public sealed partial class DeadlinesViewModel
         }
 
         Adding = null;
+        WithdrawUnsaved();
         if (notify)
         {
             AddClosed?.Invoke(this, EventArgs.Empty);
@@ -531,6 +573,11 @@ public sealed partial class DeadlinesViewModel
 
     private void CloseRowPanels(bool notify)
     {
+        if (_rowEditor is not null)
+        {
+            WithdrawUnsaved();
+        }
+
         _rowEditor = null;
         _marking = null;
         foreach (DeadlineRowViewModel row in Rows.Where(row => row.IsEditing || row.IsMarking).ToList())
@@ -541,6 +588,47 @@ public sealed partial class DeadlinesViewModel
             {
                 RowPanelClosed?.Invoke(this, row);
             }
+        }
+    }
+
+    // An editor with changes that the step asked for would close: the add
+    // row's (only when leaving the page) or a row's. Then the notice offers
+    // its Save and Discard, the keyboard goes back to it, and the step waits.
+    private bool HoldsUnsaved(bool rowsOnly)
+    {
+        ReminderEditorViewModel? editor =
+            !rowsOnly && Adding is { IsEdited: true } adding ? adding
+            : _rowEditor is { IsEdited: true } edited ? edited
+            : null;
+        if (editor is null)
+        {
+            return false;
+        }
+
+        _services.Interactions.Show(new StandingNotice(
+            ReminderEditWords.UnsavedNoticeKey,
+            ReminderEditWords.UnsavedNotice,
+            NoticeKind.Warning,
+            [new NoticeAction(ReminderEditWords.SaveAction, editor.SaveCommand), new NoticeAction(ReminderEditWords.DiscardAction, editor.CancelCommand)]));
+        _unsavedShown = true;
+        if (ReferenceEquals(editor, Adding))
+        {
+            AddOpened?.Invoke(this, EventArgs.Empty);
+        }
+        else if (Rows.FirstOrDefault(row => ReferenceEquals(row.Editor, editor)) is { } row)
+        {
+            RowPanelOpened?.Invoke(this, row);
+        }
+
+        return true;
+    }
+
+    private void WithdrawUnsaved()
+    {
+        if (_unsavedShown)
+        {
+            _unsavedShown = false;
+            _services.Interactions.Withdraw(ReminderEditWords.UnsavedNoticeKey);
         }
     }
 

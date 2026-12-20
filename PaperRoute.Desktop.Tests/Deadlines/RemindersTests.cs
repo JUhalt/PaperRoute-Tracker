@@ -148,13 +148,12 @@ public sealed class RemindersTests : StorageCheckedTests
 
         public void Notice(string text) => Notices.Add(text);
 
-        public void Show(StandingNotice notice)
-        {
-        }
+        // The standing notices in the strip now, by key.
+        public Dictionary<string, StandingNotice> Standing { get; } = [];
 
-        public void Withdraw(string key)
-        {
-        }
+        public void Show(StandingNotice notice) => Standing[notice.Key] = notice;
+
+        public void Withdraw(string key) => Standing.Remove(key);
     }
 
     // Answers every question with one choice and the calendar's picker with
@@ -367,6 +366,84 @@ public sealed class RemindersTests : StorageCheckedTests
         harness.Show();
         Assert.IsFalse(harness.Page.Rows.Any(row => row.IsEditing), "A new visit starts with none open.");
         Assert.AreEqual(0, harness.Session.SavesAsked);
+    }
+
+    // Today's reminder window was modal (ReminderEditForm.vb): nothing else
+    // could be done while it held a reminder not yet saved. Changes in the
+    // add row or a row's editor keep the page (the leave guard) with a notice
+    // offering Save and Discard; + Add Reminder again, Postpone and another
+    // row's editor wait the same way; a chip that hides the edited row keeps
+    // its changes; Done pressed meanwhile stays done when the edit is saved.
+    [TestMethod]
+    public void UnsavedChangesKeepThePageAndOfferSaveOrDiscard()
+    {
+        var harness = new Harness(Library()).Saving(SaveOutcome.Saved(null));
+        harness.Show();
+        DeadlinesViewModel page = harness.Page;
+        Assert.IsTrue(LeaveAllowed(page), "Nothing open: the page may be left.");
+
+        page.AddReminderCommand.Execute(null);
+        ReminderEditorViewModel adding = page.Adding!;
+        Assert.IsTrue(LeaveAllowed(page), "An untouched add row holds nothing.");
+        adding.ReminderText = "Typed, not saved";
+        Assert.IsFalse(LeaveAllowed(page), "Changes in the add row keep the page.");
+        StandingNotice notice = harness.Log.Standing[ReminderEditWords.UnsavedNoticeKey];
+        Assert.AreEqual("Your reminder is not saved. Save it, or discard it, before you go on.", notice.Text);
+        CollectionAssert.AreEqual(new[] { "Save", "Discard" }, notice.Actions.Select(action => action.Label).ToArray());
+        Assert.AreSame(adding.SaveCommand, notice.Actions[0].Command);
+        Assert.AreSame(adding.CancelCommand, notice.Actions[1].Command);
+        page.AddReminderCommand.Execute(null);
+        Assert.AreSame(adding, page.Adding, "+ Add Reminder again keeps what was typed.");
+        Harness.Wait(adding.SaveCommand.ExecuteAsync(null));
+        Assert.IsNull(page.Adding);
+        Assert.IsFalse(harness.Log.Standing.ContainsKey(ReminderEditWords.UnsavedNoticeKey), "Saved: the notice went.");
+        Assert.IsTrue(harness.Session.Library.SelectMany(manuscript => manuscript.Reminders).Any(reminder => reminder.Title == "Typed, not saved"));
+
+        harness.Run("Draft the cover letter", DeadlineActionKind.EditReminder);
+        ReminderEditorViewModel editor = harness.Row("Draft the cover letter").Editor!;
+        editor.Notes = "Changed notes";
+        harness.Run("Outline the pilot study", DeadlineActionKind.Postpone);
+        Assert.IsFalse(harness.Row("Outline the pilot study").IsPostponing, "Postpone waits for the editor's changes.");
+        harness.Run("Outline the pilot study", DeadlineActionKind.EditReminder);
+        Assert.IsFalse(harness.Row("Outline the pilot study").IsEditing, "So does another row's editor.");
+        Assert.AreSame(editor, harness.Row("Draft the cover letter").Editor);
+        Assert.IsTrue(harness.Log.Standing.ContainsKey(ReminderEditWords.UnsavedNoticeKey));
+        Assert.IsFalse(LeaveAllowed(page), "Changes in a row's editor keep the page.");
+
+        DeadlineChipViewModel publications = page.Chips.Single(chip => chip.Kind == DeadlineKind.Publication);
+        publications.ToggleCommand.Execute(publications);
+        Assert.IsFalse(page.Rows.Any(row => row.Title == "Draft the cover letter"), "The chip hid the edited row.");
+        publications.ToggleCommand.Execute(publications);
+        Assert.AreSame(editor, harness.Row("Draft the cover letter").Editor, "Its changes came back with it.");
+        Assert.AreEqual("Changed notes", editor.Notes);
+
+        harness.Run("Draft the cover letter", DeadlineActionKind.Done);
+        Assert.IsFalse(page.Rows.Any(row => row.Title == "Draft the cover letter"), "Done moved the row behind Show.");
+        Assert.IsFalse(LeaveAllowed(page), "The editor's changes are still kept.");
+        Harness.Wait(editor.SaveCommand.ExecuteAsync(null));
+        ManuscriptReminder saved = harness.Manuscript("Letter paper").Reminders.Single(reminder => reminder.Id == s_reminderId);
+        Assert.AreEqual("Changed notes", saved.Notes);
+        Assert.IsTrue(saved.IsCompleted, "Done pressed while the editor was open stays.");
+        Assert.AreEqual(Today, saved.CompletedDate);
+        Assert.AreEqual(3, harness.Session.SavesAsked, "The add, Done and the edit.");
+
+        harness.Run("Outline the pilot study", DeadlineActionKind.EditReminder);
+        ReminderEditorViewModel discarded = harness.Row("Outline the pilot study").Editor!;
+        discarded.ReminderText = "Never saved";
+        Assert.IsFalse(LeaveAllowed(page));
+        harness.Log.Standing[ReminderEditWords.UnsavedNoticeKey].Actions[1].Command.Execute(null);
+        Assert.IsFalse(harness.Row("Outline the pilot study").IsEditing, "Discard closed the editor.");
+        Assert.IsFalse(harness.Log.Standing.ContainsKey(ReminderEditWords.UnsavedNoticeKey), "Discarded: the notice went.");
+        Assert.IsTrue(LeaveAllowed(page));
+        Assert.AreEqual("Outline the pilot study", harness.Manuscript("pilot paper").Reminders[0].Title);
+        Assert.AreEqual(3, harness.Session.SavesAsked, "Discard saved nothing.");
+    }
+
+    private static bool LeaveAllowed(DeadlinesViewModel page)
+    {
+        Task<bool> leave = page.CanLeaveAsync().AsTask();
+        Harness.Wait(leave);
+        return leave.Result;
     }
 
     // The read-only rule (LibraryWrites): on a library that cannot be saved,

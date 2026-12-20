@@ -27,6 +27,9 @@ public sealed partial class ReminderEditorViewModel : ObservableObject
     private static readonly DateTime s_earliest = new(1753, 1, 1);
 
     private readonly DeadlinesViewModel _page;
+
+    // What the fields held as the editor opened, so IsEdited can tell.
+    private readonly (Guid? Manuscript, DateTime? DueDate, string Text, string Notes) _openedWith;
     private bool _checked;
 
     internal ReminderEditorViewModel(
@@ -53,7 +56,13 @@ public sealed partial class ReminderEditorViewModel : ObservableObject
             ReminderText = existing.Title ?? string.Empty;
             Notes = existing.Notes ?? string.Empty;
         }
+
+        _openedWith = (SelectedManuscript?.Id, DueDate, ReminderText, Notes);
     }
+
+    // The person changed a field since it opened: leaving the page, or
+    // opening another row's editor, would lose it (the page's leave guard).
+    public bool IsEdited => _openedWith != (SelectedManuscript?.Id, DueDate, ReminderText, Notes);
 
     // Raised when Save found a problem: the field's name (ManuscriptLabel or
     // ReminderLabel), so the view can put the keyboard there, as today's

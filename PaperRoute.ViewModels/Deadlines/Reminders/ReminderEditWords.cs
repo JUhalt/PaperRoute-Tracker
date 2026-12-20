@@ -58,6 +58,18 @@ public static class ReminderEditWords
 
     public const string CouldNotCreate = "PaperRoute could not create the calendar file.";
 
+    // An open add row or reminder editor with changes, when the page is left
+    // or another row's editor asked for (today's window was modal: nothing
+    // else could be done while it was open). Its notice offers Save and
+    // Discard, as the Journals page's does.
+    public const string UnsavedNoticeKey = "Deadlines.UnsavedReminder";
+
+    public const string UnsavedNotice = "Your reminder is not saved. Save it, or discard it, before you go on.";
+
+    public const string SaveAction = "Save";
+
+    public const string DiscardAction = "Discard";
+
     public static string DeleteQuestion(string title) =>
         "Delete the reminder \"" + title + "\"?"
         + Environment.NewLine + Environment.NewLine

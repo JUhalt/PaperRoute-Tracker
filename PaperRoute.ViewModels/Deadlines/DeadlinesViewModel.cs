@@ -227,6 +227,11 @@ public sealed partial class DeadlinesViewModel : ObservableObject, IPage
     public void OpenPostpone(DeadlineRowViewModel row)
     {
         ArgumentNullException.ThrowIfNull(row);
+        if (HoldsUnsaved(rowsOnly: true))
+        {
+            return;
+        }
+
         ClosePostpone(notify: true);
         CloseRowPanels(notify: true);
         var choices = new DeadlinePostponeViewModel(this, row.Item, _session.Today);
