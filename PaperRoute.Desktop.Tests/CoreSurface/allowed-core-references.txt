@@ -219,3 +219,7 @@ M:ManuscriptPipeline.Services.DeadlineService.SetDate(ManuscriptPipeline.Models.
 T:ManuscriptPipeline.Models.DeadlineGroup;in memory only: an enum of six groups (Models\DeadlineGroup.vb)
 T:ManuscriptPipeline.Models.DeadlineItem;in memory only: auto-properties (kind, group, dates, titles, record Ids, progress counts); no methods, no I/O (Models\DeadlineItem.vb)
 T:ManuscriptPipeline.Models.DeadlineKind;in memory only: an enum of five kinds (Models\DeadlineKind.vb)
+#
+# == Start-up reminder (#432, build 17, STARTREMINDER) ==
+M:ManuscriptPipeline.Services.ReminderService.CreateNotificationSummary(System.Collections.Generic.IEnumerable{ManuscriptPipeline.Models.ReminderOccurrence},System.Int32);1.0.x's words for the start-up reminder ("2 overdue, 1 due today. Open Deadlines in PaperRoute for details.") from the occurrences in memory: counts by status and string joins; no I/O (Services\ReminderService.vb:108-187)
+M:ManuscriptPipeline.Services.ReminderService.NotificationCandidates(System.Collections.Generic.IEnumerable{ManuscriptPipeline.Models.Manuscript},System.DateTime,System.Int32);the reminders and deadlines due by the session's day plus the chosen days ahead, overdue ones included (BuildOccurrences over the manuscripts in memory, filtered by date); no I/O (Services\ReminderService.vb:77-105)

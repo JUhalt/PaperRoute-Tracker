@@ -2,10 +2,12 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using ManuscriptPipeline.Services;
+using PaperRoute.Desktop.Platform;
 using PaperRoute.Desktop.Styles;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Keys;
 using PaperRoute.ViewModels.Platform;
+using PaperRoute.ViewModels.Reminders;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
 using PaperRoute.ViewModels.Startup;
@@ -191,8 +193,36 @@ public sealed class DesktopWindowStartup : IWindowStartupSteps
 
     public void ShowReminder()
     {
-        // #432 shows the start-up reminder here.
+        // == Start-up reminder (#432, build 17, STARTREMINDER): the notice, and on Windows the system notification ==
+        // When Settings' reminders at start are on and something is due, once
+        // a day (StartReminder); the system notification only on Windows, as
+        // 1.0.x's, taken away when the main window closes (today's
+        // InstallReminderNotificationCleanup, Form1.RemindersHelp.vb:101-119).
+        if (Shell is not { } shell || Window is not { } window)
+        {
+            return;
+        }
+
+        INotifier? notifier = IsWindows() ? Notifier(window) : null;
+        if (notifier is IDisposable owned)
+        {
+            window.Closed += (_, _) => owned.Dispose();
+        }
+
+        Reminder = new StartReminder(shell.Services, notifier);
+        _ = Reminder.ShowAtStart();
     }
+
+    // == Start-up reminder (#432, build 17, STARTREMINDER): the system and its notifier, which a test gives ==
+    // Whether this is Windows, the one system 1.0.x notified on, and the
+    // system notification over the main window: the running system's and
+    // the real one (DesktopPlatform.NotifierFor) in a real start.
+    public Func<bool> IsWindows { get; set; } = OperatingSystem.IsWindows;
+
+    public Func<MainWindow, INotifier?> Notifier { get; set; } = window => DesktopPlatform.NotifierFor(window, OperatingSystem.IsWindows());
+
+    // The start's reminder, once ShowReminder has run.
+    public StartReminder? Reminder { get; private set; }
 
     public void CheckForUpdates()
     {
