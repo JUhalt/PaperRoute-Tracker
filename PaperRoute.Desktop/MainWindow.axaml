@@ -83,13 +83,14 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <!-- Commands at the foot: Online, Settings, Help, under a rule (Form1.Shell.vb:255-301). -->
+        <!-- Commands at the foot: Online, Settings, Help, under a rule (Form1.Shell.vb:255-301).
+             Settings is drawn current while its page shows, by whatever way it was opened (shell design 6, class "current"). -->
         <StackPanel Grid.Row="2">
           <Border Classes="rail-rule" />
           <ItemsControl x:Name="RailCommands" ItemsSource="{Binding RailCommands}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:RailItemViewModel">
-                <Button Classes="rail"
+                <Button Classes="rail" Classes.current="{Binding IsCurrent}"
                         Command="{Binding Command}"
                         ToolTip.Tip="{Binding ToolTip}"
                         AutomationProperties.AutomationId="{Binding AutomationId}"
