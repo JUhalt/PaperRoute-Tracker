@@ -116,31 +116,58 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
 
     partial void FrameChangedForNewManuscript(string? property);
 
-    // The working copy itself is the frame's; the section reads it.
-    public void Attach(WorkingCopy copy) => Refresh();
+    // == Revision deadline: Set / Edit... and the decision editor in place (#427, build 12, DECISIONS) ==
+    partial void RefreshRevisionDeadlineEditing();
+
+    partial void HasPendingInRevisionDeadline(ref bool pending);
+
+    partial void ApplyPendingOfRevisionDeadline(PendingUse use);
+
+    partial void ClearPendingOfRevisionDeadline();
+
+    partial void ProblemsOfRevisionDeadline(List<FieldProblem> found);
+
+    // The working copy itself is the frame's; the section reads it. A new
+    // record, a discard or a save closes the deadline's editor.
+    public void Attach(WorkingCopy copy)
+    {
+        ClearPendingOfRevisionDeadline();
+        Refresh();
+    }
 
     public void Refresh()
     {
         OnPropertyChanged(nameof(SelectedStage));
         RefreshOverviewCards();
         RefreshNewManuscript();
+        RefreshRevisionDeadlineEditing();
     }
 
     public bool HasPendingInput()
     {
         bool pending = false;
         HasPendingInOverviewCards(ref pending);
+        HasPendingInRevisionDeadline(ref pending);
         return pending;
     }
 
-    public void ApplyPending(Manuscript target, PendingUse use) => ApplyPendingOfOverviewCards(target, use);
+    public void ApplyPending(Manuscript target, PendingUse use)
+    {
+        ApplyPendingOfOverviewCards(target, use);
+        ApplyPendingOfRevisionDeadline(use);
+    }
 
-    public void ClearPending() => ClearPendingOfOverviewCards();
+    public void ClearPending()
+    {
+        ClearPendingOfOverviewCards();
+        ClearPendingOfRevisionDeadline();
+    }
 
     public IReadOnlyList<FieldProblem> Problems()
     {
         List<FieldProblem> found = [];
         ProblemsOfOverviewCards(found);
+        ProblemsOfRevisionDeadline(found);
         return found;
     }
 
