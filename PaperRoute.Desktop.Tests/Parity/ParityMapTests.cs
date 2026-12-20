@@ -78,9 +78,11 @@ public sealed class ParityMapTests
     // names build issues and that no surface it builds is still planned, and
     // then, on a small map made here rather than the live data (which a later
     // issue changes), that the check reports a surface of that issue still
-    // planned and leaves a built one out.
+    // planned and leaves a built one out. Build 6 (#421) holds a row while
+    // still open: every target surface the data gives it is built.
     [TestMethod]
     [DataRow("#418")]
+    [DataRow("#421")]
     public void TheSurfacesThisIssueBuildsAreBuilt(string issue)
     {
         Assert.IsTrue(ParityMap.IsBuildIssue(issue), $"\"{issue}\" is not a build issue as {ParityMap.SurfacesFile} names them.");
