@@ -5,6 +5,7 @@ using PaperRoute.Desktop.Tests.ImportExport;
 using PaperRoute.Desktop.Tests.Platform;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.ImportExport;
+using PaperRoute.ViewModels.Notices;
 using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Settings;
@@ -75,22 +76,55 @@ public sealed class SettingsBackupRestoreTests : StorageCheckedTests
         Assert.AreEqual(1, shutdowns, "This copy did not shut down after its replacement started.");
     }
 
+    // A restore restarts PaperRoute without asking the page shown, so run
+    // from Settings with changes not saved it would drop them: it stops
+    // before its picker, Settings stays, and Settings' notice offers Save
+    // and Discard, as when Settings is left another way. Once the changes
+    // are discarded, the restore runs.
+    [TestMethod]
+    public async Task ARestoreFromSettingsWithUnsavedChangesWaitsForSaveOrDiscard()
+    {
+        using var session = new ArchiveSession(LibraryKind.Example) { IsReadOnly = false };
+        Opened opened = await Opened.SettingsAsync(session);
+        ImportExportViewModel importExport = opened.Settings.ImportExport!;
+        opened.Settings.IsDark = true;
+        Assert.IsTrue(opened.Settings.IsEdited, "Choosing Dark left nothing unsaved.");
+
+        await Run(importExport.RestoreRow.Command);
+        Assert.AreEqual(0, opened.Dialogs.RestorePicks, "The restore asked for a backup over unsaved settings.");
+        Assert.IsEmpty(session.Calls, "The restore read or restored a backup over unsaved settings.");
+        Assert.AreSame(opened.Settings, opened.Navigator.CurrentPage, "Settings did not stay.");
+        StandingNotice unsaved = opened.Log.Shown.Single();
+        Assert.AreEqual(SettingsPageViewModel.UnsavedNoticeKey, unsaved.Key);
+        CollectionAssert.AreEqual(
+            new[] { SettingsPageViewModel.SaveActionLabel, SettingsPageViewModel.DiscardActionLabel },
+            unsaved.Actions.Select(action => action.Label).ToArray());
+
+        unsaved.Actions.Single(action => action.Label == SettingsPageViewModel.DiscardActionLabel).Command.Execute(null);
+        Assert.IsFalse(opened.Settings.IsEdited, "Discard left the change unsaved.");
+        await Run(importExport.RestoreRow.Command);
+        opened.Dispatcher.RunAll();
+        CollectionAssert.AreEqual(new[] { "inspect backups/chosen.zip", "restore backups/chosen.zip" }, session.Calls);
+    }
+
     // While Settings shows, the two rows follow library work and the library
     // as on Import & Export, which is not shown and does not listen: off
     // while work runs, with the busy line, on again after it; Backup off in a
     // library with no manuscripts; Restore off in a snapshot, saying why.
+    // Settings' one line under the buttons gives each reason once.
     [TestMethod]
     public async Task TheRowsFollowLibraryWorkAndTheLibraryWhileSettingsShows()
     {
         using var session = new ArchiveSession(LibraryKind.Own);
         Opened opened = await Opened.SettingsAsync(session);
         ImportExportViewModel importExport = opened.Settings.ImportExport!;
-        var seen = new List<(bool, bool, string, string)>();
+        var seen = new List<(bool, bool, string, string, string)>();
         void Read() => seen.Add((
             importExport.BackupRow.Command.CanExecute(null),
             importExport.RestoreRow.Command.CanExecute(null),
             importExport.BackupRow.WhyOff,
-            importExport.RestoreRow.WhyOff));
+            importExport.RestoreRow.WhyOff,
+            importExport.KeepItSafeWhyOff));
 
         Read();
         session.SetWorking(true);
@@ -104,18 +138,25 @@ public sealed class SettingsBackupRestoreTests : StorageCheckedTests
         CollectionAssert.AreEqual(
             new[]
             {
-                (true, true, string.Empty, string.Empty),
-                (false, false, LibrarySaveReport.SavingText, LibrarySaveReport.SavingText),
-                (true, true, string.Empty, string.Empty),
-                (false, true, ImportExportViewModel.NothingToBackUp, string.Empty),
+                (true, true, string.Empty, string.Empty, string.Empty),
+                (false, false, LibrarySaveReport.SavingText, LibrarySaveReport.SavingText, LibrarySaveReport.SavingText),
+                (true, true, string.Empty, string.Empty, string.Empty),
+                (false, true, ImportExportViewModel.NothingToBackUp, string.Empty, ImportExportViewModel.NothingToBackUp),
             },
             seen);
 
         using var snapshot = new ArchiveSession(LibraryKind.Snapshot);
         ImportExportViewModel fromSnapshot = (await Opened.SettingsAsync(snapshot)).Settings.ImportExport!;
+        string whyNoRestore = LibraryWrites.WhyReadOnly(snapshot) is { Length: > 0 } line ? line : LibraryWrites.ReadOnlyLine;
         Assert.IsTrue(fromSnapshot.BackupRow.Command.CanExecute(null), "A snapshot may be backed up.");
         Assert.IsFalse(fromSnapshot.RestoreRow.Command.CanExecute(null), "A snapshot was offered a restore.");
-        Assert.AreEqual(LibraryWrites.WhyReadOnly(snapshot) is { Length: > 0 } line ? line : LibraryWrites.ReadOnlyLine, fromSnapshot.RestoreRow.WhyOff);
+        Assert.AreEqual(whyNoRestore, fromSnapshot.RestoreRow.WhyOff);
+        Assert.AreEqual(whyNoRestore, fromSnapshot.KeepItSafeWhyOff);
+
+        // An empty snapshot: both reasons, one after the other.
+        using var emptySnapshot = new ArchiveSession(LibraryKind.Snapshot, manuscripts: 0);
+        ImportExportViewModel fromEmpty = (await Opened.SettingsAsync(emptySnapshot)).Settings.ImportExport!;
+        Assert.AreEqual(ImportExportViewModel.NothingToBackUp + " " + whyNoRestore, fromEmpty.KeepItSafeWhyOff);
     }
 
     private static Task Run(ICommand command) => ((IAsyncRelayCommand)command).ExecuteAsync(null);

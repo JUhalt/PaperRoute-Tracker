@@ -100,6 +100,13 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
     // should it fail, say why instead of doing nothing.
     private bool _restored;
 
+    // Settings' one line under its Backup and Restore buttons: why each is
+    // off, each reason once, as both rows give the same one while library
+    // work runs or after a restart that could not happen. Empty while both
+    // can run.
+    [ObservableProperty]
+    private string _keepItSafeWhyOff = string.Empty;
+
     public ImportExportViewModel(ShellServices services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -289,8 +296,10 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
         }
 
         // Unsaved page edits (#112): Yes saves them, No lets the restore
-        // replace them, Cancel stops.
-        if (!await AskAboutTheManuscriptPageAsync(LeaveKind.Leave))
+        // replace them, Cancel stops. Run from Settings, whose unsaved
+        // changes the restart would drop, the page stays and its notice
+        // offers Save and Discard, as when Settings is left another way.
+        if (!await AskAboutTheManuscriptPageAsync(LeaveKind.Leave) || !await MayLeaveThePageShownAsync())
         {
             return;
         }
@@ -416,6 +425,14 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
     private async Task<bool> AskAboutTheManuscriptPageAsync(LeaveKind kind) =>
         _services.Navigator.CurrentPage is not IPageGuard guard || await guard.ConfirmLeaveAsync(kind);
 
+    // A restore's restart leaves whatever page shows, without its leave
+    // guard (ShellViewModel.HandOver), so the page is asked first: Settings
+    // with unsaved changes stays (SettingsPageViewModel.CanLeaveAsync). The
+    // manuscript page has asked its own question above; this page never
+    // refuses.
+    private async Task<bool> MayLeaveThePageShownAsync() =>
+        _services.Navigator.CurrentPage is not { } shown || shown is IPageGuard || await shown.CanLeaveAsync();
+
     // Today's window was disabled for the whole of each piece of library
     // work, so none began while another ran (Form1.LibraryWork.vb:58-66).
     private async Task WhenNoLibraryWorkRunsAsync()
@@ -450,6 +467,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
             ? (LibraryWrites.WhyReadOnly(_services.Session) is { Length: > 0 } line ? line : LibraryWrites.ReadOnlyLine)
             : busy ? LibrarySaveReport.SavingText : string.Empty;
         AddManuscriptRow.WhyOff = _restored ? HandOver.CouldNotRestartText : LibraryWrites.WhyNotNow(_services);
+        KeepItSafeWhyOff = string.Join(" ", new[] { BackupRow.WhyOff, RestoreRow.WhyOff }.Where(why => why.Length > 0).Distinct(StringComparer.Ordinal));
         BackupCommand.NotifyCanExecuteChanged();
         RestoreCommand.NotifyCanExecuteChanged();
         AddManuscriptCommand.NotifyCanExecuteChanged();

@@ -164,10 +164,12 @@ internal sealed class ScriptedDialogs : IWindowDialogs
     }
 }
 
-// The status line and the window's dialogs, recorded.
+// The status line, the notices shown in the strip and the window's dialogs, recorded.
 internal sealed class DialogLog(IWindowDialogs dialogs) : IInteractions
 {
     public List<string> Notices { get; } = [];
+
+    public List<StandingNotice> Shown { get; } = [];
 
     public IWindowDialogs Dialogs { get; } = dialogs;
 
@@ -175,9 +177,7 @@ internal sealed class DialogLog(IWindowDialogs dialogs) : IInteractions
 
     public void Notice(string text) => Notices.Add(text);
 
-    public void Show(StandingNotice notice)
-    {
-    }
+    public void Show(StandingNotice notice) => Shown.Add(notice);
 
     public void Withdraw(string key)
     {

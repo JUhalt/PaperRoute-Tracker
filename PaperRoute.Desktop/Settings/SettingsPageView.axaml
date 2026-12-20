@@ -165,12 +165,9 @@
                             AutomationProperties.HelpText="{Binding ImportExport.RestoreRow.Description}" />
                   </StackPanel>
                 </Grid>
-                <TextBlock x:Name="BackupWhyOff" Classes="settings-help"
-                           Text="{Binding ImportExport.BackupRow.WhyOff}"
-                           IsVisible="{Binding ImportExport.BackupRow.HasWhyOff, FallbackValue=False}" />
-                <TextBlock x:Name="RestoreWhyOff" Classes="settings-help"
-                           Text="{Binding ImportExport.RestoreRow.WhyOff}"
-                           IsVisible="{Binding ImportExport.RestoreRow.HasWhyOff, FallbackValue=False}" />
+                <TextBlock x:Name="KeepItSafeWhyOff" Classes="settings-help"
+                           Text="{Binding ImportExport.KeepItSafeWhyOff}"
+                           IsVisible="{Binding ImportExport.KeepItSafeWhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
               </StackPanel>
             </Border>
 

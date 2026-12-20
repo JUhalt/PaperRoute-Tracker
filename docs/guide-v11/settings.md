@@ -35,7 +35,7 @@ A number typed above or below a box's range is brought into the range. If a box 
 
 A line by the buttons says what the last one did, or why it could not.
 
-**Keep it safe** closes the General tab, under About and Diagnostics; scroll down to it if the window does not show it. Its **Backup Library...** and **Restore Backup...** are the same commands as on the **Import & Export** page, with the same questions and the same confirmation (see **Backup Library** and **Restore Backup** there). Each is dimmed when it cannot run, and a line under the buttons says why. Neither is saved with **Save**; a restore restarts PaperRoute, so save or cancel any changes on this page first.
+**Keep it safe** closes the General tab, under About and Diagnostics; scroll down to it if the window does not show it. Its **Backup Library...** and **Restore Backup...** are the same commands as on the **Import & Export** page, with the same questions and the same confirmation (see **Backup Library** and **Restore Backup** there). Each is dimmed when it cannot run, and a line under the buttons says why. A restore restarts PaperRoute, so while changes on this page are not saved, **Restore Backup...** does not start: the notice under the page offers **Save** and **Discard**; choose one, then choose **Restore Backup...** again.
 
 ### Attention & reminders
 
