@@ -5,6 +5,7 @@ using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Settings.About;
 using PaperRoute.ViewModels.Startup;
 using PaperRoute.ViewModels.Startup.OwnLibrary;
+using PaperRoute.ViewModels.Updates;
 
 namespace PaperRoute.ViewModels.Session;
 
@@ -1340,6 +1341,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 
         AppSettings settings;
         AppSettingsService? settingsService = new(_settingsDirectory);
+        bool neverSaved = !SettingsSaved(_settingsDirectory);
         try
         {
             settings = settingsService.Load();
@@ -1350,6 +1352,16 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             // file that could not be read.
             settings = new AppSettings();
             settingsService = null;
+        }
+
+        // Settings never saved, by this app or by 1.0.x, hold no update
+        // channel the person chose: the channel follows this build (release
+        // plan decision 3), Preview in a Preview or release candidate. The
+        // core's own default, shared with 1.0.x, stays Stable. A channel
+        // saved, chosen or not, is kept as saved.
+        if (neverSaved)
+        {
+            settings.UpdateChannel = ReleaseChannels.DefaultTrackFor(AppVersion);
         }
 
         cancel.ThrowIfCancellationRequested();
@@ -1394,6 +1406,12 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // File and Folder lines.
     private const string ManuscriptsFileName = "manuscripts.json";
     private const string AuthorsFileName = "authors.json";
+
+    // Whether settings were ever saved in the folder: the settings file or
+    // its previous copy, as the core names them (AppSettingsService), which
+    // loads its defaults only when neither is there.
+    private static bool SettingsSaved(string folder) =>
+        File.Exists(Path.Combine(folder, "settings.json")) || File.Exists(Path.Combine(folder, "settings.bak"));
 
     // The status line of a snapshot that skipped files. Without the
     // manuscripts file the copy holds no library (or only the previous save),
