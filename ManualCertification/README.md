@@ -8,6 +8,7 @@ This directory contains disposable import fixtures used for repeatable F5/manual
 - [The v0.9.2 checklist](v0.9.2-Certification-Checklist.md): every v0.9.2 gate in one ordered list, grouped by what has to be set up, with a place for each result
 - [The 1.0 checklist](v1.0-Certification-Checklist.md): v0.9.2's list, copied and added to, for the 1.0 candidates on Preview, v1.0.0-rc.1 to rc.4, and then Stable v1.0.0 with rc.4's code
 - [The 1.0.1 checklist](v1.0.1-Certification-Checklist.md): for v1.0.1-rc.1 on Preview and then Stable v1.0.1 with the rc's code, scoped by what changed since v1.0.0, with the lines 1.0.1 does not touch carried over from the 1.0 checklist
+- [The 1.1.0-preview.1 smoke record](v1.1-Preview-Smoke.md): the start checks of Preview 1's release files in a Windows 11 and an Ubuntu 26.10 virtual machine and on an Intel Mac before its tag, the one release defect they found and what is still to be run
 - [The Narrator pass](Narrator-Pass.md): the screen-reader script the certification runs once
 - [Capture-HarnessWindow.ps1](Capture-HarnessWindow.ps1): captures a harness window once it reports itself painted, with evidence JSON
 - [The standing certification fixture](#standing-certification-fixture) and [the fixture collector](#fixture-collector) that reports on it
