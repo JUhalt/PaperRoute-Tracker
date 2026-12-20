@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:dl="using:PaperRoute.ViewModels.Deadlines"
              xmlns:view="using:PaperRoute.Desktop.Deadlines"
+             xmlns:reminders="using:PaperRoute.Desktop.Deadlines.Reminders"
              x:Class="PaperRoute.Desktop.Deadlines.DeadlinesView"
              x:DataType="dl:DeadlinesViewModel"
              AutomationProperties.ControlTypeOverride="Group"
@@ -10,7 +11,8 @@
     The Deadlines page (#432), laid out as today's is (BuildDeadlinesPage and
     CreatePageFrame, Form1.Deadlines.vb:73-152): the title with the filter,
     Export Calendar... and + Add Reminder at its right; the date and one line
-    under it; the four counts; the kind chips; the list. The list is one tab
+    under it; the four counts; the kind chips; the add row while + Add
+    Reminder has it open; the list. The list is one tab
     stop that roves among its rows and the Done line (DeadlineList.vb:64-75,
     issue #432's "single roving tab stop"): Up and Down move between rows,
     Left and Right through every stop, Home and End to the first and last,
@@ -20,7 +22,7 @@
     as the Board is; the title is a level-1 heading, each group's heading a
     level-2 one, the list a list and each row an item of it.
   -->
-  <Grid x:Name="DeadlinesBody" RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="22,14,22,8">
+  <Grid x:Name="DeadlinesBody" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" Margin="22,14,22,8">
 
     <!-- Row 0, the page header: the title, the filter, Export Calendar..., + Add Reminder. -->
     <Grid x:Name="Header" Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto">
@@ -41,18 +43,18 @@
       </TextBox>
       <Button x:Name="ExportCalendar" Grid.Column="2" Classes="deadlines-header-button"
               Content="{Binding ExportCalendarText}"
-              IsEnabled="False"
-              ToolTip.Tip="{Binding BeingBuilt}"
+              Command="{Binding ExportCalendarCommand}"
+              ToolTip.Tip="{Binding ExportCalendarTip}"
               ToolTip.ShowOnDisabled="True"
-              AutomationProperties.HelpText="{Binding BeingBuilt}"
+              AutomationProperties.HelpText="{Binding ExportCalendarHelpText}"
               AutomationProperties.AutomationId="Deadlines.ExportCalendar" />
       <Button x:Name="AddReminder" Grid.Column="3" Classes="primary deadlines-header-button"
               Content="{Binding AddReminderText}"
-              IsEnabled="False"
-              ToolTip.Tip="{Binding BeingBuilt}"
+              Command="{Binding AddReminderCommand}"
+              ToolTip.Tip="{Binding AddReminderTip}"
               ToolTip.ShowOnDisabled="True"
               AutomationProperties.Name="{Binding AddReminderName}"
-              AutomationProperties.HelpText="{Binding BeingBuilt}"
+              AutomationProperties.HelpText="{Binding AddReminderWhyOff}"
               AutomationProperties.AutomationId="Deadlines.AddReminder" />
     </Grid>
 
@@ -118,8 +120,13 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
 
-    <!-- Row 4, the list, in one scroller. -->
-    <ScrollViewer x:Name="ListScroller" Grid.Row="4"
+    <!-- Row 4, + Add Reminder's add row at the top of the list (target map 5b, row 50), while it is open. -->
+    <Border x:Name="AddRow" Grid.Row="4" Classes="card deadlines-add-row" IsVisible="{Binding IsAdding}">
+      <reminders:ReminderEditorView x:Name="AddEditor" DataContext="{Binding Adding}" />
+    </Border>
+
+    <!-- Row 5, the list, in one scroller. -->
+    <ScrollViewer x:Name="ListScroller" Grid.Row="5"
                   HorizontalScrollBarVisibility="Disabled"
                   VerticalScrollBarVisibility="Auto">
       <ItemsControl x:Name="EntriesList" Classes="deadlines-list"

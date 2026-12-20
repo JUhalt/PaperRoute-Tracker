@@ -225,4 +225,39 @@
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
   </Style>
 
+  <!-- == Reminders, the calendar export and the publication matches (#432, build 17, DEADLINEREMIND) == -->
+  <!-- The add row: a card under the chips, 8 px above the list. -->
+  <Style Selector="Border.card.deadlines-add-row">
+    <Setter Property="Padding" Value="{DynamicResource CardPadding}" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <!-- A reminder's fields (ReminderEditForm.vb): the label bold at the top of its row, its field beside it, its problem under the field. -->
+  <Style Selector="TextBlock.deadline-field-label">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="0,6,12,0" />
+  </Style>
+  <Style Selector="StackPanel.deadline-field">
+    <Setter Property="Margin" Value="0,0,0,10" />
+    <Setter Property="Spacing" Value="2" />
+  </Style>
+  <Style Selector="TextBlock.deadline-problem">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBox.deadline-notes">
+    <Setter Property="MinHeight" Value="72" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="AcceptsReturn" Value="False" />
+  </Style>
+  <!-- Mark Published's last line, in grey as today's (MarkPublishedForm.vb:84-91). -->
+  <Style Selector="TextBlock.deadline-muted-note">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
 </Styles>

@@ -173,6 +173,26 @@ internal sealed class WindowQuestions(Control view) : IPageInteractions
         return await QuestionWindow.AskAsync(owner, asked) == 0;
     }
 
+    // Delete Editorial Decision in the owned question window: today's
+    // caption, the question, Yes and No, with No for Enter, Esc and a close
+    // (SubmissionDetailsForm.vb:1459-1475; DECISIONS); false with no window shown.
+    public async Task<bool> ConfirmDeleteDecisionAsync(string question)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(question);
+        if (TopLevel.GetTopLevel(view) is not Window { IsVisible: true } owner)
+        {
+            return false;
+        }
+
+        var asked = new AskedQuestion(
+            ViewModels.ManuscriptPage.Submissions.Decisions.DecisionTexts.DeleteCaption,
+            question,
+            [new QuestionChoice("_Yes"), new QuestionChoice("_No")],
+            DefaultChoice: 1,
+            CancelChoice: 1);
+        return await QuestionWindow.AskAsync(owner, asked) == 0;
+    }
+
     private static int IndexOf(IReadOnlyList<SaveChoice> choices, SaveChoice choice)
     {
         for (int index = 0; index < choices.Count; index++)

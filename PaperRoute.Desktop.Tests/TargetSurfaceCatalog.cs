@@ -89,6 +89,25 @@ internal static class TargetSurfaceCatalog
         {
             State = "open",
         },
+
+        // The add row open at the top of the page, the editor in the first
+        // reminder's row, and Mark Published in a possible publication's row
+        // (#432, build 17, DEADLINEREMIND).
+        new TargetSurface("Page/Deadlines/Reminder", ExampleLibrary, typeof(PaperRoute.Desktop.Deadlines.DeadlinesView), session =>
+            Deadlines.RemindersSurfaces.Adding(session ?? throw new InvalidOperationException("Page/Deadlines/Reminder needs a library.")))
+        {
+            State = "add",
+        },
+        new TargetSurface("Page/Deadlines/Reminder", ExampleLibrary, typeof(PaperRoute.Desktop.Deadlines.DeadlinesView), session =>
+            Deadlines.RemindersSurfaces.Editing(session ?? throw new InvalidOperationException("Page/Deadlines/Reminder needs a library.")))
+        {
+            State = "edit",
+        },
+        new TargetSurface("Part/MarkPublished", ExampleLibrary, typeof(PaperRoute.Desktop.Deadlines.DeadlinesView), session =>
+            Deadlines.RemindersSurfaces.Marking(session ?? throw new InvalidOperationException("Part/MarkPublished needs a library.")))
+        {
+            State = "deadlines-row",
+        },
         // == Insights (#433): Page/Insights ==
 
         // == Import & Export (#434): Page/ImportExport/... ==
@@ -105,6 +124,8 @@ internal static class TargetSurfaceCatalog
 
         // == Manuscript, new manuscript (#425): Page/Manuscript/New/... ==
         new TargetSurface("Page/Manuscript/New", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.NewManuscript.NewManuscriptSurfaces.Filled) { State = "filled" },
+        // Paste a Title Page (TITLEPAGE): the panel open with a title page pasted.
+        new TargetSurface("Page/Manuscript/New/TitlePage", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.NewManuscript.TitlePage.TitlePageSurfaces.Pasted) { State = "pasted" },
 
         // == Manuscript, Overview (#424): Page/Manuscript/Overview/... ==
         new TargetSurface("Page/Manuscript/Overview", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.StageMessage) { State = "stage-message" },
@@ -125,6 +146,7 @@ internal static class TargetSurfaceCatalog
         // == Manuscript, Submissions (#427): Page/Manuscript/Submissions/... ==
         new TargetSurface("Page/Manuscript/Submissions", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.SubmissionsSurfaces.Rows) { State = "rows" },
         new TargetSurface("Page/Manuscript/Submissions/SubmissionEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.SubmissionsSurfaces.Editing) { State = "editing" },
+        new TargetSurface("Page/Manuscript/Submissions/DecisionEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Decisions.DecisionsSurfaces.Editing) { State = "editing" },
 
         // == Manuscript, Readiness and Packets (#428): Page/Manuscript/ReadinessPackets/... ==
 

@@ -91,6 +91,14 @@ public interface IWindowDialogs
         ArgumentNullException.ThrowIfNull(confirmation);
         return Task.FromResult(false);
     }
+
+    // == Deadlines: Export Calendar's save picker (#432, build 17, DEADLINEREMIND) ==
+
+    // The system's save picker for the calendar, as today's
+    // (Form1.Deadlines.vb:568-576): "Export PaperRoute Deadlines", iCalendar
+    // files, the name given, asking before it replaces a file. The path, or
+    // null for none chosen.
+    Task<string?> ChooseCalendarFileAsync(string suggestedName) => Task.FromResult<string?>(null);
 }
 
 // The dialogs of no window: every member's body, so every answer is Cancel.
