@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -18,7 +19,7 @@ public partial class DecisionsView : UserControl
     public DecisionsView()
     {
         InitializeComponent();
-        DecisionList.AddHandler(DoubleTappedEvent, OnRowDoubleTapped, RoutingStrategies.Bubble);
+        DecisionList.AddHandler(PointerPressedEvent, OnListPressed, RoutingStrategies.Tunnel);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -36,13 +37,21 @@ public partial class DecisionsView : UserControl
         }
     }
 
-    private void OnRowDoubleTapped(object? sender, TappedEventArgs e)
+    // A double-click on a row edits it: the second press of the left
+    // button, not the toolkit's double-tap gesture, which comes even when
+    // the library's wait has held the presses (design W-2), as the
+    // Library's double-click does.
+    private void OnListPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_decisions is { SelectedRow: not null } decisions && e.Source is Control source && source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not null &&
-            decisions.EditCommand.CanExecute(null))
+        if (e.ClickCount % 2 == 0
+            && e.GetCurrentPoint(DecisionList).Properties.IsLeftButtonPressed
+            && (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { DataContext: DecisionRow row }
+            && _decisions is { } decisions
+            && ReferenceEquals(decisions.SelectedRow, row)
+            && decisions.EditCommand.CanExecute(null))
         {
-            decisions.EditCommand.Execute(null);
             e.Handled = true;
+            decisions.EditCommand.Execute(null);
         }
     }
 

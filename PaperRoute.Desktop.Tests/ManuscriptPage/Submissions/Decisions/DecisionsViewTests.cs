@@ -181,6 +181,35 @@ public sealed class DecisionsViewTests : StorageCheckedTests
         Assert.IsFalse(ReadBack(paper.Id).Submissions.Single(item => item.Id == latest.Id).Decisions.Any(item => item.Id == gone), "The decision deleted is still on the disk.");
     }
 
+    // A double-click on a row edits it, as today's list did; one click
+    // selects it only.
+    [TestMethod]
+    public void ADoubleClickOnARowEditsIt()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = WithDecisions(session);
+        Guid first = Latest(paper).Decisions[0].Id;
+
+        (bool afterOne, Guid? editing) = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper, SubmissionsSection.SectionKey);
+            var section = (SubmissionsSection)window.Page.SelectedSection!;
+            ListBox list = window.Part<ListBox>("DecisionList");
+            list.BringIntoView();
+            Dispatcher.UIThread.RunJobs();
+            ListBoxItem row = list.GetVisualDescendants().OfType<ListBoxItem>().First();
+            window.Click(row);
+            Dispatcher.UIThread.RunJobs();
+            bool one = section.Decisions.Editor is not null;
+            window.Click(row);
+            Dispatcher.UIThread.RunJobs();
+            return (one, section.Decisions.Editor?.DecisionId);
+        });
+
+        Assert.IsFalse(afterOne, "One click opened the editor.");
+        Assert.AreEqual(first, editing, "The double-click did not edit the row.");
+    }
+
     // Esc in the editor is its Cancel: nothing is kept, and the list and
     // details are shown again.
     [TestMethod]
