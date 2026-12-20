@@ -12,9 +12,12 @@ using PaperRoute.Desktop.Startup;
 using PaperRoute.Desktop.Startup.OwnLibrary;
 using PaperRoute.Desktop.Styles;
 using PaperRoute.Desktop.Tests.Board;
+using PaperRoute.Desktop.Tests.Platform;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Keys;
+using PaperRoute.ViewModels.Notices;
+using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Startup;
 using PaperRoute.ViewModels.Startup.OwnLibrary;
@@ -423,6 +426,53 @@ public sealed class OwnLibraryWindowTests : StorageCheckedTests
 
             Assert.AreEqual(expected, style, "The shell does not name its shortcuts in the given style.");
             Assert.AreEqual(ShortcutNames.For(expected).Save, save);
+        }
+        finally
+        {
+            opened?.Dispose();
+        }
+    }
+
+    // App Translocation (macOS, build 24): a person's start from the hidden
+    // read-only copy macOS runs a downloaded app from shows, after the first
+    // render, one notice in the window's notice strip, to quit and move
+    // PaperRoute Tracker to Applications. A Mac start from Applications says
+    // nothing, nor does a start on Windows or Linux from any path, nor the
+    // example's start, which runs no update check. The system and the
+    // program's path are the test's.
+    [TestMethod]
+    [DataRow(true, AppTranslocationTests.TranslocatedProgram, false, 1, DisplayName = "a translocated Mac start")]
+    [DataRow(true, AppTranslocationTests.ApplicationsProgram, false, 0, DisplayName = "a Mac start from Applications")]
+    [DataRow(false, AppTranslocationTests.TranslocatedProgram, false, 0, DisplayName = "a start on Windows or Linux")]
+    [DataRow(true, AppTranslocationTests.TranslocatedProgram, true, 0, DisplayName = "the example's start")]
+    public void ATranslocatedMacStartSaysToMoveTheAppToApplications(bool isMacOS, string programPath, bool isExample, int expected)
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.WithLibrary();
+        var host = new RecordingHost();
+        DiskLibrarySession? opened = null;
+        try
+        {
+            (int notices, string text, bool shown) = Headless.Run(() =>
+            {
+                DesktopWindowStartup steps = Steps(folder, host, failure => throw new AssertFailedException(failure.Heading));
+                steps.IsMacOS = () => isMacOS;
+                steps.ProgramPath = () => programPath;
+                Task<bool> run = WindowStartup.RunAsync(steps, isExample);
+                Assert.IsTrue(BoardWindow.WaitFor(() => run.IsCompleted, s_limit), "Start-up did not end.");
+                opened = steps.Session as DiskLibrarySession;
+                MainWindow main = host.Shown as MainWindow ?? throw new AssertFailedException("No main window was shown.");
+                Dispatcher.UIThread.RunJobs();
+                StandingNotice[] mine = [.. steps.Shell!.NoticeStrip.StandingNotices.Where(notice => notice.Key == AppTranslocation.NoticeKey)];
+                bool drawn = main.GetVisualDescendants().OfType<TextBlock>()
+                    .Any(block => block.IsEffectivelyVisible && block.Text == AppTranslocation.NoticeText);
+                main.Close();
+                Dispatcher.UIThread.RunJobs();
+                return (mine.Length, mine.FirstOrDefault()?.Text ?? string.Empty, drawn);
+            });
+
+            Assert.AreEqual(expected, notices);
+            Assert.AreEqual(expected == 1 ? AppTranslocation.NoticeText : string.Empty, text);
+            Assert.AreEqual(expected == 1, shown, "The notice strip does not draw what it holds.");
         }
         finally
         {

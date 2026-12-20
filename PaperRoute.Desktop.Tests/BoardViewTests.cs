@@ -810,9 +810,10 @@ public sealed class BoardViewTests : StorageCheckedTests
     // H1. Ports ManuscriptPageTests.vb:1020 and :1075: an empty library opens
     // on the welcome, not on the Board, until the first manuscript; the
     // welcome links to the Quick Start; the example link is left out of the
-    // example window (Form1.Welcome.vb:215). Import Existing Work opens
-    // Import & Export (shell design B6b); in the trial the welcome's other
-    // buttons give notices and Add is disabled (d1 1.2).
+    // example window (Form1.Welcome.vb:215). Import Existing Work, and the
+    // BibTeX or RIS and Spreadsheet chips, open Import & Export (shell design
+    // B6b); Read the Quick Start gives the notice F1 gives, and Add is
+    // disabled (d1 1.2).
     [TestMethod]
     public void H1_AnEmptyLibraryShowsTheWelcomeUntilTheFirstManuscript()
     {
@@ -851,6 +852,15 @@ public sealed class BoardViewTests : StorageCheckedTests
             Assert.IsTrue(board.Shell.Navigator.GoBackAsync().GetAwaiter().GetResult(), "Back did not return to the Board.");
             Dispatcher.UIThread.RunJobs();
 
+            // The BibTeX or RIS and Spreadsheet chips open Import & Export too.
+            foreach (string chip in new[] { "WelcomeBibliography", "WelcomeSpreadsheet" })
+            {
+                board.Click(welcome.FindControl<Button>(chip)!);
+                facts[chip] = board.Shell.Navigator.Current?.Page.Name ?? "nothing";
+                Assert.IsTrue(board.Shell.Navigator.GoBackAsync().GetAwaiter().GetResult(), "Back did not return to the Board.");
+                Dispatcher.UIThread.RunJobs();
+            }
+
             // The first manuscript: the Board replaces the welcome.
             session.Library.Add(Papers.Paper("First paper"));
             session.RaiseChanged();
@@ -878,12 +888,19 @@ public sealed class BoardViewTests : StorageCheckedTests
         // interface has it (Settings, General tab, Updates; SettingsPageView's
         // CheckAtStartBox), not today's Preferences.
         Expect("PrivacyText", "PaperRoute keeps your library on this computer. No account is needed, and your library is never uploaded. The one request PaperRoute makes by itself is a check for updates when it starts; it sends nothing about you, and you can turn it off under Updates on the General tab of Settings.");
-        Expect("QuickStartNotice", "The User Guide" + BoardViewModel.NotInTrialSuffix);
+        // Read the Quick Start gives the notice F1 gives, until the Help panel (#435).
+        Expect("QuickStartNotice", ShellViewModel.HelpNotice);
 
         // Import Existing Work opens Import & Export (Form1.Welcome.vb:104-107;
         // shell design B6b) and gives no notice of its own.
         Expect("ImportPage", "ImportExport");
-        Expect("ImportNotice", "The User Guide" + BoardViewModel.NotInTrialSuffix);
+        Expect("ImportNotice", ShellViewModel.HelpNotice);
+
+        // The BibTeX or RIS and Spreadsheet chips start today's imports
+        // (Form1.Welcome.vb:126-127); here they open Import & Export, where
+        // those imports live.
+        Expect("WelcomeBibliography", "ImportExport");
+        Expect("WelcomeSpreadsheet", "ImportExport");
         Expect("WelcomeAfter", "False");
         Expect("BoardAfter", "True");
     }

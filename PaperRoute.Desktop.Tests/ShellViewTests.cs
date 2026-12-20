@@ -236,7 +236,9 @@ public sealed class ShellViewTests
         Assert.IsFalse(shell.RailPages.Skip(1).Any(page => page.IsSelected), "Only the Board is selected.");
     }
 
-    // d1 1.2: F1 opens the User Guide today; in the trial it gives a notice.
+    // d1 1.2: F1 opens the User Guide today; until the Help panel (#435) it
+    // gives a notice that says the guide is not in this Preview and names
+    // the issue that builds it, as a page being built names its issue.
     [TestMethod]
     public void F1GivesANotice()
     {
@@ -259,6 +261,7 @@ public sealed class ShellViewTests
             }
         });
 
+        Assert.AreEqual("The User Guide is not in this Preview yet; it is being built in issue #435.", ShellViewModel.HelpNotice);
         Assert.AreEqual(ShellViewModel.HelpNotice, notice);
         Assert.AreEqual(ShellViewModel.HelpNotice, shown, "The notice strip shows the notice.");
     }

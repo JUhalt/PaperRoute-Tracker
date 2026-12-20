@@ -87,6 +87,14 @@ public sealed class DesktopWindowStartup : IWindowStartupSteps
     // The main window, once shown.
     public MainWindow? Window { get; private set; }
 
+    // == App Translocation (macOS, build 24): the system and the program's path, which a test gives ==
+    // Whether this is a Mac, and where the program runs from
+    // (AppTranslocation): the running system's and this process's own in a
+    // real start.
+    public Func<bool> IsMacOS { get; set; } = OperatingSystem.IsMacOS;
+
+    public Func<string?> ProgramPath { get; set; } = () => Environment.ProcessPath;
+
     // "PaperRoute could not start" as a window of its own, with the core's
     // recovery on the default roots; true once the person put the previous
     // save or a backup in place and pressed Open PaperRoute.
@@ -188,6 +196,15 @@ public sealed class DesktopWindowStartup : IWindowStartupSteps
 
     public void CheckForUpdates()
     {
+        // == App Translocation (macOS, build 24): the notice before the update check ==
+        // A copy that macOS runs from a hidden read-only place cannot update
+        // itself: the notice strip says so once, with what to do
+        // (AppTranslocation). The example's window, which never updates, says nothing.
+        if (Shell is { } shell)
+        {
+            _ = AppTranslocation.ShowIfTranslocated(shell, IsMacOS(), ProgramPath());
+        }
+
         // == The automatic update check after start (#435, build 20, UPDATENOTICE) ==
         // Once the main window has rendered (Form1.vb:4949-4955: 1.5 s after
         // start); the offer itself keeps today's rules (CheckAtStartAsync).

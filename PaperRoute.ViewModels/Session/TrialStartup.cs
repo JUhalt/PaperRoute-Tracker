@@ -351,11 +351,21 @@ public static class TrialStartup
 
     // Where the core's default roots would be, worked out from the folder
     // names the way the core does, never through a root resolver (which would
-    // answer with the session folder, or count a default use).
-    private static string[] DefaultLocations()
+    // answer with the session folder, or count a default use). Each parent
+    // is asked for without the system's check that it exists
+    // (SpecialFolderOption.DoNotVerify, #413), as
+    // ReadOnlySnapshot.DefaultStorageRoots asks: a parent not made yet, such
+    // as ~/Documents on a fresh macOS or Linux profile, still names where a
+    // default root would be.
+    private static string[] DefaultLocations() => DefaultLocations(Environment.GetFolderPath);
+
+    // The same, with the system's answer given: tests play a profile whose
+    // folders are not made yet.
+    internal static string[] DefaultLocations(Func<Environment.SpecialFolder, Environment.SpecialFolderOption, string> ask)
     {
-        string localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        ArgumentNullException.ThrowIfNull(ask);
+        string localData = ask(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+        string documents = ask(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify);
         var locations = new List<string>();
         if (!string.IsNullOrEmpty(localData))
         {

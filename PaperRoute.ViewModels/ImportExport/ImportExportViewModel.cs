@@ -39,6 +39,9 @@ namespace PaperRoute.ViewModels.ImportExport;
 //
 // Today's result boxes are lines in the window (the map's "in-window notice",
 // rows 34 to 40): each box's lines as one status line.
+//
+// Settings' General tab shows the Backup and Restore rows of this page, the
+// one the navigator keeps, with the same commands (SettingsPageViewModel.ImportExport).
 public sealed partial class ImportExportViewModel : ObservableObject, IPage
 {
     // The page's title and line (Form1.Shell.vb:1939-1940).
@@ -96,6 +99,13 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
     // Form1.vb:4440), so Backup and Restore stay off until the restart and,
     // should it fail, say why instead of doing nothing.
     private bool _restored;
+
+    // Settings' one line under its Backup and Restore buttons: why each is
+    // off, each reason once, as both rows give the same one while library
+    // work runs or after a restart that could not happen. Empty while both
+    // can run.
+    [ObservableProperty]
+    private string _keepItSafeWhyOff = string.Empty;
 
     public ImportExportViewModel(ShellServices services)
     {
@@ -201,6 +211,13 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
         }
     }
 
+    // == Backup and Restore on Settings' General tab (#435, build 20), as 1.0.x's Settings menu had them ==
+    // Settings shows BackupRow and RestoreRow, with these commands, while this
+    // page may be hidden and not listening: Settings, which listens while it
+    // shows, has the two rows read the library and the busy flag again here,
+    // so they are on and off, and say why, as on this page.
+    public void Refresh() => ReadLibrary();
+
     // The save picker's name: today's, by the core's clock (Form1.vb:4219-4222).
     public static string SuggestedBackupName(DateTime now) =>
         BackupNameStart + now.ToString("yyyy-MM-dd_HHmmss", CultureInfo.InvariantCulture) + ".zip";
@@ -279,8 +296,10 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
         }
 
         // Unsaved page edits (#112): Yes saves them, No lets the restore
-        // replace them, Cancel stops.
-        if (!await AskAboutTheManuscriptPageAsync(LeaveKind.Leave))
+        // replace them, Cancel stops. Run from Settings, whose unsaved
+        // changes the restart would drop, the page stays and its notice
+        // offers Save and Discard, as when Settings is left another way.
+        if (!await AskAboutTheManuscriptPageAsync(LeaveKind.Leave) || !await MayLeaveThePageShownAsync())
         {
             return;
         }
@@ -406,6 +425,14 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
     private async Task<bool> AskAboutTheManuscriptPageAsync(LeaveKind kind) =>
         _services.Navigator.CurrentPage is not IPageGuard guard || await guard.ConfirmLeaveAsync(kind);
 
+    // A restore's restart leaves whatever page shows, without its leave
+    // guard (ShellViewModel.HandOver), so the page is asked first: Settings
+    // with unsaved changes stays (SettingsPageViewModel.CanLeaveAsync). The
+    // manuscript page has asked its own question above; this page never
+    // refuses.
+    private async Task<bool> MayLeaveThePageShownAsync() =>
+        _services.Navigator.CurrentPage is not { } shown || shown is IPageGuard || await shown.CanLeaveAsync();
+
     // Today's window was disabled for the whole of each piece of library
     // work, so none began while another ran (Form1.LibraryWork.vb:58-66).
     private async Task WhenNoLibraryWorkRunsAsync()
@@ -440,6 +467,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
             ? (LibraryWrites.WhyReadOnly(_services.Session) is { Length: > 0 } line ? line : LibraryWrites.ReadOnlyLine)
             : busy ? LibrarySaveReport.SavingText : string.Empty;
         AddManuscriptRow.WhyOff = _restored ? HandOver.CouldNotRestartText : LibraryWrites.WhyNotNow(_services);
+        KeepItSafeWhyOff = string.Join(" ", new[] { BackupRow.WhyOff, RestoreRow.WhyOff }.Where(why => why.Length > 0).Distinct(StringComparer.Ordinal));
         BackupCommand.NotifyCanExecuteChanged();
         RestoreCommand.NotifyCanExecuteChanged();
         AddManuscriptCommand.NotifyCanExecuteChanged();

@@ -112,6 +112,12 @@ public sealed class Navigator : INavigator
 
     public Task<bool> GoForwardAsync() => WalkAsync(_forward, _back);
 
+    public IPage? KeptPage(PageKey key)
+    {
+        PageCatalogRow? row = _catalog.Rows.FirstOrDefault(candidate => candidate.Key == key);
+        return row is { Kept: true } ? PageFor(row) : null;
+    }
+
     // Back or Forward: the first entry still held is taken, the entries
     // skipped on the way (manuscripts since deleted) go with it, and the
     // page left goes on the other stack. A refusal leaves both as they were.
