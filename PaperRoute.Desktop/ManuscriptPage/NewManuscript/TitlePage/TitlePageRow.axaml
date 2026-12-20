@@ -49,7 +49,6 @@
                      Text="{x:Static tp:TitlePagePanel.Heading}"
                      AutomationProperties.HeadingLevel="3" />
           <TextBox x:Name="SourceBox" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" MinHeight="320"
-                   FontFamily="{DynamicResource TechnicalFontFamily}"
                    Text="{Binding SourceText, Mode=TwoWay}"
                    AutomationProperties.Name="{x:Static tp:TitlePagePanel.SourceName}"
                    AutomationProperties.HelpText="{x:Static tp:TitlePagePanel.SourceHint}"
