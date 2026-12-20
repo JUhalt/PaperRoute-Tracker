@@ -314,6 +314,62 @@ public sealed class TitlePageModelTests : StorageCheckedTests
         Assert.AreEqual(Title, session.Manuscripts.Single(manuscript => manuscript.Id == page.Copy.Working.Id).Title);
     }
 
+    // A title typed into the panel before anything is pasted leaves Use These
+    // Details off: Save writes nothing and says what the person can do, paste
+    // the title page first or Cancel, not to choose the button that is off.
+    // Once the text is pasted, Use is on and the line under it says so.
+    [TestMethod]
+    public async Task SaveBeforeAnythingIsPastedSaysToPasteFirst()
+    {
+        (NewPageSession session, NewPageShell shell, ManuscriptEditorViewModel page) = await NewPage();
+        shell.Overview.TitleText.Text = "A Study Typed First";
+        TitlePagePanel panel = shell.Overview.TitlePage;
+        panel.OpenCommand.Execute(null);
+        panel.ProposedTitle = "A Title Typed Before the Paste";
+        Assert.IsFalse(panel.UseCommand.CanExecute(null), "Use These Details is on with nothing pasted.");
+
+        Assert.IsFalse(await page.SaveAsync(), "Save went through with text in the open panel.");
+
+        Assert.AreEqual(0, session.Store.Writes, "Save wrote with text in the open panel.");
+        Assert.AreEqual(new FieldProblem(TitlePagePanel.EditorField, "Paste a title page first, or Cancel."), page.Problems.Single());
+        Assert.AreEqual(TitlePagePanel.PasteFirstOrCancel, panel.UnfinishedProblem);
+
+        panel.SourceText = WordTitlePage;
+        Assert.IsTrue(panel.UseCommand.CanExecute(null));
+        Assert.AreEqual(TitlePagePanel.Unfinished, panel.UnfinishedProblem, "The line under Use These Details did not follow the paste.");
+    }
+
+    // Text pasted with nothing left to use (the title cleared, every author
+    // left out) leaves Use These Details off: Save says to type a title, as
+    // the summary does, or Cancel. A title typed turns Use on, and the line
+    // under it says so.
+    [TestMethod]
+    public async Task SaveWithNothingLeftToUseSaysToTypeATitle()
+    {
+        (NewPageSession session, NewPageShell shell, ManuscriptEditorViewModel page) = await NewPage();
+        shell.Overview.TitleText.Text = "A Study Typed First";
+        TitlePagePanel panel = Pasted(shell);
+        panel.ProposedTitle = string.Empty;
+        panel.AbstractText = string.Empty;
+        panel.KeywordsText = string.Empty;
+        foreach (TitlePageAuthorRow row in panel.Rows)
+        {
+            row.Use = false;
+        }
+
+        Assert.IsFalse(panel.UseCommand.CanExecute(null), "Use These Details is on with nothing to use.");
+
+        Assert.IsFalse(await page.SaveAsync(), "Save went through with text in the open panel.");
+
+        Assert.AreEqual(0, session.Store.Writes, "Save wrote with text in the open panel.");
+        Assert.AreEqual(new FieldProblem(TitlePagePanel.EditorField, "Type a title, or Cancel."), page.Problems.Single());
+        Assert.AreEqual(TitlePagePanel.TypeTitleOrCancel, panel.UnfinishedProblem);
+
+        panel.ProposedTitle = "A Title Typed by Hand";
+        Assert.IsTrue(panel.UseCommand.CanExecute(null));
+        Assert.AreEqual(TitlePagePanel.Unfinished, panel.UnfinishedProblem, "The line under Use These Details did not follow the title typed.");
+    }
+
     // An open panel with nothing in it, or only blank lines, is no pending
     // input: leaving asks nothing, and Save goes through and closes it.
     [TestMethod]

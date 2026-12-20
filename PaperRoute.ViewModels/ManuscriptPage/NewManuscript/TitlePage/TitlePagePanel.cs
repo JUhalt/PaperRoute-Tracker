@@ -132,6 +132,13 @@ public sealed partial class TitlePagePanel : ObservableObject
     // (DecisionTexts.EditUnfinished).
     public const string Unfinished = "Choose Use These Details to keep these details, or Cancel.";
 
+    // What Save says while Use These Details is off, naming what the person
+    // can do, in the panel's own words: before anything is pasted (the
+    // summary's PasteFirst), and when nothing was recognized (NothingFound).
+    public const string PasteFirstOrCancel = "Paste a title page first, or Cancel.";
+
+    public const string TypeTitleOrCancel = "Type a title, or Cancel.";
+
     private readonly ManuscriptEditorViewModel _frame;
     private TitlePageParseResult _parsed = new();
     private Applied? _applied;
@@ -375,9 +382,16 @@ public sealed partial class TitlePagePanel : ObservableObject
     {
         if (HasInput)
         {
-            found.Add(new FieldProblem(EditorField, Unfinished));
+            found.Add(new FieldProblem(EditorField, UnfinishedText));
         }
     }
+
+    // What Save says of the open panel's text: Use These Details while it is
+    // on, else what comes first.
+    private string UnfinishedText =>
+        CanUse ? Unfinished
+        : _sourceText.Length == 0 ? PasteFirstOrCancel
+        : TypeTitleOrCancel;
 
     // Paste a Title Page...: the panel opens on the text last used, read
     // again, as today's dialog opens on it (AddManuscriptForm.vb:360).
@@ -493,8 +507,18 @@ public sealed partial class TitlePagePanel : ObservableObject
     private IEnumerable<TitlePageAuthorRow> UsedRows() =>
         Rows.Where(row => row.Use && BibliographyTextService.CollapseWhitespace(row.Author).Length > 0);
 
-    // Today's UpdateSummary (TitlePageImportForm.vb:457-509).
+    // Today's UpdateSummary (TitlePageImportForm.vb:457-509). A line under
+    // Use These Details from a stopped Save then says what comes first now.
     private void UpdateSummary()
+    {
+        UpdateSummaryAndUse();
+        if (HasUnfinishedProblem)
+        {
+            UnfinishedProblem = UnfinishedText;
+        }
+    }
+
+    private void UpdateSummaryAndUse()
     {
         NotePending();
         if (_sourceText.Length == 0)
@@ -766,7 +790,7 @@ public sealed partial class TitlePagePanel : ObservableObject
                 break;
 
             case nameof(ManuscriptEditorViewModel.Problems):
-                UnfinishedProblem = HasInput ? Unfinished : string.Empty;
+                UnfinishedProblem = HasInput ? UnfinishedText : string.Empty;
                 break;
         }
     }
