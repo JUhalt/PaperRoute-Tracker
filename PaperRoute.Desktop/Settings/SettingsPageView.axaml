@@ -123,7 +123,7 @@
                 </Grid>
                 <TextBlock x:Name="UpdateCheckResult" Classes="settings-help" TextWrapping="Wrap"
                            Text="{Binding UpdateOffer.CheckResult}"
-                           IsVisible="{Binding UpdateOffer.CheckResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           IsVisible="{Binding UpdateOffer.CheckResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}"
                            AutomationProperties.AutomationId="Settings.UpdateCheckResult"
                            AutomationProperties.LiveSetting="Polite" />
               </StackPanel>
