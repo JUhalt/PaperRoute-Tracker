@@ -15,6 +15,7 @@ public enum DeadlineActionKind
     ClearFollowUp,
     Done,
     EditReminder,
+    DeleteReminder,
     ReviewMatch,
     MarkPublished,
     IgnoreMatch,
@@ -46,12 +47,13 @@ public sealed partial class DeadlineActionViewModel : ObservableObject
 
     public bool MenuOnly { get; }
 
-    // A step of #432 still to come builds it: off, saying so.
-    public bool IsBuilt => Kind is not (DeadlineActionKind.EditReminder or DeadlineActionKind.ReviewMatch or DeadlineActionKind.MarkPublished or DeadlineActionKind.IgnoreMatch);
+    // Every action is built (the reminders and the publication matches by
+    // DEADLINEREMIND); an action a later step builds would be off, saying so.
+    public bool IsBuilt => true;
 
     // It changes a record and saves (Postpone and Set Deadline through their date choices).
     public bool Writes => Kind is DeadlineActionKind.Postpone or DeadlineActionKind.SetDeadline or DeadlineActionKind.ClearFollowUp or DeadlineActionKind.Done
-        or DeadlineActionKind.EditReminder or DeadlineActionKind.MarkPublished or DeadlineActionKind.IgnoreMatch;
+        or DeadlineActionKind.EditReminder or DeadlineActionKind.DeleteReminder or DeadlineActionKind.MarkPublished or DeadlineActionKind.IgnoreMatch;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RunCommand))]
@@ -243,6 +245,7 @@ public sealed partial class DeadlineRowViewModel : DeadlineEntryViewModel
                 yield return Make(DeadlineActionKind.Done, DeadlineWords.Done);
                 yield return Make(DeadlineActionKind.Postpone, DeadlineWords.Postpone);
                 yield return Make(DeadlineActionKind.EditReminder, DeadlineWords.EditReminder, menuOnly: true);
+                yield return Make(DeadlineActionKind.DeleteReminder, Reminders.ReminderEditWords.DeleteReminder, menuOnly: true);
                 yield return Make(DeadlineActionKind.OpenManuscript, DeadlineWords.OpenManuscript, menuOnly: true);
                 break;
             case DeadlineKind.Publication:

@@ -31,9 +31,9 @@ Page/Journals	6	#431	built	5a: Journals (6) becomes the Journals page: list and 
 Page/Journals/Detail	31,32,33,74	#431	built	5b: Edit journal (74) and its tabs (31-33) become the Journals page detail panel	Built with Edit journal (74) and its Journal tab (31); the checklist (32) and facts (33) tabs join the panel with their own items.
 Page/Journals/Detail/ListRows	75,76	#431	planned	5b: Add / Edit Requirement (75), Add / Edit Metric (76) become rows of the detail panel's two lists
 # == Deadlines (#432, build 17, DEADLINES) ==
-Page/Deadlines	7	#432	built	5a: Deadlines (7) stays the Deadlines page	Built without Export Calendar... (part of 7), which shows turned off until its own item; Add and Edit Reminder (50) and Mark Published (46) have rows of their own, and their buttons show turned off until then.
+Page/Deadlines	7	#432	built	5a: Deadlines (7) stays the Deadlines page	Export Calendar... (part of 7) built with DEADLINEREMIND, through the system's save picker; Add and Edit Reminder (50) and Mark Published (46) have rows of their own.
 Page/Deadlines/Postpone	49	#432	built	5b: Postpone / Set Deadline (49) becomes inline editing in the Deadlines row
-Page/Deadlines/Reminder	50	#432	planned	5b: Add / Edit Reminder (50) becomes an add row and in-row editing on the Deadlines page
+Page/Deadlines/Reminder	50	#432	built	5b: Add / Edit Reminder (50) becomes an add row and in-row editing on the Deadlines page	Built with DEADLINEREMIND; the manuscript is shown but off when editing, as today; Delete Reminder... is new (today has none), asked first.
 Page/Insights	8,14	#433	planned	5a: Insights (8), Your Citations (14) become the Insights page
 # == Import & Export (#434, build 19, IEBACKUP) ==
 Page/ImportExport	9	#434	built	5a: Import & Export (9) stays the Import & Export page
@@ -77,7 +77,7 @@ Page/Settings/AiAssistant	30	#435	planned	#375: the tab AI assistant holds AI as
 Page/Settings/KeyEntry	52,53	#435	planned	5b: Add OpenAlex Key (52), Add Claude / Server Key (53) become a masked key field in the Online services and AI assistant panels
 # == The journal chooser (#424, build 9, OVERVIEW) ==
 Part/JournalChooser	72	#424	built	5b: Choose from Library (72) becomes a searchable chooser in the journal field itself (target journal, submission editor, readiness)
-Part/MarkPublished	46	#432	planned	5b: Mark Published (46) becomes the publication result expanded (Check for Publications panel, Deadlines row)
+Part/MarkPublished	46	#432	built	5b: Mark Published (46) becomes the publication result expanded (Check for Publications panel, Deadlines row)	Built in the Deadlines row with DEADLINEREMIND; the Check for Publications panel's side comes with PUBCHECK, from the same PublicationWords.
 Part/Report	47	#433	planned	5b: Pipeline Report / Route Report (47) becomes a panel on the Insights page and in the manuscript page's Route section
 Stage/DecisionLetter	87	#422	planned	5c Stage panel: Read Decision Letter (87), in Editorial History or Reviewer Responses
 Stage/SuggestStartingPoint	94	#422	planned	5c Stage panel: Suggest a Starting Point (94), under the reviewer comment editor's response field

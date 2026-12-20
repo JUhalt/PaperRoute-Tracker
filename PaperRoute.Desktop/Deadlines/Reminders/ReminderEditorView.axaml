@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:rm="using:PaperRoute.ViewModels.Deadlines.Reminders"
+             x:Class="PaperRoute.Desktop.Deadlines.Reminders.ReminderEditorView"
+             x:DataType="rm:ReminderEditorViewModel"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
+  <!--
+    Add Reminder and Edit Reminder (target map 5b, row 50) in today's order
+    (Forms\ReminderEditForm.vb:78-290): the heading, then Manuscript, Due date,
+    Reminder and Notes, each label to the left of its field in a 150 px
+    column and its problem under the field, then Cancel and the button that
+    saves. Esc is Cancel and Enter the button, as the window's CancelButton
+    and AcceptButton were, in every field (ReminderEditorView.axaml.cs). For
+    a screen reader the editor is a group named by its heading, each field
+    named by its label, with its problem as help text.
+  -->
+  <StackPanel x:Name="Editor"
+              AutomationProperties.Name="{Binding Heading}"
+              AutomationProperties.ControlTypeOverride="Group"
+              AutomationProperties.AccessibilityView="Control">
+    <TextBlock x:Name="EditorHeading" Classes="deadline-postpone-heading" Margin="0,0,0,10" Text="{Binding Heading}" />
+    <Grid x:Name="Fields" ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto">
+
+      <TextBlock Grid.Row="0" Classes="deadline-field-label" Text="{Binding ManuscriptLabel}" />
+      <StackPanel Grid.Row="0" Grid.Column="1" Classes="deadline-field">
+        <ComboBox x:Name="ReminderManuscript" HorizontalAlignment="Stretch"
+                  ItemsSource="{Binding Manuscripts}"
+                  SelectedItem="{Binding SelectedManuscript, Mode=TwoWay}"
+                  IsEnabled="{Binding CanChooseManuscript}"
+                  AutomationProperties.Name="{Binding ManuscriptLabel}"
+                  AutomationProperties.HelpText="{Binding ManuscriptProblem}"
+                  AutomationProperties.AutomationId="Deadlines.ReminderManuscript">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="rm:ReminderManuscriptOption">
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock x:Name="ManuscriptProblem" Classes="deadline-problem"
+                   Text="{Binding ManuscriptProblem}" IsVisible="{Binding HasManuscriptProblem}" />
+      </StackPanel>
+
+      <TextBlock Grid.Row="1" Classes="deadline-field-label" Text="{Binding DueDateLabel}" />
+      <StackPanel Grid.Row="1" Grid.Column="1" Classes="deadline-field">
+        <CalendarDatePicker x:Name="ReminderDueDate" Width="220" HorizontalAlignment="Left"
+                            SelectedDateFormat="Short"
+                            SelectedDate="{Binding DueDate, Mode=TwoWay}"
+                            AutomationProperties.Name="{Binding DueDateLabel}"
+                            AutomationProperties.AutomationId="Deadlines.ReminderDueDate" />
+      </StackPanel>
+
+      <TextBlock Grid.Row="2" Classes="deadline-field-label" Text="{Binding ReminderLabel}" />
+      <StackPanel Grid.Row="2" Grid.Column="1" Classes="deadline-field">
+        <TextBox x:Name="ReminderTitle"
+                 Text="{Binding ReminderText, Mode=TwoWay}"
+                 AutomationProperties.Name="{Binding ReminderLabel}"
+                 AutomationProperties.HelpText="{Binding ReminderProblem}"
+                 AutomationProperties.AutomationId="Deadlines.ReminderTitle" />
+        <TextBlock x:Name="ReminderProblem" Classes="deadline-problem"
+                   Text="{Binding ReminderProblem}" IsVisible="{Binding HasReminderProblem}" />
+      </StackPanel>
+
+      <TextBlock Grid.Row="3" Classes="deadline-field-label" Text="{Binding NotesLabel}" />
+      <StackPanel Grid.Row="3" Grid.Column="1" Classes="deadline-field">
+        <TextBox x:Name="ReminderNotes" Classes="deadline-notes"
+                 Text="{Binding Notes, Mode=TwoWay}"
+                 AutomationProperties.Name="{Binding NotesLabel}"
+                 AutomationProperties.AutomationId="Deadlines.ReminderNotes" />
+      </StackPanel>
+    </Grid>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,10,0,0">
+      <Button x:Name="ReminderCancel" Content="{Binding CancelText}" Command="{Binding CancelCommand}"
+              AutomationProperties.AutomationId="Deadlines.ReminderCancel" />
+      <Button x:Name="ReminderSave" Classes="primary" Content="{Binding SaveText}" Command="{Binding SaveCommand}"
+              ToolTip.Tip="{Binding Tip}"
+              ToolTip.ShowOnDisabled="True"
+              AutomationProperties.Name="{Binding SaveText}"
+              AutomationProperties.HelpText="{Binding WhyOff}"
+              AutomationProperties.AutomationId="Deadlines.ReminderSave" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>
