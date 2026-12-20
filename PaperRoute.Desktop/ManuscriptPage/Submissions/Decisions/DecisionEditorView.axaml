@@ -1,0 +1,94 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Submissions.Decisions"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Submissions.Decisions.DecisionEditorView"
+             x:DataType="vm:DecisionEditor">
+  <!--
+    Record / Edit Editorial Decision (AddDecisionForm.vb) in place (#427,
+    build 12, DECISIONS; target map row 86): the heading, Record and Save's
+    line, then today's fields in today's order (Decision, Decision date,
+    Revision deadline with Set deadline, the notes), then Cancel and the
+    button that keeps the decision, today's check beside them. The
+    Editorial History shows it in place of its list and details, and the
+    Overview under its Revision deadline line. Enter keeps it and Esc
+    cancels it, as the dialog's AcceptButton and CancelButton did
+    (DecisionEditorView.axaml.cs).
+  -->
+  <StackPanel x:Name="DecisionEditor">
+    <TextBlock x:Name="DecisionHeading" Classes="submissions-heading" Text="{Binding Heading}"
+               AutomationProperties.HeadingLevel="3" />
+    <TextBlock x:Name="DecisionStepLine" Classes="submissions-step" Text="{Binding StepLine}" IsVisible="{Binding HasStepLine}"
+               AutomationProperties.LiveSetting="Polite" />
+    <Grid x:Name="DecisionFields" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+
+      <TextBlock x:Name="DecisionLabel" Grid.Row="0" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:DecisionTexts.DecisionLabel}" />
+      <StackPanel Grid.Row="0" Grid.Column="1" Classes="submissions-field">
+        <ComboBox x:Name="DecisionBox" HorizontalAlignment="Stretch"
+                  ItemsSource="{Binding Choices}"
+                  SelectedItem="{Binding SelectedChoice, Mode=TwoWay}"
+                  AutomationProperties.Name="{x:Static vm:DecisionTexts.DecisionLabel}"
+                  AutomationProperties.LabeledBy="{Binding #DecisionLabel}"
+                  AutomationProperties.HelpText="{Binding CheckText}"
+                  AutomationProperties.AutomationId="Manuscript.Decisions.Decision">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:DecisionChoice">
+              <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
+
+      <TextBlock x:Name="DecisionDateLabel" Grid.Row="1" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:DecisionTexts.DateLabel}" />
+      <StackPanel Grid.Row="1" Grid.Column="1" Classes="submissions-field">
+        <CalendarDatePicker x:Name="DecisionDateBox"
+                            SelectedDate="{Binding DecisionDate, Mode=TwoWay}"
+                            AutomationProperties.Name="{x:Static vm:DecisionTexts.DateLabel}"
+                            AutomationProperties.AutomationId="Manuscript.Decisions.Date" />
+      </StackPanel>
+
+      <TextBlock x:Name="DecisionDeadlineLabel" Grid.Row="2" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:DecisionTexts.DeadlineLabel}" />
+      <WrapPanel Grid.Row="2" Grid.Column="1" Classes="submissions-follow-up">
+        <CheckBox x:Name="DecisionDeadlineSetBox" Classes="submissions-choice"
+                  Content="{x:Static vm:DecisionTexts.SetDeadlineText}"
+                  IsChecked="{Binding IsDeadlineSet, Mode=TwoWay}"
+                  AutomationProperties.AutomationId="Manuscript.Decisions.SetDeadline" />
+        <CalendarDatePicker x:Name="DecisionDeadlineBox"
+                            SelectedDate="{Binding DeadlineDate, Mode=TwoWay}"
+                            IsVisible="{Binding IsDeadlineSet}"
+                            AutomationProperties.Name="{x:Static vm:DecisionTexts.DeadlineLabel}"
+                            AutomationProperties.AutomationId="Manuscript.Decisions.Deadline" />
+      </WrapPanel>
+
+      <TextBlock x:Name="DecisionNotesLabel" Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" Classes="submissions-notes-label"
+                 Text="{x:Static vm:DecisionTexts.NotesLabel}" />
+      <TextBox x:Name="DecisionNotesBox" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2" Classes="submissions-notes"
+               Text="{Binding Notes, Mode=TwoWay}"
+               AcceptsReturn="True"
+               TextWrapping="Wrap"
+               AutomationProperties.Name="{x:Static vm:DecisionTexts.NotesLabel}"
+               AutomationProperties.LabeledBy="{Binding #DecisionNotesLabel}"
+               AutomationProperties.AutomationId="Manuscript.Decisions.Notes" />
+    </Grid>
+
+    <WrapPanel x:Name="DecisionButtons">
+      <StackPanel Classes="submissions-editor-buttons">
+        <Button x:Name="DecisionCancel" Content="{x:Static vm:DecisionTexts.CancelText}" Command="{Binding CancelCommand}"
+                AutomationProperties.AutomationId="Manuscript.Decisions.Cancel" />
+        <Button x:Name="DecisionSave" Classes="primary" Content="{Binding SaveText}" Command="{Binding SaveCommand}"
+                AutomationProperties.HelpText="{Binding UnfinishedProblem}"
+                AutomationProperties.AutomationId="{Binding SaveAutomationId}" />
+      </StackPanel>
+      <TextBlock x:Name="DecisionCheck" Classes="submissions-problem" Margin="12,8,0,0"
+                 Text="{Binding CheckText}"
+                 IsVisible="{Binding HasCheckText}"
+                 AutomationProperties.LiveSetting="Assertive" />
+    </WrapPanel>
+    <TextBlock x:Name="DecisionUnfinished" Classes="submissions-problem"
+               Text="{Binding UnfinishedProblem}"
+               IsVisible="{Binding HasUnfinishedProblem}"
+               AutomationProperties.LiveSetting="Assertive" />
+  </StackPanel>
+</UserControl>
