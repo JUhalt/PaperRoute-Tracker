@@ -126,6 +126,73 @@ public sealed class RevisionDeadlineEditingTests : StorageCheckedTests
         Assert.AreEqual("Choose Save Changes to keep these changes, or Cancel.", deadline.Editor.UnfinishedProblem);
     }
 
+    // The Overview's editor and the Submissions section's never stand open
+    // together, as today's dialogs were modal: two editors never hold one
+    // decision, so keeping one never undoes what was kept in the other, and
+    // a Delete there never closes what was typed here.
+    [TestMethod]
+    public async Task TheOverviewAndTheSubmissionsNeverHoldOneDecisionTogether()
+    {
+        SubmissionsTestPage page = await SubmissionsTestPage.Open(Paper(PaperStage.Revision, withDecision: true));
+        RevisionDeadlineEditing deadline = page.Overview.RevisionDeadline;
+        DecisionsList decisions = page.Section.Decisions;
+        decisions.SelectedRow = decisions.Rows.Single();
+        Assert.IsTrue(decisions.EditCommand.CanExecute(null));
+        Assert.IsTrue(page.Section.EditDeadlineCommand.CanExecute(null));
+        int heardHere = 0;
+        decisions.EditCommand.CanExecuteChanged += (_, _) => heardHere++;
+
+        deadline.OpenCommand.Execute(null);
+        deadline.Editor!.Notes = "Typed in the Overview.";
+
+        Assert.IsGreaterThan(0, heardHere, "The Editorial History did not hear the Overview's editor open.");
+        Assert.IsFalse(decisions.AddCommand.CanExecute(null), "+ Add Decision stayed on.");
+        Assert.IsFalse(decisions.EditCommand.CanExecute(null), "Edit Decision stayed on.");
+        Assert.IsFalse(decisions.DeleteCommand.CanExecute(null), "Delete Decision stayed on.");
+        Assert.IsFalse(page.Section.RecordCommand.CanExecute(null), "Record Submission... stayed on.");
+        Assert.IsFalse(page.Section.EditCommand.CanExecute(null), "Edit stayed on.");
+        Assert.IsFalse(page.Section.DeleteCommand.CanExecute(null), "Delete stayed on.");
+        Assert.IsFalse(page.Section.EditDeadlineCommand.CanExecute(null), "The section's Set / Edit... stayed on.");
+        page.Questions.DecisionAnswers.Enqueue(true);
+        await decisions.DeleteCommand.ExecuteAsync(null);
+        Assert.HasCount(1, page.Working.Submissions.Single().Decisions, "The decision the Overview edits was deleted.");
+        Assert.AreEqual("Typed in the Overview.", deadline.Editor?.Notes, "What was typed in the Overview was dropped.");
+
+        deadline.Editor!.CancelCommand.Execute(null);
+        Assert.IsTrue(decisions.EditCommand.CanExecute(null));
+        Assert.IsTrue(page.Section.EditDeadlineCommand.CanExecute(null));
+
+        int heardThere = 0;
+        deadline.OpenCommand.CanExecuteChanged += (_, _) => heardThere++;
+        decisions.EditCommand.Execute(null);
+        Assert.IsGreaterThan(0, heardThere, "The Overview did not hear the Editorial History's editor open.");
+        Assert.IsFalse(deadline.OpenCommand.CanExecute(null), "The Overview's Set / Edit... stayed on.");
+        deadline.OpenCommand.Execute(null);
+        Assert.IsNull(deadline.Editor);
+
+        decisions.Editor!.CancelCommand.Execute(null);
+        Assert.IsTrue(deadline.OpenCommand.CanExecute(null));
+    }
+
+    // Today's message for a missing submission went with its box: the line
+    // goes once there is a submission.
+    [TestMethod]
+    public async Task TheSubmissionFirstLineGoesOnceThereIsOne()
+    {
+        SubmissionsTestPage page = await SubmissionsTestPage.Open(Papers.Paper("A Study of Deadlines", PaperStage.Draft, journal: Lancet));
+        RevisionDeadlineEditing deadline = page.Overview.RevisionDeadline;
+        page.ChooseStage(PaperStage.Revision);
+        deadline.OpenCommand.Execute(null);
+        Assert.IsTrue(deadline.HasNotice);
+
+        page.Section.RecordCommand.Execute(null);
+        page.Section.Editor!.JournalName = Lancet;
+        await page.Section.Editor.SaveCommand.ExecuteAsync(null);
+
+        Assert.HasCount(1, page.Working.Submissions);
+        Assert.IsFalse(deadline.HasNotice, "The line stayed with a submission recorded.");
+    }
+
     private static Manuscript Paper(PaperStage stage, bool withDecision)
     {
         Manuscript paper = Papers.Paper("A Study of Deadlines", stage, journal: Lancet);

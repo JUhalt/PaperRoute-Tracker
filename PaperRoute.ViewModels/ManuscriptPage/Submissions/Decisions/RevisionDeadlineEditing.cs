@@ -38,6 +38,10 @@ public sealed partial class RevisionDeadlineEditing : ObservableObject, IDecisio
         _sectionKey = sectionKey;
         frame.PropertyChanged += OnFrameChanged;
         frame.ProblemFocusRequested += OnProblemFocusRequested;
+        if (Submissions is { } submissions)
+        {
+            submissions.PropertyChanged += OnSubmissionsChanged;
+        }
     }
 
     // Raised when the editor's typed values begin or end.
@@ -68,6 +72,7 @@ public sealed partial class RevisionDeadlineEditing : ObservableObject, IDecisio
                 OnPropertyChanged(nameof(IsEditing));
                 OnPropertyChanged(nameof(ShowsButton));
                 PendingChanged?.Invoke(this, EventArgs.Empty);
+                Submissions?.DecisionEditorChanged();
             }
         }
     }
@@ -117,7 +122,9 @@ public sealed partial class RevisionDeadlineEditing : ObservableObject, IDecisio
             CloseEditor();
         }
 
-        if (StageShown() != PaperStage.Revision)
+        // Today's message went with its box: the line goes off the Revision
+        // stage, and once there is a submission.
+        if (StageShown() != PaperStage.Revision || ManuscriptAttentionService.GetLatestSubmission(_frame.Copy.Working) is not null)
         {
             Notice = string.Empty;
         }
@@ -175,7 +182,15 @@ public sealed partial class RevisionDeadlineEditing : ObservableObject, IDecisio
         Editor.RequestFocus(DecisionEditorFocus.Decision);
     }
 
-    private bool CanOpen() => CanChange && Editor is null && StageShown() == PaperStage.Revision;
+    // Off while an editor of the Submissions section is open (its list is
+    // off then), and the other way round (SubmissionsSection.
+    // IsOverviewDeadlineEditing), as today's dialogs were modal: two editors
+    // never hold one decision, so keeping one never undoes what was kept in
+    // the other, and a decision or submission deleted there never closes
+    // this editor with what was typed in it.
+    private bool CanOpen() => CanChange && Editor is null && StageShown() == PaperStage.Revision && Submissions is not { IsListEnabled: false };
+
+    private SubmissionsSection? Submissions => _frame.Sections?.OfType<SubmissionsSection>().FirstOrDefault();
 
     // Add Decision or Save Changes: the decision added to the latest
     // submission, or put in place of the one edited, and the manuscript put
@@ -274,6 +289,15 @@ public sealed partial class RevisionDeadlineEditing : ObservableObject, IDecisio
             case nameof(ManuscriptEditorViewModel.Problems):
                 Editor?.ShowUnfinished();
                 break;
+        }
+    }
+
+    // An editor of the Submissions section opened or closed.
+    private void OnSubmissionsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SubmissionsSection.IsListEnabled))
+        {
+            NotifyCommands();
         }
     }
 

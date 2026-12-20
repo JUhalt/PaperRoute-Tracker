@@ -52,6 +52,9 @@ public sealed partial class OverviewSection
     // Set / Edit... and the decision editor it opens under the line.
     public RevisionDeadlineEditing RevisionDeadline => _revisionDeadline ??= MakeRevisionDeadline();
 
+    // Its decision editor is open, which keeps the Submissions section's editors closed.
+    internal bool IsEditingRevisionDeadline => _revisionDeadline?.IsEditing == true;
+
     private void RefreshDeadline() => OnPropertyChanged(nameof(RevisionDeadlineText));
 
     partial void RefreshRevisionDeadlineEditing() => _revisionDeadline?.Refresh();

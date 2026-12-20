@@ -421,9 +421,10 @@ public sealed partial class DecisionsList : ObservableObject, IDecisionHost
 
     private static DateTime Today => CoreClock.Now.Date;
 
-    // Off while any editor of the section is open, so that opening one never
-    // drops what was typed into another.
-    private bool CanOpen() => CanChange && _submissionId is not null && Editor is null && !_section.IsEditing && !_section.IsEditingDeadline;
+    // Off while any editor of the section is open, or the Overview's revision
+    // deadline editor, so that opening one never drops what was typed into
+    // another and two never hold one decision.
+    private bool CanOpen() => CanChange && _submissionId is not null && Editor is null && !_section.IsEditing && !_section.IsEditingDeadline && !_section.IsOverviewDeadlineEditing;
 
     private bool CanUseSelected() => CanOpen() && SelectedRow is not null;
 

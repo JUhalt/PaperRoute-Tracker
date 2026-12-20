@@ -640,8 +640,12 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         CanOpenEditor() && ShowsDeadline && StageShown() == PaperStage.Revision;
 
     // Off while any editor is open, so that opening one never drops what
-    // was typed into another.
-    private bool CanOpenEditor() => CanChange && !IsEditing && !IsEditingDeadline && !Decisions.IsEditing;
+    // was typed into another; the Overview's revision deadline editor too
+    // (DECISIONS), so that two editors never hold one decision.
+    private bool CanOpenEditor() => CanChange && !IsEditing && !IsEditingDeadline && !Decisions.IsEditing && !IsOverviewDeadlineEditing;
+
+    // The Overview's revision deadline editor is open (DECISIONS).
+    internal bool IsOverviewDeadlineEditing => _frame.Sections?.OfType<OverviewSection>().FirstOrDefault()?.IsEditingRevisionDeadline == true;
 
     private bool CanUseSelected() => CanOpenEditor() && SelectedRow is not null;
 
