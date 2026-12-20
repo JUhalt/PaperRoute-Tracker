@@ -20,6 +20,8 @@ Window/ExampleLibrary	2	#435	planned	5a: Example library window (2) stays a sepa
 Window/Main/HelpPanel	55	#435	planned	5b: User Guide (55) becomes a Help side panel docked in the main window
 # == Update offer (#435, build 20, UPDATENOTICE) ==
 Window/Main/UpdateNotice	58,59	#435	built	5b: Update available (58) becomes an update notice in the notice strip; 5c: Installing update (59) merges into that notice
+# == Start-up reminder (#432, build 17, STARTREMINDER) ==
+Window/Main/StartReminder	97	#432	built	5a: Startup reminder notification (97) stays a system notification, on Windows; the same summary also goes in the notice strip	The WinForms catalog has no key for it: today it is a NotifyIcon balloon, not a Form (WindowsNotificationService.vb).
 Page/Board	3,12	#423	built	5a: Board (3), welcome (12) become the Board page, the welcome its empty state; the Board trial built it
 # == Move to File Drawer (#423, build 8, FILING) ==
 Page/Board/MoveToFileDrawer	39	#423	built	5b: Move to File Drawer (39) becomes a small panel on the board card
