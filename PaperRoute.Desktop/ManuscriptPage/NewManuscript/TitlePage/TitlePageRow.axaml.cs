@@ -15,7 +15,9 @@ namespace PaperRoute.Desktop.ManuscriptPage.NewManuscript.TitlePage;
 // the dialog, and Enter in the authors' grid does not use the details, as
 // the dialog's grid kept Enter for itself. And it moves the keyboard: into the text box when the panel
 // opens, as the dialog opened with it; back to Paste a Title Page... when the
-// panel closes with the keyboard in it.
+// panel closes with the keyboard in it; and to Use These Details (or Cancel,
+// while Use is off) when the page's Save stopped on the panel's text, also
+// when the panel asked before this view was shown.
 public partial class TitlePageRow : UserControl
 {
     private TitlePagePanel? _panel;
@@ -32,12 +34,23 @@ public partial class TitlePageRow : UserControl
         if (_panel is not null)
         {
             _panel.OpenChanged -= OnOpenChanged;
+            _panel.UseFocusRequested -= OnUseFocusRequested;
         }
 
         _panel = DataContext as TitlePagePanel;
         if (_panel is not null)
         {
             _panel.OpenChanged += OnOpenChanged;
+            _panel.UseFocusRequested += OnUseFocusRequested;
+        }
+    }
+
+    protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (_panel is not null)
+        {
+            OnUseFocusRequested(_panel, EventArgs.Empty);
         }
     }
 
@@ -83,6 +96,23 @@ public partial class TitlePageRow : UserControl
         {
             PasteTitlePage.Focus(NavigationMethod.Tab);
         }
+    }
+
+    // Save stopped on the panel's text: after layout, Use These Details takes
+    // the keyboard, shown as the keyboard's; Cancel while Use is off.
+    private void OnUseFocusRequested(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(TakeUseFocus, DispatcherPriority.Background);
+
+    private void TakeUseFocus()
+    {
+        if (_panel is null || !IsEffectivelyVisible || !_panel.TakeUseFocusWanted() || !_panel.IsOpen)
+        {
+            return;
+        }
+
+        UpdateLayout();
+        Button target = UseTitlePage.IsEffectivelyEnabled ? UseTitlePage : CancelTitlePage;
+        target.Focus(NavigationMethod.Tab);
     }
 
     // A key pressed in a cell of the authors' grid: today's grid took Enter

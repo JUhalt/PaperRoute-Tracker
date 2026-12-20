@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PaperRoute.ViewModels.ManuscriptPage.Overview;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.ViewModels.ManuscriptPage.NewManuscript.TitlePage;
@@ -40,6 +41,14 @@ namespace PaperRoute.ViewModels.ManuscriptPage.NewManuscript.TitlePage;
 // While the library cannot be saved or a save or library work runs (the
 // frame's IsReadOnly and IsInputBlocked) every command is off and refuses
 // when it runs anyway, and the button says why.
+//
+// Today's dialog was modal, so nothing could leave the page or save it while
+// it was open. Here the open panel with any text in it is the Overview's
+// pending input, as the decision editor's typed values are
+// (RevisionDeadlineEditing): the bar shows, leaving asks the save question,
+// and the page's Save stops on it with the line under Use These Details,
+// the keyboard on that button. An open panel with nothing in it asks
+// nothing and closes on Save.
 public sealed partial class TitlePagePanel : ObservableObject
 {
     // The row's label and the button (AddManuscriptForm.vb:162, 263).
@@ -114,6 +123,15 @@ public sealed partial class TitlePagePanel : ObservableObject
     // the frame shows the Overview and opens the panel (ManuscriptEditorViewModel.NewManuscript.cs).
     public const string RequestKey = "Overview.TitlePage";
 
+    // Save stopped on the open panel's text, under this name: Use These
+    // Details' automation id after "Manuscript.", so the page's view gives
+    // it the keyboard.
+    public const string EditorField = "New.TitlePage.Use";
+
+    // What Save says then, in the words of the page's other editors
+    // (DecisionTexts.EditUnfinished).
+    public const string Unfinished = "Choose Use These Details to keep these details, or Cancel.";
+
     private readonly ManuscriptEditorViewModel _frame;
     private TitlePageParseResult _parsed = new();
     private Applied? _applied;
@@ -127,6 +145,9 @@ public sealed partial class TitlePagePanel : ObservableObject
     private string _unplacedText = string.Empty;
     private string _summary = PasteFirst;
     private bool _canUse;
+    private bool _hadInput;
+    private bool _useFocusWanted;
+    private string _unfinishedProblem = string.Empty;
 
     public TitlePagePanel(ManuscriptEditorViewModel frame)
     {
@@ -135,6 +156,7 @@ public sealed partial class TitlePagePanel : ObservableObject
         _token = frame.Copy.Token;
         frame.Copy.Changed += OnCopyChanged;
         frame.PropertyChanged += OnFrameChanged;
+        frame.ProblemFocusRequested += OnProblemFocusRequested;
 
         // A library that became read-only, or a save that began or ended.
         frame.CanSaveChanged += (_, _) => RefreshWriteState();
@@ -144,6 +166,13 @@ public sealed partial class TitlePagePanel : ObservableObject
     // back to the button.
     public event EventHandler? OpenChanged;
 
+    // Raised when the open panel's text begins or ends (HasInput).
+    public event EventHandler? PendingChanged;
+
+    // Save stopped on the panel: the view gives Use These Details the
+    // keyboard (TakeUseFocusWanted).
+    public event EventHandler? UseFocusRequested;
+
     // The panel shows (today's dialog is open).
     public bool IsOpen
     {
@@ -152,11 +181,39 @@ public sealed partial class TitlePagePanel : ObservableObject
         {
             if (SetProperty(ref _isOpen, value))
             {
+                if (!value)
+                {
+                    UnfinishedProblem = string.Empty;
+                }
+
                 OpenCommand.NotifyCanExecuteChanged();
                 OpenChanged?.Invoke(this, EventArgs.Empty);
+                NotePending();
             }
         }
     }
+
+    // The panel is open with text in it: the text pasted, a field of what
+    // PaperRoute found, or a cell of the authors' grid. This is the page's
+    // pending input, which the bar, the leave question and Save see.
+    public bool HasInput =>
+        IsOpen && (HasText(_sourceText) || HasText(_proposedTitle) || HasText(_abstractText) || HasText(_keywordsText) ||
+            Rows.Any(row => HasText(row.Author) || HasText(row.Affiliations)));
+
+    // Under Use These Details: Save stopped on the panel's text.
+    public string UnfinishedProblem
+    {
+        get => _unfinishedProblem;
+        private set
+        {
+            if (SetProperty(ref _unfinishedProblem, value))
+            {
+                OnPropertyChanged(nameof(HasUnfinishedProblem));
+            }
+        }
+    }
+
+    public bool HasUnfinishedProblem => UnfinishedProblem.Length > 0;
 
     // The text pasted; every change is read again at once (today after a
     // 350 ms pause in typing, ParseNow), and the fields below are rebuilt.
@@ -291,6 +348,37 @@ public sealed partial class TitlePagePanel : ObservableObject
         };
     }
 
+    // The keyboard asked for Use These Details, if the view has not taken it yet.
+    public bool TakeUseFocusWanted()
+    {
+        bool wanted = _useFocusWanted;
+        _useFocusWanted = false;
+        return wanted;
+    }
+
+    // Save (step 3): an open panel with nothing in it closes, as an
+    // untouched editor of the page does.
+    internal void CloseIfUntouched()
+    {
+        if (IsOpen && !HasInput)
+        {
+            IsOpen = false;
+        }
+    }
+
+    // Discard, a No on leaving, or a new record: the panel closes and keeps
+    // nothing, as Cancel.
+    internal void ClearPending() => IsOpen = false;
+
+    // Save (step 5): the open panel's text stops it.
+    internal void AddProblems(List<FieldProblem> found)
+    {
+        if (HasInput)
+        {
+            found.Add(new FieldProblem(EditorField, Unfinished));
+        }
+    }
+
     // Paste a Title Page...: the panel opens on the text last used, read
     // again, as today's dialog opens on it (AddManuscriptForm.vb:360).
     [RelayCommand(CanExecute = nameof(CanOpen))]
@@ -408,6 +496,7 @@ public sealed partial class TitlePagePanel : ObservableObject
     // Today's UpdateSummary (TitlePageImportForm.vb:457-509).
     private void UpdateSummary()
     {
+        NotePending();
         if (_sourceText.Length == 0)
         {
             Summary = PasteFirst;
@@ -613,6 +702,41 @@ public sealed partial class TitlePagePanel : ObservableObject
     private static string Count(int count, string noun) =>
         count.ToString(CultureInfo.CurrentCulture) + " " + noun + (count == 1 ? string.Empty : "s");
 
+    private static bool HasText(string? text) => !string.IsNullOrWhiteSpace(text);
+
+    // The open panel's text began or ended: the page hears it (the bar and
+    // the leave question), and a panel left with nothing in it no longer
+    // says that Save stopped on it.
+    private void NotePending()
+    {
+        bool now = HasInput;
+        if (now == _hadInput)
+        {
+            return;
+        }
+
+        _hadInput = now;
+        if (!now)
+        {
+            UnfinishedProblem = string.Empty;
+        }
+
+        OnPropertyChanged(nameof(HasInput));
+        PendingChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Save stopped on the panel's text: the Overview is shown, and the
+    // keyboard goes to Use These Details, its line under it.
+    private void OnProblemFocusRequested(object? sender, FieldProblem problem)
+    {
+        if (problem.Field == EditorField && HasInput)
+        {
+            _frame.ShowSection(OverviewSection.SectionKey);
+            _useFocusWanted = true;
+            UseFocusRequested?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     // A new start (a new page, a discard, a save, another record): the panel
     // closes and forgets the text and the proposal, as each Add Manuscript
     // dialog began empty.
@@ -639,6 +763,10 @@ public sealed partial class TitlePagePanel : ObservableObject
             case nameof(ManuscriptEditorViewModel.IsInputBlocked):
             case nameof(ManuscriptEditorViewModel.NewLibraryUnreadable):
                 RefreshWriteState();
+                break;
+
+            case nameof(ManuscriptEditorViewModel.Problems):
+                UnfinishedProblem = HasInput ? Unfinished : string.Empty;
                 break;
         }
     }

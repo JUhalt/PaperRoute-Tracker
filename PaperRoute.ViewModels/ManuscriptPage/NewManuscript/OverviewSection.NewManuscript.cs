@@ -55,7 +55,7 @@ public sealed partial class OverviewSection
     // The "From a draft" row and its Paste a Title Page panel (TITLEPAGE,
     // #425), between the starting stage and the first deadline as today's
     // dialog orders them (AddManuscriptForm.vb:159-176).
-    public TitlePagePanel TitlePage => _titlePage ??= new TitlePagePanel(_frame);
+    public TitlePagePanel TitlePage => _titlePage ??= MakeTitlePage();
 
     // The Current stage row is a saved record's only.
     public bool ShowsCurrentStage => !IsNewManuscript;
@@ -216,5 +216,32 @@ public sealed partial class OverviewSection
             OnPropertyChanged(nameof(ShowsCurrentStage));
             OnPropertyChanged(nameof(CanEditDeadline));
         }
+    }
+
+    // == The open Paste a Title Page panel's text is pending input (TITLEPAGE, #425) ==
+    // As the decision editor's typed values are (TargetJournalDeadline.cs):
+    // today's dialog was modal, so its text could not be left behind.
+
+    partial void HasPendingInTitlePage(ref bool pending) => pending |= _titlePage?.HasInput == true;
+
+    // Save (step 3): an open panel with nothing in it closes; a draft takes
+    // nothing, as text not yet used is not in the copy.
+    partial void ApplyPendingOfTitlePage(PendingUse use)
+    {
+        if (use == PendingUse.Save)
+        {
+            _titlePage?.CloseIfUntouched();
+        }
+    }
+
+    partial void ClearPendingOfTitlePage() => _titlePage?.ClearPending();
+
+    partial void ProblemsOfTitlePage(List<FieldProblem> found) => _titlePage?.AddProblems(found);
+
+    private TitlePagePanel MakeTitlePage()
+    {
+        var panel = new TitlePagePanel(_frame);
+        panel.PendingChanged += (_, _) => RaisePendingChanged();
+        return panel;
     }
 }

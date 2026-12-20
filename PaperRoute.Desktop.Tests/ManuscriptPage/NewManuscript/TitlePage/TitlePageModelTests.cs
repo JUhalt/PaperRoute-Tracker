@@ -255,6 +255,93 @@ public sealed class TitlePageModelTests : StorageCheckedTests
         Assert.AreEqual(0, session.Store.Writes);
     }
 
+    // Today's dialog was modal, so nothing left the page while it was open.
+    // Here text in the open panel, and an edit in its authors' grid, is the
+    // page's pending input: the bar shows, and leaving asks the save
+    // question; Cancel stays with the panel as it was, and No drops it with
+    // the page, writing nothing.
+    [TestMethod]
+    public async Task LeavingWithTextInTheOpenPanelAsks()
+    {
+        (NewPageSession session, NewPageShell shell, ManuscriptEditorViewModel page) = await NewPage();
+        TitlePagePanel panel = Pasted(shell);
+        panel.Rows[0].Author = "Dana R. Whitfield";
+
+        Assert.IsTrue(panel.HasInput);
+        Assert.IsTrue(page.HasUnsavedWork, "Text in the open panel is not pending input.");
+        Assert.IsTrue(page.ShowsSaveBar, "The bar does not show for text in the open panel.");
+
+        shell.Questions.Answers.Enqueue(SaveChoice.Cancel);
+        Assert.IsFalse(await shell.Navigator.GoAsync(new PageRequest(PageKey.Settings)), "The page was left with text in the open panel.");
+        Assert.AreEqual(new SaveQuestion("this manuscript", "Choose No to discard them."), shell.Questions.Questions.Single());
+        Assert.IsTrue(panel.IsOpen, "Cancel closed the panel.");
+        Assert.AreEqual(WordTitlePage, panel.SourceText);
+        Assert.AreEqual("Dana R. Whitfield", panel.Rows[0].Author, "Cancel dropped the edit in the grid.");
+
+        shell.Questions.Answers.Enqueue(SaveChoice.No);
+        await shell.Go(PageKey.Settings);
+        Assert.HasCount(2, shell.Questions.Questions);
+        Assert.IsFalse(panel.IsOpen, "No on leaving left the panel open.");
+        Assert.AreEqual(0, session.Store.Writes, "No on leaving wrote.");
+    }
+
+    // Save with text in the open panel writes nothing and says why, in the
+    // words of the page's other editors, under Use These Details; the panel
+    // stays as it was. Once the details are used, Save goes through.
+    [TestMethod]
+    public async Task SaveWithTextInTheOpenPanelWritesNothingAndSaysWhy()
+    {
+        (NewPageSession session, NewPageShell shell, ManuscriptEditorViewModel page) = await NewPage();
+        shell.Overview.TitleText.Text = "A Study Typed First";
+        TitlePagePanel panel = Pasted(shell);
+
+        Assert.IsFalse(await page.SaveAsync(), "Save went through with text in the open panel.");
+
+        Assert.AreEqual(0, session.Store.Writes, "Save wrote with text in the open panel.");
+        FieldProblem problem = page.Problems.Single();
+        Assert.AreEqual(TitlePagePanel.EditorField, problem.Field);
+        Assert.AreEqual("Choose Use These Details to keep these details, or Cancel.", problem.Message);
+        Assert.AreEqual(problem.Message, panel.UnfinishedProblem);
+        Assert.IsTrue(panel.IsOpen, "Save closed the panel.");
+        Assert.AreEqual(WordTitlePage, panel.SourceText, "Save dropped the text pasted.");
+        Assert.IsFalse(panel.HasProposal, "Save used the details.");
+        Assert.IsTrue(page.IsNewManuscript);
+
+        panel.UseCommand.Execute(null);
+        Assert.AreEqual(string.Empty, panel.UnfinishedProblem, "The line stayed after Use These Details.");
+        Assert.IsTrue(await page.SaveAsync(), "Save stopped after Use These Details.");
+        Assert.AreEqual(1, session.Store.Saves);
+        Assert.AreEqual(Title, session.Manuscripts.Single(manuscript => manuscript.Id == page.Copy.Working.Id).Title);
+    }
+
+    // An open panel with nothing in it, or only blank lines, is no pending
+    // input: leaving asks nothing, and Save goes through and closes it.
+    [TestMethod]
+    public async Task AnEmptyOpenPanelDoesNotBlock()
+    {
+        (NewPageSession session, NewPageShell shell, ManuscriptEditorViewModel page) = await NewPage();
+        TitlePagePanel panel = shell.Overview.TitlePage;
+        panel.OpenCommand.Execute(null);
+        panel.SourceText = "\n\n";
+
+        Assert.IsTrue(panel.IsOpen);
+        Assert.IsFalse(panel.HasInput);
+        Assert.IsFalse(page.HasUnsavedWork, "An empty open panel is pending input.");
+        await shell.Go(PageKey.Settings);
+        Assert.IsEmpty(shell.Questions.Questions, "Leaving with an empty open panel asked the save question.");
+
+        page = await shell.Add();
+        panel = shell.Overview.TitlePage;
+        shell.Overview.TitleText.Text = "A Study Saved Past an Empty Panel";
+        panel.OpenCommand.Execute(null);
+        Assert.IsTrue(panel.IsOpen);
+
+        Assert.IsTrue(await page.SaveAsync(), "An empty open panel stopped Save.");
+        Assert.AreEqual(1, session.Store.Saves);
+        Assert.IsEmpty(page.Problems);
+        Assert.IsFalse(panel.IsOpen, "Save left the empty panel open.");
+    }
+
     // A person the proposal made that the page names elsewhere stays when
     // the proposal is taken back: only records nothing names any more go.
     [TestMethod]

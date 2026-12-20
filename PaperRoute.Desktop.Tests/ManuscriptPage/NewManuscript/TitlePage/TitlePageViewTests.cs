@@ -18,8 +18,8 @@ namespace PaperRoute.Desktop.Tests.ManuscriptPage.NewManuscript.TitlePage;
 // starting stage and the first deadline; Paste a Title Page... opens the
 // panel with the keyboard in its text box; every part is named for a screen
 // reader; the keyboard reaches each cell of the authors' grid in order; Enter
-// is Use These Details and Esc Cancel; and the welcome's chip opens the page
-// with the panel ready.
+// is Use These Details and Esc Cancel; the welcome's chip opens the page
+// with the panel ready; and the save key stops on text in the open panel.
 [TestClass]
 public sealed class TitlePageViewTests : StorageCheckedTests
 {
@@ -190,6 +190,53 @@ public sealed class TitlePageViewTests : StorageCheckedTests
 
         Assert.IsTrue(open, "The chip did not open the panel.");
         Assert.AreEqual("Manuscript.New.TitlePage.Source", focused, "The keyboard is not in the panel's text box.");
+    }
+
+    // The save key with text in the open panel writes nothing: the line under
+    // the panel's buttons says why, and Use These Details takes the keyboard.
+    [TestMethod]
+    public void TheSaveKeyStopsOnTextInTheOpenPanel()
+    {
+        using DiskLibrarySession session = OpenExample();
+
+        Dictionary<string, string> facts = Headless.Run(() =>
+        {
+            using PageWindow window = PageWindow.Show(session);
+            window.Go(PageRequest.NewManuscript());
+            window.TypeInTitle("A Study Typed First");
+            window.Click(window.Part<Button>("PasteTitlePage"));
+            Settle(window);
+            TitlePagePanel panel = window.Part<Button>("PasteTitlePage").DataContext as TitlePagePanel ?? throw new AssertFailedException("The row's data context is not the panel.");
+            panel.SourceText = TitlePageModelTests.WordTitlePage;
+            Settle(window);
+            window.Part<TextBox>("SourceBox").Focus(NavigationMethod.Tab);
+            Dispatcher.UIThread.RunJobs();
+            Control view = window.View;
+            TextBlock unfinished = window.Part<TextBlock>("TitlePageUnfinished");
+            var facts = new Dictionary<string, string>
+            {
+                ["Before"] = unfinished.IsEffectivelyVisible + " " + panel.HasInput + " " + window.Page.HasUnsavedWork,
+            };
+
+            window.Press(Key.S, RawInputModifiers.Control);
+            window.WaitForSave();
+            Settle(window);
+            facts["Page"] = window.Page.IsNewManuscript + " " + session.Manuscripts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + ReferenceEquals(view, window.View);
+            facts["Problems"] = string.Join(" | ", window.Page.Problems.Select(problem => problem.Field + ": " + problem.Message));
+            facts["Panel"] = window.Part<Border>("TitlePagePanelBox").IsEffectivelyVisible + " " + panel.IsOpen + " " + panel.HasInput;
+            facts["Line"] = unfinished.IsEffectivelyVisible + " " + unfinished.Text;
+            facts["Focus"] = window.FocusedId;
+            return facts;
+        });
+
+        void Expect(string key, string expected) => Assert.AreEqual(expected, facts[key], key);
+
+        Expect("Before", "False True True");
+        Expect("Page", "True 7 True");
+        Expect("Problems", TitlePagePanel.EditorField + ": " + TitlePagePanel.Unfinished);
+        Expect("Panel", "True True True");
+        Expect("Line", "True " + TitlePagePanel.Unfinished);
+        Expect("Focus", "Manuscript.New.TitlePage.Use");
     }
 
     // ---- Pictures for people to look at ----
