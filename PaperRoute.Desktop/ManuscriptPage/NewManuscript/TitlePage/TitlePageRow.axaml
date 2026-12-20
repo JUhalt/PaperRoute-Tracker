@@ -15,7 +15,9 @@
     summary, Cancel and Use These Details. Every cell of the grid is a stop of
     the keyboard and is named by its column and its author's number. Enter is
     Use These Details and Esc Cancel, as the dialog's buttons were, except in
-    the boxes that take several lines (TitlePageRow.axaml.cs).
+    the boxes that take several lines and in the grid (TitlePageRow.axaml.cs).
+    The Library cell is not a keyboard stop, as it is read only: its words
+    are also the Author cell's help text, so a screen reader reads them there.
   -->
   <StackPanel x:Name="TitlePageField" Classes="overview-field">
     <WrapPanel x:Name="TitlePageActions" Classes="overview-actions">
@@ -105,6 +107,7 @@
                   <TextBox x:Name="AuthorBox" Grid.Column="1" Margin="0,0,8,0"
                            Text="{Binding Author, Mode=TwoWay}"
                            AutomationProperties.Name="{Binding AuthorName}"
+                           AutomationProperties.HelpText="{Binding LibraryName}"
                            AutomationProperties.AutomationId="Manuscript.New.TitlePage.Author" />
                   <TextBox x:Name="AffiliationsBox" Grid.Column="2" Margin="0,0,8,0"
                            Text="{Binding Affiliations, Mode=TwoWay}"

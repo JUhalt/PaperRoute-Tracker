@@ -12,7 +12,8 @@ namespace PaperRoute.Desktop.ManuscriptPage.NewManuscript.TitlePage;
 // its bindings it has today's dialog's keys: Enter is Use These Details (the
 // dialog's AcceptButton) and Esc Cancel (its CancelButton), except that Enter
 // in the boxes that take several lines makes a new line there, as it did in
-// the dialog. And it moves the keyboard: into the text box when the panel
+// the dialog, and Enter in the authors' grid does not use the details, as
+// the dialog's grid kept Enter for itself. And it moves the keyboard: into the text box when the panel
 // opens, as the dialog opened with it; back to Paste a Title Page... when the
 // panel closes with the keyboard in it.
 public partial class TitlePageRow : UserControl
@@ -52,7 +53,7 @@ public partial class TitlePageRow : UserControl
             Run(_panel.CancelCommand);
             e.Handled = true;
         }
-        else if (e.Key == Key.Enter && e.Source is not TextBox { AcceptsReturn: true })
+        else if (e.Key == Key.Enter && e.Source is not TextBox { AcceptsReturn: true } && !InTheGrid(e.Source))
         {
             Run(_panel.UseCommand);
             e.Handled = true;
@@ -83,6 +84,12 @@ public partial class TitlePageRow : UserControl
             PasteTitlePage.Focus(NavigationMethod.Tab);
         }
     }
+
+    // A key pressed in a cell of the authors' grid: today's grid took Enter
+    // for itself (it ends the cell's edit), so Enter there never used the
+    // details, and a name being corrected is not used half-typed.
+    private bool InTheGrid(object? source) =>
+        source is Avalonia.Visual visual && AuthorGrid.IsVisualAncestorOf(visual);
 
     // A command run by a key: only while it can, as its button runs it.
     private static void Run(System.Windows.Input.ICommand command)

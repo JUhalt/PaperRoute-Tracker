@@ -108,6 +108,17 @@ public sealed class TitlePageViewTests : StorageCheckedTests
             facts["Walk"] = string.Join(" | ", walk);
             facts["Library.Name"] = AutomationProperties.GetName(window.View.GetVisualDescendants().OfType<TextBlock>().First(block => block.Name == "LibraryCell")) ?? string.Empty;
 
+            // The Library cell is no keyboard stop: the Author cell's help
+            // text carries it. Enter in a cell of the grid does not use the
+            // details, as today's grid kept Enter for itself.
+            TextBox firstAuthor = window.View.GetVisualDescendants().OfType<TextBox>().First(box => box.Name == "AuthorBox");
+            facts["Author.Help"] = AutomationProperties.GetHelpText(firstAuthor) ?? string.Empty;
+            firstAuthor.Focus(NavigationMethod.Tab);
+            Dispatcher.UIThread.RunJobs();
+            window.Press(Key.Enter);
+            Settle(window);
+            facts["Panel.AfterGridEnter"] = window.Part<Border>("TitlePagePanelBox").IsEffectivelyVisible + " " + window.Page.Copy.Working.Authors.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
             // Enter in the keywords box is Use These Details.
             TextBox keywords = window.Part<TextBox>("KeywordsBox");
             keywords.Focus(NavigationMethod.Tab);
@@ -149,6 +160,8 @@ public sealed class TitlePageViewTests : StorageCheckedTests
         StringAssert.StartsWith(facts["Summary"], "Found: title · 3 authors");
         Expect("Walk", "Use, author 1 | Author, author 1 | Affiliations, author 1 | Corresponding, author 1 | Use, author 2");
         Expect("Library.Name", "Library, author 1: New author");
+        Expect("Author.Help", "Library, author 1: New author");
+        Expect("Panel.AfterGridEnter", "True 0");
         Expect("Panel.AfterUse", "False");
         Expect("Title.AfterUse", TitlePageModelTests.Title);
         Expect("Line.AfterUse", "Will add 3 authors, the abstract, and 3 keywords. | True");
