@@ -63,6 +63,11 @@ public interface IPageInteractions
     // destructive confirmation with the question given, Yes and No, No the
     // default: true only for Yes. With no window to ask in, false.
     Task<bool> ConfirmDeleteSubmissionAsync(string question) => Task.FromResult(false);
+
+    // Delete Editorial Decision (SubmissionDetailsForm.vb:1459-1475; DECISIONS):
+    // the destructive confirmation with the question given, Yes and No, No
+    // the default: true only for Yes. With no window to ask in, false.
+    Task<bool> ConfirmDeleteDecisionAsync(string question) => Task.FromResult(false);
 }
 
 // The save question as today's message box asks it

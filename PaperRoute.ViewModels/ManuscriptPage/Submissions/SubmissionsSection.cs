@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using ManuscriptPipeline;
 using PaperRoute.ViewModels.Board;
 using PaperRoute.ViewModels.ManuscriptPage.Overview;
+using PaperRoute.ViewModels.ManuscriptPage.Submissions.Decisions;
 using PaperRoute.ViewModels.Shared;
 using PaperRoute.ViewModels.Shell;
 
@@ -137,6 +138,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         _frame = frame;
         frame.PropertyChanged += OnFrameChanged;
         frame.ProblemFocusRequested += OnProblemFocusRequested;
+        Decisions = new DecisionsList(frame, this);
     }
 
     public event EventHandler? PendingChanged;
@@ -215,7 +217,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
 
     // The list is not changed while an editor is open, as today's dialogs
     // were modal: the submission editor or the revision deadline's.
-    public bool IsListEnabled => !IsEditing && !IsEditingDeadline;
+    public bool IsListEnabled => !IsEditing && !IsEditingDeadline && !Decisions.IsEditing;
 
     // The revision deadline editor open, if any.
     public DeadlineEditor? Deadline
@@ -244,6 +246,9 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     }
 
     public bool IsEditingDeadline => Deadline is not null;
+
+    // The selected submission's Editorial History tab (#427, build 12, DECISIONS).
+    public DecisionsList Decisions { get; }
 
     // The section's one Journal Library chooser, which writes into the open editor.
     public JournalChooserViewModel Chooser => _chooser ??= MakeChooser();
@@ -367,13 +372,9 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
             ? EditDeadlineText
             : SetEditText;
 
-    // Why Set / Edit... is off: the library cannot be written now; or the
-    // latest submission has no decision yet, whose editor wave 4 builds.
-    // Off the Revision stage its line already says why.
-    public string DeadlineHint =>
-        WhyNoWrite is { Length: > 0 } line ? line
-        : StageShown() == PaperStage.Revision && ManuscriptAttentionService.GetLatestDecision(LatestSubmission()) is null ? BuildingLine
-        : string.Empty;
+    // Why Set / Edit... is off: the library cannot be written now. Off the
+    // Revision stage its line already says why.
+    public string DeadlineHint => WhyNoWrite;
 
     // A command may change the copy now: a record is loaded, the library can
     // be saved, and no save writes and no library work runs.
@@ -386,6 +387,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     {
         CloseEditor();
         CloseDeadline();
+        Decisions.Clear();
         Message = string.Empty;
         PortalMessage = string.Empty;
         Refresh();
@@ -444,11 +446,12 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         OnPropertyChanged(nameof(HasSubmissions));
         OnPropertyChanged(nameof(InfoText));
         RaiseDetail();
+        Decisions.Refresh();
         NotifyCommands();
     }
 
     // An editor whose typed values differ from what it opened with.
-    public bool HasPendingInput() => Editor?.HasInput == true || Deadline?.HasInput == true;
+    public bool HasPendingInput() => Editor?.HasInput == true || Deadline?.HasInput == true || Decisions.HasPendingInput();
 
     // Save (step 3): typed values join only through the editor's own button,
     // as today's dialog's OK; an editor with nothing typed closes, one with
@@ -471,6 +474,8 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         {
             CloseDeadline();
         }
+
+        Decisions.CloseIfUntouched();
     }
 
     // Discard, or a No on leaving: every editor closes, nothing is kept.
@@ -478,6 +483,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     {
         CloseEditor();
         CloseDeadline();
+        Decisions.Clear();
         Message = string.Empty;
         PortalMessage = string.Empty;
         NotePendingInput();
@@ -517,6 +523,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
             found.Add(new FieldProblem(DeadlineField, DeadlineEditor.Unfinished));
         }
 
+        Decisions.AddProblems(found);
         return found;
     }
 
@@ -607,12 +614,20 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         }
     }
 
-    // Set / Edit... and Edit...: the latest decision's deadline in place.
+    // Set / Edit... and Edit...: the latest decision's deadline in place;
+    // with no decision yet, a new decision in the Editorial History, as
+    // today's Set / Edit... opened Add Decision (EditManuscriptForm.vb:2564-2586).
     [RelayCommand(CanExecute = nameof(CanEditDeadline))]
     private void EditDeadline()
     {
-        if (!CanEditDeadline() || LatestSubmission() is not { } latest || ManuscriptAttentionService.GetLatestDecision(latest) is not { } decision)
+        if (!CanEditDeadline() || LatestSubmission() is not { } latest)
         {
+            return;
+        }
+
+        if (ManuscriptAttentionService.GetLatestDecision(latest) is not { } decision)
+        {
+            Decisions.StartAdd();
             return;
         }
 
@@ -622,12 +637,15 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     }
 
     private bool CanEditDeadline() =>
-        CanChange && !IsEditing && !IsEditingDeadline && ShowsDeadline && StageShown() == PaperStage.Revision &&
-        ManuscriptAttentionService.GetLatestDecision(LatestSubmission()) is not null;
+        CanOpenEditor() && ShowsDeadline && StageShown() == PaperStage.Revision;
 
-    // Off while either editor is open, so that opening one never drops what
-    // was typed into the other.
-    private bool CanOpenEditor() => CanChange && !IsEditing && !IsEditingDeadline;
+    // Off while any editor is open, so that opening one never drops what
+    // was typed into another; the Overview's revision deadline editor too
+    // (DECISIONS), so that two editors never hold one decision.
+    private bool CanOpenEditor() => CanChange && !IsEditing && !IsEditingDeadline && !Decisions.IsEditing && !IsOverviewDeadlineEditing;
+
+    // The Overview's revision deadline editor is open (DECISIONS).
+    internal bool IsOverviewDeadlineEditing => _frame.Sections?.OfType<OverviewSection>().FirstOrDefault()?.IsEditingRevisionDeadline == true;
 
     private bool CanUseSelected() => CanOpenEditor() && SelectedRow is not null;
 
@@ -693,6 +711,43 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
 
         CloseEditor();
         OpenNew(stage);
+    }
+
+    // Save stopped on a held stage that needs a decision (target map row 86):
+    // the section is shown on the latest submission, with a new decision in
+    // its Editorial History and Record and Save (EditManuscriptForm.vb:
+    // 4357-4460). An editor already open with typed values stays, so nothing
+    // typed is lost.
+    internal void OpenRequiredDecision(PaperStage stage, Guid submissionId)
+    {
+        _frame.ShowSection(Key);
+        if (Editor is { HasInput: true } || Deadline is { HasInput: true })
+        {
+            RequestFocus(Editor is not null ? SubmissionFocus.EditorSave : SubmissionFocus.Deadline);
+            return;
+        }
+
+        if (!CanChange)
+        {
+            return;
+        }
+
+        if (Decisions.Editor is not { HasInput: true })
+        {
+            CloseEditor();
+            CloseDeadline();
+            ShowSubmission(submissionId);
+        }
+
+        Decisions.OpenRequired(stage);
+    }
+
+    // The decision editor opened or closed: the list and the section's
+    // buttons follow it.
+    internal void DecisionEditorChanged()
+    {
+        OnPropertyChanged(nameof(IsListEnabled));
+        NotifyCommands();
     }
 
     // The editor's button: the submission checked and built, then added (a
@@ -960,6 +1015,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         OnPropertyChanged(nameof(DeadlineButtonText));
         OnPropertyChanged(nameof(DeadlineHint));
         OpenPortalCommand.NotifyCanExecuteChanged();
+        Decisions.Show(SelectedRow?.Id);
     }
 
     private void NotifyCommands()
@@ -972,6 +1028,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         EditDeadlineCommand.NotifyCanExecuteChanged();
         Editor?.NotifyCommands();
         Deadline?.NotifyCommands();
+        Decisions.NotifyCommands();
         _chooser?.Refresh();
     }
 

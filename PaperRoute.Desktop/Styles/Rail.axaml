@@ -12,7 +12,9 @@
                      rest      no fill; glyph SecondaryText, label PrimaryText
                      hovered   HoverBackground
                      checked   AccentMutedBackground; glyph and label Accent,
-                               the label bold
+                               the label bold; a command drawn current
+                               (Settings while its page shows, class
+                               "current") looks the same
                      off       no fill; glyph and label MutedText (an item whose
                                command cannot run; every item is live since
                                the shell's B6b)
@@ -104,7 +106,8 @@
     <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
     <Setter Property="BorderBrush" Value="Transparent" />
   </Style>
-  <Style Selector="RadioButton.rail:checked /template/ ContentPresenter#PART_ContentPresenter">
+  <!-- After the hover and press faces, so a checked page and the current command keep their face under the pointer. -->
+  <Style Selector="RadioButton.rail:checked /template/ ContentPresenter#PART_ContentPresenter, Button.rail.current /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
   </Style>
   <Style Selector="RadioButton.rail:disabled /template/ ContentPresenter#PART_ContentPresenter, Button.rail:disabled /template/ ContentPresenter#PART_ContentPresenter">
@@ -128,10 +131,10 @@
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
   </Style>
-  <Style Selector="RadioButton.rail:checked Path.rail-glyph">
+  <Style Selector="RadioButton.rail:checked Path.rail-glyph, Button.rail.current Path.rail-glyph">
     <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
   </Style>
-  <Style Selector="RadioButton.rail:checked TextBlock.rail-label">
+  <Style Selector="RadioButton.rail:checked TextBlock.rail-label, Button.rail.current TextBlock.rail-label">
     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
     <Setter Property="FontWeight" Value="Bold" />
   </Style>

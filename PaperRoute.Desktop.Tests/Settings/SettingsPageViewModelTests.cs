@@ -638,8 +638,8 @@ public sealed class SettingsPageViewModelTests
     [TestMethod]
     public void SavesToolTipNamesTheWindowsSaveKey()
     {
-        Assert.AreEqual("Save preferences (" + ShortcutNames.Pc.Save + ")", new SettingsHarness(new MemorySession([], Papers.Today)).Page.SaveToolTip);
-        Assert.AreEqual("Save preferences (" + ShortcutNames.Mac.Save + ")", new SettingsHarness(new MemorySession([], Papers.Today), names: ShortcutNames.Mac).Page.SaveToolTip);
+        Assert.AreEqual("Save settings (" + ShortcutNames.Pc.Save + ")", new SettingsHarness(new MemorySession([], Papers.Today)).Page.SaveToolTip);
+        Assert.AreEqual("Save settings (" + ShortcutNames.Mac.Save + ")", new SettingsHarness(new MemorySession([], Papers.Today), names: ShortcutNames.Mac).Page.SaveToolTip);
     }
 
     // Ctrl+S reaches the page through the shell's Save command, which follows CanSave.

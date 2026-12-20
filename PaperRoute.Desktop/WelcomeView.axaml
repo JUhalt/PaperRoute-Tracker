@@ -61,12 +61,13 @@
                 AutomationProperties.HelpText="Start by importing: Spreadsheet" />
       </WrapPanel>
 
-      <!-- The privacy promise, in a tinted panel that follows its text (#258). -->
+      <!-- The privacy promise, in a tinted panel that follows its text (#258). Today's words, but for the place
+           of the update check's switch: today's Preferences, here Settings, General tab, Updates (as PRIVACY.md says). -->
       <Border x:Name="PrivacyNote" Classes="card callout" HorizontalAlignment="Left" Padding="12,8"
               CornerRadius="{DynamicResource ControlRadius}">
         <TextBlock MaxWidth="536" TextWrapping="Wrap"
                    FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource PrimaryTextBrush}"
-                   Text="PaperRoute keeps your library on this computer. No account is needed, and your library is never uploaded. The one request PaperRoute makes by itself is a check for updates when it starts; it sends nothing about you, and Preferences turns it off." />
+                   Text="PaperRoute keeps your library on this computer. No account is needed, and your library is never uploaded. The one request PaperRoute makes by itself is a check for updates when it starts; it sends nothing about you, and you can turn it off under Updates on the General tab of Settings." />
       </Border>
 
       <Button x:Name="QuickStart" Classes="link" Margin="-4,12,-4,-4" HorizontalAlignment="Left"

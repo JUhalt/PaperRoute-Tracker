@@ -840,6 +840,7 @@ public sealed class BoardViewTests : StorageCheckedTests
             facts["Ways"] = AutomationProperties.GetName(ways) ?? string.Empty;
             facts["WayHelp"] = string.Join(" | ", ways.GetVisualDescendants().OfType<Button>().Select(way => AutomationProperties.GetHelpText(way)));
             facts["Privacy"] = welcome.FindControl<Border>("PrivacyNote")!.IsEffectivelyVisible.ToString();
+            facts["PrivacyText"] = (welcome.FindControl<Border>("PrivacyNote")!.Child as TextBlock)?.Text ?? "no text";
 
             quickStart.Focus(NavigationMethod.Tab);
             board.Press(Key.Enter);
@@ -872,6 +873,11 @@ public sealed class BoardViewTests : StorageCheckedTests
         Expect("Ways", "Ways to start");
         Expect("WayHelp", "Start by importing: Paste a title page | Start by importing: ORCID works | Start by importing: BibTeX or RIS | Start by importing: Spreadsheet");
         Expect("Privacy", "True");
+
+        // The privacy promise names the switch of the update check where this
+        // interface has it (Settings, General tab, Updates; SettingsPageView's
+        // CheckAtStartBox), not today's Preferences.
+        Expect("PrivacyText", "PaperRoute keeps your library on this computer. No account is needed, and your library is never uploaded. The one request PaperRoute makes by itself is a check for updates when it starts; it sends nothing about you, and you can turn it off under Updates on the General tab of Settings.");
         Expect("QuickStartNotice", "The User Guide" + BoardViewModel.NotInTrialSuffix);
 
         // Import Existing Work opens Import & Export (Form1.Welcome.vb:104-107;

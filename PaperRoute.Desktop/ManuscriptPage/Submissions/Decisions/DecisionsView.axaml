@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Submissions.Decisions"
+             xmlns:local="using:PaperRoute.Desktop.ManuscriptPage.Submissions.Decisions"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Submissions.Decisions.DecisionsView"
+             x:DataType="vm:DecisionsList">
+  <!--
+    The selected submission's Editorial History tab (#427, build 12,
+    DECISIONS; target map row 20), in place of today's tab
+    (SubmissionDetailsForm.vb:992-1133): the help line beside Edit Decision
+    and Delete Decision (shown while a decision is selected) and + Add
+    Decision; why Delete was refused; then the list of decisions beside the
+    selected one's details. Add and Edit open Record / Edit Editorial
+    Decision (DecisionEditorView) in place of the list and details, as
+    today's modal dialog stood over them. A double-click on a row edits it,
+    as today; where the keyboard goes is the view's code
+    (DecisionsView.axaml.cs).
+  -->
+  <StackPanel x:Name="Decisions" Margin="0,8,0,0">
+    <Grid x:Name="DecisionToolbar" ColumnDefinitions="*,Auto">
+      <TextBlock x:Name="DecisionHelp" Grid.Column="0" Classes="submissions-info" VerticalAlignment="Center"
+                 Text="{Binding HelpText}"
+                 AutomationProperties.LiveSetting="Polite" />
+      <WrapPanel x:Name="DecisionButtons" Grid.Column="1" Classes="submissions-buttons">
+        <Button x:Name="EditDecisionButton"
+                Content="{x:Static vm:DecisionTexts.EditText}"
+                Command="{Binding EditCommand}"
+                IsVisible="{Binding HasSelection}"
+                ToolTip.Tip="{Binding WhyNoWrite}"
+                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                AutomationProperties.AutomationId="Manuscript.Decisions.Edit" />
+        <Button x:Name="DeleteDecisionButton"
+                Content="{x:Static vm:DecisionTexts.DeleteText}"
+                Command="{Binding DeleteCommand}"
+                IsVisible="{Binding HasSelection}"
+                ToolTip.Tip="{Binding WhyNoWrite}"
+                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                AutomationProperties.AutomationId="Manuscript.Decisions.Delete" />
+        <Button x:Name="AddDecisionButton"
+                Content="{x:Static vm:DecisionTexts.AddText}"
+                Command="{Binding AddCommand}"
+                ToolTip.Tip="{Binding WhyNoWrite}"
+                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.Name="{x:Static vm:DecisionTexts.AddName}"
+                AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                AutomationProperties.AutomationId="Manuscript.Decisions.Add" />
+      </WrapPanel>
+    </Grid>
+    <TextBlock x:Name="DecisionMessage" Classes="submissions-message"
+               Text="{Binding Message}"
+               IsVisible="{Binding HasMessage}"
+               AutomationProperties.LiveSetting="Assertive" />
+
+    <!-- The list and the details box side by side, 43% to the list (SubmissionDetailsForm.vb:1079-1126). -->
+    <Grid x:Name="DecisionsBody" ColumnDefinitions="43*,57*" Margin="0,4,0,0" IsVisible="{Binding ShowsDetails}">
+      <ListBox x:Name="DecisionList" Grid.Column="0" Classes="submissions-list"
+               MinHeight="72"
+               VerticalAlignment="Stretch"
+               ItemsSource="{Binding Rows}"
+               SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+               IsEnabled="{Binding IsListEnabled}"
+               AutomationProperties.Name="{x:Static vm:DecisionTexts.ListName}"
+               AutomationProperties.AutomationId="Manuscript.Decisions.List">
+        <!-- The row's item, which a screen reader reads, takes today's row text. -->
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem" x:DataType="vm:DecisionRow">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
+          </Style>
+        </ListBox.Styles>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:DecisionRow">
+            <TextBlock Classes="submissions-dates" Text="{Binding Text}" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBox x:Name="DecisionDetails" Grid.Column="1"
+               MinHeight="72"
+               IsReadOnly="True"
+               TextWrapping="Wrap"
+               Text="{Binding DetailsText, Mode=OneWay}"
+               AutomationProperties.Name="{x:Static vm:DecisionTexts.DetailsName}"
+               AutomationProperties.AutomationId="Manuscript.Decisions.Details" />
+    </Grid>
+
+    <!-- Record / Edit Editorial Decision (AddDecisionForm.vb), in place of the list and details. -->
+    <Border x:Name="DecisionEditorHost" Classes="submissions-editor" IsVisible="{Binding IsEditing}">
+      <local:DecisionEditorView x:Name="DecisionEditorPart" DataContext="{Binding Editor}" />
+    </Border>
+  </StackPanel>
+</UserControl>

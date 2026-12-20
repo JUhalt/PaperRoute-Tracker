@@ -4,6 +4,7 @@
              xmlns:cards="using:PaperRoute.Desktop.ManuscriptPage.Overview"
              xmlns:sharedvm="using:PaperRoute.ViewModels.Shared"
              xmlns:shared="using:PaperRoute.Desktop.Shared"
+             xmlns:decisions="using:PaperRoute.Desktop.ManuscriptPage.Submissions.Decisions"
              xmlns:titlepagevm="using:PaperRoute.ViewModels.ManuscriptPage.NewManuscript.TitlePage"
              xmlns:titlepage="using:PaperRoute.Desktop.ManuscriptPage.NewManuscript.TitlePage"
              x:Class="PaperRoute.Desktop.ManuscriptPage.OverviewView"
@@ -71,8 +72,35 @@
           <!-- == Manuscript card: Revision deadline (O1) == -->
           <TextBlock x:Name="DeadlineLabel" Grid.Row="3" Grid.Column="0" Classes="overview-label" Text="Revision deadline"
                      IsVisible="{Binding !IsNewManuscript}" />
-          <TextBlock x:Name="RevisionDeadline" Grid.Row="3" Grid.Column="1" Classes="overview-value" Text="{Binding RevisionDeadlineText}" AutomationProperties.LabeledBy="{Binding #DeadlineLabel}" AutomationProperties.AutomationId="Manuscript.RevisionDeadline"
-                     IsVisible="{Binding !IsNewManuscript}" />
+          <!--
+            Its Set / Edit... and the decision editor under the line
+            (EditManuscriptForm.vb:2426-2633; #427, build 12, DECISIONS):
+            today's button beside the date, off unless the stage shown is
+            Revision; the line that says the submission comes first; and
+            Record / Edit Editorial Decision in place.
+          -->
+          <StackPanel x:Name="RevisionDeadlineRow" Grid.Row="3" Grid.Column="1" IsVisible="{Binding !IsNewManuscript}">
+            <WrapPanel x:Name="RevisionDeadlineLine">
+              <TextBlock x:Name="RevisionDeadline" Classes="overview-value" Text="{Binding RevisionDeadlineText}" AutomationProperties.LabeledBy="{Binding #DeadlineLabel}" AutomationProperties.AutomationId="Manuscript.RevisionDeadline"
+                         IsVisible="{Binding !IsNewManuscript}" />
+              <Button x:Name="RevisionDeadlineButton" VerticalAlignment="Center" Margin="8,0,0,0"
+                      Content="{Binding RevisionDeadline.ButtonText}"
+                      Command="{Binding RevisionDeadline.OpenCommand}"
+                      IsVisible="{Binding RevisionDeadline.ShowsButton}"
+                      ToolTip.Tip="{Binding RevisionDeadline.Hint}"
+                      ToolTip.ServiceEnabled="{Binding RevisionDeadline.Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                      ToolTip.ShowOnDisabled="True"
+                      AutomationProperties.HelpText="{Binding RevisionDeadline.Hint}"
+                      AutomationProperties.AutomationId="Manuscript.RevisionDeadline.Edit" />
+            </WrapPanel>
+            <TextBlock x:Name="RevisionDeadlineNotice" Classes="overview-message"
+                       Text="{Binding RevisionDeadline.Notice}"
+                       IsVisible="{Binding RevisionDeadline.HasNotice}"
+                       AutomationProperties.LiveSetting="Assertive" />
+            <Border x:Name="RevisionDeadlineEditorHost" Classes="submissions-editor" IsVisible="{Binding RevisionDeadline.IsEditing}">
+              <decisions:DecisionEditorView x:Name="RevisionDeadlineEditor" DataContext="{Binding RevisionDeadline.Editor}" />
+            </Border>
+          </StackPanel>
 
           <!-- == Manuscript card: a new manuscript's first deadline (#425, NEWMS), only if it is shown on this card == -->
           <!--

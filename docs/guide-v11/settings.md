@@ -9,6 +9,8 @@ Choose **Settings** at the foot of the rail to change how PaperRoute looks and w
 
 The **Online** button above **Settings** in the rail opens the page on its **Online services** tab.
 
+On a Mac, **Settings...** in the **PaperRoute Tracker** menu, or **Command-Comma (,)**, opens the page too, and **About PaperRoute Tracker** in that menu opens it at **About PaperRoute**.
+
 To move between tabs, click a tab, press **Ctrl+Tab** for the next tab or **Ctrl+Shift+Tab** for the one before, or hold **Alt** (**Option** on a Mac) and press the tab's underlined letter: **G**eneral, **A**ttention & reminders, **O**nline services, A**I** assistant. In the row of tabs, the arrow keys move from tab to tab as well.
 
 One **Save** at the foot of the page saves every tab at once; **Ctrl+S** (**Command-S** on a Mac) saves too. **Cancel** drops your changes and returns to the page you came from. If you try to leave Settings any other way, from the rail or with **Back**, while changes are not saved, Settings stays open and the notice under the page offers **Save** and **Discard**; choose one, then go where you were going.
