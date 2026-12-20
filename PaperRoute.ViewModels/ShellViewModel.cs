@@ -416,8 +416,9 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     // it was opened from (the navigator's Origin, 3.1 row 8; today's
     // Form1.Shell.vb:393-416); nothing while Settings, off its pages, shows.
     // Its pages are one Tab stop: the checked one, or the Board while none
-    // is checked (shell design 6). While Settings shows, its item says
-    // "Current page" (the Settings row).
+    // is checked (shell design 6). While Settings shows, by whatever way it
+    // was opened, its item says "Current page" and is drawn current (the
+    // Settings row).
     private void CheckThePageShown()
     {
         PageKey? shown = _navigator.Current?.Page;

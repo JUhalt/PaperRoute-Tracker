@@ -1,13 +1,18 @@
+using System.Collections.Specialized;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using PaperRoute.ViewModels;
 
 namespace PaperRoute.Desktop.Shell;
 
 // The application menu on a Mac: "About PaperRoute Tracker" (Settings, tab
-// General, with About open) and "Settings..." (the Settings page), each the
-// shell's own move (ShellViewModel.OpenAboutCommand, OpenSettingsCommand).
+// General, with About open) and "Settings..." with Command-Comma, macOS's key
+// for an app's settings (the Settings page), each the shell's own move
+// (ShellViewModel.OpenAboutCommand, OpenSettingsCommand). About has no key, as
+// on a Mac it has none. The window's key map (ShellKeys) has no comma, so the
+// key is the menu's alone.
 //
 // How Avalonia 12.1.6 makes that menu (Avalonia.Native,
 // AvaloniaNativeMenuExporter): when the application has no NativeMenu.Menu of
@@ -23,10 +28,30 @@ namespace PaperRoute.Desktop.Shell;
 // platform's AfterSetup makes the exporter, as an Application's
 // NativeMenu.Menu set in App.axaml would be.
 //
+// One of those items has the wrong key in 12.1.6: Hide Others is
+// Option-Command-Q there, where macOS's is Option-Command-H (Avalonia's main
+// branch fixed it on 2026-12-18, its pull request 23232, a backport candidate
+// for 12.2.x; no release has it yet). The toolkit adds its items to this very
+// menu, one at a time, before it makes the native menu from it, so the menu
+// looks at each item as it comes and gives that one item, with that one key,
+// macOS's key (CorrectToolkitKeys). Nothing else is touched: Hide keeps
+// Command-H, and Quit keeps Command-Q and the toolkit's TryShutdown. Once
+// Avalonia ships the fix, no item matches and this does nothing; remove it
+// then.
+//
 // Windows and Linux get none: there no menu bar appears. File, Edit, Window
 // and Help menus are a later item's.
 public static class AppMenu
 {
+    // Command-Comma (Avalonia's Meta is the Command key on a Mac).
+    public static KeyGesture SettingsGesture { get; } = new(Key.OemComma, KeyModifiers.Meta);
+
+    // macOS's Hide Others: Option-Command-H.
+    public static KeyGesture HideOthersGesture { get; } = new(Key.H, KeyModifiers.Meta | KeyModifiers.Alt);
+
+    // The header Avalonia 12.1.6 gives its Hide Others item.
+    public const string HideOthersHeader = "Hide Others";
+
     // The menu for this system, or none off a Mac. shell is read when an item
     // is chosen: the main window's shell then, or nothing to do.
     public static NativeMenu? For(bool onMac, Func<ShellViewModel?> shell)
@@ -40,8 +65,28 @@ public static class AppMenu
         var menu = new NativeMenu();
         menu.Items.Add(new NativeMenuItem(ShellViewModel.AboutMenuText) { Command = new ShellCommand(shell, found => found.OpenAboutCommand) });
         menu.Items.Add(new NativeMenuItemSeparator());
-        menu.Items.Add(new NativeMenuItem(ShellViewModel.SettingsMenuText) { Command = new ShellCommand(shell, found => found.OpenSettingsCommand) });
+        menu.Items.Add(new NativeMenuItem(ShellViewModel.SettingsMenuText) { Command = new ShellCommand(shell, found => found.OpenSettingsCommand), Gesture = SettingsGesture });
+        ((INotifyCollectionChanged)menu.Items).CollectionChanged += CorrectToolkitKeys;
         return menu;
+    }
+
+    // An item added to the menu after its own three, as the toolkit adds its
+    // items: its Hide Others with Option-Command-Q is given Option-Command-H.
+    // Only that header with that key; every other item stays as it came.
+    private static void CorrectToolkitKeys(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.NewItems is null)
+        {
+            return;
+        }
+
+        foreach (NativeMenuItem item in e.NewItems.OfType<NativeMenuItem>())
+        {
+            if (item.Header == HideOthersHeader && item.Gesture is { Key: Key.Q, KeyModifiers: KeyModifiers.Meta | KeyModifiers.Alt })
+            {
+                item.Gesture = HideOthersGesture;
+            }
+        }
     }
 
     // Gives the application its menu on a Mac; elsewhere nothing.

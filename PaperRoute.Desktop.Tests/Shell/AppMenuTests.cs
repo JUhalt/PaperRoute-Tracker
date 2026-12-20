@@ -1,7 +1,9 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -10,6 +12,7 @@ using PaperRoute.Desktop.Shell;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels;
+using PaperRoute.ViewModels.Keys;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Settings;
 using PaperRoute.ViewModels.Shell;
@@ -22,7 +25,9 @@ namespace PaperRoute.Desktop.Tests.Shell;
 // stays the toolkit's (Command-Q, an ordinary close through the window's close
 // step), and that Windows and Linux get no menu. A request that names About or
 // Diagnostics opens that section; the rail's logo and name, double-clicked,
-// open About as today's did. No Mac and no menu bar here: the menu is the
+// open About as today's did. The menu's keys: Settings... is Command-Comma,
+// and the toolkit's own items, as Avalonia 12.1.6 adds them, keep macOS's
+// keys, its Hide Others put right. No Mac and no menu bar here: the menu is the
 // application's NativeMenu, as Avalonia.Native exports it on a Mac.
 [TestClass]
 public sealed class AppMenuTests : StorageCheckedTests
@@ -68,6 +73,93 @@ public sealed class AppMenuTests : StorageCheckedTests
         CollectionAssert.AreEqual(new[] { "About PaperRoute Tracker", "-", "Settings..." }, Headers(menu));
         Assert.IsFalse(Headers(menu).Any(header => header.Contains("Avalonia", StringComparison.OrdinalIgnoreCase)), "A header names the toolkit.");
         Assert.IsFalse(Headers(menu).Any(header => header.StartsWith("Quit", StringComparison.Ordinal)), "The app's menu holds a Quit of its own; Quit is the toolkit's, Command-Q's.");
+    }
+
+    // Settings... has macOS's key for an app's settings, Command-Comma
+    // (Avalonia's Meta is Command on a Mac); About has none, as on a Mac.
+    [TestMethod]
+    public void SettingsIsCommandCommaAndAboutHasNoKey()
+    {
+        NativeMenu menu = AppMenu.For(onMac: true, () => null)!;
+
+        CollectionAssert.AreEqual(new[] { "About PaperRoute Tracker | none", "-", "Settings... | Meta+OemComma" }, MenuKeys(menu));
+    }
+
+    // The menu's Command-Comma is no key of the window's: no row of the key
+    // map, in either key style, binds the comma, so the key reaches Settings
+    // and only Settings.
+    [TestMethod]
+    public void CommandCommaIsNoWindowKey()
+    {
+        var clashes = new List<string>();
+        foreach (ShellKey row in ShellKeys.Table)
+        {
+            foreach (KeyStyle style in new[] { KeyStyle.Pc, KeyStyle.Mac })
+            {
+                clashes.AddRange(row.GesturesIn(style).Where(gesture => gesture.Key == Key.OemComma).Select(gesture => $"{row.NameIn(style)} ({style}): {gesture.KeyModifiers}+{gesture.Key}"));
+            }
+        }
+
+        Assert.AreEqual(13, ShellKeys.Table.Count, "The key map's rows (the guide's 13).");
+        Assert.IsEmpty(clashes, "A window key takes the comma: " + string.Join(", ", clashes));
+    }
+
+    // The toolkit's own items, as Avalonia 12.1.6 adds them to this menu when
+    // it exports it on a Mac (AvaloniaNativeMenuExporter.PopulateStandardOSXMenuItems,
+    // run here on the menu as the exporter runs it, before it makes the
+    // native items): every one keeps macOS's key, and Hide Others, which the
+    // toolkit gives Option-Command-Q, has Option-Command-H. Quit is still the
+    // toolkit's Command-Q item with its own click (TryShutdown).
+    [TestMethod]
+    public void TheToolkitsItemsHaveMacOSKeysAndQuitStaysCommandQ()
+    {
+        (string[] keys, bool quitClicks) = Headless.Run(() =>
+        {
+            NativeMenu menu = AppMenu.For(onMac: true, () => null)!;
+            Type? exporter = typeof(MacOSPlatformOptions).Assembly.GetType("Avalonia.Native.AvaloniaNativeMenuExporter");
+            MethodInfo? populate = exporter?.GetMethod("PopulateStandardOSXMenuItems", BindingFlags.Instance | BindingFlags.NonPublic, [typeof(NativeMenu)]);
+            Assert.IsNotNull(populate, "Avalonia.Native has no AvaloniaNativeMenuExporter.PopulateStandardOSXMenuItems(NativeMenu) in this Avalonia: read how the exporter adds macOS's items, then AppMenu.CorrectToolkitKeys and this test.");
+
+            // The method reads no field of the exporter's but in its items'
+            // clicks, which are never raised here.
+            populate.Invoke(RuntimeHelpers.GetUninitializedObject(exporter!), [menu]);
+            NativeMenuItem quit = menu.Items.OfType<NativeMenuItem>().Single(item => item.Header == "Quit");
+            return (MenuKeys(menu), quit.HasClickHandlers && quit.Command is null);
+        });
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "About PaperRoute Tracker | none", "-", "Settings... | Meta+OemComma",
+                "-", "Services | none", "-",
+                "Hide PaperRoute Tracker | Meta+H", "Hide Others | Alt+Meta+H", "Show All | none",
+                "-", "Quit | Meta+Q",
+            },
+            keys,
+            string.Join(Environment.NewLine, keys));
+        Assert.IsTrue(quitClicks, "Quit is not the toolkit's own item, with its click and no command.");
+    }
+
+    // Only the toolkit's Hide Others with Option-Command-Q is changed: a Hide
+    // Others with macOS's key, a Quit, and another item with
+    // Option-Command-Q keep theirs.
+    [TestMethod]
+    public void OnlyTheToolkitsOptionCommandQHideOthersIsChanged()
+    {
+        NativeMenu menu = AppMenu.For(onMac: true, () => null)!;
+        menu.Items.Add(new NativeMenuItem(AppMenu.HideOthersHeader) { Gesture = new KeyGesture(Key.H, KeyModifiers.Meta | KeyModifiers.Alt) });
+        menu.Items.Add(new NativeMenuItem("Quit") { Gesture = new KeyGesture(Key.Q, KeyModifiers.Meta) });
+        menu.Items.Add(new NativeMenuItem("Quit Others") { Gesture = new KeyGesture(Key.Q, KeyModifiers.Meta | KeyModifiers.Alt) });
+        menu.Items.Add(new NativeMenuItem(AppMenu.HideOthersHeader) { Gesture = new KeyGesture(Key.Q, KeyModifiers.Meta | KeyModifiers.Alt | KeyModifiers.Shift) });
+        menu.Items.Add(new NativeMenuItem(AppMenu.HideOthersHeader) { Gesture = new KeyGesture(Key.Q, KeyModifiers.Meta | KeyModifiers.Alt) });
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "About PaperRoute Tracker | none", "-", "Settings... | Meta+OemComma",
+                "Hide Others | Alt+Meta+H", "Quit | Meta+Q", "Quit Others | Alt+Meta+Q", "Hide Others | Alt+Shift+Meta+Q", "Hide Others | Alt+Meta+H",
+            },
+            MenuKeys(menu));
     }
 
     // Windows and Linux: no menu, so no menu bar appears. The running app (the
@@ -208,6 +300,25 @@ public sealed class AppMenuTests : StorageCheckedTests
 
     private static string[] Headers(NativeMenu menu) =>
         [.. menu.Items.Select(item => item is NativeMenuItem { Header: { } header } ? header : "-")];
+
+    // Each item as "header | key", "-" for a separator. The key is its
+    // modifiers and Key by name, not KeyGesture's text, which follows the
+    // system the test runs on.
+    private static string[] MenuKeys(NativeMenu menu) =>
+        [.. menu.Items.Select(item => item switch
+        {
+            NativeMenuItemSeparator => "-",
+            NativeMenuItem { Header: { } header } each => header + " | " + KeyOf(each.Gesture),
+            _ => "?",
+        })];
+
+    private static string KeyOf(KeyGesture? gesture) =>
+        gesture is null
+            ? "none"
+            : string.Join("+", new[] { KeyModifiers.Alt, KeyModifiers.Control, KeyModifiers.Shift, KeyModifiers.Meta }
+                .Where(modifier => gesture.KeyModifiers.HasFlag(modifier))
+                .Select(modifier => modifier.ToString())
+                .Append(gesture.Key.ToString()));
 
     // Chooses an item as the menu bar would: its command, once.
     private static void Choose(NativeMenu menu, string header)

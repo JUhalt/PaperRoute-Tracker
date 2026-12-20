@@ -26,7 +26,8 @@ public sealed partial class RailItemViewModel : ObservableObject
     private bool _isSelected;
 
     // A command item whose page shows, which only Settings has (shell design
-    // 6): no radio button says so, so its description does.
+    // 6): no radio button says so, so its description does, and the window
+    // draws it as a checked page is drawn (class "current").
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HelpText))]
     private bool _isCurrent;

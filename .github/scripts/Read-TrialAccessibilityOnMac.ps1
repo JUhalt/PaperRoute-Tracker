@@ -1,8 +1,8 @@
 # Shows the Board trial's example library in a real window on a macOS CI
 # runner, writes what macOS accessibility is told about that window as a text
-# tree, and judges the Board's part of it (#478; MacAccessibilityTree.ps1 says
-# what is judged and why). No screen reader runs: the tree is what VoiceOver
-# would read from.
+# tree, and judges the Board's part of it (#478) and the keys of the
+# application menu (MacAccessibilityTree.ps1 says what is judged and why). No
+# screen reader runs: the tree is what VoiceOver would read from.
 #
 # Files in -Out: accessibility-tree.txt (the tree), accessibility.md (the
 # facts and the checks, also added to the step summary) and the trial's
@@ -114,6 +114,7 @@ try {
     Note 'tree file' "accessibility-tree.txt, $((Get-Item -LiteralPath $treeFile).Length) bytes, $($tree.Elements.Count) elements"
 
     $checks = @(Test-BoardAccessibility $tree $productName)
+    $checks += @(Test-ApplicationMenuKeys $tree)
     foreach ($check in $checks) {
         Write-Host ('{0}  {1}: {2}' -f $(if ($check.Passed) { 'PASS' } else { 'FAIL' }), $check.Check, $check.Detail)
         if (-not $check.Passed) { $failures.Add("check failed: $($check.Check)") }

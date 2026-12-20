@@ -57,18 +57,20 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
 
     public static string RemindersHelp => Reminders.Help;
 
-    // What a save says in the status line.
-    public const string SavedNotice = "Preferences saved.";
-    public const string FailedNotice = "PaperRoute could not save the preferences.";
-    public const string ReadOnlyNotice = "PaperRoute did not save the preferences: this library is read-only, and nothing changed here is saved.";
-    public const string RefusedNoticeStart = "PaperRoute did not save the preferences. ";
+    // What a save says in the status line: today's words, with "settings"
+    // for today's "preferences", as the page is named Settings here (its
+    // Save's tooltip and the unsaved notice below say the same).
+    public const string SavedNotice = "Settings saved.";
+    public const string FailedNotice = "PaperRoute could not save the settings.";
+    public const string ReadOnlyNotice = "PaperRoute did not save the settings: this library is read-only, and nothing changed here is saved.";
+    public const string RefusedNoticeStart = "PaperRoute did not save the settings. ";
 
     // The notice a leave with unsaved changes shows, and its two buttons.
     // Today's Preferences was a dialog: nothing else in the window could be
     // reached until Save or Cancel closed it, so its changes were never left
     // behind unseen. The page stays instead and asks for one of the two.
     public const string UnsavedNoticeKey = "Settings.Unsaved";
-    public const string UnsavedNotice = "Your changes to the preferences are not saved. Save them, or discard them, before you leave Settings.";
+    public const string UnsavedNotice = "Your changes to the settings are not saved. Save them, or discard them, before you leave Settings.";
     public const string SaveActionLabel = "Save";
     public const string DiscardActionLabel = "Discard";
 
@@ -145,7 +147,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
             number.PropertyChanged += OnNumberChanged;
         }
 
-        SaveToolTip = "Save preferences (" + services.ShortcutNames.Save + ")";
+        SaveToolTip = "Save settings (" + services.ShortcutNames.Save + ")";
     }
 
     // Raised on the interface thread once a save has written a new

@@ -36,6 +36,8 @@ public sealed class ShellWindowTests : StorageCheckedTests
 {
     private const int TabLimit = 120;
 
+    private static readonly TimeSpan s_limit = TimeSpan.FromSeconds(10);
+
     private static readonly string[] s_pages = ["Board", "Library", "Journals", "Deadlines", "Insights", "Import & Export"];
     private static readonly string[] s_commands = ["Online", "Settings", "Help"];
 
@@ -75,7 +77,8 @@ public sealed class ShellWindowTests : StorageCheckedTests
     // and the issue it names, or a built page's own view. Data-driven: a page
     // once built passes here with no change to this test. Settings, at the foot, shows its
     // stand-in and checks none of the six, and its item says "Current page"
-    // while it shows and nothing once left (shell design 6); it is made
+    // and is drawn current while it shows, and neither once left (shell
+    // design 6); it is made
     // afresh on each visit, so the host drops its view when it is left.
     // Online opens Settings at its Online section (3.1 row 12), and Settings'
     // item says "Current page" then too; Help gives F1's notice until the Help
@@ -120,6 +123,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
             }
 
             found.AddRange(CommandSays(commands[1], RailItemViewModel.CurrentPageHelp, "while Settings shows"));
+            found.AddRange(CommandDrawn(commands[1], current: true, "while Settings shows"));
 
             board.Click(items[1]);
             int settingsViews = host.Children.Count(child => child.DataContext is IPage { Title: "Settings" });
@@ -129,6 +133,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
             }
 
             found.AddRange(CommandSays(commands[1], string.Empty, "after Settings was left"));
+            found.AddRange(CommandDrawn(commands[1], current: false, "after Settings was left"));
 
             board.Click(commands[0]);
             found.AddRange(Shown(board, host, PageKey.Settings, "Settings"));
@@ -138,7 +143,9 @@ public sealed class ShellWindowTests : StorageCheckedTests
             }
 
             found.AddRange(CommandSays(commands[1], RailItemViewModel.CurrentPageHelp, "while Online's Settings shows"));
+            found.AddRange(CommandDrawn(commands[1], current: true, "while Online's Settings shows"));
             found.AddRange(CommandSays(commands[0], string.Empty, "on Online while Settings shows"));
+            found.AddRange(CommandDrawn(commands[0], current: false, "on Online while Settings shows"));
 
             board.Click(commands[2]);
             if (board.Shell.Notice != ShellViewModel.HelpNotice)
@@ -163,6 +170,68 @@ public sealed class ShellWindowTests : StorageCheckedTests
         });
 
         Assert.IsEmpty(problems, string.Join(Environment.NewLine, problems));
+    }
+
+    // Every way to Settings marks the rail alike: the rail's Settings and
+    // Online, the Mac menu's Settings... and About (AppMenu), and the logo
+    // double-clicked, which opens About. Settings is none of the six pages,
+    // so none of them is checked (shell design 6); its item at the foot says
+    // "Current page" and is drawn as a checked page is, with the checked face
+    // under the pointer too. Back on the Board, the Board is checked and the
+    // item is plain again. A Mac check of the Preview found no rail item
+    // marked after About; every other way left the rail just as unmarked.
+    [TestMethod]
+    public void EveryWayToSettingsMarksTheRailAlike()
+    {
+        using DiskLibrarySession session = OpenSession();
+        string[] seen = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            using BoardWindow board = BoardWindow.Show(session);
+            NativeMenu menu = AppMenu.For(onMac: true, () => board.Shell)!;
+            IReadOnlyList<Button> commands = RailCommands(board.Window);
+            Button settings = commands.Single(command => AutomationProperties.GetAutomationId(command) == "Rail.Settings");
+            Button online = commands.Single(command => AutomationProperties.GetAutomationId(command) == "Rail.Online");
+            Control logo = Find<Control>(board.Window, "RailLogo");
+            var ways = new (string Name, Action Take)[]
+            {
+                ("the rail's Settings", () => board.Click(settings)),
+                ("the rail's Online", () => board.Click(online)),
+                ("the menu's Settings...", () => Choose(menu, ShellViewModel.SettingsMenuText)),
+                ("the menu's About", () => Choose(menu, ShellViewModel.AboutMenuText)),
+                ("the logo, double-clicked", () =>
+                {
+                    board.Click(logo);
+                    board.Click(logo);
+                }),
+            };
+            foreach ((string name, Action take) in ways)
+            {
+                take();
+                BoardWindow.WaitFor(() => board.Shell.Navigator.Current?.Page == PageKey.Settings, s_limit);
+                found.Add(name + ": " + RailMark(board.Window, settings, "AccentMutedBackgroundBrush"));
+                board.Window.MouseMove(new Point(board.Window.Bounds.Width - 4, board.Window.Bounds.Height / 2), RawInputModifiers.None);
+                Assert.IsTrue(board.Shell.Navigator.GoAsync(new PageRequest(PageKey.Board)).GetAwaiter().GetResult(), name + ": the Board was not shown again.");
+                Dispatcher.UIThread.RunJobs();
+                found.Add(name + ", then the Board: " + RailMark(board.Window, settings, "clear"));
+            }
+
+            return found.ToArray();
+        });
+
+        const string Marked = "checked [], Settings current True, drawn AccentMutedBackgroundBrush, read as \"Current page\"";
+        const string Plain = "checked [Board], Settings current False, drawn clear, read as \"\"";
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "the rail's Settings: " + Marked, "the rail's Settings, then the Board: " + Plain,
+                "the rail's Online: " + Marked, "the rail's Online, then the Board: " + Plain,
+                "the menu's Settings...: " + Marked, "the menu's Settings..., then the Board: " + Plain,
+                "the menu's About: " + Marked, "the menu's About, then the Board: " + Plain,
+                "the logo, double-clicked: " + Marked, "the logo, double-clicked, then the Board: " + Plain,
+            },
+            seen,
+            string.Join(Environment.NewLine, seen));
     }
 
     // Was TheRailShowsTodaysDestinationsWithOnlyTheBoardLive (d1 1.2), the
@@ -575,6 +644,44 @@ public sealed class ShellWindowTests : StorageCheckedTests
         if (help != expected)
         {
             yield return $"{AutomationProperties.GetName(command)} {when}: the description is \"{help}\", not \"{expected}\"";
+        }
+    }
+
+    // The rail once a way to Settings, or back to the Board, has run, in one
+    // line: the pages checked, whether Settings' item is drawn current, its
+    // face once its ease has ended (the wait gives up after the limit, and
+    // the line then says what it shows), and what a screen reader is told.
+    private static string RailMark(Window window, Button settings, string face)
+    {
+        ContentPresenter presenter = Face(settings);
+        BoardWindow.WaitFor(() => Drawn(presenter) == face, s_limit);
+        string checkedPages = string.Join(", ", RailPages(window).Where(radio => radio.IsChecked == true).Select(AutomationProperties.GetName));
+        return $"checked [{checkedPages}], Settings current {settings.Classes.Contains("current")}, drawn {Drawn(presenter)}, read as \"{AutomationProperties.GetHelpText(settings)}\"";
+    }
+
+    // A rail face's background: "clear", or the token it shows.
+    private static string Drawn(ContentPresenter face) =>
+        face.Background is Avalonia.Media.ISolidColorBrush { Color.A: 0 }
+            ? "clear"
+            : BoardWindow.TokenOf(face, face.Background, "AccentMutedBackgroundBrush", "HoverBackgroundBrush");
+
+    // Chooses a Mac menu item as the menu bar would: its command, once.
+    private static void Choose(NativeMenu menu, string header)
+    {
+        NativeMenuItem item = menu.Items.OfType<NativeMenuItem>().Single(each => each.Header == header);
+        Assert.IsNotNull(item.Command, header + " has no command.");
+        item.Command.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // What is wrong with whether a rail command is drawn current (class
+    // "current"), which Settings is while its page shows (shell design 6) and
+    // no other command ever is.
+    private static IEnumerable<string> CommandDrawn(Button command, bool current, string when)
+    {
+        if (command.Classes.Contains("current") != current)
+        {
+            yield return $"{AutomationProperties.GetName(command)} {when}: {(current ? "not drawn current" : "drawn current")}";
         }
     }
 
