@@ -370,7 +370,10 @@ public sealed class WholeWindowThemeTests
             }
             finally
             {
+                // The headless system again, and its Light: a run stopped
+                // while the system was Dark leaves no Dark to the tests after.
                 ChangingSystem.Bind(headless);
+                system.Change(PlatformThemeVariant.Light);
             }
 
             return problems;
