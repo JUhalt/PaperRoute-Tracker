@@ -228,6 +228,7 @@ PaperRoute is an independent, open-source project. Its implementation, local-fir
 | **Released** | v1.0.1 — Certification Follow-ups | What 1.0's certification noted, fixed on the same app |
 | **Next** | [v1.1 — macOS and Linux](https://github.com/JUhalt/PaperRoute-Tracker/milestone/15) | PaperRoute on macOS and Linux as well as Windows, with everything 1.0 does |
 | **Then** | [v1.2 — Open Science Studies](https://github.com/JUhalt/PaperRoute-Tracker/milestone/16) | Studies, preregistration, materials and data, shared on the open-science site you choose |
+| **Later** | [v1.3 — Publication Intelligence](https://github.com/JUhalt/PaperRoute-Tracker/milestone/18) | Proposed: what your own submission history shows, and File Drawer Revival |
 
 See [`ROADMAP.md`](ROADMAP.md) for the reasoning behind each release. GitHub milestones and issues are the live source of truth for active release work.
 
