@@ -566,38 +566,42 @@ public sealed class FocusRuleTests : StorageCheckedTests
         AssertRows(expected, rows);
     }
 
-    // Shift+Tab from the rail's page stop goes to the window's last stop, the
-    // last one Tab reaches in the Board (the GNOME pass of 2026-11-28 saw the
-    // last card's More button). That is today's order with two of its parts
-    // not built yet: today the rail's Collapse navigation comes before its
-    // pages (Form1.Shell.vb:206-208, 303-305), so Shift+Tab from the Board's
-    // item goes there first, and the example banner's "Return to My Library"
-    // is the window's last stop (Form1.vb:666-673). The collapse toggle comes
-    // with B12, and the banner's button with #421.
+    // Shift+Tab from the rail's page stop goes to the rail's Collapse
+    // navigation, which comes before its pages as today's
+    // (Form1.Shell.vb:206-208, 303-305; #420, build 5, RAILLOOK), and Shift+Tab
+    // from it goes to the window's last stop, the last one Tab reaches in the
+    // Board (the GNOME pass of 2026-11-28 saw the last card's More button).
+    // That is today's order with one of its parts not built yet: the example
+    // banner's "Return to My Library" is the window's last stop
+    // (Form1.vb:666-673), which comes with #421.
     [TestMethod]
     public void ShiftTabFromTheRailsPageStopGoesToTheWindowsLastStop()
     {
         using DiskLibrarySession session = OpenSession();
 
-        (string last, string shiftTab, bool inBoard) = Headless.Run(() =>
+        (string last, string fromPages, string shiftTab, bool inBoard) = Headless.Run(() =>
         {
             using BoardWindow board = BoardWindow.Show(session);
+            Control toggle = ById(board.Window, "Rail.Toggle");
             Control rail = ById(board.Window, "Rail.Board");
-            rail.Focus(NavigationMethod.Tab);
+            toggle.Focus(NavigationMethod.Tab);
             Dispatcher.UIThread.RunJobs();
             IReadOnlyList<Control> stops = FocusWalk.Tab(board.Window, AccessibilityTreeTests.ExampleTabLimit);
-            int railAt = stops.ToList().IndexOf(rail);
-            Assert.IsGreaterThan(0, railAt, $"Tab did not come round to the rail's page stop within {AccessibilityTreeTests.ExampleTabLimit} stops.");
-            Control lastStop = stops[railAt - 1];
+            int toggleAt = stops.ToList().IndexOf(toggle);
+            Assert.IsGreaterThan(0, toggleAt, $"Tab did not come round to the rail's first stop within {AccessibilityTreeTests.ExampleTabLimit} stops.");
+            Control lastStop = stops[toggleAt - 1];
             rail.Focus(NavigationMethod.Tab);
             Dispatcher.UIThread.RunJobs();
             board.Press(Key.Tab, RawInputModifiers.Shift);
-            return (Id(lastStop), Id(board.Focused() as Control), board.View.IsVisualAncestorOf(lastStop));
+            string fromRail = Id(board.Focused() as Control);
+            board.Press(Key.Tab, RawInputModifiers.Shift);
+            return (Id(lastStop), fromRail, Id(board.Focused() as Control), board.View.IsVisualAncestorOf(lastStop));
         });
 
         TestContext.WriteLine($"The window's last stop: {last}");
+        Assert.AreEqual("Rail.Toggle", fromPages, "Shift+Tab from the rail's page stop.");
         Assert.IsTrue(inBoard, $"The window's last stop, {last}, is not in the Board.");
-        Assert.AreEqual(last, shiftTab, "Shift+Tab from the rail's page stop.");
+        Assert.AreEqual(last, shiftTab, "Shift+Tab from the rail's Collapse navigation.");
     }
 
     private static void AssertRows(IReadOnlyList<string> expected, IReadOnlyList<string> actual) =>

@@ -254,3 +254,7 @@ M:ManuscriptPipeline.Services.ReminderService.BuildOccurrences(System.Collection
 T:ManuscriptPipeline.Models.PublicationMatchSource;in memory only: an enum of four sources (Models\PublicationMatch.vb), read by Review Match's words
 T:ManuscriptPipeline.Models.PublicationMatchStatus;in memory only: an enum of three states (Models\PublicationMatch.vb), kept to take Ignore Match and Mark Published back on a refusal
 T:ManuscriptPipeline.Models.ReminderOccurrence;in memory only: auto-properties and two read-only labels; no methods, no I/O (Models\ReminderOccurrence.vb); the occurrences Export Calendar... counts and hands to IcsCalendarService.Export
+#
+# == The rail's collapse and Online button (#420, build 5, RAILLOOK) ==
+M:ManuscriptPipeline.Services.AssistantConnection.get_ProviderName;reads the name of the AI assistant's provider ("Claude") from a connection the gate made in memory, for the rail's Online button (RailWords.AssistantProvider); no I/O
+M:ManuscriptPipeline.Services.OnlineAccess.CurrentAssistant;the AI assistant's service as the gate holds it now, made in memory from its copied settings under its lock (OnlineAccess.vb CurrentAssistant, ConnectionFor), or Nothing when it is off; read by the rail's Online button to say "AI assistant: on (Claude)." as today's (Form1.Online.vb:56-63); no I/O, sends nothing
