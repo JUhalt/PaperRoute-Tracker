@@ -141,4 +141,51 @@
     <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
   </Style>
 
+  <!-- The checklist and the facts under the fields (JOURNALROWS): each section's heading 16 px below what is above it; a row of a list on the card, a hairline under it; its lines and its buttons; a group's name; the mark of facts checked over a year ago in the info ink of the card's line (UiTheme.InfoColor). -->
+  <Style Selector="TextBlock.journals-section">
+    <Setter Property="Margin" Value="0,16,0,4" />
+  </Style>
+  <Style Selector="Border.journals-row">
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="0,6" />
+  </Style>
+  <Style Selector="TextBlock.journals-row-detail">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,0,8,0" />
+  </Style>
+  <Style Selector="TextBlock.journals-row-value">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,0,8,0" />
+  </Style>
+  <Style Selector="Border.journals-row TextBlock.journals-row-name">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextTrimming" Value="None" />
+  </Style>
+  <Style Selector="StackPanel.journals-row-buttons">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="4" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="StackPanel.journals-row-editor">
+    <Setter Property="Spacing" Value="4" />
+    <Setter Property="Margin" Value="0,0,0,4" />
+  </Style>
+  <Style Selector="TextBlock.journals-group">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Margin" Value="0,8,0,2" />
+  </Style>
+  <Style Selector="TextBlock.journals-stale">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource InfoBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,2,0,4" />
+  </Style>
+
 </Styles>
