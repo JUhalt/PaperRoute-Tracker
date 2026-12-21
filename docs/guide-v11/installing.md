@@ -58,7 +58,7 @@ On Windows and macOS, compare the hash with your file's line in `SHA256SUMS.txt`
 
 ### Updates
 
-An installed PaperRoute checks GitHub Releases for a newer version when it starts, and **Settings > General > Check for Updates** checks now. It asks for its own system's channel: Stable, or Preview if you choose **Preview** under **Settings > General > Update channel**. A reinstall keeps the channel you chose, since removing PaperRoute keeps your settings. While the channel is Preview, PaperRoute is not offered the Stable release that follows, so switch back to **Stable** there once that release is out. On Linux the AppImage replaces itself, so keep it in a folder you can write to; in one you cannot, the system asks for an administrator password. On macOS the app replaces itself in Applications.
+An installed PaperRoute checks GitHub Releases for a newer version when it starts, and **Settings > General > Check for Updates** checks now. It asks for its own system's channel, the one under **Settings > General > Update channel**. On a computer where PaperRoute has never saved its settings, a Preview starts on **Preview**, so it is offered the next Preview, and a release starts on **Stable**; otherwise the channel saved is kept, 1.0.x's included, until you choose another there. A reinstall keeps the channel you chose, since removing PaperRoute keeps your settings. While the channel is Preview, PaperRoute is not offered the Stable release that follows, so switch back to **Stable** there once that release is out. On Linux the AppImage replaces itself, so keep it in a folder you can write to; in one you cannot, the system asks for an administrator password. On macOS the app replaces itself in Applications.
 
 ### Going back
 

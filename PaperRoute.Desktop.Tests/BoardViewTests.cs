@@ -877,7 +877,8 @@ public sealed class BoardViewTests : StorageCheckedTests
         Expect("Title", "Your manuscript library is empty");
         Expect("Heading", "1");
         Expect("QuickStart", "True Read the Quick Start");
-        Expect("QuickStartHelp", "Opens Help at the Quick Start.");
+        // What the link does until the Help panel (#435): it gives the notice below.
+        Expect("QuickStartHelp", "Says that the User Guide is not in this Preview yet.");
         Expect("ExampleLine", "False");
         Expect("Add", "False");
         Expect("Ways", "Ways to start");

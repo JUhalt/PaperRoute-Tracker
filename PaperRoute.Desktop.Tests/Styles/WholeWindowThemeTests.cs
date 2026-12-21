@@ -1,15 +1,20 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ManuscriptPipeline.Models;
+using PaperRoute.Desktop.Settings;
 using PaperRoute.Desktop.Styles;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop.Tests.Styles;
 
@@ -255,6 +260,131 @@ public sealed class WholeWindowThemeTests
         Assert.IsTrue(held >= 1, "The border that follows the token holds no brush of Dark.");
     }
 
+    // Issue 365 in the window: with Appearance following the system, the
+    // Settings page's buttons, text boxes and radio buttons (with its check
+    // box and drop-down list) follow the system's change of theme while it is
+    // open. General, with the diagnostics report open, sees the system go
+    // Dark; Attention & reminders, with its number boxes, sees it go Light
+    // again. (The number boxes' text kept Fluent's black or white, not
+    // PrimaryText, until Settings.axaml gave the boxes the token.)
+    // After each change, every such control shows its text in a token brush
+    // of the new variant and its background in one or in none, and no
+    // control of the window holds a token brush of the variant before.
+    // Headless reports a Light system and never a change (HeadlessLimits.md,
+    // row 4), so the test stands in a system that changes: a platform
+    // setting reporting the variant asked for, which raises the change as
+    // the system's own setting does.
+    [TestMethod]
+    public void Issue365TheSettingsControlsFollowTheSystemsThemeChange()
+    {
+        LargeLibraryFixture.WriteExample(_root);
+        using var session = new DiskLibrarySession(
+            Path.Combine(_root, "data"),
+            Path.Combine(_root, "library"),
+            _root,
+            LibraryKind.Example,
+            LargeLibraryFixture.Today);
+        session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+
+        List<string> failures = Headless.Run(() =>
+        {
+            var problems = new List<string>();
+            Application app = Application.Current!;
+            IPlatformSettings headless = app.PlatformSettings ?? throw new AssertFailedException("The headless platform offers no platform settings.");
+            (IPlatformSettings changing, ChangingSystem system) = ChangingSystem.Over(headless);
+            ChangingSystem.Bind(changing);
+            try
+            {
+                AppTheme theme = AppTheme.Of(app);
+                theme.Follow(new ContrastPreference(false, SystemContrastColors.Fallback));
+                theme.Appearance = Appearance.System;
+                TokenBrushes brushes = TokenBrushes.Of(app);
+
+                using BoardWindow board = BoardWindow.Show(session, variant: null, width: 1280, height: 840);
+                theme.Appearance = Appearance.System;
+                Assert.IsTrue(board.Shell.Navigator.GoAsync(new PageRequest(PageKey.Settings)).GetAwaiter().GetResult(), "Settings did not open.");
+                Dispatcher.UIThread.RunJobs();
+                SettingsPageView page = board.Window.GetVisualDescendants().OfType<SettingsPageView>().SingleOrDefault(view => view.IsEffectivelyVisible)
+                    ?? throw new AssertFailedException("The window shows no Settings page.");
+                Button diagnostics = page.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "DiagnosticsToggle")
+                    ?? throw new AssertFailedException("The Settings page has no DiagnosticsToggle.");
+                diagnostics.BringIntoView();
+                Dispatcher.UIThread.RunJobs();
+                board.Click(diagnostics);
+                Dispatcher.UIThread.RunJobs();
+                if (app.ActualThemeVariant != ThemeVariant.Light)
+                {
+                    problems.Add($"before the change the app shows {app.ActualThemeVariant}, not the system's Light");
+                }
+
+                (string Name, Action Before, PlatformThemeVariant System, ThemeVariant Variant, string[] Kinds)[] steps =
+                [
+                    ("General, the system Dark", () => { }, PlatformThemeVariant.Dark, ThemeVariant.Dark, ["Button", "TextBox", "RadioButton", "CheckBox", "ComboBox"]),
+                    ("Attention & reminders, the system Light", () => page.FindControl<TabControl>("SettingsTabs")!.SelectedIndex = 1, PlatformThemeVariant.Light, ThemeVariant.Light, ["TextBox", "CheckBox"]),
+                ];
+                (string Name, Func<IEnumerable<Visual>> Visuals)[] regions = [("the window", () => board.Window.GetSelfAndVisualDescendants())];
+                foreach ((string name, Action before, PlatformThemeVariant platform, ThemeVariant variant, string[] kinds) in steps)
+                {
+                    before();
+                    Dispatcher.UIThread.RunJobs();
+                    system.Change(platform);
+                    Dispatcher.UIThread.RunJobs();
+                    if (app.ActualThemeVariant != variant || board.Window.ActualThemeVariant != variant)
+                    {
+                        problems.Add($"{name}: the app shows {app.ActualThemeVariant} and the window {board.Window.ActualThemeVariant}, not {variant}");
+                        continue;
+                    }
+
+                    // A brush transition shows an eased brush for a moment
+                    // (TheWholeWindowFollowsEveryThemeChange).
+                    List<string> stale = [];
+                    int easing = 0;
+                    BoardWindow.WaitFor(() =>
+                    {
+                        (stale, _, easing) = brushes.Judge(regions, variant);
+                        return stale.Count == 0 && easing == 0;
+                    }, TimeSpan.FromSeconds(5));
+                    problems.AddRange(stale.Select(line => $"{name}: {line}"));
+
+                    // The page's own controls, and the text boxes inside its
+                    // number boxes.
+                    TemplatedControl[] controls = [.. page.GetVisualDescendants().OfType<TemplatedControl>()
+                        .Where(control => control.IsEffectivelyVisible && (control is TextBox || (control is Button or ComboBox && control.TemplatedParent is null)))];
+                    foreach (TemplatedControl control in controls)
+                    {
+                        if (!brushes.IsTokenOf(control.Foreground, variant))
+                        {
+                            problems.Add($"{name}: {Describe(control)}.Foreground holds {brushes.NameOf(control.Foreground)}, not a token of {variant}");
+                        }
+
+                        if (control.Background is { } background && !IsClear(background) && !brushes.IsTokenOf(background, variant))
+                        {
+                            problems.Add($"{name}: {Describe(control)}.Background holds {brushes.NameOf(background)}, not a token of {variant}");
+                        }
+                    }
+
+                    string[] judged = [.. controls.Select(control => control.GetType().Name)];
+                    TestContext.WriteLine($"{name}: judged " + string.Join(", ", judged.GroupBy(kind => kind).Select(kind => $"{kind.Count()} {kind.Key}")));
+                    problems.AddRange(kinds.Where(kind => !judged.Contains(kind)).Select(kind => $"{name}: no {kind} was shown"));
+                }
+            }
+            finally
+            {
+                // The headless system again, and its Light: a run stopped
+                // while the system was Dark leaves no Dark to the tests after.
+                ChangingSystem.Bind(headless);
+                system.Change(PlatformThemeVariant.Light);
+            }
+
+            return problems;
+        });
+
+        Assert.IsEmpty(failures, string.Join(Environment.NewLine, failures));
+    }
+
+    // A brush that paints nothing: a background left to what lies beneath.
+    private static bool IsClear(IBrush brush) => brush is ISolidColorBrush { Color.A: 0 } || brush.Opacity <= 0;
+
     private static Control Named(Window window, string name) =>
         window.FindControl<Control>(name) ?? throw new AssertFailedException($"The window has no {name}.");
 
@@ -276,6 +406,65 @@ public sealed class WholeWindowThemeTests
 
     private static string Describe(StyledElement visual) =>
         visual is StyledElement { Name: { Length: > 0 } name } ? $"{visual.GetType().Name}#{name}" : visual.GetType().Name;
+
+    // A system whose theme changes when the test asks: the headless platform
+    // setting in all but its colours, which report the variant asked for, as
+    // a system's own platform setting does. Avalonia keeps the setting's
+    // interface to its own platforms and the headless colours sealed in its
+    // reference assemblies, so the stand-in is made at run time
+    // (DispatchProxy), and put where Avalonia reads the system's colours
+    // (AvaloniaLocator, whose setter its reference assemblies keep to its
+    // platforms) through reflection. A change is raised on the headless
+    // setting, which the application has listened to since its start,
+    // through its protected raise.
+    public class ChangingSystem : DispatchProxy
+    {
+        private static readonly MethodInfo s_raise =
+            typeof(DefaultPlatformSettings).GetMethod("OnColorValuesChanged", BindingFlags.Instance | BindingFlags.NonPublic, [typeof(PlatformColorValues)])
+            ?? throw new InvalidOperationException("DefaultPlatformSettings has no OnColorValuesChanged.");
+
+        private IPlatformSettings? _headless;
+        private PlatformThemeVariant _variant = PlatformThemeVariant.Light;
+
+        // The platform setting Avalonia reads from now on, in this test's scope.
+        public static void Bind(IPlatformSettings settings)
+        {
+            object locator = typeof(AvaloniaLocator).GetProperty("CurrentMutable", BindingFlags.Public | BindingFlags.Static)?.GetValue(null)
+                ?? throw new InvalidOperationException("AvaloniaLocator has no CurrentMutable.");
+            MethodInfo bind = locator.GetType().GetMethod("BindToSelf", BindingFlags.Public | BindingFlags.Instance)
+                ?? throw new InvalidOperationException("AvaloniaLocator has no BindToSelf.");
+            bind.MakeGenericMethod(typeof(IPlatformSettings)).Invoke(locator, [settings]);
+        }
+
+        // The stand-in over the headless setting, and its switch.
+        public static (IPlatformSettings Settings, ChangingSystem System) Over(IPlatformSettings headless)
+        {
+            if (headless is not DefaultPlatformSettings)
+            {
+                throw new AssertFailedException($"The application listens to {headless.GetType().Name}, which the test cannot make raise a change.");
+            }
+
+            IPlatformSettings settings = Create<IPlatformSettings, ChangingSystem>();
+            var system = (ChangingSystem)(object)settings;
+            system._headless = headless;
+            return (settings, system);
+        }
+
+        public void Change(PlatformThemeVariant variant)
+        {
+            _variant = variant;
+            s_raise.Invoke(_headless, [Values()]);
+        }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            ArgumentNullException.ThrowIfNull(targetMethod);
+            return targetMethod.Name == nameof(IPlatformSettings.GetColorValues) ? Values() : targetMethod.Invoke(_headless, args);
+        }
+
+        private PlatformColorValues Values() =>
+            _headless!.GetColorValues() with { ThemeVariant = _variant, ContrastPreference = ColorContrastPreference.NoPreference };
+    }
 
     // The token brushes of the running application, by variant.
     private sealed class TokenBrushes
@@ -308,6 +497,18 @@ public sealed class WholeWindowThemeTests
 
             return result;
         }
+
+        // Whether the brush is a token brush of the variant, the object itself.
+        public bool IsTokenOf(IBrush? brush, ThemeVariant variant) => brush is not null && _byVariant[variant].Contains(brush);
+
+        // The token's key and variant, or what other brush it is.
+        public string NameOf(IBrush? brush) => brush switch
+        {
+            null => "null",
+            _ when _names.TryGetValue(brush, out string? token) => token,
+            ISolidColorBrush solid => $"the other brush {solid.Color} at {solid.Opacity}",
+            _ => $"the other brush {brush.GetType().Name}",
+        };
 
         // Each brush of another variant a region's controls hold, as
         // "region: control.Property holds Key of Variant", both the value

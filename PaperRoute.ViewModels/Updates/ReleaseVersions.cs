@@ -25,6 +25,15 @@ public static class ReleaseVersions
         return Parse(current) is not { } running || Compare(offered, running) > 0;
     }
 
+    // True when the version has a prerelease label ("1.1.0-preview.2",
+    // "1.1.0-rc.1"); false for a release ("1.1.0", "1.1.0+abc") and for a
+    // version that cannot be read.
+    public static bool IsPrerelease(string version)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        return Parse(version) is { Prerelease.Length: > 0 };
+    }
+
     private static int Compare((Version Numbers, string[] Prerelease) left, (Version Numbers, string[] Prerelease) right)
     {
         int numbers = left.Numbers.CompareTo(right.Numbers);

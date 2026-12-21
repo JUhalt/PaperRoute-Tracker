@@ -19,6 +19,7 @@ using PaperRoute.ViewModels.Notices;
 using PaperRoute.ViewModels.Online;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Settings;
+using PaperRoute.ViewModels.Settings.About;
 using PaperRoute.ViewModels.Shell;
 using PaperRoute.ViewModels.Updates;
 using Velopack;
@@ -542,7 +543,9 @@ public sealed class UpdateNoticeTests : StorageCheckedTests
             });
 
             CollectionAssert.AreEqual(new[] { "What's new", "Download & Restart", "Later" }, labels, $"{variant}: the notice's buttons.");
-            Assert.AreEqual(UpdateOfferViewModel.OfferText("1.1.0", "1.2.0", "Stable"), name, $"{variant}: the notice's name.");
+            // The example's folder holds no settings: the channel is this build's own.
+            string channel = UpdateOfferViewModel.ChannelDisplayName(ReleaseChannels.DefaultTrackFor(AboutSectionViewModel.ProgramVersion()));
+            Assert.AreEqual(UpdateOfferViewModel.OfferText("1.1.0", "1.2.0", channel), name, $"{variant}: the notice's name.");
             Assert.AreEqual(0, afterLater, $"{variant}: Later left buttons in the strip.");
         }
     }

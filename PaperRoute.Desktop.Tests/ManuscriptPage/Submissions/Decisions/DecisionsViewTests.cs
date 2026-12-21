@@ -181,6 +181,62 @@ public sealed class DecisionsViewTests : StorageCheckedTests
         Assert.IsFalse(ReadBack(paper.Id).Submissions.Single(item => item.Id == latest.Id).Decisions.Any(item => item.Id == gone), "The decision deleted is still on the disk.");
     }
 
+    // Issue 368, case 2, for a decision, in the window: In Press chosen in
+    // the Current stage box of a manuscript Under Review, and Save; the
+    // acceptance that stage needs chosen in the new decision and kept with
+    // Record and Save. Back on the Overview, the stage box shows In Press,
+    // the stage saved, not Accepted, the stage of the step recorded (1.0.x's
+    // fault), and a new session reads In Press and the decision from the disk.
+    [TestMethod]
+    public void Issue368TheStageBoxShowsTheStageSavedAfterADecisionIsRecorded()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = session.Manuscripts.FirstOrDefault(item => item.Location == ManuscriptLocation.Pipeline && item.CurrentStage == PaperStage.UnderReview && item.Submissions.Count > 0)
+            ?? throw new AssertFailedException("The example has no Pipeline manuscript Under Review.");
+        JournalSubmission latest = Latest(paper);
+        HashSet<Guid> before = [.. latest.Decisions.Select(item => item.Id)];
+
+        (string[] steps, string chosen, PaperStage? selected, string shown) = Headless.Run(() =>
+        {
+            using PageWindow window = PageWindow.Show(session, paper.Id);
+            var steps = new List<string>();
+            ComboBox box = window.Part<ComboBox>("StageBox");
+            StageChoice inPress = ((OverviewSection)window.Page.SelectedSection!).Stages.Single(choice => choice.Stage == PaperStage.InPress);
+            box.SelectedItem = inPress;
+            Dispatcher.UIThread.RunJobs();
+            window.Click(window.Part<Button>("Save"));
+            window.Settle();
+
+            var section = (SubmissionsSection)window.Page.SelectedSection!;
+            Control editor = window.Part<Border>("DecisionEditorHost");
+            Button record = Within<Button>(editor, "DecisionSave");
+            steps.Add($"stopped on {section.Decisions.Editor?.Kind.ToString() ?? "no editor"}, {record.Content}");
+            Within<ComboBox>(editor, "DecisionBox").SelectedItem = DecisionTexts.Choices.Single(choice => choice.Decision == EditorialDecision.Accepted);
+            Dispatcher.UIThread.RunJobs();
+            record.BringIntoView();
+            Dispatcher.UIThread.RunJobs();
+            window.Click(record);
+            window.Settle();
+            window.WaitForSave();
+            Dispatcher.UIThread.RunJobs();
+            steps.Add($"editor {(section.Decisions.Editor is null ? "closed" : "open")}, unsaved {window.Page.HasUnsavedWork}" +
+                string.Concat(window.Page.Problems.Select(problem => ", problem: " + problem.Message)));
+
+            window.ClickTab("Overview");
+            steps.Add("on " + (AutomationProperties.GetName(window.SelectedTab()) ?? string.Empty));
+            ComboBox shownBox = window.Part<ComboBox>("StageBox");
+            return (steps.ToArray(), inPress.Name, (shownBox.SelectedItem as StageChoice)?.Stage, PageWindow.Shown(shownBox));
+        });
+
+        CollectionAssert.AreEqual(new[] { $"stopped on {DecisionEditorKind.Required}, {DecisionTexts.RecordAndSaveText}", "editor closed, unsaved False", "on Overview" }, steps,
+            "Found: " + string.Join(" | ", steps));
+        Assert.AreEqual(PaperStage.InPress, selected, "The stage box does not hold the stage saved.");
+        Assert.AreEqual(chosen, shown, "The stage box does not show the stage saved.");
+        Manuscript read = ReadBack(paper.Id);
+        Assert.AreEqual(PaperStage.InPress, read.CurrentStage);
+        Assert.AreEqual(EditorialDecision.Accepted, read.Submissions.Single(item => item.Id == latest.Id).Decisions.Single(item => !before.Contains(item.Id)).Decision);
+    }
+
     // A double-click on a row edits it, as today's list did; one click
     // selects it only.
     [TestMethod]

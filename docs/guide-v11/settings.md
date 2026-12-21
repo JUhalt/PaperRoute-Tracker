@@ -25,7 +25,7 @@ A number typed above or below a box's range is brought into the range. If a box 
 
 **Updates**:
 
-- **Update channel**: **Stable**, or **Preview** to receive preview releases (see **Updates and the Preview channel**).
+- **Update channel**: **Stable**, or **Preview** to receive preview releases. On a computer where PaperRoute has never saved its settings, a Preview starts on **Preview** and a release on **Stable**; a channel already saved, 1.0.x's included, is kept. See **Updates** on the Installing page.
 - **Automatic checks**: **Check for updates when PaperRoute starts**, on at first.
 
 **About PaperRoute** and **Diagnostics** come next. Each is a line with a **Show** button that opens it (and **Hide** to close it again); neither is saved with **Save**.

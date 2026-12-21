@@ -75,7 +75,7 @@
       <Button x:Name="QuickStart" Classes="link" Margin="-4,12,-4,-4" HorizontalAlignment="Left"
               Content="Read the Quick Start"
               Command="{Binding ReadQuickStartCommand}"
-              AutomationProperties.HelpText="Opens Help at the Quick Start."
+              AutomationProperties.HelpText="Says that the User Guide is not in this Preview yet."
               AutomationProperties.ControlTypeOverride="Hyperlink"
               AutomationProperties.AutomationId="QuickStart" />
 

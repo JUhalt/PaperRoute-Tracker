@@ -88,7 +88,9 @@ public interface IWindowStartupSteps
     // 13 "settings-warning": settings that could not be read are said (W2). Nothing yet.
     void WarnOfUnreadSettings();
 
-    // 13 "reminder": the start-up reminder (#432). Nothing yet.
+    // 13 "reminder": the start-up reminder (#432): when Settings' reminders
+    // at start are on and something is due, once a day, a notice, and on
+    // Windows the system notification (StartReminder).
     void ShowReminder();
 
     // 13 "update-check": the automatic update check (#435). Nothing yet.

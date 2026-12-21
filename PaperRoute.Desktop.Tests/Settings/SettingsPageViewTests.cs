@@ -17,7 +17,9 @@ using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels.ImportExport;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Settings;
+using PaperRoute.ViewModels.Settings.About;
 using PaperRoute.ViewModels.Shell;
+using PaperRoute.ViewModels.Updates;
 
 namespace PaperRoute.Desktop.Tests.Settings;
 
@@ -217,7 +219,9 @@ public sealed class SettingsPageViewTests : StorageCheckedTests
     // Backup Library... and Restore Backup... on General, as 1.0.x's Settings
     // menu held them, when General had no room left at this size; General
     // may scroll to that card (it does in the example's window, whose banner
-    // takes room), and everything above it still fits.
+    // takes room), and everything above it still fits. Each tab's sizes go to
+    // the test's output; the update check's line, empty until a check runs,
+    // takes no room.
     [TestMethod]
     public void NoTabScrollsAtTheDefaultWindowSize()
     {
@@ -238,6 +242,12 @@ public sealed class SettingsPageViewTests : StorageCheckedTests
                 Dispatcher.UIThread.RunJobs();
                 ScrollViewer scroller = Named<ScrollViewer>(view, scrollers[index]);
                 double keepItSafe = index == 0 ? KeepItSafeHeight(view) : 0;
+                TestContext.WriteLine($"{scrollers[index]}: extent {scroller.Extent.Height:0.#} px, viewport {scroller.Viewport.Height:0.#} px, Keep it safe {keepItSafe:0.#} px");
+                if (index == 0 && Named<TextBlock>(view, "UpdateCheckResult").IsVisible)
+                {
+                    found.Add("General's update check line takes room with no check run");
+                }
+
                 if (!scroller.IsEffectivelyVisible || scroller.Viewport.Height <= 0)
                 {
                     found.Add($"{scrollers[index]} is not shown on its tab");
@@ -367,9 +377,11 @@ public sealed class SettingsPageViewTests : StorageCheckedTests
             Assert.AreEqual("730", shownInRange);
         }
 
+        // The folder held no settings, so the channel saved is this build's
+        // own (ReleaseChannels.DefaultTrackFor).
         using DiskLibrarySession reread = OpenSession();
         Assert.AreEqual(
-            "System, drawer 3, long 730, revision 21, rejection 45, reminders False 3, Stable, check True",
+            $"System, drawer 3, long 730, revision 21, rejection 45, reminders False 3, {ReleaseChannels.DefaultTrackFor(AboutSectionViewModel.ProgramVersion())}, check True",
             SettingsCopy.Line(reread.Settings));
     }
 

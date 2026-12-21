@@ -52,6 +52,15 @@ public static class ReleaseChannels
     public static string? ForThisProcess(AppUpdateChannel track) =>
         RunningSystem() is OSPlatform os ? For(os, RuntimeInformation.ProcessArchitecture, track) : null;
 
+    // The track of a copy whose person has never chosen one (release plan
+    // decision 3): a Preview or release-candidate build (a version with a
+    // prerelease label, 1.1.0-preview.2 or 1.1.0-rc.1) asks for Preview, so
+    // it is offered the next Preview; a release asks for Stable, as before.
+    // A version that cannot be read gives Stable. A track once saved is the
+    // person's, and this is never asked then (DiskLibrarySession's load).
+    public static AppUpdateChannel DefaultTrackFor(string version) =>
+        ReleaseVersions.IsPrerelease(version) ? AppUpdateChannel.Preview : AppUpdateChannel.Stable;
+
     // The system this process runs on, among the three a release builds
     // for; null on any other.
     internal static OSPlatform? RunningSystem()
