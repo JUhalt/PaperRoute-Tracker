@@ -21,7 +21,7 @@ Only the 0.9 releases are supported for updating straight to 1.0. An older versi
 
 ## Trying the 1.1 Preview
 
-PaperRoute 1.1 has a new interface, and runs on Windows, Linux and macOS. Its Previews come before the Stable 1.1, and the first Preview's release notes list what works in it and what does not yet.
+PaperRoute 1.1 brings PaperRoute to Linux and macOS, alongside Windows, with the same library on each. Its Previews come before the Stable 1.1, and the first Preview's release notes list what works in it and what does not yet.
 
 - **Make a backup with 1.0.x first** (**Settings → Backup Library...**), and keep it until 1.1 is Stable.
 - **The Preview uses the same Schema 9 library as 1.0.x** and migrates no data, so 1.0.x still opens a library the Preview has used, and a change saved in one shows in the other. They share their settings too. Close one before you open the other.
