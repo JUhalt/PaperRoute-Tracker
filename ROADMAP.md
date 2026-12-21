@@ -587,6 +587,10 @@ Code signing ([#216](https://github.com/JUhalt/PaperRoute-Tracker/issues/216)) m
 
 **Publication Intelligence** ([#518](https://github.com/JUhalt/PaperRoute-Tracker/issues/518)), proposed on November 29, 2026 for a v1.3: local-first route analytics from a library's own submission history, with a metrics specification (revision 0.1) attached to the issue. The specification was reviewed on December 3, 2026 against the code, its definitions, its numbers, the plan and responsible use of metrics; the review's summary and the decisions it asks for are on the issue. It is not scoped: nothing of it is built before those decisions, a revised specification and a split into bounded issues.
 
+**File Drawer Revival** ([#571](https://github.com/JUhalt/PaperRoute-Tracker/issues/571)), scoped on December 21, 2026 and proposed for v1.3: for a filed manuscript, why it was filed and where it has been, how many articles have mentioned its keywords since and in which journals, and one step back onto its route. It adds a page over parts that exist and changes no stored data. It waits for the maintainer's decision on its release.
+
+**Ideas from the first roadmap** ([#572](https://github.com/JUhalt/PaperRoute-Tracker/issues/572)), scoped on December 21, 2026: what the roadmap of August 19, 2026 named and PaperRoute does not do yet, fifteen ideas, each with a bounded scope and a proposed place, three of them not planned. None is scheduled; an idea that is accepted gets an issue of its own.
+
 Open-science Studies ([#254](https://github.com/JUhalt/PaperRoute-Tracker/issues/254)) was scoped into v1.2 on November 1, 2026.
 
 The proposals reviewed on September 28, 2026 are scoped into v0.9, and #45 was adopted for v0.9 on October 3, 2026.
