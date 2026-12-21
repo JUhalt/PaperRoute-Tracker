@@ -86,17 +86,24 @@ function Save-Screen([string] $name) {
     return (Test-Path -LiteralPath $file)
 }
 
-# Starts the trial with its terminal lines kept in two files.
-function Start-Trial([string] $tag, [string[]] $arguments) {
-    $parameters = @{
-        FilePath               = $Program
-        PassThru               = $true
-        RedirectStandardOutput = (Join-Path $Out "$tag-stdout.txt")
-        RedirectStandardError  = (Join-Path $Out "$tag-stderr.txt")
-    }
-    if ($arguments.Count -gt 0) { $parameters.ArgumentList = $arguments }
-    Start-Process @parameters
+# Starts a program with its terminal lines kept in <tag>-stdout.txt and
+# <tag>-stderr.txt. The shell opens the two files and then becomes the program, so
+# the process returned is the program's own. Start-Process -RedirectStandardError
+# would read the lines inside this PowerShell instead, and end it with "Cannot write
+# to a closed TextWriter" when a program that one started, such as the browser of
+# the platform check, writes a line after its parent has ended.
+function Start-Logged([string] $tag, [string] $file, [string[]] $arguments) {
+    $start = [Diagnostics.ProcessStartInfo]::new('/bin/sh')
+    $start.UseShellExecute = $false
+    $start.WorkingDirectory = (Get-Location -PSProvider FileSystem).ProviderPath
+    $words = @('-c', 'out=$1; err=$2; shift 2; exec "$@" >"$out" 2>"$err"', 'sh',
+        (Join-Path $Out "$tag-stdout.txt"), (Join-Path $Out "$tag-stderr.txt"), $file) + @($arguments)
+    foreach ($word in $words) { $start.ArgumentList.Add($word) }
+    [Diagnostics.Process]::Start($start)
 }
+
+# Starts the trial.
+function Start-Trial([string] $tag, [string[]] $arguments) { Start-Logged $tag $Program $arguments }
 
 function Wait-Exit($process, [int] $seconds) {
     if ($null -eq $process) { return $true }
@@ -192,8 +199,7 @@ try {
     if ($env:WAYLAND_DISPLAY) { Note 'WAYLAND_DISPLAY' 'was set on this machine; removed for these runs' }
     $env:WAYLAND_DISPLAY = $null
     $env:GDK_BACKEND = 'x11'
-    $xvfb = Start-Process -FilePath 'Xvfb' -ArgumentList @($Display, '-screen', '0', '1920x1080x24', '-nolisten', 'tcp') -PassThru `
-        -RedirectStandardOutput (Join-Path $Out 'xvfb-stdout.txt') -RedirectStandardError (Join-Path $Out 'xvfb-stderr.txt')
+    $xvfb = Start-Logged 'xvfb' 'Xvfb' @($Display, '-screen', '0', '1920x1080x24', '-nolisten', 'tcp')
     $env:DISPLAY = $Display
     $ready = $false
     foreach ($try in 1..40) {
@@ -204,8 +210,7 @@ try {
     if ($ready -and $xvfb.HasExited) { $ready = $false }
     Note 'virtual display' $(if ($ready) { "ready at $Display, 1920x1080" } else { 'did not come up' })
     if (-not $ready) { throw 'the virtual display did not come up' }
-    $manager = Start-Process -FilePath 'openbox' -PassThru `
-        -RedirectStandardOutput (Join-Path $Out 'openbox-stdout.txt') -RedirectStandardError (Join-Path $Out 'openbox-stderr.txt')
+    $manager = Start-Logged 'openbox' 'openbox' @()
     $managerReady = $false
     foreach ($try in 1..40) {
         if ((Invoke-Tool 'wmctrl' @('-m')).Count -gt 0) { $managerReady = $true; break }
