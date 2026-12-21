@@ -20,7 +20,6 @@ public sealed class ParityMapTests
     private static readonly IReadOnlyDictionary<int, string> s_rowsNoTargetSurfaceCovers = new Dictionary<int, string>
     {
         [96] = "System file pickers (20 call sites) stay the platform's own pickers (5d). PaperRoute draws none of them, so no factory can show one, and headless has no native dialogs.",
-        [97] = "The startup reminder stays a system notification the platform shows outside the window (5a). Its in-window summary is the notice strip's, part of Window/Main.",
     };
 
     public TestContext TestContext { get; set; } = null!;
@@ -119,7 +118,7 @@ public sealed class ParityMapTests
         Assert.IsEmpty(findings, Environment.NewLine + string.Join(Environment.NewLine, findings));
 
         // The check sees an uncovered row that is not named, and a named row the data covers.
-        Assert.IsNotEmpty(map.InventoryRowsNotCovered(new Dictionary<int, string> { [96] = "file pickers" }), "Row 97, not named, is reported.");
+        Assert.IsNotEmpty(map.InventoryRowsNotCovered(new Dictionary<int, string>()), "Row 96, not named, is reported.");
         Assert.IsNotEmpty(map.InventoryRowsNotCovered(new Dictionary<int, string>(s_rowsNoTargetSurfaceCovers) { [3] = "the Board" }), "A named row the data covers is reported as stale.");
     }
 

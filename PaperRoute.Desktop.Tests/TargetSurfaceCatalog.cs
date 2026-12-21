@@ -231,6 +231,12 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Window/Main/UpdateNotice", ExampleLibrary, typeof(Desktop.Shell.NoticeStripView),
             session => Updates.UpdateNoticeSurfaces.Strip(session ?? throw new InvalidOperationException("Window/Main/UpdateNotice needs a library."))),
 
+        // == Start-up reminder (#432, build 17, STARTREMINDER): Window/Main/StartReminder ==
+        // The start-up reminder in the window's notice strip, in 1.0.x's words
+        // for what is due in the example within the default three days.
+        new TargetSurface("Window/Main/StartReminder", ExampleLibrary, typeof(Desktop.Shell.NoticeStripView),
+            session => Reminders.StartReminderSurfaces.Strip(session ?? throw new InvalidOperationException("Window/Main/StartReminder needs a library."))),
+
         // == Modal/DeleteManuscript (#423) ==
         // Delete Manuscript (board design BD9a) as a card's Delete... asks it,
         // before anything is typed: Delete Manuscript off with its reason.
