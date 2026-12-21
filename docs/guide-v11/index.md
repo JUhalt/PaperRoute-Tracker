@@ -1,6 +1,6 @@
 # PaperRoute Tracker 1.1 User Guide: pages
 
-The guide for the new interface, one file per page. Each page's build adds its line under its own heading below, so builds of two pages never change the same lines.
+The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Each page's build adds its line under its own heading below, so builds of two pages never change the same lines.
 
 - [Library](library.md)
 - [Import & Export](import-export.md)
