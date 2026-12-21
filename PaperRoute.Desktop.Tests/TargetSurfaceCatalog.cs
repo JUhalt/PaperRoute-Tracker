@@ -147,6 +147,8 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Page/Manuscript/Submissions", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.SubmissionsSurfaces.Rows) { State = "rows" },
         new TargetSurface("Page/Manuscript/Submissions/SubmissionEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.SubmissionsSurfaces.Editing) { State = "editing" },
         new TargetSurface("Page/Manuscript/Submissions/DecisionEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Decisions.DecisionsSurfaces.Editing) { State = "editing" },
+        new TargetSurface("Page/Manuscript/Submissions/ReviewerCommentEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Responses.ResponsesSurfaces.Editing) { State = "editing" },
+        new TargetSurface("Page/Manuscript/Submissions/ResponseExport", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Responses.ResponsesSurfaces.Exporting) { State = "exporting" },
 
         // == Manuscript, Readiness and Packets (#428): Page/Manuscript/ReadinessPackets/... ==
 
