@@ -199,7 +199,10 @@ try {
     if ($env:WAYLAND_DISPLAY) { Note 'WAYLAND_DISPLAY' 'was set on this machine; removed for these runs' }
     $env:WAYLAND_DISPLAY = $null
     $env:GDK_BACKEND = 'x11'
-    $xvfb = Start-Logged 'xvfb' 'Xvfb' @($Display, '-screen', '0', '1920x1080x24', '-nolisten', 'tcp')
+    # -noreset: without it Xvfb starts over whenever its last client leaves, as the
+    # xdpyinfo below does, and a window manager started at that moment cannot open
+    # the display.
+    $xvfb = Start-Logged 'xvfb' 'Xvfb' @($Display, '-screen', '0', '1920x1080x24', '-nolisten', 'tcp', '-noreset')
     $env:DISPLAY = $Display
     $ready = $false
     foreach ($try in 1..40) {
@@ -217,6 +220,8 @@ try {
         Start-Sleep -Milliseconds 250
     }
     Note 'window manager' $(if ($managerReady) { 'openbox running' } else { 'openbox did not answer' })
+    # A close request goes through the window manager: without one, the window stays open.
+    if (-not $managerReady) { $failures.Add('the window manager did not come up (see openbox-stdout.txt)') }
     Note 'session type' $(if ($env:XDG_SESSION_TYPE) { $env:XDG_SESSION_TYPE } else { 'not set (no desktop session: X11 under Xvfb)' })
 
     # --- the self-check: no window
