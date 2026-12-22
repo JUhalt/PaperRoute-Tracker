@@ -136,11 +136,23 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
 
     partial void ProblemsOfTitlePage(List<FieldProblem> found);
 
+    // == Journal shortlist card: the shortlist, its offer and the candidate editor in place (#424, build 9, SHORTLIST) ==
+    partial void RefreshShortlist();
+
+    partial void HasPendingInShortlist(ref bool pending);
+
+    partial void ApplyPendingOfShortlist(PendingUse use);
+
+    partial void ClearPendingOfShortlist();
+
+    partial void ProblemsOfShortlist(List<FieldProblem> found);
+
     // The working copy itself is the frame's; the section reads it. A new
     // record, a discard or a save closes the deadline's editor.
     public void Attach(WorkingCopy copy)
     {
         ClearPendingOfRevisionDeadline();
+        ClearPendingOfShortlist();
         Refresh();
     }
 
@@ -150,6 +162,7 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
         RefreshOverviewCards();
         RefreshNewManuscript();
         RefreshRevisionDeadlineEditing();
+        RefreshShortlist();
     }
 
     public bool HasPendingInput()
@@ -158,6 +171,7 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
         HasPendingInOverviewCards(ref pending);
         HasPendingInRevisionDeadline(ref pending);
         HasPendingInTitlePage(ref pending);
+        HasPendingInShortlist(ref pending);
         return pending;
     }
 
@@ -166,6 +180,7 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
         ApplyPendingOfOverviewCards(target, use);
         ApplyPendingOfRevisionDeadline(use);
         ApplyPendingOfTitlePage(use);
+        ApplyPendingOfShortlist(use);
     }
 
     public void ClearPending()
@@ -173,6 +188,7 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
         ClearPendingOfOverviewCards();
         ClearPendingOfRevisionDeadline();
         ClearPendingOfTitlePage();
+        ClearPendingOfShortlist();
     }
 
     public IReadOnlyList<FieldProblem> Problems()
@@ -181,6 +197,7 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
         ProblemsOfOverviewCards(found);
         ProblemsOfRevisionDeadline(found);
         ProblemsOfTitlePage(found);
+        ProblemsOfShortlist(found);
         return found;
     }
 

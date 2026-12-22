@@ -1,13 +1,76 @@
+using System.ComponentModel;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using PaperRoute.ViewModels.ImportExport;
 
 namespace PaperRoute.Desktop.ImportExport;
 
 // The Import & Export page (#434). Its data context is the page's
-// ImportExportViewModel; the view holds nothing of its own.
+// ImportExportViewModel. The view's own code is where the keyboard goes
+// around the Export panel (EXPORT): to the panel's first control when it
+// opens, and back to the command that opened it when it closes, as the
+// keyboard went back to today's page after its export window closed.
 public partial class ImportExportView : UserControl
 {
+    private ImportExportViewModel? _page;
+
     public ImportExportView()
     {
         InitializeComponent();
+        DataContextChanged += (_, _) => Follow(DataContext as ImportExportViewModel);
     }
+
+    private void Follow(ImportExportViewModel? page)
+    {
+        if (ReferenceEquals(page, _page))
+        {
+            return;
+        }
+
+        if (_page is not null)
+        {
+            _page.PropertyChanged -= OnPageChanged;
+            _page.ExportPanelClosed -= OnExportPanelClosed;
+        }
+
+        _page = page;
+        if (page is not null)
+        {
+            page.PropertyChanged += OnPageChanged;
+            page.ExportPanelClosed += OnExportPanelClosed;
+        }
+    }
+
+    private void OnPageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ImportExportViewModel.ExportPanel) && _page?.ExportPanel is not null)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                ImportExportScroller.Offset = default;
+                ExportPanel.FirstControl.Focus(NavigationMethod.Tab);
+            });
+        }
+    }
+
+    private void OnExportPanelClosed(object? sender, ImportExportRow row) =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            // A panel closed because its page was left is out of sight: the
+            // keyboard stays in the page shown.
+            if (!IsEffectivelyVisible)
+            {
+                return;
+            }
+
+            if (ImportExportSections.GetVisualDescendants().OfType<Button>()
+                .FirstOrDefault(button => AutomationProperties.GetAutomationId(button) == row.AutomationId) is { } button)
+            {
+                button.BringIntoView();
+                button.Focus(NavigationMethod.Tab);
+            }
+        });
 }

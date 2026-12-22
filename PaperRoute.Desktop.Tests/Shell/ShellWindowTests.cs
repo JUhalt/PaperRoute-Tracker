@@ -144,7 +144,12 @@ public sealed class ShellWindowTests : StorageCheckedTests
 
             found.AddRange(CommandSays(commands[1], RailItemViewModel.CurrentPageHelp, "while Online's Settings shows"));
             found.AddRange(CommandDrawn(commands[1], current: true, "while Online's Settings shows"));
-            found.AddRange(CommandSays(commands[0], string.Empty, "on Online while Settings shows"));
+            // == The rail's collapse and Online button (#420, build 5, RAILLOOK): Online says its state, never "Current page" ==
+            found.AddRange(CommandSays(commands[0], board.Shell.OnlineItem.Description ?? string.Empty, "on Online while Settings shows"));
+            if (!(board.Shell.OnlineItem.Description ?? string.Empty).StartsWith("Online: ", StringComparison.Ordinal))
+            {
+                found.Add($"Online's description is \"{board.Shell.OnlineItem.Description}\" while Settings shows");
+            }
             found.AddRange(CommandDrawn(commands[0], current: false, "on Online while Settings shows"));
 
             board.Click(commands[2]);

@@ -22,7 +22,20 @@
     rail-badge     a count at the right: a pill in WarningMutedBackground
                    with Warning ink, 0.8 x the base bold (11 px)
 
-  The collapse control and the collapsed rail are not in the trial.
+  == The rail's collapse and Online button (#420, build 5, RAILLOOK) ==
+    rail-toggle    the collapse control beside the name: a 28 px square item
+                   face with "«" (collapse) or "»" (expand); collapsed, it
+                   sits under the logo, 6 px in (Form1.Shell.vb:196-208, 337-349)
+    collapsed      the rail 60 px wide (Form1.Shell.vb:106-108); the name,
+                   tagline and summary hidden; each item as wide as the rail
+                   holds (today's 40 px, 39 beside the rail's 1 px rule), its
+                   icon centred and no label; a count is a 7 px Warning dot
+                   at the icon's top right (RailItems.vb:80-91)
+    success        Online: glyph and label in Success ink (RailItems.vb:94-97, 133)
+    info           Working offline: an InfoMutedBackground tint, the glyph in
+                   Info ink, the label PrimaryText (RailItems.vb:58-59, 94-97);
+                   the tint stays under the pointer (today's darkened it by
+                   8%, a colour the tokens do not hold)
 -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -148,6 +161,78 @@
   <Style Selector="Border.pill.rail-badge">
     <Setter Property="Padding" Value="6,1" />
     <Setter Property="Margin" Value="6,0,0,0" />
+  </Style>
+
+  <!-- == The rail's collapse and Online button (#420, build 5, RAILLOOK) == -->
+
+  <!-- The brand row: the logo beside the name, the toggle at the right. -->
+  <Style Selector="Image.rail-logo">
+    <Setter Property="Grid.RowSpan" Value="3" />
+    <Setter Property="Margin" Value="5,0,8,0" />
+  </Style>
+  <Style Selector="Button.rail.rail-toggle">
+    <Setter Property="Grid.Column" Value="2" />
+    <Setter Property="Grid.Row" Value="0" />
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+
+  <!-- The item's icon, and the dot a count is while the rail is collapsed (RailItemViewModel.ShowsCountDot; the pill shows otherwise). -->
+  <Style Selector="Panel.rail-icon">
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Ellipse.rail-dot">
+    <Setter Property="Width" Value="7" />
+    <Setter Property="Height" Value="7" />
+    <Setter Property="Margin" Value="0,-2,-3.5,0" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Fill" Value="{DynamicResource WarningBrush}" />
+  </Style>
+
+  <!-- Collapsed. -->
+  <Style Selector="Border.rail-column.collapsed">
+    <Setter Property="Width" Value="60" />
+  </Style>
+  <Style Selector="Border.rail-column.collapsed TextBlock.rail-brand, Border.rail-column.collapsed TextBlock.rail-tagline, Border.rail-column.collapsed TextBlock.rail-label">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Border.rail-column.collapsed Image.rail-logo">
+    <Setter Property="Grid.RowSpan" Value="1" />
+    <Setter Property="Margin" Value="5,0,0,8" />
+  </Style>
+  <Style Selector="Border.rail-column.collapsed Button.rail.rail-toggle">
+    <Setter Property="Grid.Column" Value="0" />
+    <Setter Property="Grid.Row" Value="1" />
+    <Setter Property="Margin" Value="6,0,0,0" />
+  </Style>
+  <!-- The icon in the middle of the item, whatever the rail's rule at the right takes of its width. -->
+  <Style Selector="Border.rail-column.collapsed RadioButton.rail, Border.rail-column.collapsed Button.rail:not(.rail-toggle)">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+
+  <!-- Online, in green ink. -->
+  <Style Selector="Button.rail.success Path.rail-glyph">
+    <Setter Property="Stroke" Value="{DynamicResource SuccessBrush}" />
+  </Style>
+  <Style Selector="Button.rail.success TextBlock.rail-label">
+    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+  </Style>
+
+  <!-- Working offline, on its blue tint, under the pointer too. -->
+  <Style Selector="Button.rail.info /template/ ContentPresenter#PART_ContentPresenter, Button.rail.info:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.rail.info:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource InfoMutedBackgroundBrush}" />
+  </Style>
+  <Style Selector="Button.rail.info Path.rail-glyph">
+    <Setter Property="Stroke" Value="{DynamicResource InfoBrush}" />
   </Style>
 
 </Styles>
