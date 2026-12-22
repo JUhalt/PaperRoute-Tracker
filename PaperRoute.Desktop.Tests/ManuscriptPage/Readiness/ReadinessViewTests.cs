@@ -12,6 +12,7 @@ using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.ManuscriptPage.Readiness;
+using PaperRoute.ViewModels.ManuscriptPage.Readiness.Packets;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
 
@@ -89,7 +90,7 @@ public sealed class ReadinessViewTests : StorageCheckedTests
                 ["tab"] = AutomationProperties.GetName(window.SelectedTab()) ?? string.Empty,
                 ["description"] = window.Part<TextBlock>("TabDescription").Text ?? string.Empty,
                 ["tab summary"] = window.Part<TextBlock>("TabSummary").Text ?? string.Empty,
-                ["packets"] = window.Part<TextBlock>("PacketsLine").Text ?? string.Empty,
+                ["packets"] = window.Part<TextBlock>("PacketsEmpty").Text ?? string.Empty,
                 ["intro"] = window.Part<TextBlock>("ReadinessIntro").Text ?? string.Empty,
                 ["label"] = window.Part<TextBlock>("ProfileLabel").Text ?? string.Empty,
                 ["summary"] = window.Part<TextBlock>("SummaryLine").Text ?? string.Empty,
@@ -122,7 +123,7 @@ public sealed class ReadinessViewTests : StorageCheckedTests
         Assert.AreEqual("Readiness & Packets", said["tab"]);
         Assert.AreEqual(ReadinessTexts.TabDescription, said["description"]);
         Assert.AreEqual("No readiness checklist yet. Start one from the target journal in Submission Readiness." + Environment.NewLine + "No submission packets yet.", said["tab summary"]);
-        Assert.AreEqual(ReadinessTexts.PacketsLine, said["packets"]);
+        Assert.AreEqual(PacketTexts.NoPackets, said["packets"]);
         Assert.AreEqual(ReadinessTexts.Intro, said["intro"]);
         Assert.AreEqual("Journal profile:", said["label"]);
         Assert.AreEqual("No readiness profile yet. Choose New from Journal to begin.", said["summary"]);

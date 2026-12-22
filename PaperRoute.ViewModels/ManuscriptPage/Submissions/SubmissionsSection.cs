@@ -920,7 +920,9 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         // may not be the one Save stopped on, if they chose another meanwhile.
         PaperStage? held = _frame.Copy.HeldStage;
         Guid builtId = built.Id;
-        bool kept = existing is null
+        string? refusal = null;
+        bool kept = editor.PacketId is Guid packetId ? _frame.Copy.Edit(working => refusal = RecordOnPacket(working, packetId, built))
+            : existing is null
             ? _frame.Copy.Edit(working =>
             {
                 Submissions(working).Add(built);
@@ -938,6 +940,12 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
             });
         if (!kept)
         {
+            return;
+        }
+
+        if (refusal is not null)
+        {
+            editor.ShowJournalProblem(refusal);
             return;
         }
 
@@ -968,6 +976,12 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         }
 
         CloseEditor();
+        if (editor.PacketId is Guid packetId)
+        {
+            ReturnToPacket(packetId);
+            return;
+        }
+
         RequestFocus(Rows.Count > 0 ? SubmissionFocus.List : SubmissionFocus.Record);
     }
 
@@ -1169,6 +1183,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         EditCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
         EditDeadlineCommand.NotifyCanExecuteChanged();
+        ViewPacketsCommand.NotifyCanExecuteChanged();
         Editor?.NotifyCommands();
         Deadline?.NotifyCommands();
         Decisions.NotifyCommands();
