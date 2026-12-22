@@ -174,6 +174,9 @@ internal static class TargetSurfaceCatalog
         // Journal shortlist (#424, build 9, SHORTLIST): the card with its offer, and the candidate editor open under a row.
         new TargetSurface("Page/Manuscript/Overview/ShortlistEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Shortlist.ShortlistSurfaces.Offer) { State = "offer" },
         new TargetSurface("Page/Manuscript/Overview/ShortlistEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Shortlist.ShortlistSurfaces.Editor) { State = "editor" },
+        // Type and tags, and Links (#424, build 9, TAGSLINKS): the Type and tags card with its chips in their colours, and the Links card with a related link's editor open under its row; each tall enough to draw its card in full.
+        new TargetSurface("Page/Manuscript/Overview/TypeAndTags", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.TagsLinks.TagsLinksSurfaces.Tags) { State = "tags", Height = ManuscriptPage.TagsLinks.TagsLinksSurfaces.Height },
+        new TargetSurface("Page/Manuscript/Overview/Links", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.TagsLinks.TagsLinksSurfaces.Editor) { State = "editor", Height = ManuscriptPage.TagsLinks.TagsLinksSurfaces.Height },
 
         // == Part/JournalChooser, the Journal Library chooser (#424, OVERVIEW) ==
         new TargetSurface("Part/JournalChooser", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.OverviewCardSurfaces.ChooserList) { State = "list" },

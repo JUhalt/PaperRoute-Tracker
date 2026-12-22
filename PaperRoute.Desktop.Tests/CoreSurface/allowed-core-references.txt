@@ -315,3 +315,9 @@ T:ManuscriptPipeline.Models.CandidateStatus;in memory only: an enum of four stat
 T:ManuscriptPipeline.Models.EvidenceExample;in memory only: three auto-properties; no methods, no I/O (Models\JournalCandidate.vb); the evidence line's tip names one
 T:ManuscriptPipeline.Services.JournalCheck;in memory only: two read-only properties set by its constructor; no I/O (Services\JournalChoiceGuide.vb)
 T:ManuscriptPipeline.Services.RerouteOffer;in memory only: four auto-properties; no methods, no I/O (Services\JournalShortlistService.vb); the shortlist card's offer
+#
+# == Type and tags card and Links card (#424, build 9, TAGSLINKS) ==
+M:ManuscriptPipeline.Services.DoiNormalizer.IsValid(System.String);checks a text against the DOI pattern after Normalize (Regex.IsMatch); looks nothing up, no I/O: the Links card's Preprint DOI at Save, as ManuscriptLinksForm.SaveChanges, and Open Preprint
+M:ManuscriptPipeline.Services.DoiNormalizer.Normalize(System.String);trims a text, drops a doi: or doi.org prefix and trailing punctuation (string and Regex work, Uri.UnescapeDataString); looks nothing up, no I/O: the Links card's Preprint DOI as Save keeps it, as ManuscriptLinksForm.SaveChanges, and Open Preprint
+M:ManuscriptPipeline.Services.WorkTypeService.AllTags(System.Collections.Generic.IEnumerable{ManuscriptPipeline.Models.Manuscript});lists the tags of the manuscripts given, the most used first, in memory (LINQ over their Tags lists); changes nothing, no I/O: the tag box's suggestions, as EditManuscriptForm's tag editor
+M:ManuscriptPipeline.Services.WorkTypeService.NormalizeTag(System.String);trims a tag, drops a leading # and joins its spaces, 40 characters at most (string and Regex work); no I/O: what the tag box adds, as TagEditor.Commit

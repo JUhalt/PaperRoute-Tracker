@@ -50,8 +50,10 @@ Page/Manuscript/New	35	#425	built	5c: Add Manuscript (35) becomes the manuscript
 Page/Manuscript/New/TitlePage	36	#425	built	5b: Paste a Title Page (36) becomes a panel of the new-manuscript page
 # == Overview cards (#424, build 9, OVERVIEW) ==
 Page/Manuscript/Overview	15,62	#424	built	5a: the manuscript page's Overview (15); 5c: Journal, Preprint & Links (62) merges into the Overview
-Page/Manuscript/Overview/Links	63	#424	planned	5b: Add / Edit Link (63) becomes each related link row edited in place on the Overview's Links card
+Page/Manuscript/Overview/Links	63	#424	built	5b: Add / Edit Link (63) becomes each related link row edited in place on the Overview's Links card
 Page/Manuscript/Overview/ShortlistEditor	70	#424	built	5b: Shortlist journal (70) becomes an editor that expands under the shortlist row
+# == Type and tags card (#424, build 9, TAGSLINKS) ==
+Page/Manuscript/Overview/TypeAndTags	15	#424	built	5a: the manuscript page's Overview (15); its Type and tags card is the edit window's Type and tags group (EditManuscriptForm.vb:2245-2292)	The catalog keys the edit window as a whole (to Page/Manuscript/Overview), not its Type and tags group.
 # == Authors (#424, build 9, AUTHORS) ==
 Page/Manuscript/Authors	16	#424	built	5a: the manuscript page's Authors section (16)	The catalog keys this section's editor (ManuscriptAuthorForm, to Page/Manuscript/Authors/AuthorRow), not the section.
 Page/Manuscript/Authors/AuthorRow	64	#424	built	5b: Add / Edit Author, manuscript (64) becomes an expanded author row in the Authors section

@@ -8,6 +8,7 @@
              xmlns:titlepagevm="using:PaperRoute.ViewModels.ManuscriptPage.NewManuscript.TitlePage"
              xmlns:titlepage="using:PaperRoute.Desktop.ManuscriptPage.NewManuscript.TitlePage"
              xmlns:shortlistcards="using:PaperRoute.Desktop.ManuscriptPage.Overview.Shortlist"
+             xmlns:tagslinkscards="using:PaperRoute.Desktop.ManuscriptPage.Overview.TagsLinks"
              x:Class="PaperRoute.Desktop.ManuscriptPage.OverviewView"
              x:DataType="overview:OverviewSection">
   <!--
@@ -195,6 +196,10 @@
     </Border>
 
     <!-- == Links card (O3) == -->
+    <!-- The manuscript's own address, the preprint and the related links (#424, build 9, TAGSLINKS). -->
+    <Panel x:Name="LinksCardHost" IsVisible="{Binding ShowsTagsAndLinks}">
+      <tagslinkscards:LinksCard x:Name="LinksCard" DataContext="{Binding Links}" />
+    </Panel>
 
     <!-- == Journal shortlist card (O4) == -->
     <Panel x:Name="JournalShortlistHost" IsVisible="{Binding ShowsShortlist}">
@@ -202,6 +207,10 @@
     </Panel>
 
     <!-- == Type and tags card (O2) == -->
+    <!-- The kind of work and the tags (#424, build 9, TAGSLINKS). -->
+    <Panel x:Name="TypeAndTagsHost" IsVisible="{Binding ShowsTagsAndLinks}">
+      <tagslinkscards:TypeAndTagsCard x:Name="TypeAndTagsCard" DataContext="{Binding TypeAndTags}" />
+    </Panel>
 
     <!-- == File Drawer card (O1) == -->
     <cards:FileDrawerCard x:Name="FileDrawerCard" IsVisible="{Binding ShowsFileDrawer}" />

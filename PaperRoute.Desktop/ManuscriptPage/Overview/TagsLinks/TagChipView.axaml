@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:tagslinks="using:PaperRoute.ViewModels.ManuscriptPage.Overview.TagsLinks"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Overview.TagsLinks.TagChipView"
+             x:DataType="tagslinks:TagChip">
+  <!--
+    One tag of the Type and tags card (TagChipButton, Controls\TagChips.vb:290-365):
+    the Board's tag in its colour inside a button, and its x for the pointer.
+    The button's menu (Color with the eight colours, Remove Tag), its keys
+    and its colour class are the view's code (TagChipView.axaml.cs).
+  -->
+  <StackPanel Orientation="Horizontal">
+    <Button x:Name="TagButton" Classes="tag-chip"
+            AutomationProperties.Name="{Binding Name}"
+            AutomationProperties.HelpText="{x:Static tagslinks:TagsLinksTexts.TagHelp}"
+            AutomationProperties.AutomationId="Manuscript.Tags.Chip">
+      <Border x:Name="TagFace" Classes="tag">
+        <TextBlock x:Name="TagLabel" Text="{Binding Text}" />
+      </Border>
+    </Button>
+    <Button x:Name="RemoveTagButton" Classes="quiet icon tag-remove" Content="&#xD7;"
+            Focusable="False" IsTabStop="False"
+            Command="{Binding RemoveCommand}"
+            IsVisible="{Binding ShowsRemove}"
+            ToolTip.Tip="{Binding RemoveName}"
+            AutomationProperties.Name="{Binding RemoveName}"
+            AutomationProperties.AutomationId="Manuscript.Tags.Remove" />
+  </StackPanel>
+</UserControl>

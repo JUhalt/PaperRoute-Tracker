@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:tagslinks="using:PaperRoute.ViewModels.ManuscriptPage.Overview.TagsLinks"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Overview.TagsLinks.LinkEditorView"
+             x:DataType="tagslinks:LinkEditor">
+  <!--
+    A related link edited in place (target map 5b, row 63), in the order of
+    today's window (ExternalLinkEditForm.vb:60-150): the label, the address
+    and the notes, each check's message under its box. Cancel, then Done.
+    Enter keeps, Esc cancels (LinkEditorView.axaml.cs).
+  -->
+  <Border x:Name="LinkEditorPanel" Classes="links-editor"
+          AutomationProperties.Name="{Binding Heading}">
+    <StackPanel>
+      <TextBlock x:Name="LinkHeading" Classes="links-heading" Text="{Binding Heading}"
+                 AutomationProperties.HeadingLevel="3" />
+
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
+        <TextBlock x:Name="LinkLabelLabel" Grid.Row="0" Grid.Column="0" Classes="overview-label"
+                   Text="{x:Static tagslinks:TagsLinksTexts.LabelLabel}" />
+        <StackPanel Grid.Row="0" Grid.Column="1" Classes="overview-field">
+          <TextBox x:Name="LinkLabelBox"
+                   Text="{Binding LabelText, Mode=TwoWay}"
+                   AutomationProperties.Name="{x:Static tagslinks:TagsLinksTexts.LabelLabel}"
+                   AutomationProperties.HelpText="{Binding LabelProblem}"
+                   AutomationProperties.LabeledBy="{Binding #LinkLabelLabel}"
+                   AutomationProperties.AutomationId="Manuscript.Links.Label" />
+          <TextBlock x:Name="LinkLabelProblem" Classes="overview-problem"
+                     Text="{Binding LabelProblem}"
+                     IsVisible="{Binding HasLabelProblem}"
+                     AutomationProperties.LiveSetting="Assertive" />
+        </StackPanel>
+
+        <TextBlock x:Name="LinkUrlLabel" Grid.Row="1" Grid.Column="0" Classes="overview-label"
+                   Text="{x:Static tagslinks:TagsLinksTexts.UrlLabel}" />
+        <StackPanel Grid.Row="1" Grid.Column="1" Classes="overview-field">
+          <TextBox x:Name="LinkUrlBox"
+                   Text="{Binding UrlText, Mode=TwoWay}"
+                   AutomationProperties.Name="{x:Static tagslinks:TagsLinksTexts.UrlLabel}"
+                   AutomationProperties.HelpText="{Binding UrlProblem}"
+                   AutomationProperties.LabeledBy="{Binding #LinkUrlLabel}"
+                   AutomationProperties.AutomationId="Manuscript.Links.Url" />
+          <TextBlock x:Name="LinkUrlProblem" Classes="overview-problem"
+                     Text="{Binding UrlProblem}"
+                     IsVisible="{Binding HasUrlProblem}"
+                     AutomationProperties.LiveSetting="Assertive" />
+        </StackPanel>
+
+        <TextBlock x:Name="LinkNotesLabel" Grid.Row="2" Grid.Column="0" Classes="overview-label"
+                   Text="{x:Static tagslinks:TagsLinksTexts.NotesLabel}" />
+        <StackPanel Grid.Row="2" Grid.Column="1" Classes="overview-field">
+          <TextBox x:Name="LinkNotesBox" Classes="links-notes"
+                   Text="{Binding NotesText, Mode=TwoWay}"
+                   TextWrapping="Wrap"
+                   AutomationProperties.Name="{x:Static tagslinks:TagsLinksTexts.NotesLabel}"
+                   AutomationProperties.LabeledBy="{Binding #LinkNotesLabel}"
+                   AutomationProperties.AutomationId="Manuscript.Links.Notes" />
+        </StackPanel>
+      </Grid>
+
+      <TextBlock x:Name="LinkUnfinished" Classes="overview-problem"
+                 Text="{Binding UnfinishedProblem}"
+                 IsVisible="{Binding HasUnfinishedProblem}"
+                 AutomationProperties.LiveSetting="Assertive" />
+      <StackPanel Classes="links-buttons">
+        <Button x:Name="LinkCancel" Content="{x:Static tagslinks:TagsLinksTexts.CancelText}"
+                Command="{Binding CancelCommand}"
+                AutomationProperties.AutomationId="Manuscript.Links.Cancel" />
+        <Button x:Name="LinkDone" Classes="primary" Content="{x:Static tagslinks:TagsLinksTexts.DoneText}"
+                Command="{Binding DoneCommand}"
+                AutomationProperties.HelpText="{Binding UnfinishedProblem}"
+                AutomationProperties.AutomationId="Manuscript.Links.Done" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>
