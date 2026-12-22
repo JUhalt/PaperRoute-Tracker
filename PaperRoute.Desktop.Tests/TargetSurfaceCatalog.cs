@@ -109,6 +109,28 @@ internal static class TargetSurfaceCatalog
             State = "deadlines-row",
         },
         // == Insights (#433): Page/Insights ==
+        // The page as a visit shows it over the example, on each of its three
+        // views: Your Journals, Your Routes and the Route Map; and over a
+        // library with no manuscripts (today's empty figures and lines).
+        new TargetSurface("Page/Insights", ExampleLibrary, typeof(PaperRoute.Desktop.Insights.InsightsView), session =>
+            Insights.InsightsSurfaces.Journals(session ?? throw new InvalidOperationException("Page/Insights needs a library.")))
+        {
+            State = "journals",
+        },
+        new TargetSurface("Page/Insights", ExampleLibrary, typeof(PaperRoute.Desktop.Insights.InsightsView), session =>
+            Insights.InsightsSurfaces.Routes(session ?? throw new InvalidOperationException("Page/Insights needs a library.")))
+        {
+            State = "routes",
+        },
+        new TargetSurface("Page/Insights", ExampleLibrary, typeof(PaperRoute.Desktop.Insights.InsightsView), session =>
+            Insights.InsightsSurfaces.Map(session ?? throw new InvalidOperationException("Page/Insights needs a library.")))
+        {
+            State = "map",
+        },
+        new TargetSurface("Page/Insights", null, typeof(PaperRoute.Desktop.Insights.InsightsView), _ => Insights.InsightsSurfaces.Empty())
+        {
+            State = "empty",
+        },
 
         // == Import & Export (#434): Page/ImportExport/... ==
         // The page over the example, at the main window's own height: the example's
@@ -147,6 +169,8 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Page/Manuscript/Submissions", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.SubmissionsSurfaces.Rows) { State = "rows" },
         new TargetSurface("Page/Manuscript/Submissions/SubmissionEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.SubmissionsSurfaces.Editing) { State = "editing" },
         new TargetSurface("Page/Manuscript/Submissions/DecisionEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Decisions.DecisionsSurfaces.Editing) { State = "editing" },
+        new TargetSurface("Page/Manuscript/Submissions/ReviewerCommentEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Responses.ResponsesSurfaces.Editing) { State = "editing" },
+        new TargetSurface("Page/Manuscript/Submissions/ResponseExport", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Responses.ResponsesSurfaces.Exporting) { State = "exporting" },
 
         // == Manuscript, Readiness and Packets (#428): Page/Manuscript/ReadinessPackets/... ==
 

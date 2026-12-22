@@ -1,0 +1,165 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Submissions.Responses"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Submissions.Responses.ResponseEditorView"
+             x:DataType="vm:ResponseEditor">
+  <!--
+    Add / Edit Reviewer Comment (ReviewerResponseItemForm.vb) in place of the
+    Reviewer Responses list (#427, build 12, REVIEWS; target map row 92):
+    the heading and today's line, then today's fields in today's order
+    (Editorial decision, Revision round, Reviewer (required), Status), then
+    today's three tabs as three sections in one column (Comment & action,
+    Draft response, Location & notes), then Cancel and Save Comment. Each of
+    today's checks shows under the field it is about; any other beside the
+    buttons. Enter in a one-line field keeps the comment and Esc cancels it,
+    as the window's AcceptButton and CancelButton did
+    (ResponseEditorView.axaml.cs).
+  -->
+  <StackPanel x:Name="ResponseEditor">
+    <TextBlock x:Name="ResponseHeading" Classes="submissions-heading" Text="{Binding Heading}"
+               AutomationProperties.HeadingLevel="3" />
+    <TextBlock x:Name="ResponseIntro" Classes="submissions-info" Text="{x:Static vm:ResponseTexts.Intro}" />
+
+    <Grid x:Name="ResponseMetadata" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto">
+
+      <TextBlock x:Name="ResponseDecisionLabel" Grid.Row="0" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:ResponseTexts.DecisionLabel}" />
+      <StackPanel Grid.Row="0" Grid.Column="1" Classes="submissions-field">
+        <ComboBox x:Name="ResponseDecisionBox" HorizontalAlignment="Stretch"
+                  ItemsSource="{Binding Decisions}"
+                  SelectedItem="{Binding SelectedDecision, Mode=TwoWay}"
+                  AutomationProperties.Name="{x:Static vm:ResponseTexts.DecisionName}"
+                  AutomationProperties.HelpText="{Binding DecisionProblem}"
+                  AutomationProperties.AutomationId="Manuscript.Responses.Decision">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ResponseDecisionChoice">
+              <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock x:Name="ResponseDecisionProblem" Classes="submissions-problem"
+                   Text="{Binding DecisionProblem}"
+                   IsVisible="{Binding HasDecisionProblem}"
+                   AutomationProperties.LiveSetting="Assertive" />
+      </StackPanel>
+
+      <TextBlock x:Name="ResponseRoundLabel" Grid.Row="1" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:ResponseTexts.RoundLabel}" />
+      <StackPanel Grid.Row="1" Grid.Column="1" Classes="submissions-field">
+        <NumericUpDown x:Name="ResponseRoundBox" Width="120" HorizontalAlignment="Left"
+                       Value="{Binding RevisionRound, Mode=TwoWay}"
+                       Minimum="1" Maximum="2147483647" Increment="1" FormatString="0"
+                       AutomationProperties.Name="{x:Static vm:ResponseTexts.RoundName}"
+                       AutomationProperties.HelpText="{Binding RoundProblem}"
+                       AutomationProperties.AutomationId="Manuscript.Responses.Round" />
+        <TextBlock x:Name="ResponseRoundProblem" Classes="submissions-problem"
+                   Text="{Binding RoundProblem}"
+                   IsVisible="{Binding HasRoundProblem}"
+                   AutomationProperties.LiveSetting="Assertive" />
+      </StackPanel>
+
+      <TextBlock x:Name="ResponseReviewerLabel" Grid.Row="2" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:ResponseTexts.ReviewerLabel}" />
+      <StackPanel Grid.Row="2" Grid.Column="1" Classes="submissions-field">
+        <TextBox x:Name="ResponseReviewerBox"
+                 Text="{Binding ReviewerLabel, Mode=TwoWay}"
+                 AutomationProperties.Name="{x:Static vm:ResponseTexts.ReviewerName}"
+                 AutomationProperties.HelpText="{Binding ReviewerProblem}"
+                 AutomationProperties.AutomationId="Manuscript.Responses.Reviewer" />
+        <TextBlock x:Name="ResponseReviewerProblem" Classes="submissions-problem"
+                   Text="{Binding ReviewerProblem}"
+                   IsVisible="{Binding HasReviewerProblem}"
+                   AutomationProperties.LiveSetting="Assertive" />
+      </StackPanel>
+
+      <TextBlock x:Name="ResponseStatusLabel" Grid.Row="3" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:ResponseTexts.StatusLabel}" />
+      <StackPanel Grid.Row="3" Grid.Column="1" Classes="submissions-field">
+        <ComboBox x:Name="ResponseStatusBox" HorizontalAlignment="Stretch"
+                  ItemsSource="{Binding Statuses}"
+                  SelectedItem="{Binding SelectedStatus, Mode=TwoWay}"
+                  AutomationProperties.Name="{x:Static vm:ResponseTexts.StatusName}"
+                  AutomationProperties.AutomationId="Manuscript.Responses.Status">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ResponseStatusChoice">
+              <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
+    </Grid>
+
+    <!-- Today's three tabs (ReviewerResponseItemForm.vb:107-118), here three sections. -->
+    <StackPanel x:Name="ResponseFields" AutomationProperties.Name="{x:Static vm:ResponseTexts.FieldsName}">
+      <TextBlock x:Name="ResponseCommentSection" Classes="submissions-notes-label"
+                 Text="{x:Static vm:ResponseTexts.CommentSection}"
+                 AutomationProperties.HeadingLevel="4" />
+      <TextBlock x:Name="ResponseCommentLabel" Classes="submissions-label" Text="{x:Static vm:ResponseTexts.CommentLabel}" />
+      <TextBox x:Name="ResponseCommentBox" Classes="submissions-notes"
+               Text="{Binding CommentText, Mode=TwoWay}"
+               AcceptsReturn="True"
+               TextWrapping="Wrap"
+               AutomationProperties.Name="{x:Static vm:ResponseTexts.CommentLabel}"
+               AutomationProperties.HelpText="{Binding CommentProblem}"
+               AutomationProperties.AutomationId="Manuscript.Responses.Comment" />
+      <TextBlock x:Name="ResponseCommentProblem" Classes="submissions-problem"
+                 Text="{Binding CommentProblem}"
+                 IsVisible="{Binding HasCommentProblem}"
+                 AutomationProperties.LiveSetting="Assertive" />
+      <TextBlock x:Name="ResponseActionLabel" Classes="submissions-label" Text="{x:Static vm:ResponseTexts.ActionLabel}" />
+      <TextBox x:Name="ResponseActionBox" Classes="submissions-notes"
+               Text="{Binding ActionText, Mode=TwoWay}"
+               AcceptsReturn="True"
+               TextWrapping="Wrap"
+               AutomationProperties.Name="{x:Static vm:ResponseTexts.ActionLabel}"
+               AutomationProperties.AutomationId="Manuscript.Responses.Action" />
+
+      <TextBlock x:Name="ResponseDraftSection" Classes="submissions-notes-label"
+                 Text="{x:Static vm:ResponseTexts.ResponseSection}"
+                 AutomationProperties.HeadingLevel="4" />
+      <TextBlock x:Name="ResponseDraftLabel" Classes="submissions-label" Text="{x:Static vm:ResponseTexts.ResponseLabel}" />
+      <TextBox x:Name="ResponseDraftBox" Classes="submissions-notes"
+               Text="{Binding ResponseText, Mode=TwoWay}"
+               AcceptsReturn="True"
+               TextWrapping="Wrap"
+               AutomationProperties.Name="{x:Static vm:ResponseTexts.ResponseLabel}"
+               AutomationProperties.AutomationId="Manuscript.Responses.Draft" />
+
+      <TextBlock x:Name="ResponseNotesSection" Classes="submissions-notes-label"
+                 Text="{x:Static vm:ResponseTexts.NotesSection}"
+                 AutomationProperties.HeadingLevel="4" />
+      <TextBlock x:Name="ResponseLocationLabel" Classes="submissions-label" Text="{x:Static vm:ResponseTexts.LocationLabel}" />
+      <TextBox x:Name="ResponseLocationBox" Classes="submissions-notes"
+               Text="{Binding ManuscriptLocation, Mode=TwoWay}"
+               AcceptsReturn="True"
+               TextWrapping="Wrap"
+               AutomationProperties.Name="{x:Static vm:ResponseTexts.LocationLabel}"
+               AutomationProperties.AutomationId="Manuscript.Responses.Location" />
+      <TextBlock x:Name="ResponseWorkingNotesLabel" Classes="submissions-label" Text="{x:Static vm:ResponseTexts.NotesLabel}" />
+      <TextBox x:Name="ResponseNotesBox" Classes="submissions-notes"
+               Text="{Binding Notes, Mode=TwoWay}"
+               AcceptsReturn="True"
+               TextWrapping="Wrap"
+               AutomationProperties.Name="{x:Static vm:ResponseTexts.NotesLabel}"
+               AutomationProperties.AutomationId="Manuscript.Responses.Notes" />
+    </StackPanel>
+
+    <WrapPanel x:Name="ResponseButtons">
+      <StackPanel Classes="submissions-editor-buttons">
+        <Button x:Name="ResponseCancel" Content="{x:Static vm:ResponseTexts.CancelText}" Command="{Binding CancelCommand}"
+                AutomationProperties.AutomationId="Manuscript.Responses.Cancel" />
+        <Button x:Name="ResponseSave" Classes="primary" Content="{x:Static vm:ResponseTexts.SaveText}" Command="{Binding SaveCommand}"
+                AutomationProperties.HelpText="{Binding UnfinishedProblem}"
+                AutomationProperties.AutomationId="Manuscript.Submissions.Responses.Editor" />
+      </StackPanel>
+      <TextBlock x:Name="ResponseCheck" Classes="submissions-problem" Margin="12,8,0,0"
+                 Text="{Binding CheckText}"
+                 IsVisible="{Binding HasCheckText}"
+                 AutomationProperties.LiveSetting="Assertive" />
+    </WrapPanel>
+    <TextBlock x:Name="ResponseUnfinished" Classes="submissions-problem"
+               Text="{Binding UnfinishedProblem}"
+               IsVisible="{Binding HasUnfinishedProblem}"
+               AutomationProperties.LiveSetting="Assertive" />
+  </StackPanel>
+</UserControl>

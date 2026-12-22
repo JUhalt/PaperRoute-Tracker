@@ -193,6 +193,26 @@ internal sealed class WindowQuestions(Control view) : IPageInteractions
         return await QuestionWindow.AskAsync(owner, asked) == 0;
     }
 
+    // Remove Reviewer Comment in the owned question window: today's caption,
+    // the question, Yes and No, with No for Enter, Esc and a close
+    // (ReviewerResponseMatrixForm.vb:428-432; REVIEWS); false with no window shown.
+    public async Task<bool> ConfirmRemoveReviewerCommentAsync(string question)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(question);
+        if (TopLevel.GetTopLevel(view) is not Window { IsVisible: true } owner)
+        {
+            return false;
+        }
+
+        var asked = new AskedQuestion(
+            ViewModels.ManuscriptPage.Submissions.Responses.ResponseTexts.RemoveCaption,
+            question,
+            [new QuestionChoice("_Yes"), new QuestionChoice("_No")],
+            DefaultChoice: 1,
+            CancelChoice: 1);
+        return await QuestionWindow.AskAsync(owner, asked) == 0;
+    }
+
     private static int IndexOf(IReadOnlyList<SaveChoice> choices, SaveChoice choice)
     {
         for (int index = 0; index < choices.Count; index++)

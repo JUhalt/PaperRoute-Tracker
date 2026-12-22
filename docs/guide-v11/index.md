@@ -17,7 +17,15 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 
 - [Deadlines](deadlines.md)
 
+<!-- == Insights (#433, build 18, INSIGHTS): insights.md == -->
+
+- [Insights](insights.md)
+
 <!-- == Settings, About and Diagnostics (#435, build 20, ABOUTDIAG): in settings.md == -->
+
+<!-- == Reviewer Responses (#427, build 12, REVIEWS): reviewer-responses.md == -->
+
+- [Reviewer Responses](reviewer-responses.md)
 
 <!-- == The rail's collapse and Online button (#420, build 5, RAILLOOK): getting-around.md == -->
 

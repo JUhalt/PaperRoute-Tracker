@@ -1,0 +1,341 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ins="using:PaperRoute.ViewModels.Insights"
+             xmlns:rm="using:PaperRoute.ViewModels.RouteMap"
+             xmlns:local="using:PaperRoute.Desktop"
+             xmlns:map="using:PaperRoute.Desktop.RouteMap"
+             xmlns:view="using:PaperRoute.Desktop.Insights"
+             x:Class="PaperRoute.Desktop.Insights.InsightsView"
+             x:DataType="ins:InsightsViewModel"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
+  <!--
+    The Insights page (#433), laid out as today's is (BuildInsightsPage and
+    CreatePageFrame, Form1.Insights.vb:126-270): the title, its line, the four
+    figures, the view tabs on a hairline, the line that scopes a view to a
+    chosen journal, the line that says the page waits, the view, and the note
+    under it. The tables are built as the Library's are (no DataGrid
+    package): a heading row of sort buttons over a list box, both laid out at
+    the same widths (InsightsRowPanel). The Route Map is a card of its own,
+    its routes a list box whose bars the app draws itself (InsightsRouteBar).
+    Your Citations (CITATIONS, part of #422) and Pipeline Report...
+    (REPORT, Part/Report) are later items': no tab or button until then.
+    For a screen reader the page is a group that is not an element of its
+    own, as the Board is; the title is a level-1 heading.
+  -->
+  <Grid x:Name="InsightsBody" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*,Auto" Margin="22,14,22,8">
+
+    <!-- Row 0, the page header (CreatePageHeader). -->
+    <TextBlock x:Name="PageTitle" Grid.Row="0" Classes="page-title"
+               Text="{Binding Title}"
+               AutomationProperties.HeadingLevel="1" />
+
+    <!-- Row 1, the page's line (:138-141). -->
+    <TextBlock x:Name="PageDescription" Grid.Row="1" Classes="insights-description" TextWrapping="Wrap"
+               Text="{Binding Description}" />
+
+    <!-- Row 2, the four figures (:159-168, 381-455). -->
+    <ItemsControl x:Name="Glance" Grid.Row="2" Classes="insights-glance"
+                  ItemsSource="{Binding Tiles}"
+                  IsVisible="{Binding HasFigures}"
+                  Focusable="False" IsTabStop="False"
+                  AutomationProperties.Name="{Binding GlanceName}"
+                  AutomationProperties.ControlTypeOverride="Group"
+                  AutomationProperties.AutomationId="Insights.Glance">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="ins:InsightsTile">
+          <Border Classes="card compact insights-tile"
+                  AutomationProperties.Name="{Binding Text}"
+                  AutomationProperties.AutomationId="{Binding AutomationId}"
+                  AutomationProperties.ControlTypeOverride="Text"
+                  AutomationProperties.AccessibilityView="Control">
+            <StackPanel>
+              <TextBlock Classes="insights-value" Classes.median="{Binding IsMedian}" Text="{Binding Value}" />
+              <TextBlock Classes="insights-caption" Text="{Binding Caption}" />
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <!-- Row 3, the view tabs (:170-192): Your Journals (N), Your Routes (N), Route Map, on one hairline. -->
+    <Grid x:Name="ViewBar" Grid.Row="3" Margin="0,0,0,6">
+      <Border Classes="hairline" />
+      <local:ShelfTabStrip x:Name="ViewTabs" HorizontalAlignment="Left"
+                           ItemsSource="{Binding Views}"
+                           SelectedIndex="{Binding SelectedViewIndex, Mode=TwoWay}"
+                           KeyboardNavigation.TabNavigation="Once"
+                           AutomationProperties.Name="{Binding ViewsName}"
+                           AutomationProperties.ControlTypeOverride="Tab"
+                           AutomationProperties.AutomationId="InsightsViews">
+        <local:ShelfTabStrip.Styles>
+          <Style Selector="TabStripItem" x:DataType="ins:InsightsTabViewModel">
+            <Setter Property="AutomationProperties.Name" Value="{Binding TabText}" />
+            <Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId}" />
+          </Style>
+        </local:ShelfTabStrip.Styles>
+        <local:ShelfTabStrip.ItemTemplate>
+          <DataTemplate x:DataType="ins:InsightsTabViewModel">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="{Binding TabName}" />
+              <TextBlock Classes="tab-count" Text="{Binding TabCount}" IsVisible="{Binding HasCount}" />
+            </StackPanel>
+          </DataTemplate>
+        </local:ShelfTabStrip.ItemTemplate>
+      </local:ShelfTabStrip>
+    </Grid>
+
+    <!-- Row 4, "Showing manuscripts sent to X  ·  Show all" while a journal is chosen (:194-210). -->
+    <StackPanel x:Name="ScopeLine" Grid.Row="4" Classes="insights-scope" Orientation="Horizontal"
+                IsVisible="{Binding HasScope}">
+      <TextBlock x:Name="ScopeText" Classes="insights-scope-text" Text="{Binding ScopeText}" />
+      <Button x:Name="ShowAll" Classes="link"
+              Content="{Binding ShowAllText}"
+              Command="{Binding ShowAllCommand}"
+              AutomationProperties.Name="{Binding ShowAllText}"
+              AutomationProperties.AutomationId="Insights.ShowAll" />
+    </StackPanel>
+
+    <!-- Row 5, the line while the page waits for library work to end (:212-223). -->
+    <TextBlock x:Name="CalculatingLine" Grid.Row="5" Classes="insights-status"
+               Text="{Binding CalculatingText}"
+               IsVisible="{Binding IsCalculating}" />
+
+    <!-- Row 6, the view shown. -->
+    <Panel x:Name="ViewHost" Grid.Row="6" IsVisible="{Binding HasFigures}">
+
+      <!-- Your Journals (CreateJournalsGrid, :458-508). -->
+      <Border x:Name="JournalsView" Classes="insights-table" IsVisible="{Binding IsJournalsView}">
+        <DockPanel>
+          <Border Classes="insights-heading-row" DockPanel.Dock="Top">
+            <ItemsControl x:Name="JournalHeadings" ItemsSource="{Binding Journals.Columns}"
+                          KeyboardNavigation.TabNavigation="Once">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <view:InsightsRowPanel ColumnWidths="{Binding $parent[view:InsightsView].JournalWidths}" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="ins:InsightsColumn">
+                  <Button Classes="insights-heading"
+                          Command="{Binding $parent[view:InsightsView].((ins:InsightsViewModel)DataContext).Journals.SortCommand}"
+                          CommandParameter="{Binding}"
+                          AutomationProperties.Name="{Binding Header}"
+                          AutomationProperties.ItemStatus="{Binding SortStatus}"
+                          AutomationProperties.HelpText="{Binding HelpText}"
+                          AutomationProperties.AutomationId="{Binding AutomationId}">
+                    <DockPanel>
+                      <Panel DockPanel.Dock="Right" Width="8" Height="5" Margin="6,0,0,0" VerticalAlignment="Center">
+                        <Path Classes="insights-sort-glyph" Data="M 0,5 L 4,0 L 8,5 Z" IsVisible="{Binding IsAscending}"
+                              AutomationProperties.AccessibilityView="Raw" />
+                        <Path Classes="insights-sort-glyph" Data="M 0,0 L 4,5 L 8,0 Z" IsVisible="{Binding IsDescending}"
+                              AutomationProperties.AccessibilityView="Raw" />
+                      </Panel>
+                      <TextBlock Classes="insights-heading-text" Classes.number="{Binding IsNumber}" Text="{Binding Header}" />
+                    </DockPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+          <Panel>
+            <ListBox x:Name="JournalTable" Classes="insights-table"
+                     ItemsSource="{Binding Journals.Rows}"
+                     SelectedItem="{Binding Journals.SelectedRow, Mode=TwoWay}"
+                     SelectionMode="Single"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AutomationProperties.Name="{Binding Journals.Name}"
+                     AutomationProperties.AutomationId="Insights.JournalTable">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem" x:DataType="ins:InsightsJournalRow">
+                  <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+                  <Setter Property="AutomationProperties.HelpText" Value="{Binding HelpText}" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="ins:InsightsJournalRow">
+                  <view:InsightsRowPanel ColumnWidths="{Binding $parent[view:InsightsView].JournalWidths}">
+                    <TextBlock Classes="insights-cell" Text="{Binding Journal}" />
+                    <TextBlock Classes="insights-cell number" Text="{Binding Submissions}" />
+                    <TextBlock Classes="insights-cell number" Text="{Binding Accepted}" />
+                    <TextBlock Classes="insights-cell number" Text="{Binding Revisions}" />
+                    <TextBlock Classes="insights-cell number" Text="{Binding Rejected}" />
+                    <TextBlock Classes="insights-cell number" Text="{Binding Desk}" />
+                    <TextBlock Classes="insights-cell number" Text="{Binding FirstDecision}" />
+                    <TextBlock Classes="insights-cell number" Text="{Binding Review}" />
+                    <TextBlock Classes="insights-cell" Text="{Binding Last}" />
+                  </view:InsightsRowPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="JournalsEmpty" Classes="empty insights-empty" VerticalAlignment="Top" TextAlignment="Center"
+                       Text="{Binding Journals.EmptyMessage}"
+                       IsVisible="{Binding Journals.HasEmptyMessage}" />
+          </Panel>
+        </DockPanel>
+      </Border>
+
+      <!-- Your Routes (CreateRoutesGrid, :511-559). -->
+      <Border x:Name="RoutesView" Classes="insights-table" IsVisible="{Binding IsRoutesView}">
+        <DockPanel>
+          <Border Classes="insights-heading-row" DockPanel.Dock="Top">
+            <ItemsControl x:Name="RouteHeadings" ItemsSource="{Binding Routes.Columns}"
+                          KeyboardNavigation.TabNavigation="Once">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <view:InsightsRowPanel ColumnWidths="{Binding $parent[view:InsightsView].RouteWidths}" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="ins:InsightsColumn">
+                  <Button Classes="insights-heading"
+                          Command="{Binding $parent[view:InsightsView].((ins:InsightsViewModel)DataContext).Routes.SortCommand}"
+                          CommandParameter="{Binding}"
+                          AutomationProperties.Name="{Binding Header}"
+                          AutomationProperties.ItemStatus="{Binding SortStatus}"
+                          AutomationProperties.HelpText="{Binding HelpText}"
+                          AutomationProperties.AutomationId="{Binding AutomationId}">
+                    <DockPanel>
+                      <Panel DockPanel.Dock="Right" Width="8" Height="5" Margin="6,0,0,0" VerticalAlignment="Center">
+                        <Path Classes="insights-sort-glyph" Data="M 0,5 L 4,0 L 8,5 Z" IsVisible="{Binding IsAscending}"
+                              AutomationProperties.AccessibilityView="Raw" />
+                        <Path Classes="insights-sort-glyph" Data="M 0,0 L 4,5 L 8,0 Z" IsVisible="{Binding IsDescending}"
+                              AutomationProperties.AccessibilityView="Raw" />
+                      </Panel>
+                      <TextBlock Classes="insights-heading-text" Classes.number="{Binding IsNumber}" Text="{Binding Header}" />
+                    </DockPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+          <Panel>
+            <ListBox x:Name="RouteTable" Classes="insights-table"
+                     ItemsSource="{Binding Routes.Rows}"
+                     SelectedItem="{Binding Routes.SelectedRow, Mode=TwoWay}"
+                     SelectionMode="Single"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AutomationProperties.Name="{Binding Routes.Name}"
+                     AutomationProperties.AutomationId="Insights.RouteTable">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem" x:DataType="ins:InsightsRouteRow">
+                  <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+                  <Setter Property="AutomationProperties.HelpText" Value="{Binding HelpText}" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="ins:InsightsRouteRow">
+                  <view:InsightsRowPanel ColumnWidths="{Binding $parent[view:InsightsView].RouteWidths}">
+                    <TextBlock Classes="insights-cell" Text="{Binding Title}" />
+                    <TextBlock Classes="insights-cell" Text="{Binding Stage}" />
+                    <TextBlock Classes="insights-cell" Text="{Binding Route}" />
+                    <TextBlock Classes="insights-cell number" Text="{Binding Journals}" />
+                    <TextBlock Classes="insights-cell number" Text="{Binding Rounds}" />
+                    <TextBlock Classes="insights-cell number" Text="{Binding Acceptance}" />
+                    <TextBlock Classes="insights-cell number" Text="{Binding Publication}" />
+                    <TextBlock Classes="insights-cell" Text="{Binding First}" />
+                  </view:InsightsRowPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="RoutesEmpty" Classes="empty insights-empty" VerticalAlignment="Top" TextAlignment="Center"
+                       Text="{Binding Routes.EmptyMessage}"
+                       IsVisible="{Binding Routes.HasEmptyMessage}" />
+          </Panel>
+        </DockPanel>
+      </Border>
+
+      <!-- The Route Map (CreateRouteMapView, :566-708): every route at day 0 on one scale, shortest first. -->
+      <ScrollViewer x:Name="MapView" IsVisible="{Binding IsMapView}"
+                    HorizontalScrollBarVisibility="Disabled">
+        <Border x:Name="MapCard" Classes="card insights-map"
+                AutomationProperties.Name="{Binding MapName}">
+          <StackPanel>
+            <WrapPanel x:Name="MapHeader" Orientation="Horizontal">
+              <TextBlock x:Name="MapSummary" Classes="insights-map-summary" TextWrapping="Wrap" Text="{Binding MapSummary}" />
+              <Button x:Name="MapToggle" Classes="link"
+                      Content="{Binding MapToggleText}"
+                      Command="{Binding ToggleMapCommand}"
+                      AutomationProperties.Name="{Binding MapToggleText}"
+                      AutomationProperties.AutomationId="Insights.MapToggle" />
+            </WrapPanel>
+
+            <ItemsControl x:Name="MapLegend" Classes="insights-legend" ItemsSource="{Binding MapLegend}"
+                          Focusable="False" IsTabStop="False">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="rm:RouteLegendItem">
+                  <StackPanel Classes="insights-legend-item" Orientation="Horizontal"
+                              AutomationProperties.Name="{Binding Text}">
+                    <map:RouteSwatch Classes="insights-swatch" Kind="{Binding Kind}" AutomationProperties.AccessibilityView="Raw" />
+                    <TextBlock Classes="insights-legend-text" Text="{Binding Text}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <view:InsightsRowPanel x:Name="MapHeadings" Classes="insights-map-headings" ColumnWidths="{x:Static view:InsightsView.MapWidths}"
+                                   IsVisible="{Binding HasMapRoutes}">
+              <TextBlock Classes="insights-map-heading" Text="{Binding ManuscriptHeading}" />
+              <view:InsightsDayScale x:Name="DayScale" ScaleDays="{Binding MapScaleDays}" TickDays="{Binding MapTickDays}"
+                                     AutomationProperties.AccessibilityView="Raw" />
+              <TextBlock Classes="insights-map-heading number" Text="{Binding DaysHeading}" />
+            </view:InsightsRowPanel>
+
+            <ListBox x:Name="MapChart" Classes="insights-chart"
+                     ItemsSource="{Binding MapRows}"
+                     SelectedItem="{Binding SelectedMapRow, Mode=TwoWay}"
+                     SelectionMode="Single"
+                     IsVisible="{Binding HasMapRoutes}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                     AutomationProperties.Name="{Binding MapChartName}"
+                     AutomationProperties.AutomationId="Insights.MapChart">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem" x:DataType="ins:InsightsMapRow">
+                  <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+                  <Setter Property="AutomationProperties.HelpText" Value="{Binding HelpText}" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="ins:InsightsMapRow">
+                  <Panel>
+                  <Border Classes="insights-route-mark" Margin="-12,0,0,0" />
+                  <view:InsightsRowPanel ColumnWidths="{x:Static view:InsightsView.MapWidths}">
+                    <StackPanel Classes="insights-route-title" VerticalAlignment="Center">
+                      <TextBlock Classes="insights-route-name" Text="{Binding Title}" />
+                      <TextBlock Classes="insights-route-brief" Text="{Binding Brief}" />
+                    </StackPanel>
+                    <view:InsightsRouteBar Map="{Binding Map}" ScaleDays="{Binding ScaleDays}" TickDays="{Binding TickDays}"
+                                           AutomationProperties.AccessibilityView="Raw" />
+                    <TextBlock Classes="insights-route-days" Text="{Binding TotalText}" />
+                  </view:InsightsRowPanel>
+                  </Panel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+
+            <TextBlock x:Name="MapEmpty" Classes="insights-map-note" Text="{Binding NoRoutesText}"
+                       IsVisible="{Binding !HasMapRoutes}" />
+
+            <TextBlock x:Name="MapFootnote" Classes="insights-map-note" TextWrapping="Wrap" Text="{Binding MapFootnote}" />
+          </StackPanel>
+        </Border>
+      </ScrollViewer>
+
+    </Panel>
+
+    <!-- Row 7, the note under the page (:228-236). -->
+    <TextBlock x:Name="Footnote" Grid.Row="7" Classes="insights-footnote" TextWrapping="Wrap"
+               Text="{Binding Footnote}" />
+  </Grid>
+</UserControl>

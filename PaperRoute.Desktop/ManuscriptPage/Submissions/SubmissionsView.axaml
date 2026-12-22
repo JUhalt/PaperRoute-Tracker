@@ -4,6 +4,7 @@
              xmlns:sharedvm="using:PaperRoute.ViewModels.Shared"
              xmlns:shared="using:PaperRoute.Desktop.Shared"
              xmlns:decisions="using:PaperRoute.Desktop.ManuscriptPage.Submissions.Decisions"
+             xmlns:responses="using:PaperRoute.Desktop.ManuscriptPage.Submissions.Responses"
              x:Class="PaperRoute.Desktop.ManuscriptPage.Submissions.SubmissionsView"
              x:DataType="vm:SubmissionsSection">
   <!--
@@ -16,7 +17,8 @@
     SubmissionDetailsForm.vb:692-773: the journal, its dates and ID, its
     notes, Open Portal), the revision deadline beside the latest submission's
     dates, and the tab list: Editorial History (DecisionsView, DECISIONS),
-    and two tabs dimmed until their items. Record Submission... and Edit open today's Record /
+    Reviewer Responses (ReviewerResponsesView, REVIEWS), and Correspondence
+    & Files dimmed until its item; the tabs are off while an editor is open. Record Submission... and Edit open today's Record /
     Edit Journal Submission window (AddSubmissionForm.vb) in the detail area
     in place of the header. The keys (Enter, Esc) and where the keyboard goes
     are the view's code (SubmissionsView.axaml.cs).
@@ -185,20 +187,21 @@
 
                 <!--
                   The tab list (SubmissionDetailsForm.vb:458-548): Editorial
-                  History (DECISIONS, shown under the list), then named anchors
-                  for Reviewer Responses and Correspondence & Files, which their
-                  own items of #427 build, each dimmed until then.
+                  History (DECISIONS) and Reviewer Responses (REVIEWS), each
+                  shown under the list when chosen, then a named anchor for
+                  Correspondence & Files, which its own item of #427 builds,
+                  dimmed until then. Off while an editor of the section is open,
+                  so that an open editor is never hidden.
                 -->
                 <TabStrip x:Name="DetailTabs" Margin="0,12,0,0"
+                          SelectedIndex="{Binding DetailTab, Mode=TwoWay}"
+                          IsEnabled="{Binding IsListEnabled}"
                           AutomationProperties.Name="{x:Static vm:SubmissionsSection.DetailTabsName}">
-                  <TabStripItem x:Name="DecisionsTab" IsSelected="True"
+                  <TabStripItem x:Name="DecisionsTab"
                                 Content="{x:Static vm:SubmissionsSection.DecisionsTabText}"
                                 AutomationProperties.AutomationId="Manuscript.Submissions.Decisions" />
-                  <TabStripItem x:Name="ReviewerResponsesTab" IsEnabled="False"
+                  <TabStripItem x:Name="ReviewerResponsesTab"
                                 Content="{x:Static vm:SubmissionsSection.ResponsesTabText}"
-                                ToolTip.Tip="{x:Static vm:SubmissionsSection.BuildingLine}"
-                                ToolTip.ShowOnDisabled="True"
-                                AutomationProperties.HelpText="{x:Static vm:SubmissionsSection.BuildingLine}"
                                 AutomationProperties.AutomationId="Manuscript.Submissions.ReviewerResponses" />
                   <TabStripItem x:Name="CorrespondenceTab" IsEnabled="False"
                                 Content="{x:Static vm:SubmissionsSection.CorrespondenceTabText}"
@@ -208,7 +211,12 @@
                                 AutomationProperties.AutomationId="Manuscript.Submissions.Correspondence" />
                 </TabStrip>
                 <Border Classes="hairline" />
-                <decisions:DecisionsView x:Name="DecisionsPanel" DataContext="{Binding Decisions}" />
+                <Panel x:Name="DecisionsHost" IsVisible="{Binding ShowsDecisions}">
+                  <decisions:DecisionsView x:Name="DecisionsPanel" DataContext="{Binding Decisions}" />
+                </Panel>
+                <Panel x:Name="ResponsesHost" IsVisible="{Binding ShowsResponses}">
+                  <responses:ReviewerResponsesView x:Name="ResponsesPanel" DataContext="{Binding Responses}" />
+                </Panel>
               </StackPanel>
 
               <!-- Record / Edit Journal Submission (AddSubmissionForm.vb), in place of the header. -->
