@@ -34,6 +34,7 @@ public static class ManuscriptSectionViews
             ViewModels.ManuscriptPage.Submissions.SubmissionsSection submissions => new Submissions.SubmissionsView { DataContext = submissions },
 
             // == Readiness and Packets (#428) ==
+            ViewModels.ManuscriptPage.Readiness.ReadinessSection readiness => new Readiness.ReadinessView { DataContext = readiness },
 
             // == Route (#429) ==
             ViewModels.ManuscriptPage.Route.RouteSection route => new Route.RouteView { DataContext = route },

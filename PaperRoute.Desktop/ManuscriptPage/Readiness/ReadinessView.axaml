@@ -1,0 +1,225 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Readiness"
+             xmlns:shared="using:PaperRoute.Desktop.Shared"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Readiness.ReadinessView"
+             x:DataType="vm:ReadinessSection">
+  <!--
+    The Readiness & Packets section, its readiness half (#428, build 13;
+    target map rows 23, 79 and 80). The first card is today's Readiness &
+    Packets tab (EditManuscriptForm.Readiness.vb): its description and its
+    summary, and one line for the Packets part until PACKETS builds it. The
+    second is today's Submission Readiness window (ManuscriptReadinessForm.vb)
+    in its own order: the intro, the journal profile list and its buttons,
+    the summary, the requirements, the selected requirement's details, and
+    Mark Complete, Not Applicable, Reset and Notes.... New from Journal...
+    opens the Journal Library chooser under the buttons; Notes... turns the
+    details box into today's Readiness Notes window (ReadinessItemNotesForm.vb).
+    The keys (Enter and Esc in the notes) and moving the keyboard are the
+    view's code (ReadinessView.axaml.cs).
+  -->
+  <StackPanel x:Name="Cards" Spacing="12">
+
+    <Border x:Name="TabCard" Classes="card titled">
+      <StackPanel>
+        <TextBlock Classes="card-title" Text="{x:Static vm:ReadinessTexts.TabTitle}" AutomationProperties.HeadingLevel="2" />
+        <TextBlock x:Name="TabDescription" Classes="authors-info"
+                   Text="{x:Static vm:ReadinessTexts.TabDescription}" />
+        <TextBlock x:Name="TabSummary" Classes="readiness-text"
+                   Text="{Binding TabSummary}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <!-- The Packets part (the Submission Packet Vault, target map row 81) is PACKETS' to build. -->
+        <TextBlock x:Name="PacketsLine" Classes="authors-info"
+                   Text="{x:Static vm:ReadinessTexts.PacketsLine}" />
+      </StackPanel>
+    </Border>
+
+    <Border x:Name="ReadinessCard" Classes="card titled">
+      <StackPanel>
+        <TextBlock Classes="card-title" Text="{x:Static vm:ReadinessTexts.CardTitle}" AutomationProperties.HeadingLevel="2" />
+
+        <TextBlock x:Name="ReadinessIntro" Classes="authors-info"
+                   Text="{x:Static vm:ReadinessTexts.Intro}" />
+        <TextBlock x:Name="ReadOnlyLine" Classes="authors-info"
+                   Text="{Binding ReadOnlyLine}"
+                   IsVisible="{Binding HasReadOnlyLine}" />
+
+        <!-- The profile bar (ManuscriptReadinessForm.vb:120-190), in today's order. -->
+        <Grid x:Name="ProfileBar" ColumnDefinitions="Auto,*" Margin="0,0,0,8">
+          <TextBlock x:Name="ProfileLabel" Grid.Column="0" Classes="readiness-label"
+                     Text="{x:Static vm:ReadinessTexts.ProfileLabel}" />
+          <ComboBox x:Name="ProfileBox" Grid.Column="1" HorizontalAlignment="Stretch"
+                    ItemsSource="{Binding Profiles}"
+                    SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
+                    IsEnabled="{Binding IsShowingDetails}"
+                    AutomationProperties.Name="{x:Static vm:ReadinessTexts.ProfileLabel}"
+                    AutomationProperties.LabeledBy="{Binding #ProfileLabel}"
+                    AutomationProperties.AutomationId="Manuscript.Readiness.Profile">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:ReadinessProfileRow">
+                <TextBlock Text="{Binding Text}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </Grid>
+        <WrapPanel x:Name="ProfileButtons" Classes="overview-actions">
+          <Button x:Name="NewFromJournal"
+                  Content="{x:Static vm:ReadinessTexts.NewFromJournal}"
+                  Command="{Binding NewFromJournalCommand}"
+                  ToolTip.Tip="{Binding WhyNoWrite}"
+                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.AutomationId="Manuscript.Readiness.NewFromJournal" />
+          <!-- Today's "?" beside the button is its hint (WorkflowHelpCatalog.ReadinessTemplateRefresh). -->
+          <Button x:Name="AddTemplateRequirements"
+                  Content="{x:Static vm:ReadinessTexts.AddTemplateRequirements}"
+                  Command="{Binding AddTemplateRequirementsCommand}"
+                  ToolTip.Tip="{Binding TemplateRefreshHint}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding TemplateRefreshHint}"
+                  AutomationProperties.AutomationId="Manuscript.Readiness.AddTemplateRequirements" />
+          <Button x:Name="DeleteProfile" Classes="danger"
+                  Content="{x:Static vm:ReadinessTexts.DeleteProfile}"
+                  Command="{Binding DeleteProfileCommand}"
+                  ToolTip.Tip="{Binding WhyNoWrite}"
+                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.AutomationId="Manuscript.Readiness.DeleteProfile" />
+          <Button x:Name="OpenPortal"
+                  Content="{x:Static vm:ReadinessTexts.OpenPortal}"
+                  Command="{Binding OpenPortalCommand}"
+                  AutomationProperties.Name="{x:Static vm:ReadinessTexts.OpenPortalName}"
+                  AutomationProperties.AutomationId="Manuscript.Readiness.OpenPortal" />
+        </WrapPanel>
+
+        <!-- New from Journal...: the Journal Library chooser (target map row 72). -->
+        <Panel x:Name="ChooserHost" IsVisible="{Binding Chooser.IsOpen}" Margin="0,0,0,8">
+          <shared:JournalChooserView x:Name="Chooser"
+                                     DataContext="{Binding Chooser}"
+                                     Opener="{Binding #NewFromJournal}" />
+        </Panel>
+
+        <!-- What today's message boxes said (appendix rows 131 to 139). -->
+        <TextBlock x:Name="ReadinessNotice" Classes="readiness-text"
+                   Text="{Binding Message}"
+                   IsVisible="{Binding HasNotice}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="ReadinessFailure" Classes="authors-problem" Margin="0,0,0,6"
+                   Text="{Binding Message}"
+                   IsVisible="{Binding HasFailure}"
+                   AutomationProperties.LiveSetting="Assertive" />
+
+        <TextBlock x:Name="SummaryLine" Classes="readiness-summary"
+                   Text="{Binding SummaryText}"
+                   AutomationProperties.LiveSetting="Polite" />
+
+        <!-- The requirements (ManuscriptReadinessForm.vb:230-262), then the selected one's details. -->
+        <ListBox x:Name="RequirementList" Classes="versions-list"
+                 ItemsSource="{Binding Rows}"
+                 SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+                 SelectionMode="Single"
+                 IsEnabled="{Binding IsShowingDetails}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 AutomationProperties.Name="{x:Static vm:ReadinessTexts.ListName}"
+                 AutomationProperties.AutomationId="Manuscript.Readiness.List">
+          <!-- The row's item, which a screen reader reads, says the status in a word. -->
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem" x:DataType="vm:ReadinessRow">
+              <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ReadinessRow">
+              <!-- A row wraps inside the list, which never scrolls sideways. -->
+              <TextBlock x:Name="RequirementLine" Classes="versions-line" Text="{Binding Text}" TextWrapping="Wrap"
+                         AutomationProperties.Name="{Binding AutomationName}" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <Border x:Name="DetailsPane" Classes="versions-details" Margin="0,8,0,0"
+                IsVisible="{Binding IsShowingDetails}">
+          <SelectableTextBlock x:Name="RequirementDetails" Classes="versions-details-text"
+                               Text="{Binding DetailsText}"
+                               AutomationProperties.Name="{x:Static vm:ReadinessTexts.DetailsName}"
+                               AutomationProperties.AutomationId="Manuscript.Readiness.Details" />
+        </Border>
+
+        <!-- Notes...: today's Readiness Notes window in place of the details box. -->
+        <ContentControl x:Name="NotesHost" Margin="0,8,0,0" Content="{Binding Editor}" IsVisible="{Binding IsEditing}">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="vm:ReadinessNotesEditor">
+              <Border Classes="authors-editor versions-editor readiness-notes" AutomationProperties.Name="{Binding Heading}">
+                <StackPanel>
+                  <TextBlock x:Name="NotesHeading" Classes="versions-heading"
+                             Text="{Binding Heading}" AutomationProperties.HeadingLevel="3" />
+                  <SelectableTextBlock x:Name="NotesInstructions" Classes="versions-details-text" Margin="0,0,0,8"
+                                       Text="{Binding Instructions}"
+                                       AutomationProperties.Name="{x:Static vm:ReadinessTexts.InstructionsName}" />
+                  <TextBox x:Name="NotesBox" Classes="authors-box authors-notes"
+                           Text="{Binding Notes, Mode=TwoWay}"
+                           AcceptsReturn="True" TextWrapping="Wrap"
+                           AutomationProperties.Name="{x:Static vm:ReadinessTexts.NotesName}"
+                           AutomationProperties.AutomationId="Manuscript.Readiness.NotesBox" />
+                  <StackPanel Classes="authors-buttons">
+                    <Button x:Name="CancelNotes"
+                            Content="{x:Static vm:ReadinessTexts.Cancel}"
+                            Command="{Binding CancelCommand}"
+                            AutomationProperties.AutomationId="Manuscript.Readiness.CancelNotes" />
+                    <Button x:Name="SaveNotes" Classes="primary"
+                            Content="{x:Static vm:ReadinessTexts.SaveNotes}"
+                            Command="{Binding SaveCommand}"
+                            ToolTip.Tip="{Binding WhyNoWrite}"
+                            ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                            ToolTip.ShowOnDisabled="True"
+                            AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                            AutomationProperties.AutomationId="Manuscript.Readiness.SaveNotes" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+
+        <!-- The requirement's buttons (ManuscriptReadinessForm.vb:300-345), in today's order. -->
+        <WrapPanel x:Name="RequirementButtons" Classes="overview-actions" Margin="0,8,0,0">
+          <Button x:Name="MarkComplete"
+                  Content="{x:Static vm:ReadinessTexts.MarkComplete}"
+                  Command="{Binding MarkCompleteCommand}"
+                  ToolTip.Tip="{Binding WhyNoWrite}"
+                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.AutomationId="Manuscript.Readiness.MarkComplete" />
+          <!-- Today's "?" beside the button is its hint (WorkflowHelpCatalog.ReadinessNotApplicable). -->
+          <Button x:Name="MarkNotApplicable"
+                  Content="{x:Static vm:ReadinessTexts.NotApplicable}"
+                  Command="{Binding MarkNotApplicableCommand}"
+                  ToolTip.Tip="{Binding NotApplicableHint}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding NotApplicableHint}"
+                  AutomationProperties.AutomationId="Manuscript.Readiness.NotApplicable" />
+          <Button x:Name="ResetStatus"
+                  Content="{x:Static vm:ReadinessTexts.Reset}"
+                  Command="{Binding ResetCommand}"
+                  ToolTip.Tip="{Binding WhyNoWrite}"
+                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.AutomationId="Manuscript.Readiness.Reset" />
+          <Button x:Name="EditNotes"
+                  Content="{x:Static vm:ReadinessTexts.Notes}"
+                  Command="{Binding EditNotesCommand}"
+                  ToolTip.Tip="{Binding WhyNoWrite}"
+                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.AutomationId="Manuscript.Readiness.Notes" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+
+  </StackPanel>
+</UserControl>
