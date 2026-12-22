@@ -161,6 +161,157 @@ public sealed class InputLookTests
         Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
     }
 
+    // A number box, a date box and a box with suggestions have a text box's
+    // frame: its colour, thickness, corners, fill and height, at rest, with
+    // the keyboard and off, and one frame, not two.
+    [TestMethod]
+    public void NumberDateAndSuggestionBoxesAreFramedAsATextBox()
+    {
+        List<string> findings = InEveryTheme(themeCase =>
+        {
+            var found = new List<string>();
+            foreach (string state in new[] { "at rest", "with the keyboard", "off" })
+            {
+                (string Name, Control Box)[] boxes =
+                [
+                    ("text box", new TextBox { Text = "2025", Width = 220 }),
+                    ("number box", new NumericUpDown { Value = 2025, FormatString = "0", Width = 220 }),
+                    ("date box", new CalendarDatePicker { SelectedDate = new DateTime(2026, 10, 16), Width = 220 }),
+                    ("suggestion box", new AutoCompleteBox { Text = "2025", Width = 220 }),
+                ];
+                var panel = new StackPanel { Spacing = 10, Margin = new Thickness(10) };
+                foreach ((string _, Control box) in boxes)
+                {
+                    panel.Children.Add(box);
+                    box.IsEnabled = state != "off";
+                }
+
+                using var shown = new Shown(themeCase, panel);
+                shown.Settle();
+                foreach ((string name, Control box) in boxes)
+                {
+                    if (state == "with the keyboard")
+                    {
+                        TextBox inner = box as TextBox ?? Part<TextBox>(box, "PART_TextBox");
+                        inner.Focus(NavigationMethod.Tab);
+                        shown.Settle();
+                    }
+
+                    string who = $"a {name} {state}";
+                    Border frame = Frame(box);
+                    shown.Expect(found, who + "'s frame", frame.BorderBrush, state == "with the keyboard" ? "AccentBrush" : "CardBorderBrush");
+                    shown.Expect(found, who + "'s fill", frame.Background, state == "off" ? "BoardBackgroundBrush" : "CardBackgroundBrush");
+                    Same(found, themeCase, who + "'s thickness", new Thickness(1), frame.BorderThickness);
+                    Same(found, themeCase, who + "'s corners", new CornerRadius(8), frame.CornerRadius);
+                    Same(found, themeCase, who + "'s height", 32.0, box.Bounds.Height);
+                    if (box is NumericUpDown or CalendarDatePicker)
+                    {
+                        Border inside = Part<Border>(Part<TextBox>(box, "PART_TextBox"), "PART_BorderElement");
+                        if (inside.BorderThickness != default && inside.BorderBrush is ISolidColorBrush { Color.A: > 0 })
+                        {
+                            found.Add($"{themeCase}: {who} draws a second frame inside its own.");
+                        }
+                    }
+                }
+
+                Pictures.Save(shown.Window, $"inputs-{state.Replace(' ', '-')}-{themeCase.Name.ToLowerInvariant()}", TestContext);
+            }
+
+            return found;
+        });
+        Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
+    }
+
+    // A box that takes several lines starts at its top, a read-only one that
+    // wraps too; a box of one line keeps its text in the middle.
+    [TestMethod]
+    public void ABoxOfSeveralLinesStartsAtItsTop()
+    {
+        List<string> findings = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            (string Name, TextBox Box, bool Top)[] boxes =
+            [
+                ("notes", new TextBox { Text = "One line", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 96 }, true),
+                ("details", new TextBox { Text = "One line", IsReadOnly = true, TextWrapping = TextWrapping.Wrap, MinHeight = 96 }, true),
+                ("a report", new TextBox { Text = "One line", IsReadOnly = true, AcceptsReturn = true, MinHeight = 96 }, true),
+                ("one line", new TextBox { Text = "One line", MinHeight = 48 }, false),
+            ];
+            var panel = new StackPanel { Width = 300 };
+            foreach ((string _, TextBox box, bool _) in boxes)
+            {
+                panel.Children.Add(box);
+            }
+
+            using var shown = new Shown(ThemeCase.Light, panel);
+            shown.Settle();
+            foreach ((string name, TextBox box, bool top) in boxes)
+            {
+                TextPresenterPlace(box, out double y, out double height);
+                double middle = (box.Bounds.Height - height) / 2;
+                double expected = top ? box.Padding.Top + box.BorderThickness.Top : middle;
+                if (Math.Abs(y - expected) > 1)
+                {
+                    found.Add(string.Create(CultureInfo.InvariantCulture, $"{name}: the text starts {y:0.#} from the box's top, not {expected:0.#}."));
+                }
+            }
+
+            return found;
+        });
+        Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
+    }
+
+    // A box's suggestions look as a drop-down's list does: the card's fill
+    // and border, a row the height of a drop-down's, and no empty space after
+    // the last one.
+    [TestMethod]
+    public void SuggestionsLookAsADropDownsListDoes()
+    {
+        List<string> findings = InEveryTheme(themeCase =>
+        {
+            var found = new List<string>();
+            var box = new AutoCompleteBox { Width = 300, ItemsSource = new[] { "Fictional Letters", "Fictional Methods" }, FilterMode = AutoCompleteFilterMode.StartsWith, MinimumPrefixLength = 1 };
+            var list = new ComboBox { Width = 300, ItemsSource = new[] { "Fictional Letters", "Fictional Methods" }, SelectedIndex = 0 };
+            using var shown = new Shown(themeCase, new StackPanel { Children = { box, list } });
+            shown.Settle();
+            Part<TextBox>(box, "PART_TextBox").Focus(NavigationMethod.Tab);
+            box.Text = "Fict";
+            box.IsDropDownOpen = true;
+            shown.Settle();
+            Border face = (Border)box.GetVisualDescendants().OfType<Popup>().Single().Child!;
+            ListBox suggestions = face.GetVisualDescendants().OfType<ListBox>().Single();
+            ListBoxItem[] rows = [.. suggestions.GetVisualDescendants().OfType<ListBoxItem>()];
+            Assert.HasCount(2, rows, "Both suggestions show.");
+            shown.Expect(found, "the suggestions' fill", face.Background, "CardBackgroundBrush");
+            shown.Expect(found, "the suggestions' border", face.BorderBrush, "CardBorderBrush");
+            double below = suggestions.Bounds.Height - rows[1].TranslatePoint(new Point(0, rows[1].Bounds.Height), suggestions)!.Value.Y;
+            if (below > 1)
+            {
+                found.Add($"{themeCase}: {below} of empty space after the last suggestion.");
+            }
+
+            suggestions.SelectedIndex = 0;
+            shown.Settle();
+            string fill = themeCase.Contrast is null ? "AccentMutedBackgroundBrush" : "AccentBrush";
+            string ink = themeCase.Contrast is null ? "PrimaryTextBrush" : "OnAccentTextBrush";
+            Avalonia.Controls.Presenters.ContentPresenter chosen = Part<Avalonia.Controls.Presenters.ContentPresenter>(rows[0], "PART_ContentPresenter");
+            shown.Expect(found, "the chosen suggestion's fill", chosen.Background, fill);
+            shown.Expect(found, "the chosen suggestion's text", chosen.Foreground, ink);
+            double height = rows[0].Bounds.Height;
+            box.IsDropDownOpen = false;
+            list.IsDropDownOpen = true;
+            shown.Settle();
+            var popup = (Border)list.GetVisualDescendants().OfType<Popup>().Single().Child!;
+            ComboBoxItem item = popup.GetVisualDescendants().OfType<ComboBoxItem>().First();
+            Same(found, themeCase, "a suggestion's height", item.Bounds.Height, height);
+            Avalonia.Controls.Presenters.ContentPresenter selected = Part<Avalonia.Controls.Presenters.ContentPresenter>(item, "PART_ContentPresenter");
+            shown.Expect(found, "the drop-down's chosen item's fill", selected.Background, fill);
+            shown.Expect(found, "the drop-down's chosen item's text", selected.Foreground, ink);
+            return found;
+        });
+        Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
+    }
+
     // One Headless.Run for each case, so no theme outlives it.
     private static List<string> InEveryTheme(Func<ThemeCase, List<string>> look) =>
         [.. ThemeCase.All.SelectMany(themeCase => Headless.Run(() => look(themeCase)))];
