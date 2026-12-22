@@ -34,6 +34,7 @@ public static class PageViews
             PaperRoute.ViewModels.Deadlines.DeadlinesViewModel deadlines => new PaperRoute.Desktop.Deadlines.DeadlinesView { DataContext = deadlines },
 
             // == Insights (#433) ==
+            PaperRoute.ViewModels.Insights.InsightsViewModel insights => new PaperRoute.Desktop.Insights.InsightsView { DataContext = insights },
 
             // == Import & Export (#434) ==
             ViewModels.ImportExport.ImportExportViewModel importExport => new ImportExport.ImportExportView { DataContext = importExport },
