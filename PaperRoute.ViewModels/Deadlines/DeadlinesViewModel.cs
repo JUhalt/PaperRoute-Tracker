@@ -544,7 +544,16 @@ public sealed partial class DeadlinesViewModel : ObservableObject, IPage
             && item.SubmissionId.HasValue
             && _services.Navigator.CurrentPage is ManuscriptEditorViewModel page)
         {
-            page.ShowSubmission(item.SubmissionId.Value);
+            // A revision with reviewer comments lands on its Reviewer
+            // Responses (Form1.Deadlines.vb:372, showResponses; REVIEWS).
+            if (item.Kind == DeadlineKind.Revision && item.ProgressTotal > 0)
+            {
+                page.ShowReviewerResponses(item.SubmissionId.Value);
+            }
+            else
+            {
+                page.ShowSubmission(item.SubmissionId.Value);
+            }
         }
     }
 
