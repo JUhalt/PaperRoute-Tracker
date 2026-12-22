@@ -12,8 +12,10 @@ namespace PaperRoute.Desktop.ManuscriptPage.Overview.Shortlist;
 // context a CandidateEditor. Besides its bindings it has today's dialog keys
 // (JournalCandidateForm.vb's AcceptButton and CancelButton): Enter keeps the
 // journal (Add, or OK), Esc cancels. Enter in Why this journal keeps too, as
-// in today's box (it does not take Return), and an open suggestion or status
-// list keeps both keys for itself.
+// in today's box, which takes several lines all the same: pasted, or with
+// Ctrl+Enter (a box here that takes no Return would drop all but a pasted
+// text's first line). An open suggestion or status list keeps both keys for
+// itself.
 public partial class CandidateEditorView : UserControl
 {
     public CandidateEditorView()
