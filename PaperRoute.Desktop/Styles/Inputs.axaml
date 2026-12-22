@@ -11,7 +11,9 @@
   and its placeholder in TextBlock#PART_Placeholder; ComboBox draws its face in
   Border#Background, a focus fill in Border#HighlightBackground and the arrow
   in PathIcon#DropDownGlyph. Fluent recolours these on hover, press and focus,
-  so those states are set here too.
+  so those states are set here too, in rules of their own: a rule on a state
+  outranks one without, and a list of selectors of which one names no state
+  counts as a rule without, so Fluent's own would win (#587).
 -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -29,6 +31,12 @@
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     <Setter Property="CaretBrush" Value="{DynamicResource PrimaryTextBrush}" />
     <Setter Property="PlaceholderForeground" Value="{DynamicResource MutedTextBrush}" />
+    <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="SelectionForegroundBrush" Value="{DynamicResource OnAccentTextBrush}" />
+  </Style>
+  <Style Selector="SelectableTextBlock">
+    <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="SelectionForegroundBrush" Value="{DynamicResource OnAccentTextBrush}" />
   </Style>
   <Style Selector="TextBox:pointerover, TextBox:focus">
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
@@ -48,7 +56,10 @@
     Today's placeholder is solid MutedText; App.Initialize resets the opacity
     when a text box's template is applied (InputTemplates.cs).
   -->
-  <Style Selector="TextBox /template/ TextBlock#PART_Placeholder, TextBox:focus /template/ TextBlock#PART_Placeholder, TextBox:pointerover /template/ TextBlock#PART_Placeholder">
+  <Style Selector="TextBox /template/ TextBlock#PART_Placeholder">
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+  <Style Selector="TextBox:focus /template/ TextBlock#PART_Placeholder, TextBox:pointerover /template/ TextBlock#PART_Placeholder">
     <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
   </Style>
   <Style Selector="TextBox:disabled">
@@ -71,21 +82,27 @@
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     <Setter Property="PlaceholderForeground" Value="{DynamicResource MutedTextBrush}" />
   </Style>
-  <Style Selector="ComboBox /template/ Border#Background, ComboBox:pointerover /template/ Border#Background, ComboBox:pressed /template/ Border#Background">
+  <Style Selector="ComboBox:pointerover /template/ Border#Background, ComboBox:pressed /template/ Border#Background">
     <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
   </Style>
   <Style Selector="ComboBox:focus-within /template/ Border#Background, ComboBox:dropdownopen /template/ Border#Background">
     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
   </Style>
-  <!-- Fluent fills a keyboard-focused box with the accent; the frame alone shows focus here. -->
-  <Style Selector="ComboBox /template/ Border#HighlightBackground">
+  <!-- Fluent fills a keyboard-focused box with the accent; the frame alone shows focus here. Its rule is on :focus-visible, so the state is named here. -->
+  <Style Selector="ComboBox:focus-visible /template/ Border#HighlightBackground">
     <Setter Property="IsVisible" Value="False" />
   </Style>
-  <Style Selector="ComboBox /template/ ContentControl#ContentPresenter, ComboBox:pointerover /template/ ContentControl#ContentPresenter, ComboBox:focus-visible /template/ ContentControl#ContentPresenter, ComboBox:pressed /template/ ContentControl#ContentPresenter">
+  <Style Selector="ComboBox /template/ ContentControl#ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
   </Style>
-  <Style Selector="ComboBox /template/ PathIcon#DropDownGlyph, ComboBox:pointerover /template/ PathIcon#DropDownGlyph, ComboBox:focus-visible /template/ PathIcon#DropDownGlyph, ComboBox:pressed /template/ PathIcon#DropDownGlyph">
+  <Style Selector="ComboBox:pointerover /template/ ContentControl#ContentPresenter, ComboBox:focus-visible /template/ ContentControl#ContentPresenter, ComboBox:pressed /template/ ContentControl#ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="ComboBox /template/ PathIcon#DropDownGlyph">
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="ComboBox:pointerover /template/ PathIcon#DropDownGlyph, ComboBox:focus-visible /template/ PathIcon#DropDownGlyph, ComboBox:pressed /template/ PathIcon#DropDownGlyph">
     <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
   </Style>
   <Style Selector="ComboBox:disabled /template/ Border#Background">
@@ -101,4 +118,8 @@
   <Style Selector="ComboBox:disabled /template/ TextBlock#PlaceholderTextBlock">
     <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
   </Style>
-</Styles>
+
+  <!-- Check boxes. Their colours are the Fluent bridge's (FluentBridge.cs); a ticked box's frame at rest is one key with its fill, so under a contrast theme it takes the window's text here, as an empty one's does (R9). -->
+  <Style Selector=":is(TopLevel).contrast CheckBox:checked:not(:disabled) /template/ Border#NormalRectangle">
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style></Styles>
