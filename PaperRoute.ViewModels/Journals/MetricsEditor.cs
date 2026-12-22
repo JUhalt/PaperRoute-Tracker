@@ -32,6 +32,12 @@ public sealed partial class MetricsEditor : ObservableObject
     public const string ListName = "Facts and metrics";
     public const string OpenGroup = "From open indexes";
     public const string YoursGroup = "Entered by you";
+
+    // The list's columns (:1229-1232).
+    public const string FactColumn = "Fact";
+    public const string ValueColumn = "Value";
+    public const string SourceColumn = "Source";
+    public const string YearColumn = "Year or checked";
     public const string AddText = "Add Metric";
     public const string EditText = "Edit";
     public const string RemoveText = "Remove";
@@ -99,6 +105,9 @@ public sealed partial class MetricsEditor : ObservableObject
     public bool HasOpenRows => OpenRows.Count > 0;
 
     public bool HasYourRows => YourRows.Count > 0;
+
+    // The journal holds a fact: the columns' names show over the rows.
+    public bool HasFacts => _facts.Count > 0;
 
     public bool HasMessage => Message.Length > 0;
 
@@ -322,7 +331,7 @@ public sealed partial class MetricsEditor : ObservableObject
     private void Changed()
     {
         IsEdited = _open is not null || KeyOf(_facts) != _given;
-        foreach (string name in (string[])[nameof(OpenRow), nameof(HasOpenRows), nameof(HasYourRows), nameof(SourcesLine), nameof(HasSourcesLine), nameof(IsStale)])
+        foreach (string name in (string[])[nameof(OpenRow), nameof(HasOpenRows), nameof(HasYourRows), nameof(HasFacts), nameof(SourcesLine), nameof(HasSourcesLine), nameof(IsStale)])
         {
             OnPropertyChanged(name);
         }

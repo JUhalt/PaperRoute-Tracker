@@ -1,4 +1,5 @@
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Styling;
@@ -115,6 +116,24 @@ public sealed class JournalRowsViewTests : StorageCheckedTests
                 Assert.AreEqual("CiteScore, 3.1, Example, " + (LargeLibraryFixture.Today.Year - 1), AutomationProperties.GetName(values[0]));
                 Assert.AreEqual(JournalFactCatalog.Find(JournalFactCatalog.CiteScore)!.Definition, AutomationProperties.GetHelpText(values[0]), "The definition is the screen reader's description.");
                 Assert.AreEqual(JournalFactCatalog.Find(JournalFactCatalog.CiteScore)!.Definition, ToolTip.GetTip(values[0]), "And the tooltip.");
+
+                // What a screen reader is given (the controls' own peers): the
+                // value is read as its text, with the definition as its
+                // description; so are the metric's Edit and Remove.
+                AutomationPeer valuePeer = ControlAutomationPeer.CreatePeerForElement(values[0]);
+                Assert.IsTrue(valuePeer.IsControlElement(), "The value is an element a screen reader reaches.");
+                Assert.AreEqual("3.1", valuePeer.GetName());
+                Assert.AreEqual(JournalFactCatalog.Find(JournalFactCatalog.CiteScore)!.Definition, valuePeer.GetHelpText());
+                AutomationPeer editPeer = ControlAutomationPeer.CreatePeerForElement(Named<Button>(yours, "EditMetric")[0]);
+                Assert.AreEqual("Edit CiteScore", editPeer.GetName());
+                Assert.AreEqual(JournalFactCatalog.Find(JournalFactCatalog.CiteScore)!.Definition, editPeer.GetHelpText());
+
+                // Today's list's column names, over the rows.
+                Grid columns = Find<Grid>(view, "FactsColumns");
+                Assert.IsTrue(columns.IsEffectivelyVisible);
+                CollectionAssert.AreEqual(
+                    new[] { "Fact", "Value", "Source", "Year or checked" },
+                    columns.Children.OfType<TextBlock>().Select(name => name.Text).ToArray());
                 Assert.AreEqual("Edit CiteScore", AutomationProperties.GetName(Named<Button>(yours, "EditMetric")[0]));
                 Assert.HasCount(6, Named<TextBlock>(Find<ItemsControl>(view, "OpenFactList"), "FactValue"));
                 return true;
@@ -211,6 +230,132 @@ public sealed class JournalRowsViewTests : StorageCheckedTests
         Assert.HasCount(4, read.Facts, "The example's three facts and the new metric.");
         Assert.HasCount(people, again.AuthorLibrary.Authors, "The people are kept.");
     }
+
+    // The keys of an open metric row stay the row's. Esc with the metric list
+    // dropped down closes only the list, as today's metric window's did: the
+    // row and what was typed in it stay. Esc in the Year's own text box drops
+    // the row and nothing else of the journal's edits. A year typed outside
+    // the box's range is brought into it. And a year typed and not yet
+    // entered is the year the journal's Save writes (the Save key leaves the
+    // keyboard where it is), read back from disk.
+    [TestMethod]
+    public void KeysInAnOpenMetricRowStayTheRows()
+    {
+        using var clock = new FixedClock(Noon);
+        string root = WriteExample();
+        using DiskLibrarySession session = Open(root);
+        Guid lettersId = session.AuthorLibrary!.Journals.Single(journal => journal.Name == Letters).Id;
+        int typedYear = LargeLibraryFixture.Today.Year - 3;
+
+        Headless.Run(() =>
+        {
+            using BoardWindow window = BoardWindow.Show(session);
+            JournalsView view = ShowJournals(window);
+            var page = (JournalsViewModel)view.DataContext!;
+            Select(page, Letters);
+            page.Editor.Notes = "A note typed before the metric.";
+            ItemsControl yours = Find<ItemsControl>(view, "YourFactList");
+
+            ClickInView(window, Find<Button>(view, "AddMetric"));
+            Dispatcher.UIThread.RunJobs();
+            ComboBox metric = Named<ComboBox>(yours, "MetricBox").Single(box => box.IsEffectivelyVisible);
+            Named<TextBox>(yours, "MetricValueBox").Single(box => box.IsEffectivelyVisible).Focus(NavigationMethod.Tab);
+            Keyboard.Type(window.Window, "2.5");
+            metric.Focus(NavigationMethod.Tab);
+            window.Press(Key.Down, RawInputModifiers.Alt);
+            Assert.IsTrue(metric.IsDropDownOpen, "Alt+Down dropped the metric list down.");
+            window.Press(Key.Down);
+            window.Press(Key.Escape);
+            Assert.IsFalse(metric.IsDropDownOpen, "Esc closed the list.");
+            Assert.IsNotNull(page.Editor.Metrics.OpenRow, "Esc in the dropped-down list keeps the row open.");
+            Assert.AreEqual("2.5", page.Editor.Metrics.OpenRow!.Value, "And what was typed in it.");
+            Assert.AreEqual(JournalFactCatalog.Jif, page.Editor.Metrics.OpenRow.Choice!.Key, "The list closed on the metric it opened on.");
+
+            TextBox year = Named<NumericUpDown>(yours, "MetricYearBox").Single(box => box.IsEffectivelyVisible).GetVisualDescendants().OfType<TextBox>().First();
+            year.Focus(NavigationMethod.Tab);
+            Dispatcher.UIThread.RunJobs();
+            window.Press(Key.Escape);
+            Assert.IsNull(page.Editor.Metrics.OpenRow, "Esc in the Year dropped the row.");
+            Assert.AreEqual("A note typed before the metric.", page.Editor.Notes, "Esc in a row drops only the row.");
+            Assert.IsTrue(page.Editor.IsEdited);
+
+            ClickInView(window, Find<Button>(view, "AddMetric"));
+            Dispatcher.UIThread.RunJobs();
+            Named<TextBox>(yours, "MetricValueBox").Single(box => box.IsEffectivelyVisible).Focus(NavigationMethod.Tab);
+            Keyboard.Type(window.Window, "2.5");
+            year = Named<NumericUpDown>(yours, "MetricYearBox").Single(box => box.IsEffectivelyVisible).GetVisualDescendants().OfType<TextBox>().First();
+            year.Focus(NavigationMethod.Tab);
+            year.SelectAll();
+            Dispatcher.UIThread.RunJobs();
+            Keyboard.Type(window.Window, "1850");
+            Assert.AreEqual(1900m, page.Editor.Metrics.OpenRow!.Year, "A year before 1900 is brought to 1900, as today's year box did.");
+            year.SelectAll();
+            Dispatcher.UIThread.RunJobs();
+            Keyboard.Type(window.Window, typedYear.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Assert.AreSame(year, window.Focused(), "The keyboard is still in the Year.");
+            Task save = ((ISavingPage)page).SaveAsync();
+            Assert.IsTrue(BoardWindow.WaitFor(() => save.IsCompleted && !session.IsWorking && !page.IsSaving && !page.Editor.IsEdited, TimeSpan.FromSeconds(30)), "Save wrote the journal.");
+            return true;
+        });
+
+        using DiskLibrarySession again = Open(root);
+        JournalRecord read = again.AuthorLibrary!.Journals.Single(journal => journal.Id == lettersId);
+        Assert.AreEqual(typedYear, read.Facts.Single(fact => fact.Key == JournalFactCatalog.Jif).Year, "The year typed, not the year the row opened on.");
+        Assert.AreEqual("A note typed before the metric.", read.Notes);
+    }
+
+    // A text box's own menu (cut, copy, paste) keeps its keys too: Esc in it
+    // closes the menu, and neither the open row nor the journal's other edits
+    // are dropped.
+    [TestMethod]
+    public void EscInABoxsOwnMenuClosesOnlyTheMenu()
+    {
+        using var clock = new FixedClock(Noon);
+        using DiskLibrarySession session = OpenExample();
+
+        Headless.Run(() =>
+        {
+            using BoardWindow window = BoardWindow.Show(session);
+            JournalsView view = ShowJournals(window);
+            var page = (JournalsViewModel)view.DataContext!;
+            Select(page, Letters);
+            page.Editor.Notes = "A note typed before the metric.";
+            ItemsControl yours = Find<ItemsControl>(view, "YourFactList");
+
+            ClickInView(window, Find<Button>(view, "AddMetric"));
+            Dispatcher.UIThread.RunJobs();
+            TextBox value = Named<TextBox>(yours, "MetricValueBox").Single(box => box.IsEffectivelyVisible);
+            value.Focus(NavigationMethod.Tab);
+            Keyboard.Type(window.Window, "2.5");
+            Assert.IsNotNull(value.ContextFlyout, "A text box has its own menu.");
+            value.ContextFlyout!.ShowAt(value);
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsTrue(value.ContextFlyout.IsOpen, "The box's menu opened.");
+            if (!InAPopup(window.Focused()))
+            {
+                window.Press(Key.Down);
+            }
+
+            if (!InAPopup(window.Focused()))
+            {
+                MenuFlyoutPresenter menu = window.Window.GetVisualDescendants().OfType<MenuFlyoutPresenter>().Single();
+                (menu.GetVisualDescendants().OfType<MenuItem>().FirstOrDefault(item => item.IsEffectivelyEnabled) ?? (Control)menu).Focus(NavigationMethod.Directional);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            Assert.IsTrue(InAPopup(window.Focused()), $"The keyboard is in the menu (it is on {window.Focused()}).");
+            window.Press(Key.Escape);
+            Assert.IsFalse(value.ContextFlyout.IsOpen, "Esc closed the menu.");
+            Assert.IsNotNull(page.Editor.Metrics.OpenRow, "Esc in a box's menu keeps the row open.");
+            Assert.AreEqual("2.5", page.Editor.Metrics.OpenRow!.Value);
+            Assert.AreEqual("A note typed before the metric.", page.Editor.Notes, "And the journal's other edits.");
+            return true;
+        });
+    }
+
+    private static bool InAPopup(object? focused) =>
+        focused is Avalonia.Visual visual &&
+        visual.GetSelfAndVisualAncestors().Any(ancestor => ancestor is Avalonia.Controls.Primitives.PopupRoot or Avalonia.Controls.Primitives.OverlayPopupHost);
 
     // A click on a control the panel may have scrolled out of view: shown
     // first, as a person scrolls to it.

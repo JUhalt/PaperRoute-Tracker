@@ -126,7 +126,7 @@
                      IsVisible="{Binding !IsDetailOpen}" />
           <ScrollViewer x:Name="DetailScroller" IsVisible="{Binding IsDetailOpen}"
                         HorizontalScrollBarVisibility="Disabled">
-            <StackPanel x:Name="DetailFields" Spacing="4" Margin="0,0,12,0">
+            <StackPanel x:Name="DetailFields" Spacing="4" Margin="0,0,12,0" Grid.IsSharedSizeScope="True">
               <TextBlock x:Name="DetailHeading" Classes="journals-heading"
                          Text="{Binding DetailHeading}"
                          AutomationProperties.HeadingLevel="2" />
@@ -342,6 +342,20 @@
                          Text="{x:Static jr:MetricsEditor.Heading}"
                          AutomationProperties.HeadingLevel="3" />
               <TextBlock x:Name="FactsIntro" Classes="journals-line" Text="{x:Static jr:MetricsEditor.Intro}" />
+              <!-- Today's list's column names (JournalEditForm.vb:1229-1232), over the rows while the journal has a fact; the year and the buttons take one width in every row (the panel's shared sizes), so the columns line up under them. -->
+              <Grid x:Name="FactsColumns" IsVisible="{Binding Editor.Metrics.HasFacts}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="2*" />
+                  <ColumnDefinition Width="3*" />
+                  <ColumnDefinition Width="2*" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="JournalFactYear" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="JournalFactButtons" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Classes="journals-column" Text="{x:Static jr:MetricsEditor.FactColumn}" />
+                <TextBlock Grid.Column="1" Classes="journals-column" Text="{x:Static jr:MetricsEditor.ValueColumn}" />
+                <TextBlock Grid.Column="2" Classes="journals-column" Text="{x:Static jr:MetricsEditor.SourceColumn}" />
+                <TextBlock Grid.Column="3" Classes="journals-column" Text="{x:Static jr:MetricsEditor.YearColumn}" />
+              </Grid>
               <TextBlock x:Name="OpenFactsGroup" Classes="journals-group" Text="{x:Static jr:MetricsEditor.OpenGroup}"
                          IsVisible="{Binding Editor.Metrics.HasOpenRows}" />
               <ItemsControl x:Name="OpenFactList" ItemsSource="{Binding Editor.Metrics.OpenRows}"
@@ -351,7 +365,14 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="jr:MetricRow">
                     <Border Classes="journals-row">
-                      <Grid ColumnDefinitions="2*,3*,2*,Auto,Auto">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="2*" />
+                          <ColumnDefinition Width="3*" />
+                          <ColumnDefinition Width="2*" />
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="JournalFactYear" />
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="JournalFactButtons" />
+                        </Grid.ColumnDefinitions>
                         <TextBlock Name="FactLabel" Classes="journals-row-detail" Text="{Binding Label}"
                                    ToolTip.Tip="{Binding Definition}" ToolTip.ServiceEnabled="{Binding HasDefinition}" />
                         <TextBlock Name="FactValue" Grid.Column="1" Classes="journals-row-value" Text="{Binding ShownValue}"
@@ -360,7 +381,7 @@
                                    AutomationProperties.HelpText="{Binding Definition}" />
                         <TextBlock Grid.Column="2" Classes="journals-row-detail" Text="{Binding ShownSource}" />
                         <TextBlock Grid.Column="3" Classes="journals-row-detail" Text="{Binding YearOrChecked}" />
-                        <Button Name="RemoveFact" Grid.Column="4" Classes="compact"
+                        <Button Name="RemoveFact" Grid.Column="4" Classes="compact" HorizontalAlignment="Right"
                                 Content="{x:Static jr:MetricsEditor.RemoveText}"
                                 Command="{Binding RemoveCommand}"
                                 AutomationProperties.Name="{Binding RemoveName}"
@@ -380,7 +401,14 @@
                   <DataTemplate x:DataType="jr:MetricRow">
                     <Border Classes="journals-row">
                       <Panel>
-                        <Grid ColumnDefinitions="2*,3*,2*,Auto,Auto" IsVisible="{Binding IsShown}">
+                        <Grid IsVisible="{Binding IsShown}">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="3*" />
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="JournalFactYear" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="JournalFactButtons" />
+                          </Grid.ColumnDefinitions>
                           <TextBlock Name="FactLabel" Classes="journals-row-detail" Text="{Binding Label}"
                                      ToolTip.Tip="{Binding Definition}" ToolTip.ServiceEnabled="{Binding HasDefinition}" />
                           <TextBlock Name="FactValue" Grid.Column="1" Classes="journals-row-value" Text="{Binding ShownValue}"
@@ -426,9 +454,11 @@
                                    PlaceholderText="{x:Static jr:MetricsEditor.ValuePlaceholder}"
                                    AutomationProperties.Name="{x:Static jr:MetricsEditor.ValueLabel}" />
                           <TextBlock Classes="journals-label" Text="{x:Static jr:MetricsEditor.YearLabel}" />
+                          <!-- A year typed outside the range is brought into it, as today's year box did (the Settings page's numbers do the same). -->
                           <NumericUpDown Name="MetricYearBox" Width="120" HorizontalAlignment="Left"
                                          Value="{Binding Year, Mode=TwoWay}"
                                          Minimum="{Binding YearMinimum}" Maximum="{Binding YearMaximum}" Increment="1" FormatString="0"
+                                         ParsingNumberStyle="Integer" ClipValueToMinMax="True"
                                          AutomationProperties.Name="{x:Static jr:MetricsEditor.YearLabel}" />
                           <TextBlock Classes="journals-label" Text="{x:Static jr:MetricsEditor.SourceLabel}" />
                           <TextBox Name="MetricSourceBox" Text="{Binding Source, Mode=TwoWay}"

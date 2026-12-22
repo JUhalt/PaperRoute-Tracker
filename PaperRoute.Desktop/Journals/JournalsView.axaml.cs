@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -122,6 +123,15 @@ public partial class JournalsView : UserControl
             return;
         }
 
+        // A popup of the panel keeps its own keys: in the metric list
+        // dropped down, or in a box's own menu, Esc closes it and Enter
+        // chooses in it, as in today's windows. Neither is the row's key or
+        // the panel's, so what was typed stays.
+        if (InPopup(e.Source))
+        {
+            return;
+        }
+
         if (RowOf(e.Source) is { } row)
         {
             OnRowKeyDown(e, row);
@@ -141,15 +151,10 @@ public partial class JournalsView : UserControl
     }
 
     // A key in an open row: Enter keeps it (not in the multi-line details,
-    // not on a button, not while the metric list is dropped down), Esc drops
-    // what was typed in it.
+    // not on a button, not on the metric list), Esc drops what was typed in
+    // it.
     private static void OnRowKeyDown(KeyEventArgs e, object row)
     {
-        if (e.Source is ComboBox { IsDropDownOpen: true })
-        {
-            return;
-        }
-
         bool keeps = e.Key == Key.Enter && e.Source is TextBox { AcceptsReturn: false } or CheckBox;
         if (e.Key == Key.Escape)
         {
@@ -170,6 +175,13 @@ public partial class JournalsView : UserControl
             command.Execute(null);
         }
     }
+
+    // The key came from a popup: from something drawn in one (an item of a
+    // dropped-down list, an item of a menu), or from a list's own box while
+    // its list is dropped down.
+    private static bool InPopup(object? source) =>
+        source is ComboBox { IsDropDownOpen: true } ||
+        (source is Visual visual && visual.GetSelfAndVisualAncestors().Any(ancestor => ancestor is PopupRoot or OverlayPopupHost));
 
     // The open row a key came from, if it came from one.
     private static object? RowOf(object? source)

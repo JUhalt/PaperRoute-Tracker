@@ -206,6 +206,10 @@ public sealed class JournalRowsTests : StorageCheckedTests
             MetricsEditor facts = harness.Page.Editor.Metrics;
 
             CollectionAssert.AreEqual(new[] { "Peer review", "h-index (all years)" }, facts.OpenRows.Select(row => row.Label).ToArray());
+            Assert.IsTrue(facts.HasFacts, "The columns' names show over the rows.");
+            CollectionAssert.AreEqual(
+                new[] { "Fact", "Value", "Source", "Year or checked" },
+                new[] { MetricsEditor.FactColumn, MetricsEditor.ValueColumn, MetricsEditor.SourceColumn, MetricsEditor.YearColumn });
             CollectionAssert.AreEqual(new[] { "CiteScore", "CiteScore" }, facts.YourRows.Select(row => row.Label).ToArray());
             CollectionAssert.AreEqual(new[] { "2025", "2024" }, facts.YourRows.Select(row => row.YearOrChecked).ToArray());
             MetricRow hIndex = facts.OpenRows[1];
@@ -350,6 +354,7 @@ public sealed class JournalRowsTests : StorageCheckedTests
         harness.Page.AddCommand.Execute(null);
         Assert.IsEmpty(harness.Page.Editor.Requirements.Rows);
         Assert.IsFalse(harness.Page.Editor.Metrics.HasOpenRows || harness.Page.Editor.Metrics.HasYourRows);
+        Assert.IsFalse(harness.Page.Editor.Metrics.HasFacts, "No fact, no column names.");
         harness.Page.Editor.Name = "Epsilon Reports";
         harness.Page.Editor.Requirements.AddCommand.Execute(null);
         harness.Page.Editor.Requirements.Open!.Title = "Cover letter";
@@ -359,6 +364,41 @@ public sealed class JournalRowsTests : StorageCheckedTests
         JournalRecord saved = session.AuthorLibrary!.Journals.Single(journal => journal.Name == "Epsilon Reports");
         Assert.AreEqual("Cover letter", saved.ReadinessChecklistTemplate.Single().Title);
         Assert.AreEqual(10, saved.ReadinessChecklistTemplate.Single().SortOrder);
+    }
+
+    // A Save that changed only a field writes every requirement and every
+    // fact as the journal held it: each field of each (a looked-up fact's link
+    // and dates, where a requirement came from), the facts in the order they
+    // were in; only the requirements' numbering becomes 10, 20, 30, as
+    // today's Save numbers them.
+    [TestMethod]
+    public void ASaveOfAFieldAloneKeepsEveryRequirementAndFactWhole()
+    {
+        MemorySession session = JournalRowBooks.Library(out JournalRecord delta);
+        session.SaveAnswer = SaveOutcome.Saved(null);
+        delta.Facts[1].Url = "https://example.org/h-index";
+        delta.Facts[1].SourceUpdatedUtc = JournalRowBooks.Instant.UtcDateTime.AddDays(-40);
+        AssistantSuggestion origin = delta.ReadinessChecklistTemplate.Single(item => item.Suggestion is not null).Suggestion!;
+        origin.Feature = "author-instructions";
+        origin.Model = "a-model";
+        origin.SourceText = "Remove author names from every file.";
+        string facts = System.Text.Json.JsonSerializer.Serialize(delta.Facts);
+        string checklist = Whole(delta.ReadinessChecklistTemplate.OrderBy(item => item.SortOrder));
+        var harness = new JournalsHarness(session);
+        harness.Select("Delta Letters");
+
+        harness.Page.Editor.Publisher = "Delta Press, Ltd";
+        harness.Save();
+
+        JournalRecord saved = session.AuthorLibrary!.Journals.Single(journal => journal.Id == delta.Id);
+        Assert.AreNotSame(delta, saved);
+        Assert.AreEqual("Delta Press, Ltd", saved.Publisher);
+        Assert.AreEqual(facts, System.Text.Json.JsonSerializer.Serialize(saved.Facts));
+        Assert.AreEqual(checklist, Whole(saved.ReadinessChecklistTemplate));
+        CollectionAssert.AreEqual(new[] { 10, 20, 30 }, saved.ReadinessChecklistTemplate.Select(item => item.SortOrder).ToArray());
+
+        static string Whole(IEnumerable<JournalChecklistTemplateItem> items) =>
+            System.Text.Json.JsonSerializer.Serialize(items.Select(item => new { item.Id, item.Title, item.Description, item.Category, item.IsRequired, item.Suggestion }));
     }
 
     // A save refused or failed writes nothing and keeps every row's edit in

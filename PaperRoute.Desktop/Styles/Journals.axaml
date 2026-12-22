@@ -185,6 +185,13 @@
     <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
     <Setter Property="Margin" Value="0,8,0,2" />
   </Style>
+  <!-- The facts' column names over their rows: the rows' grey, with a row's own gap to the next column. -->
+  <Style Selector="TextBlock.journals-column">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,6,8,0" />
+  </Style>
   <Style Selector="TextBlock.journals-stale">
     <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
     <Setter Property="Foreground" Value="{DynamicResource InfoBrush}" />

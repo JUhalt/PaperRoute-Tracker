@@ -48,9 +48,9 @@ Under the checklist, **Facts and Metrics** shows what PaperRoute knows about the
 - **From open indexes**: facts looked up in DOAJ and OpenAlex, with the date they were checked;
 - **Entered by you**: metrics you looked up yourself, such as the Journal Impact Factor or CiteScore, with their year.
 
-Hover over a metric's name or value to read what it measures; a screen reader reads the same description. The lines under the list say where the facts came from, and mark facts checked over a year ago as possibly out of date.
+Each row gives the **Fact**, its **Value**, its **Source**, and its **Year or checked** date. Hover over a metric's name or value to read what it measures; a screen reader reads the same description. The lines under the list say where the facts came from, and mark facts checked over a year ago as possibly out of date.
 
-- **Add Metric** opens a new row. Choose the **Metric**; its definition and a **Where it's published** link appear under it, and **Source** fills in with where it is usually published unless you typed your own. Enter the **Value** exactly as its publisher reports it, the **Year** (last year at first), and, if you like, **Where you found it**. For **Other metric**, also give its **Name**. **Keep** stays off until the metric has a value and a source; **Enter** keeps it, **Esc** drops it. A link that is not a full http:// or https:// address is refused with "Where you found it must be a valid http:// or https:// address."
+- **Add Metric** opens a new row. Choose the **Metric**; its definition and a **Where it's published** link appear under it, and **Source** fills in with where it is usually published unless you typed your own. Enter the **Value** exactly as its publisher reports it, the **Year** (last year at first; from 1900 to next year), and, if you like, **Where you found it**. For **Other metric**, also give its **Name**. **Keep** stays off until the metric has a value and a source; **Enter** keeps it, **Esc** drops it (while the **Metric** list is open, **Esc** only closes the list). A link that is not a full http:// or https:// address is refused with "Where you found it must be a valid http:// or https:// address."
 - **Edit** opens a metric you entered; looked-up facts are not edited.
 - **Remove** takes any fact off. A looked-up fact comes back with the next look-up.
 
