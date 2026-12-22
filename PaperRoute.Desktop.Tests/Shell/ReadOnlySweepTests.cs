@@ -39,7 +39,7 @@ public sealed class ReadOnlySweepTests : StorageCheckedTests
 {
     private static readonly string[] s_versionButtons = ["AddVersion", "EditDetails", "SetCurrent", "DeleteVersion"];
     private static readonly string[] s_submissionButtons = ["RecordButton", "EditButton", "DeleteButton"];
-    private static readonly string[] s_journalButtons = ["AddJournal", "DeleteJournal", "SaveJournal"];
+    private static readonly string[] s_journalButtons = ["AddJournal", "DeleteJournal", "SaveJournal", "AddRequirement", "AddMetric"];
 
     private string _root = string.Empty;
     private string _elsewhere = string.Empty;
@@ -130,6 +130,20 @@ public sealed class ReadOnlySweepTests : StorageCheckedTests
                 Off(found, "Add journal", journals.AddCommand.CanExecute(null));
                 Off(found, "Save journal", journals.SaveJournalCommand.CanExecute(null));
                 Off(found, "Delete journal", journals.DeleteCommand.CanExecute(null));
+
+                // The journal's checklist and facts (JOURNALROWS): every row's
+                // commands, and the two Adds above.
+                Off(found, "Add requirement", journals.Editor.Requirements.AddCommand.CanExecute(null));
+                Off(found, "Add metric", journals.Editor.Metrics.AddCommand.CanExecute(null));
+                foreach (RequirementRow row in journals.Editor.Requirements.Rows)
+                {
+                    Off(found, row.EditName, row.EditCommand.CanExecute(null) || row.RemoveCommand.CanExecute(null) || row.MoveUpCommand.CanExecute(null) || row.MoveDownCommand.CanExecute(null));
+                }
+
+                foreach (MetricRow row in journals.Editor.Metrics.OpenRows.Concat(journals.Editor.Metrics.YourRows))
+                {
+                    Off(found, row.RemoveName, row.EditCommand.CanExecute(null) || row.RemoveCommand.CanExecute(null));
+                }
 
                 window.Go(PageRequest.ForPage(PageKey.Deadlines));
                 var deadlines = (DeadlinesViewModel)shell.Navigator.CurrentPage!;
