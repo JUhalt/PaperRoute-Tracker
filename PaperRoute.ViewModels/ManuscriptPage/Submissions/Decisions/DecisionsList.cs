@@ -444,6 +444,7 @@ public sealed partial class DecisionsList : ObservableObject, IDecisionHost
         Editor = null;
         NotifyCommands();
         RaiseDetails();
+        _section.NotePendingInput();
     }
 
     private void RaiseDetails()

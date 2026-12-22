@@ -189,6 +189,14 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
         return pending;
     }
 
+    // The editors and forms Save stops at; a typed tag and the card's own links join it.
+    public bool HasUnkeptInput() =>
+        _chooser?.HasFormInput == true
+        || _revisionDeadline?.HasPendingInput() == true
+        || _titlePage?.HasInput == true
+        || _shortlist?.HasPendingInput() == true
+        || _links?.Editor?.HasInput == true;
+
     public void ApplyPending(Manuscript target, PendingUse use)
     {
         ApplyPendingOfOverviewCards(target, use);

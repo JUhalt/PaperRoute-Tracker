@@ -454,7 +454,12 @@ public sealed partial class ManuscriptLinks : ObservableObject
         }
 
         var editor = new LinkEditor(this, link);
-        editor.InputStateChanged += (_, _) => SayPending();
+        editor.InputStateChanged += (_, _) =>
+        {
+            // Raised though a link of the card is pending too: Save keeps that one, not this.
+            _pendingSaid = HasPendingInput();
+            PendingChanged?.Invoke(this, EventArgs.Empty);
+        };
         Editor = editor;
         if (link is not null && _rows.TryGetValue(link.Id, out LinkRow? row))
         {

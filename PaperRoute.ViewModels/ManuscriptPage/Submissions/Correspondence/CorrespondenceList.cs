@@ -625,6 +625,7 @@ public sealed partial class CorrespondenceList : ObservableObject
 
         Editor = null;
         NotifyCommands();
+        _section.NotePendingInput();
     }
 
     private void RaiseSelection()

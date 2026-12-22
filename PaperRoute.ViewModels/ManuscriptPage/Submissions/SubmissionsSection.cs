@@ -512,6 +512,9 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     }
 
     // An editor whose typed values differ from what it opened with.
+    // Every editor here stops Save until its own button keeps it.
+    public bool HasUnkeptInput() => HasPendingInput();
+
     public bool HasPendingInput() => Editor?.HasInput == true || Deadline?.HasInput == true || Decisions.HasPendingInput() || Responses.HasPendingInput() || Correspondence.HasPendingInput();
 
     // Save (step 3): typed values join only through the editor's own button,

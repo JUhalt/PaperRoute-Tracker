@@ -228,6 +228,9 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     }
 
     // Typed notes not kept yet, or text typed in the chooser's "Add a journal" form.
+    // Only the new journal's form: Save keeps the notes as typed.
+    public bool HasUnkeptInput() => _chooser?.HasFormInput == true;
+
     public bool HasPendingInput() => Editor is { HasChanges: true } || _chooser?.HasFormInput == true;
 
     // Save (step 3): typed notes join the record as Save Notes keeps them,
@@ -745,7 +748,9 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
             switch (e.PropertyName)
             {
                 case nameof(JournalChooserViewModel.HasFormInput):
-                    RaisePendingChanged();
+                    // Raised though the notes are pending too: the form's text is not kept by Save.
+                    _pendingSaid = HasPendingInput();
+                    PendingChanged?.Invoke(this, EventArgs.Empty);
                     break;
 
                 case nameof(JournalChooserViewModel.IsOpen):
