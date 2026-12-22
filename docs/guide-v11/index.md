@@ -18,3 +18,7 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 - [Deadlines](deadlines.md)
 
 <!-- == Settings, About and Diagnostics (#435, build 20, ABOUTDIAG): in settings.md == -->
+
+<!-- == Journal shortlist (#424, build 9, SHORTLIST): shortlist.md == -->
+
+- [Journal shortlist](shortlist.md)
