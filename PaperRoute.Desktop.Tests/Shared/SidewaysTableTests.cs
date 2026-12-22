@@ -214,6 +214,7 @@ public sealed class SidewaysTableTests : StorageCheckedTests
         {
             ScrollViewer rows = table.Rows;
             double most = rows.Extent.Width - rows.Viewport.Width;
+            int fromTheEnd = 2;
             foreach (double across in new[] { 0, Math.Floor(most / 2), most })
             {
                 rows.Offset = new Vector(across, 0);
@@ -233,7 +234,9 @@ public sealed class SidewaysTableTests : StorageCheckedTests
                 table.List.ScrollIntoView(table.List.ItemCount - 1);
                 Settle();
                 Assert.AreEqual(across, rows.Offset.X, 0.5, table.Name + ": the last row chosen.");
-                Point row = Middle(Made(table)[^2], table);
+                // Another row each time: on a fast machine a second click on
+                // the same one is a double-click, which opens the record.
+                Point row = Middle(Made(table)[^fromTheEnd++], table);
                 table.Window.Window.MouseDown(row, MouseButton.Left);
                 table.Window.Window.MouseUp(row, MouseButton.Left);
                 Settle();
@@ -559,8 +562,15 @@ public sealed class SidewaysTableTests : StorageCheckedTests
             $"{table.Name}: {AutomationProperties.GetName(heading)} is at {left} to {left + heading.Bounds.Width} of {table.HeadingRow.Bounds.Width}.");
     }
 
-    private static List<ListBoxItem> Made(Table table) =>
-        [.. table.List.GetVisualDescendants().OfType<ListBoxItem>().Where(row => row.IsEffectivelyVisible).OrderBy(row => table.List.IndexFromContainer(row))];
+    // The rows that show, from the top. A table that shows none is a fault of
+    // the test's steps or of the table, never a pass.
+    private static List<ListBoxItem> Made(Table table)
+    {
+        Assert.IsTrue(table.List.IsEffectivelyVisible, table.Name + " does not show any more.");
+        List<ListBoxItem> made = [.. table.List.GetVisualDescendants().OfType<ListBoxItem>().Where(row => row.IsEffectivelyVisible).OrderBy(row => table.List.IndexFromContainer(row))];
+        Assert.IsNotEmpty(made, table.Name + " shows no row.");
+        return made;
+    }
 
     private static ScrollBar SidewaysBar(Table table) => Bar(table, Orientation.Horizontal);
 
