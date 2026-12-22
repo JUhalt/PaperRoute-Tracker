@@ -16,7 +16,8 @@ namespace PaperRoute.ViewModels.ImportExport;
 // today's words and order, each command with what it does and keeps beside
 // it; "Learn and teach" is left out of the example, as today's is (:1995).
 // This build brings Backup, Restore and Explore an Example Library, and the
-// second wave Add Manuscript (#425); every
+// second wave Add Manuscript (#425), and the exports (EXPORT, its own
+// partial file ImportExportViewModel.Export.cs); every
 // other command is in its place, off, naming the issue that builds it, each
 // under its own line below so that build changes only its own row.
 //
@@ -116,6 +117,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
         BackupRow = new ImportExportRow(BackupText, BackupDescription, "ImportExport.Backup", BackupCommand);
         RestoreRow = new ImportExportRow(RestoreText, RestoreDescription, "ImportExport.Restore", RestoreCommand);
         AddManuscriptRow = new ImportExportRow(AddManuscriptText, AddManuscriptDescription, "ImportExport.AddManuscript", AddManuscriptCommand);
+        CreateExportRows();
 
         List<ImportExportSection> sections =
         [
@@ -133,18 +135,18 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
                 // == Add Manuscript (#425, NEWMS) ==
                 AddManuscriptRow,
 
-                // == Get Import Template (#434, the spreadsheet import) ==
-                ImportExportRow.Later("Get Import Template...", "A blank workbook with the standard columns, ready to fill in.", "ImportExport.ImportTemplate", "#434"),
+                // == Get Import Template (#434, build 19, EXPORT) ==
+                TemplateRow,
             ]),
             new(TakeWorkOut,
             [
-                // == Export Library to Excel (#434, the spreadsheet export) ==
-                ImportExportRow.Later("Export Library to Excel...", "A readable workbook of the library. It is a partial format; a backup keeps everything.", "ImportExport.ExportExcel", "#434"),
+                // == Export Library to Excel (#434, build 19, EXPORT) ==
+                ExcelRow,
 
-                // == Export Library as BibTeX, RIS, Publication & CV Export (#434, the Export panel) ==
-                ImportExportRow.Later("Export Library as BibTeX...", "Your manuscripts as references for a reference manager.", "ImportExport.ExportBibTeX", "#434"),
-                ImportExportRow.Later("Export Library as RIS...", "The same, in RIS format.", "ImportExport.ExportRis", "#434"),
-                ImportExportRow.Later("Publication & CV Export...", "Formatted lists of your work for a CV or report.", "ImportExport.PublicationExport", "#434"),
+                // == Export Library as BibTeX, RIS, Publication & CV Export (#434, build 19, EXPORT: the Export panel) ==
+                BibTeXRow,
+                RisRow,
+                PublicationRow,
             ]),
             new(KeepRecordsCurrent,
             [
@@ -209,6 +211,9 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
             _services.Session.LibraryChanged -= OnLibraryChanged;
             _services.Busy.PropertyChanged -= OnBusyChanged;
         }
+
+        // The Export panel holds no work: it closes when the page is left (EXPORT).
+        CloseExportPanel();
     }
 
     // == Backup and Restore on Settings' General tab (#435, build 20), as 1.0.x's Settings menu had them ==
@@ -435,20 +440,22 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
 
     // Today's window was disabled for the whole of each piece of library
     // work, so none began while another ran (Form1.LibraryWork.vb:58-66).
-    private async Task WhenNoLibraryWorkRunsAsync()
-    {
-        while (_services.Session.IsWorking)
-        {
-            await LibraryWork.WhenIdleAsync(_services.Session);
-        }
-    }
+    private Task WhenNoLibraryWorkRunsAsync() => WhenNoLibraryWorkRunsAsync(_services.Session);
 
     private static string WithMessage(string line, string? message) =>
         string.IsNullOrWhiteSpace(message) ? line : line + " " + message;
 
-    private void OnLibraryChanged(object? sender, EventArgs e) => ReadLibrary();
+    private void OnLibraryChanged(object? sender, EventArgs e)
+    {
+        ReadLibrary();
+        ExportPanel?.LibraryChanged();
+    }
 
-    private void OnBusyChanged(object? sender, PropertyChangedEventArgs e) => ReadLibrary();
+    private void OnBusyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        ReadLibrary();
+        ExportPanel?.BusyChanged();
+    }
 
     // What the commands may do now, and the line each says when it may not.
     // The library's manuscripts are read only while no library work runs.
@@ -471,5 +478,6 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
         BackupCommand.NotifyCanExecuteChanged();
         RestoreCommand.NotifyCanExecuteChanged();
         AddManuscriptCommand.NotifyCanExecuteChanged();
+        ReadExports(busy);
     }
 }

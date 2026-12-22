@@ -1,0 +1,129 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ie="using:PaperRoute.ViewModels.ImportExport"
+             x:Class="PaperRoute.Desktop.ImportExport.ExportPanelView"
+             x:DataType="ie:ExportPanelViewModel"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.Name="{Binding Heading}"
+             AutomationProperties.AutomationId="ImportExport.ExportPanel">
+  <!--
+    The Import & Export page's one Export panel (#434, build 19, EXPORT):
+    today's Publication & CV Export window (PublicationExportForm.vb) and its
+    choice of manuscripts for BibTeX and RIS (BibliographyExportSelectionForm.vb),
+    on the page in place of its commands. Its heading is today's window
+    title, a level-2 heading; then, for a publication list, today's options
+    in today's order (Scope, Style, Format, Group by type); the selection
+    buttons; the checked list of records at the left and, for a publication
+    list, the preview at the right; and today's buttons at the bottom right,
+    Close or Cancel first, the export last. While library work runs the panel
+    is off and says so. Esc closes it; Enter exports the BibTeX or RIS
+    choice, as today's window's buttons did (the view's code).
+  -->
+  <Border x:Name="ExportPanelFrame" Classes="importexport-panel">
+    <StackPanel x:Name="ExportPanelBody" Classes="importexport-panel-body">
+
+      <TextBlock x:Name="ExportHeading" Classes="importexport-panel-heading"
+                 Text="{Binding Heading}"
+                 AutomationProperties.HeadingLevel="2" />
+
+      <!-- Today's options row (PublicationExportForm.vb:109-226): a publication list only. -->
+      <WrapPanel x:Name="ExportOptions" Classes="importexport-options" IsVisible="{Binding IsPublication}">
+        <TextBlock x:Name="ScopeLabel" Classes="importexport-label" Text="{x:Static ie:ExportWords.ScopeLabel}" />
+        <ComboBox x:Name="ScopeBox" Classes="importexport-option" Width="260"
+                  ItemsSource="{Binding Scopes}"
+                  SelectedItem="{Binding SelectedScope, Mode=TwoWay}"
+                  IsEnabled="{Binding IsIdle}"
+                  AutomationProperties.Name="{x:Static ie:ExportWords.ScopeLabel}"
+                  AutomationProperties.LabeledBy="{Binding #ScopeLabel}"
+                  AutomationProperties.AutomationId="Export.Scope" />
+        <TextBlock x:Name="StyleLabel" Classes="importexport-label" Text="{x:Static ie:ExportWords.StyleLabel}" />
+        <ComboBox x:Name="StyleBox" Classes="importexport-option" Width="180"
+                  ItemsSource="{Binding Styles}"
+                  SelectedItem="{Binding SelectedStyle, Mode=TwoWay}"
+                  IsEnabled="{Binding IsIdle}"
+                  AutomationProperties.Name="{x:Static ie:ExportWords.StyleLabel}"
+                  AutomationProperties.LabeledBy="{Binding #StyleLabel}"
+                  AutomationProperties.AutomationId="Export.Style" />
+        <TextBlock x:Name="FormatLabel" Classes="importexport-label" Text="{x:Static ie:ExportWords.FormatLabel}" />
+        <ComboBox x:Name="FormatBox" Classes="importexport-option" Width="160"
+                  ItemsSource="{Binding Formats}"
+                  SelectedItem="{Binding SelectedFormat, Mode=TwoWay}"
+                  IsEnabled="{Binding IsIdle}"
+                  AutomationProperties.Name="{x:Static ie:ExportWords.FormatLabel}"
+                  AutomationProperties.LabeledBy="{Binding #FormatLabel}"
+                  AutomationProperties.AutomationId="Export.Format" />
+        <CheckBox x:Name="GroupByTypeBox" Classes="importexport-choice"
+                  Content="{x:Static ie:ExportWords.GroupByTypeText}"
+                  IsChecked="{Binding GroupByType, Mode=TwoWay}"
+                  IsEnabled="{Binding IsIdle}"
+                  AutomationProperties.AutomationId="Export.GroupByType" />
+      </WrapPanel>
+
+      <!-- Select All, Published Only (BibTeX and RIS), Select None. -->
+      <StackPanel x:Name="SelectionButtons" Classes="importexport-buttons">
+        <Button x:Name="SelectAllButton"
+                Content="{x:Static ie:ExportWords.SelectAllText}"
+                Command="{Binding SelectAllCommand}"
+                AutomationProperties.AutomationId="Export.SelectAll" />
+        <Button x:Name="PublishedOnlyButton"
+                Content="{x:Static ie:ExportWords.PublishedOnlyButtonText}"
+                Command="{Binding SelectPublishedCommand}"
+                IsVisible="{Binding IsBibliography}"
+                AutomationProperties.AutomationId="Export.PublishedOnly" />
+        <Button x:Name="SelectNoneButton"
+                Content="{x:Static ie:ExportWords.SelectNoneText}"
+                Command="{Binding SelectNoneCommand}"
+                AutomationProperties.AutomationId="Export.SelectNone" />
+      </StackPanel>
+
+      <!-- Why the panel is off: library work runs. -->
+      <TextBlock x:Name="ExportWhyOff" Classes="importexport-whyoff"
+                 Text="{Binding WhyOff}"
+                 IsVisible="{Binding HasWhyOff}"
+                 AutomationProperties.LiveSetting="Polite" />
+
+      <!-- The records at the left, the preview at the right (a publication list). -->
+      <Grid x:Name="ExportLists" ColumnDefinitions="*,Auto">
+        <Border x:Name="ExportListFrame" Grid.Column="0" Classes="importexport-list-frame">
+          <ScrollViewer x:Name="ExportListScroller" Classes="importexport-list-scroller">
+            <ItemsControl x:Name="ExportList" ItemsSource="{Binding Items}"
+                          IsEnabled="{Binding IsIdle}"
+                          AutomationProperties.Name="{x:Static ie:ExportWords.ListName}"
+                          AutomationProperties.AutomationId="Export.List">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="ie:ExportItem">
+                  <CheckBox Classes="importexport-choice importexport-record"
+                            Content="{Binding Text}"
+                            IsChecked="{Binding IsChecked, Mode=TwoWay}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Border>
+        <TextBox x:Name="PreviewBox" Grid.Column="1" Classes="importexport-preview"
+                 IsVisible="{Binding IsPublication}"
+                 IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                 Text="{Binding Preview}"
+                 AutomationProperties.Name="{x:Static ie:ExportWords.PreviewName}"
+                 AutomationProperties.AutomationId="Export.Preview" />
+      </Grid>
+
+      <!-- Today's footer, right to left: the export at the right. -->
+      <StackPanel x:Name="ExportButtons" Classes="importexport-buttons importexport-footer">
+        <Button x:Name="CloseButton"
+                Content="{Binding CloseText}"
+                Command="{Binding CloseCommand}"
+                AutomationProperties.AutomationId="Export.Close" />
+        <Button x:Name="CopyButton"
+                Content="{x:Static ie:ExportWords.CopyText}"
+                Command="{Binding CopyCommand}"
+                IsVisible="{Binding IsPublication}"
+                AutomationProperties.AutomationId="Export.Copy" />
+        <Button x:Name="ExportButton" Classes="primary"
+                Content="{Binding ExportText}"
+                Command="{Binding ExportCommand}"
+                AutomationProperties.AutomationId="Export.Export" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>
