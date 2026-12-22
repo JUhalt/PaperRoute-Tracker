@@ -31,6 +31,11 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+  <!-- A page's scroller whose cards run to its right edge: its bar stands in the page's margin beside them, where Fluent lays it over their last 16 px (#587). The content keeps its width. -->
+  <Style Selector="ScrollViewer.beside-cards /template/ ScrollBar#PART_VerticalScrollBar">
+    <Setter Property="Margin" Value="0,0,-18,0" />
+  </Style>
+
   <Style Selector="Border.banner">
     <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
     <Setter Property="Padding" Value="16,8" />

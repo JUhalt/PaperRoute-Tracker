@@ -22,7 +22,7 @@
     its own, never a custom control ("unknown" on macOS), and the list of cards
     is named as its tab is, with the count: "Pipeline (5)".
   -->
-  <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+  <ScrollViewer x:Name="Scroller" Classes="beside-cards" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel x:Name="ShelfPanel" Margin="4">
       <local:CardRowList x:Name="Rows" ItemsSource="{Binding RealizedRows}"
                          AutomationProperties.Name="{Binding TabText}">

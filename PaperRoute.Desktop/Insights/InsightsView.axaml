@@ -272,7 +272,7 @@
       </Border>
 
       <!-- The Route Map (CreateRouteMapView, :566-708): every route at day 0 on one scale, shortest first. -->
-      <ScrollViewer x:Name="MapView" IsVisible="{Binding IsMapView}"
+      <ScrollViewer x:Name="MapView" Classes="beside-cards" IsVisible="{Binding IsMapView}"
                     HorizontalScrollBarVisibility="Disabled">
         <Border x:Name="MapCard" Classes="card insights-map"
                 AutomationProperties.Name="{Binding MapName}">

@@ -307,6 +307,66 @@ public sealed class PageLookTests : StorageCheckedTests
         });
     }
 
+    // On every page whose cards scroll, the scroll bar is beside the cards,
+    // not over their right edge.
+    [TestMethod]
+    public void TheScrollBarIsBesideTheCards()
+    {
+        using DiskLibrarySession session = OpenExample();
+        var findings = new List<string>();
+        Headless.Run(() =>
+        {
+            using PageWindow window = PageWindow.Show(session, null, null, 960, 420);
+            foreach (PageKey key in new[] { PageKey.Board, PageKey.Deadlines, PageKey.Insights, PageKey.Settings, PageKey.Manuscript })
+            {
+                window.Go(key == PageKey.Manuscript ? PageRequest.ManuscriptAt(session.Manuscripts[0].Id) : PageRequest.ForPage(key));
+                Settle(window.Board);
+                if (key == PageKey.Insights)
+                {
+                    TabStripItem map = window.Window.GetVisualDescendants().OfType<TabStripItem>().Last(tab => tab.IsEffectivelyVisible);
+                    window.Click(map);
+                    Settle(window.Board);
+                }
+
+                int looked = 0;
+                foreach (ScrollViewer scroller in window.Window.GetVisualDescendants().OfType<ScrollViewer>()
+                    .Where(scroller => scroller.IsEffectivelyVisible && scroller.TemplatedParent is null && scroller.Extent.Height > scroller.Viewport.Height + 1))
+                {
+                    ScrollBar bar = scroller.GetVisualDescendants().OfType<ScrollBar>().First(found => found.TemplatedParent == scroller && found.Orientation == Avalonia.Layout.Orientation.Vertical);
+                    double barLeft = bar.TranslatePoint(default, window.Window)!.Value.X;
+                    double cards = scroller.GetVisualDescendants().OfType<Border>()
+                        .Where(border => border.Classes.Contains("card") && border.IsEffectivelyVisible)
+                        .Select(border => border.TranslatePoint(new Point(border.Bounds.Width, 0), window.Window)!.Value.X)
+                        .DefaultIfEmpty(0).Max();
+                    if (cards == 0)
+                    {
+                        continue;
+                    }
+
+                    looked++;
+                    TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{key} {scroller.Name}: cards end at {cards:0.#}, the bar begins at {barLeft:0.#}, and ends at {barLeft + bar.Bounds.Width:0.#}."));
+                    if (cards > barLeft)
+                    {
+                        findings.Add(string.Create(CultureInfo.InvariantCulture, $"{key}, {scroller.Name}: the bar lies over the last {cards - barLeft:0.#} of the cards."));
+                    }
+
+                    if (barLeft + bar.Bounds.Width > window.Window.ClientSize.Width)
+                    {
+                        findings.Add($"{key}, {scroller.Name}: the bar is past the window's edge.");
+                    }
+                }
+
+                if (looked == 0)
+                {
+                    findings.Add($"{key}: no scrolling cards were found.");
+                }
+            }
+
+            return true;
+        });
+        Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
+    }
+
     private static double Natural(TextBlock cell)
     {
         var probe = new TextBlock { Text = cell.Text, FontFamily = cell.FontFamily, FontSize = cell.FontSize, FontWeight = cell.FontWeight };
