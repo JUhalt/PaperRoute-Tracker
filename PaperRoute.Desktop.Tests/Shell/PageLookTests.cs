@@ -367,11 +367,84 @@ public sealed class PageLookTests : StorageCheckedTests
         Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
     }
 
+    // The Library's table at the window's first size: every heading whole,
+    // and the room the others do not need given to the titles.
+    [TestMethod]
+    public void TheLibrarysHeadingsAreWholeAndTitlesHaveTheRoom()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Headless.Run(() =>
+        {
+            using BoardWindow window = Show(session);
+            LibraryView view = ShowPage<LibraryView>(window, PageKey.Library);
+            Settle(window);
+            LibraryColumnWidths widths = view.ColumnWidths;
+            var findings = new List<string>();
+            List<TextBlock> headings = [.. view.GetVisualDescendants().OfType<TextBlock>().Where(block => block.Classes.Contains("library-heading-text"))];
+            for (int index = 0; index < headings.Count; index++)
+            {
+                TextBlock heading = headings[index];
+                TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{heading.Text}: {widths[index]}, text {heading.TextLayout.WidthIncludingTrailingWhitespace:0.#}{(Cut(heading) ? ", CUT" : string.Empty)}"));
+                if (Cut(heading))
+                {
+                    findings.Add($"The heading {heading.Text} is cut.");
+                }
+            }
+
+            List<TextBlock> cells = [.. view.GetVisualDescendants().OfType<TextBlock>().Where(block => block.Classes.Contains("library-cell") && block.IsEffectivelyVisible)];
+            foreach (IGrouping<int, TextBlock> column in cells.GroupBy(cell => ((Panel)cell.Parent!).Children.IndexOf(cell)).OrderBy(group => group.Key))
+            {
+                TestContext.WriteLine($"Column {column.Key}: {column.Count(Cut)} of {column.Count()} cut; " + string.Join(" | ", column.Select(cell => string.Create(CultureInfo.InvariantCulture, $"{cell.Text} {Natural(cell):0}"))));
+            }
+
+            double total = Enumerable.Range(0, widths.Count).Sum(index => widths[index]);
+            Assert.IsLessThanOrEqualTo(widths.Available, total, "The columns fill the table's width and no more.");
+            int cut = cells.Count(cell => ((Panel)cell.Parent!).Children.IndexOf(cell) == 0 && Cut(cell));
+            if (cut > 4 || widths[0] < 340)
+            {
+                findings.Add($"{cut} of 7 titles are cut, at a width of {widths[0]}.");
+            }
+
+            Pictures.Save(window.Window, "look-library", TestContext);
+            Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
+            return true;
+        });
+    }
+
     private static double Natural(TextBlock cell)
     {
         var probe = new TextBlock { Text = cell.Text, FontFamily = cell.FontFamily, FontSize = cell.FontSize, FontWeight = cell.FontWeight };
         probe.Measure(Size.Infinity);
         return probe.DesiredSize.Width;
+    }
+
+    // The order the Library shares its width in: headings, titles up to
+    // their first width, then the shares, no column past its widest text.
+    [TestMethod]
+    public void TheLibrarysWidthIsSharedInOrder()
+    {
+        double[] headings = [41, 50, 45, 104, 50, 44, 43, 98];
+        double[] texts = [900, 98, 82, 248, 171, 100, 94, 35];
+        var widths = new LibraryColumnWidths();
+        widths.SetNeeds(headings, texts);
+        double[] At(double available)
+        {
+            widths.SetAvailable(available);
+            return [.. Enumerable.Range(0, widths.Count).Select(index => widths[index])];
+        }
+
+        CollectionAssert.AreEqual(new double[] { 358, 98, 82, 104, 70, 100, 45, 98 }, At(955), "The headings are whole, and the titles have the rest.");
+        double[] wide = At(1600);
+        Assert.IsGreaterThan(400, wide[0], "The titles grow with the window.");
+        Assert.IsGreaterThan(104, wide[3], "So does the target journal.");
+        Assert.AreEqual(171, wide[4], "The route stops at its widest text.");
+        Assert.AreEqual(94, wide[6], "So do the tags.");
+        double[] narrow = At(700);
+        Assert.AreEqual(220, narrow[0], "The titles keep their least width.");
+        Assert.IsLessThan(104, narrow[3], "The others shrink together.");
+        Assert.AreEqual(98, narrow[1], "A fitted column keeps its width.");
+        widths.SetNeeds(headings, [200, 98, 82, 90, 60, 100, 40, 35]);
+        Assert.AreEqual(1600, At(1600).Sum(), "What no text needs goes to the titles.");
     }
 
     // Each label's space to its box, and to the part before it.

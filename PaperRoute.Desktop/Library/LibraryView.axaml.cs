@@ -31,9 +31,13 @@ public partial class LibraryView : UserControl
     public const double FilterLeastWidth = 260;
 
     // A cell's text sits 6 px in from each side (CreatePageGrid, :1681); a
-    // heading's, 6 px all round (:1686), with its sort glyph and its gap.
+    // heading's, 6 px all round (:1686), with its sort glyph and its gap
+    // while the table is sorted by it.
     private const double CellInset = 12;
     private const double GlyphRoom = 14;
+
+    // How many of a shared column's texts are measured for its widest one.
+    private const int LongestMeasured = 4;
 
     private readonly TextBlock _probe = new();
     private LibraryViewModel? _page;
@@ -101,7 +105,11 @@ public partial class LibraryView : UserControl
 
     private void OnPagePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(LibraryViewModel.Rows))
+        if (e.PropertyName == nameof(LibraryViewModel.SortColumn))
+        {
+            FitColumns();
+        }
+        else if (e.PropertyName == nameof(LibraryViewModel.Rows))
         {
             FitColumns();
             if (_keyboardWasInTable)
@@ -231,7 +239,9 @@ public partial class LibraryView : UserControl
 
     // FitLibraryColumns (:1862-1889): each fitted column as wide as its
     // heading or the widest text its rows show, measured once per distinct
-    // text (per length, for a number), in the page's font.
+    // text (per length, for a number), in the page's font. The others are
+    // told their heading's width and their widest text's, which is looked for
+    // among the few longest, so that a large library measures no more.
     private void FitColumns()
     {
         if (_page is not { } page || TopLevel.GetTopLevel(this) is null)
@@ -239,34 +249,28 @@ public partial class LibraryView : UserControl
             return;
         }
 
-        IReadOnlyList<LibraryColumn> columns = LibraryColumns.All;
-        var widths = new double[columns.Count];
-        for (int index = 0; index < columns.Count; index++)
+        var headings = new double[page.Columns.Count];
+        var texts = new double[page.Columns.Count];
+        for (int index = 0; index < page.Columns.Count; index++)
         {
-            LibraryColumn column = columns[index];
-            if (!LibraryColumns.IsFitted(column))
+            LibraryColumnViewModel heading = page.Columns[index];
+            LibraryColumn column = heading.Column;
+            headings[index] = Math.Ceiling(Measure(heading.Header, FontWeight.Bold, BodySize()) + CellInset + (heading.IsSorted ? GlyphRoom : 0));
+            IEnumerable<string> shown = page.Rows.Select(row => row.Text(column));
+            shown = LibraryColumns.IsFitted(column)
+                ? shown.DistinctBy(text => column == LibraryColumn.Days ? "#" + text.Length.ToString(CultureInfo.InvariantCulture) : text, StringComparer.Ordinal)
+                : shown.OrderByDescending(text => text.Length).Take(LongestMeasured);
+            double widest = 0;
+            foreach (string text in shown)
             {
-                continue;
+                widest = Math.Max(widest, Measure(text, FontWeight.Normal, BodySize()) + CellInset);
             }
 
-            double width = Measure(LibraryColumns.Header(column), FontWeight.Bold, BodySize()) + CellInset + GlyphRoom;
-            var measured = new HashSet<string>(StringComparer.Ordinal);
-            foreach (LibraryRowViewModel row in page.Rows)
-            {
-                string text = row.Text(column);
-                string key = column == LibraryColumn.Days ? "#" + text.Length.ToString(CultureInfo.InvariantCulture) : text;
-                if (measured.Add(key))
-                {
-                    width = Math.Max(width, Measure(text, FontWeight.Normal, BodySize()) + CellInset);
-                }
-            }
-
-            widths[index] = Math.Ceiling(width);
+            texts[index] = Math.Ceiling(widest);
         }
 
-        ColumnWidths.SetFitted(widths);
+        ColumnWidths.SetNeeds(headings, texts);
     }
-
     // The table's text size.
     private double BodySize() =>
         this.TryFindResource("BodyFontSize", ActualThemeVariant, out object? size) && size is double body ? body : FontSize;
