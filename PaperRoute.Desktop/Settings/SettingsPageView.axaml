@@ -3,6 +3,7 @@
              xmlns:settings="using:PaperRoute.ViewModels.Settings"
              xmlns:ie="using:PaperRoute.ViewModels.ImportExport"
              xmlns:about="using:PaperRoute.Desktop.Settings.About"
+             xmlns:online="using:PaperRoute.Desktop.Settings.OnlineAndAssistant"
              x:Class="PaperRoute.Desktop.Settings.SettingsPageView"
              x:DataType="settings:SettingsPageViewModel"
              AutomationProperties.ControlTypeOverride="Group"
@@ -16,9 +17,12 @@
     General holds Appearance, File Drawer and Updates, About and Diagnostics,
     then Keep it safe, with Backup Library... and Restore Backup... from
     1.0.x's Settings menu (Form1.Shell.vb:376-377); Attention & reminders
-    holds Needs Attention and Reminders & Windows Notifications. Each tab
-    scrolls if the window is made small, and fits the default window with no
-    scroll bar, but for Keep it safe, which General may scroll to. Enter saves
+    holds Needs Attention and Reminders & Windows Notifications; Online
+    services and AI assistant each hold today's card of that name
+    (Settings/OnlineAndAssistant). Each tab scrolls if the window is made
+    small. General and Attention & reminders fit the default window with no
+    scroll bar, but for Keep it safe, which General may scroll to; Online
+    services and AI assistant scroll, as today's window did. Enter saves
     and Escape cancels, as the window's AcceptButton and CancelButton did
     (:356-357). The keys between tabs and each tab's
     access key are the view's (SettingsPageView.axaml.cs).
@@ -107,9 +111,11 @@
                 </Grid>
                 <Grid Classes="settings-row" ColumnDefinitions="260,Auto" IsEnabled="{Binding IsEditable}">
                   <TextBlock Grid.Column="0" Classes="settings-label" Text="Automatic checks" />
+                  <!-- Off while Work offline is ticked or the update check is turned off on Online services, as today's (RefreshOnlineState, :1247-1260; #435, build 20, SETTINGSONLINE). -->
                   <CheckBox x:Name="CheckAtStartBox" Grid.Column="1" Classes="settings-choice"
                             Content="Check for updates when PaperRoute starts"
                             IsChecked="{Binding CheckForUpdatesAutomatically}"
+                            IsEnabled="{Binding Online.AutomaticChecksAllowed}"
                             AutomationProperties.AutomationId="Settings.CheckForUpdatesAutomatically" />
                 </Grid>
 
@@ -213,7 +219,7 @@
         </ScrollViewer>
       </TabItem>
 
-      <!-- Online services and the AI assistant: what their build adds. -->
+      <!-- == Online services and AI assistant (#435, build 20, SETTINGSONLINE): each tab's view in Settings/OnlineAndAssistant == -->
       <TabItem x:Name="OnlineTab"
                AutomationProperties.AutomationId="{Binding Tabs[2].AutomationId}"
                AutomationProperties.Name="{Binding Tabs[2].Name}"
@@ -222,7 +228,9 @@
           <AccessText Text="{Binding Tabs[2].Header}" />
         </TabItem.Header>
         <ScrollViewer x:Name="OnlineScroller" Classes="settings-scroller">
-          <TextBlock x:Name="OnlineComing" Classes="settings-coming" Text="{Binding Tabs[2].ComingText}" />
+          <StackPanel Classes="settings-tab" IsEnabled="{Binding IsEditable}">
+            <online:OnlineServicesTabView x:Name="OnlineServicesPart" DataContext="{Binding Online}" />
+          </StackPanel>
         </ScrollViewer>
       </TabItem>
 
@@ -234,7 +242,9 @@
           <AccessText Text="{Binding Tabs[3].Header}" />
         </TabItem.Header>
         <ScrollViewer x:Name="AssistantScroller" Classes="settings-scroller">
-          <TextBlock x:Name="AssistantComing" Classes="settings-coming" Text="{Binding Tabs[3].ComingText}" />
+          <StackPanel Classes="settings-tab" IsEnabled="{Binding IsEditable}">
+            <online:AssistantTabView x:Name="AssistantPart" DataContext="{Binding Online}" />
+          </StackPanel>
         </ScrollViewer>
       </TabItem>
     </TabControl>

@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ManuscriptPipeline.Models;
+using PaperRoute.Desktop.Startup;
 using PaperRoute.Desktop.Styles;
 using PaperRoute.ViewModels.Settings;
 
@@ -27,6 +28,8 @@ namespace PaperRoute.Desktop.Settings;
 // - A saved appearance goes to the application's theme (AppTheme), which
 //   repaints every window at once.
 // - A refused save gives the keyboard to the box it names.
+// - The key rows of Online services and AI assistant open their links with
+//   the window's launcher (#435, build 20, SETTINGSONLINE).
 public partial class SettingsPageView : UserControl
 {
     private SettingsPageViewModel? _model;
@@ -75,6 +78,7 @@ public partial class SettingsPageView : UserControl
         {
             _model.AppearanceSaved -= OnAppearanceSaved;
             _model.ProblemShown -= OnProblemShown;
+            _model.FieldProblemShown -= OnFieldProblemShown;
         }
 
         _model = model;
@@ -82,6 +86,11 @@ public partial class SettingsPageView : UserControl
         {
             _model.AppearanceSaved += OnAppearanceSaved;
             _model.ProblemShown += OnProblemShown;
+            _model.FieldProblemShown += OnFieldProblemShown;
+            if (_window is not null)
+            {
+                _model.Online.GiveLinks(new LauncherOpenActions(_window));
+            }
         }
     }
 
@@ -96,6 +105,24 @@ public partial class SettingsPageView : UserControl
     // The tab Save selected is laid out on the next pass; the box is focused then.
     private void OnProblemShown(object? sender, NumberSetting number) =>
         Dispatcher.UIThread.Post(() => FocusBox(number.AutomationId), DispatcherPriority.Loaded);
+
+    // == A refused assistant field (#435, build 20, SETTINGSONLINE) ==
+    // The AI assistant tab Save selected is laid out on the next pass; the
+    // text box the refusal names is focused then.
+    private void OnFieldProblemShown(object? sender, string automationId) =>
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                TextBox? box = this.GetVisualDescendants().OfType<TextBox>()
+                    .FirstOrDefault(candidate => candidate.IsEffectivelyVisible && candidate.IsEffectivelyEnabled
+                        && AutomationProperties.GetAutomationId(candidate) == automationId);
+                if (box is not null)
+                {
+                    box.Focus(NavigationMethod.Tab);
+                    box.SelectAll();
+                }
+            },
+            DispatcherPriority.Loaded);
 
     private void FocusBox(string automationId)
     {

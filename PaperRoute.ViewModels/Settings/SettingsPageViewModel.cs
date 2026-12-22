@@ -5,6 +5,7 @@ using ManuscriptPipeline.Models;
 using PaperRoute.ViewModels.ImportExport;
 using PaperRoute.ViewModels.Notices;
 using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Settings.OnlineAndAssistant;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.ViewModels.Settings;
@@ -12,9 +13,9 @@ namespace PaperRoute.ViewModels.Settings;
 // The Settings page (#375, #435): today's Preferences window
 // (SettingsForm.vb), made a page at the rail's foot with four tabs. This
 // build holds General (Appearance, File Drawer, Updates, and Backup and
-// Restore from 1.0.x's Settings menu) and Attention & reminders (Needs Attention; Reminders & Windows Notifications); the Online
-// services and AI assistant tabs are in the strip and say what their build
-// adds.
+// Restore from 1.0.x's Settings menu) and Attention & reminders (Needs Attention; Reminders & Windows Notifications); Online
+// services and AI assistant are the page's Online (OnlineAndAssistant/,
+// build 20, SETTINGSONLINE), part of the same copy and the same Save.
 //
 // What it keeps from today's window: the same words, ranges and defaults
 // (LoadValues, :1796-1871; ApplyTo, :1892-1970); one Save for every tab,
@@ -122,18 +123,26 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
     private bool _reminderNotificationsEnabled;
 
     public SettingsPageViewModel(ShellServices services)
+        : this(services, new StoredKeys())
+    {
+    }
+
+    // keys: the stored keys the Online services and AI assistant tabs show
+    // and change (the app's StoredKeys; a test gives its own).
+    public SettingsPageViewModel(ShellServices services, IStoredKeys keys)
     {
         ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(keys);
         _services = services;
+        _keys = keys;
+        Online.Edited += (_, _) => MarkEdited();
 
         Tabs =
         [
             new SettingsTab(SettingsTabKey.General, "General", 'G', GeneralSection),
             new SettingsTab(SettingsTabKey.AttentionReminders, "Attention & reminders", 'A', AttentionSection),
-            new SettingsTab(SettingsTabKey.OnlineServices, "Online services", 'O', OnlineSection,
-                "Online services come with the next part of this page (issue #435): Work offline, each online service with what it contacts, what it sends and when, and the optional OpenAlex key."),
-            new SettingsTab(SettingsTabKey.AiAssistant, "AI assistant", 'I', AssistantSection,
-                "The AI assistant comes with the next part of this page (issue #435): turning the optional assistant on, where it runs, its key, Test Connection, and what it sends."),
+            new SettingsTab(SettingsTabKey.OnlineServices, "Online services", 'O', OnlineSection),
+            new SettingsTab(SettingsTabKey.AiAssistant, "AI assistant", 'I', AssistantSection),
         ];
 
         // Today's ranges and words (SettingsForm.vb:438-464, 542-554, 609-620).
@@ -283,6 +292,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
         {
             _services.Session.LibraryChanged += OnLibraryChanged;
             _services.Busy.PropertyChanged += OnBusyChanged;
+            _services.Online.Changed += OnGateChanged;
             _listening = true;
         }
 
@@ -292,6 +302,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
         }
 
         UpdateCanSave();
+        ShowOnlineWrites();
         ImportExport?.Refresh();
     }
 
@@ -299,7 +310,9 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
     {
         _services.Session.LibraryChanged -= OnLibraryChanged;
         _services.Busy.PropertyChanged -= OnBusyChanged;
+        _services.Online.Changed -= OnGateChanged;
         _listening = false;
+        Online.StopTest();
         WithdrawUnsaved();
     }
 
@@ -376,12 +389,24 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
             return;
         }
 
+        // Only an assistant PaperRoute can use is saved as turned on
+        // (AssistantChoicesAreUsable, SettingsForm.vb:1590-1611).
+        if (Online.Problem() is { } unusable)
+        {
+            SelectedTabIndex = (int)SettingsTabKey.AiAssistant;
+            _services.Interactions.Notice(RefusedNoticeStart + unusable.Message);
+            FieldProblemShown?.Invoke(this, unusable.FieldId);
+            return;
+        }
+
         IsSaving = true;
         UpdateCanSave();
         bool saved = false;
         Exception? failure = null;
+        IReadOnlyList<string> keyFailures = [];
         AppSettings target = _services.Session.Settings;
         Kept before = Kept.From(target);
+        OnlineSettingsViewModel.Kept onlineBefore = OnlineSettingsViewModel.Kept.From(target);
         try
         {
             ApplyTo(target);
@@ -393,9 +418,18 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
             if (saved && !ReferenceEquals(now, target))
             {
                 before = Kept.From(now);
+                onlineBefore = OnlineSettingsViewModel.Kept.From(now);
                 target = now;
                 ApplyTo(target);
                 saved = await _services.Online.SaveSettingsAsync();
+            }
+
+            // The settings are saved: now, and only now, each key added or
+            // removed goes to the key store (SaveSettings, :2036-2068).
+            if (saved)
+            {
+                _keyReads++;
+                keyFailures = await Online.WriteKeysAsync(_keys, target);
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -413,7 +447,11 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
 
         if (!saved)
         {
+            // The online gate followed the copy during the save
+            // (OnlineGate.SaveSettingsAsync); it follows the settings put back.
             before.Restore(target);
+            onlineBefore.Restore(target);
+            _services.Online.FollowSettings();
             _services.Interactions.Notice(
                 failure is not null ? FailedNotice + " " + failure.Message
                 : _services.Session.IsReadOnly ? ReadOnlyNotice
@@ -421,9 +459,10 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
             return;
         }
 
-        // The saved values, as the core normalized them.
+        // The saved values, as the core normalized them. A key that could
+        // not be added or removed is said in place of "Settings saved.".
         Fill(target);
-        _services.Interactions.Notice(SavedNotice);
+        _services.Interactions.Notice(keyFailures.Count > 0 ? string.Join(" ", keyFailures) : SavedNotice);
         if (before.Appearance != target.Appearance)
         {
             AppearanceSaved?.Invoke(this, target.Appearance);
@@ -498,6 +537,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
         target.ReminderNotificationDaysAhead = ReminderDaysAhead.Number;
         target.UpdateChannel = UpdateChannel;
         target.CheckForUpdatesAutomatically = CheckForUpdatesAutomatically;
+        Online.ApplyTo(target);
     }
 
     // Reads the settings into the copy, unless library work runs: then the
@@ -511,6 +551,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
 
         Fill(_services.Session.Settings);
         IsLoaded = true;
+        ReadKeys();
     }
 
     // LoadValues (:1796-1843).
@@ -528,6 +569,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
             ReminderDaysAhead.Show(settings.ReminderNotificationDaysAhead);
             UpdateChannelIndex = settings.UpdateChannel == AppUpdateChannel.Preview ? 1 : 0;
             CheckForUpdatesAutomatically = settings.CheckForUpdatesAutomatically;
+            FillOnline(settings);
             IsEdited = false;
         }
         finally
@@ -551,6 +593,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
         }
 
         UpdateCanSave();
+        ShowOnlineWrites();
         ImportExport?.Refresh();
     }
 
@@ -567,6 +610,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
         }
 
         UpdateCanSave();
+        ShowOnlineWrites();
         ImportExport?.Refresh();
     }
 

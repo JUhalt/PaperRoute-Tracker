@@ -75,6 +75,13 @@ public sealed class OnlineGate
         return saved;
     }
 
+    // == Settings' refused save (#435, build 20, SETTINGSONLINE) ==
+    // Configures the gate again from the session's settings as they are now,
+    // and raises Changed. The Settings page calls it after a save that wrote
+    // nothing put the settings back as they were: SaveSettingsAsync had
+    // configured the gate from the page's copy, which nothing saved.
+    public void FollowSettings() => Configure();
+
     private void OnLibraryChanged(object? sender, EventArgs e) => Configure();
 
     private void Configure()

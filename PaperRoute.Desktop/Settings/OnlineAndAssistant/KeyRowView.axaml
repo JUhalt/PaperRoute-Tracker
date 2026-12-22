@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:online="using:PaperRoute.ViewModels.Settings.OnlineAndAssistant"
+             x:Class="PaperRoute.Desktop.Settings.OnlineAndAssistant.KeyRowView"
+             x:DataType="online:KeyRowViewModel">
+  <!--
+    One key's row on the Settings page (#435, build 20, SETTINGSONLINE):
+    today's row (SettingsForm.vb:1542-1580), the line that says whether a key
+    is added, then Add or Replace, and Remove while there is a key to remove.
+    Add opens today's Add Key window (ApiKeyForm.vb, OpenAlexKeyForm.vb) as a
+    panel under the row: what the key is for, how PaperRoute keeps it, the
+    link to the page that gives one, the box (masked, with today's Show), the
+    hint for a text that is no key, then Add Key and Cancel. In the box Enter
+    adds the key and Escape closes the panel; neither reaches the page's Save
+    and Cancel (KeyRowView.axaml.cs). The key waits for the page's Save.
+  -->
+  <StackPanel>
+    <StackPanel Classes="key-row">
+      <TextBlock x:Name="KeyStatus" Classes="settings-label key-status"
+                 Text="{Binding StatusText}"
+                 AutomationProperties.AutomationId="{Binding StatusId}"
+                 AutomationProperties.LiveSetting="Polite" />
+      <Button x:Name="AddKeyButton"
+              Content="{Binding AddText}"
+              Command="{Binding BeginEntryCommand}"
+              AutomationProperties.AutomationId="{Binding AddId}"
+              AutomationProperties.HelpText="{Binding StatusText}" />
+      <Button x:Name="RemoveKeyButton"
+              Content="{Binding Words.RemoveText}"
+              Command="{Binding RemoveCommand}"
+              IsVisible="{Binding WillHaveKey}"
+              AutomationProperties.AutomationId="{Binding RemoveId}"
+              AutomationProperties.HelpText="{Binding StatusText}" />
+    </StackPanel>
+
+    <Border x:Name="KeyPanel" Classes="key-panel" IsVisible="{Binding IsEntering}">
+      <StackPanel Classes="key-panel-body">
+        <TextBlock x:Name="KeyPanelTitle" Classes="key-panel-title"
+                   Text="{Binding Words.PanelTitle}"
+                   AutomationProperties.HeadingLevel="3" />
+        <TextBlock Classes="settings-help key-panel-text" Text="{Binding Words.Intro}" />
+        <TextBlock Classes="settings-help key-panel-text" Text="{Binding Words.Privacy}" />
+        <Button x:Name="KeyPageLink" Classes="link"
+                Content="{Binding Words.LinkText}"
+                Command="{Binding OpenKeyPageCommand}"
+                IsVisible="{Binding Words.HasLink}"
+                AutomationProperties.AutomationId="{Binding LinkId}" />
+        <TextBlock x:Name="KeyPageNote" Classes="settings-help key-panel-text"
+                   Text="{Binding LinkNote}"
+                   IsVisible="{Binding HasLinkNote}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <Grid Classes="settings-row" ColumnDefinitions="Auto,320,Auto">
+          <TextBlock Grid.Column="0" Classes="settings-label" Text="{x:Static online:KeyWords.KeyLabel}" />
+          <TextBox x:Name="KeyBox" Grid.Column="1"
+                   PasswordChar="&#x2022;"
+                   RevealPassword="{Binding ShowEntry}"
+                   Text="{Binding EntryText}"
+                   AutomationProperties.AutomationId="{Binding BoxId}"
+                   AutomationProperties.Name="{Binding Words.BoxName}"
+                   AutomationProperties.HelpText="{Binding Hint}" />
+          <CheckBox x:Name="ShowKeyBox" Grid.Column="2" Classes="settings-choice key-show"
+                    Content="{x:Static online:KeyWords.ShowText}"
+                    IsChecked="{Binding ShowEntry}"
+                    AutomationProperties.AutomationId="{Binding ShowId}" />
+        </Grid>
+        <TextBlock x:Name="KeyHint" Classes="settings-problem key-hint"
+                   Text="{Binding Hint}"
+                   IsVisible="{Binding HasHint}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <StackPanel Classes="key-buttons">
+          <Button x:Name="ConfirmKeyButton" Classes="primary"
+                  Content="{x:Static online:KeyWords.AddKeyText}"
+                  Command="{Binding AddEntryCommand}"
+                  AutomationProperties.AutomationId="{Binding ConfirmId}" />
+          <Button x:Name="CancelKeyButton"
+                  Content="{x:Static online:KeyWords.CancelText}"
+                  Command="{Binding CancelEntryCommand}"
+                  AutomationProperties.AutomationId="{Binding CancelId}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>
