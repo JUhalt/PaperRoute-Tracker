@@ -57,8 +57,9 @@ public partial class JournalShortlistCard : UserControl
         }
     }
 
-    // A double-click on a row's line opens its editor (the list's
-    // DoubleClick, JournalShortlistList.vb); one on the row's buttons is theirs.
+    // A double-click on a row's line opens its editor, as Edit... does (the
+    // build item asks for it; 1.0.x's list has no double-click); one on the
+    // row's buttons is theirs.
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
         if (e.ClickCount % 2 != 0

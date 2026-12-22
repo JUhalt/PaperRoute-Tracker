@@ -149,6 +149,10 @@
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="Padding" Value="0,6,0,6" />
   </Style>
+  <!-- The row's line takes a double-click anywhere on it, not only on its words; it draws nothing. -->
+  <Style Selector="Grid.shortlist-row-header">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
   <Style Selector="TextBlock.shortlist-status">
     <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
     <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
@@ -181,6 +185,7 @@
   </Style>
   <Style Selector="TextBlock.shortlist-details.ruled-out">
     <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+    <Setter Property="TextDecorations" Value="Strikethrough" />
   </Style>
   <Style Selector="TextBlock.shortlist-empty">
     <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
