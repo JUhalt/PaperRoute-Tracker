@@ -37,6 +37,7 @@ namespace PaperRoute.Desktop.Tests.ManuscriptPage.Readiness.Packets;
 public sealed class PacketsListTests : StorageCheckedTests
 {
     private static readonly Guid PaperId = Guid.Parse("c4c00000-0000-4000-8000-000000000001");
+    private static readonly Guid OtherPaperId = Guid.Parse("c4c00000-0000-4000-8000-000000000002");
     private static readonly Guid JournalId = Guid.Parse("c4c00000-0000-4000-8000-000000000011");
     private static readonly Guid OtherJournalId = Guid.Parse("c4c00000-0000-4000-8000-000000000012");
     private static readonly Guid FirstVersionId = Guid.Parse("c4c00000-0000-4000-8000-000000000021");
@@ -482,6 +483,40 @@ public sealed class PacketsListTests : StorageCheckedTests
         Assert.IsFalse(page.Frame.HasUnsavedWork);
 
         page.Frame.Copy.Edit(working => Point(working, string.Empty));
+        dialogs.Answers.Enqueue(0);
+        await page.List.RemoveFileCommand.ExecuteAsync(null);
+
+        Assert.AreEqual(string.Empty, page.List.Message);
+        Assert.IsFalse(Packet(page, NewPacketId).Files.Any(file => file.Id == fileId));
+    }
+
+    // The same for a record of another manuscript of the library, whose
+    // title the line gives too.
+    [TestMethod]
+    public async Task ACopyAnotherManuscriptUsesIsNotLetGo()
+    {
+        var dialogs = new ScriptedDialogs();
+        Manuscript paper = PaperWithPackets();
+        string copy = Write(CopyPath(NewPacketId, out Guid fileId), "Shared.");
+        paper.SubmissionPackets.Single(item => item.Id == NewPacketId).Files.Add(new SubmissionPacketFile
+        {
+            Id = fileId, Label = "copy.txt", LocalFilePath = copy, StorageMode = SubmissionPacketFileStorageMode.ManagedCopy,
+        });
+        Manuscript other = Papers.Paper("Another Study", journal: string.Empty);
+        other.Id = OtherPaperId;
+        other.Versions.Add(new ManuscriptVersion { Label = "Shared", LocalFilePath = copy });
+        Page page = await Page.Open(paper, dialogs, others: [other]);
+        page.List.SelectedFile = page.List.Files.Single(row => row.Id == fileId);
+
+        await page.List.RemoveFileCommand.ExecuteAsync(null);
+        Assert.StartsWith("'Shared' of 'Another Study' uses a PaperRoute Library copy", page.List.Message);
+        await page.List.DeletePacketCommand.ExecuteAsync(null);
+        Assert.StartsWith("'Shared' of 'Another Study' uses a PaperRoute Library copy", page.List.Message);
+
+        Assert.IsEmpty(dialogs.Asked);
+        Assert.IsFalse(page.Frame.HasUnsavedWork);
+
+        page.Store.Find(OtherPaperId)!.Versions[0].LocalFilePath = string.Empty;
         dialogs.Answers.Enqueue(0);
         await page.List.RemoveFileCommand.ExecuteAsync(null);
 
@@ -1350,12 +1385,12 @@ public sealed class PacketsListTests : StorageCheckedTests
 
         public Manuscript Saved => Store.Find(PaperId) ?? throw new AssertFailedException("The store lost the manuscript.");
 
-        public static async Task<Page> Open(Manuscript paper, IWindowDialogs? dialogs = null, bool canSave = true)
+        public static async Task<Page> Open(Manuscript paper, IWindowDialogs? dialogs = null, bool canSave = true, IReadOnlyList<Manuscript>? others = null)
         {
             var library = new AuthorLibraryData();
             library.Journals.Add(Journal());
             library.Journals.Add(new JournalRecord { Id = OtherJournalId, Name = "Annals of Checks" });
-            var session = new AuthorsTestSession([paper], library);
+            var session = new AuthorsTestSession([paper, .. others ?? []], library);
             session.Store.CanSave = canSave;
             var navigator = new Navigator(PageCatalog.Standard, session, new DialogLog(dialogs ?? NoWindowDialogs.Instance), new QueuedUiDispatcher(), new ManualDebouncer());
             Assert.IsTrue(await navigator.GoAsync(new PageRequest(PageKey.Manuscript, paper.Id, ReadinessSection.SectionKey)), "The navigator did not show the manuscript page.");

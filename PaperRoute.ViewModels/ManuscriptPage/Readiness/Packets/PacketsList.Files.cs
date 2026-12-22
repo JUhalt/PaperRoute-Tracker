@@ -112,7 +112,7 @@ public sealed partial class PacketsList
             return;
         }
 
-        if (PacketTexts.UsedBy(_frame.Copy.Working, packet, [file]) is string user)
+        if (PacketTexts.UsedBy(_frame.Copy.Working, packet, [file], _frame.LibraryManuscripts) is string user)
         {
             Message = PacketTexts.CopyInUse(user);
             return;

@@ -46,7 +46,7 @@ A version, a submission or a readiness profile that a packet uses cannot be dele
 
 Everything you do here joins the manuscript's unsaved changes. Choose the page's **Save** to keep it, or **Discard** to drop it. Files are copied into the PaperRoute Library only by **Save**, so **Cancel**, **Discard** or a save that fails leaves no copy behind.
 
-When you delete a packet or remove a file that has a copy in the PaperRoute Library, that copy moves to the library's **removed** folder after a successful save. If another record of the manuscript uses the same copy, PaperRoute says which one and keeps the file. A linked file is never moved or deleted, and neither is the original of a copied one.
+When you delete a packet or remove a file that has a copy in the PaperRoute Library, that copy moves to the library's **removed** folder after a successful save. If another record, of this manuscript or of another one, uses the same copy, PaperRoute says which one and keeps the file. A linked file is never moved or deleted, and neither is the original of a copied one.
 
 If you choose **Save** while a packet or a file is typed but not kept, PaperRoute stops and asks you to keep or cancel it first. One editor is open at a time: while a packet or a file is open for editing, the requirement notes, the editors of the **Submissions** section, and the revision deadline and journal shortlist editors of the **Overview** wait, and these wait for them.
 

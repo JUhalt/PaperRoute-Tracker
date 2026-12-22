@@ -405,20 +405,42 @@ public static class PacketTexts
             && string.Equals(parts[^4], manuscript.Id.ToString("N"), StringComparison.OrdinalIgnoreCase);
     }
 
-    // Another record of the manuscript whose file is in the folder of one of
-    // these packet files' Library copies, by name; null when none is. The
+    // Another record whose file is in the folder of one of these packet
+    // files' Library copies, by name, first of the manuscript, then of the
+    // library's others, with the manuscript's title; null when none is. The
     // core moves a removed file's whole folder aside, whoever else points into
     // it, so a copy in use is not let go: 1.0.x had no such check.
-    public static string? UsedBy(Manuscript manuscript, SubmissionPacket packet, IReadOnlyCollection<SubmissionPacketFile> files)
+    public static string? UsedBy(Manuscript manuscript, SubmissionPacket packet, IReadOnlyCollection<SubmissionPacketFile> files, IEnumerable<Manuscript> library)
     {
         ArgumentNullException.ThrowIfNull(manuscript);
         ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(library);
         HashSet<string> folders = new(files.Where(file => IsLibraryCopy(manuscript, packet, file)).Select(file => FolderOf(file.LocalFilePath)), StringComparer.OrdinalIgnoreCase);
         if (folders.Count == 0)
         {
             return null;
         }
 
+        if (UserOf(manuscript, folders, files) is string own)
+        {
+            return "'" + own + "'";
+        }
+
+        foreach (Manuscript other in library)
+        {
+            if (other is not null && other.Id != manuscript.Id && UserOf(other, folders, files) is string user)
+            {
+                return "'" + user + "' of '" + other.Title + "'";
+            }
+        }
+
+        return null;
+    }
+
+    // The manuscript's first record, but these files, with a file in one of
+    // the folders.
+    private static string? UserOf(Manuscript manuscript, HashSet<string> folders, IReadOnlyCollection<SubmissionPacketFile> files)
+    {
         IEnumerable<(string Name, string? Path)> others =
         [
             .. (manuscript.Versions ?? []).Where(version => version is not null).Select(version => (VersionName(version), (string?)version.LocalFilePath)),
@@ -431,8 +453,8 @@ public static class PacketTexts
     }
 
     // Delete or Remove on a file whose Library copy another record uses.
-    public static string CopyInUse(string name) =>
-        "'" + name + "' uses a PaperRoute Library copy that would go with this. Give that record another file, or remove it, first.";
+    public static string CopyInUse(string user) =>
+        user + " uses a PaperRoute Library copy that would go with this. Give that record another file, or remove it, first.";
 
     // Delete's question (DeletePacket): the packet, and what becomes of its
     // PaperRoute Library copies when it has any.

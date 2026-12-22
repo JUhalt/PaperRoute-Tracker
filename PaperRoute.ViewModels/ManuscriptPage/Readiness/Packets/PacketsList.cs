@@ -399,7 +399,7 @@ public sealed partial class PacketsList : ObservableObject
             return;
         }
 
-        if (PacketTexts.UsedBy(_frame.Copy.Working, packet, [.. FilesOf(packet)]) is string user)
+        if (PacketTexts.UsedBy(_frame.Copy.Working, packet, [.. FilesOf(packet)], _frame.LibraryManuscripts) is string user)
         {
             Message = PacketTexts.CopyInUse(user);
             return;
