@@ -2,7 +2,7 @@
 
 Reviewer Responses keeps a submission's reviewer comments in one list: who asked for what, in which revision round, what you will do about it, and the reply you are drafting for the journal. You can add, change, remove and reorder comments, show only the ones with one status, see how many are addressed, and export the whole list as Markdown for your response letter.
 
-Open a manuscript, choose its **Submissions** section, select the submission, and choose the **Reviewer Responses** tab under its details. The **Open** button of a revision on the **Deadlines** page brings you straight here when that revision has reviewer comments.
+Open a manuscript, choose its **Submissions** section, select the submission, and choose the **Reviewer Responses** tab under its details. The **Open** button of a revision on the **Deadlines** page brings you straight here when that revision has reviewer comments. Each submission you select opens on **Editorial History** first, with **All statuses** shown.
 
 A comment belongs to an editorial decision. Until the submission has one, the tab says so; record the decision under **Editorial History** first.
 
@@ -42,6 +42,6 @@ In a library that is read only, or while PaperRoute is saving or doing other lib
 
 ### Export Markdown
 
-Choose **Export Markdown...** to see the whole list (whatever **Show status** shows) as Markdown, including changes you have not saved yet. You can edit the text there; your edits change only the exported file, not the comments. Choose **Save Markdown...** and pick a file in your system's save window; the heading then says **Saved**. Choose **Close**, or press **Esc**, to go back to the list.
+Choose **Export Markdown...** to see the whole list (whatever **Show status** shows) as Markdown, including changes you have not saved yet. You can edit the text there; your edits change only the exported file, not the comments. Choose **Save Markdown...** and pick a file in your system's save window; the heading then says **Saved**. Choose **Close**, or press **Esc**, to go back to the list. While the export is open, the submission list, the tabs and the section's editors wait, so a click on another submission cannot drop text you edited there; **Close** itself asks nothing, so save the file first if you want to keep your edits.
 
 Export works in a read-only library too, as it changes nothing in the library.
