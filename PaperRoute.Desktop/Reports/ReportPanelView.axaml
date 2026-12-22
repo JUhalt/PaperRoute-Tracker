@@ -1,0 +1,159 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:rep="using:PaperRoute.ViewModels.Reports"
+             xmlns:view="using:PaperRoute.Desktop.Reports"
+             x:Class="PaperRoute.Desktop.Reports.ReportPanelView"
+             x:DataType="rep:ReportPanelViewModel">
+  <!--
+    The Pipeline Report and the Route Report (#433, build 18, REPORT; target
+    map row 47): today's report window (ReportForm.vb) as a panel in its
+    page, laid out as the window is. Its title; for the Pipeline Report the
+    side 280 wide (Include, the manuscripts to check, Include the next
+    deadline, the note on what a report never holds); the preview in a 1 px
+    frame; under them the line that says a file could not be written, the
+    box that opens the saved page in the browser, Cancel and Save Report....
+
+    The preview is drawn by the app's own controls from the page the core
+    wrote (ReportDocument): no browser control and no network, so it reads
+    the same on Windows, Linux and macOS, in the app's own theme. It is one
+    Tab stop that the arrow keys, Page Up and Page Down scroll; the list of
+    manuscripts is one Tab stop too, where the arrows move and Space or a
+    click checks (ReportPanelView.axaml.cs). Enter saves and Esc cancels, as
+    the window's Save Report... and Cancel took them.
+  -->
+  <Border x:Name="ReportPanel" Classes="report-panel"
+          AutomationProperties.Name="{Binding Title}"
+          AutomationProperties.ControlTypeOverride="Group">
+    <Grid RowDefinitions="Auto,*,Auto,Auto" ColumnDefinitions="Auto,*">
+
+      <TextBlock x:Name="ReportTitle" Grid.Row="0" Grid.ColumnSpan="2" Classes="report-panel-title"
+                 Text="{Binding Title}"
+                 AutomationProperties.HeadingLevel="2" />
+
+      <!-- The Pipeline Report's side (ReportForm.vb:61-100). -->
+      <Grid x:Name="ReportSide" Grid.Row="1" Grid.Column="0" Classes="report-side"
+            RowDefinitions="Auto,*,Auto,Auto"
+            IsVisible="{Binding HasChoices}">
+        <TextBlock x:Name="IncludeHeading" Grid.Row="0" Classes="report-include" Text="{Binding IncludeText}" />
+        <ListBox x:Name="ReportChoices" Grid.Row="1" Classes="report-choices"
+                 ItemsSource="{Binding Choices}"
+                 SelectedItem="{Binding SelectedChoice, Mode=TwoWay}"
+                 SelectionMode="Single"
+                 AutomationProperties.Name="{Binding ChoicesName}"
+                 AutomationProperties.AutomationId="Report.Choices">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem" x:DataType="rep:ReportChoice">
+              <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="rep:ReportChoice">
+              <!-- The row takes the click and the keyboard; the box shows and says the check. -->
+              <CheckBox Classes="report-choice"
+                        IsChecked="{Binding IsChosen, Mode=OneWay}"
+                        Content="{Binding Title}"
+                        Focusable="False" IsTabStop="False" IsHitTestVisible="False"
+                        AutomationProperties.Name="{Binding Title}" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <CheckBox x:Name="IncludeDeadlinesBox" Grid.Row="2" Classes="report-choice report-deadlines"
+                  IsChecked="{Binding IncludeDeadlines, Mode=TwoWay}"
+                  Content="{Binding IncludeDeadlinesText}"
+                  AutomationProperties.Name="{Binding IncludeDeadlinesText}"
+                  AutomationProperties.AutomationId="Report.IncludeDeadlines" />
+        <TextBlock x:Name="PrivacyNote" Grid.Row="3" Classes="report-note" Text="{Binding PrivacyNote}" />
+      </Grid>
+
+      <!-- The preview (ReportForm.vb:102-115). -->
+      <Border x:Name="PreviewFrame" Grid.Row="1" Grid.Column="1" Classes="report-preview-frame">
+        <ScrollViewer x:Name="ReportPreview" Classes="report-preview"
+                      Focusable="True" IsTabStop="True"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto"
+                      AutomationProperties.Name="{Binding PreviewName}"
+                      AutomationProperties.AutomationId="Report.Preview">
+          <ItemsControl x:Name="ReportBlocks" Classes="report-page"
+                        ItemsSource="{Binding Document.Blocks}"
+                        Focusable="False" IsTabStop="False">
+            <ItemsControl.DataTemplates>
+              <DataTemplate x:DataType="rep:ReportHeading">
+                <TextBlock Classes="report-heading" Classes.title="{Binding IsTitle}"
+                           Text="{Binding Text}"
+                           AutomationProperties.HeadingLevel="{Binding Level}" />
+              </DataTemplate>
+              <DataTemplate x:DataType="rep:ReportLine">
+                <TextBlock Classes="report-line" Classes.meta="{Binding IsMeta}" Classes.note="{Binding IsNote}"
+                           AutomationProperties.Name="{Binding Whole}">
+                  <Run FontWeight="Bold" Text="{Binding LeadWithGap}" /><Run Text="{Binding Text}" />
+                </TextBlock>
+              </DataTemplate>
+              <DataTemplate x:DataType="rep:ReportSummary">
+                <ItemsControl Classes="report-summary" ItemsSource="{Binding Figures}"
+                              Focusable="False" IsTabStop="False">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="rep:ReportFigure">
+                      <Border Classes="report-figure"
+                              AutomationProperties.Name="{Binding Name}"
+                              AutomationProperties.ControlTypeOverride="Text"
+                              AutomationProperties.AccessibilityView="Control">
+                        <StackPanel>
+                          <TextBlock Classes="report-term" Text="{Binding Term}" AutomationProperties.AccessibilityView="Raw" />
+                          <TextBlock Classes="report-value" Text="{Binding Value}" AutomationProperties.AccessibilityView="Raw" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </DataTemplate>
+              <DataTemplate x:DataType="rep:ReportTable">
+                <view:ReportTableView Classes="report-table" Table="{Binding}" />
+              </DataTemplate>
+            </ItemsControl.DataTemplates>
+          </ItemsControl>
+        </ScrollViewer>
+      </Border>
+
+      <!-- A file that could not be written (ReportForm.vb:203-207), or the busy line while library work runs. -->
+      <StackPanel Grid.Row="2" Grid.ColumnSpan="2">
+        <TextBlock x:Name="ReportMessage" Classes="report-problem"
+                   Text="{Binding Message}"
+                   IsVisible="{Binding HasMessage}"
+                   AutomationProperties.LiveSetting="Assertive" />
+        <TextBlock x:Name="ReportBusyLine" Classes="report-busy"
+                   Text="{Binding WhyNotNow}"
+                   IsVisible="{Binding IsBusy}"
+                   AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
+
+      <!-- The buttons (ReportForm.vb:117-132): the box, Cancel, Save Report..., at the right. -->
+      <WrapPanel x:Name="ReportButtons" Grid.Row="3" Grid.ColumnSpan="2" Classes="report-buttons"
+                 Orientation="Horizontal" HorizontalAlignment="Right">
+        <CheckBox x:Name="OpenAfterSavingBox" Classes="report-choice report-open"
+                  IsChecked="{Binding OpenAfterSaving, Mode=TwoWay}"
+                  Content="{Binding OpenAfterSavingText}"
+                  AutomationProperties.Name="{Binding OpenAfterSavingText}"
+                  AutomationProperties.AutomationId="Report.OpenAfterSaving" />
+        <Button x:Name="ReportCancel"
+                Content="{Binding CancelText}"
+                Command="{Binding CancelCommand}"
+                AutomationProperties.Name="{Binding CancelText}"
+                AutomationProperties.AutomationId="Report.Cancel" />
+        <Button x:Name="ReportSave" Classes="primary"
+                Content="{Binding SaveText}"
+                Command="{Binding SaveCommand}"
+                ToolTip.Tip="{Binding WhyNotNow}"
+                ToolTip.ServiceEnabled="{Binding IsBusy}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.Name="{Binding SaveText}"
+                AutomationProperties.HelpText="{Binding WhyNotNow}"
+                AutomationProperties.AutomationId="Report.Save" />
+      </WrapPanel>
+    </Grid>
+  </Border>
+</UserControl>

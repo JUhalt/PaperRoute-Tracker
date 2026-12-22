@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PaperRoute.ViewModels.ManuscriptPage.Route;
 
@@ -18,11 +19,24 @@ namespace PaperRoute.Desktop.ManuscriptPage.Route;
 // keyboard from the control that had it and gives it to nothing; the page's
 // rule on arrival (design 6) gives it to the shown section's tab instead, as
 // today's Route window gave it back to the page when it closed.
+//
+// The Route Report (REPORT, #433 build 18): its panel is as tall as the
+// section's room in the page, so its preview scrolls and its buttons stay in
+// sight; when it closes the keyboard is back on the page's More button,
+// which opened it, or on the section's tab.
 public partial class RouteView : UserControl
 {
+    // The least height the report's panel is given, in a very short window.
+    private const double LeastReportHeight = 320;
+
+    private RouteSection? _section;
+    private ScrollViewer? _scroller;
+    private IDisposable? _viewport;
+
     public RouteView()
     {
         InitializeComponent();
+        DataContextChanged += (_, _) => Follow(DataContext as RouteSection);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Bubble, handledEventsToo: false);
         AddHandler(Button.ClickEvent, OnOpenClicked, RoutingStrategies.Bubble, handledEventsToo: false);
     }
@@ -87,5 +101,100 @@ public partial class RouteView : UserControl
                 return;
             }
         }
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _scroller = this.FindAncestorOfType<ScrollViewer>();
+        _viewport = _scroller?.GetObservable(ScrollViewer.ViewportProperty).Subscribe(new ViewportObserver(this));
+        FitReport();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _viewport?.Dispose();
+        _viewport = null;
+        _scroller = null;
+    }
+
+    private void Follow(RouteSection? section)
+    {
+        if (_section is not null)
+        {
+            _section.ReportClosing -= OnReportClosing;
+            _section.PropertyChanged -= OnSectionChanged;
+        }
+
+        _section = section;
+        if (_section is not null)
+        {
+            _section.ReportClosing += OnReportClosing;
+            _section.PropertyChanged += OnSectionChanged;
+        }
+
+        FitReport();
+    }
+
+    private void OnSectionChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(RouteSection.HasReport))
+        {
+            FitReport();
+        }
+    }
+
+    // The report's panel takes the section's room in the page, from the top.
+    private void FitReport()
+    {
+        if (_section is not { HasReport: true } || _scroller is null)
+        {
+            ReportHost.ClearValue(HeightProperty);
+            return;
+        }
+
+        _scroller.Offset = default;
+        double room = _scroller.Viewport.Height;
+        ReportHost.Height = double.IsFinite(room) && room > LeastReportHeight ? room : LeastReportHeight;
+    }
+
+    // The report closes: once it has gone the keyboard goes back to the More
+    // button, with its ring when the panel was left by the keyboard.
+    private void OnReportClosing(object? sender, EventArgs e)
+    {
+        NavigationMethod method = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control from && from.Classes.Contains(":focus-visible")
+            ? NavigationMethod.Tab
+            : NavigationMethod.Unspecified;
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (_section is not { HasReport: false } || this.FindAncestorOfType<ManuscriptPageView>() is not { IsEffectivelyVisible: true } page)
+                {
+                    return;
+                }
+
+                page.UpdateLayout();
+                if (page.FindControl<Button>("More") is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } more && more.Focus(method))
+                {
+                    return;
+                }
+
+                page.SelectedTab()?.Focus(method);
+            },
+            DispatcherPriority.Loaded);
+    }
+
+    private sealed class ViewportObserver(RouteView view) : IObserver<Size>
+    {
+        public void OnCompleted()
+        {
+        }
+
+        public void OnError(Exception error)
+        {
+        }
+
+        public void OnNext(Size value) => view.FitReport();
     }
 }

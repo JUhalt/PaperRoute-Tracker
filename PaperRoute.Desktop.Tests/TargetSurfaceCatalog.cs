@@ -132,6 +132,13 @@ internal static class TargetSurfaceCatalog
             State = "empty",
         },
 
+        // == Part/Report, the Pipeline Report and the Route Report (#433, build 18, REPORT) ==
+        // The report panel open in its two pages over the example: the Pipeline
+        // Report on the Insights page, and the Route Report in the Route section
+        // of the Pipeline manuscript with the most submissions.
+        new TargetSurface("Part/Report", ExampleLibrary, typeof(PaperRoute.Desktop.Insights.InsightsView), Reports.ReportSurfaces.Pipeline) { State = "pipeline" },
+        new TargetSurface("Part/Report", ExampleLibrary, typeof(PaperRoute.Desktop.ManuscriptPage.ManuscriptPageView), Reports.ReportSurfaces.Route) { State = "route" },
+
         // == Import & Export (#434): Page/ImportExport/... ==
         // The page over the example, at the main window's own height: the example's
         // sections (no Learn and teach), Backup and Restore on, later builds' commands off.
