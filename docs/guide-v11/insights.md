@@ -47,6 +47,19 @@ A screen reader reads the map as a list: each route is read as its title, its jo
 - On the route maps, time with you after a revision request ends at the next recorded Submitted or Under Review entry. Without one, that stretch is drawn as not recorded.
 - Submissions count under a Journal Library record when they are linked to it or use exactly its name (ignoring capitals and spacing). A different spelling is shown on its own line rather than merged by guess.
 
+### Reports
+
+You can make two read-only reports to share with a supervisor, a mentor or a coauthor. Each is saved as one web page that opens in any browser, where you can print it or save it as PDF.
+
+- **Pipeline Report...**, at the top right of the Insights page, summarizes the manuscripts you choose: each one's title, stage, journal, route, time in its stage and next deadline. The manuscripts on your Pipeline are checked to begin with. Check or clear a manuscript under **Include** (click it, or move to it with the arrow keys and press **Space**), and clear **Include the next deadline** to leave deadlines out.
+- **Route Report...**, in the **More** menu at the top of a manuscript's page, shows that manuscript's whole route: every submission, its decisions and dates, and the days between them, with the definitions used. It is made from the manuscript as last saved, so save your changes first if they should be in it. A manuscript that has never been sent out says "No submissions are recorded yet."
+
+The report opens in the page, in place of the figures or the route, with a preview of exactly what will be saved. The preview is drawn by PaperRoute itself: no browser is opened and nothing is sent anywhere. It follows your choices as you make them.
+
+Choose **Save Report...**, or press **Enter**, and say where to keep the file. PaperRoute suggests a name: "PaperRoute-Pipeline-" and today's date, or the manuscript's title and "- Route". With **Open in my browser after saving, to print or save as PDF** checked, the saved page then opens in your browser. **Cancel**, or **Esc**, closes the report without saving. If the file cannot be written, the report says why and stays open, so you can choose another place.
+
+A report changes nothing in your library. It never includes notes, correspondence, reviewer comments or responses, file paths or contact details, and a reminder appears only as "Reminder", never by its title. While PaperRoute is saving or restoring your library, the reports wait until that work ends. With no manuscripts in your library, **Pipeline Report...** says "Add a manuscript before making a pipeline report."
+
 ### Coming in later 1.1 builds
 
-**Your Citations**, with figures from OpenAlex, and the **Pipeline Report** are not on this page yet.
+**Your Citations**, with figures from OpenAlex, is not on this page yet.
