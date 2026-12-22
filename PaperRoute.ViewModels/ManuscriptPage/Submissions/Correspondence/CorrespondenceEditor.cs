@@ -23,7 +23,8 @@ public enum CorrespondenceEditorFocus
 // address, and a title, which takes the file's name when it is left empty.
 // A new item's file is linked where it is; an edit keeps how the item's file
 // is kept (IsManagedCopy), so a Library item given another file is copied
-// again when the page is saved, as today. Nothing reaches the working copy
+// again when the page is saved, as today; one whose file is cleared has none
+// to keep, and is no Library item. Nothing reaches the working copy
 // until Add Item or Save Changes, as today's OK; Cancel drops what was typed.
 // Typed values that differ from what it opened with are the section's
 // pending input. Nothing here is the assistant's (#422).
@@ -66,6 +67,13 @@ public sealed partial class CorrespondenceEditor : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSourceProblem))]
     private string _sourceProblem = string.Empty;
+
+    // The date box holds text the keyboard has not left yet, which it takes
+    // as the item's date only then; the view says so. It counts as typed, so
+    // a Ctrl+S from that box stops on this editor instead of closing it.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasInput))]
+    private bool _hasTypedDate;
 
     // Save stopped on this editor's typed values.
     [ObservableProperty]
@@ -158,6 +166,7 @@ public sealed partial class CorrespondenceEditor : ObservableObject
 
     // Typed values that differ from what the editor opened with.
     public bool HasInput =>
+        HasTypedDate ||
         !ReferenceEquals(SelectedType, _opened.Type) ||
         _itemDate != _opened.Date ||
         !Same(Title, _opened.Title) ||
@@ -203,7 +212,11 @@ public sealed partial class CorrespondenceEditor : ObservableObject
     // The item as typed (SaveItem, :340-468), after today's checks in today's
     // order; null, with the check under its field and the keyboard there,
     // when one fails. An edit keeps the item's id, its recorded times and
-    // how its file is kept; a new item's file is linked.
+    // how its file is kept; a new item's file is linked. An item with no file
+    // is never marked as a Library copy, which today's window left on it after
+    // Clear: a restore refuses a library that names a copy with no path
+    // (PortableRestoreService.ValidateManagedFiles), so its backups would be
+    // of no use. The Versions section keeps the same rule.
     internal CorrespondenceItem? Build()
     {
         ClearChecks();
@@ -246,7 +259,7 @@ public sealed partial class CorrespondenceEditor : ObservableObject
             Notes = (Notes ?? string.Empty).Trim(),
             LocalFilePath = localPath,
             SourceUrl = source,
-            IsManagedCopy = _isManagedCopy,
+            IsManagedCopy = _isManagedCopy && localPath.Length > 0,
         };
         if (ItemId is Guid id)
         {

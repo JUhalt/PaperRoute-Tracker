@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -13,8 +14,9 @@ namespace PaperRoute.Desktop.ManuscriptPage.Submissions.Correspondence;
 // window keys: Enter in a one-line field keeps the item (Add Item, Save
 // Changes), Esc cancels it; the notes box keeps Enter for its own lines, a
 // button keeps Enter for itself, and an open list or calendar keeps both.
-// And it puts the keyboard where the editor asks, once laid out, also when
-// the editor asked before this view was shown.
+// It tells the editor while the date box holds typed text it has not taken
+// yet. And it puts the keyboard where the editor asks, once laid out, also
+// when the editor asked before this view was shown.
 public partial class CorrespondenceEditorView : UserControl
 {
     private CorrespondenceEditor? _editor;
@@ -23,6 +25,7 @@ public partial class CorrespondenceEditorView : UserControl
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble, handledEventsToo: false);
+        CorrespondenceDateBox.PropertyChanged += OnDateBoxChanged;
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -64,6 +67,23 @@ public partial class CorrespondenceEditorView : UserControl
 
         Run(e.Key == Key.Enter ? _editor.SaveCommand : _editor.CancelCommand);
         e.Handled = true;
+    }
+
+    // The date box takes typed text as its date only when the keyboard leaves
+    // it, or on Enter. Until then the editor knows that something is typed.
+    private void OnDateBoxChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (_editor is null
+            || (e.Property != CalendarDatePicker.TextProperty
+                && e.Property != CalendarDatePicker.SelectedDateProperty
+                && e.Property != IsKeyboardFocusWithinProperty))
+        {
+            return;
+        }
+
+        bool taken = DateTime.TryParse(CorrespondenceDateBox.Text, CultureInfo.CurrentCulture, DateTimeStyles.None, out DateTime typed)
+            && typed.Date == CorrespondenceDateBox.SelectedDate?.Date;
+        _editor.HasTypedDate = CorrespondenceDateBox.IsKeyboardFocusWithin && !taken;
     }
 
     // The editor asked for the keyboard: after layout, the control asked

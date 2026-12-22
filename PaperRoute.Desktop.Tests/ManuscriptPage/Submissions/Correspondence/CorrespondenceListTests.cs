@@ -388,6 +388,32 @@ public sealed class CorrespondenceListTests : StorageCheckedTests
         Assert.AreEqual(Short(2026, 4, 22) + " - Revised Manuscript - Our response, second draft - LIBRARY COPY PENDING", list.Rows[1].Text);
     }
 
+    // Clear on an item marked for the Library leaves an item with no file,
+    // and so none to copy: its row has no mark, and nothing in the library
+    // names a Library copy that has no path, which a restore refuses
+    // (PortableRestoreService.ValidateManagedFiles), so that a backup of
+    // the library would not pass its own check.
+    [TestMethod]
+    public async Task ClearingALibraryItemsFileLeavesNoLibraryMark()
+    {
+        Manuscript paper = Paper();
+        CorrespondencePage page = await CorrespondencePage.Open(paper);
+        CorrespondenceList list = page.List;
+        string copy = File(paper, LibraryId);
+
+        list.SelectedRow = list.Rows.Single(row => row.Id == LibraryId);
+        list.EditCommand.Execute(null);
+        list.Editor!.ClearFileCommand.Execute(null);
+        list.Editor.SaveCommand.Execute(null);
+
+        CorrespondenceItem cleared = page.Items.Single(item => item.Id == LibraryId);
+        Assert.AreEqual(string.Empty, cleared.LocalFilePath);
+        Assert.IsFalse(cleared.IsManagedCopy, "An item with no file is still marked as a Library copy.");
+        Assert.AreEqual(Short(2026, 6, 1) + " - Acceptance Letter - Accepted", list.SelectedRow?.Text);
+        Assert.IsTrue(await page.Frame.SaveAsync());
+        Assert.IsTrue(System.IO.File.Exists(copy), "Clear, or the save after it, deleted the Library copy.");
+    }
+
     // Remove asks today's question, No its default: No keeps the item, Yes
     // takes the record out, selects nothing and deletes no file.
     [TestMethod]

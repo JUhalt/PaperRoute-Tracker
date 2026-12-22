@@ -453,6 +453,67 @@ public sealed class CorrespondenceViewTests : StorageCheckedTests
         Assert.AreEqual("<p>Under review</p>", File.ReadAllText(read.LocalFilePath));
     }
 
+    // A date typed in the date box, with the keyboard still in it, then the
+    // page's Ctrl+S: the box takes a typed date only when the keyboard
+    // leaves it, so the save must stop on the editor rather than close it
+    // and lose the date. The date is there afterwards, and Save Changes and
+    // Save write it, read back from the disk.
+    [TestMethod]
+    public void ADateTypedBeforeCtrlSIsNotLost()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = CorrespondenceSurfaces.WithSubmission(session);
+        JournalSubmission latest = CorrespondenceSurfaces.Latest(paper);
+        string file = Write("dated letter.txt", "Dated.");
+        var typed = new DateTime(2026, 12, 1);
+
+        (bool pendingAtFirst, bool pendingTyped, bool stillOpen, string line, DateTime? taken) = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper);
+            window.Board.Shell.WindowDialogs = new Pickers(window.Board.Shell.WindowDialogs!) { Files = [file] };
+            ShowTab(window);
+            CorrespondenceList list = Section(window).Correspondence;
+            ClickInView(window, window.Part<Button>("LinkCorrespondenceFilesButton"));
+            Dispatcher.UIThread.RunJobs();
+            window.Click(window.Part<Button>("Save"));
+            window.WaitForSave();
+            Dispatcher.UIThread.RunJobs();
+            list.SelectedRow = list.Rows.Single();
+            Dispatcher.UIThread.RunJobs();
+            ClickInView(window, window.Part<Button>("EditCorrespondenceButton"));
+            Dispatcher.UIThread.RunJobs();
+            TextBox field = window.Part<CalendarDatePicker>("CorrespondenceDateBox").GetVisualDescendants().OfType<TextBox>().First();
+            Assert.IsTrue(field.Focus(NavigationMethod.Tab), "The date box did not take the keyboard.");
+            Dispatcher.UIThread.RunJobs();
+            bool before = window.Page.HasUnsavedWork;
+            field.Text = typed.ToString("d", System.Globalization.CultureInfo.CurrentCulture);
+            Dispatcher.UIThread.RunJobs();
+            bool after = window.Page.HasUnsavedWork;
+            window.Press(Key.S, RawInputModifiers.Control);
+            window.WaitForSave();
+            Dispatcher.UIThread.RunJobs();
+            CorrespondenceEditor? editor = list.Editor;
+            (bool, bool, bool, string, DateTime?) result = (before, after, editor is not null, editor?.UnfinishedProblem ?? string.Empty, editor?.ItemDate);
+            if (editor is not null)
+            {
+                ClickInView(window, window.Part<Button>("CorrespondenceSave"));
+                Dispatcher.UIThread.RunJobs();
+                window.Click(window.Part<Button>("Save"));
+                window.WaitForSave();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return result;
+        });
+
+        Assert.IsFalse(pendingAtFirst, "An editor with nothing typed is unsaved work.");
+        Assert.IsTrue(stillOpen, "Ctrl+S closed the editor and lost the date typed.");
+        Assert.IsTrue(pendingTyped, "A date typed is not unsaved work until the keyboard leaves the box.");
+        Assert.AreEqual("Choose Save Changes to keep these changes, or Cancel.", line);
+        Assert.AreEqual(typed, taken, "The date typed was not taken.");
+        Assert.AreEqual(typed, ReadBack(paper.Id).Submissions.Single(item => item.Id == latest.Id).Correspondence.Single().ItemDate);
+    }
+
     // Today's check shows under its field, in the window, and the keyboard
     // goes to that field; the editor stays open.
     [TestMethod]

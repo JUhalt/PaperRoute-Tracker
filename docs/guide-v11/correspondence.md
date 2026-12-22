@@ -37,7 +37,7 @@ Choose **+ Add Item**, or select an item and choose **Edit**. The editor opens i
 - **Type**: Decision Letter, Reviewer Comments, Editor Email, Cover Letter, Response to Reviewers, Revised Manuscript, Acceptance Letter, Portal Snapshot or Other. A new item starts as Decision Letter.
 - **Date**: a new item starts with today's date.
 - **Title**: when you leave it empty and choose a file, the item takes the file's name.
-- **Local file**: choose **Browse...** to pick a file in your system's file window, or **Clear** to take the file away. A file chosen here is linked where it is.
+- **Local file**: choose **Browse...** to pick a file in your system's file window, or **Clear** to take the file away. A file chosen here is linked where it is, except for an item already kept in the PaperRoute Library: its new file is copied there too when you save.
 - **Source URL**: a web address for the item, such as its page in the journal's portal.
 - **Notes**: anything you want to remember about it.
 
