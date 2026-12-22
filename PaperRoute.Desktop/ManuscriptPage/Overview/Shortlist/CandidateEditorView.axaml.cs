@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -49,12 +50,14 @@ public partial class CandidateEditorView : UserControl
         e.Handled = true;
     }
 
-    // The source is a button of this view (its own Enter runs it).
+    // The source is a button of this view (its own Enter runs it). A
+    // question's check box is not one: Enter on it keeps the journal, as in
+    // today's window, and Space ticks it.
     private bool IsButton(Visual source)
     {
         for (Visual? at = source; at is not null && !ReferenceEquals(at, this); at = at.GetVisualParent())
         {
-            if (at is Button)
+            if (at is Button and not ToggleButton)
             {
                 return true;
             }
