@@ -273,6 +273,46 @@ public sealed class ExportPanelModelTests : StorageCheckedTests
         Assert.AreEqual(0, session.SavesAsked);
     }
 
+    // A file that is already there, which the picker asked about: an export
+    // that fails part way leaves it whole, as it was, with nothing of the
+    // unfinished export beside it; an export that goes through replaces it
+    // whole, a longer earlier file leaving nothing behind the new text.
+    [TestMethod]
+    public async Task AFileThatIsThereIsKeptWholeOrReplacedWhole()
+    {
+        using MemorySession session = ExportLibrary.Session();
+        var harness = new ExportHarness(session);
+        ExportPanelViewModel panel = harness.Open(ExportPanelKind.Publication);
+        string path = Path.Combine(_root, "publications.txt");
+        string earlier = "An earlier export. " + new string('x', 20000);
+        File.WriteAllText(path, earlier);
+
+        IOException fault = Assert.ThrowsExactly<IOException>(() => ExportFile.Write(path, partial =>
+        {
+            File.WriteAllText(partial, "half");
+            throw new IOException("The disk is full.");
+        }));
+        Assert.AreEqual("The disk is full.", fault.Message);
+        Assert.AreEqual(earlier, File.ReadAllText(path), "A failed export changed the file that was there.");
+        CollectionAssert.AreEquivalent(new[] { path }, Directory.GetFileSystemEntries(_root), "A failed export left a file behind.");
+
+        harness.Dialogs.Chosen = path;
+        await panel.ExportCommand.ExecuteAsync(null);
+        Assert.AreEqual("Publication export saved successfully. " + path, harness.Log.Last);
+        Assert.IsTrue(panel.Preview.Length > 0 && panel.Preview.Length < earlier.Length, "The earlier file is not the longer one.");
+        CollectionAssert.AreEqual(new UTF8Encoding(false).GetBytes(panel.Preview), File.ReadAllBytes(path));
+        CollectionAssert.AreEquivalent(new[] { path }, Directory.GetFileSystemEntries(_root), "A finished export left a file behind.");
+
+        string workbook = Path.Combine(_root, "library.xlsx");
+        File.WriteAllText(workbook, earlier);
+        harness.Dialogs.Chosen = workbook;
+        await harness.Page.ExcelCommand.ExecuteAsync(null);
+        StringAssert.StartsWith(harness.Log.Last, "Your PaperRoute library was exported successfully. 6 manuscripts. ");
+        StringAssert.Contains(Workbooks.Read(workbook), "Alpha Results");
+        CollectionAssert.AreEquivalent(new[] { path, workbook }, Directory.GetFileSystemEntries(_root));
+        Assert.AreEqual(0, session.SavesAsked);
+    }
+
     // A Cancel in the picker writes nothing and says nothing, and the panel
     // keeps the choice.
     [TestMethod]
