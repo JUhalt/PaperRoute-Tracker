@@ -212,8 +212,22 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
             _services.Busy.PropertyChanged -= OnBusyChanged;
         }
 
-        // The Export panel holds no work: it closes when the page is left (EXPORT).
-        CloseExportPanel();
+        // The Export panel holds no work: it closes when the page is left
+        // (EXPORT), once the window shows the next page. Closed here, before
+        // that, it would take the keyboard with it, and the page host gives
+        // the keyboard to the page shown only from a control of the page left
+        // (shell design 3.2): Ctrl+1 from a record of the panel would leave
+        // the keyboard nowhere.
+        if (ExportPanel is { } open)
+        {
+            _services.Dispatcher.Post(() =>
+            {
+                if (ReferenceEquals(ExportPanel, open))
+                {
+                    CloseExportPanel();
+                }
+            });
+        }
     }
 
     // == Backup and Restore on Settings' General tab (#435, build 20), as 1.0.x's Settings menu had them ==

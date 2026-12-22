@@ -38,7 +38,7 @@ internal sealed class ExportHarness
         Session = session;
         Dialogs = dialogs ?? new ExportDialogs();
         Log = new DialogLog(Dialogs);
-        Navigator = new Navigator(PageCatalog.Standard, session, Log, new QueuedUiDispatcher(), new ManualDebouncer());
+        Navigator = new Navigator(PageCatalog.Standard, session, Log, Dispatcher, new ManualDebouncer());
         Assert.IsTrue(Navigator.GoAsync(new PageRequest(PageKey.Board)).GetAwaiter().GetResult(), "The Board did not show.");
         Assert.IsTrue(Navigator.GoAsync(new PageRequest(PageKey.ImportExport)).GetAwaiter().GetResult(), "Import & Export did not show.");
         Page = Navigator.CurrentPage as ImportExportViewModel
@@ -50,6 +50,9 @@ internal sealed class ExportHarness
     public ExportDialogs Dialogs { get; }
 
     public DialogLog Log { get; }
+
+    // The work the page posts, run when a test says (RunAll).
+    public QueuedUiDispatcher Dispatcher { get; } = new();
 
     public Navigator Navigator { get; }
 

@@ -231,6 +231,123 @@ public sealed class ExportViewTests : StorageCheckedTests
         Assert.IsEmpty(problems, string.Join(Environment.NewLine, problems));
     }
 
+    // Publication & CV Export opened a second time starts from today's
+    // defaults again, in the model and in what its boxes show, whatever the
+    // first was left at (today's window was made anew for each opening), and
+    // its boxes still drive it; a page left with the panel open closes the
+    // panel, the keyboard stays in the page shown, and the page comes back
+    // with its commands.
+    [TestMethod]
+    public void ThePanelOpenedAgainStartsFromTodaysDefaults()
+    {
+        using DiskLibrarySession session = OpenSession();
+        List<string> problems = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            using BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light, 1280, 840);
+            ImportExportView view = Visit(board);
+            ImportExportViewModel page = board.Shell.Navigator.CurrentPage as ImportExportViewModel ?? throw new AssertFailedException("No page model.");
+            board.Click(Command(view, "ImportExport.PublicationExport"));
+            Dispatcher.UIThread.RunJobs();
+
+            ExportPanelView panel = view.FindControl<ExportPanelView>("ExportPanel") ?? throw new AssertFailedException("No Export panel.");
+            ComboBox scope = panel.FindControl<ComboBox>("ScopeBox")!;
+            ComboBox style = panel.FindControl<ComboBox>("StyleBox")!;
+            ComboBox format = panel.FindControl<ComboBox>("FormatBox")!;
+            CheckBox grouped = panel.FindControl<CheckBox>("GroupByTypeBox")!;
+            ItemsControl list = panel.FindControl<ItemsControl>("ExportList")!;
+            TextBox preview = panel.FindControl<TextBox>("PreviewBox")!;
+            ExportPanelViewModel first = page.ExportPanel ?? throw new AssertFailedException("No panel model.");
+
+            scope.SelectedIndex = 2;
+            style.SelectedIndex = 1;
+            format.SelectedIndex = 2;
+            grouped.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            if ((first.SelectedScope?.Value, first.SelectedStyle?.Value, first.SelectedFormat?.Value, first.GroupByType)
+                != (PublicationExportScope.AllManuscripts, PublicationExportStyle.PublicationList, PublicationExportFormat.Html, true))
+            {
+                found.Add("The boxes did not reach the first panel.");
+            }
+
+            board.Click(panel.FindControl<Button>("CloseButton")!);
+            Dispatcher.UIThread.RunJobs();
+            board.Click(Command(view, "ImportExport.PublicationExport"));
+            Dispatcher.UIThread.RunJobs();
+
+            ExportPanelViewModel again = page.ExportPanel ?? throw new AssertFailedException("The panel did not open again.");
+            if (ReferenceEquals(again, first))
+            {
+                found.Add("The panel opened again is the one that was closed.");
+            }
+
+            if ((again.SelectedScope?.Value, again.SelectedStyle?.Value, again.SelectedFormat?.Value, again.GroupByType)
+                != (PublicationExportScope.PublishedOnly, PublicationExportStyle.CvSection, PublicationExportFormat.PlainText, false))
+            {
+                found.Add($"The panel opened again holds {again.SelectedScope?.Text}, {again.SelectedStyle?.Text}, {again.SelectedFormat?.Text}, grouped {again.GroupByType}.");
+            }
+
+            if ((scope.SelectedIndex, style.SelectedIndex, format.SelectedIndex, grouped.IsChecked) != (0, 0, 0, false))
+            {
+                found.Add($"The panel opened again shows choices {scope.SelectedIndex}, {style.SelectedIndex}, {format.SelectedIndex}, grouped {grouped.IsChecked}, not today's first ones.");
+            }
+
+            found.AddRange(Shows(panel, "Published only", "CV section", "Plain text"));
+            List<Manuscript> published = PublicationExportService.SelectByScope(session.Manuscripts, PublicationExportScope.PublishedOnly);
+            int boxes = list.GetVisualDescendants().OfType<CheckBox>().Count(box => box.IsChecked == true);
+            if (boxes != published.Count || !again.Items.Select(item => item.Record).SequenceEqual(published))
+            {
+                found.Add($"The panel opened again lists {boxes} checked records, not the {published.Count} published.");
+            }
+
+            if (preview.Text != PublicationExportService.Export(published, session.AuthorLibrary!, PublicationExportFormat.PlainText, PublicationExportStyle.CvSection))
+            {
+                found.Add("The panel opened again does not preview the core's plain CV section of the published records.");
+            }
+
+            // Its boxes still drive it.
+            scope.SelectedIndex = 2;
+            format.SelectedIndex = 1;
+            Dispatcher.UIThread.RunJobs();
+            List<Manuscript> all = PublicationExportService.SelectByScope(session.Manuscripts, PublicationExportScope.AllManuscripts);
+            boxes = list.GetVisualDescendants().OfType<CheckBox>().Count(box => box.IsChecked == true);
+            if (boxes != all.Count || all.Count == published.Count
+                || preview.Text != PublicationExportService.Export(all, session.AuthorLibrary!, PublicationExportFormat.Markdown, PublicationExportStyle.CvSection))
+            {
+                found.Add($"A new scope and format did not reach the panel opened again: {boxes} checked records of {all.Count}.");
+            }
+
+            // The page left with the panel open, from the keyboard on a record.
+            list.GetVisualDescendants().OfType<CheckBox>().First().Focus(NavigationMethod.Tab);
+            Dispatcher.UIThread.RunJobs();
+            if (!board.Shell.Navigator.GoAsync(new PageRequest(PageKey.Board)).GetAwaiter().GetResult())
+            {
+                found.Add("The Board did not open.");
+            }
+
+            Dispatcher.UIThread.RunJobs();
+            if (page.ExportPanel is not null)
+            {
+                found.Add("The panel stayed open on the page that was left.");
+            }
+
+            if (view.IsEffectivelyVisible || board.Focused() is not Visual { IsEffectivelyVisible: true } holder || view.IsVisualAncestorOf(holder))
+            {
+                found.Add($"After the page was left the keyboard is on {board.Focused()}, not in the page shown.");
+            }
+
+            ImportExportView back = Visit(board);
+            if (!ReferenceEquals(back, view) || panel.IsEffectivelyVisible || !view.FindControl<ItemsControl>("ImportExportSections")!.IsEffectivelyVisible)
+            {
+                found.Add("The page did not come back with its commands.");
+            }
+
+            return found;
+        });
+
+        Assert.IsEmpty(problems, string.Join(Environment.NewLine, problems));
+    }
+
     // Each export through the window, written into the test's folder and
     // read back: the publication list as HTML, BibTeX by Enter on a record,
     // RIS by Export Selected, the library workbook and the template, each

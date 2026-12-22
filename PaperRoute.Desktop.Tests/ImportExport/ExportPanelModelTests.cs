@@ -529,7 +529,9 @@ public sealed class ExportPanelModelTests : StorageCheckedTests
     }
 
     // Close and Cancel bring the commands back, naming the command that
-    // opened the panel; leaving the page closes the panel.
+    // opened the panel; leaving the page closes the panel, once the next
+    // page shows, so that the keyboard a record held goes to that page first
+    // (ExportViewTests.ThePanelOpenedAgainStartsFromTodaysDefaults).
     [TestMethod]
     public async Task ThePanelClosesOnCloseAndWhenThePageIsLeft()
     {
@@ -543,6 +545,8 @@ public sealed class ExportPanelModelTests : StorageCheckedTests
         harness.Open(ExportPanelKind.Ris).CloseCommand.Execute(null);
         harness.Open(ExportPanelKind.BibTeX);
         Assert.IsTrue(await harness.Navigator.GoAsync(new PageRequest(PageKey.Board)));
+        Assert.IsNotNull(harness.Page.ExportPanel, "The panel closed before the next page showed.");
+        harness.Dispatcher.RunAll();
         Assert.IsNull(harness.Page.ExportPanel, "The panel stayed open on a page that was left.");
         CollectionAssert.AreEqual(new[] { harness.Page.PublicationRow, harness.Page.RisRow, harness.Page.BibTeXRow }, closedBy);
         Assert.IsEmpty(harness.Dialogs.Asked);

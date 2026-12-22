@@ -59,6 +59,13 @@ public partial class ImportExportView : UserControl
     private void OnExportPanelClosed(object? sender, ImportExportRow row) =>
         Dispatcher.UIThread.Post(() =>
         {
+            // A panel closed because its page was left is out of sight: the
+            // keyboard stays in the page shown.
+            if (!IsEffectivelyVisible)
+            {
+                return;
+            }
+
             if (ImportExportSections.GetVisualDescendants().OfType<Button>()
                 .FirstOrDefault(button => AutomationProperties.GetAutomationId(button) == row.AutomationId) is { } button)
             {
