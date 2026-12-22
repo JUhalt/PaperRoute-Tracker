@@ -82,6 +82,8 @@ public sealed class ParityMapTests
     // data gives each of them is built.
     [TestMethod]
     [DataRow("#418")]
+    // == The rail's collapse and Online button (#420, build 5, RAILLOOK): the main window's row ==
+    [DataRow("#420")]
     [DataRow("#421")]
     [DataRow("#423")]
     [DataRow("#426")]

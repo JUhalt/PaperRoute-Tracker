@@ -232,7 +232,7 @@ public sealed class PageHostTests : StorageCheckedTests
         });
 
         Assert.AreEqual("rail, page, strip", order, $"The regions Tab goes through, in order ({stops} stops).");
-        Assert.AreEqual("Rail.Board", first, "Tab first reaches the rail's Board item.");
+        Assert.AreEqual("Rail.Toggle", first, "Tab first reaches the rail's Collapse navigation, as today's (Form1.Shell.vb:206-208; #420, build 5, RAILLOOK).");
         Assert.AreEqual("StripButton", last, "Tab last reaches the strip's button.");
     }
 

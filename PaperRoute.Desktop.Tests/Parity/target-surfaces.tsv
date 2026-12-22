@@ -15,7 +15,8 @@
 #   read from  where in the target map (or #375) the row was read
 #   note       may be left out; required when no view in parity-map.tsv goes to the surface: why none does
 key	map rows	built by	state	read from	note
-Window/Main	1	#420	planned	5a: Main window (1) becomes the one Avalonia window: rail, page host, one notice strip	The WinForms catalog keys Form1 by its Board page (ViewCatalog.vb), so no view goes to the window frame itself.
+# == The rail's collapse and Online button (#420, build 5, RAILLOOK) ==
+Window/Main	1	#420	built	5a: Main window (1) becomes the one Avalonia window: rail, page host, one notice strip	The WinForms catalog keys Form1 by its Board page (ViewCatalog.vb), so no view goes to the window frame itself.
 Window/ExampleLibrary	2	#435	planned	5a: Example library window (2) stays a separate instance of the main window	A second instance of the main window: the WinForms catalog has no key for it.
 Window/Main/HelpPanel	55	#435	planned	5b: User Guide (55) becomes a Help side panel docked in the main window
 # == Update offer (#435, build 20, UPDATENOTICE) ==
