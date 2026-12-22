@@ -1,0 +1,321 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lib="using:PaperRoute.ViewModels.Library"
+             x:Class="PaperRoute.Desktop.Library.AuthorsAffiliationsView"
+             x:DataType="lib:AuthorsAffiliationsViewModel">
+  <!--
+    The Library page's Authors & Affiliations view (#430, build 15,
+    LIBAUTHORS): today's AuthorLibraryForm as the Library hosts it
+    (Form1.Shell.vb:1625-1639): its intro, and its Authors and Affiliations
+    tabs, each a list with its buttons under it (AuthorLibraryForm.vb:222-
+    399). Beside each list, the panel that holds today's Add / Edit Author or
+    Add / Edit Affiliation window (AuthorEditForm.vb, AffiliationEditForm.vb),
+    its fields in today's order, Save and Cancel under them. The panel's
+    heading is a level-2 heading. ORCID... (#422) is not here.
+  -->
+  <Grid x:Name="AuthorsBody" RowDefinitions="Auto,Auto,*">
+
+    <!-- Row 0: today's intro; row 1: why nothing can be changed now. -->
+    <TextBlock x:Name="AuthorsIntro" Grid.Row="0" Classes="authors-line" TextWrapping="Wrap"
+               Text="{x:Static lib:AuthorsAffiliationsViewModel.Intro}" />
+    <TextBlock x:Name="AuthorsWhyNot" Grid.Row="1" Classes="authors-why-not" TextWrapping="Wrap"
+               Text="{Binding WhyNotLine}"
+               IsVisible="{Binding HasWhyNotLine}"
+               AutomationProperties.LiveSetting="Polite" />
+
+    <!-- Row 2: the two tabs (UnderlineTabControl, :160-170). -->
+    <TabControl x:Name="AuthorsTabs" Grid.Row="2" Classes="authors-tabs"
+                SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}"
+                AutomationProperties.Name="Authors and affiliations"
+                AutomationProperties.AutomationId="AuthorsTabs">
+
+      <!-- Authors (BuildAuthorsTab, :222-314). -->
+      <TabItem x:Name="AuthorsTab" Header="{x:Static lib:AuthorsAffiliationsViewModel.AuthorsTabName}"
+               IsEnabled="{Binding IsAuthorsTabEnabled}"
+               AutomationProperties.Name="{x:Static lib:AuthorsAffiliationsViewModel.AuthorsTabName}"
+               AutomationProperties.AutomationId="AuthorsTab">
+        <Grid x:Name="AuthorsSide" ColumnDefinitions="380,16,*" Classes="authors-body">
+          <Grid Grid.Column="0" RowDefinitions="*,Auto">
+            <ListBox x:Name="AuthorList" Grid.Row="0" Classes="authors-list"
+                     ItemsSource="{Binding Authors}"
+                     SelectedItem="{Binding SelectedAuthor, Mode=TwoWay}"
+                     SelectionMode="Single"
+                     IsEnabled="{Binding IsAuthorListEnabled}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AutomationProperties.Name="{x:Static lib:AuthorsAffiliationsViewModel.AuthorsListName}"
+                     AutomationProperties.AutomationId="AuthorList">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem" x:DataType="lib:ReusableAuthorRow">
+                  <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="lib:ReusableAuthorRow">
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="authors-row-name" Text="{Binding Text}" />
+                    <TextBlock Classes="authors-row-details" Text="{Binding Details}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="AuthorListLine" Grid.Row="0" Classes="authors-list-line"
+                       Text="{Binding AuthorListLine}"
+                       IsVisible="{Binding HasAuthorListLine}"
+                       AutomationProperties.LiveSetting="Polite" />
+            <StackPanel x:Name="AuthorButtons" Grid.Row="1" Classes="authors-buttons">
+              <Button x:Name="AddAuthor" Classes="primary"
+                      Content="{x:Static lib:AuthorsAffiliationsViewModel.AddAuthorText}"
+                      Command="{Binding AddAuthorCommand}"
+                      ToolTip.Tip="{Binding WhyNotLine}"
+                      ToolTip.ServiceEnabled="{Binding HasWhyNotLine}"
+                      ToolTip.ShowOnDisabled="True"
+                      AutomationProperties.HelpText="{Binding WhyNotLine}"
+                      AutomationProperties.AutomationId="AddAuthor" />
+              <Button x:Name="EditAuthor"
+                      Content="{x:Static lib:AuthorsAffiliationsViewModel.EditText}"
+                      Command="{Binding EditAuthorCommand}"
+                      AutomationProperties.AutomationId="EditAuthor" />
+              <!-- ORCID... (OpenSelectedAuthorOrcid, :624) comes with #422's Stage panels (LIBORCID). -->
+              <Button x:Name="DeleteAuthor"
+                      Content="{x:Static lib:AuthorsAffiliationsViewModel.DeleteText}"
+                      Command="{Binding DeleteAuthorCommand}"
+                      ToolTip.Tip="{Binding WhyNotLine}"
+                      ToolTip.ServiceEnabled="{Binding HasWhyNotLine}"
+                      ToolTip.ShowOnDisabled="True"
+                      AutomationProperties.HelpText="{Binding WhyNotLine}"
+                      AutomationProperties.AutomationId="DeleteAuthor" />
+            </StackPanel>
+          </Grid>
+
+          <!-- The panel: nothing open, or the person's fields (AuthorEditForm.vb:148-170). -->
+          <Border x:Name="AuthorPanel" Grid.Column="2" Classes="authors-panel"
+                  AutomationProperties.Name="{Binding AuthorHeading}"
+                  AutomationProperties.AutomationId="AuthorPanel">
+            <Panel>
+              <TextBlock x:Name="AuthorNothing" Classes="authors-line" TextWrapping="Wrap"
+                         Text="{x:Static lib:AuthorsAffiliationsViewModel.AuthorNothing}"
+                         IsVisible="{Binding !IsAuthorOpen}" />
+              <ScrollViewer x:Name="AuthorScroller" IsVisible="{Binding IsAuthorOpen}"
+                            HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="AuthorFields" Spacing="4" Margin="0,0,12,0">
+                  <TextBlock x:Name="AuthorHeading" Classes="authors-heading"
+                             Text="{Binding AuthorHeading}"
+                             AutomationProperties.HeadingLevel="2" />
+
+                  <TextBlock x:Name="GivenLabel" Classes="authors-label" Text="{x:Static lib:ReusableAuthorEditor.GivenLabel}" />
+                  <TextBox x:Name="GivenBox" Text="{Binding AuthorEditor.GivenName, Mode=TwoWay}" IsReadOnly="{Binding AuthorEditor.IsReadOnly}"
+                           AutomationProperties.Name="{x:Static lib:ReusableAuthorEditor.GivenLabel}"
+                           AutomationProperties.HelpText="{Binding AuthorEditor.NameProblem}"
+                           AutomationProperties.LabeledBy="{Binding #GivenLabel}"
+                           AutomationProperties.AutomationId="AuthorGiven" />
+                  <TextBlock x:Name="NameProblem" Classes="authors-problem" Text="{Binding AuthorEditor.NameProblem}" IsVisible="{Binding AuthorEditor.HasNameProblem}"
+                             AutomationProperties.LiveSetting="Assertive" />
+
+                  <TextBlock x:Name="MiddleLabel" Classes="authors-label" Text="{x:Static lib:ReusableAuthorEditor.MiddleLabel}" />
+                  <TextBox x:Name="MiddleBox" Text="{Binding AuthorEditor.MiddleName, Mode=TwoWay}" IsReadOnly="{Binding AuthorEditor.IsReadOnly}"
+                           AutomationProperties.Name="{x:Static lib:ReusableAuthorEditor.MiddleLabel}"
+                           AutomationProperties.LabeledBy="{Binding #MiddleLabel}"
+                           AutomationProperties.AutomationId="AuthorMiddle" />
+
+                  <TextBlock x:Name="FamilyLabel" Classes="authors-label" Text="{x:Static lib:ReusableAuthorEditor.FamilyLabel}" />
+                  <TextBox x:Name="FamilyBox" Text="{Binding AuthorEditor.FamilyName, Mode=TwoWay}" IsReadOnly="{Binding AuthorEditor.IsReadOnly}"
+                           AutomationProperties.Name="{x:Static lib:ReusableAuthorEditor.FamilyLabel}"
+                           AutomationProperties.LabeledBy="{Binding #FamilyLabel}"
+                           AutomationProperties.AutomationId="AuthorFamily" />
+
+                  <TextBlock x:Name="SuffixLabel" Classes="authors-label" Text="{x:Static lib:ReusableAuthorEditor.SuffixLabel}" />
+                  <TextBox x:Name="SuffixBox" Text="{Binding AuthorEditor.Suffix, Mode=TwoWay}" IsReadOnly="{Binding AuthorEditor.IsReadOnly}"
+                           AutomationProperties.Name="{x:Static lib:ReusableAuthorEditor.SuffixLabel}"
+                           AutomationProperties.LabeledBy="{Binding #SuffixLabel}"
+                           AutomationProperties.AutomationId="AuthorSuffix" />
+
+                  <TextBlock x:Name="DisplayLabel" Classes="authors-label" Text="{x:Static lib:ReusableAuthorEditor.DisplayLabel}" />
+                  <TextBox x:Name="DisplayBox" Text="{Binding AuthorEditor.DisplayNameOverride, Mode=TwoWay}" IsReadOnly="{Binding AuthorEditor.IsReadOnly}"
+                           AutomationProperties.Name="{x:Static lib:ReusableAuthorEditor.DisplayLabel}"
+                           AutomationProperties.LabeledBy="{Binding #DisplayLabel}"
+                           AutomationProperties.AutomationId="AuthorDisplay" />
+
+                  <TextBlock x:Name="OrcidLabel" Classes="authors-label" Text="{x:Static lib:ReusableAuthorEditor.OrcidLabel}" />
+                  <TextBox x:Name="OrcidBox" Text="{Binding AuthorEditor.Orcid, Mode=TwoWay}" IsReadOnly="{Binding AuthorEditor.IsReadOnly}"
+                           AutomationProperties.Name="{x:Static lib:ReusableAuthorEditor.OrcidLabel}"
+                           AutomationProperties.HelpText="{Binding AuthorEditor.OrcidProblem}"
+                           AutomationProperties.LabeledBy="{Binding #OrcidLabel}"
+                           AutomationProperties.AutomationId="AuthorOrcid" />
+                  <TextBlock x:Name="OrcidProblem" Classes="authors-problem" Text="{Binding AuthorEditor.OrcidProblem}" IsVisible="{Binding AuthorEditor.HasOrcidProblem}"
+                             AutomationProperties.LiveSetting="Assertive" />
+
+                  <TextBlock x:Name="IdentityLabel" Classes="authors-label" Text="{x:Static lib:ReusableAuthorEditor.IdentityLabel}" />
+                  <CheckBox x:Name="IsMeBox" Classes="authors-choice"
+                            Content="{x:Static lib:ReusableAuthorEditor.IsMeText}"
+                            IsChecked="{Binding AuthorEditor.IsMe, Mode=TwoWay}"
+                            IsEnabled="{Binding !AuthorEditor.IsReadOnly}"
+                            AutomationProperties.AutomationId="AuthorIsMe" />
+
+                  <TextBlock x:Name="AuthorNotesLabel" Classes="authors-label" Text="{x:Static lib:ReusableAuthorEditor.NotesLabel}" />
+                  <TextBox x:Name="AuthorNotesBox" Classes="authors-notes" Text="{Binding AuthorEditor.Notes, Mode=TwoWay}" IsReadOnly="{Binding AuthorEditor.IsReadOnly}"
+                           AcceptsReturn="True" TextWrapping="Wrap"
+                           AutomationProperties.Name="{x:Static lib:ReusableAuthorEditor.NotesLabel}"
+                           AutomationProperties.LabeledBy="{Binding #AuthorNotesLabel}"
+                           AutomationProperties.AutomationId="AuthorNotes" />
+
+                  <TextBlock x:Name="PersonAffiliationsLabel" Classes="authors-label" Text="{x:Static lib:ReusableAuthorEditor.AffiliationsLabel}" />
+                  <TextBlock x:Name="PersonAffiliations" Classes="authors-value" TextWrapping="Wrap"
+                             Text="{Binding AuthorEditor.AffiliationsText}"
+                             AutomationProperties.LabeledBy="{Binding #PersonAffiliationsLabel}" />
+                  <TextBlock x:Name="PersonAffiliationsHelp" Classes="authors-line" TextWrapping="Wrap"
+                             Text="{x:Static lib:ReusableAuthorEditor.AffiliationsHelp}" />
+
+                  <StackPanel x:Name="AuthorDetailButtons" Classes="authors-buttons">
+                    <Button x:Name="SaveAuthor" Classes="primary"
+                            Content="{x:Static lib:AuthorsAffiliationsViewModel.SaveText}"
+                            Command="{Binding SaveAuthorCommand}"
+                            ToolTip.Tip="{Binding SaveToolTip}"
+                            ToolTip.ShowOnDisabled="True"
+                            AutomationProperties.HelpText="{Binding WhyNotLine}"
+                            AutomationProperties.AutomationId="SaveAuthor" />
+                    <Button x:Name="CancelAuthor"
+                            Content="{x:Static lib:AuthorsAffiliationsViewModel.CancelText}"
+                            Command="{Binding CancelAuthorCommand}"
+                            AutomationProperties.AutomationId="CancelAuthor" />
+                  </StackPanel>
+                </StackPanel>
+              </ScrollViewer>
+            </Panel>
+          </Border>
+        </Grid>
+      </TabItem>
+
+      <!-- Affiliations (BuildAffiliationsTab, :317-399). -->
+      <TabItem x:Name="AffiliationsTab" Header="{x:Static lib:AuthorsAffiliationsViewModel.AffiliationsTabName}"
+               IsEnabled="{Binding IsAffiliationsTabEnabled}"
+               AutomationProperties.Name="{x:Static lib:AuthorsAffiliationsViewModel.AffiliationsTabName}"
+               AutomationProperties.AutomationId="AffiliationsTab">
+        <Grid x:Name="AffiliationsSide" ColumnDefinitions="380,16,*" Classes="authors-body">
+          <Grid Grid.Column="0" RowDefinitions="*,Auto">
+            <ListBox x:Name="AffiliationList" Grid.Row="0" Classes="authors-list"
+                     ItemsSource="{Binding Affiliations}"
+                     SelectedItem="{Binding SelectedAffiliation, Mode=TwoWay}"
+                     SelectionMode="Single"
+                     IsEnabled="{Binding IsAffiliationListEnabled}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AutomationProperties.Name="{x:Static lib:AuthorsAffiliationsViewModel.AffiliationsListName}"
+                     AutomationProperties.AutomationId="AffiliationList">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem" x:DataType="lib:ReusableAffiliationRow">
+                  <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="lib:ReusableAffiliationRow">
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="authors-row-name" Text="{Binding Text}" />
+                    <TextBlock Classes="authors-row-details" Text="{Binding Details}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock x:Name="AffiliationListLine" Grid.Row="0" Classes="authors-list-line"
+                       Text="{Binding AffiliationListLine}"
+                       IsVisible="{Binding HasAffiliationListLine}"
+                       AutomationProperties.LiveSetting="Polite" />
+            <StackPanel x:Name="AffiliationButtons" Grid.Row="1" Classes="authors-buttons">
+              <Button x:Name="AddAffiliation" Classes="primary"
+                      Content="{x:Static lib:AuthorsAffiliationsViewModel.AddAffiliationText}"
+                      Command="{Binding AddAffiliationCommand}"
+                      ToolTip.Tip="{Binding WhyNotLine}"
+                      ToolTip.ServiceEnabled="{Binding HasWhyNotLine}"
+                      ToolTip.ShowOnDisabled="True"
+                      AutomationProperties.HelpText="{Binding WhyNotLine}"
+                      AutomationProperties.AutomationId="AddAffiliation" />
+              <Button x:Name="EditAffiliation"
+                      Content="{x:Static lib:AuthorsAffiliationsViewModel.EditText}"
+                      Command="{Binding EditAffiliationCommand}"
+                      AutomationProperties.AutomationId="EditAffiliation" />
+              <Button x:Name="DeleteAffiliation"
+                      Content="{x:Static lib:AuthorsAffiliationsViewModel.DeleteText}"
+                      Command="{Binding DeleteAffiliationCommand}"
+                      ToolTip.Tip="{Binding WhyNotLine}"
+                      ToolTip.ServiceEnabled="{Binding HasWhyNotLine}"
+                      ToolTip.ShowOnDisabled="True"
+                      AutomationProperties.HelpText="{Binding WhyNotLine}"
+                      AutomationProperties.AutomationId="DeleteAffiliation" />
+            </StackPanel>
+          </Grid>
+
+          <!-- The panel: nothing open, or the affiliation's fields (AffiliationEditForm.vb:130-146). -->
+          <Border x:Name="AffiliationPanel" Grid.Column="2" Classes="authors-panel"
+                  AutomationProperties.Name="{Binding AffiliationHeading}"
+                  AutomationProperties.AutomationId="AffiliationPanel">
+            <Panel>
+              <TextBlock x:Name="AffiliationNothing" Classes="authors-line" TextWrapping="Wrap"
+                         Text="{x:Static lib:AuthorsAffiliationsViewModel.AffiliationNothing}"
+                         IsVisible="{Binding !IsAffiliationOpen}" />
+              <ScrollViewer x:Name="AffiliationScroller" IsVisible="{Binding IsAffiliationOpen}"
+                            HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="AffiliationFields" Spacing="4" Margin="0,0,12,0">
+                  <TextBlock x:Name="AffiliationHeading" Classes="authors-heading"
+                             Text="{Binding AffiliationHeading}"
+                             AutomationProperties.HeadingLevel="2" />
+
+                  <TextBlock x:Name="InstitutionLabel" Classes="authors-label" Text="{x:Static lib:ReusableAffiliationEditor.InstitutionLabel}" />
+                  <TextBox x:Name="InstitutionBox" Text="{Binding AffiliationEditor.Institution, Mode=TwoWay}" IsReadOnly="{Binding AffiliationEditor.IsReadOnly}"
+                           AutomationProperties.Name="{x:Static lib:ReusableAffiliationEditor.InstitutionLabel}"
+                           AutomationProperties.HelpText="{Binding AffiliationEditor.InstitutionProblem}"
+                           AutomationProperties.LabeledBy="{Binding #InstitutionLabel}"
+                           AutomationProperties.AutomationId="AffiliationInstitution" />
+                  <TextBlock x:Name="InstitutionProblem" Classes="authors-problem" Text="{Binding AffiliationEditor.InstitutionProblem}" IsVisible="{Binding AffiliationEditor.HasInstitutionProblem}"
+                             AutomationProperties.LiveSetting="Assertive" />
+
+                  <TextBlock x:Name="DepartmentLabel" Classes="authors-label" Text="{x:Static lib:ReusableAffiliationEditor.DepartmentLabel}" />
+                  <TextBox x:Name="DepartmentBox" Text="{Binding AffiliationEditor.Department, Mode=TwoWay}" IsReadOnly="{Binding AffiliationEditor.IsReadOnly}"
+                           AutomationProperties.Name="{x:Static lib:ReusableAffiliationEditor.DepartmentLabel}"
+                           AutomationProperties.LabeledBy="{Binding #DepartmentLabel}"
+                           AutomationProperties.AutomationId="AffiliationDepartment" />
+
+                  <TextBlock x:Name="CityLabel" Classes="authors-label" Text="{x:Static lib:ReusableAffiliationEditor.CityLabel}" />
+                  <TextBox x:Name="CityBox" Text="{Binding AffiliationEditor.City, Mode=TwoWay}" IsReadOnly="{Binding AffiliationEditor.IsReadOnly}"
+                           AutomationProperties.Name="{x:Static lib:ReusableAffiliationEditor.CityLabel}"
+                           AutomationProperties.LabeledBy="{Binding #CityLabel}"
+                           AutomationProperties.AutomationId="AffiliationCity" />
+
+                  <TextBlock x:Name="RegionLabel" Classes="authors-label" Text="{x:Static lib:ReusableAffiliationEditor.RegionLabel}" />
+                  <TextBox x:Name="RegionBox" Text="{Binding AffiliationEditor.Region, Mode=TwoWay}" IsReadOnly="{Binding AffiliationEditor.IsReadOnly}"
+                           AutomationProperties.Name="{x:Static lib:ReusableAffiliationEditor.RegionLabel}"
+                           AutomationProperties.LabeledBy="{Binding #RegionLabel}"
+                           AutomationProperties.AutomationId="AffiliationRegion" />
+
+                  <TextBlock x:Name="CountryLabel" Classes="authors-label" Text="{x:Static lib:ReusableAffiliationEditor.CountryLabel}" />
+                  <TextBox x:Name="CountryBox" Text="{Binding AffiliationEditor.Country, Mode=TwoWay}" IsReadOnly="{Binding AffiliationEditor.IsReadOnly}"
+                           AutomationProperties.Name="{x:Static lib:ReusableAffiliationEditor.CountryLabel}"
+                           AutomationProperties.LabeledBy="{Binding #CountryLabel}"
+                           AutomationProperties.AutomationId="AffiliationCountry" />
+
+                  <TextBlock x:Name="AffiliationNotesLabel" Classes="authors-label" Text="{x:Static lib:ReusableAffiliationEditor.NotesLabel}" />
+                  <TextBox x:Name="AffiliationNotesBox" Classes="authors-notes" Text="{Binding AffiliationEditor.Notes, Mode=TwoWay}" IsReadOnly="{Binding AffiliationEditor.IsReadOnly}"
+                           AcceptsReturn="True" TextWrapping="Wrap"
+                           AutomationProperties.Name="{x:Static lib:ReusableAffiliationEditor.NotesLabel}"
+                           AutomationProperties.LabeledBy="{Binding #AffiliationNotesLabel}"
+                           AutomationProperties.AutomationId="AffiliationNotes" />
+
+                  <StackPanel x:Name="AffiliationDetailButtons" Classes="authors-buttons">
+                    <Button x:Name="SaveAffiliation" Classes="primary"
+                            Content="{x:Static lib:AuthorsAffiliationsViewModel.SaveText}"
+                            Command="{Binding SaveAffiliationCommand}"
+                            ToolTip.Tip="{Binding SaveToolTip}"
+                            ToolTip.ShowOnDisabled="True"
+                            AutomationProperties.HelpText="{Binding WhyNotLine}"
+                            AutomationProperties.AutomationId="SaveAffiliation" />
+                    <Button x:Name="CancelAffiliation"
+                            Content="{x:Static lib:AuthorsAffiliationsViewModel.CancelText}"
+                            Command="{Binding CancelAffiliationCommand}"
+                            AutomationProperties.AutomationId="CancelAffiliation" />
+                  </StackPanel>
+                </StackPanel>
+              </ScrollViewer>
+            </Panel>
+          </Border>
+        </Grid>
+      </TabItem>
+    </TabControl>
+  </Grid>
+</UserControl>

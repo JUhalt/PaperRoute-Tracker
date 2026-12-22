@@ -62,6 +62,25 @@ internal static class TargetSurfaceCatalog
             State = "empty",
         },
 
+        // == Library, Authors & Affiliations (#430, build 15, LIBAUTHORS): Page/Library/AuthorsAffiliations, Page/Library/AuthorsAffiliations/Detail ==
+        // The view's lists as it is shown on the example, and its panel open
+        // on the first person and on the first affiliation.
+        new TargetSurface("Page/Library/AuthorsAffiliations", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), session =>
+            Library.AuthorsSurfaces.Lists(session ?? throw new InvalidOperationException("Page/Library/AuthorsAffiliations needs a library.")))
+        {
+            State = "lists",
+        },
+        new TargetSurface("Page/Library/AuthorsAffiliations/Detail", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), session =>
+            Library.AuthorsSurfaces.Person(session ?? throw new InvalidOperationException("Page/Library/AuthorsAffiliations/Detail needs a library.")))
+        {
+            State = "person",
+        },
+        new TargetSurface("Page/Library/AuthorsAffiliations/Detail", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), session =>
+            Library.AuthorsSurfaces.Place(session ?? throw new InvalidOperationException("Page/Library/AuthorsAffiliations/Detail needs a library.")))
+        {
+            State = "affiliation",
+        },
+
         // == Journals (#431): Page/Journals/... ==
         // The list as a visit begins on the example, and the panel with its
         // first journal open.

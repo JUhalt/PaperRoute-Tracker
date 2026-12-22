@@ -10,8 +10,8 @@ namespace PaperRoute.ViewModels.Library;
 // shelf in one sortable, filterable table (Form1.Shell.vb:1350-1935, target
 // map row 4, "no change"). The page's frame is today's: the title, the
 // filter box beside it, one line under it, and the two view tabs,
-// Manuscripts (N) and Authors & Affiliations, whose view another build of
-// #430 makes (until then its tab shows one sentence saying so).
+// Manuscripts (N) and Authors & Affiliations (AuthorsAffiliationsViewModel,
+// the reusable people and affiliations, which saves each change it makes).
 //
 // Each visit begins as a new page did (BeginLibraryVisit, :1392-1471): on
 // the Manuscripts view, the filter empty, every manuscript in the library's
@@ -24,9 +24,11 @@ namespace PaperRoute.ViewModels.Library;
 // while library work runs (shell design 2.6 rule 4; :1755-1767): a fill
 // asked for then waits for the LibraryChanged the session raises once the
 // work has ended. Enter or a double-click opens the row's manuscript
-// (:1724-1735, 1906-1914) through the navigator. It saves nothing, and is
-// kept, as today's Library page is.
-public sealed partial class LibraryViewModel : ObservableObject, IPage
+// (:1724-1735, 1906-1914) through the navigator. The table saves nothing; the
+// page is kept, as today's Library page is. While the Authors & Affiliations
+// view holds unsaved edits, the page is not left (its leave guard offers Save
+// or Discard), Ctrl+S saves them, and the view tabs wait.
+public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingPage
 {
     // Form1.Shell.vb libraryFilterDebounceTimer (:67).
     public static readonly TimeSpan FilterDelay = TimeSpan.FromMilliseconds(200);
@@ -47,10 +49,6 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage
     public const string ManuscriptsTabName = "Manuscripts";
 
     public const string AuthorsTabName = "Authors & Affiliations";
-
-    // The Authors & Affiliations view until its build lands, worded as a
-    // page being built's sentence (PageBeingBuiltViewModel).
-    public const string AuthorsBeingBuiltText = "This view is being built in issue #430.";
 
     public const int ManuscriptsView = 0;
 
@@ -117,6 +115,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage
         AuthorsTab = new LibraryTabViewModel("Authors", AuthorsTabName);
         Views = [ManuscriptsTab, AuthorsTab];
         Columns = [.. LibraryColumns.All.Select(column => new LibraryColumnViewModel(column))];
+        Authors = new AuthorsAffiliationsViewModel(services);
+        Authors.PropertyChanged += OnAuthorsChanged;
+        Authors.CanSaveChanged += (_, _) => CanSaveChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // Raised as each visit begins, once the table is reset: the view scrolls
@@ -134,7 +135,15 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage
 
     public string TableName => TableNameText;
 
-    public string AuthorsBeingBuilt => AuthorsBeingBuiltText;
+    // The Authors & Affiliations view (#430, build 15, LIBAUTHORS).
+    public AuthorsAffiliationsViewModel Authors { get; }
+
+    // The view tabs take input unless the Authors & Affiliations view holds
+    // unsaved edits or saves, as today's modal editor held the page.
+    public bool AreViewsEnabled => !Authors.HoldsEdits && !Authors.IsSaving;
+
+    // Ctrl+S saves the Authors & Affiliations view's open panel.
+    public bool CanSave => IsAuthorsView && Authors.CanSave;
 
     public LibraryTabViewModel ManuscriptsTab { get; }
 
@@ -174,7 +183,16 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage
         _filterWait.Stop();
         _session.LibraryChanged -= OnLibraryChanged;
         _listening = false;
+        Authors.Hidden();
     }
+
+    // The leave guard: the Authors & Affiliations view's unsaved edits keep
+    // the page, and its notice offers Save or Discard.
+    public ValueTask<bool> CanLeaveAsync() => ValueTask.FromResult(Authors.CanLeave());
+
+    public event EventHandler? CanSaveChanged;
+
+    Task ISavingPage.SaveAsync() => IsAuthorsView ? Authors.SaveCommand.ExecuteAsync(null) : Task.CompletedTask;
 
     // Sorts the table by the column, as the grid's automatic sort does: up,
     // and down when it was sorted up by that column already. Rows that
@@ -230,6 +248,16 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage
     // selected, filled with the filter as it stands.
     partial void OnSelectedViewIndexChanged(int value)
     {
+        if (value == AuthorsView)
+        {
+            Authors.Shown();
+        }
+        else
+        {
+            Authors.Hidden();
+        }
+
+        CanSaveChanged?.Invoke(this, EventArgs.Empty);
         if (_resetting || value != ManuscriptsView)
         {
             return;
@@ -240,9 +268,16 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage
         Fill();
     }
 
-    // BeginLibraryVisit (:1404-1471).
+    // BeginLibraryVisit (:1404-1471). A visit asked for while the Authors &
+    // Affiliations view holds unsaved edits keeps that view as it is.
     private void BeginVisit()
     {
+        if (Authors.HoldsEdits && IsAuthorsView)
+        {
+            Authors.Shown();
+            return;
+        }
+
         _filterWait.Stop();
         _resetting = true;
         try
@@ -274,6 +309,14 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage
     }
 
     private void OnLibraryChanged(object? sender, EventArgs e) => Fill();
+
+    private void OnAuthorsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(AuthorsAffiliationsViewModel.HoldsEdits) or nameof(AuthorsAffiliationsViewModel.IsSaving))
+        {
+            OnPropertyChanged(nameof(AreViewsEnabled));
+        }
+    }
 
     // FillLibraryGrid (:1770-1827): every manuscript the filter lists, in the
     // library's order, then sorted as the table is; the selected manuscript's

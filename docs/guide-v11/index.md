@@ -30,3 +30,7 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 <!-- == The rail's collapse and Online button (#420, build 5, RAILLOOK): getting-around.md == -->
 
 - [Finding your way around](getting-around.md)
+
+<!-- == Library, Authors & Affiliations (#430, build 15, LIBAUTHORS): authors-affiliations.md == -->
+
+- [Authors & Affiliations](authors-affiliations.md)
