@@ -49,4 +49,4 @@ Each row is read by its manuscript's title, followed by its other columns. Each 
 
 ### Authors & Affiliations
 
-The second tab, **Authors & Affiliations**, is still being built for this version. Until it is, the tab says so.
+The second tab, **Authors & Affiliations**, keeps the reusable people and affiliations your manuscripts share: see [Authors & Affiliations](authors-affiliations.md).

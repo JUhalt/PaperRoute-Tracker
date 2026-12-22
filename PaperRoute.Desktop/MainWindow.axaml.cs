@@ -95,6 +95,9 @@ public partial class MainWindow : Window
         FitToScreen();
         _menuWatch = Popup.IsOpenProperty.Changed.AddClassHandler<Popup>((popup, _) => OnPopupOpenChanged(popup));
         RailPages.AddHandler(KeyDownEvent, OnRailPagesKeyDown);
+
+        // == The rail's collapse and Online button (#420, build 5, RAILLOOK): this line and OnRailCommandsKeyDown ==
+        RailCommands.AddHandler(KeyDownEvent, OnRailCommandsKeyDown);
         PageHost.RailStop = () => RailPageButtons().FirstOrDefault(item => item.IsTabStop);
         PageHost.OpenPopups = _openPopups;
         // When a notice button takes away the last notice button, the keyboard
@@ -373,6 +376,24 @@ public partial class MainWindow : Window
         }
 
         e.Handled = true;
+    }
+
+    // == The rail's collapse and Online button (#420, build 5, RAILLOOK) ==
+    // Shift+F10 on a rail command with a menu of its own (the Online button's
+    // Work Offline) opens it at the button, on every system: the toolkit
+    // does not bind that key to the context request on each of them, and a
+    // keyboard may have no menu key. The request is the one the menu key
+    // raises, so the menu opens once, the same way (CardView does as much).
+    private void OnRailCommandsKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (!e.Handled
+            && e.Key == Key.F10
+            && e.KeyModifiers == KeyModifiers.Shift
+            && e.Source is Button { ContextMenu: { IsOpen: false } } button)
+        {
+            e.Handled = true;
+            button.RaiseEvent(new ContextRequestedEventArgs());
+        }
     }
 
     // The move along the rail an arrow key makes: -1 back, 1 on, 0 none.

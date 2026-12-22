@@ -174,6 +174,89 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
         return file is null ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(file);
     }
 
+    // == Export: Publication & CV, BibTeX, RIS, Excel and the import template's save picker (#434, build 19, EXPORT) ==
+
+    // The system's save picker, which asks before it replaces a file, with
+    // today's title, name and one filter (ExportPicker); the file's type as
+    // each system's picker knows it.
+    public async Task<string?> ChooseExportFileAsync(ViewModels.ImportExport.ExportPicker picker)
+    {
+        ArgumentNullException.ThrowIfNull(picker);
+        if (!Owner.IsVisible)
+        {
+            return null;
+        }
+
+        Avalonia.Platform.Storage.IStorageFile? file = await Owner.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        {
+            Title = picker.Title,
+            SuggestedFileName = picker.SuggestedName,
+            DefaultExtension = picker.Extension,
+            FileTypeChoices =
+            [
+                new Avalonia.Platform.Storage.FilePickerFileType(picker.TypeName)
+                {
+                    Patterns = [picker.Pattern],
+                    AppleUniformTypeIdentifiers = picker.AppleType is null ? null : [picker.AppleType],
+                    MimeTypes = [picker.MimeType],
+                },
+            ],
+            ShowOverwritePrompt = true,
+        });
+        return file is null ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(file);
+    }
+
+    // == Correspondence & Files: its open pickers (#427, build 12, CORRESPONDENCE) ==
+
+    // The system's open picker for one file, with today's title and two
+    // filters (AddCorrespondenceForm.vb:311-316); null for Cancel and for a
+    // file with no local path.
+    public async Task<string?> ChooseCorrespondenceFileAsync()
+    {
+        if (!Owner.IsVisible)
+        {
+            return null;
+        }
+
+        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await Owner.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        {
+            Title = ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.BrowsePickerTitle,
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new Avalonia.Platform.Storage.FilePickerFileType(ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.CommonDocuments)
+                {
+                    Patterns = [.. ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.CommonPatterns],
+                },
+                new Avalonia.Platform.Storage.FilePickerFileType(ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.AllFiles) { Patterns = [.. ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.AllPatterns] },
+            ],
+        });
+        return files.Count > 0 ? Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]) : null;
+    }
+
+    // The system's open picker for several files, with the title given and
+    // today's one filter (SubmissionDetailsForm.vb:2063-2116); files with no
+    // local path are left out.
+    public async Task<IReadOnlyList<string>> ChooseCorrespondenceFilesAsync(string title)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        if (!Owner.IsVisible)
+        {
+            return [];
+        }
+
+        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await Owner.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = true,
+            FileTypeFilter =
+            [
+                new Avalonia.Platform.Storage.FilePickerFileType(ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.AllFiles) { Patterns = [.. ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.AllPatterns] },
+            ],
+        });
+        return [.. files.Select(file => Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(file)).OfType<string>().Where(path => path.Length > 0)];
+    }
+
     // == Reports: Save Report...'s save picker and the saved page opened (#433, build 18, REPORT) ==
 
     // The system's save picker, which asks before it replaces a file, with

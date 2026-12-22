@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using ManuscriptPipeline;
 using PaperRoute.ViewModels.Board;
 using PaperRoute.ViewModels.ManuscriptPage.Overview;
+using PaperRoute.ViewModels.ManuscriptPage.Submissions.Correspondence;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions.Decisions;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions.Responses;
 using PaperRoute.ViewModels.Shared;
@@ -100,7 +101,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     public const string LongDate = "MMMM d, yyyy";
 
     // The detail pane's tab list (SubmissionDetailsForm.vb:458-548), each
-    // tab built in wave 4 of #427 and dimmed until then.
+    // tab built in wave 4 of #427.
     public const string DetailTabsName = "Submission details";
 
     public const string DecisionsTabText = "Editorial History";
@@ -109,12 +110,12 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
 
     public const string CorrespondenceTabText = "Correspondence & Files";
 
-    public const string BuildingLine = "This is being built in issue #427.";
-
     // The tabs' places in the list, which DetailTab holds (REVIEWS).
     public const int DecisionsTab = 0;
 
     public const int ResponsesTab = 1;
+
+    public const int CorrespondenceTab = 2;
 
     // The revision deadline (EditManuscriptForm.vb:2426-2512).
     public const string DeadlineLabel = "Revision deadline";
@@ -148,6 +149,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         frame.ProblemFocusRequested += OnProblemFocusRequested;
         Decisions = new DecisionsList(frame, this);
         Responses = new ReviewerResponsesList(frame, this);
+        Correspondence = new CorrespondenceList(frame, this);
     }
 
     public event EventHandler? PendingChanged;
@@ -228,7 +230,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     // were modal: the submission editor or the revision deadline's; nor
     // while Export Markdown's panel is open (REVIEWS), whose text the person
     // may have edited and which another submission would close.
-    public bool IsListEnabled => !IsEditing && !IsEditingDeadline && !Decisions.IsEditing && !Responses.IsEditing && !Responses.IsExporting;
+    public bool IsListEnabled => !IsEditing && !IsEditingDeadline && !Decisions.IsEditing && !Responses.IsEditing && !Responses.IsExporting && !Correspondence.IsEditing;
 
     // The revision deadline editor open, if any.
     public DeadlineEditor? Deadline
@@ -264,6 +266,9 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     // The selected submission's Reviewer Responses tab (#427, build 12, REVIEWS).
     public ReviewerResponsesList Responses { get; }
 
+    // The selected submission's Correspondence & Files tab (#427, build 12, CORRESPONDENCE).
+    public CorrespondenceList Correspondence { get; }
+
     // The detail pane's tab shown: Editorial History at first, as today's
     // tab list (SubmissionDetailsForm.vb:458-548). The tabs are off while an
     // editor of the section is open (IsListEnabled), as the list is. Another
@@ -274,7 +279,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         get => _detailTab;
         set
         {
-            if (value is not (DecisionsTab or ResponsesTab))
+            if (value is not (DecisionsTab or ResponsesTab or CorrespondenceTab))
             {
                 OnPropertyChanged();
                 return;
@@ -291,6 +296,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
             {
                 OnPropertyChanged(nameof(ShowsDecisions));
                 OnPropertyChanged(nameof(ShowsResponses));
+                OnPropertyChanged(nameof(ShowsCorrespondence));
             }
         }
     }
@@ -298,6 +304,8 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     public bool ShowsDecisions => DetailTab == DecisionsTab;
 
     public bool ShowsResponses => DetailTab == ResponsesTab;
+
+    public bool ShowsCorrespondence => DetailTab == CorrespondenceTab;
 
     // The section's one Journal Library chooser, which writes into the open editor.
     public JournalChooserViewModel Chooser => _chooser ??= MakeChooser();
@@ -438,6 +446,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         CloseDeadline();
         Decisions.Clear();
         Responses.Clear();
+        Correspondence.Clear();
         Message = string.Empty;
         PortalMessage = string.Empty;
         Refresh();
@@ -498,11 +507,12 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         RaiseDetail();
         Decisions.Refresh();
         Responses.Refresh();
+        Correspondence.Refresh();
         NotifyCommands();
     }
 
     // An editor whose typed values differ from what it opened with.
-    public bool HasPendingInput() => Editor?.HasInput == true || Deadline?.HasInput == true || Decisions.HasPendingInput() || Responses.HasPendingInput();
+    public bool HasPendingInput() => Editor?.HasInput == true || Deadline?.HasInput == true || Decisions.HasPendingInput() || Responses.HasPendingInput() || Correspondence.HasPendingInput();
 
     // Save (step 3): typed values join only through the editor's own button,
     // as today's dialog's OK; an editor with nothing typed closes, one with
@@ -528,6 +538,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
 
         Decisions.CloseIfUntouched();
         Responses.CloseIfUntouched();
+        Correspondence.CloseIfUntouched();
     }
 
     // Discard, or a No on leaving: every editor closes, nothing is kept.
@@ -537,6 +548,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         CloseDeadline();
         Decisions.Clear();
         Responses.Clear();
+        Correspondence.Clear();
         Message = string.Empty;
         PortalMessage = string.Empty;
         NotePendingInput();
@@ -578,6 +590,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
 
         Decisions.AddProblems(found);
         Responses.AddProblems(found);
+        Correspondence.AddProblems(found);
         return found;
     }
 
@@ -697,7 +710,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     // Off while any editor is open, so that opening one never drops what
     // was typed into another; the Overview's revision deadline editor too
     // (DECISIONS), so that two editors never hold one decision.
-    private bool CanOpenEditor() => CanChange && !IsEditing && !IsEditingDeadline && !Decisions.IsEditing && !Responses.IsEditing && !Responses.IsExporting && !IsOverviewDeadlineEditing;
+    private bool CanOpenEditor() => CanChange && !IsEditing && !IsEditingDeadline && !Decisions.IsEditing && !Responses.IsEditing && !Responses.IsExporting && !Correspondence.IsEditing && !IsOverviewDeadlineEditing;
 
     // The Overview's revision deadline editor is open (DECISIONS).
     internal bool IsOverviewDeadlineEditing => _frame.Sections?.OfType<OverviewSection>().FirstOrDefault()?.IsEditingRevisionDeadline == true;
@@ -791,6 +804,15 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
             return;
         }
 
+        // A correspondence item typed and not kept stays, with the keyboard
+        // on the button that keeps it (CORRESPONDENCE).
+        if (Correspondence.Editor is { HasInput: true } item)
+        {
+            ShowCorrespondenceTab();
+            item.RequestFocus(CorrespondenceEditorFocus.Save);
+            return;
+        }
+
         if (!CanChange)
         {
             return;
@@ -802,6 +824,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
             CloseDeadline();
             Responses.Clear();
             Responses.DropExport();
+            Correspondence.Clear();
             ShowSubmission(submissionId);
         }
 
@@ -825,8 +848,19 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         NotifyCommands();
     }
 
+    // The correspondence editor opened or closed (CORRESPONDENCE): the list,
+    // the tabs and the section's buttons follow it.
+    internal void CorrespondenceEditorChanged()
+    {
+        OnPropertyChanged(nameof(IsListEnabled));
+        NotifyCommands();
+    }
+
     // The Reviewer Responses tab shown (REVIEWS), and the Editorial History's.
     internal void ShowResponsesTab() => DetailTab = ResponsesTab;
+
+    // The Correspondence & Files tab shown (CORRESPONDENCE).
+    internal void ShowCorrespondenceTab() => DetailTab = CorrespondenceTab;
 
     internal void ShowDecisionsTab() => DetailTab = DecisionsTab;
 
@@ -1097,6 +1131,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         OpenPortalCommand.NotifyCanExecuteChanged();
         Decisions.Show(SelectedRow?.Id);
         Responses.Show(SelectedRow?.Id);
+        Correspondence.Show(SelectedRow?.Id);
         ShowDetailFor(SelectedRow?.Id);
     }
 
@@ -1125,6 +1160,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         Deadline?.NotifyCommands();
         Decisions.NotifyCommands();
         Responses.NotifyCommands();
+        Correspondence.NotifyCommands();
         _chooser?.Refresh();
     }
 

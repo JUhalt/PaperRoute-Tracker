@@ -5,6 +5,7 @@
              xmlns:shared="using:PaperRoute.Desktop.Shared"
              xmlns:decisions="using:PaperRoute.Desktop.ManuscriptPage.Submissions.Decisions"
              xmlns:responses="using:PaperRoute.Desktop.ManuscriptPage.Submissions.Responses"
+             xmlns:correspondence="using:PaperRoute.Desktop.ManuscriptPage.Submissions.Correspondence"
              x:Class="PaperRoute.Desktop.ManuscriptPage.Submissions.SubmissionsView"
              x:DataType="vm:SubmissionsSection">
   <!--
@@ -18,7 +19,7 @@
     notes, Open Portal), the revision deadline beside the latest submission's
     dates, and the tab list: Editorial History (DecisionsView, DECISIONS),
     Reviewer Responses (ReviewerResponsesView, REVIEWS), and Correspondence
-    & Files dimmed until its item; the tabs are off while an editor is open. Record Submission... and Edit open today's Record /
+    & Files (CorrespondenceView, CORRESPONDENCE); the tabs are off while an editor is open. Record Submission... and Edit open today's Record /
     Edit Journal Submission window (AddSubmissionForm.vb) in the detail area
     in place of the header. The keys (Enter, Esc) and where the keyboard goes
     are the view's code (SubmissionsView.axaml.cs).
@@ -187,10 +188,9 @@
 
                 <!--
                   The tab list (SubmissionDetailsForm.vb:458-548): Editorial
-                  History (DECISIONS) and Reviewer Responses (REVIEWS), each
-                  shown under the list when chosen, then a named anchor for
-                  Correspondence & Files, which its own item of #427 builds,
-                  dimmed until then. Off while an editor of the section is open,
+                  History (DECISIONS), Reviewer Responses (REVIEWS) and
+                  Correspondence & Files (CORRESPONDENCE), each shown under
+                  the list when chosen. Off while an editor of the section is open,
                   so that an open editor is never hidden.
                 -->
                 <TabStrip x:Name="DetailTabs" Margin="0,12,0,0"
@@ -203,11 +203,8 @@
                   <TabStripItem x:Name="ReviewerResponsesTab"
                                 Content="{x:Static vm:SubmissionsSection.ResponsesTabText}"
                                 AutomationProperties.AutomationId="Manuscript.Submissions.ReviewerResponses" />
-                  <TabStripItem x:Name="CorrespondenceTab" IsEnabled="False"
+                  <TabStripItem x:Name="CorrespondenceTab"
                                 Content="{x:Static vm:SubmissionsSection.CorrespondenceTabText}"
-                                ToolTip.Tip="{x:Static vm:SubmissionsSection.BuildingLine}"
-                                ToolTip.ShowOnDisabled="True"
-                                AutomationProperties.HelpText="{x:Static vm:SubmissionsSection.BuildingLine}"
                                 AutomationProperties.AutomationId="Manuscript.Submissions.Correspondence" />
                 </TabStrip>
                 <Border Classes="hairline" />
@@ -216,6 +213,9 @@
                 </Panel>
                 <Panel x:Name="ResponsesHost" IsVisible="{Binding ShowsResponses}">
                   <responses:ReviewerResponsesView x:Name="ResponsesPanel" DataContext="{Binding Responses}" />
+                </Panel>
+                <Panel x:Name="CorrespondenceHost" IsVisible="{Binding ShowsCorrespondence}">
+                  <correspondence:CorrespondenceView x:Name="CorrespondencePanel" DataContext="{Binding Correspondence}" />
                 </Panel>
               </StackPanel>
 
