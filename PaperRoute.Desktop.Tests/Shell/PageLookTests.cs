@@ -208,6 +208,34 @@ public sealed class PageLookTests : StorageCheckedTests
         CollectionAssert.AreEqual(new[] { "Open Homepage", "Open Portal", "Open Portal" }, written);
     }
 
+    // The shortlist's Add Journal... stands clear of the last row's line, and
+    // a row's Edit... and more button are of one height, level.
+    [TestMethod]
+    public void TheShortlistsButtonsStandClearAndLevel()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = session.Manuscripts.First(item => item.JournalShortlist.Count > 1);
+        Headless.Run(() =>
+        {
+            using PageWindow window = PageWindow.Show(session, null, null, FirstWidth, FirstHeight);
+            window.Go(PageRequest.ManuscriptAt(paper.Id));
+            Settle(window.Board);
+            ItemsControl list = window.Part<ItemsControl>("ShortlistRows");
+            Border last = list.GetVisualDescendants().OfType<Border>().Last(border => border.Classes.Contains("shortlist-row"));
+            Button add = window.Part<Button>("AddJournalButton");
+            double gap = add.TranslatePoint(default, window.Window)!.Value.Y - last.TranslatePoint(new Point(0, last.Bounds.Height), window.Window)!.Value.Y;
+            Assert.IsGreaterThanOrEqualTo(8, gap, "Add Journal... stands clear of the last row's line.");
+            Button edit = last.GetVisualDescendants().OfType<Button>().First(button => button.Name == "EditButton");
+            Button more = last.GetVisualDescendants().OfType<Button>().First(button => button.Name == "MoreButton");
+            Assert.AreEqual(more.Bounds.Height, edit.Bounds.Height, "Edit... and the more button are of one height.");
+            Assert.AreEqual(more.TranslatePoint(default, last)!.Value.Y, edit.TranslatePoint(default, last)!.Value.Y, "They are level.");
+            add.BringIntoView();
+            Settle(window.Board);
+            Pictures.Save(window.Window, "look-shortlist", TestContext);
+            return true;
+        });
+    }
+
     private static double Natural(TextBlock cell)
     {
         var probe = new TextBlock { Text = cell.Text, FontFamily = cell.FontFamily, FontSize = cell.FontSize, FontWeight = cell.FontWeight };
