@@ -118,6 +118,19 @@ public interface IWindowDialogs
         ArgumentNullException.ThrowIfNull(picker);
         return Task.FromResult<string?>(null);
     }
+
+    // == Correspondence & Files: its open pickers (#427, build 12, CORRESPONDENCE) ==
+
+    // The system's open picker of the editor's Browse..., as today's
+    // (AddCorrespondenceForm.vb:311-316): "Select correspondence or
+    // manuscript file", Common documents and All files, one file. The local
+    // path, or null for none chosen.
+    Task<string?> ChooseCorrespondenceFileAsync() => Task.FromResult<string?>(null);
+
+    // The system's open picker of Link Files... and Copy to Library..., as
+    // today's (SubmissionDetailsForm.vb:2063-2116): the title given, All
+    // files, several files. The local paths, or none.
+    Task<IReadOnlyList<string>> ChooseCorrespondenceFilesAsync(string title) => Task.FromResult<IReadOnlyList<string>>([]);
 }
 
 // The dialogs of no window: every member's body, so every answer is Cancel.

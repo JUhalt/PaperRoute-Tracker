@@ -553,7 +553,7 @@ public sealed partial class ReviewerResponsesList : ObservableObject
     // typed into another.
     private bool CanOpen() =>
         CanChange && _submissionId is not null && Editor is null && Export is null &&
-        !_section.IsEditing && !_section.IsEditingDeadline && !_section.Decisions.IsEditing && !_section.IsOverviewDeadlineEditing;
+        !_section.IsEditing && !_section.IsEditingDeadline && !_section.Decisions.IsEditing && !_section.Correspondence.IsEditing && !_section.IsOverviewDeadlineEditing;
 
     private bool CanAdd() => CanOpen() && Submission() is { } submission && (submission.Decisions ?? []).Any(decision => decision is not null);
 
