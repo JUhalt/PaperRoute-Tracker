@@ -80,17 +80,19 @@ public sealed partial class ReusableAuthorEditor : ObservableObject
     // The affiliations, one to a line, or the line saying there are none.
     public string AffiliationsText => Affiliations.Count == 0 ? NoAffiliations : string.Join(Environment.NewLine, Affiliations);
 
-    // The fields as typed now.
+    // The fields as typed now. A box emptied to no text at all (a text box
+    // may give null for it) is the empty text, so it is no edit of an empty
+    // field and Save's checks and trims read a text.
     public AuthorFields Fields => new()
     {
-        GivenName = GivenName,
-        MiddleName = MiddleName,
-        FamilyName = FamilyName,
-        Suffix = Suffix,
-        DisplayNameOverride = DisplayNameOverride,
-        Orcid = Orcid,
+        GivenName = GivenName ?? string.Empty,
+        MiddleName = MiddleName ?? string.Empty,
+        FamilyName = FamilyName ?? string.Empty,
+        Suffix = Suffix ?? string.Empty,
+        DisplayNameOverride = DisplayNameOverride ?? string.Empty,
+        Orcid = Orcid ?? string.Empty,
         IsMe = IsMe,
-        Notes = Notes,
+        Notes = Notes ?? string.Empty,
     };
 
     // Shows the fields given, unedited, with no problem, and the person's

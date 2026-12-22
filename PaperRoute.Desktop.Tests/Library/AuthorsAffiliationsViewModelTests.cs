@@ -564,6 +564,157 @@ public sealed class AuthorsAffiliationsViewModelTests : StorageCheckedTests
         Assert.IsFalse(harness.View.IsAffiliationOpen);
     }
 
+    // Library work that begins while a panel holds edits: Save and Ctrl+S
+    // wait and the line says why, nothing is asked of the library, the edits
+    // stay and the page is not left; once the work has ended Save writes them.
+    [TestMethod]
+    public void WorkThatBeginsWhileAPanelHoldsEditsKeepsThem()
+    {
+        MemorySession session = AuthorBooks.Library(out AuthorLibraryData library).Writable();
+        session.SaveAnswer = SaveOutcome.Saved(null);
+        var harness = new AuthorsHarness(session);
+        AuthorsAffiliationsViewModel view = harness.View;
+        var saving = (ISavingPage)harness.Library;
+
+        harness.SelectPerson("Casey Unused");
+        view.EditAuthorCommand.Execute(null);
+        view.AuthorEditor.FamilyName = "Renamed";
+        Assert.IsTrue(saving.CanSave);
+
+        session.SetWorking(true);
+        Assert.AreEqual(LibrarySaveReport.SavingText, view.WhyNotLine);
+        Assert.IsFalse(view.SaveAuthorCommand.CanExecute(null));
+        Assert.IsFalse(saving.CanSave, "Ctrl+S waits too.");
+        harness.SaveAuthor();
+        saving.SaveAsync().GetAwaiter().GetResult();
+        Assert.AreEqual(0, session.AuthorLibrarySavesAsked, "Nothing is asked of a library that is working.");
+        Assert.AreEqual("Unused", library.Authors[1].FamilyName);
+        Assert.IsTrue(view.IsAuthorOpen);
+        Assert.AreEqual("Renamed", view.AuthorEditor.FamilyName, "The edit is kept.");
+        Assert.IsFalse(((IPage)harness.Library).CanLeaveAsync().Result, "The page is not left with the edit unsaved.");
+
+        session.SetWorking(false);
+        Assert.AreEqual(string.Empty, view.WhyNotLine);
+        Assert.IsTrue(view.SaveAuthorCommand.CanExecute(null));
+        harness.SaveAuthor();
+        Assert.AreEqual("Renamed", library.Authors[1].FamilyName);
+        Assert.IsFalse(view.HoldsEdits);
+        Assert.AreEqual("Casey Renamed", view.SelectedAuthor?.Name);
+    }
+
+    // An affiliation's save that fails (SaveLibrary, :1248-1271): the line
+    // says so, the library is as it was and the panel keeps its edits; a
+    // delete that is not saved puts the affiliation back where it was; and
+    // Save writes the edit once the library can be saved.
+    [TestMethod]
+    public void AFailedAffiliationSaveKeepsTheEditAndAFailedDeletePutsItBack()
+    {
+        MemorySession session = AuthorBooks.Library(out AuthorLibraryData library).Writable();
+        session.SaveAnswer = SaveOutcome.Failed("The disk is full.");
+        var harness = new AuthorsHarness(session);
+        AuthorsAffiliationsViewModel view = harness.View;
+        view.SelectedTabIndex = AuthorsAffiliationsViewModel.AffiliationsTab;
+        harness.Notices.Answer = 0;
+        AffiliationRecord annex = library.Affiliations[2];
+
+        harness.SelectPlace("Annex College");
+        view.EditAffiliationCommand.Execute(null);
+        view.AffiliationEditor.City = "Annexville";
+        harness.SaveAffiliation();
+        Assert.AreEqual("PaperRoute could not save your data: The disk is full.", harness.Notices.Notices.Single());
+        Assert.AreSame(annex, library.Affiliations[2], "The change is taken back.");
+        Assert.AreEqual(string.Empty, annex.City);
+        Assert.IsTrue(view.IsAffiliationOpen);
+        Assert.IsTrue(view.AffiliationEditor.IsEdited);
+        Assert.AreEqual("Annexville", view.AffiliationEditor.City);
+        Assert.IsFalse(view.IsAuthorsTabEnabled, "The other tab still waits.");
+        Assert.IsFalse(((IPage)harness.Library).CanLeaveAsync().Result, "The page is not left with the edit unsaved.");
+
+        view.CancelAffiliationCommand.Execute(null);
+        harness.DeleteAffiliation();
+        Assert.HasCount(1, harness.Notices.Asked);
+        Assert.HasCount(3, library.Affiliations);
+        Assert.AreSame(annex, library.Affiliations[2], "The affiliation is back where it was.");
+        Assert.AreEqual("Annex College", view.SelectedAffiliation?.Text);
+        Assert.HasCount(2, harness.Notices.Notices);
+
+        session.SaveAnswer = SaveOutcome.Saved(null);
+        view.EditAffiliationCommand.Execute(null);
+        view.AffiliationEditor.City = "Annexville";
+        harness.SaveAffiliation();
+        Assert.AreEqual("Annexville", library.Affiliations[2].City);
+        Assert.AreEqual(annex.Id, library.Affiliations[2].Id);
+        Assert.IsFalse(view.IsAffiliationOpen);
+    }
+
+    // The Affiliations tab on a library that cannot be saved: Add and Delete
+    // are off and ask nothing, Edit shows the fields, which cannot be typed
+    // in, and Save and Ctrl+S are off.
+    [TestMethod]
+    public void AReadOnlyLibraryShowsAnAffiliationAndChangesNothing()
+    {
+        MemorySession session = AuthorBooks.Library(out AuthorLibraryData library).Writable(false);
+        session.SaveAnswer = SaveOutcome.Saved(null);
+        var harness = new AuthorsHarness(session);
+        AuthorsAffiliationsViewModel view = harness.View;
+        view.SelectedTabIndex = AuthorsAffiliationsViewModel.AffiliationsTab;
+        harness.Notices.Answer = 0;
+
+        harness.SelectPlace("Annex College");
+        Assert.IsFalse(view.AddAffiliationCommand.CanExecute(null));
+        Assert.IsFalse(view.DeleteAffiliationCommand.CanExecute(null));
+        view.AddAffiliationCommand.Execute(null);
+        Assert.IsFalse(view.IsAffiliationOpen, "Add opens nothing.");
+        harness.DeleteAffiliation();
+        Assert.IsEmpty(harness.Notices.Asked, "Delete asks nothing.");
+
+        view.EditAffiliationCommand.Execute(null);
+        Assert.IsTrue(view.IsAffiliationOpen);
+        Assert.AreEqual("Annex College", view.AffiliationEditor.Institution);
+        Assert.IsTrue(view.AffiliationEditor.IsReadOnly);
+        Assert.IsFalse(view.SaveAffiliationCommand.CanExecute(null));
+        Assert.IsFalse(((ISavingPage)harness.Library).CanSave);
+        harness.SaveAffiliation();
+        Assert.HasCount(3, library.Affiliations);
+        Assert.AreEqual(0, session.AuthorLibrarySavesAsked);
+    }
+
+    // A box a view emptied to no text at all (a text box may give null for
+    // its text) is an empty box: no edit of an empty field, and Save checks
+    // it and writes it as the empty text, for a person and for an affiliation.
+    [TestMethod]
+    public void ABoxEmptiedToNoTextIsAnEmptyBox()
+    {
+        MemorySession session = AuthorBooks.Library(out AuthorLibraryData library).Writable();
+        session.SaveAnswer = SaveOutcome.Saved(null);
+        var harness = new AuthorsHarness(session);
+        AuthorsAffiliationsViewModel view = harness.View;
+
+        view.AddAuthorCommand.Execute(null);
+        view.AuthorEditor.MiddleName = null!;
+        Assert.IsFalse(view.AuthorEditor.IsEdited, "An empty box emptied again is no edit.");
+        view.AuthorEditor.GivenName = "Morgan";
+        view.AuthorEditor.Notes = null!;
+        view.AuthorEditor.Orcid = null!;
+        harness.SaveAuthor();
+        AuthorRecord added = library.Authors.Single(author => author.GivenName == "Morgan");
+        Assert.AreEqual(string.Empty, added.MiddleName);
+        Assert.AreEqual(string.Empty, added.Notes);
+        Assert.AreEqual(string.Empty, added.Orcid);
+
+        view.SelectedTabIndex = AuthorsAffiliationsViewModel.AffiliationsTab;
+        view.AddAffiliationCommand.Execute(null);
+        view.AffiliationEditor.Department = null!;
+        Assert.IsFalse(view.AffiliationEditor.IsEdited);
+        view.AffiliationEditor.Institution = null!;
+        harness.SaveAffiliation();
+        Assert.AreEqual("Please enter the institution or organization.", view.AffiliationEditor.InstitutionProblem);
+        view.AffiliationEditor.Institution = "New College";
+        view.AffiliationEditor.City = null!;
+        harness.SaveAffiliation();
+        Assert.AreEqual("New College", library.Affiliations.Single(affiliation => affiliation.Institution == "New College").DisplayName);
+    }
+
     // The rules alone: the counts of the in-use rules (CountAuthorUsage and
     // CountAffiliationUsage, :1202-1245) and a person's affiliations.
     [TestMethod]

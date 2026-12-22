@@ -66,14 +66,14 @@ public static class AuthorsRules
         return new AuthorRecord
         {
             Id = source?.Id ?? Guid.NewGuid(),
-            GivenName = fields.GivenName.Trim(),
-            MiddleName = fields.MiddleName.Trim(),
-            FamilyName = fields.FamilyName.Trim(),
-            Suffix = fields.Suffix.Trim(),
-            DisplayNameOverride = fields.DisplayNameOverride.Trim(),
+            GivenName = Trimmed(fields.GivenName),
+            MiddleName = Trimmed(fields.MiddleName),
+            FamilyName = Trimmed(fields.FamilyName),
+            Suffix = Trimmed(fields.Suffix),
+            DisplayNameOverride = Trimmed(fields.DisplayNameOverride),
             Orcid = OrcidIdentifierService.Normalize(fields.Orcid),
             OrcidLastCheckedUtc = source?.OrcidLastCheckedUtc,
-            Notes = fields.Notes.Trim(),
+            Notes = Trimmed(fields.Notes),
             IsMe = fields.IsMe,
         };
     }
@@ -108,14 +108,18 @@ public static class AuthorsRules
         return new AffiliationRecord
         {
             Id = source?.Id ?? Guid.NewGuid(),
-            Institution = fields.Institution.Trim(),
-            Department = fields.Department.Trim(),
-            City = fields.City.Trim(),
-            Region = fields.Region.Trim(),
-            Country = fields.Country.Trim(),
-            Notes = fields.Notes.Trim(),
+            Institution = Trimmed(fields.Institution),
+            Department = Trimmed(fields.Department),
+            City = Trimmed(fields.City),
+            Region = Trimmed(fields.Region),
+            Country = Trimmed(fields.Country),
+            Notes = Trimmed(fields.Notes),
         };
     }
+
+    // A box's text trimmed, as today's Save trims it; a box a view emptied to
+    // no text at all (a text box may give null for it) is the empty text.
+    private static string Trimmed(string? text) => string.IsNullOrWhiteSpace(text) ? string.Empty : text.Trim();
 
     public static AffiliationFields FieldsOf(AffiliationRecord? record) => record is null
         ? new AffiliationFields()

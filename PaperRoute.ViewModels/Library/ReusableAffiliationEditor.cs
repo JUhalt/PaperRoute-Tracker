@@ -51,14 +51,16 @@ public sealed partial class ReusableAffiliationEditor : ObservableObject
 
     public bool HasInstitutionProblem => InstitutionProblem.Length > 0;
 
+    // The fields as typed now; a box emptied to no text at all is the empty
+    // text (ReusableAuthorEditor.Fields).
     public AffiliationFields Fields => new()
     {
-        Institution = Institution,
-        Department = Department,
-        City = City,
-        Region = Region,
-        Country = Country,
-        Notes = Notes,
+        Institution = Institution ?? string.Empty,
+        Department = Department ?? string.Empty,
+        City = City ?? string.Empty,
+        Region = Region ?? string.Empty,
+        Country = Country ?? string.Empty,
+        Notes = Notes ?? string.Empty,
     };
 
     public void Load(AffiliationFields fields)
