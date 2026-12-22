@@ -78,10 +78,13 @@ internal static class TargetSurfaceCatalog
 
         // == Journals, the checklist and metric rows (#431, build 16, JOURNALROWS): Page/Journals/Detail/ListRows ==
         // The panel on the example's journal with a checklist, a new
-        // requirement row open and one of its metrics open for editing.
+        // requirement row open and one of its metrics open for editing. The
+        // window is tall enough to show both sections under the fields: at the
+        // usual 800 the sweeps drew only the fields above them.
         new TargetSurface("Page/Journals/Detail/ListRows", ExampleLibrary, typeof(PaperRoute.Desktop.Journals.JournalsView), Journals.JournalRowsSurfaces.View)
         {
             State = "rows",
+            Height = Journals.JournalRowsSurfaces.Height,
         },
 
         // == Deadlines (#432): Page/Deadlines/... ==

@@ -193,9 +193,6 @@ M:ManuscriptPipeline.Services.WorkflowHelpCatalog.get_ReadinessRequirementTitle;
 T:ManuscriptPipeline.Models.JournalFact;in memory only: auto-properties with defaults (key, label, value, link, source, year, dates, entered by you); no methods, no I/O (Models\JournalFact.vb); the Journals page's facts and metrics rows
 T:ManuscriptPipeline.Services.JournalFactDefinition;in memory only: six read-only properties set by its constructor (key, label, group, definition, where it is published, usual source); no I/O (Services\JournalFactCatalog.vb:16-35); the metric row's choices
 #
-# == Journal rows: the checklist and the facts and metrics (#431, build 16, JOURNALROWS) ==
-
-#
 # == Versions tab: managed copies (#426, build 11, VERSIONS) ==
 M:ManuscriptPipeline.Services.ManuscriptVersionService.CreateVersion(ManuscriptPipeline.Models.Manuscript,System.String,System.String,System.String,System.Boolean,System.Nullable{System.Guid},System.Nullable{System.Guid},System.Nullable{System.Int32},System.Boolean,System.Nullable{System.DateTime});Add Version in the Versions section (VersionsSection.Apply, as ManuscriptVersionHistoryControl.AddVersion): checks its arguments, makes a ManuscriptVersion (CoreIds.NewId, CoreClock, ChronologyProvenanceService.StampCreated) and adds it to the manuscript given, the working copy, in memory; the path is kept as a string, and the managed copy is made only by the repository's save; no I/O (Services\ManuscriptVersionService.vb)
 M:ManuscriptPipeline.Services.ManuscriptVersionService.DeleteVersion(ManuscriptPipeline.Models.Manuscript,System.Guid);Delete Version after its question (VersionsSection): refuses a version a Submission Packet uses, removes the version from the working copy's list and moves Current to the newest left, in memory; its file is moved aside only by the repository's save; no I/O (Services\ManuscriptVersionService.vb)

@@ -70,6 +70,11 @@ internal static class JournalRowBooks
 // metrics open for editing.
 internal static class JournalRowsSurfaces
 {
+    // The window's height for this surface: the panel's fields, the
+    // checklist with a row open and the facts with a metric open, all drawn,
+    // so the sweeps judge the rows and not only the fields above them.
+    public const double Height = 2520;
+
     public static Desktop.Journals.JournalsView View(ILibrarySession? session)
     {
         JournalsViewModel page = JournalsSurfaces.Model(session ?? throw new InvalidOperationException("The Journals page needs a library."), detail: false);
