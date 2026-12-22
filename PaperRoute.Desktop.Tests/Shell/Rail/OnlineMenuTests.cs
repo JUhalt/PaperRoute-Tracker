@@ -139,6 +139,7 @@ public sealed class OnlineMenuTests : StorageCheckedTests
                 foreach (bool turnOn in new[] { true, false })
                 {
                     board.Click(online);
+                    Assert.IsTrue(menu.IsOpen, $"The menu did not open, rail collapsed {collapsed}, offline {OnlineAccess.IsWorkingOffline}.");
                     string before = $"checked {workOffline.IsChecked}";
                     if (turnOn)
                     {
@@ -290,12 +291,14 @@ public sealed class OnlineMenuTests : StorageCheckedTests
                 foreach (string rail in new[] { "expanded", "collapsed" })
                 {
                     board.Click(Online(board));
+                    Assert.IsTrue(Menu(Online(board)).IsOpen, $"The menu did not open: {rail}, {theme}.");
                     Easing.WaitUntilSteady(board.Window);
                     Pictures.Save(board.Window, $"online-menu-{rail}-{theme}", TestContext);
                     board.Press(Key.Escape);
                     board.Shell.ToggleRailCommand.Execute(null);
                     board.Shell.WorkOfflineItem.Command.Execute(null);
                     Assert.IsTrue(BoardWindow.WaitFor(() => board.Shell.WorkOfflineItem.IsChecked == (rail == "expanded"), s_limit), "Work Offline did not follow.");
+                    Dispatcher.UIThread.RunJobs();
                 }
 
                 ThemeCase.Light.Apply(Application.Current!);
