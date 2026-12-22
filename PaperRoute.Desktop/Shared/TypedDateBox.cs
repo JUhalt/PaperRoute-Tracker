@@ -41,7 +41,6 @@ public class TypedDateBox : CalendarDatePicker
 
     private bool _isAttached;
 
-    private bool _enter;
     private bool _dayChosen;
     private KeyEventArgs? _calendarKey;
 
@@ -53,7 +52,7 @@ public class TypedDateBox : CalendarDatePicker
     public TypedDateBox()
     {
         AddHandler(KeyDownEvent, OnKeyGoingDown, RoutingStrategies.Tunnel);
-        AddHandler(KeyDownEvent, OnKeyPassed, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(KeyDownEvent, OnKeyPassed, RoutingStrategies.Bubble);
         AddHandler(RequestBringIntoViewEvent, OnBringIntoView);
         CalendarClosed += OnCalendarHasClosed;
     }
@@ -289,27 +288,35 @@ public class TypedDateBox : CalendarDatePicker
         },
         DispatcherPriority.Background);
 
-    // Enter in the text: the toolkit would read the text and keep the key.
+    // Enter in the text: the toolkit would read the text and keep the key,
+    // so it goes on from the box itself, down the window's route once more,
+    // where a library save's wait holds it as it holds any key.
     private void OnKeyGoingDown(object? sender, KeyEventArgs e)
     {
-        _enter = !e.Handled && e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && !IsDropDownOpen
-            && _typed is not null && e.Source is Visual source && _field is not null
-            && (ReferenceEquals(source, _field) || _field.IsVisualAncestorOf(source));
-        if (_enter)
+        if (e.Handled || e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None || IsDropDownOpen || _typed is not { } typed
+            || _field is null || e.Source is not Visual source
+            || !(ReferenceEquals(source, _field) || _field.IsVisualAncestorOf(source)))
         {
-            _typed!.Take();
-            e.Handled = true;
+            return;
         }
+
+        e.Handled = true;
+        typed.Take();
+        RaiseEvent(new KeyEventArgs
+        {
+            RoutedEvent = KeyDownEvent,
+            Source = this,
+            Key = e.Key,
+            KeyModifiers = e.KeyModifiers,
+            PhysicalKey = e.PhysicalKey,
+            KeySymbol = e.KeySymbol,
+            KeyDeviceType = e.KeyDeviceType,
+        });
     }
 
     private void OnKeyPassed(object? sender, KeyEventArgs e)
     {
-        if (_enter)
-        {
-            _enter = false;
-            e.Handled = false;
-        }
-        else if (ReferenceEquals(_calendarKey, e))
+        if (ReferenceEquals(_calendarKey, e))
         {
             _calendarKey = null;
             e.Handled = true;
