@@ -138,6 +138,42 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
         return file is null ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(file);
     }
 
+    // == Reviewer Responses: Export Markdown's save picker (#427, build 12, REVIEWS) ==
+
+    // The system's save picker, which asks before it replaces a file, with
+    // today's title, two filters and name (ReviewerResponseExportForm.vb:55-62).
+    public async Task<string?> ChooseReviewerResponsesFileAsync(string suggestedName)
+    {
+        if (!Owner.IsVisible)
+        {
+            return null;
+        }
+
+        Avalonia.Platform.Storage.IStorageFile? file = await Owner.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        {
+            Title = ViewModels.ManuscriptPage.Submissions.Responses.ResponseTexts.PickerTitle,
+            SuggestedFileName = suggestedName,
+            DefaultExtension = "md",
+            FileTypeChoices =
+            [
+                new Avalonia.Platform.Storage.FilePickerFileType(ViewModels.ManuscriptPage.Submissions.Responses.ResponseTexts.MarkdownFiles)
+                {
+                    Patterns = ["*.md"],
+                    AppleUniformTypeIdentifiers = ["net.daringfireball.markdown"],
+                    MimeTypes = ["text/markdown"],
+                },
+                new Avalonia.Platform.Storage.FilePickerFileType(ViewModels.ManuscriptPage.Submissions.Responses.ResponseTexts.TextFiles)
+                {
+                    Patterns = ["*.txt"],
+                    AppleUniformTypeIdentifiers = ["public.plain-text"],
+                    MimeTypes = ["text/plain"],
+                },
+            ],
+            ShowOverwritePrompt = true,
+        });
+        return file is null ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(file);
+    }
+
     // == Export: Publication & CV, BibTeX, RIS, Excel and the import template's save picker (#434, build 19, EXPORT) ==
 
     // The system's save picker, which asks before it replaces a file, with

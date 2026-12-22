@@ -1,6 +1,258 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-  <!-- The rules of the Insights page (#433) alone, empty until it is built. The shared families (Button, Card, Pill, Chip, Tabs, Inputs; page-title) come first; brushes only as DynamicResource tokens. -->
+  <!-- The rules of the Insights page (#433) alone. The shared families (Button, Card, Pill, Chip, Tabs, Inputs; page-title) come first; brushes only as DynamicResource tokens. Every rule names an insights- class, so no other page is styled from this file. -->
+
+  <!-- The page's line under its title (CreatePageFrame): SecondaryText, 4 px above and 12 below. -->
+  <Style Selector="TextBlock.insights-description">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Margin" Value="0,4,0,12" />
+  </Style>
+
+  <!-- The four figures (CreateStatTile, Form1.Insights.vb:418-455): tiles at least 150 wide, 10 apart, wrapping; the number large and bold, a median's in the accent; the caption under it. -->
+  <Style Selector="ItemsControl.insights-glance">
+    <Setter Property="Margin" Value="0,0,0,4" />
+  </Style>
+  <Style Selector="Border.card.compact.insights-tile">
+    <Setter Property="MinWidth" Value="150" />
+    <Setter Property="Margin" Value="0,0,10,6" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+  </Style>
+  <Style Selector="TextBlock.insights-value">
+    <Setter Property="FontSize" Value="{DynamicResource BrandFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.insights-value.median">
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="TextBlock.insights-caption">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+
+  <!-- The scope line and the waiting line: SecondaryText, 6 px above what follows (:195-222). -->
+  <Style Selector="StackPanel.insights-scope">
+    <Setter Property="Margin" Value="0,0,0,6" />
+  </Style>
+  <Style Selector="TextBlock.insights-scope-text">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.insights-status">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Margin" Value="0,0,0,6" />
+  </Style>
+
+  <!-- The note under the page (:228-236): SecondaryText, 8 px above. -->
+  <Style Selector="TextBlock.insights-footnote">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
+
+  <!--
+    The two tables, with the faces of today's page grid (CreatePageGrid,
+    Form1.Shell.vb:1653-1691), as the Library's table has them: the heading
+    row HeaderBackground, each heading SecondaryText in Bold, 6 px all round,
+    its sort glyph at its right; rows CardBackground with PrimaryText, the
+    text 6 px in from each side and 7 above and below, one SubtleBorder line
+    under each; the selected row AccentMutedBackground (under a contrast
+    theme the selection pair); focus a 2 px AccentSecondary ring.
+  -->
+  <Style Selector="Border.insights-table">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+  </Style>
+  <Style Selector="Border.insights-heading-row">
+    <Setter Property="Background" Value="{DynamicResource HeaderBackgroundBrush}" />
+  </Style>
+  <Style Selector="Button.insights-heading">
+    <Setter Property="Background" Value="{DynamicResource HeaderBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Padding" Value="6" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource AccentSecondaryBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.insights-heading /template/ ContentPresenter#PART_ContentPresenter, Button.insights-heading:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.insights-heading:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource HeaderBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+  <!-- A heading wraps to a second line where its column is narrower than its words, as the grid's headings grew (ColumnHeadersHeightSizeMode.AutoSize). -->
+  <Style Selector="TextBlock.insights-heading-text">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="MaxLines" Value="2" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.insights-heading-text.number">
+    <Setter Property="TextAlignment" Value="Right" />
+  </Style>
+  <Style Selector="Path.insights-sort-glyph">
+    <Setter Property="Fill" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+
+  <Style Selector="ListBox.insights-table">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="ListBox.insights-table ListBoxItem, ListBox.insights-chart ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource AccentSecondaryBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ListBox.insights-table ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, ListBox.insights-table ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter, ListBox.insights-chart ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, ListBox.insights-chart ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="ListBox.insights-table ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <!-- A route under the pointer takes the heading's colour, as RouteMapChart's hot row (:637-639). -->
+  <Style Selector="ListBox.insights-chart ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource HeaderBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="ListBox.insights-table ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.insights-table ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.insights-table ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, ListBox.insights-table ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter, ListBox.insights-chart ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.insights-chart ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.insights-chart ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, ListBox.insights-chart ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <!-- Under a contrast theme AccentMutedBackground is the window colour, so a table's selected row takes the selection pair (Contrast.axaml). The Route Map's keeps the window colour, where its routes' fills stay seen, and shows its choice by the accent edge below. -->
+  <Style Selector=":is(TopLevel).contrast ListBox.insights-table ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.insights-table ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.insights-table ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.insights-table ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.insights-cell">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Margin" Value="6,7" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="1" />
+  </Style>
+  <Style Selector="TextBlock.insights-cell.number">
+    <Setter Property="TextAlignment" Value="Right" />
+  </Style>
+  <Style Selector="TextBlock.empty.insights-empty">
+    <Setter Property="Margin" Value="12,24,12,0" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <!-- The Route Map's card (:573-598): 16 by 12 inside, 14 below. -->
+  <Style Selector="Border.card.insights-map">
+    <Setter Property="Padding" Value="16,12,16,14" />
+  </Style>
+  <Style Selector="TextBlock.insights-map-summary">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,0,12,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ItemsControl.insights-legend">
+    <Setter Property="Margin" Value="0,10,0,0" />
+  </Style>
+  <Style Selector="StackPanel.insights-legend-item">
+    <Setter Property="Spacing" Value="6" />
+    <Setter Property="Margin" Value="0,0,20,4" />
+  </Style>
+  <Style Selector=":is(Control).insights-swatch">
+    <Setter Property="Width" Value="12" />
+    <Setter Property="Height" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.insights-legend-text">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector=":is(Control).insights-map-headings">
+    <Setter Property="Margin" Value="0,12,0,0" />
+  </Style>
+  <Style Selector="TextBlock.insights-map-heading">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Margin" Value="8,0" />
+  </Style>
+  <Style Selector="TextBlock.insights-map-heading.number">
+    <Setter Property="TextAlignment" Value="Right" />
+  </Style>
+  <Style Selector="ListBox.insights-chart">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <!-- The selected route's 3 px accent edge at its left (RouteMapChart, :644-648), in every theme. -->
+  <Style Selector="Border.insights-route-mark">
+    <Setter Property="Width" Value="3" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="ListBox.insights-chart ListBoxItem:selected Border.insights-route-mark">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="StackPanel.insights-route-title">
+    <Setter Property="Margin" Value="8,7" />
+  </Style>
+  <Style Selector="TextBlock.insights-route-name">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="1" />
+  </Style>
+  <Style Selector="TextBlock.insights-route-brief">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="1" />
+  </Style>
+  <Style Selector="TextBlock.insights-route-days">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,0,8,0" />
+  </Style>
+  <Style Selector="TextBlock.insights-map-note">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Margin" Value="0,10,0,0" />
+  </Style>
 
 </Styles>

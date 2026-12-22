@@ -1,0 +1,211 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Submissions.Responses"
+             xmlns:local="using:PaperRoute.Desktop.ManuscriptPage.Submissions.Responses"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Submissions.Responses.ReviewerResponsesView"
+             x:DataType="vm:ReviewerResponsesList">
+  <!--
+    The selected submission's Reviewer Responses tab (#427, build 12,
+    REVIEWS; target map row 21), in place of today's inline matrix
+    (ReviewerResponseMatrixForm.vb, inline): Show status beside the count,
+    why a step was refused, the list of comments above the selected one's
+    details (inline, today's list sits above its details), then Add
+    Comment..., Edit..., Remove, Move Up and Move Down, today's line about
+    saving, and Export Markdown.... A row reads as today's drawn row: the
+    status as a pill in its tone, the reviewer and round in bold, then the
+    comment. Add Comment... and Edit... open the reviewer comment editor
+    (ResponseEditorView) in place of the list, as today's modal window
+    stood over it; Export Markdown... opens the export panel in its place
+    (target map rows 92 and 93). A double-click on a row edits it, as today;
+    Esc closes the export panel, as today's window's Cancel; where the
+    keyboard goes is the view's code (ReviewerResponsesView.axaml.cs).
+  -->
+  <StackPanel x:Name="Responses" Margin="0,8,0,0">
+
+    <StackPanel x:Name="ResponsesMatrix" IsVisible="{Binding ShowsList}">
+      <!-- The filter row (:93-112): the label, the list of statuses, then the count at the right. -->
+      <Grid x:Name="ResponseFilterRow" ColumnDefinitions="Auto,200,*" Margin="0,0,0,8">
+        <TextBlock x:Name="ResponseFilterLabel" Grid.Column="0" Classes="submissions-label"
+                   Text="{x:Static vm:ResponseTexts.FilterLabel}" />
+        <ComboBox x:Name="ResponseFilterBox" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                  ItemsSource="{Binding Filters}"
+                  SelectedItem="{Binding SelectedFilter, Mode=TwoWay}"
+                  AutomationProperties.Name="{x:Static vm:ResponseTexts.FilterName}"
+                  AutomationProperties.AutomationId="Manuscript.Responses.Filter">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ResponseStatusChoice">
+              <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+          <TextBlock x:Name="ResponseCount" Classes="submissions-dates" HorizontalAlignment="Right"
+                     Text="{Binding CountText}"
+                     AutomationProperties.LiveSetting="Polite" />
+          <TextBlock x:Name="ResponseAddressed" Classes="submissions-dates" HorizontalAlignment="Right"
+                     Text="{Binding AddressedText}"
+                     IsVisible="{Binding HasAddressedText}" />
+        </StackPanel>
+      </Grid>
+
+      <TextBlock x:Name="ResponseMessage" Classes="submissions-message"
+                 Text="{Binding Message}"
+                 IsVisible="{Binding HasMessage}"
+                 AutomationProperties.LiveSetting="Assertive" />
+
+      <!-- The list's hint when it shows nothing (EmptyHint, :59-69). -->
+      <TextBlock x:Name="ResponseHint" Classes="submissions-info"
+                 Text="{Binding Hint}"
+                 IsVisible="{Binding HasHint}"
+                 AutomationProperties.LiveSetting="Polite" />
+
+      <!-- The list, then its details under it (:114-145). -->
+      <ListBox x:Name="ResponseList" Classes="submissions-list"
+               Margin="0"
+               MinHeight="72"
+               ItemsSource="{Binding Rows}"
+               SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+               IsVisible="{Binding HasRows}"
+               AutomationProperties.Name="{x:Static vm:ResponseTexts.ListName}"
+               AutomationProperties.AutomationId="Manuscript.Responses.List">
+        <!-- The row's item, which a screen reader reads, takes today's list text. -->
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem" x:DataType="vm:ResponseRow">
+            <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+          </Style>
+        </ListBox.Styles>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:ResponseRow">
+            <StackPanel Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Border Classes="pill"
+                        Classes.warning="{Binding IsUnresolved}"
+                        Classes.accent="{Binding IsInProgress}"
+                        Classes.success="{Binding IsAddressed}"
+                        Classes.neutral="{Binding IsNotApplicable}">
+                  <TextBlock Text="{Binding StatusText}" />
+                </Border>
+                <TextBlock Classes="submissions-journal" VerticalAlignment="Center" Text="{Binding Who}" />
+              </StackPanel>
+              <TextBlock Classes="submissions-dates" Text="{Binding Comment}" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBox x:Name="ResponseDetails" Margin="0,8,0,0"
+               MinHeight="96"
+               IsReadOnly="True"
+               TextWrapping="Wrap"
+               Text="{Binding DetailsText, Mode=OneWay}"
+               IsVisible="{Binding HasRows}"
+               AutomationProperties.Name="{x:Static vm:ResponseTexts.DetailsName}"
+               AutomationProperties.AutomationId="Manuscript.Responses.Details" />
+
+      <!-- The actions row (:147-160). -->
+      <WrapPanel x:Name="ResponseButtons" Classes="submissions-buttons" Margin="0,10,0,0">
+        <Button x:Name="AddResponseButton"
+                Content="{x:Static vm:ResponseTexts.AddText}"
+                Command="{Binding AddCommand}"
+                ToolTip.Tip="{Binding WhyNoWrite}"
+                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.Name="{x:Static vm:ResponseTexts.AddName}"
+                AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                AutomationProperties.AutomationId="Manuscript.Responses.Add" />
+        <Button x:Name="EditResponseButton"
+                Content="{x:Static vm:ResponseTexts.EditText}"
+                Command="{Binding EditCommand}"
+                ToolTip.Tip="{Binding WhyNoWrite}"
+                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.Name="{x:Static vm:ResponseTexts.EditName}"
+                AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                AutomationProperties.AutomationId="Manuscript.Responses.Edit" />
+        <Button x:Name="RemoveResponseButton"
+                Content="{x:Static vm:ResponseTexts.RemoveText}"
+                Command="{Binding RemoveCommand}"
+                ToolTip.Tip="{Binding WhyNoWrite}"
+                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.Name="{x:Static vm:ResponseTexts.RemoveName}"
+                AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                AutomationProperties.AutomationId="Manuscript.Responses.Remove" />
+        <Button x:Name="MoveUpResponseButton"
+                Content="{x:Static vm:ResponseTexts.MoveUpText}"
+                Command="{Binding MoveUpCommand}"
+                ToolTip.Tip="{Binding WhyNoWrite}"
+                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.Name="{x:Static vm:ResponseTexts.MoveUpName}"
+                AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                AutomationProperties.AutomationId="Manuscript.Responses.MoveUp" />
+        <Button x:Name="MoveDownResponseButton"
+                Content="{x:Static vm:ResponseTexts.MoveDownText}"
+                Command="{Binding MoveDownCommand}"
+                ToolTip.Tip="{Binding WhyNoWrite}"
+                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.Name="{x:Static vm:ResponseTexts.MoveDownName}"
+                AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                AutomationProperties.AutomationId="Manuscript.Responses.MoveDown" />
+      </WrapPanel>
+      <TextBlock x:Name="ResponseSaveNote" Classes="submissions-info"
+                 Text="{x:Static vm:ResponseTexts.SaveNote}" />
+      <WrapPanel x:Name="ResponseFooter" Classes="submissions-buttons">
+        <Button x:Name="ExportResponsesButton"
+                Content="{x:Static vm:ResponseTexts.ExportText}"
+                Command="{Binding OpenExportCommand}"
+                ToolTip.Tip="{Binding WhyNoExport}"
+                ToolTip.ServiceEnabled="{Binding WhyNoExport, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.HelpText="{Binding WhyNoExport}"
+                AutomationProperties.AutomationId="Manuscript.Responses.Export" />
+      </WrapPanel>
+    </StackPanel>
+
+    <!-- Add / Edit Reviewer Comment (ReviewerResponseItemForm.vb), in place of the list. -->
+    <Border x:Name="ResponseEditorHost" Classes="submissions-editor" IsVisible="{Binding IsEditing}">
+      <local:ResponseEditorView x:Name="ResponseEditorPart" DataContext="{Binding Editor}" />
+    </Border>
+
+    <!-- Export Reviewer Responses (ReviewerResponseExportForm.vb), in place of the list. -->
+    <Border x:Name="ResponseExportHost" Classes="submissions-editor" IsVisible="{Binding IsExporting}">
+      <ContentControl x:Name="ResponseExportContent" Content="{Binding Export}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="vm:ResponseExport">
+            <StackPanel x:Name="ResponseExportPanel">
+              <TextBlock x:Name="ResponseExportHeading" Classes="submissions-heading" Text="{Binding Heading}"
+                         AutomationProperties.HeadingLevel="3"
+                         AutomationProperties.LiveSetting="Polite" />
+              <TextBlock x:Name="ResponseExportIntro" Classes="submissions-info" Text="{x:Static vm:ResponseTexts.ExportIntro}" />
+              <TextBox x:Name="ResponseMarkdownBox"
+                       Height="320"
+                       Text="{Binding Markdown, Mode=TwoWay}"
+                       AcceptsReturn="True"
+                       AcceptsTab="False"
+                       TextWrapping="NoWrap"
+                       ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                       ScrollViewer.VerticalScrollBarVisibility="Auto"
+                       AutomationProperties.Name="{x:Static vm:ResponseTexts.ExportBoxName}"
+                       AutomationProperties.AutomationId="Manuscript.Responses.Markdown" />
+              <TextBlock x:Name="ResponseExportMessage" Classes="submissions-problem"
+                         Text="{Binding Message}"
+                         IsVisible="{Binding HasMessage}"
+                         AutomationProperties.LiveSetting="Assertive" />
+              <StackPanel Classes="submissions-editor-buttons" Margin="0,12,0,0">
+                <Button x:Name="ResponseSaveMarkdown" Classes="primary"
+                        Content="{x:Static vm:ResponseTexts.SaveMarkdownText}"
+                        Command="{Binding SaveMarkdownCommand}"
+                        AutomationProperties.AutomationId="Manuscript.Responses.SaveMarkdown" />
+                <Button x:Name="ResponseExportClose"
+                        Content="{x:Static vm:ResponseTexts.CloseText}"
+                        Command="{Binding CloseCommand}"
+                        AutomationProperties.AutomationId="Manuscript.Responses.ExportClose" />
+              </StackPanel>
+            </StackPanel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+    </Border>
+  </StackPanel>
+</UserControl>

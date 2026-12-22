@@ -100,6 +100,14 @@ public interface IWindowDialogs
     // null for none chosen.
     Task<string?> ChooseCalendarFileAsync(string suggestedName) => Task.FromResult<string?>(null);
 
+    // == Reviewer Responses: Export Markdown's save picker (#427, build 12, REVIEWS) ==
+
+    // The system's save picker for the reviewer responses' Markdown, as
+    // today's (ReviewerResponseExportForm.vb:55-62): "Save Reviewer
+    // Responses", Markdown and Text files, the name given, asking before it
+    // replaces a file. The path, or null for none chosen.
+    Task<string?> ChooseReviewerResponsesFileAsync(string suggestedName) => Task.FromResult<string?>(null);
+
     // == Export: Publication & CV, BibTeX, RIS, Excel and the import template's save picker (#434, build 19, EXPORT) ==
 
     // The system's save picker for an export, with today's title, name and
