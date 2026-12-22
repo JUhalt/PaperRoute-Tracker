@@ -23,6 +23,8 @@ Every journal you have submitted to, with your submissions there, how many were 
 
 Choose a column's heading to sort by it, and choose it again to sort the other way. Press **Enter**, or double-click a journal, to see the manuscripts you sent there on **Your Routes**. A line above the list then says "Showing manuscripts sent to ..."; choose **Show all** to see every manuscript again.
 
+In a window too narrow for every column, scroll the table sideways, and **Your Routes** the same way: drag the bar at its foot, hold Shift and turn the mouse wheel, move two fingers sideways on a trackpad, or press Left or Right on a row. The headings move with their columns.
+
 With no submissions recorded, the page says so: record one on a manuscript's Submissions section, and your history with each journal appears here.
 
 ### Your Routes
