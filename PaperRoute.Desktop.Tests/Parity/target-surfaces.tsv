@@ -36,7 +36,8 @@ Page/Journals/Detail/ListRows	75,76	#431	planned	5b: Add / Edit Requirement (75)
 Page/Deadlines	7	#432	built	5a: Deadlines (7) stays the Deadlines page	Export Calendar... (part of 7) built with DEADLINEREMIND, through the system's save picker; Add and Edit Reminder (50) and Mark Published (46) have rows of their own.
 Page/Deadlines/Postpone	49	#432	built	5b: Postpone / Set Deadline (49) becomes inline editing in the Deadlines row
 Page/Deadlines/Reminder	50	#432	built	5b: Add / Edit Reminder (50) becomes an add row and in-row editing on the Deadlines page	Built with DEADLINEREMIND; the manuscript is shown but off when editing, as today; Delete Reminder... is new (today has none), asked first.
-Page/Insights	8,14	#433	planned	5a: Insights (8), Your Citations (14) become the Insights page
+# == Insights (#433, build 18, INSIGHTS) ==
+Page/Insights	8,14	#433	built	5a: Insights (8), Your Citations (14) become the Insights page	Built with INSIGHTS: the figures, Your Journals, Your Routes and the Route Map, whose route opens on the manuscript page's Route section; Your Citations (14) is CITATIONS' (part of #422) and Pipeline Report... is Part/Report's, with no tab or button until then.
 # == Import & Export (#434, build 19, IEBACKUP) ==
 Page/ImportExport	9	#434	built	5a: Import & Export (9) stays the Import & Export page
 Page/ImportExport/Export	41,43	#434	planned	5b: Publication & CV Export (43) becomes one Export panel; 5c: Choose manuscripts to export (41) merges into it
