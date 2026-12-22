@@ -3,6 +3,8 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Data;
+using Avalonia.Headless;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace PaperRoute.Desktop.Tests;
@@ -28,6 +30,9 @@ namespace PaperRoute.Desktop.Tests;
 // runs, and marks the window steady.
 internal static class Easing
 {
+    // Rounds of drawing and waiting, and frames in each drawing.
+    private const int Rounds = 5;
+    private const int Frames = 5;
     private static readonly TimeSpan s_limit = TimeSpan.FromSeconds(10);
     private static readonly object s_lock = new();
     private static readonly ConditionalWeakTable<AvaloniaObject, object> s_watched = [];
@@ -49,15 +54,47 @@ internal static class Easing
 
     // Waits in a running dispatcher loop until no transition runs in the
     // window, then marks it steady: what was eased before now has its end
-    // value. Fails if a transition still runs after ten seconds.
+    // value. Frames are drawn before the wait and again after it, and the
+    // wait is made again when those started an easing: what a closed menu or
+    // panel uncovers is found under the pointer only once a frame without it
+    // has been drawn, and its hover would else begin to ease in the picture's
+    // own frames. Fails if a transition still runs after ten seconds, or if
+    // the frames go on starting easings.
     public static void WaitUntilSteady(Window window)
     {
         ArgumentNullException.ThrowIfNull(window);
-        bool steady = BoardWindow.WaitFor(() => Running(window).Count == 0, s_limit);
-        Assert.IsTrue(steady, $"A transition still ran in the window after {s_limit.TotalSeconds} s:" + Environment.NewLine + string.Join(Environment.NewLine, Running(window)));
-        lock (s_lock)
+        IReadOnlyList<string> unsteady = [];
+        for (int round = 0; round < Rounds; round++)
         {
-            s_steady.AddOrUpdate(window, new StrongBox<long>(s_writes));
+            DrawFrames();
+            bool steady = BoardWindow.WaitFor(() => Running(window).Count == 0, s_limit);
+            Assert.IsTrue(steady, $"A transition still ran in the window after {s_limit.TotalSeconds} s:" + Environment.NewLine + string.Join(Environment.NewLine, Running(window)));
+            lock (s_lock)
+            {
+                s_steady.AddOrUpdate(window, new StrongBox<long>(s_writes));
+            }
+
+            DrawFrames();
+            unsteady = Unsteady(window);
+            if (unsteady.Count == 0)
+            {
+                return;
+            }
+        }
+
+        Assert.Fail($"Each of {Rounds} waits was followed by frames that started an easing:" + Environment.NewLine + string.Join(Environment.NewLine, unsteady));
+    }
+
+    // Draws what has changed, and lets what follows from it run. One frame is
+    // not enough: a change waits until the frame before it has been drawn,
+    // is drawn with the next, and only then is the pointer looked for again.
+    private static void DrawFrames()
+    {
+        Dispatcher.UIThread.RunJobs();
+        for (int frame = 0; frame < Frames; frame++)
+        {
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
         }
     }
 

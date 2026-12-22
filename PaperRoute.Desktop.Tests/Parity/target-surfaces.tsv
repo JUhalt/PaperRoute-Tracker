@@ -39,7 +39,7 @@ Page/Deadlines	7	#432	built	5a: Deadlines (7) stays the Deadlines page	Export Ca
 Page/Deadlines/Postpone	49	#432	built	5b: Postpone / Set Deadline (49) becomes inline editing in the Deadlines row
 Page/Deadlines/Reminder	50	#432	built	5b: Add / Edit Reminder (50) becomes an add row and in-row editing on the Deadlines page	Built with DEADLINEREMIND; the manuscript is shown but off when editing, as today; Delete Reminder... is new (today has none), asked first.
 # == Insights (#433, build 18, INSIGHTS) ==
-Page/Insights	8,14	#433	built	5a: Insights (8), Your Citations (14) become the Insights page	Built with INSIGHTS: the figures, Your Journals, Your Routes and the Route Map, whose route opens on the manuscript page's Route section; Your Citations (14) is CITATIONS' (part of #422) and Pipeline Report... is Part/Report's, with no tab or button until then.
+Page/Insights	8,14	#433	built	5a: Insights (8), Your Citations (14) become the Insights page	Built with INSIGHTS: the figures, Your Journals, Your Routes and the Route Map, whose route opens on the manuscript page's Route section; Your Citations (14) is CITATIONS' (part of #422), with no tab until then; Pipeline Report... is Part/Report's, built.
 # == Import & Export (#434, build 19, IEBACKUP) ==
 Page/ImportExport	9	#434	built	5a: Import & Export (9) stays the Import & Export page
 Page/ImportExport/Export	41,43	#434	built	5b: Publication & CV Export (43) becomes one Export panel; 5c: Choose manuscripts to export (41) merges into it
@@ -83,7 +83,7 @@ Page/Settings/KeyEntry	52,53	#435	planned	5b: Add OpenAlex Key (52), Add Claude 
 # == The journal chooser (#424, build 9, OVERVIEW) ==
 Part/JournalChooser	72	#424	built	5b: Choose from Library (72) becomes a searchable chooser in the journal field itself (target journal, submission editor, readiness)
 Part/MarkPublished	46	#432	built	5b: Mark Published (46) becomes the publication result expanded (Check for Publications panel, Deadlines row)	Built in the Deadlines row with DEADLINEREMIND; the Check for Publications panel's side comes with PUBCHECK, from the same PublicationWords.
-Part/Report	47	#433	planned	5b: Pipeline Report / Route Report (47) becomes a panel on the Insights page and in the manuscript page's Route section
+Part/Report	47	#433	built	5b: Pipeline Report / Route Report (47) becomes a panel on the Insights page and in the manuscript page's Route section	Built with REPORT (build 18): Pipeline Report... at the Insights page header's right and Route Report... in the manuscript page's More menu open the panel in the page; the preview is drawn by the app's own controls from the page ReportService wrote, and Save Report... writes that page through the system's save picker.
 Stage/DecisionLetter	87	#422	planned	5c Stage panel: Read Decision Letter (87), in Editorial History or Reviewer Responses
 Stage/SuggestStartingPoint	94	#422	planned	5c Stage panel: Suggest a Starting Point (94), under the reviewer comment editor's response field
 Stage/CoverLetter	89	#422	planned	5c Stage panel: Draft Cover Letter (89), in Readiness & Packets

@@ -15,7 +15,8 @@ namespace PaperRoute.Desktop.Insights;
 // double-click on a table's row (:496-503, 547-554), a click on a route of
 // the Route Map or Enter on the one selected (RouteMapChart.OnMouseClick and
 // OnKeyDown), Left and Right along a table's headings, the keyboard on the
-// view an action shows, and the page back at its top as each visit begins.
+// view an action shows, the page back at its top as each visit begins, and
+// the keyboard back on Pipeline Report... when its panel closes.
 public partial class InsightsView : UserControl
 {
     // The tables' columns (InsightsRowPanel). The name or title shares the
@@ -57,6 +58,7 @@ public partial class InsightsView : UserControl
         JournalHeadings.AddHandler(KeyDownEvent, OnHeadingsKeyDown, RoutingStrategies.Bubble);
         RouteHeadings.AddHandler(KeyDownEvent, OnHeadingsKeyDown, RoutingStrategies.Bubble);
         ShowAll.Click += OnShowAllClick;
+        PipelineReport.Click += OnPipelineReportClick; // REPORT (#433)
     }
 
     public string JournalWidths
@@ -148,13 +150,41 @@ public partial class InsightsView : UserControl
         if (_page is not null)
         {
             _page.VisitStarted -= OnVisitStarted;
+            _page.ReportClosing -= OnReportClosing; // REPORT (#433)
         }
 
         _page = page;
         if (_page is not null)
         {
             _page.VisitStarted += OnVisitStarted;
+            _page.ReportClosing += OnReportClosing; // REPORT (#433)
         }
+    }
+
+    // Pipeline Report... was pressed (REPORT, #433 build 18): the panel it
+    // opens hides the button, so whether the keyboard pressed it is told to
+    // the panel now (Click comes before the command), and the keyboard shows
+    // its ring in the panel exactly when it did on the button.
+    private void OnPipelineReportClick(object? sender, RoutedEventArgs e) =>
+        ReportView.OpenedBy = PipelineReport.Classes.Contains(":focus-visible") ? NavigationMethod.Tab : NavigationMethod.Unspecified;
+
+    // The Pipeline Report's panel closes: once it has gone the keyboard is
+    // back on the button that opened it, as it was when today's window
+    // closed, with its ring when the panel was left by the keyboard.
+    private void OnReportClosing(object? sender, EventArgs e)
+    {
+        NavigationMethod method = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control from && from.Classes.Contains(":focus-visible")
+            ? NavigationMethod.Tab
+            : NavigationMethod.Unspecified;
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (_page is { HasReport: false } && PipelineReport.IsEffectivelyVisible)
+                {
+                    PipelineReport.Focus(method);
+                }
+            },
+            DispatcherPriority.Loaded);
     }
 
     // A visit begins at the top of each view.
