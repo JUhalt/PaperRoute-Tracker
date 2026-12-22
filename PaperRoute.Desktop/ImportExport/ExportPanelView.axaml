@@ -17,7 +17,9 @@
     list, the preview at the right; and today's buttons at the bottom right,
     Close or Cancel first, the export last. While library work runs the panel
     is off and says so. Esc closes it; Enter exports the BibTeX or RIS
-    choice, as today's window's buttons did (the view's code).
+    choice, as today's window's buttons did (the view's code). The list of
+    records is one stop of the Tab key, as today's checked list was: Up,
+    Down, Home and End move along it (the view's code) and Space checks.
   -->
   <Border x:Name="ExportPanelFrame" Classes="importexport-panel">
     <StackPanel x:Name="ExportPanelBody" Classes="importexport-panel-body">
@@ -88,6 +90,7 @@
           <ScrollViewer x:Name="ExportListScroller" Classes="importexport-list-scroller">
             <ItemsControl x:Name="ExportList" ItemsSource="{Binding Items}"
                           IsEnabled="{Binding IsIdle}"
+                          KeyboardNavigation.TabNavigation="Once"
                           AutomationProperties.Name="{x:Static ie:ExportWords.ListName}"
                           AutomationProperties.AutomationId="Export.List">
               <ItemsControl.ItemTemplate>

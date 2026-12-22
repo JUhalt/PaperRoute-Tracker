@@ -16,6 +16,8 @@ You can make a formatted list of your work for a CV or a report, give your manus
 
 Each export is saved where you choose, through your system's own save window, which asks before it replaces a file. If PaperRoute cannot write the file, it says why, and the file you chose is left as it was.
 
+With the keyboard, **Tab** reaches an export's list of records once: **Up**, **Down**, **Home** and **End** move along the list, **Space** checks or clears a record, and **Tab** moves on to the buttons.
+
 #### Publication & CV Export
 
 1. Choose **Publication & CV Export...**. The export opens on the page, in place of the list of commands.

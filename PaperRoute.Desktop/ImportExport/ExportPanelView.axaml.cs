@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using PaperRoute.ViewModels.ImportExport;
 
 namespace PaperRoute.Desktop.ImportExport;
@@ -11,6 +12,7 @@ namespace PaperRoute.Desktop.ImportExport;
 // bound to the ExportPanelViewModel; the code here is the view's own: the
 // window's clipboard for Copy to Clipboard, unless a test gave one, the
 // keyboard put on the panel's first control when it opens, and today's keys:
+// the arrows along the list of records, which is one stop of the Tab key;
 // Esc closes the panel (both of today's windows' CancelButton), and Enter
 // exports the BibTeX or RIS choice from anywhere but a button, a record's
 // check box included (BibliographyExportSelectionForm's AcceptButton, which
@@ -63,7 +65,11 @@ public partial class ExportPanelView : UserControl
             return;
         }
 
-        if (e.Key == Key.Escape)
+        if (e.Source is CheckBox record && MoveInList(record, e.Key))
+        {
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
         {
             e.Handled = true;
             _panel.CloseCommand.Execute(null);
@@ -73,5 +79,32 @@ public partial class ExportPanelView : UserControl
             e.Handled = true;
             _ = _panel.ExportCommand.ExecuteAsync(null);
         }
+    }
+
+    // The list of records is one stop of the Tab key, as today's checked
+    // list was (a library's hundreds of records are not hundreds of stops
+    // before the buttons): Up, Down, Home and End move along it. True when
+    // the key was one of these on a record of the list.
+    private bool MoveInList(CheckBox from, Key key)
+    {
+        if (key is not (Key.Up or Key.Down or Key.Home or Key.End))
+        {
+            return false;
+        }
+
+        List<CheckBox> records = [.. ExportList.GetVisualDescendants().OfType<CheckBox>()];
+        int at = records.IndexOf(from);
+        if (at < 0)
+        {
+            return false;
+        }
+
+        int to = Math.Clamp(key switch { Key.Up => at - 1, Key.Down => at + 1, Key.Home => 0, _ => records.Count - 1 }, 0, records.Count - 1);
+        if (to != at)
+        {
+            records[to].Focus(NavigationMethod.Directional);
+        }
+
+        return true;
     }
 }

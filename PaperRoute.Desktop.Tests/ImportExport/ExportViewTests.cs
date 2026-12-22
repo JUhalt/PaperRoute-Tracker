@@ -124,6 +124,21 @@ public sealed class ExportViewTests : StorageCheckedTests
                 Easing.WaitUntilSteady(board.Window);
                 string saved = Pictures.Save(board.Window, "export-publication-" + (theme == ThemeVariant.Dark ? "dark" : "light"), TestContext);
 
+                // Esc with a list of choices open is the list's, not the panel's.
+                ComboBox scope = panel.FindControl<ComboBox>("ScopeBox")!;
+                scope.IsDropDownOpen = true;
+                Dispatcher.UIThread.RunJobs();
+                board.Press(Key.Escape);
+                Dispatcher.UIThread.RunJobs();
+                if (!panel.IsEffectivelyVisible)
+                {
+                    found.Add("Esc in the open list of scopes closed the panel.");
+                }
+
+                scope.IsDropDownOpen = false;
+                scope.Focus(NavigationMethod.Tab);
+                Dispatcher.UIThread.RunJobs();
+
                 board.Press(Key.Escape);
                 Dispatcher.UIThread.RunJobs();
                 if (panel.IsEffectivelyVisible || !view.FindControl<ItemsControl>("ImportExportSections")!.IsEffectivelyVisible)
@@ -176,6 +191,31 @@ public sealed class ExportViewTests : StorageCheckedTests
             if (!ReferenceEquals(board.Focused(), panel.FindControl<Button>("SelectAllButton")))
             {
                 found.Add($"The keyboard is on {board.Focused()}, not Select All.");
+            }
+
+            // The list is one stop of the Tab key, as today's checked list
+            // was: Tab from Select None reaches its first record, Down, End
+            // and Home move along it, and Tab leaves it for Cancel.
+            List<CheckBox> records = [.. panel.FindControl<ItemsControl>("ExportList")!.GetVisualDescendants().OfType<CheckBox>()];
+            board.Press(Key.Tab);
+            board.Press(Key.Tab);
+            board.Press(Key.Tab);
+            bool first = ReferenceEquals(board.Focused(), records[0]);
+            board.Press(Key.Down);
+            bool down = ReferenceEquals(board.Focused(), records[1]);
+            board.Press(Key.End);
+            bool end = ReferenceEquals(board.Focused(), records[^1]);
+            board.Press(Key.Home);
+            bool home = ReferenceEquals(board.Focused(), records[0]);
+            board.Press(Key.Tab);
+            if (!(first && down && end && home) || !ReferenceEquals(board.Focused(), panel.FindControl<Button>("CloseButton")))
+            {
+                found.Add($"The list is not one stop walked by the arrows (Tab to the first record {first}, Down {down}, End {end}, Home {home}); after it the keyboard is on {board.Focused()}.");
+            }
+
+            if (records.Any(record => record.IsChecked != true))
+            {
+                found.Add("Walking the list changed a check.");
             }
 
             board.Click(panel.FindControl<Button>("CloseButton")!);
