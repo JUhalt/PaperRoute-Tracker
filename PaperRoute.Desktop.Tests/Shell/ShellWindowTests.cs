@@ -80,7 +80,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
     // and is drawn current while it shows, and neither once left (shell
     // design 6); it is made
     // afresh on each visit, so the host drops its view when it is left.
-    // Online opens Settings at its Online section (3.1 row 12), and Settings'
+    // Online's menu opens Settings at its Online section (3.1 row 12), and Settings'
     // item says "Current page" then too; Help gives F1's notice until the Help
     // panel (B9), and the manuscript page, off the rail, has its one view too
     // (ManuscriptRouteTests covers what it shows), so every page of the
@@ -135,7 +135,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
             found.AddRange(CommandSays(commands[1], string.Empty, "after Settings was left"));
             found.AddRange(CommandDrawn(commands[1], current: false, "after Settings was left"));
 
-            board.Click(commands[0]);
+            Rail.OnlineMenuTests.Choose(board, commands[0], RailWords.OnlineServices);
             found.AddRange(Shown(board, host, PageKey.Settings, "Settings"));
             if (board.Shell.Navigator.Current != new PageRequest(PageKey.Settings, Section: ShellViewModel.OnlineSection))
             {
@@ -201,7 +201,7 @@ public sealed class ShellWindowTests : StorageCheckedTests
             var ways = new (string Name, Action Take)[]
             {
                 ("the rail's Settings", () => board.Click(settings)),
-                ("the rail's Online", () => board.Click(online)),
+                ("the rail's Online", () => Rail.OnlineMenuTests.Choose(board, online, RailWords.OnlineServices)),
                 ("the menu's Settings...", () => Choose(menu, ShellViewModel.SettingsMenuText)),
                 ("the menu's About", () => Choose(menu, ShellViewModel.AboutMenuText)),
                 ("the logo, double-clicked", () =>

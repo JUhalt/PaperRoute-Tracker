@@ -91,11 +91,12 @@ public sealed partial class RailItemViewModel : ObservableObject
     // The page the item opens and is checked for; none for Online and Help.
     public PageKey? Page { get; init; }
 
-    // The item's own menu, opened with the context-menu key or a right-click
-    // (the Online button's Work Offline); empty for none.
+    // The item's own menu (the Online button's); empty for none. A press
+    // opens it, and so do a right-click and the context-menu key.
     public IReadOnlyList<RailMenuItemViewModel> Menu { get; init; } = [];
 
     public bool HasMenu => Menu.Count > 0;
+
 
     public bool IsSuccessTone => Tone == RailTone.Success;
 
