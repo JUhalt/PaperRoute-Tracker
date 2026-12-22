@@ -27,17 +27,24 @@ public sealed partial class SettingsPageViewModel
     // assistant with its keys and Test Connection.
     public OnlineSettingsViewModel Online { get; } = new();
 
-    // Raised when a save is refused for a field of the AI assistant tab: the
-    // view gives that field the keyboard, on the tab Save has just selected.
+    // Raised when a save is refused for a field of the AI assistant tab, or
+    // for a key typed that cannot be added: the view gives that field the
+    // keyboard, on the tab Save has just selected.
     public event EventHandler<string>? FieldProblemShown;
 
     // Completes when the stored keys read last have been shown (tests wait
     // for it; the page never does).
     internal Task KeysRead => _keysRead;
 
-    private void FillOnline(AppSettings settings)
+    private void FillOnline(AppSettings settings, bool keepKeys)
     {
-        Online.Fill(settings);
+        Online.Fill(settings, keepKeys);
+        SeeOnline(settings);
+    }
+
+    // What the settings hold now that is not part of the copy.
+    private void SeeOnline(AppSettings settings)
+    {
         Online.SettingsWereUnreadable = _services.Session.SettingsWereUnreadable;
         _workOfflineSeen = settings.OnlineServices?.WorkOffline ?? false;
     }
@@ -80,6 +87,8 @@ public sealed partial class SettingsPageViewModel
             return;
         }
 
+        // The rail's save writes a settings file that could not be read again.
+        Online.SettingsWereUnreadable = _services.Session.SettingsWereUnreadable;
         bool now = _services.Session.Settings.OnlineServices?.WorkOffline ?? false;
         if (now != _workOfflineSeen)
         {

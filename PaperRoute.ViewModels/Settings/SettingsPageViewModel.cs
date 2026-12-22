@@ -88,6 +88,10 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
     // Set while the copy is filled from the settings, so filling it is no edit.
     private bool _filling;
 
+    // How many edits the person made: a save that ends after another one
+    // keeps the copy, so nothing typed while it ran is lost.
+    private int _edits;
+
     private bool _canSave;
 
     // The tab shown.
@@ -389,6 +393,16 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
             return;
         }
 
+        // A key typed and not added yet: Save takes it as Add Key would, or
+        // names its box. Today's Add Key window had to be closed first.
+        if (Online.TypedKeyProblem() is { } typed)
+        {
+            SelectedTabIndex = (int)typed.Tab;
+            _services.Interactions.Notice(RefusedNoticeStart + typed.Message);
+            FieldProblemShown?.Invoke(this, typed.FieldId);
+            return;
+        }
+
         // Only an assistant PaperRoute can use is saved as turned on
         // (AssistantChoicesAreUsable, SettingsForm.vb:1590-1611).
         if (Online.Problem() is { } unusable)
@@ -399,17 +413,22 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
             return;
         }
 
+        Online.TakeTypedKeys();
         IsSaving = true;
         UpdateCanSave();
         bool saved = false;
         Exception? failure = null;
         IReadOnlyList<string> keyFailures = [];
+        IReadOnlyList<OnlineSettingsViewModel.KeyChange> keyChanges = [];
+        int edits = _edits;
         AppSettings target = _services.Session.Settings;
         Kept before = Kept.From(target);
         OnlineSettingsViewModel.Kept onlineBefore = OnlineSettingsViewModel.Kept.From(target);
         try
         {
             ApplyTo(target);
+            edits = _edits;
+            keyChanges = Online.KeyChanges();
             saved = await _services.Online.SaveSettingsAsync();
 
             // A load that ran meanwhile replaced the settings and wrote what it
@@ -420,16 +439,19 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
                 before = Kept.From(now);
                 onlineBefore = OnlineSettingsViewModel.Kept.From(now);
                 target = now;
+                saved = false;
                 ApplyTo(target);
+                edits = _edits;
+                keyChanges = Online.KeyChanges();
                 saved = await _services.Online.SaveSettingsAsync();
             }
 
             // The settings are saved: now, and only now, each key added or
             // removed goes to the key store (SaveSettings, :2036-2068).
-            if (saved)
+            if (saved && keyChanges.Count > 0)
             {
                 _keyReads++;
-                keyFailures = await Online.WriteKeysAsync(_keys, target);
+                keyFailures = await Online.WriteKeysAsync(_keys, target, keyChanges);
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -459,9 +481,19 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
             return;
         }
 
-        // The saved values, as the core normalized them. A key that could
-        // not be added or removed is said in place of "Settings saved.".
-        Fill(target);
+        // The saved values, as the core normalized them, unless the person
+        // changed something while the save ran: the copy then stays as it is,
+        // still to be saved. A key that could not be added or removed is said
+        // in place of "Settings saved.", and one not added still waits.
+        if (edits == _edits)
+        {
+            Fill(target, saved: true);
+        }
+        else
+        {
+            SeeOnline(target);
+        }
+
         _services.Interactions.Notice(keyFailures.Count > 0 ? string.Join(" ", keyFailures) : SavedNotice);
         if (before.Appearance != target.Appearance)
         {
@@ -554,8 +586,9 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
         ReadKeys();
     }
 
-    // LoadValues (:1796-1843).
-    private void Fill(AppSettings settings)
+    // LoadValues (:1796-1843). saved: a save has just written them; a key it
+    // could not add still waits, so the page is still edited.
+    private void Fill(AppSettings settings, bool saved = false)
     {
         _filling = true;
         try
@@ -569,8 +602,8 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
             ReminderDaysAhead.Show(settings.ReminderNotificationDaysAhead);
             UpdateChannelIndex = settings.UpdateChannel == AppUpdateChannel.Preview ? 1 : 0;
             CheckForUpdatesAutomatically = settings.CheckForUpdatesAutomatically;
-            FillOnline(settings);
-            IsEdited = false;
+            FillOnline(settings, keepKeys: saved);
+            IsEdited = saved && Online.HasKeysWaiting;
         }
         finally
         {
@@ -626,6 +659,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
     {
         if (!_filling)
         {
+            _edits++;
             IsEdited = true;
         }
     }

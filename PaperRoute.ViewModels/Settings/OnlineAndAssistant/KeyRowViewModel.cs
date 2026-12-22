@@ -12,7 +12,10 @@ namespace PaperRoute.ViewModels.Settings.OnlineAndAssistant;
 // here, in memory, until Save writes it to the key store or the change is
 // dropped; the panel's box is cleared the moment it closes, and nothing
 // shows a key again once it is added. It is never written to the settings,
-// the library, a notice or the Diagnostics report.
+// the library, a notice or the Diagnostics report. A text in the box is an
+// unsaved change of the page: today's window had to be closed before Save or
+// Cancel could be reached, so a key typed was never left behind unseen. Here
+// Save takes it as Add Key would (TakeTyped), or names the box.
 public sealed partial class KeyRowViewModel : ObservableObject
 {
     private string? _pendingKey;
@@ -56,7 +59,8 @@ public sealed partial class KeyRowViewModel : ObservableObject
         Stem = stem;
     }
 
-    // Raised when the person adds a key to the row or asks to remove one.
+    // Raised when the person types in the panel's box, adds a key to the row
+    // or asks to remove one.
     public event EventHandler? Edited;
 
     // Raised when the panel opens, for the view to give its box the keyboard.
@@ -95,6 +99,9 @@ public sealed partial class KeyRowViewModel : ObservableObject
     internal string? PendingKey => _pendingKey;
 
     public bool HasPendingKey => _pendingKey is not null;
+
+    // The panel's box holds a text that is not added yet.
+    internal bool HasTypedKey => IsEntering && EntryText.Trim().Length > 0;
 
     public bool RemoveRequested => _removeRequested;
 
@@ -154,16 +161,55 @@ public sealed partial class KeyRowViewModel : ObservableObject
         Refresh();
     }
 
+    // The change that Save took is done with: the key store holds it, or the
+    // stored key could not be removed. A change the person made to the row
+    // since, or a key being typed, stays.
+    internal void ChangeDone(int edits)
+    {
+        if (Edits == edits)
+        {
+            _pendingKey = null;
+            _removeRequested = false;
+            Refresh();
+        }
+    }
+
+    // Save went through: a panel opened and left empty closes.
+    internal void CloseEmptyEntry()
+    {
+        if (!HasTypedKey)
+        {
+            CloseEntry(raise: false);
+        }
+    }
+
+    // Save takes a key typed and not added yet, as Add Key would. False: the
+    // text is no key, or no key may be added now; nothing changes.
+    internal bool TakeTyped()
+    {
+        if (!CanAddEntry())
+        {
+            return false;
+        }
+
+        AddEntry();
+        return true;
+    }
+
+    internal bool CanTakeTyped => CanAddEntry();
+
     // The page's rules for the row (RefreshKeyState, :1340-1361): whether a
     // stored key no longer fits the address set, whether a key may be added
     // now (its service is chosen), and whether the row may change at all (a
-    // library that cannot save its settings changes no key).
+    // library that cannot save its settings changes no key). A panel with a
+    // text in its box stays open, Add Key off: an address being corrected is
+    // no address for a moment, and must not take the key typed with it.
     internal void ShowRules(bool outdated, bool mayAdd, bool mayChange)
     {
         _outdated = outdated;
         _mayAdd = mayAdd;
         _mayChange = mayChange;
-        if (!(_mayAdd && _mayChange) && IsEntering)
+        if (!(_mayAdd && _mayChange) && !HasTypedKey)
         {
             CloseEntry(raise: false);
         }
@@ -201,7 +247,7 @@ public sealed partial class KeyRowViewModel : ObservableObject
         Edited?.Invoke(this, EventArgs.Empty);
     }
 
-    private bool CanAddEntry() => IsEntering && StoredKeys.IsPlausible(EntryText.Trim());
+    private bool CanAddEntry() => _mayAdd && _mayChange && IsEntering && StoredKeys.IsPlausible(EntryText.Trim());
 
     [RelayCommand]
     private void CancelEntry() => CloseEntry(raise: true);
@@ -273,8 +319,18 @@ public sealed partial class KeyRowViewModel : ObservableObject
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(AddText));
         BeginEntryCommand.NotifyCanExecuteChanged();
+        AddEntryCommand.NotifyCanExecuteChanged();
         RemoveCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnIsEnteringChanged(bool value) => AddEntryCommand.NotifyCanExecuteChanged();
+
+    // Typing is a change of the page: a leave asks about it.
+    partial void OnEntryTextChanged(string value)
+    {
+        if (HasTypedKey)
+        {
+            Edited?.Invoke(this, EventArgs.Empty);
+        }
+    }
 }

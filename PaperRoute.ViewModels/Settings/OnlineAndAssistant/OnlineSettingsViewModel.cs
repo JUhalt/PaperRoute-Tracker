@@ -88,6 +88,10 @@ public sealed partial class OnlineSettingsViewModel : ObservableObject
     // The address the stored server key was added for (the key store's).
     private string _endpointKeyOrigin = string.Empty;
 
+    // The key store has been read: until then a row that says "Not added"
+    // only means that nothing is known yet.
+    private bool _storedKnown;
+
     // The Don't Ask Again choices saved, and whether Save forgets them.
     private int _confirmedUses;
     private bool _forgetChoices;
@@ -274,6 +278,7 @@ public sealed partial class OnlineSettingsViewModel : ObservableObject
     internal void ShowStored(StoredKeyStates states)
     {
         ArgumentNullException.ThrowIfNull(states);
+        _storedKnown = true;
         _endpointKeyOrigin = states.ServerOrigin ?? string.Empty;
         OpenAlexKey.ShowStored(states.OpenAlex);
         ClaudeKey.ShowStored(states.Claude);
@@ -309,7 +314,9 @@ public sealed partial class OnlineSettingsViewModel : ObservableObject
     }
 
     // LoadValues (:1845-1871). A change that waited for Save is dropped.
-    internal void Fill(AppSettings settings)
+    // keepKeys: after a save, when WriteKeysAsync has settled the rows; a key
+    // the store could not keep still waits then.
+    internal void Fill(AppSettings settings, bool keepKeys = false)
     {
         ArgumentNullException.ThrowIfNull(settings);
         OnlineServicesSettings online = settings.OnlineServices ?? new OnlineServicesSettings();
@@ -333,7 +340,14 @@ public sealed partial class OnlineSettingsViewModel : ObservableObject
             _forgetChoices = false;
             foreach (KeyRowViewModel key in Keys)
             {
-                key.DropChange();
+                if (keepKeys)
+                {
+                    key.CloseEmptyEntry();
+                }
+                else
+                {
+                    key.DropChange();
+                }
             }
         }
         finally
@@ -346,7 +360,8 @@ public sealed partial class OnlineSettingsViewModel : ObservableObject
 
     // ApplyTo (:1943-1970). A service this version does not know stays
     // turned off, as the file had it; the server key's address is the one
-    // set when a key was added for it, and none when no key will be kept.
+    // set when a key was added for it, and none when no key will be kept
+    // (not before the key store has been read: one may be stored).
     internal void ApplyTo(AppSettings target)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -363,7 +378,7 @@ public sealed partial class OnlineSettingsViewModel : ObservableObject
         {
             assistant.EndpointKeyOrigin = OnlineAccess.OriginOf(OnlineAccess.ParseAssistantEndpoint(assistant.Endpoint));
         }
-        else if (!ServerKey.WillHaveKey)
+        else if (_storedKnown && !ServerKey.WillHaveKey)
         {
             assistant.EndpointKeyOrigin = string.Empty;
         }
@@ -406,26 +421,48 @@ public sealed partial class OnlineSettingsViewModel : ObservableObject
         return null;
     }
 
+    // A key typed in an open panel that Save cannot take as Add Key would:
+    // what to say, its box, and the tab it is on. Null when there is none.
+    internal (string Message, string FieldId, SettingsTabKey Tab)? TypedKeyProblem() =>
+        Keys.FirstOrDefault(row => row.HasTypedKey && !row.CanTakeTyped) is { } row
+            ? ("The " + row.Words.DisplayName + " key you typed can't be added. Correct it, or choose Cancel under it, then save.",
+                row.BoxId,
+                ReferenceEquals(row, OpenAlexKey) ? SettingsTabKey.OnlineServices : SettingsTabKey.AiAssistant)
+            : null;
+
+    // Save takes each key typed and not added yet, as Add Key would.
+    internal void TakeTypedKeys()
+    {
+        foreach (KeyRowViewModel row in Keys.Where(row => row.HasTypedKey))
+        {
+            row.TakeTyped();
+        }
+    }
+
+    // A key still waits for a save.
+    internal bool HasKeysWaiting => Keys.Any(row => row.HasPendingKey);
+
+    // The keys a save adds or removes, as the rows stand when the settings
+    // are written: what the person changes while the save runs is not in it.
+    internal IReadOnlyList<KeyChange> KeyChanges() =>
+        [.. Keys.Where(row => row.HasPendingKey || row.WillRemove).Select(row => new KeyChange(row, row.PendingKey, row.Edits))];
+
     // After the settings were saved (SaveSettings, :2036-2068): each key
     // added goes to the key store, each key removed leaves it, and the rows
     // show what the store then holds. Returns one sentence for each key that
-    // could not be changed, today's, with "settings" for "preferences".
-    // Never throws; a sentence never holds a key.
-    internal async Task<IReadOnlyList<string>> WriteKeysAsync(IStoredKeys keys, AppSettings saved)
+    // could not be changed, today's, with "settings" for "preferences". A
+    // key the store could not keep still waits for the next Save: today's
+    // window closed on it, but the page stays, and a locked keyring asks for
+    // another try. Never throws; a sentence never holds a key.
+    internal async Task<IReadOnlyList<string>> WriteKeysAsync(IStoredKeys keys, AppSettings saved, IReadOnlyList<KeyChange> changes)
     {
         ArgumentNullException.ThrowIfNull(keys);
         ArgumentNullException.ThrowIfNull(saved);
+        ArgumentNullException.ThrowIfNull(changes);
         var failures = new List<string>();
-        bool any = false;
-        foreach (KeyRowViewModel row in Keys)
+        foreach ((KeyRowViewModel row, string? pending, int edits) in changes)
         {
-            string? pending = row.PendingKey;
-            if (pending is null && !row.WillRemove)
-            {
-                continue;
-            }
-
-            any = true;
+            bool done = true;
             try
             {
                 if (pending is not null && ReferenceEquals(row, ServerKey))
@@ -443,11 +480,17 @@ public sealed partial class OnlineSettingsViewModel : ObservableObject
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
+                done = pending is null;
                 failures.Add("PaperRoute saved your settings, but couldn't " + (pending is not null ? "add" : "remove") + " the " + row.Words.DisplayName + " key. " + ex.Message);
+            }
+
+            if (done)
+            {
+                row.ChangeDone(edits);
             }
         }
 
-        if (any)
+        if (changes.Count > 0)
         {
             StoredKeyStates states;
             try
@@ -457,11 +500,6 @@ public sealed partial class OnlineSettingsViewModel : ObservableObject
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 states = StoredKeyStates.None;
-            }
-
-            foreach (KeyRowViewModel row in Keys)
-            {
-                row.DropChange();
             }
 
             ShowStored(states);
@@ -784,6 +822,13 @@ public sealed partial class OnlineSettingsViewModel : ObservableObject
         _canTest = _testCancellation is null && !WorkOffline && connection is not null && !needsKey;
         TestConnectionCommand.NotifyCanExecuteChanged();
         WhatTestSends = needsKey ? NeedsClaudeKeyText : SettingsWords.Here(AssistantConnectionTest.WhatIsSent(connection, row.WillHaveKey));
+    }
+
+    // One key a save adds (Key) or removes (Key null), and the row's count of
+    // changes when the save took it. It is never written or shown.
+    internal sealed record KeyChange(KeyRowViewModel Row, string? Key, int Edits)
+    {
+        public override string ToString() => Row.Name;
     }
 
     // The online values as the settings held them before a save, so a save

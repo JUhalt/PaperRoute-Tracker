@@ -68,12 +68,12 @@ A service added in a later version starts on and appears here, with what it send
 
 1. Choose **Add Key...**. A panel opens under the button; its link opens the page at openalex.org where you copy your key.
 2. Paste the key. It shows as dots; check **Show** to read it while the panel is open. If the text can't be a key, such as two words, the panel says so and **Add Key** stays dimmed.
-3. Choose **Add Key**, or press **Enter**. The line beside the button now says **Will be added when you save**. **Cancel** or **Escape** closes the panel without adding anything.
+3. Choose **Add Key**, or press **Enter**. The line beside the button now says **Will be added when you save**. **Cancel** or **Escape** closes the panel without adding anything. If you choose **Save** with a key still in the box, Save adds it too; if the text can't be added, Save selects the box and saves nothing.
 4. Choose **Save**. The line says **Added**.
 
 **Replace Key...** and **Remove Key** work the same way and also wait for **Save**; **Cancel** at the foot of the page, or **Discard**, drops the change. Once added, a key is never shown again.
 
-PaperRoute keeps each key encrypted on this computer: for your Windows account on Windows, and with a key held in your login keychain on a Mac or in your desktop's keyring on Linux. If the key can't be kept, for instance because the keyring is locked, PaperRoute says so and saves the rest of your settings. A key is never written to the settings file, your library, backups, exports, or Diagnostics. After moving to another computer, add your keys again.
+PaperRoute keeps each key encrypted on this computer: for your Windows account on Windows, and with a key held in your login keychain on a Mac or in your desktop's keyring on Linux. If the key can't be kept, for instance because the keyring is locked, PaperRoute says so and saves the rest of your settings; the key still waits, so you can choose **Save** again once the keyring is unlocked. A key is never written to the settings file, your library, backups, exports, or Diagnostics. After moving to another computer, add your keys again.
 
 ### AI assistant
 

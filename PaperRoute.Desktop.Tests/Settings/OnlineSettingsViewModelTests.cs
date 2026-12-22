@@ -588,6 +588,17 @@ public sealed class OnlineSettingsViewModelTests : KeyStoreDoubleTests
             Assert.IsFalse(harness.Online.SettingsWereUnreadable, "The line stays after the settings were saved again.");
         }
 
+        // The rail's Work Offline writes the settings again too.
+        File.WriteAllText(Path.Combine(Root, "settings.json"), "{ not settings");
+        using (DiskLibrarySession session = OpenExample())
+        {
+            var harness = new OnlineSettingsHarness(session);
+            Assert.IsTrue(harness.Online.SettingsWereUnreadable);
+            session.Settings.OnlineServices.WorkOffline = false;
+            Assert.IsTrue(harness.Gate.SaveSettingsAsync().GetAwaiter().GetResult());
+            Assert.IsFalse(harness.Online.SettingsWereUnreadable || harness.Online.WorkOffline, "The line stays after the rail saved the settings.");
+        }
+
         using DiskLibrarySession reread = OpenExample();
         Assert.IsFalse(reread.SettingsWereUnreadable || reread.Settings.OnlineServices.WorkOffline);
     }
@@ -817,6 +828,7 @@ public sealed class OnlineSettingsViewModelTests : KeyStoreDoubleTests
     // A key the store could not keep, or could not remove, is said in
     // today's sentence in place of "Settings saved." (SettingsForm.vb:2036-
     // 2068); the settings stay saved, and the sentence never holds the key.
+    // The key that could not be added still waits, and the next Save adds it.
     [TestMethod]
     public void AKeyTheStoreRefusesIsSaidInTodaysSentence()
     {
@@ -840,9 +852,191 @@ public sealed class OnlineSettingsViewModelTests : KeyStoreDoubleTests
             harness.LastNotice);
         Assert.HasCount(1, session.Saves);
         CollectionAssert.AreEqual(new[] { OnlineServiceCatalog.Updates }, session.Settings.OnlineServices.TurnedOff, "The settings were not saved.");
-        Assert.AreEqual("Not added | Added", online.OpenAlexKey.StatusText + " | " + online.ClaudeKey.StatusText, "The rows do not show what the store holds.");
-        Assert.IsFalse(harness.Page.IsEdited);
+        Assert.AreEqual("Will be added when you save | Added", online.OpenAlexKey.StatusText + " | " + online.ClaudeKey.StatusText, "The key typed was dropped, or a row does not show what the store holds.");
+        Assert.IsTrue(harness.Page.IsEdited, "The page may be left without a word about the key that waits.");
         Assert.DoesNotContain("made-up", harness.LastNotice);
+
+        keys.SaveFailure = null;
+        harness.Save();
+        Assert.AreEqual(SettingsPageViewModel.SavedNotice, harness.LastNotice);
+        Assert.AreEqual(MadeUpKeys.OpenAlex, keys.KeyOf(StoredKeys.OpenAlex), "The next Save did not add the key.");
+        Assert.AreEqual("Added", online.OpenAlexKey.StatusText);
+        Assert.IsFalse(harness.Page.IsEdited);
+    }
+
+    // A key typed in the panel and not added yet is an unsaved change: the
+    // page is not left without a word, and Save takes the key as Add Key
+    // would. Discard drops it, and Cancel in the panel does.
+    [TestMethod]
+    public void AKeyTypedAndNotAddedIsNeverLostWithoutAWord()
+    {
+        var session = new SettingsSession();
+        var keys = new MemoryStoredKeys();
+        var harness = new OnlineSettingsHarness(session, keys);
+        KeyRowViewModel row = harness.Online.OpenAlexKey;
+
+        row.BeginEntryCommand.Execute(null);
+        Assert.IsFalse(harness.Page.IsEdited, "Opening the panel is no edit.");
+        Assert.IsTrue(harness.Page.CanLeaveAsync().AsTask().GetAwaiter().GetResult());
+        row.EntryText = MadeUpKeys.OpenAlex;
+        Assert.IsTrue(harness.Page.IsEdited);
+        Assert.IsFalse(harness.Page.CanLeaveAsync().AsTask().GetAwaiter().GetResult(), "The page is left with a key in the box and no question.");
+
+        session.RaiseChanged();
+        Assert.AreEqual(MadeUpKeys.OpenAlex, row.EntryText, "A library read again cleared the key being typed.");
+
+        harness.Save();
+        Assert.AreEqual(SettingsPageViewModel.SavedNotice, harness.LastNotice);
+        Assert.AreEqual(MadeUpKeys.OpenAlex, keys.KeyOf(StoredKeys.OpenAlex), "Save dropped the key typed in the open panel.");
+        Assert.AreEqual("Added", row.StatusText);
+        Assert.IsFalse(row.IsEntering || harness.Page.IsEdited);
+
+        row.BeginEntryCommand.Execute(null);
+        row.EntryText = MadeUpKeys.OpenAlexAgain;
+        harness.Page.DiscardCommand.Execute(null);
+        Assert.IsFalse(row.IsEntering || harness.Page.IsEdited);
+        harness.Save();
+        Assert.AreEqual(MadeUpKeys.OpenAlex, keys.KeyOf(StoredKeys.OpenAlex), "Discard kept the key typed.");
+    }
+
+    // A text in the box that is no key stops Save, as today's Add Key window
+    // stood before it: nothing is saved, and the box is named on its tab.
+    [TestMethod]
+    public void SaveNamesTheBoxOfAKeyItCannotAdd()
+    {
+        var session = new SettingsSession();
+        var harness = new OnlineSettingsHarness(session, new MemoryStoredKeys());
+        OnlineSettingsViewModel online = harness.Online;
+        var fields = new List<string>();
+        harness.Page.FieldProblemShown += (_, field) => fields.Add(field);
+
+        online.WorkOffline = true;
+        online.OpenAlexKey.BeginEntryCommand.Execute(null);
+        online.OpenAlexKey.EntryText = "two words";
+        harness.Page.SelectedTabIndex = 0;
+        harness.Save();
+        Assert.AreEqual(SettingsPageViewModel.RefusedNoticeStart + "The OpenAlex key you typed can't be added. Correct it, or choose Cancel under it, then save.", harness.LastNotice);
+        Assert.AreEqual(2, harness.Page.SelectedTabIndex);
+        Assert.AreEqual("two words", online.OpenAlexKey.EntryText, "The refused save cleared the box.");
+        Assert.IsEmpty(session.Saves);
+        online.OpenAlexKey.CancelEntryCommand.Execute(null);
+
+        // A server key being typed outlives an address being corrected; with
+        // no usable address it cannot be added.
+        online.AssistantEnabled = true;
+        online.IsCompatible = true;
+        online.Endpoint = Here;
+        online.EndpointModel = "llama3.1";
+        online.ServerKey.BeginEntryCommand.Execute(null);
+        online.ServerKey.EntryText = MadeUpKeys.Server;
+        online.Endpoint = "http";
+        Assert.IsTrue(online.ServerKey.IsEntering, "Correcting the address closed the panel.");
+        Assert.AreEqual(MadeUpKeys.Server, online.ServerKey.EntryText, "Correcting the address cleared the key typed.");
+        Assert.IsFalse(online.ServerKey.AddEntryCommand.CanExecute(null), "A server key can be added with no address to keep it for.");
+        harness.Save();
+        Assert.AreEqual(SettingsPageViewModel.RefusedNoticeStart + "The server key you typed can't be added. Correct it, or choose Cancel under it, then save.", harness.LastNotice);
+        Assert.AreEqual(3, harness.Page.SelectedTabIndex);
+        CollectionAssert.AreEqual(new[] { "Settings.OpenAlexKey.Box", "Settings.ServerKey.Box" }, fields);
+        Assert.IsEmpty(session.Saves);
+
+        online.Endpoint = Here;
+        Assert.IsTrue(online.ServerKey.AddEntryCommand.CanExecute(null));
+        harness.Save();
+        Assert.AreEqual(SettingsPageViewModel.SavedNotice, harness.LastNotice);
+        Assert.AreEqual("Added", online.ServerKey.StatusText);
+        Assert.AreEqual(HereOrigin, session.Settings.OnlineServices.Assistant.EndpointKeyOrigin);
+    }
+
+    // What the person changes while a save runs is kept, still to be saved:
+    // a field, and a key added after the save took the settings.
+    [TestMethod]
+    public void AnEditMadeWhileASaveRunsIsKept()
+    {
+        var session = new SettingsSession();
+        var keys = new MemoryStoredKeys();
+        var harness = new OnlineSettingsHarness(session, keys);
+        OnlineSettingsViewModel online = harness.Online;
+        online.WorkOffline = true;
+        OnlineSettingsHarness.Add(online.OpenAlexKey, MadeUpKeys.OpenAlex);
+        session.DuringSave = () =>
+        {
+            Row(online, OnlineServiceCatalog.Crossref).IsOn = false;
+            OnlineSettingsHarness.Add(online.OpenAlexKey, MadeUpKeys.OpenAlexAgain);
+        };
+
+        harness.Save();
+        Assert.AreEqual(SettingsPageViewModel.SavedNotice, harness.LastNotice);
+        Assert.IsTrue(session.Settings.OnlineServices.WorkOffline);
+        Assert.AreEqual(MadeUpKeys.OpenAlex, keys.KeyOf(StoredKeys.OpenAlex), "The save wrote a key added after it began.");
+        Assert.IsFalse(Row(online, OnlineServiceCatalog.Crossref).IsOn, "The save dropped an edit made while it ran.");
+        Assert.AreEqual("Will be added when you save", online.OpenAlexKey.StatusText, "The save dropped a key added while it ran.");
+        Assert.IsTrue(harness.Page.IsEdited);
+
+        session.DuringSave = null;
+        harness.Save();
+        CollectionAssert.AreEqual(new[] { OnlineServiceCatalog.Crossref }, session.Settings.OnlineServices.TurnedOff);
+        Assert.AreEqual(MadeUpKeys.OpenAlexAgain, keys.KeyOf(StoredKeys.OpenAlex));
+        Assert.IsFalse(harness.Page.IsEdited);
+    }
+
+    // A load that ran during the save replaced the settings, and the second
+    // write failed: the page does not say it saved them.
+    [TestMethod]
+    public void ASecondWriteThatFailsIsNotSaidToBeSaved()
+    {
+        var session = new SettingsSession();
+        var harness = new OnlineSettingsHarness(session, new MemoryStoredKeys());
+        session.DuringSave = () =>
+        {
+            if (session.Saves.Count > 1)
+            {
+                throw new InvalidOperationException("The disk is full.");
+            }
+
+            session.Settings = new AppSettings();
+        };
+        harness.Online.WorkOffline = true;
+
+        harness.Save();
+        Assert.HasCount(2, session.Saves);
+        Assert.AreEqual(SettingsPageViewModel.FailedNotice + " The disk is full.", harness.LastNotice);
+        Assert.IsTrue(harness.Page.IsEdited && harness.Online.WorkOffline);
+        Assert.IsFalse(session.Settings.OnlineServices.WorkOffline || OnlineAccess.IsWorkingOffline);
+    }
+
+    // A save made while the keyring is still being asked leaves the server
+    // key's address in the settings, and the keys show once it has answered.
+    [TestMethod]
+    public void ASaveBeforeTheKeysAreReadForgetsNoKey()
+    {
+        var settings = new AppSettings();
+        settings.OnlineServices.Assistant.Provider = AssistantProvider.Compatible;
+        settings.OnlineServices.Assistant.Endpoint = Here;
+        settings.OnlineServices.Assistant.EndpointModel = "llama3.1";
+        settings.OnlineServices.Assistant.EndpointKeyOrigin = HereOrigin;
+        var session = new SettingsSession(settings);
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        MemoryStoredKeys keys = new MemoryStoredKeys { Asked = asked.Task }.Holding(StoredKeys.Server, MadeUpKeys.Server, HereOrigin);
+        SynchronizationContext? before = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new SynchronizationContext());
+        try
+        {
+            var harness = new OnlineSettingsHarness(session, keys);
+            Assert.IsFalse(harness.Page.KeysRead.IsCompleted);
+            harness.Online.WorkOffline = true;
+            harness.Save();
+            Assert.AreEqual(SettingsPageViewModel.SavedNotice, harness.LastNotice);
+            Assert.AreEqual(HereOrigin, session.Settings.OnlineServices.Assistant.EndpointKeyOrigin, "The save took a key not read yet for no key.");
+
+            asked.SetResult();
+            Assert.IsTrue(harness.Page.KeysRead.Wait(TimeSpan.FromSeconds(30)), "The read did not end.");
+            Assert.AreEqual("Added", harness.Online.ServerKey.StatusText, "The save threw the read away.");
+            Assert.IsTrue(keys.Has(StoredKeys.Server));
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(before);
+        }
     }
 
     // A stored server key goes only to the address it was added for

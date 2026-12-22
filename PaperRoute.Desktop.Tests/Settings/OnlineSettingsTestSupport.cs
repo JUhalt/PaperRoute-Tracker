@@ -39,6 +39,9 @@ internal sealed class MemoryStoredKeys : IStoredKeys
 
     public Exception? RemoveFailure { get; set; }
 
+    // A read of the store ends once this has: a keyring still being asked.
+    public Task Asked { get; set; } = Task.CompletedTask;
+
     public List<string> Calls { get; } = [];
 
     public bool Has(string name) => _held.ContainsKey(name);
@@ -53,10 +56,11 @@ internal sealed class MemoryStoredKeys : IStoredKeys
         return this;
     }
 
-    public Task<StoredKeyStates> ReadAsync()
+    public async Task<StoredKeyStates> ReadAsync()
     {
         Calls.Add("read");
-        return Task.FromResult(new StoredKeyStates(Has(StoredKeys.OpenAlex), Has(StoredKeys.Claude), Has(StoredKeys.Server), OriginOf(StoredKeys.Server)));
+        await Asked.ConfigureAwait(false);
+        return new StoredKeyStates(Has(StoredKeys.OpenAlex), Has(StoredKeys.Claude), Has(StoredKeys.Server), OriginOf(StoredKeys.Server));
     }
 
     public Task KeepAsync(string name, string key) => Add("save " + name, name, string.Empty, key);
