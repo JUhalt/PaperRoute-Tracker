@@ -24,7 +24,7 @@ public sealed class WaveThreeGroundTests
     [TestMethod]
     public void TheSectionKeysFollowTheStripsOrder()
     {
-        CollectionAssert.AreEqual(new[] { "Overview", "Authors", "Versions", "Submissions", "Route" }, ManuscriptSectionKeys.StripOrder.ToArray());
+        CollectionAssert.AreEqual(new[] { "Overview", "Authors", "Versions", "Submissions", "Readiness", "Route" }, ManuscriptSectionKeys.StripOrder.ToArray());
 
         var session = new MemorySession([], Papers.Today);
         var navigator = new Navigator(PageCatalog.Standard, session, new NoticeLog(), new QueuedUiDispatcher(), new ManualDebouncer());

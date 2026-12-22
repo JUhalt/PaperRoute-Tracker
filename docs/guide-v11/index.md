@@ -42,3 +42,7 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 <!-- == Correspondence and Files (#427, build 12, CORRESPONDENCE): correspondence.md == -->
 
 - [Correspondence and Files](correspondence.md)
+
+<!-- == Readiness (#428, build 13, READINESS): readiness.md == -->
+
+- [Readiness](readiness.md)

@@ -492,12 +492,13 @@ public sealed partial class CorrespondenceList : ObservableObject
     }
 
     // Off while any editor of the section is open, the Overview's revision
-    // deadline editor and the Reviewer Responses' export panel included, so
-    // that opening one never drops what was typed into another.
+    // deadline editor, the Reviewer Responses' export panel and a
+    // requirement's notes (READINESS) included, so that opening one never
+    // drops what was typed into another.
     private bool CanOpen() =>
         CanChange && _submissionId is not null && Editor is null &&
         !_section.IsEditing && !_section.IsEditingDeadline && !_section.Decisions.IsEditing &&
-        !_section.Responses.IsEditing && !_section.Responses.IsExporting && !_section.IsOverviewDeadlineEditing;
+        !_section.Responses.IsEditing && !_section.Responses.IsExporting && !_section.IsOverviewDeadlineEditing && !_section.IsReadinessEditing;
 
     private bool CanUseSelected() => CanOpen() && SelectedRow is not null;
 

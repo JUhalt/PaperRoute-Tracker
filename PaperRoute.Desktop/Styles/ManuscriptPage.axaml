@@ -611,6 +611,28 @@
   </Style>
 
   <!-- == Readiness and Packets (#428) == -->
+  <!-- "Journal profile:" and the summary over the requirements (ManuscriptReadinessForm.vb:131-140, 192-200): bold, as today's. -->
+  <Style Selector="TextBlock.readiness-label">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,0,12,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.readiness-summary">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,0,0,6" />
+  </Style>
+  <!-- The tab's summary (EditManuscriptForm.Readiness.vb:97-100) and what a command has to say (today's message boxes): the page's text, wrapped. -->
+  <Style Selector="TextBlock.readiness-text">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,0,0,6" />
+  </Style>
 
   <!-- == Route, and its map (#429, build 14, ROUTE) == -->
   <!-- The header card (ManuscriptRouteViewForm.vb:150-215): the accent's eyebrow, then the summary and the hint in today's grey. -->
