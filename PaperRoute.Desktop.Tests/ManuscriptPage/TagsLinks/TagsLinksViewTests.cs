@@ -1,8 +1,10 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -340,6 +342,126 @@ public sealed class TagsLinksViewTests : StorageCheckedTests
         Assert.AreEqual(Notes, read.Notes, "The notes' line break was lost.");
     }
 
+    // The box completes a tag of the library as it is typed, as 1.0.x's does
+    // (SuggestAppend, TagChips.vb:184): a comma keeps the completed tag;
+    // Delete or Backspace drops the completion, so a shorter tag of the same
+    // beginning can be added too; Down and Enter add one chosen in the list;
+    // and Save adds a completed tag. Each time the box shows nothing after,
+    // so the next tag starts afresh.
+    [TestMethod]
+    public void ASuggestionIsCompletedAndCanBeRefused()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = Preprint(session);
+        paper.Tags.Clear();
+        session.Manuscripts.First(item => item.Id != paper.Id).Tags.AddRange(["zebra project", "zebu herd", "quokka study"]);
+
+        (string[] completed, string[] refused, string[] rubbed, string[] chosen, string[] saved, string shown) = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper);
+            string[] Tags() => [.. window.Page.Copy.Working.Tags];
+            Focus(window.Part<AutoCompleteBox>("TagBox"));
+            Keyboard.Type(window.Window, "zeb,");
+            string[] first = Tags();
+            Keyboard.Type(window.Window, "zebra");
+            window.Press(Key.Delete);
+            window.Press(Key.Enter);
+            string[] second = Tags();
+            Keyboard.Type(window.Window, "zeb");
+            window.Press(Key.Back);
+            window.Press(Key.Enter);
+            string[] third = Tags();
+            AutoCompleteBox box = window.Part<AutoCompleteBox>("TagBox");
+            Keyboard.Type(window.Window, "zeb");
+            for (int step = 0; step < 3 && box.Text != "zebu herd"; step++)
+            {
+                window.Press(Key.Down);
+            }
+
+            window.Press(Key.Enter);
+            string[] fourth = Tags();
+            Keyboard.Type(window.Window, "quo");
+            window.Press(Key.S, RawInputModifiers.Control);
+            window.WaitForSave();
+            Dispatcher.UIThread.RunJobs();
+            string left = Within<TextBox>(box, "PART_TextBox").Text ?? string.Empty;
+            return (first, second, third, fourth, Tags(), left);
+        });
+
+        CollectionAssert.AreEqual(new[] { "zebra project" }, completed, "A comma did not keep the completed tag.");
+        CollectionAssert.AreEqual(new[] { "zebra project", "zebra" }, refused, "Delete did not drop the completion.");
+        CollectionAssert.AreEqual(new[] { "zebra project", "zebra", "zeb" }, rubbed, "Backspace did not drop the completion.");
+        CollectionAssert.AreEqual(new[] { "zebra project", "zebra", "zeb", "zebu herd" }, chosen, "The tag chosen in the list was not added.");
+        CollectionAssert.AreEqual(new[] { "zebra project", "zebra", "zeb", "zebu herd", "quokka study" }, saved, "Save did not add the completed tag.");
+        Assert.AreEqual(string.Empty, shown, "The box still shows the tag Save added.");
+    }
+
+    // Going to another program while a tag is half typed leaves it in the
+    // box, as in 1.0.x, whose box commits only when the keyboard goes
+    // elsewhere in the window.
+    [TestMethod]
+    public void GoingToAnotherProgramLeavesTheTypedTagInTheBox()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = Preprint(session);
+        string[] own = [.. paper.Tags];
+
+        (bool active, bool left, string[] tags, string text) = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper);
+            window.Window.Activate();
+            Dispatcher.UIThread.RunJobs();
+            bool before = window.Window.IsActive;
+            AutoCompleteBox box = window.Part<AutoCompleteBox>("TagBox");
+            Focus(box);
+            Keyboard.Type(window.Window, "half a ta");
+            LeaveForAnotherProgram(window.Window);
+            return (before, !window.Window.IsActive && !box.IsKeyboardFocusWithin, window.Page.Copy.Working.Tags.ToArray(), box.Text ?? string.Empty);
+        });
+
+        Assert.IsTrue(active, "The window was not active.");
+        Assert.IsTrue(left, "The window did not lose the keyboard.");
+        CollectionAssert.AreEqual(own, tags, "A half-typed tag was added.");
+        Assert.AreEqual("half a ta", text);
+    }
+
+    // Notes take several lines, pasted or with Ctrl+Enter, as 1.0.x's box
+    // does; Enter alone keeps the link.
+    [TestMethod]
+    public void NotesTakeSeveralLines()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = Preprint(session);
+        paper.RelatedLinks.Clear();
+        paper.RelatedLinks.Add(new ManuscriptExternalLink { Label = Osf, Url = OsfUrl });
+
+        bool kept = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper);
+            ManuscriptLinks card = ((OverviewSection)window.Page.SelectedSection!).Links;
+            Focus(RowButton(window, Osf, "EditLinkButton"));
+            window.Press(Key.Enter);
+            TextBox notes = window.Part<TextBox>("LinkNotesBox");
+            Focus(notes);
+            Task copied = window.Window.Clipboard!.SetTextAsync("One.\nTwo.");
+            Assert.IsTrue(BoardWindow.WaitFor(() => copied.IsCompleted, PageWindow.Limit), "The clipboard took nothing.");
+            notes.Paste();
+            BoardWindow.WaitFor(() => notes.Text is { Length: > 8 }, TimeSpan.FromSeconds(2));
+            window.Press(Key.Enter, RawInputModifiers.Control);
+            Keyboard.Type(window.Window, "Three.");
+            window.Press(Key.Enter);
+            bool closed = card.Editor is null;
+            window.Press(Key.S, RawInputModifiers.Control);
+            window.WaitForSave();
+            Dispatcher.UIThread.RunJobs();
+            return closed;
+        });
+
+        Assert.IsTrue(kept, "Enter did not keep the link.");
+        string read = ReadBack(paper.Id, out _).RelatedLinks.Single().Notes;
+        CollectionAssert.AreEqual(new[] { "One.", "Two.", "Three." }, read.ReplaceLineEndings("\n").Split('\n'));
+    }
+
     // Add Link with the keyboard: the label, the address, Enter.
     private static void Add(PageWindow window, string label, string url)
     {
@@ -370,6 +492,22 @@ public sealed class TagsLinksViewTests : StorageCheckedTests
     {
         control.BringIntoView();
         control.Focus(NavigationMethod.Tab);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // The system's word that another program has the keyboard: the window
+    // is no longer active and its focus is taken away, as each platform's
+    // window says it (WindowBase.Deactivated, TopLevel.LostFocus).
+    private static void LeaveForAnotherProgram(Window window)
+    {
+        const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        object system = typeof(TopLevel).GetProperty("PlatformImpl", Any)?.GetValue(window)
+            ?? throw new AssertFailedException("The window has no system window.");
+        foreach (string word in new[] { "Deactivated", "LostFocus" })
+        {
+            ((Action?)system.GetType().GetProperty(word, Any)?.GetValue(system))?.Invoke();
+        }
+
         Dispatcher.UIThread.RunJobs();
     }
 

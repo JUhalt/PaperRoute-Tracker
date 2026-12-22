@@ -1,8 +1,10 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using PaperRoute.ViewModels.ManuscriptPage.Overview.TagsLinks;
 
 namespace PaperRoute.Desktop.ManuscriptPage.Overview.TagsLinks;
@@ -12,7 +14,8 @@ namespace PaperRoute.Desktop.ManuscriptPage.Overview.TagsLinks;
 // tag box (TagEditor, Controls\TagChips.vb:186-207): Enter, a comma and a
 // semicolon add what is typed, Backspace in the empty box removes the last
 // tag, and leaving the box adds what is typed. And it puts the keyboard in
-// the box when the card asks, after a chip that held it is gone.
+// the box when the card asks, after a chip that held it is gone, and empties
+// the box's text when the card has taken it.
 public partial class TypeAndTagsCard : UserControl
 {
     private TypeAndTags? _card;
@@ -56,12 +59,14 @@ public partial class TypeAndTagsCard : UserControl
         if (_card is not null)
         {
             _card.BoxFocusRequested -= OnBoxFocusRequested;
+            _card.PropertyChanged -= OnCardChanged;
         }
 
         _card = card;
         if (_card is not null)
         {
             _card.BoxFocusRequested += OnBoxFocusRequested;
+            _card.PropertyChanged += OnCardChanged;
         }
     }
 
@@ -96,12 +101,14 @@ public partial class TypeAndTagsCard : UserControl
 
     // Leaving the box adds what is typed. The suggestion list opening, or a
     // suggestion taken from it, is not leaving: the keyboard is still in the
-    // box, or the list is still open, once the press is over.
+    // box, or the list is still open, once the press is over. Nor is going to
+    // another program, as in 1.0.x: a half-typed tag waits in the box.
     private void OnBoxLostFocus(object? sender, RoutedEventArgs e) =>
         Dispatcher.UIThread.Post(
             () =>
             {
-                if (_card is { } card && !TagBox.IsKeyboardFocusWithin && !TagBox.IsDropDownOpen && !string.IsNullOrWhiteSpace(TagBox.Text))
+                bool elsewhere = TopLevel.GetTopLevel(this) is Window { IsActive: false };
+                if (_card is { } card && !elsewhere && !TagBox.IsKeyboardFocusWithin && !TagBox.IsDropDownOpen && !string.IsNullOrWhiteSpace(TagBox.Text))
                 {
                     Commit(card);
                 }
@@ -109,12 +116,33 @@ public partial class TypeAndTagsCard : UserControl
             DispatcherPriority.Background);
 
     // The box's text as it stands (a suggestion completed in it included)
-    // becomes a tag, and the list closes.
+    // becomes a tag, and the list closes: the text is read first, whatever
+    // closing the list does to it.
     private void Commit(TypeAndTags card)
     {
-        card.TagText = TagBox.Text ?? string.Empty;
+        string typed = TagBox.Text ?? string.Empty;
         TagBox.SetCurrentValue(AutoCompleteBox.IsDropDownOpenProperty, false);
+        card.TagText = typed;
         card.AddTypedTag();
+    }
+
+    // The card emptied the box's text: a tag added, or a save, a discard or
+    // another record. While the end of a completed tag is selected, the box
+    // ignores a text given to it and would go on showing the old one, which
+    // the next tag typed would join; so its text part is emptied here.
+    private void OnCardChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(TypeAndTags.TagText) || _card is not { TagText.Length: 0 }
+            || TagBox.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() is not { } part)
+        {
+            return;
+        }
+
+        part.ClearSelection();
+        if (!string.IsNullOrEmpty(part.Text))
+        {
+            part.SetCurrentValue(TextBox.TextProperty, string.Empty);
+        }
     }
 
     private void OnBoxFocusRequested(object? sender, EventArgs e) =>
