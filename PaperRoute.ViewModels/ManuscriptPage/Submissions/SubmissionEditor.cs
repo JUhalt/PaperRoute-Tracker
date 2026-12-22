@@ -136,6 +136,8 @@ public sealed partial class SubmissionEditor : ObservableObject
         _notes = opened.Notes;
         _initialJournalName = followsJournal ? opened.JournalName : string.Empty;
         _initialPortal = followsJournal ? opened.PortalUrl : string.Empty;
+        SubmittedTyped = new TypedDate(() => SubmittedDate, date => SubmittedDate = date, () => OnPropertyChanged(nameof(HasInput)));
+        FollowUpTyped = new TypedDate(() => FollowUpDate, date => FollowUpDate = date, () => OnPropertyChanged(nameof(HasInput)));
     }
 
     public SubmissionEditorKind Kind { get; }
@@ -273,6 +275,18 @@ public sealed partial class SubmissionEditor : ObservableObject
         }
     }
 
+    // What is typed in the two date boxes and not taken yet.
+    public TypedDate SubmittedTyped { get; }
+
+    public TypedDate FollowUpTyped { get; }
+
+    // The first date box whose text is no date; the follow-up's counts only
+    // while ticked.
+    internal TypedDate? RefusedDate =>
+        SubmittedTyped.IsRefused ? SubmittedTyped
+        : RemindFollowUp && FollowUpTyped.IsRefused ? FollowUpTyped
+        : null;
+
     public bool HasJournalProblem => JournalProblem.Length > 0;
 
     public bool HasPortalProblem => PortalProblem.Length > 0;
@@ -286,10 +300,10 @@ public sealed partial class SubmissionEditor : ObservableObject
         !string.Equals(JournalName, _opened.JournalName, StringComparison.Ordinal) ||
         _journalId != _opened.JournalId ||
         !string.Equals(ManuscriptNumber, _opened.ManuscriptNumber, StringComparison.Ordinal) ||
-        _submittedDate != _opened.SubmittedDate ||
+        SubmittedTyped.DiffersFrom(_opened.SubmittedDate) ||
         !string.Equals(PortalUrl, _opened.PortalUrl, StringComparison.Ordinal) ||
         RemindFollowUp != _opened.RemindFollowUp ||
-        (RemindFollowUp && _followUpDate != _opened.FollowUpDate) ||
+        (RemindFollowUp && FollowUpTyped.DiffersFrom(_opened.FollowUpDate)) ||
         !string.Equals(Notes, _opened.Notes, StringComparison.Ordinal);
 
     // A new submission, starting at the target journal with its Journal
@@ -344,8 +358,23 @@ public sealed partial class SubmissionEditor : ObservableObject
         return true;
     }
 
-    // Save stopped on this editor: its line, under its button.
-    internal void ShowUnfinished() => UnfinishedProblem = HasInput ? Unfinished : string.Empty;
+    // Save stopped on this editor: a date box says what it needs, else the
+    // line under the button.
+    internal void ShowUnfinished()
+    {
+        RefusedDate?.ShowProblem();
+        UnfinishedProblem = HasInput && RefusedDate is null ? Unfinished : string.Empty;
+    }
+
+    // The dates typed are taken; text that is no date stays.
+    internal void TakeDates()
+    {
+        SubmittedTyped.Take();
+        if (RemindFollowUp)
+        {
+            FollowUpTyped.Take();
+        }
+    }
 
     // The checks and the submission they allow, as today's SaveSubmission
     // builds it (AddSubmissionForm.vb:705-830): null, with the first problem
@@ -362,6 +391,11 @@ public sealed partial class SubmissionEditor : ObservableObject
             return null;
         }
 
+        if (!SubmittedTyped.TakeOrAsk())
+        {
+            return null;
+        }
+
         string portal;
         try
         {
@@ -371,6 +405,11 @@ public sealed partial class SubmissionEditor : ObservableObject
         {
             PortalProblem = ex.Message + " " + LeaveBlank;
             _section.RequestFocus(SubmissionFocus.Portal);
+            return null;
+        }
+
+        if (RemindFollowUp && !FollowUpTyped.TakeOrAsk())
+        {
             return null;
         }
 

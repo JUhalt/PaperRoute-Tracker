@@ -249,7 +249,7 @@ public sealed partial class CorrespondenceList : ObservableObject
     {
         if (Editor is { HasInput: true } editor)
         {
-            found.Add(new FieldProblem(EditorField, editor.Unfinished));
+            found.Add(new FieldProblem(EditorField, editor.DateTyped.IsRefused ? editor.DateTyped.Message : editor.Unfinished));
         }
     }
 
@@ -257,6 +257,7 @@ public sealed partial class CorrespondenceList : ObservableObject
     // values stays and is a problem.
     internal void CloseIfUntouched()
     {
+        Editor?.DateTyped.Take();
         if (Editor is { HasInput: false })
         {
             CloseEditor();
@@ -664,14 +665,14 @@ public sealed partial class CorrespondenceList : ObservableObject
     }
 
     // Save stopped on the editor's typed values: the section is shown on this
-    // tab, and the keyboard goes to the editor's button, its line under it.
+    // tab, and the keyboard goes where the editor stopped: its button, or the date box.
     private void OnProblemFocusRequested(object? sender, FieldProblem problem)
     {
         if (problem.Field == EditorField && Editor is { } editor)
         {
             _frame.ShowSection(SubmissionsSection.SectionKey);
             _section.ShowCorrespondenceTab();
-            editor.RequestFocus(CorrespondenceEditorFocus.Save);
+            editor.FocusWhereItStopped();
         }
     }
 }

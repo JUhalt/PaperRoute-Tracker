@@ -116,6 +116,14 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
 
     partial void FrameChangedForNewManuscript(string? property);
 
+    partial void HasPendingInNewManuscript(ref bool pending);
+
+    partial void ApplyPendingOfNewManuscript(Manuscript target, PendingUse use);
+
+    partial void ClearPendingOfNewManuscript();
+
+    partial void ProblemsOfNewManuscript(List<FieldProblem> found);
+
     // == Revision deadline: Set / Edit... and the decision editor in place (#427, build 12, DECISIONS) ==
     partial void RefreshRevisionDeadlineEditing();
 
@@ -169,6 +177,7 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
     {
         bool pending = false;
         HasPendingInOverviewCards(ref pending);
+        HasPendingInNewManuscript(ref pending);
         HasPendingInRevisionDeadline(ref pending);
         HasPendingInTitlePage(ref pending);
         HasPendingInShortlist(ref pending);
@@ -178,6 +187,7 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
     public void ApplyPending(Manuscript target, PendingUse use)
     {
         ApplyPendingOfOverviewCards(target, use);
+        ApplyPendingOfNewManuscript(target, use);
         ApplyPendingOfRevisionDeadline(use);
         ApplyPendingOfTitlePage(use);
         ApplyPendingOfShortlist(use);
@@ -186,6 +196,7 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
     public void ClearPending()
     {
         ClearPendingOfOverviewCards();
+        ClearPendingOfNewManuscript();
         ClearPendingOfRevisionDeadline();
         ClearPendingOfTitlePage();
         ClearPendingOfShortlist();
@@ -195,6 +206,7 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
     {
         List<FieldProblem> found = [];
         ProblemsOfOverviewCards(found);
+        ProblemsOfNewManuscript(found);
         ProblemsOfRevisionDeadline(found);
         ProblemsOfTitlePage(found);
         ProblemsOfShortlist(found);

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:versions="using:PaperRoute.ViewModels.ManuscriptPage.Versions"
+             xmlns:shared="using:PaperRoute.Desktop.Shared"
              x:Class="PaperRoute.Desktop.ManuscriptPage.Versions.VersionsView"
              x:DataType="versions:VersionsSection">
   <!--
@@ -112,11 +113,15 @@
                     <!-- Version date, with its hint (WorkflowHelpCatalog.VersionDate) -->
                     <TextBlock x:Name="DateLabel" Grid.Row="2" Classes="authors-label" Text="{x:Static versions:VersionTexts.DateLabel}" />
                     <StackPanel Grid.Row="2" Grid.Column="1" Classes="authors-field">
-                      <CalendarDatePicker x:Name="DateBox" SelectedDate="{Binding VersionDate, Mode=TwoWay}"
-                                          ToolTip.Tip="{x:Static versions:VersionTexts.DateHelp}"
-                                          AutomationProperties.Name="{x:Static versions:VersionTexts.DateLabel}"
-                                          AutomationProperties.HelpText="{x:Static versions:VersionTexts.DateHelp}"
-                                          AutomationProperties.AutomationId="Manuscript.Versions.Date" />
+                      <shared:TypedDateBox x:Name="DateBox" SelectedDate="{Binding VersionDate, Mode=TwoWay}"
+                                           Typed="{Binding DateTyped}"
+                                           ToolTip.Tip="{x:Static versions:VersionTexts.DateHelp}"
+                                           AutomationProperties.Name="{x:Static versions:VersionTexts.DateLabel}"
+                                           AutomationProperties.HelpText="{x:Static versions:VersionTexts.DateHelp}"
+                                           AutomationProperties.AutomationId="Manuscript.Versions.Date" />
+                      <TextBlock x:Name="DateProblem" Classes="authors-problem"
+                                 Text="{Binding DateTyped.Problem}" IsVisible="{Binding DateTyped.HasProblem}"
+                                 AutomationProperties.LiveSetting="Assertive" />
                     </StackPanel>
 
                     <!-- Version file: the path, read only; Browse... and Clear -->
