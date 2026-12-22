@@ -85,6 +85,31 @@ public sealed class PageLookTests : StorageCheckedTests
         });
     }
 
+    // The search box over Authors & Affiliations says what it searches: the
+    // Manuscripts tab's list, as in 1.0.x; back on that tab, the list's own words.
+    [TestMethod]
+    public void TheLibrarysSearchBoxSaysWhatItSearchesOnEachTab()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Headless.Run(() =>
+        {
+            using BoardWindow window = Show(session);
+            LibraryView view = ShowPage<LibraryView>(window, PageKey.Library);
+            var page = (LibraryViewModel)view.DataContext!;
+            TextBox box = Find<TextBox>(view, "LibraryFilter");
+            Assert.AreEqual("Filter by title, journal, stage, route, type, or tag", box.PlaceholderText);
+            page.SelectedViewIndex = LibraryViewModel.AuthorsView;
+            Dispatcher.UIThread.RunJobs();
+            Assert.AreEqual("Filter the list on the Manuscripts tab", box.PlaceholderText);
+            TextBlock shown = box.GetVisualDescendants().OfType<TextBlock>().First(block => block.Name == "PART_Placeholder" && block.Text == box.PlaceholderText);
+            Assert.IsFalse(Cut(shown), "The words fit in the box.");
+            page.SelectedViewIndex = LibraryViewModel.ManuscriptsView;
+            Dispatcher.UIThread.RunJobs();
+            Assert.AreEqual("Filter by title, journal, stage, route, type, or tag", box.PlaceholderText);
+            return true;
+        });
+    }
+
     private static double Natural(TextBlock cell)
     {
         var probe = new TextBlock { Text = cell.Text, FontFamily = cell.FontFamily, FontSize = cell.FontSize, FontWeight = cell.FontWeight };
