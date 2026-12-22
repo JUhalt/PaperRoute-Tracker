@@ -34,6 +34,7 @@ public sealed partial class DeadlinesViewModel
 
     // The unsaved-reminder notice is in the strip.
     private bool _unsavedShown;
+    private bool _unsavedDateShown;
 
     // The add row, while it is open.
     [ObservableProperty]
@@ -602,7 +603,7 @@ public sealed partial class DeadlinesViewModel
             : null;
         if (editor is null)
         {
-            return false;
+            return HoldsUnsavedDate();
         }
 
         _services.Interactions.Show(new StandingNotice(
@@ -621,6 +622,34 @@ public sealed partial class DeadlinesViewModel
         }
 
         return true;
+    }
+
+    // Postpone's choices with another date picked or typed hold the page the
+    // same way: today's window was modal (DeadlineDateForm.vb).
+    private bool HoldsUnsavedDate()
+    {
+        if (_postponing is not { IsEdited: true } choices)
+        {
+            return false;
+        }
+
+        _services.Interactions.Show(new StandingNotice(
+            ReminderEditWords.UnsavedDateKey,
+            ReminderEditWords.UnsavedDateNotice,
+            NoticeKind.Warning,
+            [new NoticeAction(ReminderEditWords.SaveAction, choices.ApplyCommand), new NoticeAction(ReminderEditWords.DiscardAction, choices.CancelCommand)]));
+        _unsavedDateShown = true;
+        choices.PickedTyped.RequestFocus();
+        return true;
+    }
+
+    private void WithdrawUnsavedDate()
+    {
+        if (_unsavedDateShown)
+        {
+            _unsavedDateShown = false;
+            _services.Interactions.Withdraw(ReminderEditWords.UnsavedDateKey);
+        }
     }
 
     private void WithdrawUnsaved()
