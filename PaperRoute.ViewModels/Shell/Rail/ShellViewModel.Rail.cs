@@ -56,6 +56,15 @@ public sealed partial class ShellViewModel
 
     partial void OnRailSummaryChanged(string value) => OnPropertyChanged(nameof(ShowsRailSummary));
 
+    // Each item draws its count as the rail is: a pill, or a dot when collapsed.
+    partial void OnIsRailCollapsedChanged(bool value)
+    {
+        foreach (RailItemViewModel item in RailPages.Concat(RailCommands))
+        {
+            item.IsCompact = value;
+        }
+    }
+
     // The rail's Online button.
     public RailItemViewModel OnlineItem => _onlineItem ?? throw new InvalidOperationException("The rail has no Online button yet.");
 

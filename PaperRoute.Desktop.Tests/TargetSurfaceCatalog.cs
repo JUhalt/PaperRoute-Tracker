@@ -237,6 +237,21 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Window/Main/StartReminder", ExampleLibrary, typeof(Desktop.Shell.NoticeStripView),
             session => Reminders.StartReminderSurfaces.Strip(session ?? throw new InvalidOperationException("Window/Main/StartReminder needs a library."))),
 
+        // == The rail's collapse and Online button (#420, build 5, RAILLOOK): Window/Main ==
+        // The main window's rail over the example, alone: with Online, and
+        // with Working offline and a count on Deadlines. The collapsed rail
+        // draws no text, so RailLookWindowTests sweeps it (Shell\Rail).
+        new TargetSurface("Window/Main", ExampleLibrary, typeof(Border), Shell.Rail.RailSurfaces.Expanded)
+        {
+            State = "rail",
+            Width = Shell.Rail.RailSurfaces.Width,
+        },
+        new TargetSurface("Window/Main", ExampleLibrary, typeof(Border), Shell.Rail.RailSurfaces.WorkingOffline)
+        {
+            State = "rail-working-offline",
+            Width = Shell.Rail.RailSurfaces.Width,
+        },
+
         // == Modal/DeleteManuscript (#423) ==
         // Delete Manuscript (board design BD9a) as a card's Delete... asks it,
         // before anything is typed: Delete Manuscript off with its reason.

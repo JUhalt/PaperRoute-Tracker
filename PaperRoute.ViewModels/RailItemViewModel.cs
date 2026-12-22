@@ -14,7 +14,7 @@ public sealed partial class RailItemViewModel : ObservableObject
     // A count beside the label, such as Deadlines' items due now; 0 shows none
     // (RailButton.Badge, RailItems.vb:256-269).
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasCount), nameof(CountText), nameof(HelpText))]
+    [NotifyPropertyChangedFor(nameof(HasCount), nameof(CountText), nameof(HelpText), nameof(ShowsCountPill), nameof(ShowsCountDot))]
     private int _count;
 
     [ObservableProperty]
@@ -45,6 +45,13 @@ public sealed partial class RailItemViewModel : ObservableObject
     // The name of the line icon (RailGlyph in RailItems.vb:9-27); the view draws it.
     [ObservableProperty]
     private string _glyph;
+
+    // Whether the rail shows its icons only (ShellViewModel.IsRailCollapsed):
+    // a count is then a dot on the item's icon, not its pill
+    // (RailItems.vb:80-91, 98-128); the number stays in HelpText.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsCountPill), nameof(ShowsCountDot))]
+    private bool _isCompact;
 
     // A command that reports a state (RailTone, RailItems.vb:29-35): green for
     // Online, blue on its tint for Working offline.
@@ -101,6 +108,11 @@ public sealed partial class RailItemViewModel : ObservableObject
     public bool HasCount => Count > 0;
 
     public string CountText => Count.ToString(CultureInfo.CurrentCulture);
+
+    // The count's pill beside the label, and its dot on the icon of a collapsed rail.
+    public bool ShowsCountPill => HasCount && !IsCompact;
+
+    public bool ShowsCountDot => HasCount && IsCompact;
 
     // The tooltip's words where today's differ from the label: Help's "User
     // Guide" (Form1.Shell.vb:293, shell design 6); else the label.

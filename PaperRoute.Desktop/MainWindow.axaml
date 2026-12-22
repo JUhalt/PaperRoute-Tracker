@@ -84,9 +84,9 @@
                 <DockPanel>
                   <Panel DockPanel.Dock="Left" Classes="rail-icon">
                     <Path Classes="rail-glyph" Data="{Binding Glyph, Converter={x:Static local:RailGlyphs.ToGeometry}}" />
-                    <Ellipse Classes="rail-dot" IsVisible="{Binding HasCount}" />
+                    <Ellipse Classes="rail-dot" IsVisible="{Binding ShowsCountDot}" />
                   </Panel>
-                  <Border DockPanel.Dock="Right" Classes="pill warning count rail-badge" IsVisible="{Binding HasCount}">
+                  <Border DockPanel.Dock="Right" Classes="pill warning count rail-badge" IsVisible="{Binding ShowsCountPill}">
                     <TextBlock Text="{Binding CountText}" />
                   </Border>
                   <TextBlock Classes="rail-label" Text="{Binding Label}" />
