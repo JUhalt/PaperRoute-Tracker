@@ -187,8 +187,9 @@ public sealed partial class RevisionDeadlineEditing : ObservableObject, IDecisio
     // IsOverviewDeadlineEditing), as today's dialogs were modal: two editors
     // never hold one decision, so keeping one never undoes what was kept in
     // the other, and a decision or submission deleted there never closes
-    // this editor with what was typed in it.
-    private bool CanOpen() => CanChange && Editor is null && StageShown() == PaperStage.Revision && Submissions is not { IsListEnabled: false };
+    // this editor with what was typed in it. Off beside a requirement's
+    // notes too (READINESS).
+    private bool CanOpen() => CanChange && Editor is null && StageShown() == PaperStage.Revision && Submissions is not { IsListEnabled: false } && !_frame.IsReadinessEditing;
 
     private SubmissionsSection? Submissions => _frame.Sections?.OfType<SubmissionsSection>().FirstOrDefault();
 
@@ -292,7 +293,8 @@ public sealed partial class RevisionDeadlineEditing : ObservableObject, IDecisio
         }
     }
 
-    // An editor of the Submissions section opened or closed.
+    // An editor of the Submissions section, or a requirement's notes
+    // (SubmissionsSection.ReadinessEditorChanged), opened or closed.
     private void OnSubmissionsChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(SubmissionsSection.IsListEnabled))

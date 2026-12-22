@@ -53,9 +53,10 @@ public sealed class InsightsViewTests : StorageCheckedTests
     }
 
     // The page on the example: the title (a level-1 heading), its line, the
-    // four figures, three views and no Your Citations tab or Pipeline Report
-    // button until their items, Your Journals' headings and rows each named
-    // as the page names them, and the note under it; in Light and in Dark.
+    // four figures, three views and no Your Citations tab until its item,
+    // the Pipeline Report... button at the header's right (REPORT, #433 build
+    // 18), Your Journals' headings and rows each named as the page names
+    // them, and the note under it; in Light and in Dark.
     [TestMethod]
     public void TheExampleOpensWithEveryPartNamed()
     {
@@ -82,8 +83,12 @@ public sealed class InsightsViewTests : StorageCheckedTests
                     page.Views.Select(tab => tab.TabText).ToArray(),
                     Find<ShelfTabStrip>(view, "ViewTabs").GetVisualDescendants().OfType<TabStripItem>().Select(AutomationProperties.GetName).ToArray());
                 Assert.HasCount(3, page.Views, "Your Citations waits for its own item.");
-                Assert.IsFalse(view.GetVisualDescendants().OfType<Button>().Any(button => (button.Content as string)?.StartsWith("Pipeline Report", StringComparison.Ordinal) == true),
-                    "Pipeline Report... waits for its own item.");
+                Button report = Find<Button>(view, "PipelineReport");
+                Assert.AreEqual("Pipeline Report...", report.Content as string);
+                Assert.AreEqual("Pipeline Report...", AutomationProperties.GetName(report));
+                Assert.AreEqual("Saves a read-only summary of the pipeline to share with a supervisor or coauthor.", AutomationProperties.GetHelpText(report));
+                Assert.IsTrue(report.IsEffectivelyVisible && report.IsEffectivelyEnabled, "Pipeline Report... is hidden or off on the example.");
+                Assert.IsFalse(page.HasReport, "A visit began with a report open.");
 
                 ListBox table = Find<ListBox>(view, "JournalTable");
                 Assert.IsTrue(table.IsEffectivelyVisible);

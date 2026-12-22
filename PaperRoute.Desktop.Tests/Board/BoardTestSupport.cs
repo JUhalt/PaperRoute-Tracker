@@ -150,10 +150,24 @@ internal sealed class MemorySession : ILibrarySession
     // Refused) and counts its own asks; nothing is written.
     public int AuthorLibrarySavesAsked { get; private set; }
 
-    public Task<SaveOutcome> SaveAuthorLibraryAsync(CancellationToken cancel)
+    // What a save waits for before it answers, for a test of the page while
+    // its save runs; none answers at once.
+    public Task? AuthorLibrarySaveWaitsFor { get; set; }
+
+    public async Task<SaveOutcome> SaveAuthorLibraryAsync(CancellationToken cancel)
     {
         AuthorLibrarySavesAsked++;
-        return Task.FromResult(IsReadOnly || IsWorking ? SaveOutcome.Refused : SaveAnswer);
+        if (IsReadOnly || IsWorking)
+        {
+            return SaveOutcome.Refused;
+        }
+
+        if (AuthorLibrarySaveWaitsFor is { } wait)
+        {
+            await wait;
+        }
+
+        return SaveAnswer;
     }
 
     // == Postpone and Mark Done (#432, build 17, DEADLINES) ==

@@ -30,3 +30,19 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 <!-- == The rail's collapse and Online button (#420, build 5, RAILLOOK): getting-around.md == -->
 
 - [Finding your way around](getting-around.md)
+
+<!-- == Library, Authors & Affiliations (#430, build 15, LIBAUTHORS): authors-affiliations.md == -->
+
+- [Authors & Affiliations](authors-affiliations.md)
+
+<!-- == Journal shortlist (#424, build 9, SHORTLIST): shortlist.md == -->
+
+- [Journal shortlist](shortlist.md)
+
+<!-- == Correspondence and Files (#427, build 12, CORRESPONDENCE): correspondence.md == -->
+
+- [Correspondence and Files](correspondence.md)
+
+<!-- == Readiness (#428, build 13, READINESS): readiness.md == -->
+
+- [Readiness](readiness.md)

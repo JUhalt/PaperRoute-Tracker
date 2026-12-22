@@ -59,6 +59,26 @@ internal sealed class WindowQuestions(Control view) : IPageInteractions
         }
     }
 
+    // == Journal shortlist: Remove from Shortlist's question (#424, build 9, SHORTLIST) ==
+    // The owned question window: the caption, the question, Yes and No, with
+    // No for Enter, Esc and a close; false with no window shown.
+    public async Task<bool> ConfirmRemoveFromShortlistAsync(string question)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(question);
+        if (TopLevel.GetTopLevel(view) is not Window { IsVisible: true } owner)
+        {
+            return false;
+        }
+
+        var asked = new AskedQuestion(
+            ViewModels.ManuscriptPage.Overview.Shortlist.ShortlistTexts.RemoveCaption,
+            question,
+            [new QuestionChoice("_Yes"), new QuestionChoice("_No")],
+            DefaultChoice: 1,
+            CancelChoice: 1);
+        return await QuestionWindow.AskAsync(owner, asked) == 0;
+    }
+
     // == Delete Manuscript from the More menu (#423, build 8, CARDMENU; X1) ==
     // The card's typed-word window, owned by the page's window; false with no
     // window shown.
@@ -206,6 +226,27 @@ internal sealed class WindowQuestions(Control view) : IPageInteractions
 
         var asked = new AskedQuestion(
             ViewModels.ManuscriptPage.Submissions.Responses.ResponseTexts.RemoveCaption,
+            question,
+            [new QuestionChoice("_Yes"), new QuestionChoice("_No")],
+            DefaultChoice: 1,
+            CancelChoice: 1);
+        return await QuestionWindow.AskAsync(owner, asked) == 0;
+    }
+
+    // == Readiness: Delete Profile's question (#428, build 13, READINESS) ==
+    // Delete Profile in the owned question window: today's caption, the
+    // question, Yes and No, with No for Enter, Esc and a close
+    // (ManuscriptReadinessForm.vb DeleteProfile); false with no window shown.
+    public async Task<bool> ConfirmDeleteReadinessProfileAsync(string question)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(question);
+        if (TopLevel.GetTopLevel(view) is not Window { IsVisible: true } owner)
+        {
+            return false;
+        }
+
+        var asked = new AskedQuestion(
+            ViewModels.ManuscriptPage.Readiness.ReadinessTexts.DeleteCaption,
             question,
             [new QuestionChoice("_Yes"), new QuestionChoice("_No")],
             DefaultChoice: 1,

@@ -1,7 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-  <!-- The rules of the Library page (#430): the Manuscripts table and Authors and Affiliations alone, empty until it is built. The shared families (Button, Card, Pill, Chip, Tabs, Inputs; page-title) come first; brushes only as DynamicResource tokens. -->
+  <!-- The rules of the Library page (#430): the Manuscripts table and Authors and Affiliations alone. The shared families (Button, Card, Pill, Chip, Tabs, Inputs; page-title) come first; brushes only as DynamicResource tokens. -->
 
   <!--
     The Manuscripts table, with the faces of today's page grid
@@ -114,6 +114,129 @@
   </Style>
   <Style Selector="TextBlock.library-cell.number">
     <Setter Property="TextAlignment" Value="Right" />
+  </Style>
+
+  <!-- == Authors & Affiliations (#430, build 15, LIBAUTHORS) == -->
+  <!-- The view's rules, as the Journals page draws its list and panel (Journals.axaml): the intro and grey lines, why nothing can be changed, the inner tabs, the lists, the button rows, the panel, its labels, problems, notes and check box. -->
+  <Style Selector="TextBlock.authors-line">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,0,0,4" />
+  </Style>
+  <Style Selector="TextBlock.authors-value">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,2,0,2" />
+  </Style>
+  <Style Selector="TextBlock.authors-why-not">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+    <Setter Property="Margin" Value="0,2,0,4" />
+  </Style>
+  <Style Selector="TabControl.authors-tabs">
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="Grid.authors-body">
+    <Setter Property="Margin" Value="0,10,0,0" />
+  </Style>
+  <Style Selector="ListBox.authors-list">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="ListBox.authors-list ListBoxItem">
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource AccentSecondaryBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ListBox.authors-list ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, ListBox.authors-list ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.authors-list ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="ListBox.authors-list ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.authors-list ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.authors-list ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, ListBox.authors-list ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <!-- Under a contrast theme AccentMutedBackground is the window colour, so the chosen row takes the selection pair, and its focus ring the window's text colour, as the Journals list's. -->
+  <Style Selector=":is(TopLevel).contrast ListBox.authors-list ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.authors-list ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.authors-list ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.authors-list ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast ListBox.authors-list ListBoxItem:selected">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource PrimaryTextBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="TextBlock.authors-row-name">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.authors-row-details">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast ListBox.authors-list ListBoxItem:selected TextBlock.authors-row-details">
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.authors-list-line">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="StackPanel.authors-buttons">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="8" />
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
+  <Style Selector="Border.authors-panel">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+    <Setter Property="Padding" Value="16,12,4,12" />
+  </Style>
+  <Style Selector="TextBlock.authors-heading">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,0,0,4" />
+  </Style>
+  <Style Selector="TextBlock.authors-label">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Margin" Value="0,6,0,0" />
+  </Style>
+  <Style Selector="TextBlock.authors-problem">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,2,0,0" />
+  </Style>
+  <Style Selector="TextBox.authors-notes">
+    <Setter Property="MinHeight" Value="84" />
+  </Style>
+  <Style Selector="CheckBox.authors-choice">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="CheckBox.authors-choice:checked, CheckBox.authors-choice:unchecked">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast CheckBox.authors-choice /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.authors-choice:checked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.authors-choice:unchecked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.authors-choice:pointerover /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.authors-choice:checked:pointerover /template/ Border#NormalRectangle">
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
   </Style>
 
 </Styles>

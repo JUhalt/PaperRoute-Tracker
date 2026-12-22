@@ -128,6 +128,131 @@
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
+  <!-- == Journal shortlist card and its candidate editor (#424, build 9, SHORTLIST) == -->
+  <!-- The offer after a rejection or a withdrawal: today's callout on the accent's muted fill (EditManuscriptForm.vb:1830-1846). -->
+  <Style Selector="Border.shortlist-offer">
+    <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+    <Setter Property="Padding" Value="{DynamicResource SpaceSmPad}" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <Style Selector="TextBlock.shortlist-offer-text">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,0,12,0" />
+  </Style>
+  <!-- A row (JournalShortlistList.vb): a line under each journal; its place and status in secondary ink, Preferred in the accent, Ruled out muted and struck out. -->
+  <Style Selector="Border.shortlist-row">
+    <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="0,6,0,6" />
+  </Style>
+  <!-- The row's line takes a double-click anywhere on it, not only on its words; it draws nothing. -->
+  <Style Selector="Grid.shortlist-row-header">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="TextBlock.shortlist-status">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="MinWidth" Value="120" />
+    <Setter Property="Margin" Value="0,2,12,0" />
+  </Style>
+  <Style Selector="TextBlock.shortlist-status.preferred">
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="TextBlock.shortlist-status.ruled-out">
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+  <Style Selector="StackPanel.shortlist-text">
+    <Setter Property="Spacing" Value="2" />
+  </Style>
+  <Style Selector="TextBlock.shortlist-name">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.shortlist-name.ruled-out">
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+    <Setter Property="TextDecorations" Value="Strikethrough" />
+  </Style>
+  <Style Selector="TextBlock.shortlist-details, TextBlock.shortlist-facts">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.shortlist-details.ruled-out">
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+    <Setter Property="TextDecorations" Value="Strikethrough" />
+  </Style>
+  <Style Selector="TextBlock.shortlist-empty">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <!-- The candidate editor in place: a bordered panel under its row or under the list, in today's window's order (JournalCandidateForm.vb). -->
+  <Style Selector="Border.shortlist-editor">
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+    <Setter Property="Padding" Value="{DynamicResource SpaceSmPad}" />
+    <Setter Property="Margin" Value="0,8,0,8" />
+  </Style>
+  <Style Selector="TextBlock.shortlist-heading">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <Style Selector="TextBlock.shortlist-history">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <Style Selector="TextBox.shortlist-notes">
+    <Setter Property="MinHeight" Value="58" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <Style Selector="Border.shortlist-checks">
+    <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+    <Setter Property="Padding" Value="{DynamicResource SpaceSmPad}" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <Style Selector="TextBlock.shortlist-checks-title">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,0,0,4" />
+  </Style>
+  <Style Selector="CheckBox.shortlist-check">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+  </Style>
+  <Style Selector="ItemsControl.shortlist-hints">
+    <Setter Property="Margin" Value="28,0,0,4" />
+  </Style>
+  <Style Selector="TextBlock.shortlist-hint, TextBlock.shortlist-source">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.shortlist-source">
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+  <Style Selector="Button.shortlist-hint-link">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+  </Style>
+  <Style Selector="StackPanel.shortlist-buttons">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Spacing" Value="8" />
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
   <!-- == Authors (#424) == -->
   <!-- The info line and the editor's hints (EditManuscriptForm.vb:1424-1431, ManuscriptAuthorForm.vb:186-188): today's grey text, wrapped. -->
   <Style Selector="TextBlock.authors-info">
@@ -486,6 +611,28 @@
   </Style>
 
   <!-- == Readiness and Packets (#428) == -->
+  <!-- "Journal profile:" and the summary over the requirements (ManuscriptReadinessForm.vb:131-140, 192-200): bold, as today's. -->
+  <Style Selector="TextBlock.readiness-label">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,0,12,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.readiness-summary">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,0,0,6" />
+  </Style>
+  <!-- The tab's summary (EditManuscriptForm.Readiness.vb:97-100) and what a command has to say (today's message boxes): the page's text, wrapped. -->
+  <Style Selector="TextBlock.readiness-text">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,0,0,6" />
+  </Style>
 
   <!-- == Route, and its map (#429, build 14, ROUTE) == -->
   <!-- The header card (ManuscriptRouteViewForm.vb:150-215): the accent's eyebrow, then the summary and the hint in today's grey. -->
