@@ -277,6 +277,29 @@ public sealed class WorkingCopy
         });
     }
 
+    // == Journal shortlist: Make Target Journal (#424, build 9, SHORTLIST) ==
+    // The shortlisted journal of that id made the target journal
+    // (JournalShortlistService.MakeTarget): its name and its library link,
+    // and the name as the text the link is made under (Stamps.TargetJournal),
+    // as today's MakeShortlistTarget writes the box and its shown value
+    // together (EditManuscriptForm.vb:2129-2136). Nothing else changes.
+    // Refused, changing nothing, while frozen or for an id not on the list.
+    public bool MakeShortlistTarget(Guid candidateId)
+    {
+        if (IsFrozen)
+        {
+            return Refuse("a target journal from the shortlist");
+        }
+
+        if ((Working.JournalShortlist ?? []).FirstOrDefault(item => item is not null && item.Id == candidateId) is not { } candidate)
+        {
+            return false;
+        }
+
+        Stamps = Stamps with { TargetJournal = (candidate.JournalName ?? string.Empty).Trim() };
+        return Edit(working => JournalShortlistService.MakeTarget(working, working.JournalShortlist.First(item => item is not null && item.Id == candidateId)));
+    }
+
     // == New manuscript: StartNew and IsNew (#425, build 10, NEWMS) ==
 
     // A new manuscript the library does not hold yet (Add Manuscript,

@@ -648,7 +648,15 @@ public sealed class LibrarySaveTests
         session.StateChanged += (_, _) => raised.Add("StateChanged " + session.IsWorking);
         session.LibraryChanged += (_, _) => raised.Add("LibraryChanged");
 
-        Task<SaveOutcome> first = ui.Enter(() => session.SaveAsync(CancellationToken.None));
+        // Held until the call has returned: a blocked save fails at once, and
+        // one that failed before its await would have ended itself inside the
+        // call, leaving the shutdown nothing to end.
+        Task<SaveOutcome> first;
+        using (new HeldWork(session))
+        {
+            first = ui.Enter(() => session.SaveAsync(CancellationToken.None));
+        }
+
         SaveOutcome? ended = session.FinishWorkForShutdown();
 
         Assert.AreEqual(SaveOutcomeKind.Failed, ended?.Kind, "The shutdown did not end the failed save from its worker.");

@@ -174,6 +174,38 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
         return file is null ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(file);
     }
 
+    // == Export: Publication & CV, BibTeX, RIS, Excel and the import template's save picker (#434, build 19, EXPORT) ==
+
+    // The system's save picker, which asks before it replaces a file, with
+    // today's title, name and one filter (ExportPicker); the file's type as
+    // each system's picker knows it.
+    public async Task<string?> ChooseExportFileAsync(ViewModels.ImportExport.ExportPicker picker)
+    {
+        ArgumentNullException.ThrowIfNull(picker);
+        if (!Owner.IsVisible)
+        {
+            return null;
+        }
+
+        Avalonia.Platform.Storage.IStorageFile? file = await Owner.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        {
+            Title = picker.Title,
+            SuggestedFileName = picker.SuggestedName,
+            DefaultExtension = picker.Extension,
+            FileTypeChoices =
+            [
+                new Avalonia.Platform.Storage.FilePickerFileType(picker.TypeName)
+                {
+                    Patterns = [picker.Pattern],
+                    AppleUniformTypeIdentifiers = picker.AppleType is null ? null : [picker.AppleType],
+                    MimeTypes = [picker.MimeType],
+                },
+            ],
+            ShowOverwritePrompt = true,
+        });
+        return file is null ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(file);
+    }
+
     // == Correspondence & Files: its open pickers (#427, build 12, CORRESPONDENCE) ==
 
     // The system's open picker for one file, with today's title and two

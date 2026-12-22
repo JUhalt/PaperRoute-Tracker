@@ -61,6 +61,7 @@ Targets are directional rather than promises. Data integrity, migrations, backup
 | **v1.0.1** | Certification Follow-ups ✅ | What did 1.0's certification note that should not wait for the new interface? |
 | **v1.1** | **macOS and Linux — next** | Can PaperRoute be the same calm, trustworthy app on every desktop? |
 | **v1.2** | Open Science Studies | What did I plan before I saw the data, and where can others check what I shared? |
+| **v1.3** | Publication Intelligence (proposed) | What does my own submission history show, and where should a manuscript go next, or back from the File Drawer? |
 
 On September 26, 2026, the train was re-sequenced so the interface can catch up with the depth of the data model: v0.6 became **Workspace UI**, Deadline Center moved to v0.7, Route Analytics & Reports moved to v0.8, and optional AI assistance became a proposal for after 1.0. Deadlines and Analytics arrive as pages in the new workspace rather than as additional dialogs.
 
@@ -506,7 +507,7 @@ Offering Stable releases on the Preview channel ([#158](https://github.com/JUhal
 
 Milestone: **[v1.1 — macOS and Linux](https://github.com/JUhalt/PaperRoute-Tracker/milestone/15)**
 
-One cross-platform interface on Avalonia, whose GPU compositor brings the motion and effects a WinForms app cannot, with the models, services, storage, migrations, and tests carried over; the fewer, calmer surfaces pass that goes with a rewritten interface; and Velopack packaging on three platforms. The migration is decided and planned there, not before 1.0, and 1.0.x on WinForms stays the Stable line until the Avalonia build replaces it.
+PaperRoute on Linux and macOS, alongside Windows, with everything 1.0 does and the same library on each. To run on all three, the interface is rebuilt on Avalonia, with the models, services, storage, migrations, and tests carried over; the fewer, calmer surfaces pass goes with the rebuilt interface; and Velopack packages it on three platforms. The migration is decided and planned there, not before 1.0, and 1.0.x on WinForms stays the Stable line until the Avalonia build replaces it.
 
 On November 14, 2026, the day 1.0 was released, the maintainer kept the order, v1.1 before v1.2, and set how v1.1 starts ([decisions](https://github.com/JUhalt/PaperRoute-Tracker/issues/160#issuecomment-6880580068)). The inventory and target map of [#161](https://github.com/JUhalt/PaperRoute-Tracker/issues/161) come first. The models and services then move into their own library, merged only after v1.0.1 is out, so the patch release does not carry the move. In December a one-week trial port of the Board, not merged, grounds the estimate, and the order is looked at again then. Windows and Linux come first; macOS follows as v1.1.x, since it needs Apple's developer programme and a Mac to test on.
 
@@ -514,16 +515,15 @@ On November 14, 2026, the plan that #160 asks for was written: [Avalonia Migrati
 
 On November 27, 2026, the maintainer opened the plan's build issues, and the full port began on `master`, beside the Windows Forms app. [#440](https://github.com/JUhalt/PaperRoute-Tracker/issues/440) tracks the builds ([#418](https://github.com/JUhalt/PaperRoute-Tracker/issues/418) to [#439](https://github.com/JUhalt/PaperRoute-Tracker/issues/439)). The trial port of the Board was built on `master`, not on a branch to throw away, and is merged ([report](docs/design/Board-Trial-Report.md)). The same day the maintainer made macOS part of v1.1 itself, for Intel and Apple-silicon Macs: the project pays no Apple fee, so the Mac build ships unsigned, as the Windows build does, with the steps for the first open in the guide ([decision](https://github.com/JUhalt/PaperRoute-Tracker/issues/439#issuecomment-7229707982)). On November 28, 2026, the maintainer decided that v1.1 ships unsigned on Windows too, as 1.0 did, and code signing moved to v1.2 ([decision](https://github.com/JUhalt/PaperRoute-Tracker/issues/216#issuecomment-7245041846)).
 
+On December 20, 2026, the first Preview, [v1.1.0-preview.1](https://github.com/JUhalt/PaperRoute-Tracker/releases/tag/v1.1.0-preview.1), was published for Windows, Linux and macOS, after checks on a Windows virtual machine, an Ubuntu virtual machine and an Intel Mac. The same day the maintainer agreed the way to the release candidate ([#440](https://github.com/JUhalt/PaperRoute-Tracker/issues/440)): small pages first and the assistant's panels last; no page is cut to reach it sooner, so Linux and macOS get everything Windows gets; and the update of an installed 1.0.x to 1.1 is not built or rehearsed until PaperRoute has users beyond its maintainer, while 1.1 keeps opening the library 1.0.x uses. Date precision ([#157](https://github.com/JUhalt/PaperRoute-Tracker/issues/157)), composition-grade motion and effects ([#162](https://github.com/JUhalt/PaperRoute-Tracker/issues/162)) and **Settings > Start Fresh...** ([#297](https://github.com/JUhalt/PaperRoute-Tracker/issues/297)) moved to v1.2. The display polish ([#334](https://github.com/JUhalt/PaperRoute-Tracker/issues/334)), a WinGet manifest ([#343](https://github.com/JUhalt/PaperRoute-Tracker/issues/343)) and offering Stable releases to people on the Preview channel ([#158](https://github.com/JUhalt/PaperRoute-Tracker/issues/158)) moved to the [v1.1.x updates](https://github.com/JUhalt/PaperRoute-Tracker/milestone/20); a Preview now starts on the Preview channel instead ([PR #570](https://github.com/JUhalt/PaperRoute-Tracker/pull/570)).
+
 Its issues are:
-- deciding and planning the Avalonia migration ([#160](https://github.com/JUhalt/PaperRoute-Tracker/issues/160));
-- composition-grade motion and effects ([#162](https://github.com/JUhalt/PaperRoute-Tracker/issues/162));
-- the fewer, calmer surfaces pass ([#161](https://github.com/JUhalt/PaperRoute-Tracker/issues/161));
-- date precision and "unknown date" markers, Schema 10 ([#157](https://github.com/JUhalt/PaperRoute-Tracker/issues/157));
-- offering Stable releases to people on the Preview channel, in v1.1's first Preview ([#158](https://github.com/JUhalt/PaperRoute-Tracker/issues/158));
-- what 1.0's certification noted and v1.0.1 leaves: the display polish ([#334](https://github.com/JUhalt/PaperRoute-Tracker/issues/334)) and the choice between the two text engines ([#333](https://github.com/JUhalt/PaperRoute-Tracker/issues/333));
-- two issues filed while v1.0.1 was prepared: a window open while Windows switches between light and dark is left half-switched ([#365](https://github.com/JUhalt/PaperRoute-Tracker/issues/365)), and the two cases on the manuscript page that #358's fix leaves as in v1.0.0 ([#368](https://github.com/JUhalt/PaperRoute-Tracker/issues/368));
-- a **Settings > Start Fresh...** command that sets the library aside and begins empty, with a backup and an undo ([#297](https://github.com/JUhalt/PaperRoute-Tracker/issues/297));
-- a WinGet manifest, which v1.0.1 prepared ([#343](https://github.com/JUhalt/PaperRoute-Tracker/issues/343)). Code signing itself ([#216](https://github.com/JUhalt/PaperRoute-Tracker/issues/216)) moved to v1.2 on November 28, 2026: paid signing and a Microsoft Store build are not taken up for v1.1, and a new application to the SignPath Foundation follows when the project has outside backing to show.
+- deciding and planning the Avalonia migration ([#160](https://github.com/JUhalt/PaperRoute-Tracker/issues/160)) and the fewer, calmer surfaces pass ([#161](https://github.com/JUhalt/PaperRoute-Tracker/issues/161)), both done;
+- the builds, [#418](https://github.com/JUhalt/PaperRoute-Tracker/issues/418) to [#439](https://github.com/JUhalt/PaperRoute-Tracker/issues/439), tracked in [#440](https://github.com/JUhalt/PaperRoute-Tracker/issues/440), with macOS in [#439](https://github.com/JUhalt/PaperRoute-Tracker/issues/439);
+- the choice between the two text engines ([#333](https://github.com/JUhalt/PaperRoute-Tracker/issues/333)), done;
+- two issues filed while v1.0.1 was prepared, both closed on December 21, 2026 with tests: a window open while Windows switches between light and dark is left half-switched ([#365](https://github.com/JUhalt/PaperRoute-Tracker/issues/365)), and the two cases on the manuscript page that #358's fix leaves as in v1.0.0 ([#368](https://github.com/JUhalt/PaperRoute-Tracker/issues/368)).
+
+Code signing itself ([#216](https://github.com/JUhalt/PaperRoute-Tracker/issues/216)) moved to v1.2 on November 28, 2026: paid signing and a Microsoft Store build are not taken up for v1.1, and a new application to the SignPath Foundation follows when the project has outside backing to show.
 
 ---
 
@@ -586,6 +586,10 @@ Code signing ([#216](https://github.com/JUhalt/PaperRoute-Tracker/issues/216)) m
 # Proposals awaiting scope review
 
 **Publication Intelligence** ([#518](https://github.com/JUhalt/PaperRoute-Tracker/issues/518)), proposed on November 29, 2026 for a v1.3: local-first route analytics from a library's own submission history, with a metrics specification (revision 0.1) attached to the issue. The specification was reviewed on December 3, 2026 against the code, its definitions, its numbers, the plan and responsible use of metrics; the review's summary and the decisions it asks for are on the issue. It is not scoped: nothing of it is built before those decisions, a revised specification and a split into bounded issues.
+
+**File Drawer Revival** ([#571](https://github.com/JUhalt/PaperRoute-Tracker/issues/571)), scoped on December 21, 2026 and proposed for v1.3: for a filed manuscript, why it was filed and where it has been, how many articles have mentioned its keywords since and in which journals, and one step back onto its route. It adds a page over parts that exist and changes no stored data. It waits for the maintainer's decision on its release.
+
+**Ideas from the first roadmap** ([#572](https://github.com/JUhalt/PaperRoute-Tracker/issues/572)), scoped on December 21, 2026: what the roadmap of August 19, 2026 named and PaperRoute does not do yet, fifteen ideas, each with a bounded scope and a proposed place, three of them not planned. None is scheduled; an idea that is accepted gets an issue of its own.
 
 Open-science Studies ([#254](https://github.com/JUhalt/PaperRoute-Tracker/issues/254)) was scoped into v1.2 on November 1, 2026.
 

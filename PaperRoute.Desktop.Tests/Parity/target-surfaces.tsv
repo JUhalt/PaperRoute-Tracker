@@ -15,7 +15,8 @@
 #   read from  where in the target map (or #375) the row was read
 #   note       may be left out; required when no view in parity-map.tsv goes to the surface: why none does
 key	map rows	built by	state	read from	note
-Window/Main	1	#420	planned	5a: Main window (1) becomes the one Avalonia window: rail, page host, one notice strip	The WinForms catalog keys Form1 by its Board page (ViewCatalog.vb), so no view goes to the window frame itself.
+# == The rail's collapse and Online button (#420, build 5, RAILLOOK) ==
+Window/Main	1	#420	built	5a: Main window (1) becomes the one Avalonia window: rail, page host, one notice strip	The WinForms catalog keys Form1 by its Board page (ViewCatalog.vb), so no view goes to the window frame itself.
 Window/ExampleLibrary	2	#435	planned	5a: Example library window (2) stays a separate instance of the main window	A second instance of the main window: the WinForms catalog has no key for it.
 Window/Main/HelpPanel	55	#435	planned	5b: User Guide (55) becomes a Help side panel docked in the main window
 # == Update offer (#435, build 20, UPDATENOTICE) ==
@@ -26,20 +27,22 @@ Page/Board	3,12	#423	built	5a: Board (3), welcome (12) become the Board page, th
 # == Move to File Drawer (#423, build 8, FILING) ==
 Page/Board/MoveToFileDrawer	39	#423	built	5b: Move to File Drawer (39) becomes a small panel on the board card
 Page/Library/Manuscripts	4	#430	built	5a: Library: Manuscripts (4) becomes the Library page
-Page/Library/AuthorsAffiliations	5,13	#430	planned	5a: Library: Authors & Affiliations (5), Affiliations (13) become the Library page's Authors & Affiliations view
-Page/Library/AuthorsAffiliations/Detail	66,67	#430	planned	5b: Add / Edit Author, reusable (66), Add / Edit Affiliation (67) become a detail panel beside each list
+# == Library, Authors & Affiliations (#430, build 15, LIBAUTHORS) ==
+Page/Library/AuthorsAffiliations	5,13	#430	built	5a: Library: Authors & Affiliations (5), Affiliations (13) become the Library page's Authors & Affiliations view	Built without ORCID... (68), which comes with #422's Stage panels.
+Page/Library/AuthorsAffiliations/Detail	66,67	#430	built	5b: Add / Edit Author, reusable (66), Add / Edit Affiliation (67) become a detail panel beside each list
 # == Journals (#431, build 16, JOURNALS) ==
 Page/Journals	6	#431	built	5a: Journals (6) becomes the Journals page: list and selected-journal detail panel
-Page/Journals/Detail	31,32,33,74	#431	built	5b: Edit journal (74) and its tabs (31-33) become the Journals page detail panel	Built with Edit journal (74) and its Journal tab (31); the checklist (32) and facts (33) tabs join the panel with their own items.
-Page/Journals/Detail/ListRows	75,76	#431	planned	5b: Add / Edit Requirement (75), Add / Edit Metric (76) become rows of the detail panel's two lists
+Page/Journals/Detail	31,32,33,74	#431	built	5b: Edit journal (74) and its tabs (31-33) become the Journals page detail panel	Built with Edit journal (74) and its Journal tab (31); the checklist (32) and facts (33) tabs joined the panel as its Readiness Checklist and Facts and Metrics sections (JOURNALROWS).
+Page/Journals/Detail/ListRows	75,76	#431	built	5b: Add / Edit Requirement (75), Add / Edit Metric (76) become rows of the detail panel's two lists
 # == Deadlines (#432, build 17, DEADLINES) ==
 Page/Deadlines	7	#432	built	5a: Deadlines (7) stays the Deadlines page	Export Calendar... (part of 7) built with DEADLINEREMIND, through the system's save picker; Add and Edit Reminder (50) and Mark Published (46) have rows of their own.
 Page/Deadlines/Postpone	49	#432	built	5b: Postpone / Set Deadline (49) becomes inline editing in the Deadlines row
 Page/Deadlines/Reminder	50	#432	built	5b: Add / Edit Reminder (50) becomes an add row and in-row editing on the Deadlines page	Built with DEADLINEREMIND; the manuscript is shown but off when editing, as today; Delete Reminder... is new (today has none), asked first.
-Page/Insights	8,14	#433	planned	5a: Insights (8), Your Citations (14) become the Insights page
+# == Insights (#433, build 18, INSIGHTS) ==
+Page/Insights	8,14	#433	built	5a: Insights (8), Your Citations (14) become the Insights page	Built with INSIGHTS: the figures, Your Journals, Your Routes and the Route Map, whose route opens on the manuscript page's Route section; Your Citations (14) is CITATIONS' (part of #422) and Pipeline Report... is Part/Report's, with no tab or button until then.
 # == Import & Export (#434, build 19, IEBACKUP) ==
 Page/ImportExport	9	#434	built	5a: Import & Export (9) stays the Import & Export page
-Page/ImportExport/Export	41,43	#434	planned	5b: Publication & CV Export (43) becomes one Export panel; 5c: Choose manuscripts to export (41) merges into it
+Page/ImportExport/Export	41,43	#434	built	5b: Publication & CV Export (43) becomes one Export panel; 5c: Choose manuscripts to export (41) merges into it
 Page/Manuscript	10	#424	built	5a: Manuscript page (10), the page's frame
 Page/Manuscript/Missing	11	#424	built	5a: Missing manuscript (11) becomes the manuscript page's empty state	Reached only through back and forward: the WinForms catalog has no key for it.
 # == New manuscript (#425, build 10, NEWMS) ==
@@ -48,7 +51,7 @@ Page/Manuscript/New/TitlePage	36	#425	built	5b: Paste a Title Page (36) becomes 
 # == Overview cards (#424, build 9, OVERVIEW) ==
 Page/Manuscript/Overview	15,62	#424	built	5a: the manuscript page's Overview (15); 5c: Journal, Preprint & Links (62) merges into the Overview
 Page/Manuscript/Overview/Links	63	#424	planned	5b: Add / Edit Link (63) becomes each related link row edited in place on the Overview's Links card
-Page/Manuscript/Overview/ShortlistEditor	70	#424	planned	5b: Shortlist journal (70) becomes an editor that expands under the shortlist row
+Page/Manuscript/Overview/ShortlistEditor	70	#424	built	5b: Shortlist journal (70) becomes an editor that expands under the shortlist row
 # == Authors (#424, build 9, AUTHORS) ==
 Page/Manuscript/Authors	16	#424	built	5a: the manuscript page's Authors section (16)	The catalog keys this section's editor (ManuscriptAuthorForm, to Page/Manuscript/Authors/AuthorRow), not the section.
 Page/Manuscript/Authors/AuthorRow	64	#424	built	5b: Add / Edit Author, manuscript (64) becomes an expanded author row in the Authors section

@@ -62,6 +62,25 @@ internal static class TargetSurfaceCatalog
             State = "empty",
         },
 
+        // == Library, Authors & Affiliations (#430, build 15, LIBAUTHORS): Page/Library/AuthorsAffiliations, Page/Library/AuthorsAffiliations/Detail ==
+        // The view's lists as it is shown on the example, and its panel open
+        // on the first person and on the first affiliation.
+        new TargetSurface("Page/Library/AuthorsAffiliations", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), session =>
+            Library.AuthorsSurfaces.Lists(session ?? throw new InvalidOperationException("Page/Library/AuthorsAffiliations needs a library.")))
+        {
+            State = "lists",
+        },
+        new TargetSurface("Page/Library/AuthorsAffiliations/Detail", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), session =>
+            Library.AuthorsSurfaces.Person(session ?? throw new InvalidOperationException("Page/Library/AuthorsAffiliations/Detail needs a library.")))
+        {
+            State = "person",
+        },
+        new TargetSurface("Page/Library/AuthorsAffiliations/Detail", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), session =>
+            Library.AuthorsSurfaces.Place(session ?? throw new InvalidOperationException("Page/Library/AuthorsAffiliations/Detail needs a library.")))
+        {
+            State = "affiliation",
+        },
+
         // == Journals (#431): Page/Journals/... ==
         // The list as a visit begins on the example, and the panel with its
         // first journal open.
@@ -74,6 +93,17 @@ internal static class TargetSurfaceCatalog
             Journals.JournalsSurfaces.View(session, detail: true))
         {
             State = "edit",
+        },
+
+        // == Journals, the checklist and metric rows (#431, build 16, JOURNALROWS): Page/Journals/Detail/ListRows ==
+        // The panel on the example's journal with a checklist, a new
+        // requirement row open and one of its metrics open for editing. The
+        // window is tall enough to show both sections under the fields: at the
+        // usual 800 the sweeps drew only the fields above them.
+        new TargetSurface("Page/Journals/Detail/ListRows", ExampleLibrary, typeof(PaperRoute.Desktop.Journals.JournalsView), Journals.JournalRowsSurfaces.View)
+        {
+            State = "rows",
+            Height = Journals.JournalRowsSurfaces.Height,
         },
 
         // == Deadlines (#432): Page/Deadlines/... ==
@@ -109,12 +139,48 @@ internal static class TargetSurfaceCatalog
             State = "deadlines-row",
         },
         // == Insights (#433): Page/Insights ==
+        // The page as a visit shows it over the example, on each of its three
+        // views: Your Journals, Your Routes and the Route Map; and over a
+        // library with no manuscripts (today's empty figures and lines).
+        new TargetSurface("Page/Insights", ExampleLibrary, typeof(PaperRoute.Desktop.Insights.InsightsView), session =>
+            Insights.InsightsSurfaces.Journals(session ?? throw new InvalidOperationException("Page/Insights needs a library.")))
+        {
+            State = "journals",
+        },
+        new TargetSurface("Page/Insights", ExampleLibrary, typeof(PaperRoute.Desktop.Insights.InsightsView), session =>
+            Insights.InsightsSurfaces.Routes(session ?? throw new InvalidOperationException("Page/Insights needs a library.")))
+        {
+            State = "routes",
+        },
+        new TargetSurface("Page/Insights", ExampleLibrary, typeof(PaperRoute.Desktop.Insights.InsightsView), session =>
+            Insights.InsightsSurfaces.Map(session ?? throw new InvalidOperationException("Page/Insights needs a library.")))
+        {
+            State = "map",
+        },
+        new TargetSurface("Page/Insights", null, typeof(PaperRoute.Desktop.Insights.InsightsView), _ => Insights.InsightsSurfaces.Empty())
+        {
+            State = "empty",
+        },
 
         // == Import & Export (#434): Page/ImportExport/... ==
         // The page over the example, at the main window's own height: the example's
         // sections (no Learn and teach), Backup and Restore on, later builds' commands off.
         new TargetSurface("Page/ImportExport", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.ImportExportSurfaces.View)
         {
+            Height = 840,
+        },
+
+        // The Export panel open on the example (#434, build 19, EXPORT):
+        // Publication & CV Export as it opens (Published only, CV section,
+        // Plain text, its preview), and the BibTeX choice of every record.
+        new TargetSurface("Page/ImportExport/Export", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.ExportSurfaces.Publication)
+        {
+            State = "publication",
+            Height = 840,
+        },
+        new TargetSurface("Page/ImportExport/Export", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.ExportSurfaces.BibTeX)
+        {
+            State = "bibtex",
             Height = 840,
         },
 
@@ -130,6 +196,9 @@ internal static class TargetSurfaceCatalog
         // == Manuscript, Overview (#424): Page/Manuscript/Overview/... ==
         new TargetSurface("Page/Manuscript/Overview", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.StageMessage) { State = "stage-message" },
         new TargetSurface("Page/Manuscript/Overview", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.OverviewCardSurfaces.FileDrawer) { State = "file-drawer" },
+        // Journal shortlist (#424, build 9, SHORTLIST): the card with its offer, and the candidate editor open under a row.
+        new TargetSurface("Page/Manuscript/Overview/ShortlistEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Shortlist.ShortlistSurfaces.Offer) { State = "offer" },
+        new TargetSurface("Page/Manuscript/Overview/ShortlistEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Shortlist.ShortlistSurfaces.Editor) { State = "editor" },
 
         // == Part/JournalChooser, the Journal Library chooser (#424, OVERVIEW) ==
         new TargetSurface("Part/JournalChooser", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.OverviewCardSurfaces.ChooserList) { State = "list" },
@@ -239,6 +308,21 @@ internal static class TargetSurfaceCatalog
         // for what is due in the example within the default three days.
         new TargetSurface("Window/Main/StartReminder", ExampleLibrary, typeof(Desktop.Shell.NoticeStripView),
             session => Reminders.StartReminderSurfaces.Strip(session ?? throw new InvalidOperationException("Window/Main/StartReminder needs a library."))),
+
+        // == The rail's collapse and Online button (#420, build 5, RAILLOOK): Window/Main ==
+        // The main window's rail over the example, alone: with Online, and
+        // with Working offline and a count on Deadlines. The collapsed rail
+        // draws no text, so RailLookWindowTests sweeps it (Shell\Rail).
+        new TargetSurface("Window/Main", ExampleLibrary, typeof(Border), Shell.Rail.RailSurfaces.Expanded)
+        {
+            State = "rail",
+            Width = Shell.Rail.RailSurfaces.Width,
+        },
+        new TargetSurface("Window/Main", ExampleLibrary, typeof(Border), Shell.Rail.RailSurfaces.WorkingOffline)
+        {
+            State = "rail-working-offline",
+            Width = Shell.Rail.RailSurfaces.Width,
+        },
 
         // == Modal/DeleteManuscript (#423) ==
         // Delete Manuscript (board design BD9a) as a card's Delete... asks it,

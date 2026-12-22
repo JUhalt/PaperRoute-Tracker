@@ -166,6 +166,11 @@ public sealed class KeyNameTests
         Assert.IsEmpty(found, string.Join(Environment.NewLine, found));
     }
 
+    // The Online button's tooltip names no key: today's state and what a
+    // press does (Form1.Online.vb:56-72; #420, build 5, RAILLOOK).
+    private const string OnlineToolTip =
+        "Online: PaperRoute goes online for the features listed in Online services. Choose to review Online services.";
+
     // The shell shows the PC's names unless it is given others, on every
     // system (the Command keys are bound with MC4b), and hands the same to
     // the rail, the Board and every page (ShellServices.ShortcutNames): with
@@ -185,12 +190,12 @@ public sealed class KeyNameTests
         }
 
         (string rail, string boardTexts, ShortcutNames pages) = Shown(null);
-        Assert.AreEqual("Board (Ctrl+1) | Library (Ctrl+2) | Journals (Ctrl+3) | Deadlines (Ctrl+4) | Insights (Ctrl+5) | Import & Export (Ctrl+6) | Online | Settings | User Guide (F1)", rail);
+        Assert.AreEqual("Board (Ctrl+1) | Library (Ctrl+2) | Journals (Ctrl+3) | Deadlines (Ctrl+4) | Insights (Ctrl+5) | Import & Export (Ctrl+6) | " + OnlineToolTip + " | Settings | User Guide (F1)", rail);
         Assert.AreEqual("Search the board (Ctrl+F) | Open Deadlines (Ctrl+4) | Opens the Deadlines page (Ctrl+4).", boardTexts);
         Assert.AreSame(ShortcutNames.Pc, pages, "The pages are not given the shell's names.");
 
         (rail, boardTexts, pages) = Shown(ShortcutNames.Mac);
-        Assert.AreEqual("Board (Command-1) | Library (Command-2) | Journals (Command-3) | Deadlines (Command-4) | Insights (Command-5) | Import & Export (Command-6) | Online | Settings | User Guide (F1)", rail);
+        Assert.AreEqual("Board (Command-1) | Library (Command-2) | Journals (Command-3) | Deadlines (Command-4) | Insights (Command-5) | Import & Export (Command-6) | " + OnlineToolTip + " | Settings | User Guide (F1)", rail);
         Assert.AreEqual("Search the board (Command-F) | Open Deadlines (Command-4) | Opens the Deadlines page (Command-4).", boardTexts);
         Assert.AreSame(ShortcutNames.Mac, pages, "The pages are not given the shell's names.");
     }

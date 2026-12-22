@@ -7,6 +7,7 @@
              xmlns:decisions="using:PaperRoute.Desktop.ManuscriptPage.Submissions.Decisions"
              xmlns:titlepagevm="using:PaperRoute.ViewModels.ManuscriptPage.NewManuscript.TitlePage"
              xmlns:titlepage="using:PaperRoute.Desktop.ManuscriptPage.NewManuscript.TitlePage"
+             xmlns:shortlistcards="using:PaperRoute.Desktop.ManuscriptPage.Overview.Shortlist"
              x:Class="PaperRoute.Desktop.ManuscriptPage.OverviewView"
              x:DataType="overview:OverviewSection">
   <!--
@@ -196,6 +197,9 @@
     <!-- == Links card (O3) == -->
 
     <!-- == Journal shortlist card (O4) == -->
+    <Panel x:Name="JournalShortlistHost" IsVisible="{Binding ShowsShortlist}">
+      <shortlistcards:JournalShortlistCard x:Name="JournalShortlistCard" DataContext="{Binding Shortlist}" />
+    </Panel>
 
     <!-- == Type and tags card (O2) == -->
 
