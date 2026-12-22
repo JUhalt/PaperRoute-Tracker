@@ -1,7 +1,9 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PaperRoute.ViewModels.Insights;
@@ -16,13 +18,29 @@ namespace PaperRoute.Desktop.Insights;
 // view an action shows, and the page back at its top as each visit begins.
 public partial class InsightsView : UserControl
 {
-    // The tables' and the map's columns (InsightsRowPanel): the name or title
-    // shares the width, never under today's least (:463, 516); the figures
-    // are as wide as their headings need, two lines at most.
-    public const string JournalWidths = "200*,96,84,92,96,84,116,104,104";
-    public const string RouteWidths = "220*,112,80*,76,84,96,104,104";
+    // The tables' columns (InsightsRowPanel). The name or title shares the
+    // width, never under today's least, and Your Routes' Route shares it too
+    // (:463, 516, 518). Every other column is fitted as the grid's AllCells
+    // columns were (:467, 470, 517-523): as wide as its heading needs on two
+    // lines with no word broken, or as its widest value. The fit is made once
+    // the page's font is known (FitColumns); these are where it starts from.
+    // Where the window is too narrow for every column a row is cut at the
+    // right, as the Library's table is.
+    public static readonly StyledProperty<string> JournalWidthsProperty =
+        AvaloniaProperty.Register<InsightsView, string>(nameof(JournalWidths), "200*,112,92,92,116,92,128,112,104");
+
+    public static readonly StyledProperty<string> RouteWidthsProperty =
+        AvaloniaProperty.Register<InsightsView, string>(nameof(RouteWidths), "220*,112,80*,92,92,104,112,104");
+
+    // The Route Map's columns: the titles, the routes on their scale, the days.
     public const string MapWidths = "260,200*,72";
 
+    // A cell's text sits 6 px in from each side; a heading's too, with its
+    // sort glyph and the gap before it (Styles\Insights.axaml).
+    private const double CellInset = 12;
+    private const double GlyphRoom = 14;
+
+    private readonly TextBlock _probe = new();
     private InsightsViewModel? _page;
 
     public InsightsView()
@@ -39,6 +57,90 @@ public partial class InsightsView : UserControl
         JournalHeadings.AddHandler(KeyDownEvent, OnHeadingsKeyDown, RoutingStrategies.Bubble);
         RouteHeadings.AddHandler(KeyDownEvent, OnHeadingsKeyDown, RoutingStrategies.Bubble);
         ShowAll.Click += OnShowAllClick;
+    }
+
+    public string JournalWidths
+    {
+        get => GetValue(JournalWidthsProperty);
+        set => SetValue(JournalWidthsProperty, value);
+    }
+
+    public string RouteWidths
+    {
+        get => GetValue(RouteWidthsProperty);
+        set => SetValue(RouteWidthsProperty, value);
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        FitColumns();
+    }
+
+    // The fitted columns' widths in the page's font: the same on every
+    // system the font is, and right where it is not.
+    private void FitColumns()
+    {
+        string[] none = [];
+        string[] dates = [InsightsWords.Date(new DateTime(2028, 12, 28))];
+        string[] stages = [.. InsightsTables.StageNames];
+
+        IReadOnlyList<string> journals = InsightsTables.JournalHeaders;
+        var journalWidths = new List<string>();
+        for (int index = 0; index < journals.Count; index++)
+        {
+            journalWidths.Add(index == 0 ? "200*" : Fitted(journals[index], index == journals.Count - 1 ? dates : none));
+        }
+
+        IReadOnlyList<string> routes = InsightsTables.RouteHeaders;
+        var routeWidths = new List<string>();
+        for (int index = 0; index < routes.Count; index++)
+        {
+            routeWidths.Add(index == 0 ? "220*"
+                : index == 2 ? "80*"
+                : Fitted(routes[index], index == 1 ? stages : index == routes.Count - 1 ? dates : none));
+        }
+
+        SetCurrentValue(JournalWidthsProperty, string.Join(",", journalWidths));
+        SetCurrentValue(RouteWidthsProperty, string.Join(",", routeWidths));
+    }
+
+    // A fitted column: its heading with its glyph, or its widest value.
+    private string Fitted(string header, string[] values)
+    {
+        double width = HeadingWidth(header) + CellInset + GlyphRoom;
+        foreach (string value in values)
+        {
+            width = Math.Max(width, Measure(value, FontWeight.Normal) + CellInset);
+        }
+
+        return (Math.Ceiling(width) + 1).ToString(CultureInfo.InvariantCulture);
+    }
+
+    // The least width a heading's words need on two lines, no word broken.
+    private double HeadingWidth(string header)
+    {
+        string[] words = header.Split(' ');
+        double best = Measure(header, FontWeight.Bold);
+        for (int cut = 1; cut < words.Length; cut++)
+        {
+            double first = Measure(string.Join(' ', words, 0, cut), FontWeight.Bold);
+            double second = Measure(string.Join(' ', words, cut, words.Length - cut), FontWeight.Bold);
+            best = Math.Min(best, Math.Max(first, second));
+        }
+
+        return best;
+    }
+
+    // A text's width in the page's font, at the tables' size.
+    private double Measure(string text, FontWeight weight)
+    {
+        _probe.Text = text;
+        _probe.FontFamily = FontFamily;
+        _probe.FontWeight = weight;
+        _probe.FontSize = this.TryFindResource("BodyFontSize", ActualThemeVariant, out object? size) && size is double body ? body : FontSize;
+        _probe.Measure(Size.Infinity);
+        return _probe.DesiredSize.Width;
     }
 
     private void Follow(InsightsViewModel? page)

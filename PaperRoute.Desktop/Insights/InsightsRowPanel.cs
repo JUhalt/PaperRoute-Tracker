@@ -65,7 +65,7 @@ public sealed class InsightsRowPanel : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        double[] widths = Widths(ColumnWidths, availableSize.Width);
+        double[] widths = Widths(ColumnWidths ?? string.Empty, availableSize.Width);
         double width = 0;
         double height = 0;
         for (int index = 0; index < Children.Count; index++)
@@ -81,7 +81,7 @@ public sealed class InsightsRowPanel : Panel
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        double[] widths = Widths(ColumnWidths, finalSize.Width);
+        double[] widths = Widths(ColumnWidths ?? string.Empty, finalSize.Width);
         double left = 0;
         for (int index = 0; index < Children.Count; index++)
         {

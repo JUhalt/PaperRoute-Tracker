@@ -95,6 +95,7 @@ public sealed class InsightsViewTests : StorageCheckedTests
                 Assert.HasCount(page.Journals.Rows.Count, rows);
                 CollectionAssert.AreEqual(page.Journals.Rows.Select(row => row.AccessibleName).ToArray(), rows.Select(AutomationProperties.GetName).ToArray());
                 Assert.IsTrue(rows.All(row => AutomationProperties.GetHelpText(row) == InsightsWords.JournalHelp));
+                AssertHeadingsAreWhole(view, "JournalHeadings");
                 Assert.AreEqual(InsightsWords.Footnote, Find<TextBlock>(view, "Footnote").Text);
                 Assert.IsFalse(Find<StackPanel>(view, "ScopeLine").IsVisible, "No journal is chosen.");
                 Assert.IsFalse(Find<TextBlock>(view, "CalculatingLine").IsVisible);
@@ -127,6 +128,7 @@ public sealed class InsightsViewTests : StorageCheckedTests
             Assert.IsTrue(Find<StackPanel>(view, "ScopeLine").IsEffectivelyVisible);
             Assert.AreEqual(InsightsWords.ScopeStart + journal.Texts[0] + "  ·  ", Find<TextBlock>(view, "ScopeText").Text);
             Assert.IsTrue(Find<ListBox>(view, "RouteTable").IsKeyboardFocusWithin, "The keyboard went on to the journal's routes.");
+            AssertHeadingsAreWhole(view, "RouteHeadings");
             int scoped = page.Routes.Rows.Count;
 
             window.Click(Find<Button>(view, "ShowAll"));
@@ -277,6 +279,41 @@ public sealed class InsightsViewTests : StorageCheckedTests
         Control container = list.ContainerFromItem(row) ?? throw new AssertFailedException("The row has no container.");
         Assert.IsTrue(container.Focus(NavigationMethod.Tab), "The keyboard went to the row.");
         Dispatcher.UIThread.RunJobs();
+    }
+
+    // Each heading of a table shows whole in its column: no word broken, and
+    // two lines at most (the grid's headings grew to their words).
+    private static void AssertHeadingsAreWhole(InsightsView view, string name)
+    {
+        List<TextBlock> headings = [.. Find<ItemsControl>(view, name).GetVisualDescendants().OfType<TextBlock>().Where(text => text.Classes.Contains("insights-heading-text"))];
+        Assert.IsNotEmpty(headings, name + " has headings.");
+        foreach (TextBlock heading in headings)
+        {
+            string text = heading.Text ?? string.Empty;
+            double column = heading.Bounds.Width;
+            double line = Measured(heading, "Ag", double.PositiveInfinity).Height;
+            foreach (string word in text.Split(' '))
+            {
+                Assert.IsTrue(Measured(heading, word, double.PositiveInfinity).Width <= column + 0.5, $"\"{word}\" of the heading \"{text}\" fits its column of {column}.");
+            }
+
+            Assert.IsTrue(Measured(heading, text, column).Height <= (2 * line) + 0.5, $"The heading \"{text}\" takes two lines at most in its column of {column}.");
+        }
+    }
+
+    // A text's size in a heading's font, wrapped at a width.
+    private static Size Measured(TextBlock like, string text, double width)
+    {
+        var probe = new TextBlock
+        {
+            Text = text,
+            FontFamily = like.FontFamily,
+            FontWeight = like.FontWeight,
+            FontSize = like.FontSize,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+        };
+        probe.Measure(new Size(width, double.PositiveInfinity));
+        return probe.DesiredSize;
     }
 
     private static T Find<T>(InsightsView view, string name)

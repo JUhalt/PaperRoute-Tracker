@@ -117,7 +117,7 @@
                           KeyboardNavigation.TabNavigation="Once">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
-                  <view:InsightsRowPanel ColumnWidths="{x:Static view:InsightsView.JournalWidths}" />
+                  <view:InsightsRowPanel ColumnWidths="{Binding $parent[view:InsightsView].JournalWidths}" />
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
@@ -159,7 +159,7 @@
               </ListBox.Styles>
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="ins:InsightsJournalRow">
-                  <view:InsightsRowPanel ColumnWidths="{x:Static view:InsightsView.JournalWidths}">
+                  <view:InsightsRowPanel ColumnWidths="{Binding $parent[view:InsightsView].JournalWidths}">
                     <TextBlock Classes="insights-cell" Text="{Binding Journal}" />
                     <TextBlock Classes="insights-cell number" Text="{Binding Submissions}" />
                     <TextBlock Classes="insights-cell number" Text="{Binding Accepted}" />
@@ -188,7 +188,7 @@
                           KeyboardNavigation.TabNavigation="Once">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
-                  <view:InsightsRowPanel ColumnWidths="{x:Static view:InsightsView.RouteWidths}" />
+                  <view:InsightsRowPanel ColumnWidths="{Binding $parent[view:InsightsView].RouteWidths}" />
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
@@ -230,7 +230,7 @@
               </ListBox.Styles>
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="ins:InsightsRouteRow">
-                  <view:InsightsRowPanel ColumnWidths="{x:Static view:InsightsView.RouteWidths}">
+                  <view:InsightsRowPanel ColumnWidths="{Binding $parent[view:InsightsView].RouteWidths}">
                     <TextBlock Classes="insights-cell" Text="{Binding Title}" />
                     <TextBlock Classes="insights-cell" Text="{Binding Stage}" />
                     <TextBlock Classes="insights-cell" Text="{Binding Route}" />

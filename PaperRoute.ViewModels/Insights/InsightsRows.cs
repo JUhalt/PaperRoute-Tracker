@@ -142,6 +142,10 @@ public static class InsightsTables
     public static IReadOnlyList<string> RouteKeys { get; } =
         ["Title", "Stage", "Route", "Journals", "Rounds", "Acceptance", "Publication", "First"];
 
+    // Every text Your Routes' Stage column can show, for the view to fit
+    // the column to (the grid's AllCells column, :517).
+    public static IReadOnlyList<string> StageNames { get; } = [.. Enum.GetValues<PaperStage>().Select(BoardRules.FormatStage)];
+
     internal static InsightsTable Journals() =>
         new(InsightsWords.JournalsTableName, InsightsWords.JournalsEmpty,
             JournalHeaders.Select((header, index) => new InsightsColumn("Journals", JournalKeys[index], header, index, index is > 0 and < 8)));
