@@ -548,7 +548,7 @@ Namespace Services
                 operations,
                 emptyVersions,
                 emptyItems,
-                notCopied.Select(Function(operation) operation.SourcePath).ToList()
+                notCopied.Select(Function(operation) operation.SourcePath).Distinct(PathComparison.Comparer).ToList()
             )
 
         End Function
@@ -714,7 +714,8 @@ Namespace Services
         End Sub
 
 
-        ' Puts back the staged version folders the library references and
+        ' Puts back the staged version folders the library references, or
+        ' that a record of it points into (BuildPointedAtFolders, #582), and
         ' discards the others of its manuscripts, or, when keepUnreferenced
         ' is set, leaves those in staging and returns them: a library
         ' recovered from its safety backup can be older than the set-aside
@@ -741,6 +742,12 @@ Namespace Services
                     manuscripts
                 )
 
+            Dim pointedAt As HashSet(Of String) =
+                BuildPointedAtFolders(
+                    _rootDirectory,
+                    manuscripts
+                )
+
             For Each transactionDirectory As String In
                 Directory.GetDirectories(
                     stagingRoot
@@ -749,6 +756,7 @@ Namespace Services
                 RecoverTransactionDirectory(
                     transactionDirectory,
                     referenced,
+                    pointedAt,
                     keepUnreferenced,
                     kept
                 )
@@ -767,6 +775,7 @@ Namespace Services
         Private Sub RecoverTransactionDirectory(
             transactionDirectory As String,
             referenced As Dictionary(Of Guid, HashSet(Of Guid)),
+            pointedAt As HashSet(Of String),
             keepUnreferenced As Boolean,
             kept As List(Of String)
         )
@@ -810,11 +819,17 @@ Namespace Services
                     End If
 
                     Dim isReferenced As Boolean =
-                        referenced.ContainsKey(
+                        (referenced.ContainsKey(
                             manuscriptId
                         ) AndAlso
                         referenced(manuscriptId).Contains(
                             versionId
+                        )) OrElse
+                        pointedAt.Contains(
+                            GetVersionDirectoryPath(
+                                manuscriptId,
+                                versionId
+                            )
                         )
 
                     If isReferenced Then

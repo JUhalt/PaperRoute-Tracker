@@ -278,6 +278,7 @@ public sealed class FirstSaveBackupTests : StorageCheckedTests
             CollectionAssert.AreEqual(File.ReadAllBytes(folder.StoredVersionFile), File.ReadAllBytes(copied.LocalFilePath), "The copy is not the file it was made from.");
         }
     }
+
     // Whatever the first write of a session is, the backup comes first: a
     // page save that adds a person (the author file is written first), a
     // Journals save, a delete. Each in a library of its own, whose backup

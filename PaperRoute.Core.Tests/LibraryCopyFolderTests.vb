@@ -221,20 +221,25 @@ Public Class LibraryCopyFolderTests
         Dim letter As CorrespondenceItem = AddLetter(library(0), othersDraft)
         Dim blocker As String = LetterFolder(library(0), letter)
         File.WriteAllText(blocker, "In the way.")
+        Dim second As CorrespondenceItem = AddLetter(library(0), othersDraft)
+        Dim secondBlocker As String = LetterFolder(library(0), second)
+        File.WriteAllText(secondBlocker, "In the way.")
         library(0).Title = "Saved all the same"
 
         _repository.Save(library)
 
-        StringAssert.Contains(_repository.LastSaveWarning, othersDraft)
+        StringAssert.StartsWith(_repository.LastSaveWarning, "A file in the PaperRoute Library ", "One file two records name is one file.")
+        StringAssert.EndsWith(_repository.LastSaveWarning, "so the next save tries again: " & othersDraft)
         Assert.AreEqual(othersDraft, letter.LocalFilePath)
         Assert.IsTrue(letter.IsManagedCopy)
         Assert.AreEqual("Saved all the same", _repository.Load()(0).Title)
 
         File.Delete(blocker)
+        File.Delete(secondBlocker)
         _repository.Save(library)
 
         Assert.AreEqual(String.Empty, _repository.LastSaveWarning)
-        AssertBacksUpAndRestores(library, markedFiles:=5)
+        AssertBacksUpAndRestores(library, markedFiles:=6)
 
     End Sub
 
@@ -544,6 +549,54 @@ Public Class LibraryCopyFolderTests
     End Sub
 
 
+    ' PaperRoute stopped in the middle of the save that took the last link
+    ' away: the folders are in staging, and the library file still holds the
+    ' links. The next load puts them back, also from the safety backup.
+    <TestMethod>
+    <DataRow(False)>
+    <DataRow(True)>
+    Public Sub AStagedFolderARecordPointsInto_IsPutBackByTheNextLoad(fromTheSafetyBackup As Boolean)
+
+        Dim library As List(Of Manuscript) = SavedLibrary()
+        Dim owner As Manuscript = library(1)
+        Dim draft As ManuscriptVersion = owner.Versions(0)
+        Dim packet As SubmissionPacket = SubmissionPacketService.CreatePacket(owner, draft.Id, "Packet", String.Empty)
+        Dim packetFile As SubmissionPacketFile = SubmissionPacketService.AddFile(
+            packet, SubmissionPacketFileRole.CoverLetter, "Cover letter", String.Empty,
+            WriteSource("cover.txt", "A cover letter."), SubmissionPacketFileStorageMode.ManagedCopy)
+        _repository.Save(library)
+
+        Dim files As String() = {draft.LocalFilePath, packetFile.LocalFilePath}
+        For Each filePath As String In files
+            AddLetter(library(0), filePath, managed:=False)
+        Next
+        owner.SubmissionPackets.Clear()
+        owner.Versions.Clear()
+        owner.CurrentVersionId = Nothing
+        _repository.Save(library)
+        _repository.Save(library)
+
+        Dim ownerName As String = owner.Id.ToString("N")
+        MoveFolder(
+            Path.GetDirectoryName(files(0)),
+            Path.Combine(_managed, ".paperroute-version-delete", Guid.NewGuid().ToString("N"), ownerName, draft.Id.ToString("N")))
+        MoveFolder(
+            Path.GetDirectoryName(files(1)),
+            Path.Combine(_managed, ManagedPacketDeletionService.StagingFolderName, Guid.NewGuid().ToString("N"), ownerName, packet.Id.ToString("N"), packetFile.Id.ToString("N")))
+        If fromTheSafetyBackup Then File.WriteAllText(_repository.DataFilePath, "{ damaged")
+
+        Dim later As New ManuscriptRepository(Path.Combine(_root, "data"), _managed)
+        later.Load()
+
+        Assert.AreEqual(fromTheSafetyBackup, later.LastLoadRecoveredFromBackup)
+        Assert.AreEqual("Second draft.", File.ReadAllText(files(0)))
+        Assert.AreEqual("A cover letter.", File.ReadAllText(files(1)))
+        Assert.AreEqual(String.Empty, later.LastManagedLibraryRecoveryWarning)
+        Assert.AreEqual(String.Empty, later.LastRecoveryKeptStagingNotice)
+
+    End Sub
+
+
     <TestMethod>
     Public Sub AFileWhoseCopyCouldNotBeMade_IsNotSweptWithItsOwner()
 
@@ -648,6 +701,12 @@ Public Class LibraryCopyFolderTests
         Return other
 
     End Function
+
+
+    Private Shared Sub MoveFolder(folder As String, destination As String)
+        Directory.CreateDirectory(Path.GetDirectoryName(destination))
+        Directory.Move(folder, destination)
+    End Sub
 
 
     Private Function WriteSource(name As String, text As String) As String

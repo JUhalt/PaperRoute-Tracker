@@ -103,7 +103,8 @@ Namespace Services
         End Sub
 
 
-        ' Puts back the staged packet files the library references and
+        ' Puts back the staged packet files the library references, or that
+        ' a record of it points into (BuildPointedAtFolders, #582), and
         ' discards the others of its manuscripts, or, when keepUnreferenced
         ' is set, leaves those in staging and returns them: a library
         ' recovered from its safety backup can be older than the set-aside
@@ -134,6 +135,12 @@ Namespace Services
                     manuscripts
                 )
 
+            Dim pointedAt As HashSet(Of String) =
+                ManagedLibraryService.BuildPointedAtFolders(
+                    _rootDirectory,
+                    manuscripts
+                )
+
             For Each transactionDirectory As String In
                 Directory.GetDirectories(
                     stagingRoot
@@ -142,6 +149,7 @@ Namespace Services
                 RecoverTransactionDirectory(
                     transactionDirectory,
                     referenced,
+                    pointedAt,
                     keepUnreferenced,
                     kept
                 )
@@ -166,6 +174,7 @@ Namespace Services
                     HashSet(Of Guid)
                 )
             ),
+            pointedAt As HashSet(Of String),
             keepUnreferenced As Boolean,
             kept As List(Of String)
         )
@@ -233,6 +242,13 @@ Namespace Services
                                 manuscriptId,
                                 packetId,
                                 packetFileId
+                            ) OrElse
+                            pointedAt.Contains(
+                                GetPacketFileDirectoryPath(
+                                    manuscriptId,
+                                    packetId,
+                                    packetFileId
+                                )
                             )
 
                         If fileIsReferenced Then
