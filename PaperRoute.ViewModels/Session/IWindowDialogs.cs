@@ -107,6 +107,20 @@ public interface IWindowDialogs
     // Responses", Markdown and Text files, the name given, asking before it
     // replaces a file. The path, or null for none chosen.
     Task<string?> ChooseReviewerResponsesFileAsync(string suggestedName) => Task.FromResult<string?>(null);
+
+    // == Reports: Save Report...'s save picker and the saved page opened (#433, build 18, REPORT) ==
+
+    // The system's save picker for a report, as today's (ReportForm.vb:187-197):
+    // the report's own title ("Pipeline Report", "Route Report"), web pages
+    // (*.html), the name given, asking before it replaces a file. The path,
+    // or null for none chosen.
+    Task<string?> ChooseReportPageAsync(string title, string suggestedName) => Task.FromResult<string?>(null);
+
+    // The saved report opened in the program the system opens a web page
+    // with, the person's browser, to print it or save it as PDF there
+    // (FileOpenService.OpenRecordedFile, ReportForm.vb:211-217): true when
+    // the system took it. With no window to open it from, false.
+    Task<bool> OpenReportPageAsync(string path) => Task.FromResult(false);
 }
 
 // The dialogs of no window: every member's body, so every answer is Cancel.
