@@ -10,6 +10,38 @@ Choose **Import & Export** in the rail, or press **Ctrl+6** (**Command-6** on a 
 
 Beside each command, the page says what it does and what it keeps. In this preview, a command that is still being built is shown in its place, dimmed, with the issue that builds it.
 
+### Take your work out
+
+You can make a formatted list of your work for a CV or a report, give your manuscripts to a reference manager as BibTeX or RIS, save the whole library as an Excel workbook, and get a blank workbook to fill in for an import. An export only reads your library: it never changes a manuscript, and it works in any library, including one you can only look at. While PaperRoute is saving, the exports wait and say so.
+
+Each export is saved where you choose, through your system's own save window, which asks before it replaces a file. If PaperRoute cannot write the file, it says why, and the file you chose is left as it was.
+
+#### Publication & CV Export
+
+1. Choose **Publication & CV Export...**. The export opens on the page, in place of the list of commands.
+2. Choose the records with **Scope**: **Published only** (the first choice), **Accepted / In Press / Published**, or **All manuscripts**. Every record of the scope starts checked; clear the ones you do not want, or use **Select All** and **Select None**.
+3. Choose the **Style**, **CV section** (with a "Publications" heading) or **Publication list**, and the **Format**: **Plain text**, **Markdown** or **HTML**. Check **Group by type** for sections such as Journal articles and Conference papers.
+4. The preview shows exactly what will be saved. Choose **Save Export...** to save it (PaperRoute suggests `PaperRoute-Publications.txt`, `.md` or `.html`), or **Copy to Clipboard**.
+5. Choose **Close**, or press **Esc**, to go back to the commands.
+
+If no record is checked, PaperRoute says "Select at least one manuscript first." and saves nothing.
+
+#### Export Library as BibTeX or RIS
+
+1. Choose **Export Library as BibTeX...** or **Export Library as RIS...**. Every manuscript is listed by title with its shelf, and all are checked.
+2. Clear the ones you do not want, or use **Select All**, **Published Only** (only the manuscripts on the Published shelf) or **Select None**.
+3. Choose **Export Selected**, or press **Enter** in the list, and then where to save the `.bib` or `.ris` file. PaperRoute says how many manuscripts it exported and goes back to the commands. **Cancel** or **Esc** exports nothing.
+
+If no manuscript is checked, PaperRoute says "Select at least one manuscript to export."
+
+#### Export Library to Excel
+
+Choose **Export Library to Excel...** and where to save the workbook; PaperRoute suggests a name such as `PaperRoute_Export_2026-10-16.xlsx`. The workbook holds every manuscript with its submissions, decisions and correspondence, and the paths of its files, not the files themselves. It is a partial format: a backup keeps everything. An Excel cell holds at most 32,767 characters; longer text is cut short in the workbook with a note saying so. In a library with no manuscripts, the command is dimmed and says "There are no manuscripts to export."
+
+#### Get Import Template
+
+Choose **Get Import Template...** and where to save `PaperRoute_Import_Template.xlsx`: a blank workbook with the standard columns (Manuscripts, Submissions, Decisions, Correspondence) and instructions, ready to fill in.
+
 ### Backup Library
 
 A backup is a ZIP of the complete library, including the files PaperRoute manages. It is the only format that keeps everything.
