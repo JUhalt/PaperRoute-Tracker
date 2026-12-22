@@ -173,6 +173,10 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Page/Manuscript/Submissions/ResponseExport", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Responses.ResponsesSurfaces.Exporting) { State = "exporting" },
 
         // == Manuscript, Readiness and Packets (#428): Page/Manuscript/ReadinessPackets/... ==
+        // (build 13, READINESS) The readiness half: a profile begun from the example's journal with a checklist
+        // template, its first requirement selected; and that requirement's notes editor.
+        new TargetSurface("Page/Manuscript/ReadinessPackets", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.ReadinessSurfaces.Checklist) { State = "checklist" },
+        new TargetSurface("Page/Manuscript/ReadinessPackets/Notes", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.ReadinessSurfaces.Notes) { State = "editing" },
 
         // == Manuscript, Route (#429): Page/Manuscript/Route ==
         new TargetSurface("Page/Manuscript/Route", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), RouteMap.RouteSurfaces.Route) { State = "route" },
