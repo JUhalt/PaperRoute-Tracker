@@ -30,6 +30,8 @@
     <StyleInclude Source="/Styles/ManuscriptPage.axaml" />
     <StyleInclude Source="/Styles/Settings.axaml" />
     <StyleInclude Source="/Styles/Windows.axaml" />
+    <!-- The report panel's rules (#433, build 18, REPORT): shown on the Insights page and in the manuscript page's Route section. -->
+    <StyleInclude Source="/Styles/Reports.axaml" />
     <!-- Last, so it wins; its rules hold only under a contrast variant (AppTheme). -->
     <StyleInclude Source="/Styles/Contrast.axaml" />
   </Application.Styles>

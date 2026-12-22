@@ -1,0 +1,157 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:online="using:PaperRoute.ViewModels.Settings.OnlineAndAssistant"
+             xmlns:local="using:PaperRoute.Desktop.Settings.OnlineAndAssistant"
+             x:Class="PaperRoute.Desktop.Settings.OnlineAndAssistant.AssistantTabView"
+             x:DataType="online:OnlineSettingsViewModel">
+  <!--
+    Settings' AI assistant tab (#435, build 20, SETTINGSONLINE): today's AI
+    assistant card (SettingsForm.vb:926-1160) in today's order and words.
+    Turn on the AI assistant, with what turning it on means; then where it
+    runs: Claude with the person's own key (its model, its key, the link to
+    the page that gives a key), or another server (its address with what the
+    address means, its model, its optional key); then Test Connection with
+    what it sends and what it found, and the Don't Ask Again choices. A part
+    not in use is off and its labels quieter, as today; a stored key can be
+    removed whichever part is in use. The model is a box with a list of names
+    beside it, where today's window had one box that dropped down: choosing a
+    name types it into the box. Nothing is saved until the page's Save.
+  -->
+  <StackPanel Classes="settings-tab-part">
+    <TextBlock x:Name="AssistantWhyNot" Classes="settings-help settings-why-not"
+               Text="{Binding WhyNot}"
+               IsVisible="{Binding HasWhyNot}"
+               AutomationProperties.AutomationId="Settings.Assistant.WhyNot"
+               AutomationProperties.LiveSetting="Polite" />
+
+    <Border x:Name="AssistantCard" Classes="card titled settings-card">
+      <StackPanel>
+        <TextBlock Classes="card-title" Text="{x:Static online:OnlineSettingsViewModel.AssistantTitle}" AutomationProperties.HeadingLevel="2" />
+
+        <CheckBox x:Name="AssistantEnabledBox" Classes="settings-choice settings-strong"
+                  Content="{x:Static online:OnlineSettingsViewModel.TurnOnText}"
+                  IsChecked="{Binding AssistantEnabled}"
+                  AutomationProperties.AutomationId="Settings.Assistant.Enabled"
+                  AutomationProperties.HelpText="{x:Static online:OnlineSettingsViewModel.AssistantIntro}" />
+        <TextBlock x:Name="AssistantIntro" Classes="settings-help settings-under-choice"
+                   Text="{x:Static online:OnlineSettingsViewModel.AssistantIntro}" />
+        <TextBlock x:Name="AssistantOffline" Classes="settings-help settings-under-choice"
+                   Text="{x:Static online:OnlineSettingsViewModel.AssistantOfflineText}"
+                   IsVisible="{Binding WorkOffline}"
+                   AutomationProperties.AutomationId="Settings.Assistant.Offline" />
+
+        <!-- Claude, with the person's own key (:1005-1045). -->
+        <RadioButton x:Name="ClaudeChoice" Classes="settings-choice assistant-provider" GroupName="SettingsAssistantProvider"
+                     Content="{x:Static online:OnlineSettingsViewModel.ClaudeChoiceText}"
+                     IsChecked="{Binding IsClaude}"
+                     IsEnabled="{Binding ChoiceEnabled}"
+                     AutomationProperties.AutomationId="Settings.Assistant.Claude" />
+        <StackPanel x:Name="ClaudeSection" Classes="assistant-section">
+          <Grid Classes="settings-row" ColumnDefinitions="170,260,Auto">
+            <TextBlock Grid.Column="0" Classes="settings-label" Classes.inactive="{Binding !ClaudeActive}"
+                       Text="{x:Static online:OnlineSettingsViewModel.ModelLabel}" />
+            <TextBox x:Name="ClaudeModelBox" Grid.Column="1"
+                     Text="{Binding ClaudeModel}"
+                     IsEnabled="{Binding ClaudeActive}"
+                     AutomationProperties.AutomationId="Settings.Assistant.ClaudeModel"
+                     AutomationProperties.Name="{x:Static online:OnlineSettingsViewModel.ClaudeModelName}" />
+            <ComboBox x:Name="ClaudeModelsBox" Grid.Column="2" Classes="assistant-models"
+                      ItemsSource="{Binding ClaudeModels}"
+                      SelectedItem="{Binding ListedClaudeModel}"
+                      IsEnabled="{Binding ClaudeActive}"
+                      AutomationProperties.AutomationId="Settings.Assistant.ClaudeModels"
+                      AutomationProperties.Name="{x:Static online:OnlineSettingsViewModel.ClaudeModelsName}" />
+          </Grid>
+          <Grid Classes="settings-row" ColumnDefinitions="170,*">
+            <TextBlock Grid.Column="0" Classes="settings-label assistant-key-label" Classes.inactive="{Binding !ClaudeActive}"
+                       Text="{x:Static online:OnlineSettingsViewModel.ClaudeKeyLabel}" />
+            <local:KeyRowView x:Name="ClaudeKeyRow" Grid.Column="1" DataContext="{Binding ClaudeKey}" />
+          </Grid>
+          <Button x:Name="GetAKeyLink" Classes="link assistant-link"
+                  Content="{x:Static online:OnlineSettingsViewModel.GetAKeyText}"
+                  Command="{Binding GetAKeyCommand}"
+                  IsEnabled="{Binding ClaudeActive}"
+                  AutomationProperties.AutomationId="Settings.Assistant.GetAKey" />
+          <TextBlock x:Name="GetAKeyNote" Classes="settings-help"
+                     Text="{Binding ClaudeKey.LinkNote}"
+                     IsVisible="{Binding ClaudeKey.HasLinkNote}"
+                     AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+
+        <!-- Another server, or a model on this computer (:1047-1093). -->
+        <RadioButton x:Name="CompatibleChoice" Classes="settings-choice assistant-provider" GroupName="SettingsAssistantProvider"
+                     Content="{x:Static online:OnlineSettingsViewModel.ServerChoiceText}"
+                     IsChecked="{Binding IsCompatible}"
+                     IsEnabled="{Binding ChoiceEnabled}"
+                     AutomationProperties.AutomationId="Settings.Assistant.Compatible" />
+        <StackPanel x:Name="ServerSection" Classes="assistant-section">
+          <Grid Classes="settings-row" ColumnDefinitions="170,360">
+            <TextBlock Grid.Column="0" Classes="settings-label" Classes.inactive="{Binding !ServerActive}"
+                       Text="{x:Static online:OnlineSettingsViewModel.AddressLabel}" />
+            <TextBox x:Name="EndpointBox" Grid.Column="1"
+                     Text="{Binding Endpoint}"
+                     PlaceholderText="{x:Static online:OnlineSettingsViewModel.AddressExample}"
+                     IsEnabled="{Binding ServerActive}"
+                     AutomationProperties.AutomationId="Settings.Assistant.Endpoint"
+                     AutomationProperties.Name="{x:Static online:OnlineSettingsViewModel.ServerAddressName}"
+                     AutomationProperties.HelpText="{Binding EndpointCheckText}" />
+          </Grid>
+          <Grid Classes="settings-row" ColumnDefinitions="170,*">
+            <TextBlock x:Name="EndpointCheck" Grid.Column="1" Classes="settings-help assistant-check"
+                       Classes.warning="{Binding EndpointCheckIsProblem}"
+                       Text="{Binding EndpointCheckText}"
+                       AutomationProperties.AutomationId="Settings.Assistant.EndpointCheck"
+                       AutomationProperties.LiveSetting="Polite" />
+          </Grid>
+          <Grid Classes="settings-row" ColumnDefinitions="170,260">
+            <TextBlock Grid.Column="0" Classes="settings-label" Classes.inactive="{Binding !ServerActive}"
+                       Text="{x:Static online:OnlineSettingsViewModel.ModelLabel}" />
+            <TextBox x:Name="EndpointModelBox" Grid.Column="1"
+                     Text="{Binding EndpointModel}"
+                     PlaceholderText="{x:Static online:OnlineSettingsViewModel.ServerModelExample}"
+                     IsEnabled="{Binding ServerActive}"
+                     AutomationProperties.AutomationId="Settings.Assistant.EndpointModel"
+                     AutomationProperties.Name="{x:Static online:OnlineSettingsViewModel.ServerModelName}" />
+          </Grid>
+          <Grid Classes="settings-row" ColumnDefinitions="170,*">
+            <TextBlock Grid.Column="0" Classes="settings-label assistant-key-label" Classes.inactive="{Binding !ServerActive}"
+                       Text="{x:Static online:OnlineSettingsViewModel.ServerKeyLabel}" />
+            <local:KeyRowView x:Name="ServerKeyRow" Grid.Column="1" DataContext="{Binding ServerKey}" />
+          </Grid>
+        </StackPanel>
+
+        <!-- Test Connection (:1095-1120): what it sends, then what it found. -->
+        <StackPanel Classes="assistant-actions">
+          <Button x:Name="TestConnectionButton"
+                  Content="{x:Static online:OnlineSettingsViewModel.TestConnectionText}"
+                  Command="{Binding TestConnectionCommand}"
+                  AutomationProperties.AutomationId="Settings.Assistant.TestConnection"
+                  AutomationProperties.HelpText="{Binding WhatTestSends}" />
+        </StackPanel>
+        <TextBlock x:Name="TestSends" Classes="settings-help"
+                   Text="{Binding WhatTestSends}"
+                   IsVisible="{Binding HasWhatTestSends}"
+                   AutomationProperties.AutomationId="Settings.Assistant.TestSends" />
+        <TextBlock x:Name="TestResult" Classes="assistant-result"
+                   Classes.warning="{Binding TestResultIsWarning}"
+                   Text="{Binding TestResult}"
+                   IsVisible="{Binding HasTestResult}"
+                   AutomationProperties.AutomationId="Settings.Assistant.TestResult"
+                   AutomationProperties.LiveSetting="Polite" />
+
+        <!-- The Don't Ask Again choices (:1122-1140). -->
+        <StackPanel Classes="assistant-actions">
+          <Button x:Name="ForgetChoicesButton"
+                  Content="{x:Static online:OnlineSettingsViewModel.ForgetText}"
+                  Command="{Binding ForgetChoicesCommand}"
+                  AutomationProperties.AutomationId="Settings.Assistant.Forget"
+                  AutomationProperties.HelpText="{Binding ChoicesText}" />
+        </StackPanel>
+        <TextBlock x:Name="ChoicesLine" Classes="settings-help"
+                   Text="{Binding ChoicesText}"
+                   AutomationProperties.AutomationId="Settings.Assistant.Choices"
+                   AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

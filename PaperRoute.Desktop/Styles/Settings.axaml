@@ -80,15 +80,6 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
-  <!-- A tab whose settings come with a later build: one sentence, as a page being built says its issue. -->
-  <Style Selector="TextBlock.settings-coming">
-    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
-    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="MaxWidth" Value="560" />
-    <Setter Property="HorizontalAlignment" Value="Left" />
-  </Style>
-
   <!-- The radio buttons and check boxes: the page's text in its own ink, in every state. -->
   <Style Selector="RadioButton.settings-choice, CheckBox.settings-choice">
     <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
@@ -180,6 +171,145 @@
     <Setter Property="HorizontalAlignment" Value="Right" />
     <Setter Property="Spacing" Value="10" />
     <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+
+  <!-- == Online services and AI assistant (#435, build 20, SETTINGSONLINE) == -->
+  <!-- Each tab is one of today's cards (SettingsForm.vb:744-1160), over it the line that says why nothing changed here is saved. -->
+  <Style Selector="StackPanel.settings-tab-part">
+    <Setter Property="Spacing" Value="10" />
+  </Style>
+  <Style Selector="TextBlock.settings-why-not">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <!-- Settings that could not be read: today's warning line on the Online services card (:798-808), over the tabs. -->
+  <Style Selector="TextBlock.settings-unreadable">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <Style Selector="TextBlock.settings-intro">
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <!-- Today's bold lines: Work offline, Turn on the AI assistant, OpenAlex key. -->
+  <Style Selector="CheckBox.settings-strong">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.settings-strong">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.settings-part-title">
+    <Setter Property="Margin" Value="0,14,0,4" />
+  </Style>
+  <!-- A line under a check box or a name, set in under its words as today's (Padding 22, :822). -->
+  <Style Selector="TextBlock.settings-under-choice">
+    <Setter Property="Margin" Value="28,0,0,4" />
+  </Style>
+  <!-- A choice that is off is quieter, as today's greyed controls were. -->
+  <Style Selector="CheckBox.settings-choice:disabled, RadioButton.settings-choice:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+  <Style Selector="CheckBox.settings-choice:disabled /template/ ContentPresenter#PART_ContentPresenter, RadioButton.settings-choice:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+
+  <!-- The services, one row each: the switch with the name, the button that opens what it contacts, sends and when, and the assistant's state. -->
+  <Style Selector="ItemsControl.online-services">
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
+  <Style Selector="TextBlock.online-service-name">
+    <Setter Property="Margin" Value="28,8,8,8" />
+  </Style>
+  <Style Selector="Button.online-service-toggle">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.online-service-state">
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- A key's row: whether a key is added, then Add or Replace, then Remove (KeyRow, :1692-1740). -->
+  <Style Selector="StackPanel.key-row">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="10" />
+  </Style>
+  <Style Selector="TextBlock.key-status">
+    <Setter Property="MinWidth" Value="90" />
+  </Style>
+  <!-- Today's Add Key window as a panel under the row: a frame of its own inside the card. -->
+  <Style Selector="Border.key-panel">
+    <Setter Property="Margin" Value="0,8,0,4" />
+    <Setter Property="Padding" Value="12,10" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="MaxWidth" Value="540" />
+  </Style>
+  <Style Selector="StackPanel.key-panel-body">
+    <Setter Property="Spacing" Value="6" />
+  </Style>
+  <Style Selector="TextBlock.key-panel-title">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.key-panel-text">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="CheckBox.key-show">
+    <Setter Property="Margin" Value="10,0,0,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.key-hint">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="StackPanel.key-buttons">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="10" />
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+
+  <!-- AI assistant: each service's fields set in under its radio button (Padding 22, :1011-1093); a label of the service not in use is quieter. -->
+  <Style Selector="RadioButton.assistant-provider">
+    <Setter Property="Margin" Value="0,10,0,2" />
+  </Style>
+  <Style Selector="StackPanel.assistant-section">
+    <Setter Property="Margin" Value="28,0,0,0" />
+  </Style>
+  <Style Selector="TextBlock.settings-label.inactive">
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.assistant-key-label">
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="0,7,8,0" />
+  </Style>
+  <Style Selector="ComboBox.assistant-models">
+    <Setter Property="Margin" Value="8,0,0,0" />
+    <Setter Property="MinWidth" Value="190" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.assistant-link">
+    <Setter Property="Margin" Value="0,4,0,0" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="TextBlock.assistant-check">
+    <Setter Property="Margin" Value="0,0,0,2" />
+  </Style>
+  <Style Selector="StackPanel.assistant-actions">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="10" />
+    <Setter Property="Margin" Value="0,14,0,0" />
+  </Style>
+  <!-- What Test Connection found (:1108-1120), in the warning ink when it is one, as the address's problem is (:1273-1278). -->
+  <Style Selector="TextBlock.assistant-result">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,6,0,0" />
+  </Style>
+  <Style Selector="TextBlock.assistant-result.warning, TextBlock.assistant-check.warning">
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
   </Style>
 
 </Styles>

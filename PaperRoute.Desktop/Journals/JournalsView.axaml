@@ -126,7 +126,7 @@
                      IsVisible="{Binding !IsDetailOpen}" />
           <ScrollViewer x:Name="DetailScroller" IsVisible="{Binding IsDetailOpen}"
                         HorizontalScrollBarVisibility="Disabled">
-            <StackPanel x:Name="DetailFields" Spacing="4" Margin="0,0,12,0">
+            <StackPanel x:Name="DetailFields" Spacing="4" Margin="0,0,12,0" Grid.IsSharedSizeScope="True">
               <TextBlock x:Name="DetailHeading" Classes="journals-heading"
                          Text="{Binding DetailHeading}"
                          AutomationProperties.HeadingLevel="2" />
@@ -227,6 +227,290 @@
                        AutomationProperties.Name="{x:Static jr:JournalEditor.NotesLabel}"
                        AutomationProperties.LabeledBy="{Binding #NotesLabel}"
                        AutomationProperties.AutomationId="JournalNotes" />
+
+              <!--
+                The Readiness Checklist (JOURNALROWS; today's checklist tab,
+                JournalEditForm.vb:346-529): its intro, the count, the
+                requirements as rows (each with Edit, Remove, Move up and Move
+                down, or, while open, today's requirement window's four fields
+                with Keep and Cancel), and Add Requirement. A level-3 heading.
+              -->
+              <TextBlock x:Name="ChecklistHeading" Classes="journals-heading journals-section"
+                         Text="{x:Static jr:RequirementsEditor.Heading}"
+                         AutomationProperties.HeadingLevel="3" />
+              <TextBlock x:Name="ChecklistIntro" Classes="journals-line" Text="{x:Static jr:RequirementsEditor.Intro}" />
+              <TextBlock x:Name="ChecklistCount" Classes="journals-line" Text="{Binding Editor.Requirements.CountLine}" />
+              <ItemsControl x:Name="RequirementList" ItemsSource="{Binding Editor.Requirements.Rows}"
+                            AutomationProperties.Name="{x:Static jr:RequirementsEditor.ListName}"
+                            AutomationProperties.AutomationId="RequirementList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="jr:RequirementRow">
+                    <Border Classes="journals-row">
+                      <Panel>
+                        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsShown}">
+                          <StackPanel Spacing="2"
+                                      AutomationProperties.Name="{Binding AutomationName}">
+                            <TextBlock Name="RequirementLine" Classes="journals-row-name" TextWrapping="Wrap" Text="{Binding Line}" />
+                            <TextBlock Classes="journals-row-detail" Text="{Binding Detail}" />
+                            <TextBlock Classes="journals-row-detail" Text="{Binding Origin}" IsVisible="{Binding HasOrigin}" />
+                          </StackPanel>
+                          <StackPanel Grid.Column="1" Classes="journals-row-buttons">
+                            <Button Name="EditRequirement" Classes="compact"
+                                    Content="{x:Static jr:RequirementsEditor.EditText}"
+                                    Command="{Binding EditCommand}"
+                                    AutomationProperties.Name="{Binding EditName}" />
+                            <Button Name="RemoveRequirement" Classes="compact"
+                                    Content="{x:Static jr:RequirementsEditor.RemoveText}"
+                                    Command="{Binding RemoveCommand}"
+                                    AutomationProperties.Name="{Binding RemoveName}" />
+                            <Button Name="MoveRequirementUp" Classes="compact"
+                                    Content="{x:Static jr:RequirementsEditor.MoveUpText}"
+                                    Command="{Binding MoveUpCommand}"
+                                    ToolTip.Tip="{x:Static jr:RequirementsEditor.MoveUpTip}"
+                                    AutomationProperties.Name="{Binding MoveUpName}" />
+                            <Button Name="MoveRequirementDown" Classes="compact"
+                                    Content="{x:Static jr:RequirementsEditor.MoveDownText}"
+                                    Command="{Binding MoveDownCommand}"
+                                    ToolTip.Tip="{x:Static jr:RequirementsEditor.MoveDownTip}"
+                                    AutomationProperties.Name="{Binding MoveDownName}" />
+                          </StackPanel>
+                        </Grid>
+                        <StackPanel Name="RequirementEditor" Classes="journals-row-editor" IsVisible="{Binding IsEditing}">
+                          <TextBlock Classes="journals-label" Text="{x:Static jr:RequirementsEditor.TitleLabel}" ToolTip.Tip="{x:Static jr:RequirementRow.TitleHelp}" />
+                          <TextBox Name="RequirementTitleBox" Text="{Binding Title, Mode=TwoWay}"
+                                   PlaceholderText="{x:Static jr:RequirementsEditor.TitlePlaceholder}"
+                                   ToolTip.Tip="{x:Static jr:RequirementRow.TitleHelp}"
+                                   AutomationProperties.Name="{x:Static jr:RequirementsEditor.TitleLabel}"
+                                   AutomationProperties.HelpText="{x:Static jr:RequirementRow.TitleHelp}" />
+                          <TextBlock Name="RequirementProblem" Classes="journals-problem" Text="{Binding Problem}" IsVisible="{Binding HasProblem}"
+                                     AutomationProperties.LiveSetting="Assertive" />
+                          <TextBlock Classes="journals-label" Text="{x:Static jr:RequirementsEditor.CategoryLabel}" ToolTip.Tip="{x:Static jr:RequirementRow.CategoryHelp}" />
+                          <TextBox Name="RequirementCategoryBox" Text="{Binding Category, Mode=TwoWay}"
+                                   PlaceholderText="{x:Static jr:RequirementsEditor.CategoryPlaceholder}"
+                                   ToolTip.Tip="{x:Static jr:RequirementRow.CategoryHelp}"
+                                   AutomationProperties.Name="{x:Static jr:RequirementsEditor.CategoryLabel}"
+                                   AutomationProperties.HelpText="{x:Static jr:RequirementRow.CategoryHelp}" />
+                          <TextBlock Classes="journals-label" Text="{x:Static jr:RequirementsEditor.DetailsLabel}" ToolTip.Tip="{x:Static jr:RequirementRow.DetailsHelp}" />
+                          <TextBox Name="RequirementDetailsBox" Classes="journals-notes" Text="{Binding Description, Mode=TwoWay}"
+                                   AcceptsReturn="True" TextWrapping="Wrap"
+                                   PlaceholderText="{x:Static jr:RequirementsEditor.DetailsPlaceholder}"
+                                   ToolTip.Tip="{x:Static jr:RequirementRow.DetailsHelp}"
+                                   AutomationProperties.Name="{x:Static jr:RequirementsEditor.DetailsLabel}"
+                                   AutomationProperties.HelpText="{x:Static jr:RequirementRow.DetailsHelp}" />
+                          <TextBlock Classes="journals-label" Text="{x:Static jr:RequirementsEditor.ImportanceLabel}" ToolTip.Tip="{x:Static jr:RequirementRow.ImportanceHelp}" />
+                          <CheckBox Name="RequirementRequiredBox" Classes="journals-choice"
+                                    Content="{x:Static jr:RequirementsEditor.RequiredText}"
+                                    IsChecked="{Binding IsRequired, Mode=TwoWay}"
+                                    ToolTip.Tip="{x:Static jr:RequirementRow.ImportanceHelp}"
+                                    AutomationProperties.HelpText="{x:Static jr:RequirementRow.ImportanceHelp}" />
+                          <StackPanel Classes="journals-buttons">
+                            <Button Name="KeepRequirement" Classes="primary"
+                                    Content="{x:Static jr:RequirementsEditor.KeepText}"
+                                    Command="{Binding KeepCommand}" />
+                            <Button Name="CancelRequirement"
+                                    Content="{x:Static jr:RequirementsEditor.CancelText}"
+                                    Command="{Binding CancelCommand}" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Panel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel x:Name="ChecklistButtons" Classes="journals-buttons">
+                <Button x:Name="AddRequirement"
+                        Content="{x:Static jr:RequirementsEditor.AddText}"
+                        Command="{Binding Editor.Requirements.AddCommand}"
+                        ToolTip.Tip="{Binding WhyNotLine}"
+                        ToolTip.ServiceEnabled="{Binding HasWhyNotLine}"
+                        ToolTip.ShowOnDisabled="True"
+                        AutomationProperties.HelpText="{Binding WhyNotLine}"
+                        AutomationProperties.AutomationId="AddRequirement" />
+              </StackPanel>
+
+              <!--
+                Facts and Metrics (JOURNALROWS; today's facts tab,
+                JournalEditForm.vb:1191-1358, and the facts card's lines): the
+                intro, the facts in today's two groups with their source and
+                year or checked date (each fact's definition its tooltip and
+                its screen-reader description), Edit for a metric you entered,
+                Remove for any, Add Metric, where the facts came from, the mark
+                of facts checked over a year ago, and the DORA note. Look Up
+                Facts is #422's online look-up and is not shown here.
+              -->
+              <TextBlock x:Name="FactsHeading" Classes="journals-heading journals-section"
+                         Text="{x:Static jr:MetricsEditor.Heading}"
+                         AutomationProperties.HeadingLevel="3" />
+              <TextBlock x:Name="FactsIntro" Classes="journals-line" Text="{x:Static jr:MetricsEditor.Intro}" />
+              <!-- Today's list's column names (JournalEditForm.vb:1229-1232), over the rows while the journal has a fact; the year and the buttons take one width in every row (the panel's shared sizes), so the columns line up under them. -->
+              <Grid x:Name="FactsColumns" IsVisible="{Binding Editor.Metrics.HasFacts}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="2*" />
+                  <ColumnDefinition Width="3*" />
+                  <ColumnDefinition Width="2*" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="JournalFactYear" />
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="JournalFactButtons" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Classes="journals-column" Text="{x:Static jr:MetricsEditor.FactColumn}" />
+                <TextBlock Grid.Column="1" Classes="journals-column" Text="{x:Static jr:MetricsEditor.ValueColumn}" />
+                <TextBlock Grid.Column="2" Classes="journals-column" Text="{x:Static jr:MetricsEditor.SourceColumn}" />
+                <TextBlock Grid.Column="3" Classes="journals-column" Text="{x:Static jr:MetricsEditor.YearColumn}" />
+              </Grid>
+              <TextBlock x:Name="OpenFactsGroup" Classes="journals-group" Text="{x:Static jr:MetricsEditor.OpenGroup}"
+                         IsVisible="{Binding Editor.Metrics.HasOpenRows}" />
+              <ItemsControl x:Name="OpenFactList" ItemsSource="{Binding Editor.Metrics.OpenRows}"
+                            IsVisible="{Binding Editor.Metrics.HasOpenRows}"
+                            AutomationProperties.Name="{x:Static jr:MetricsEditor.OpenGroup}"
+                            AutomationProperties.AutomationId="OpenFactList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="jr:MetricRow">
+                    <Border Classes="journals-row">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="2*" />
+                          <ColumnDefinition Width="3*" />
+                          <ColumnDefinition Width="2*" />
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="JournalFactYear" />
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="JournalFactButtons" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Name="FactLabel" Classes="journals-row-detail" Text="{Binding Label}"
+                                   ToolTip.Tip="{Binding Definition}" ToolTip.ServiceEnabled="{Binding HasDefinition}" />
+                        <TextBlock Name="FactValue" Grid.Column="1" Classes="journals-row-value" Text="{Binding ShownValue}"
+                                   ToolTip.Tip="{Binding Definition}" ToolTip.ServiceEnabled="{Binding HasDefinition}"
+                                   AutomationProperties.Name="{Binding AutomationName}"
+                                   AutomationProperties.HelpText="{Binding Definition}" />
+                        <TextBlock Grid.Column="2" Classes="journals-row-detail" Text="{Binding ShownSource}" />
+                        <TextBlock Grid.Column="3" Classes="journals-row-detail" Text="{Binding YearOrChecked}" />
+                        <Button Name="RemoveFact" Grid.Column="4" Classes="compact" HorizontalAlignment="Right"
+                                Content="{x:Static jr:MetricsEditor.RemoveText}"
+                                Command="{Binding RemoveCommand}"
+                                AutomationProperties.Name="{Binding RemoveName}"
+                                AutomationProperties.HelpText="{Binding Definition}" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock x:Name="YourFactsGroup" Classes="journals-group" Text="{x:Static jr:MetricsEditor.YoursGroup}"
+                         IsVisible="{Binding Editor.Metrics.HasYourRows}" />
+              <ItemsControl x:Name="YourFactList" ItemsSource="{Binding Editor.Metrics.YourRows}"
+                            IsVisible="{Binding Editor.Metrics.HasYourRows}"
+                            AutomationProperties.Name="{x:Static jr:MetricsEditor.YoursGroup}"
+                            AutomationProperties.AutomationId="YourFactList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="jr:MetricRow">
+                    <Border Classes="journals-row">
+                      <Panel>
+                        <Grid IsVisible="{Binding IsShown}">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="3*" />
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="JournalFactYear" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="JournalFactButtons" />
+                          </Grid.ColumnDefinitions>
+                          <TextBlock Name="FactLabel" Classes="journals-row-detail" Text="{Binding Label}"
+                                     ToolTip.Tip="{Binding Definition}" ToolTip.ServiceEnabled="{Binding HasDefinition}" />
+                          <TextBlock Name="FactValue" Grid.Column="1" Classes="journals-row-value" Text="{Binding ShownValue}"
+                                     ToolTip.Tip="{Binding Definition}" ToolTip.ServiceEnabled="{Binding HasDefinition}"
+                                     AutomationProperties.Name="{Binding AutomationName}"
+                                     AutomationProperties.HelpText="{Binding Definition}" />
+                          <TextBlock Grid.Column="2" Classes="journals-row-detail" Text="{Binding ShownSource}" />
+                          <TextBlock Grid.Column="3" Classes="journals-row-detail" Text="{Binding YearOrChecked}" />
+                          <StackPanel Grid.Column="4" Classes="journals-row-buttons">
+                            <Button Name="EditMetric" Classes="compact"
+                                    Content="{x:Static jr:MetricsEditor.EditText}"
+                                    Command="{Binding EditCommand}"
+                                    AutomationProperties.Name="{Binding EditName}"
+                                    AutomationProperties.HelpText="{Binding Definition}" />
+                            <Button Name="RemoveFact" Classes="compact"
+                                    Content="{x:Static jr:MetricsEditor.RemoveText}"
+                                    Command="{Binding RemoveCommand}"
+                                    AutomationProperties.Name="{Binding RemoveName}"
+                                    AutomationProperties.HelpText="{Binding Definition}" />
+                          </StackPanel>
+                        </Grid>
+                        <StackPanel Name="MetricEditor" Classes="journals-row-editor" IsVisible="{Binding IsEditing}">
+                          <TextBlock Classes="journals-line" Text="{x:Static jr:MetricsEditor.FormIntro}" />
+                          <TextBlock Classes="journals-label" Text="{x:Static jr:MetricsEditor.MetricLabel}" />
+                          <ComboBox Name="MetricBox" HorizontalAlignment="Stretch"
+                                    ItemsSource="{x:Static jr:MetricRow.Choices}"
+                                    SelectedItem="{Binding Choice, Mode=TwoWay}"
+                                    AutomationProperties.Name="{x:Static jr:MetricsEditor.MetricLabel}"
+                                    AutomationProperties.HelpText="{Binding ChoiceDefinition}">
+                            <ComboBox.ItemTemplate>
+                              <DataTemplate x:DataType="jr:MetricChoice">
+                                <TextBlock Text="{Binding Label}" />
+                              </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                          </ComboBox>
+                          <TextBlock Classes="journals-label" Text="{x:Static jr:MetricsEditor.NameLabel}" IsVisible="{Binding IsOther}" />
+                          <TextBox Name="MetricNameBox" Text="{Binding Name, Mode=TwoWay}" IsVisible="{Binding IsOther}"
+                                   MaxLength="{x:Static jr:MetricsEditor.TextLimit}"
+                                   AutomationProperties.Name="{x:Static jr:MetricsEditor.NameLabel}" />
+                          <TextBlock Classes="journals-label" Text="{x:Static jr:MetricsEditor.ValueLabel}" />
+                          <TextBox Name="MetricValueBox" Text="{Binding Value, Mode=TwoWay}"
+                                   MaxLength="{x:Static jr:MetricsEditor.TextLimit}"
+                                   PlaceholderText="{x:Static jr:MetricsEditor.ValuePlaceholder}"
+                                   AutomationProperties.Name="{x:Static jr:MetricsEditor.ValueLabel}" />
+                          <TextBlock Classes="journals-label" Text="{x:Static jr:MetricsEditor.YearLabel}" />
+                          <!-- A year typed outside the range is brought into it, as today's year box did (the Settings page's numbers do the same). -->
+                          <NumericUpDown Name="MetricYearBox" Width="120" HorizontalAlignment="Left"
+                                         Value="{Binding Year, Mode=TwoWay}"
+                                         Minimum="{Binding YearMinimum}" Maximum="{Binding YearMaximum}" Increment="1" FormatString="0"
+                                         ParsingNumberStyle="Integer" ClipValueToMinMax="True"
+                                         AutomationProperties.Name="{x:Static jr:MetricsEditor.YearLabel}" />
+                          <TextBlock Classes="journals-label" Text="{x:Static jr:MetricsEditor.SourceLabel}" />
+                          <TextBox Name="MetricSourceBox" Text="{Binding Source, Mode=TwoWay}"
+                                   MaxLength="{x:Static jr:MetricsEditor.TextLimit}"
+                                   AutomationProperties.Name="{x:Static jr:MetricsEditor.SourceLabel}" />
+                          <TextBlock Classes="journals-label" Text="{x:Static jr:MetricsEditor.UrlLabel}" />
+                          <TextBox Name="MetricUrlBox" Text="{Binding Url, Mode=TwoWay}"
+                                   PlaceholderText="{x:Static jr:MetricsEditor.UrlPlaceholder}"
+                                   AutomationProperties.Name="{x:Static jr:MetricsEditor.UrlLabel}" />
+                          <TextBlock Name="MetricProblem" Classes="journals-problem" Text="{Binding Problem}" IsVisible="{Binding HasProblem}"
+                                     AutomationProperties.LiveSetting="Assertive" />
+                          <TextBlock Name="MetricDefinition" Classes="journals-line" Text="{Binding ChoiceDefinition}" />
+                          <Button Name="MetricWhere" Classes="link" HorizontalAlignment="Left"
+                                  Content="{x:Static jr:MetricsEditor.WhereText}"
+                                  Command="{Binding OpenWhereCommand}"
+                                  IsVisible="{Binding HasWhere}" />
+                          <StackPanel Classes="journals-buttons">
+                            <Button Name="KeepMetric" Classes="primary"
+                                    Content="{x:Static jr:RequirementsEditor.KeepText}"
+                                    Command="{Binding KeepCommand}" />
+                            <Button Name="CancelMetric"
+                                    Content="{x:Static jr:RequirementsEditor.CancelText}"
+                                    Command="{Binding CancelCommand}" />
+                          </StackPanel>
+                        </StackPanel>
+                      </Panel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel x:Name="FactsButtons" Classes="journals-buttons">
+                <Button x:Name="AddMetric"
+                        Content="{x:Static jr:MetricsEditor.AddText}"
+                        Command="{Binding Editor.Metrics.AddCommand}"
+                        ToolTip.Tip="{Binding WhyNotLine}"
+                        ToolTip.ServiceEnabled="{Binding HasWhyNotLine}"
+                        ToolTip.ShowOnDisabled="True"
+                        AutomationProperties.HelpText="{Binding WhyNotLine}"
+                        AutomationProperties.AutomationId="AddMetric" />
+              </StackPanel>
+              <TextBlock x:Name="FactsMessage" Classes="journals-problem" Text="{Binding Editor.Metrics.Message}"
+                         IsVisible="{Binding Editor.Metrics.HasMessage}"
+                         AutomationProperties.LiveSetting="Assertive" />
+              <TextBlock x:Name="FactsSources" Classes="journals-line" Text="{Binding Editor.Metrics.SourcesLine}"
+                         IsVisible="{Binding Editor.Metrics.HasSourcesLine}" />
+              <TextBlock x:Name="FactsStale" Classes="journals-stale" Text="{x:Static jr:MetricsEditor.StaleLine}"
+                         IsVisible="{Binding Editor.Metrics.IsStale}" />
+              <TextBlock x:Name="DoraNote" Classes="journals-line" Text="{x:Static jr:MetricsEditor.DoraNote}" />
+              <Button x:Name="DoraLink" Classes="link" HorizontalAlignment="Left"
+                      Content="{x:Static jr:MetricsEditor.DoraLinkText}"
+                      Command="{Binding Editor.Metrics.OpenDoraCommand}"
+                      AutomationProperties.AutomationId="DoraLink" />
 
               <StackPanel x:Name="DetailButtons" Classes="journals-buttons">
                 <Button x:Name="SaveJournal" Classes="primary"

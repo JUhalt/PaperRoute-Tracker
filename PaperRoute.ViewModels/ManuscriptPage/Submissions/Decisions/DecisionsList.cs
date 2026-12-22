@@ -424,8 +424,8 @@ public sealed partial class DecisionsList : ObservableObject, IDecisionHost
     // Off while any editor of the section is open, or the Overview's revision
     // deadline editor, so that opening one never drops what was typed into
     // another and two never hold one decision; the reviewer comment editor
-    // too (REVIEWS).
-    private bool CanOpen() => CanChange && _submissionId is not null && Editor is null && !_section.IsEditing && !_section.IsEditingDeadline && !_section.IsOverviewDeadlineEditing && !_section.Responses.IsEditing;
+    // too (REVIEWS), and a requirement's notes (READINESS).
+    private bool CanOpen() => CanChange && _submissionId is not null && Editor is null && !_section.IsEditing && !_section.IsEditingDeadline && !_section.IsOverviewDeadlineEditing && !_section.Responses.IsEditing && !_section.Correspondence.IsEditing && !_section.IsReadinessEditing;
 
     private bool CanUseSelected() => CanOpen() && SelectedRow is not null;
 

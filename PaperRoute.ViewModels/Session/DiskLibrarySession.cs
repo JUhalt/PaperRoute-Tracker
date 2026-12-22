@@ -236,6 +236,9 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 
     public bool SaveFailed { get; private set; }
 
+    // == Settings that could not be read (#435, build 20, SETTINGSONLINE) ==
+    public bool SettingsWereUnreadable => _settingsService is { LoadFailed: true };
+
     // Tests only: run on the worker's thread at the start of each piece of
     // library work, a load or a save, so a test can hold one there.
     internal Action? WorkerStarting { get; set; }

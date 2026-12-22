@@ -28,6 +28,17 @@ public sealed partial class JournalEditor : ObservableObject
     private JournalFields _given = new();
     private bool _loading;
 
+    public JournalEditor()
+    {
+        Requirements.PropertyChanged += OnPartChanged;
+        Metrics.PropertyChanged += OnPartChanged;
+    }
+
+    // The journal's checklist template and its facts, as rows.
+    public RequirementsEditor Requirements { get; } = new();
+
+    public MetricsEditor Metrics { get; } = new();
+
     [ObservableProperty]
     private string _name = string.Empty;
 
@@ -64,7 +75,8 @@ public sealed partial class JournalEditor : ObservableObject
     [ObservableProperty]
     private bool _isEdited;
 
-    // The fields cannot be typed in: a library that cannot be saved.
+    // The fields cannot be typed in: a library that cannot be saved, or a
+    // save of the page running.
     [ObservableProperty]
     private bool _isReadOnly;
 
@@ -119,8 +131,9 @@ public sealed partial class JournalEditor : ObservableObject
         Notes = Notes,
     };
 
-    // Shows the fields given, unedited, with no problem.
-    public void Load(JournalFields fields)
+    // Shows the fields given, unedited, with no problem, and the record's
+    // checklist and facts (none for a new journal).
+    public void Load(JournalFields fields, JournalRecord? record = null)
     {
         ArgumentNullException.ThrowIfNull(fields);
         _loading = true;
@@ -138,6 +151,8 @@ public sealed partial class JournalEditor : ObservableObject
             IsFavorite = fields.IsFavorite;
             IsWatchList = fields.IsWatchList;
             Notes = fields.Notes;
+            Requirements.Load(record?.ReadinessChecklistTemplate);
+            Metrics.Load(record?.Facts);
             Problem = null;
             IsEdited = false;
         }
@@ -160,7 +175,15 @@ public sealed partial class JournalEditor : ObservableObject
             return;
         }
 
-        IsEdited = Fields != _given;
+        IsEdited = Fields != _given || Requirements.IsEdited || Metrics.IsEdited;
+    }
+
+    private void OnPartChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (!_loading && e.PropertyName is nameof(RequirementsEditor.IsEdited) or nameof(MetricsEditor.IsEdited))
+        {
+            IsEdited = Fields != _given || Requirements.IsEdited || Metrics.IsEdited;
+        }
     }
 
     private string ProblemOf(string field) => Problem is { } problem && problem.Field == field ? problem.Message : string.Empty;

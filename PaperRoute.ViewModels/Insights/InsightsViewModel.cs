@@ -29,9 +29,10 @@ namespace PaperRoute.ViewModels.Insights;
 // worked out as the page shows, and while library work runs the page waits
 // with today's "Calculating from your records..." and fills once it ends.
 //
-// Left for their own items, with no button or tab until then: Your
-// Citations (CITATIONS, part of #422, target map row 14) and the Pipeline
-// Report... button (REPORT, target map row 47, Part/Report).
+// Left for its own item, with no tab until then: Your Citations
+// (CITATIONS, part of #422, target map row 14). The Pipeline Report...
+// button and its panel (REPORT, target map row 47, Part/Report) are in
+// Reports\InsightsViewModel.Report.cs.
 public sealed partial class InsightsViewModel : ObservableObject, IPage
 {
     // The views' places in Views.
@@ -166,6 +167,7 @@ public sealed partial class InsightsViewModel : ObservableObject, IPage
         // Each visit begins as a new page did (OpenInsightsPage, :55-98): on
         // Your Journals, no journal chosen, nothing of the last visit's
         // figures shown until they are worked out anew.
+        DismissReport(); // REPORT (#433): no report of the last visit stays open
         _chosenName = null;
         ChosenJournal = null;
         HasFigures = false;
@@ -198,6 +200,7 @@ public sealed partial class InsightsViewModel : ObservableObject, IPage
         }
 
         _fillWhenFree = false;
+        DismissReport(); // REPORT (#433)
     }
 
     // Enter or a double-click on Your Journals: the journal's manuscripts on
@@ -398,10 +401,20 @@ public sealed partial class InsightsViewModel : ObservableObject, IPage
     // Days between the map's lines: 60, or 120, 180 or 360 for a longer route.
     public static int StepFor(int days) => days > 1440 ? 360 : days > 720 ? 180 : days > 360 ? 120 : 60;
 
-    private void OnLibraryChanged(object? sender, EventArgs e) => Fill();
+    private void OnLibraryChanged(object? sender, EventArgs e)
+    {
+        Fill();
+        ReportFollowsLibrary(); // REPORT (#433)
+    }
 
     private void OnBusyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(LibraryBusy.IsLibraryBusy))
+        {
+            OpenPipelineReportCommand.NotifyCanExecuteChanged(); // REPORT (#433): off while library work runs
+            ReportFollowsLibrary(); // and once it has ended an open report's list follows what changed meanwhile
+        }
+
         if (e.PropertyName == nameof(LibraryBusy.IsLibraryBusy) && !_services.Busy.IsLibraryBusy && _fillWhenFree)
         {
             Fill();

@@ -79,6 +79,12 @@ public interface IPageInteractions
     // the destructive confirmation with the question given, Yes and No, No
     // the default: true only for Yes. With no window to ask in, false.
     Task<bool> ConfirmRemoveReviewerCommentAsync(string question) => Task.FromResult(false);
+
+    // == Readiness: Delete Profile's question (#428, build 13, READINESS) ==
+    // Delete Profile (ManuscriptReadinessForm.vb DeleteProfile): the
+    // destructive confirmation with the question given, Yes and No, No the
+    // default: true only for Yes. With no window to ask in, false.
+    Task<bool> ConfirmDeleteReadinessProfileAsync(string question) => Task.FromResult(false);
 }
 
 // The save question as today's message box asks it
