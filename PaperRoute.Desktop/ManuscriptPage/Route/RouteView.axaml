@@ -3,6 +3,7 @@
              xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Route"
              xmlns:route="using:PaperRoute.Desktop.ManuscriptPage.Route"
              xmlns:map="using:PaperRoute.Desktop.RouteMap"
+             xmlns:reports="using:PaperRoute.Desktop.Reports"
              x:Class="PaperRoute.Desktop.ManuscriptPage.Route.RouteView"
              x:DataType="vm:RouteSection">
   <!--
@@ -17,8 +18,17 @@
     route order, and Enter opens the one it is on; a double-click on a card
     opens it too (RouteView.axaml.cs). The window's title and Close button
     are the page's own now.
+
+    Route Report... of the page's More menu (REPORT, #433 build 18) shows
+    its panel here in place of the route until it is closed (ReportHost,
+    as tall as the section's room: RouteView.axaml.cs); the route's cards
+    are left at their indent.
   -->
-  <StackPanel x:Name="Cards" Spacing="12">
+  <Panel x:Name="RouteBody">
+  <Panel x:Name="ReportHost" IsVisible="{Binding HasReport}">
+    <reports:ReportPanelView x:Name="ReportView" DataContext="{Binding Report}" />
+  </Panel>
+  <StackPanel x:Name="Cards" Spacing="12" IsVisible="{Binding ShowsRoute}">
 
     <Border x:Name="RouteHeader" Classes="card route-header">
       <StackPanel>
@@ -86,4 +96,5 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
   </StackPanel>
+  </Panel>
 </UserControl>

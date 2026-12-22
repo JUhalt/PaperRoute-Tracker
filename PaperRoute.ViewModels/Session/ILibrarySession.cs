@@ -197,6 +197,12 @@ public interface ILibrarySession : IDisposable
     // (SaveAgainTests.EveryLibrarySaveGoesThroughTheReport).
     Task<SaveOutcome> SaveAuthorLibraryAsync(CancellationToken cancel) => Task.FromResult(SaveOutcome.Refused);
 
+    // == Settings that could not be read (#435, build 20, SETTINGSONLINE) ==
+    // settings.json could not be read, so the core works offline until the
+    // settings are written again (AppSettingsService.LoadFailed); the Settings
+    // page says so on its Online services tab. It writes nothing.
+    bool SettingsWereUnreadable => false;
+
     // Moving a card to the File Drawer and back (#423, build 8, FILING) and
     // Postpone and Mark Done (#432, build 17, DEADLINES) add no member here:
     // each changes its record in place and saves the library through
