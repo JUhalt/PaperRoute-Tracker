@@ -121,6 +121,43 @@ public sealed class OnlineMenuTests : StorageCheckedTests
         Assert.AreEqual(string.Join(Environment.NewLine, expected), string.Join(Environment.NewLine, rows));
     }
 
+    // A second click on the button, or a click on the page, closes the open
+    // menu and does nothing else: it does not open again, no page opens, Work
+    // Offline stays as it was, and the keyboard is on the button.
+    [TestMethod]
+    public void AClickOutsideTheMenuClosesItAndDoesNothingElse()
+    {
+        using DiskLibrarySession session = OpenSession();
+        List<string> rows = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            Button online = Online(board);
+            MenuFlyout menu = Menu(online);
+            Button settings = board.Window.GetVisualDescendants().OfType<Button>().Single(button => AutomationProperties.GetAutomationId(button) == "Rail.Settings");
+            var found = new List<string>();
+            foreach ((string name, Control on) in new[] { ("the button again", online), ("Settings", settings) })
+            {
+                board.Click(online);
+                Assert.IsTrue(menu.IsOpen, name + ": the menu did not open.");
+                board.Click(on);
+                Dispatcher.UIThread.RunJobs();
+                found.Add($"{name}: open {menu.IsOpen}, keyboard on the button {ReferenceEquals(online, FocusWalk.Focused(board.Window))}, " +
+                          $"page {board.Shell.Navigator.Current?.Page.Name}, gate {OnlineAccess.IsWorkingOffline}");
+            }
+
+            return found;
+        });
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "the button again: open False, keyboard on the button True, page Board, gate False",
+                "Settings: open False, keyboard on the button True, page Board, gate False",
+            },
+            rows,
+            string.Join(Environment.NewLine, rows));
+    }
+
     // Work Offline by the keyboard and by the pointer: the gate, the settings
     // file, the button's state, the check and the line, on and off again.
     [TestMethod]

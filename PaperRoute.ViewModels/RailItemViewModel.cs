@@ -97,7 +97,6 @@ public sealed partial class RailItemViewModel : ObservableObject
 
     public bool HasMenu => Menu.Count > 0;
 
-
     public bool IsSuccessTone => Tone == RailTone.Success;
 
     public bool IsInfoTone => Tone == RailTone.Info;
