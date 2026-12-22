@@ -267,6 +267,118 @@ public sealed class SidewaysTableTests : StorageCheckedTests
         });
     }
 
+    // The pointer on a heading: one cut by either edge comes into sight as it
+    // is pressed, and that same click sorts by it; a click on a heading in
+    // sight sorts, which fills the rows again, and leaves the table where it
+    // is across.
+    [TestMethod]
+    public void AClickOnAHeadingSortsAndMovesTheTableOnlyToShowIt()
+    {
+        Each(Narrow, table =>
+        {
+            ScrollViewer rows = table.Rows;
+            double room = table.HeadingRow.Bounds.Width;
+            double most = rows.Extent.Width - rows.Viewport.Width;
+            foreach (double across in new[] { 0, Math.Floor(most / 2), most })
+            {
+                foreach (bool atTheRight in new[] { false, true })
+                {
+                    rows.Offset = new Vector(across, 0);
+                    Settle();
+                    double edge = atTheRight ? room : 0;
+                    Button? cut = table.Headings.FirstOrDefault(heading => Left(heading, table.HeadingRow) < edge - 12 && Left(heading, table.HeadingRow) + heading.Bounds.Width > edge + 12);
+                    if (cut is null)
+                    {
+                        continue;
+                    }
+
+                    string before = AutomationProperties.GetItemStatus(cut) ?? string.Empty;
+                    Point at = table.HeadingRow.TranslatePoint(new Point(atTheRight ? room - 6 : 6, table.HeadingRow.Bounds.Height / 2), table.Window.Window)!.Value;
+                    table.Window.Window.MouseMove(at);
+                    table.Window.Window.MouseDown(at, MouseButton.Left);
+                    Settle();
+                    table.Window.Window.MouseUp(at, MouseButton.Left);
+                    Settle();
+                    string name = $"{table.Name}, {AutomationProperties.GetName(cut)} at {across}, {(atTheRight ? "right" : "left")}";
+                    Assert.AreNotEqual(before, AutomationProperties.GetItemStatus(cut) ?? string.Empty, name + ": the click did not sort.");
+                    AssertColumnsMeet(table, name);
+                    AssertInSight(table, cut);
+
+                    // Again, now that it is whole.
+                    double shown = rows.Offset.X;
+                    before = AutomationProperties.GetItemStatus(cut) ?? string.Empty;
+                    table.Window.Click(cut);
+                    Settle();
+                    Assert.AreNotEqual(before, AutomationProperties.GetItemStatus(cut) ?? string.Empty, name + ": the second click did not sort.");
+                    Assert.AreEqual(shown, rows.Offset.X, 0.5, name + ": the second click moved the table sideways.");
+                    AssertColumnsMeet(table, name + ", again");
+                }
+            }
+        });
+    }
+
+    // The bar at the foot, dragged to its end and back.
+    [TestMethod]
+    public void DraggingTheBarMovesTheTableSideways()
+    {
+        Each(Narrow, table =>
+        {
+            double most = table.Rows.Extent.Width - table.Rows.Viewport.Width;
+            Thumb thumb = SidewaysBar(table).GetVisualDescendants().OfType<Thumb>().Single();
+            Point from = thumb.TranslatePoint(new Point(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), table.Window.Window)!.Value;
+            Point to = from + new Vector(table.List.Bounds.Width, 0);
+            table.Window.Window.MouseMove(from);
+            table.Window.Window.MouseDown(from, MouseButton.Left);
+            table.Window.Window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+            Settle();
+            Assert.AreEqual(most, table.Rows.Offset.X, 0.5, table.Name + ": the bar does not reach the last column.");
+            AssertColumnsMeet(table, "dragged to the end");
+            table.Window.Window.MouseMove(from, RawInputModifiers.LeftMouseButton);
+            table.Window.Window.MouseUp(from, MouseButton.Left);
+            Settle();
+            Assert.AreEqual(0, table.Rows.Offset.X, 1.5, table.Name + ": the bar does not go back.");
+            AssertColumnsMeet(table, "dragged back");
+        });
+    }
+
+    // A filter that lists nothing, and is cleared again, leaves the Library's
+    // table where it is across, as far as there is one (columns fitted to no
+    // text are narrower), with the last heading within reach meanwhile.
+    [TestMethod]
+    public void AFilterKeepsThePlaceAcross()
+    {
+        using DiskLibrarySession session = Open();
+        Headless.Run(
+            () =>
+            {
+                using BoardWindow window = BoardWindow.Show(session, null, Narrow, Tall);
+                Table table = Show(window, "ManuscriptTable");
+                var page = (ViewModels.Library.LibraryViewModel)table.List.FindAncestorOfType<LibraryView>()!.DataContext!;
+                double most = Math.Floor(table.Rows.Extent.Width - table.Rows.Viewport.Width);
+                table.Rows.Offset = new Vector(most, 0);
+                Settle();
+                foreach ((string filter, bool none) in new[] { ("no manuscript has this", true), (string.Empty, false) })
+                {
+                    page.FilterText = filter;
+                    Assert.IsTrue(BoardWindow.WaitFor(() => page.Rows.Count == 0 == none, TimeSpan.FromSeconds(10)), "The filter did not fill the table.");
+                    Settle();
+                    Assert.IsTrue(SidewaysBar(table).IsVisible, $"\"{filter}\": no bar.");
+                    Assert.AreEqual(table.Rows.Offset.X, table.HeadingRow.Offset.X, 0.5, $"\"{filter}\": the headings left their rows.");
+                    most = Math.Min(most, table.Rows.Extent.Width - table.Rows.Viewport.Width);
+                    Assert.IsGreaterThan(1, most, $"\"{filter}\": there is nothing to scroll to.");
+                    Assert.AreEqual(most, table.Rows.Offset.X, 1.5, $"\"{filter}\": the filter moved the table sideways.");
+                    if (none)
+                    {
+                        AssertInSight(table, table.Headings[^1]);
+                    }
+                }
+
+                AssertColumnsMeet(table, "after the filter");
+                return true;
+            },
+            TimeSpan.FromMinutes(3));
+    }
+
     // The place across is kept while the window is made wider and narrower,
     // as far as there is one; wide enough, the table is at its left with no
     // bar; and the next visit begins at the left.
@@ -466,7 +578,6 @@ public sealed class SidewaysTableTests : StorageCheckedTests
         Point top = control.TranslatePoint(new Point(0, control.Bounds.Height / 2), table.Window.Window)!.Value;
         return new Point(left.X + (table.List.Bounds.Width / 2), top.Y);
     }
-
 
     private DiskLibrarySession Open()
     {

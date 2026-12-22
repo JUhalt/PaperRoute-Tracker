@@ -72,7 +72,6 @@ public sealed class SidewaysTable
     // Whether the table is wider than the room it has.
     public bool Scrolls { get; private set; }
 
-
     private void Take(INameScope template)
     {
         if (_rowScroller is not null)
