@@ -22,3 +22,7 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 <!-- == Reviewer Responses (#427, build 12, REVIEWS): reviewer-responses.md == -->
 
 - [Reviewer Responses](reviewer-responses.md)
+
+<!-- == Correspondence and Files (#427, build 12, CORRESPONDENCE): correspondence.md == -->
+
+- [Correspondence and Files](correspondence.md)
