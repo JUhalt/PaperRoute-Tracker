@@ -17,7 +17,8 @@ namespace PaperRoute.Desktop.ManuscriptPage.Readiness;
 // asks, once the pane is laid out: into the notes with the caret after the
 // saved text and nothing selected, as today's window opens
 // (ReadinessItemNotesForm.vb, #266), and back to Notes... when the editor
-// closes.
+// closes. The notes are scrolled into view with Save Notes and Cancel under
+// them, as today's window shows all three.
 public partial class ReadinessView : UserControl
 {
     private ReadinessSection? _section;
@@ -98,8 +99,14 @@ public partial class ReadinessView : UserControl
         {
             box.CaretIndex = box.Text?.Length ?? 0;
             box.ClearSelection();
+            Named("SaveNotes")?.BringIntoView();
+            UpdateLayout();
+            box.BringIntoView();
         }
     }
+
+    private Control? Named(string name) =>
+        this.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name == name && control.IsEffectivelyVisible);
 
     private bool Within(Visual source, string className)
     {

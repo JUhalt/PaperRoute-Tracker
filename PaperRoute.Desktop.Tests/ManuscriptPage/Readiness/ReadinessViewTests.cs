@@ -243,6 +243,91 @@ public sealed class ReadinessViewTests : StorageCheckedTests
         Assert.AreEqual((3, 1, 1, 1), (summary.RequiredTotal, summary.RequiredComplete, summary.RequiredNotApplicable, summary.RequiredUnresolved));
     }
 
+    // Delete Profile from the keyboard asks in the question window, in
+    // today's words, with No for Enter: Enter keeps the profile and gives the
+    // keyboard back to the button; Yes takes it out, the keyboard goes to
+    // New from Journal..., and the page's Save writes that to the disk.
+    [TestMethod]
+    public void ADeletedProfileIsGoneFromTheDisk()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = ReadinessSurfaces.Paper(session);
+
+        (string caption, string asked, int saved, int afterNo, string focusNo, int afterYes, string focusYes) = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper, ThemeVariant.Light);
+            ReadinessSection section = Section(window);
+            ReadinessSurfaces.Begin(window.Page, section);
+            window.Settle();
+            window.Click(window.Part<Button>("Save"));
+            window.WaitForSave();
+            Dispatcher.UIThread.RunJobs();
+            int kept = session.Manuscripts.Single(item => item.Id == paper.Id).ReadinessProfiles.Count;
+
+            window.Part<Button>("DeleteProfile").Focus(NavigationMethod.Tab);
+            Dispatcher.UIThread.RunJobs();
+            window.Press(Key.Enter);
+            Window question = window.WaitForQuestion() ?? throw new AssertFailedException("Delete Profile did not ask.");
+            string title = question.Title ?? string.Empty;
+            string text = question.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(line => line.Name == "Message")?.Text ?? string.Empty;
+            window.Answer(Key.Enter);
+            (int Count, string Focus) no = (section.Profiles.Count, window.FocusedId);
+
+            window.Press(Key.Enter);
+            window.Answer(Key.Y);
+            (int Count, string Focus) yes = (section.Profiles.Count, window.FocusedId);
+            window.Click(window.Part<Button>("Save"));
+            window.WaitForSave();
+            Dispatcher.UIThread.RunJobs();
+            return (title, text, kept, no.Count, no.Focus, yes.Count, yes.Focus);
+        });
+
+        Assert.AreEqual("Delete Readiness Profile", caption);
+        StringAssert.StartsWith(asked, "Delete the readiness profile for '");
+        Assert.AreEqual(1, saved, "The profile was not saved before it was deleted.");
+        Assert.AreEqual(1, afterNo, "Enter on the question deleted the profile.");
+        Assert.AreEqual(ReadinessSection.DeleteProfileId, focusNo);
+        Assert.AreEqual(0, afterYes, "Yes did not delete the profile.");
+        Assert.AreEqual(ReadinessSection.NewFromJournalId, focusYes);
+        Assert.IsEmpty(ReadBack(paper.Id).ReadinessProfiles, "The profile deleted is still on the disk.");
+    }
+
+    // Notes... shows the notes with Save Notes and Cancel under them, none of
+    // it below the pane's edge, at the window's first size and its smallest.
+    [TestMethod]
+    [DataRow(1280, 800, DisplayName = "TheNotesOpenWithTheirButtonsInViewAt1280x800")]
+    [DataRow(960, 680, DisplayName = "TheNotesOpenWithTheirButtonsInViewAt960x680")]
+    public void TheNotesOpenWithTheirButtonsInView(int width, int height)
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = ReadinessSurfaces.Paper(session);
+
+        (string focused, string[] hidden) = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper, ThemeVariant.Light, width, height);
+            ReadinessSurfaces.Begin(window.Page, Section(window));
+            window.Settle();
+            Use(window, "EditNotes", Key.Enter);
+            string focus = window.FocusedId;
+            ScrollViewer pane = window.Part<Button>("SaveNotes").GetVisualAncestors().OfType<ScrollViewer>().First();
+            var outside = new List<string>();
+            foreach (string name in new[] { "NotesBox", "CancelNotes", "SaveNotes" })
+            {
+                Control part = window.Part<Control>(name);
+                double top = part.TranslatePoint(default, pane)?.Y ?? double.NaN;
+                if (!(top >= -0.5 && top + part.Bounds.Height <= pane.Viewport.Height + 0.5))
+                {
+                    outside.Add($"{name} is at {top:0} to {top + part.Bounds.Height:0} in {pane.Viewport.Height:0}.");
+                }
+            }
+
+            return (focus, outside.ToArray());
+        });
+
+        Assert.AreEqual(ReadinessSection.NotesBoxId, focused);
+        Assert.IsEmpty(hidden, string.Join(" ", hidden));
+    }
+
     // A library that cannot be saved, a snapshot: nothing that writes is on,
     // each says why, a command run anyway changes nothing, Save writes
     // nothing, and no file anywhere under the library is written.
