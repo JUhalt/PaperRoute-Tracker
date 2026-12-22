@@ -59,10 +59,10 @@ Notifications are optional. The Deadlines page remains available even if Windows
 You can work without the internet at all, choose which online services PaperRoute may use, and add an OpenAlex key of your own. The update check at startup is the only request PaperRoute makes by itself; every other service is used only when you choose its command.
 
 - To stop every online service, update checks included, check **Work offline** and choose **Save**. The rail then shows **Working offline**. The services' own switches are dimmed and keep their choices for when you turn it off. **Work Offline** on the rail's **Online** button is the same setting; it takes effect at once, and this tab follows it.
-- To turn off one service, clear its check box and choose **Save**. Under each service's name you can read what it **contacts**, what it **sends**, and **when**. With the update check turned off, or while Work offline is on, **Check for updates when PaperRoute starts** on the General tab is dimmed.
+- To turn off one service, clear its check box and choose **Save**. Before you decide, choose **What it sends** beside its name to read what it contacts, what it sends, and when; **Hide** closes the lines again. With the update check turned off, or while Work offline is on, **Check for updates when PaperRoute starts** on the General tab is dimmed.
 - The AI assistant's two services are listed with what they send, but have no check box here: you turn the assistant on under **AI assistant**.
 
-A service added in a later version starts on and appears here, with what it sends. If PaperRoute can't read its settings file, it works offline and this tab says so, until you review your choices and choose **Save**.
+A service added in a later version starts on and appears here, with what it sends. If PaperRoute can't read its settings file, it works offline and a line above the tabs says so, until you review your choices and choose **Save**.
 
 **OpenAlex key** (optional): a free key raises OpenAlex's daily allowance.
 

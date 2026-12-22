@@ -181,7 +181,7 @@
   <Style Selector="TextBlock.settings-why-not">
     <Setter Property="Margin" Value="0" />
   </Style>
-  <!-- Settings that could not be read: today's warning line on the Online services card (:798-808). -->
+  <!-- Settings that could not be read: today's warning line on the Online services card (:798-808), over the tabs. -->
   <Style Selector="TextBlock.settings-unreadable">
     <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
     <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
@@ -213,19 +213,22 @@
     <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
   </Style>
 
-  <!-- The services, one under the other: the switch with the name, then what it contacts, sends and when. -->
+  <!-- The services, one row each: the switch with the name, the button that opens what it contacts, sends and when, and the assistant's state. -->
   <Style Selector="ItemsControl.online-services">
     <Setter Property="Margin" Value="0,8,0,0" />
   </Style>
-  <Style Selector="StackPanel.online-service">
-    <Setter Property="Margin" Value="0,0,0,6" />
-  </Style>
   <Style Selector="TextBlock.online-service-name">
-    <Setter Property="Margin" Value="28,2,0,2" />
-    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="28,8,8,8" />
+  </Style>
+  <Style Selector="Button.online-service-toggle">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.online-service-state">
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
-  <!-- A key's row: whether a key is added, then Add or Replace, then Remove (KeyRow, :1542-1580). -->
+  <!-- A key's row: whether a key is added, then Add or Replace, then Remove (KeyRow, :1692-1740). -->
   <Style Selector="StackPanel.key-row">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="10" />

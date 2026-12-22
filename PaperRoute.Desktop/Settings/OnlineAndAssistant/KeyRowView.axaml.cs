@@ -45,7 +45,8 @@ public partial class KeyRowView : UserControl
         }
     }
 
-    // The panel is laid out on the next pass; the box is focused then.
+    // The panel is laid out on the next pass; the box is focused then, and
+    // the whole panel scrolled into view, its Add Key and Cancel included.
     private void OnEntryOpened(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(
             () =>
@@ -53,6 +54,7 @@ public partial class KeyRowView : UserControl
                 if (KeyBox.IsEffectivelyVisible)
                 {
                     KeyBox.Focus(NavigationMethod.Tab);
+                    KeyPanel.BringIntoView();
                 }
             },
             DispatcherPriority.Loaded);

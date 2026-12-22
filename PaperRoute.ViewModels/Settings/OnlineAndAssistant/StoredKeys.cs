@@ -12,7 +12,7 @@ namespace PaperRoute.ViewModels.Settings.OnlineAndAssistant;
 // waits on the interface thread, where a stored key would read as none and a
 // new one could not be sealed (KeyringSecretProtector).
 //
-// The page calls Save, SaveFor and Remove only after the settings save that
+// The page calls KeepAsync, KeepForAsync and RemoveAsync only after the settings save that
 // named the change succeeded, as today's Preferences does
 // (SettingsForm.vb:2036-2068), so a library that cannot save its settings
 // never changes a key.
@@ -34,13 +34,13 @@ public sealed class StoredKeys : IStoredKeys
         return Task.Run(() => new StoredKeyStates(Has(store, OpenAlex), Has(store, Claude), Has(store, Server), OriginOf(store, Server)));
     }
 
-    public Task SaveAsync(string name, string key)
+    public Task KeepAsync(string name, string key)
     {
         ProtectedKeyStore store = OnlineAccess.KeyStore();
         return Task.Run(() => store.Save(name, key));
     }
 
-    public Task SaveForAsync(string name, string origin, string key)
+    public Task KeepForAsync(string name, string origin, string key)
     {
         ProtectedKeyStore store = OnlineAccess.KeyStore();
         return Task.Run(() => store.SaveFor(name, origin, key));

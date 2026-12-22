@@ -77,8 +77,28 @@ public sealed class OnlineSettingsViewTests : KeyStoreDoubleTests
                     OnlineSettingsViewModel.OnlineTitle, OnlineSettingsViewModel.OnlineIntro, OnlineSettingsViewModel.WorkOfflineText,
                     OnlineSettingsViewModel.WorkOfflineHelp, OnlineSettingsViewModel.NewServicesText, OnlineSettingsViewModel.OpenAlexKeyLabel,
                     OnlineSettingsViewModel.OpenAlexKeyHelp, KeyWords.NotAdded, "Add Key...",
-                    .. online.Services.Select(row => row.Name), .. online.Services.Select(row => row.Details), OnlineServiceRow.AssistantOff,
+                    .. online.Services.Select(row => row.Name), OnlineServiceRow.OpenText, OnlineServiceRow.AssistantOff,
                 ]));
+                found.AddRange(HasIds(view, "Online services", [.. online.Services.Select(row => row.ToggleId)]));
+                if (VisibleTexts(view).Any(text => text.StartsWith("Contacts: ", StringComparison.Ordinal)) || Shown<Control>(view, "Settings.Unreadable") is not null)
+                {
+                    found.Add("A service's details are open at first, or the page says the settings could not be read");
+                }
+
+                // What a service contacts, sends and when opens under its row.
+                foreach (OnlineServiceRow row in new[] { online.Services[1], online.Services[7] })
+                {
+                    found.AddRange(Named(view, row.ToggleId, "What it sends: " + row.Name, null));
+                    Click(board, ById<Button>(view, row.ToggleId));
+                    found.AddRange(Shows(view, "Online services, " + row.Id + " opened", row.Details, OnlineServiceRow.CloseText));
+                    found.AddRange(Named(view, row.ToggleId, "Hide: " + row.Name, null));
+                }
+
+                Easing.WaitUntilSteady(board.Window);
+                Pictures.Save(board.Window, "settings-onlineservices-open-" + theme.ToLowerInvariant(), TestContext);
+                Click(board, ById<Button>(view, online.Services[1].ToggleId));
+                Click(board, ById<Button>(view, online.Services[7].ToggleId));
+                ById<CheckBox>(view, "Settings.WorkOffline").BringIntoView();
                 found.AddRange(HasIds(view, "Online services", ["Settings.WorkOffline", "Settings.OpenAlexKey.Status", "Settings.OpenAlexKey.Add", .. s_switches]));
                 found.AddRange(Named(view, "Settings.WorkOffline", OnlineSettingsViewModel.WorkOfflineText, OnlineSettingsViewModel.WorkOfflineHelp));
                 found.AddRange(Named(view, "Settings.OpenAlexKey.Add", "Add Key...", KeyWords.NotAdded));
@@ -217,7 +237,10 @@ public sealed class OnlineSettingsViewTests : KeyStoreDoubleTests
         });
 
         Assert.IsEmpty(problems, Environment.NewLine + string.Join(Environment.NewLine, problems));
-        Assert.AreEqual("Settings.WorkOffline " + string.Join(" ", s_switches) + " Settings.OpenAlexKey.Add", onlineStops);
+        Assert.AreEqual(
+            "Settings.WorkOffline " + string.Join(" ", s_switches.Select(id => id + " " + id + ".Details")) +
+            " Settings.Service.assistant-claude.Details Settings.Service.assistant-compatible.Details Settings.OpenAlexKey.Add",
+            onlineStops);
         Assert.AreEqual("Settings.Assistant.Enabled", offStops, "With the assistant off, only its switch takes the keyboard.");
         Assert.AreEqual(
             "Settings.Assistant.Enabled Settings.Assistant.Claude Settings.Assistant.ClaudeModel Settings.Assistant.ClaudeModels Settings.ClaudeKey.Add Settings.Assistant.GetAKey",
@@ -449,6 +472,42 @@ public sealed class OnlineSettingsViewTests : KeyStoreDoubleTests
         using DiskLibrarySession reread = OpenExample();
         Assert.IsTrue(reread.Settings.OnlineServices.WorkOffline, "The settings file does not hold Work offline.");
         Assert.IsEmpty(reread.Settings.OnlineServices.TurnedOff, "Work offline turned services off in the file.");
+    }
+
+    // A settings file that could not be read: the line that says why Work
+    // offline is on shows over the tabs, whichever is open (#375), and goes
+    // once the settings are saved.
+    [TestMethod]
+    public void SettingsThatCouldNotBeReadAreSaidOnEveryTab()
+    {
+        OpenExample().Dispose();
+        File.WriteAllText(Path.Combine(Root, "settings.json"), "{ not settings");
+        using DiskLibrarySession session = OpenExample();
+
+        List<string> problems = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            using BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light, DefaultWidth, DefaultHeight);
+            SettingsPageView view = Open(board, SettingsPageViewModel.GeneralSection);
+            foreach (Key letter in new[] { Key.G, Key.A, Key.O, Key.I })
+            {
+                board.Press(letter, RawInputModifiers.Alt);
+                found.AddRange(Shows(view, "The tab of " + letter, OnlineSettingsViewModel.UnreadableText));
+            }
+
+            board.Press(Key.O, RawInputModifiers.Alt);
+            Easing.WaitUntilSteady(board.Window);
+            Pictures.Save(board.Window, "settings-unreadable-light", TestContext);
+            board.Click(view.FindControl<Button>("SaveButton") ?? throw new AssertFailedException("The page has no Save."));
+            if (!BoardWindow.WaitFor(() => board.Shell.Notice == SettingsPageViewModel.SavedNotice, s_limit) || Shown<Control>(view, "Settings.Unreadable") is not null)
+            {
+                found.Add("After Save the page still says the settings could not be read, or said \"" + board.Shell.Notice + "\"");
+            }
+
+            return found;
+        });
+
+        Assert.IsEmpty(problems, Environment.NewLine + string.Join(Environment.NewLine, problems));
     }
 
     // A save refused for the assistant's address selects the AI assistant

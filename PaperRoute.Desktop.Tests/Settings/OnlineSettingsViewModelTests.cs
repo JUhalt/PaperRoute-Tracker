@@ -193,7 +193,7 @@ public sealed class OnlineSettingsViewModelTests : KeyStoreDoubleTests
         Assert.IsTrue(online.AutomaticChecksAllowed);
     }
 
-    // A key waits for Save (KeyRow, SettingsForm.vb:1542-1580): typed in the
+    // A key waits for Save (KeyRow, SettingsForm.vb:1692-1740): typed in the
     // panel it is held in memory, the row says it will be added, and the key
     // store holds it only once the settings are saved. Replace and Remove
     // wait the same way, and Discard drops the change. The row never shows a
@@ -664,6 +664,36 @@ public sealed class OnlineSettingsViewModelTests : KeyStoreDoubleTests
         Assert.IsTrue(server.Requests.All(request => request == "GET http://localhost:11434/v1/models"), string.Join(", ", server.Requests));
     }
 
+    // For Claude a test sends the key not yet saved as a header to
+    // api.anthropic.com alone, fills the list of models with the account's
+    // own, writes the model as the list writes it, and stores nothing.
+    [TestMethod]
+    public void TestConnectionForClaudeFillsTheListOfModels()
+    {
+        var server = new FakeModelServer { Answer = _ => ClaudeModels("claude-opus-5-5", "claude-haiku-4-5") };
+        OnlineAccess.InnerHandlerFactory = () => server;
+        var session = new SettingsSession();
+        OnlineSettingsViewModel online = new OnlineSettingsHarness(session).Online;
+        online.AssistantEnabled = true;
+        OnlineSettingsHarness.Add(online.ClaudeKey, MadeUpKeys.Claude);
+        online.ClaudeModel = "Claude-Haiku-4-5";
+
+        Test(online);
+        Assert.AreEqual("Connected. Claude accepted your key, and your account can use claude-haiku-4-5. The Model list now shows your account's 2 models.", online.TestResult);
+        Assert.IsFalse(online.TestResultIsWarning);
+        Assert.AreEqual("claude-opus-5-5 claude-haiku-4-5", string.Join(" ", online.ClaudeModels));
+        Assert.AreEqual("claude-haiku-4-5", online.ClaudeModel);
+        Assert.AreEqual("claude-haiku-4-5", online.ListedClaudeModel);
+        CollectionAssert.AreEqual(new[] { "GET https://api.anthropic.com/v1/models?limit=1000" }, server.Requests.ToArray());
+        Assert.AreEqual(MadeUpKeys.Claude, server.Keys.Single());
+        Assert.IsEmpty(session.Saves);
+        Assert.IsFalse(Store().HasKey(StoredKeys.Claude), "Testing stored the key.");
+
+        server.Answer = _ => FakeModelServer.Json("{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"no\"}}", HttpStatusCode.Unauthorized);
+        Test(online);
+        Assert.AreEqual("Claude didn't accept the key. Check that you copied all of it, or add it again.", online.TestResult);
+    }
+
     // Test Connection sends nothing while Work offline is saved as on, even
     // once its box is cleared on the page; for Claude it needs a key and a
     // usable model, and says so without going online.
@@ -928,15 +958,15 @@ public sealed class OnlineSettingsViewModelTests : KeyStoreDoubleTests
         Assert.AreEqual(StoredKeyStates.None, stored.ReadAsync().GetAwaiter().GetResult());
         Assert.AreEqual("openalex anthropic assistant-endpoint", string.Join(" ", StoredKeys.OpenAlex, StoredKeys.Claude, StoredKeys.Server));
 
-        stored.SaveAsync(StoredKeys.OpenAlex, MadeUpKeys.OpenAlex).GetAwaiter().GetResult();
-        stored.SaveForAsync(StoredKeys.Server, HereOrigin, MadeUpKeys.Server).GetAwaiter().GetResult();
+        stored.KeepAsync(StoredKeys.OpenAlex, MadeUpKeys.OpenAlex).GetAwaiter().GetResult();
+        stored.KeepForAsync(StoredKeys.Server, HereOrigin, MadeUpKeys.Server).GetAwaiter().GetResult();
         Assert.AreEqual(new StoredKeyStates(true, false, true, HereOrigin), stored.ReadAsync().GetAwaiter().GetResult());
         Assert.AreEqual(MadeUpKeys.OpenAlex, Store().Load(StoredKeys.OpenAlex));
         Assert.AreEqual(MadeUpKeys.Server, Store().LoadFor(StoredKeys.Server, HereOrigin));
         IReadOnlyList<string> files = FilesHolding(MadeUpKeys.OpenAlex, MadeUpKeys.Server);
         Assert.IsEmpty(files, "A key file holds its key as text: " + string.Join(", ", files));
 
-        stored.SaveAsync(StoredKeys.OpenAlex, MadeUpKeys.OpenAlexAgain).GetAwaiter().GetResult();
+        stored.KeepAsync(StoredKeys.OpenAlex, MadeUpKeys.OpenAlexAgain).GetAwaiter().GetResult();
         Assert.AreEqual(MadeUpKeys.OpenAlexAgain, Store().Load(StoredKeys.OpenAlex));
         stored.RemoveAsync(StoredKeys.OpenAlex).GetAwaiter().GetResult();
         stored.RemoveAsync(StoredKeys.Server).GetAwaiter().GetResult();
@@ -948,6 +978,11 @@ public sealed class OnlineSettingsViewModelTests : KeyStoreDoubleTests
     }
 
     private static OnlineServiceRow Row(OnlineSettingsViewModel online, string id) => online.Services.Single(row => row.Id == id);
+
+    // An answer of Anthropic's list of models.
+    private static HttpResponseMessage ClaudeModels(params string[] names) =>
+        FakeModelServer.Json("{\"data\":[" + string.Join(",", names.Select(name =>
+            "{\"type\":\"model\",\"id\":\"" + name + "\",\"display_name\":\"" + name + "\",\"created_at\":\"2026-01-01T00:00:00Z\"}")) + "],\"has_more\":false,\"first_id\":null,\"last_id\":null}");
 
     // Runs Test Connection to its end.
     private static void Test(OnlineSettingsViewModel online)

@@ -1,7 +1,7 @@
 namespace PaperRoute.ViewModels.Settings.OnlineAndAssistant;
 
 // The words of one key's row and of its entry panel (#435, build 20,
-// SETTINGSONLINE): today's key rows (SettingsForm.vb:71-73, 1542-1580) and
+// SETTINGSONLINE): today's key rows (SettingsForm.vb:71-73, 1692-1740) and
 // today's Add Key windows (OpenAlexKeyForm.vb, ApiKeyForm.vb), word for
 // word. Today's windows say a key is kept "for your Windows account"; Linux
 // and macOS have no Windows account, and say "for your account" (the way
@@ -25,7 +25,7 @@ public sealed record KeyWords(
     public const string AddKeyText = "Add Key";
     public const string CancelText = "Cancel";
 
-    // Today's four states of a key (KeyRow.Refresh, SettingsForm.vb:1574-1578).
+    // Today's four states of a key (KeyRow.Refresh, SettingsForm.vb:1730-1738).
     public const string WillBeAdded = "Will be added when you save";
     public const string WillBeRemoved = "Will be removed when you save";
     public const string WillBeRemovedOutdated = "Will be removed when you save: it wasn't added for this address";

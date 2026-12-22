@@ -5,7 +5,7 @@
              x:DataType="online:KeyRowViewModel">
   <!--
     One key's row on the Settings page (#435, build 20, SETTINGSONLINE):
-    today's row (SettingsForm.vb:1542-1580), the line that says whether a key
+    today's row (SettingsForm.vb:1692-1740), the line that says whether a key
     is added, then Add or Replace, and Remove while there is a key to remove.
     Add opens today's Add Key window (ApiKeyForm.vb, OpenAlexKeyForm.vb) as a
     panel under the row: what the key is for, how PaperRoute keeps it, the

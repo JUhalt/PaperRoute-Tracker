@@ -59,9 +59,9 @@ internal sealed class MemoryStoredKeys : IStoredKeys
         return Task.FromResult(new StoredKeyStates(Has(StoredKeys.OpenAlex), Has(StoredKeys.Claude), Has(StoredKeys.Server), OriginOf(StoredKeys.Server)));
     }
 
-    public Task SaveAsync(string name, string key) => Add("save " + name, name, string.Empty, key);
+    public Task KeepAsync(string name, string key) => Add("save " + name, name, string.Empty, key);
 
-    public Task SaveForAsync(string name, string origin, string key) => Add("save " + name + " for " + origin, name, origin, key);
+    public Task KeepForAsync(string name, string origin, string key) => Add("save " + name + " for " + origin, name, origin, key);
 
     public Task RemoveAsync(string name)
     {
@@ -110,7 +110,7 @@ internal sealed class FakeModelServer : HttpMessageHandler
         }
     }
 
-    // The bearer key each request carried, or empty.
+    // The key each request carried (a bearer, or x-api-key), or empty.
     public IReadOnlyList<string> Keys
     {
         get
@@ -134,7 +134,8 @@ internal sealed class FakeModelServer : HttpMessageHandler
         lock (_requests)
         {
             _requests.Add(request.Method + " " + request.RequestUri);
-            _keys.Add(request.Headers.Authorization?.Parameter ?? string.Empty);
+            _keys.Add(request.Headers.Authorization?.Parameter
+                ?? (request.Headers.TryGetValues("x-api-key", out IEnumerable<string>? values) ? values.First() : string.Empty));
         }
 
         return Task.FromResult(Answer(request));
@@ -199,11 +200,13 @@ internal static class OnlineSettingsSurfaces
         View(session, SettingsPageViewModel.OnlineSection, new MemoryStoredKeys(), _ => { });
 
     // Work offline ticked: every switch is off and keeps its choice, and a
-    // stored OpenAlex key shows Replace and Remove.
+    // stored OpenAlex key shows Replace and Remove; two rows are open.
     public static Control WorkingOffline(ILibrarySession? session) =>
         View(session, SettingsPageViewModel.OnlineSection, new MemoryStoredKeys().Holding(StoredKeys.OpenAlex, MadeUpKeys.OpenAlex), page =>
         {
             page.Online.Services[1].IsOn = false;
+            page.Online.Services[1].IsOpen = true;
+            page.Online.Services[7].IsOpen = true;
             page.Online.WorkOffline = true;
         });
 

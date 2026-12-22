@@ -11,8 +11,8 @@ using PaperRoute.ViewModels.Shell;
 namespace PaperRoute.ViewModels.Settings;
 
 // The Settings page (#375, #435): today's Preferences window
-// (SettingsForm.vb), made a page at the rail's foot with four tabs. This
-// build holds General (Appearance, File Drawer, Updates, and Backup and
+// (SettingsForm.vb), made a page at the rail's foot with four tabs:
+// General (Appearance, File Drawer, Updates, and Backup and
 // Restore from 1.0.x's Settings menu) and Attention & reminders (Needs Attention; Reminders & Windows Notifications); Online
 // services and AI assistant are the page's Online (OnlineAndAssistant/,
 // build 20, SETTINGSONLINE), part of the same copy and the same Save.
@@ -524,8 +524,8 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
         }
     }
 
-    // Writes the copy into a settings object (ApplyTo, :1892-1941): these two
-    // tabs' values only; what the other tabs hold is left as it is.
+    // Writes the copy into a settings object (ApplyTo, :1892-1970): every
+    // tab's values, those of the last two through Online.
     private void ApplyTo(AppSettings target)
     {
         target.Appearance = Appearance;
@@ -659,8 +659,8 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
         }
     }
 
-    // The values of these two tabs as the settings held them before a save,
-    // so a save that fails can put them back.
+    // The values of the first two tabs as the settings held them before a
+    // save, so a save that fails can put them back (Online keeps its own).
     private sealed record Kept(
         AppAppearance Appearance,
         int FileDrawer,

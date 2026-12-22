@@ -430,11 +430,11 @@ public sealed partial class OnlineSettingsViewModel : ObservableObject
             {
                 if (pending is not null && ReferenceEquals(row, ServerKey))
                 {
-                    await keys.SaveForAsync(row.Name, saved.OnlineServices?.Assistant?.EndpointKeyOrigin ?? string.Empty, pending);
+                    await keys.KeepForAsync(row.Name, saved.OnlineServices?.Assistant?.EndpointKeyOrigin ?? string.Empty, pending);
                 }
                 else if (pending is not null)
                 {
-                    await keys.SaveAsync(row.Name, pending);
+                    await keys.KeepAsync(row.Name, pending);
                 }
                 else
                 {
@@ -627,7 +627,7 @@ public sealed partial class OnlineSettingsViewModel : ObservableObject
         TestResult = message;
     }
 
-    // The model typed, or today's first when the box is empty (:1565-1570).
+    // The model typed, or today's first when the box is empty (:1574-1579).
     private string ClaudeModelText()
     {
         string model = ClaudeModel.Trim();
@@ -639,7 +639,7 @@ public sealed partial class OnlineSettingsViewModel : ObservableObject
     [GeneratedRegex("^[A-Za-z0-9._:@-]{1,100}$", RegexOptions.CultureInvariant)]
     private static partial Regex UsableClaudeModel();
 
-    // ApplyAssistantTo (:1899-1909).
+    // ApplyAssistantTo (:1973-1984).
     private void ApplyAssistantTo(AssistantSettings assistant)
     {
         assistant.Enabled = AssistantEnabled;

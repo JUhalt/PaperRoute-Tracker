@@ -8,12 +8,13 @@
     Settings' Online services tab (#435, build 20, SETTINGSONLINE): today's
     Online services card (SettingsForm.vb:744-924) in today's order and
     words. Work offline first, with what it stops; then every online service
-    from the core's one list, each with what it contacts, what it sends and
-    when, and a switch for each but the AI assistant's two, which are turned
-    on under AI assistant and say here whether they are; then the OpenAlex
-    key. The switches are off while Work offline is ticked, and keep their
-    choices. The tab scrolls, as today's window did: nine services do not fit
-    the window. Nothing is saved until the page's Save.
+    from the core's one list, a row each, with a switch for each but the AI
+    assistant's two, which are turned on under AI assistant and say here
+    whether they are; then the OpenAlex key. What a service contacts, what it
+    sends and when open under its row, so the tab fits the window with no
+    scroll bar while the rows are closed (#375). The switches are off while
+    Work offline is ticked, and keep their choices. Nothing is saved until
+    the page's Save.
   -->
   <StackPanel Classes="settings-tab-part">
     <TextBlock x:Name="OnlineWhyNot" Classes="settings-help settings-why-not"
@@ -27,10 +28,6 @@
         <TextBlock Classes="card-title" Text="{x:Static online:OnlineSettingsViewModel.OnlineTitle}" AutomationProperties.HeadingLevel="2" />
         <TextBlock x:Name="OnlineIntro" Classes="settings-help settings-intro"
                    Text="{x:Static online:OnlineSettingsViewModel.OnlineIntro}" />
-        <TextBlock x:Name="OnlineUnreadable" Classes="settings-unreadable"
-                   Text="{x:Static online:OnlineSettingsViewModel.UnreadableText}"
-                   IsVisible="{Binding SettingsWereUnreadable}"
-                   AutomationProperties.AutomationId="Settings.Online.Unreadable" />
 
         <CheckBox x:Name="WorkOfflineBox" Classes="settings-choice settings-strong"
                   Content="{x:Static online:OnlineSettingsViewModel.WorkOfflineText}"
@@ -44,21 +41,30 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="online:OnlineServiceRow">
               <StackPanel Classes="online-service">
-                <CheckBox Classes="settings-choice"
-                          Content="{Binding Name}"
-                          IsChecked="{Binding IsOn}"
-                          IsEnabled="{Binding CanSwitch}"
-                          IsVisible="{Binding HasSwitch}"
-                          AutomationProperties.AutomationId="{Binding AutomationId}"
-                          AutomationProperties.HelpText="{Binding SendsText}" />
-                <TextBlock Classes="settings-label online-service-name"
-                           Text="{Binding Name}"
-                           IsVisible="{Binding IsAssistant}" />
-                <TextBlock Classes="settings-help settings-under-choice online-details"
-                           Text="{Binding Details}" />
-                <TextBlock Classes="settings-help settings-under-choice online-details"
-                           Text="{Binding StateLine}"
-                           IsVisible="{Binding IsAssistant}" />
+                <Grid ColumnDefinitions="390,110,*">
+                  <CheckBox Grid.Column="0" Classes="settings-choice"
+                            Content="{Binding Name}"
+                            IsChecked="{Binding IsOn}"
+                            IsEnabled="{Binding CanSwitch}"
+                            IsVisible="{Binding HasSwitch}"
+                            AutomationProperties.AutomationId="{Binding AutomationId}"
+                            AutomationProperties.HelpText="{Binding SendsText}" />
+                  <TextBlock Grid.Column="0" Classes="settings-label online-service-name"
+                             Text="{Binding Name}"
+                             IsVisible="{Binding IsAssistant}" />
+                  <Button Grid.Column="1" Classes="link online-service-toggle"
+                          Content="{Binding ToggleText}"
+                          Command="{Binding ToggleCommand}"
+                          AutomationProperties.AutomationId="{Binding ToggleId}"
+                          AutomationProperties.Name="{Binding ToggleName}" />
+                  <TextBlock Grid.Column="2" Classes="settings-help online-service-state"
+                             Text="{Binding StateLine}"
+                             IsVisible="{Binding IsAssistant}" />
+                </Grid>
+                <TextBlock Classes="settings-help settings-under-choice"
+                           Text="{Binding Details}"
+                           IsVisible="{Binding IsOpen}"
+                           AutomationProperties.LiveSetting="Polite" />
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>

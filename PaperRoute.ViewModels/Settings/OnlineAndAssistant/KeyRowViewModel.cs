@@ -5,7 +5,7 @@ using PaperRoute.ViewModels.Startup;
 namespace PaperRoute.ViewModels.Settings.OnlineAndAssistant;
 
 // One key's row on the Settings page (#435, build 20, SETTINGSONLINE):
-// today's KeyRow (SettingsForm.vb:1542-1580) with today's Add Key window
+// today's KeyRow (SettingsForm.vb:1692-1740) with today's Add Key window
 // (ApiKeyForm.vb, OpenAlexKeyForm.vb) as a panel in the row. The row says
 // whether a key is stored, and holds a change that waits for Save: a key to
 // add, or a request to remove the stored one. The key typed is held only
@@ -206,7 +206,7 @@ public sealed partial class KeyRowViewModel : ObservableObject
     [RelayCommand]
     private void CancelEntry() => CloseEntry(raise: true);
 
-    // Remove (:1114-1120 of today's row): a key not yet saved is dropped, a
+    // Remove (:1214-1220): a key not yet saved is dropped, a
     // stored one is removed on Save.
     [RelayCommand(CanExecute = nameof(CanRemove))]
     private void Remove()

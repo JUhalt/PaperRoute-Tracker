@@ -19,10 +19,10 @@ public interface IStoredKeys
     Task<StoredKeyStates> ReadAsync();
 
     // Adds or replaces a key (the OpenAlex key, the Claude key).
-    Task SaveAsync(string name, string key);
+    Task KeepAsync(string name, string key);
 
     // Adds or replaces a key with the address it is for (the server key).
-    Task SaveForAsync(string name, string origin, string key);
+    Task KeepForAsync(string name, string origin, string key);
 
     Task RemoveAsync(string name);
 }
