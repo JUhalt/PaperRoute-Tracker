@@ -75,7 +75,8 @@ public sealed partial class JournalEditor : ObservableObject
     [ObservableProperty]
     private bool _isEdited;
 
-    // The fields cannot be typed in: a library that cannot be saved.
+    // The fields cannot be typed in: a library that cannot be saved, or a
+    // save of the page running.
     [ObservableProperty]
     private bool _isReadOnly;
 

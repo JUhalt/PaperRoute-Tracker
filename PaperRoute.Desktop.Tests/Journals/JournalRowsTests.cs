@@ -181,6 +181,7 @@ public sealed class JournalRowsTests : StorageCheckedTests
         Assert.AreEqual(0, session.AuthorLibrarySavesAsked);
         Assert.AreEqual(MetricsEditor.ProblemField, problems[^1]);
         Assert.AreEqual(MetricsEditor.MetricIncomplete, metric.Problem);
+        Assert.AreEqual(MetricsEditor.ValueLabel, metric.ProblemIn, "The first box that is missing.");
         Assert.IsNull(harness.Page.Editor.Requirements.Open, "The requirement was kept on the way.");
 
         metric.Value = "4.0";
@@ -281,6 +282,7 @@ public sealed class JournalRowsTests : StorageCheckedTests
         row.Url = "ftp://example.org";
         row.KeepCommand.Execute(null);
         Assert.AreEqual("Where you found it must be a valid http:// or https:// address.", row.Problem);
+        Assert.AreEqual(MetricsEditor.UrlLabel, row.ProblemIn);
         Assert.IsTrue(row.IsEditing);
 
         row.Url = " https://example.org/rates ";
@@ -433,6 +435,45 @@ public sealed class JournalRowsTests : StorageCheckedTests
         JournalRecord saved = session.AuthorLibrary!.Journals.Single(journal => journal.Id == delta.Id);
         Assert.HasCount(2, saved.ReadinessChecklistTemplate);
         Assert.HasCount(3, saved.Facts);
+    }
+
+    // While the journal's save runs the panel waits: its fields take no
+    // typing, the rows' commands and Cancel (the leave notice's Discard) are
+    // off, so nothing typed is dropped by the saved journal shown after it,
+    // and a save that then fails finds every edit still in the panel.
+    [TestMethod]
+    [DataRow(false, DisplayName = "the panel waits, then the save goes through")]
+    [DataRow(true, DisplayName = "the panel waits, then the save fails")]
+    public void WhileTheSaveRunsThePanelWaits(bool failed)
+    {
+        MemorySession session = JournalRowBooks.Library(out JournalRecord delta);
+        session.SaveAnswer = failed ? SaveOutcome.Failed("The disk is full.") : SaveOutcome.Saved(null);
+        var running = new TaskCompletionSource();
+        session.AuthorLibrarySaveWaitsFor = running.Task;
+        var harness = new JournalsHarness(session);
+        harness.Select("Delta Letters");
+        harness.Page.Editor.Notes = "Typed before Save.";
+        harness.Page.Editor.Requirements.AddCommand.Execute(null);
+        harness.Page.Editor.Requirements.Open!.Title = "Ethics statement";
+
+        Task save = harness.Page.SaveJournalCommand.ExecuteAsync(null);
+        Assert.IsFalse(save.IsCompleted);
+        Assert.IsTrue(harness.Page.Editor.IsReadOnly, "The fields wait for the save.");
+        AssertAllOff(harness.Page.Editor);
+        Assert.IsFalse(harness.Page.CancelCommand.CanExecute(null), "Cancel waits for the save.");
+        harness.Page.CancelCommand.Execute(null);
+        Assert.AreEqual("Typed before Save.", harness.Page.Editor.Notes);
+        Assert.HasCount(4, harness.Page.Editor.Requirements.Rows);
+
+        running.SetResult();
+        save.GetAwaiter().GetResult();
+
+        Assert.IsFalse(harness.Page.Editor.IsReadOnly);
+        Assert.IsTrue(harness.Page.CancelCommand.CanExecute(null));
+        Assert.AreEqual(failed, harness.Page.Editor.IsEdited);
+        Assert.AreEqual("Typed before Save.", harness.Page.Editor.Notes);
+        Assert.HasCount(4, harness.Page.Editor.Requirements.Rows);
+        Assert.HasCount(failed ? 3 : 4, session.AuthorLibrary!.Journals.Single(journal => journal.Id == delta.Id).ReadinessChecklistTemplate);
     }
 
     // An open row holds the page: leaving offers Save or Discard.

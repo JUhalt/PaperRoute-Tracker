@@ -156,6 +156,9 @@ public sealed partial class MetricsEditor : ObservableObject
 
         if (!row.CanKeep)
         {
+            row.ProblemIn = row.IsOther && row.Name.Trim().Length == 0 ? NameLabel
+                : row.Value.Trim().Length == 0 ? ValueLabel
+                : SourceLabel;
             row.Problem = row.IsOther ? OtherIncomplete : MetricIncomplete;
             FocusRequested?.Invoke(this, row);
             return false;
@@ -205,6 +208,7 @@ public sealed partial class MetricsEditor : ObservableObject
         }
         catch (ArgumentException ex)
         {
+            row.ProblemIn = UrlLabel;
             row.Problem = ex.Message;
             FocusRequested?.Invoke(this, row);
             return false;
@@ -447,6 +451,10 @@ public sealed partial class MetricRow : ObservableObject
     public bool HasWhere => (Choice?.WhereUrl.Length ?? 0) > 0;
 
     public bool HasProblem => Problem.Length > 0;
+
+    // The field the problem is in, by its label: the view gives that box the
+    // keyboard, as today's Save puts it in the link it refused (:277).
+    public string ProblemIn { get; internal set; } = string.Empty;
 
     // Today's year box: from 1900 to next year, last year at first.
     public decimal YearMinimum => MetricsEditor.FirstYear;

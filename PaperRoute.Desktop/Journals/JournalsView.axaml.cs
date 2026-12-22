@@ -45,7 +45,7 @@ public partial class JournalsView : UserControl
         JournalRules.BoardField => BoardBox,
         JournalRules.PortalField => PortalBox,
         RequirementsEditor.ProblemField => _page?.Editor.Requirements.Open is { } row ? Named<TextBox>(RequirementList, row, "RequirementTitleBox") : null,
-        MetricsEditor.ProblemField => _page?.Editor.Metrics.OpenRow is { } row ? Named<TextBox>(YourFactList, row, "MetricValueBox") : null,
+        MetricsEditor.ProblemField => _page?.Editor.Metrics.OpenRow is { } row ? ProblemBox(row) : null,
         _ => null,
     };
 
@@ -141,7 +141,7 @@ public partial class JournalsView : UserControl
         if (e.Key == Key.Escape && (_page.Editor.IsEdited || _page.IsAdding))
         {
             e.Handled = true;
-            _page.CancelCommand.Execute(null);
+            Run(_page.CancelCommand);
         }
         else if (e.Key == Key.Enter && e.Source is TextBox { AcceptsReturn: false } && _page.SaveJournalCommand.CanExecute(null))
         {
@@ -204,9 +204,19 @@ public partial class JournalsView : UserControl
 
     private void OnMetricFocus(object? sender, MetricRow? row) =>
         FocusLater(() => row is null ? AddMetric
+            : row is { IsEditing: true, HasProblem: true } ? ProblemBox(row)
             : row.IsEditing ? (row.Fact is null ? Named<ComboBox>(YourFactList, row, "MetricBox") : Named<TextBox>(YourFactList, row, "MetricValueBox"))
             : row.IsEnteredByYou ? Named<Button>(YourFactList, row, "EditMetric")
             : (Control?)Named<Button>(OpenFactList, row, "RemoveFact"));
+
+    // The box of an open metric its problem is in.
+    private TextBox? ProblemBox(MetricRow row) => Named<TextBox>(YourFactList, row, row.ProblemIn switch
+    {
+        MetricsEditor.NameLabel => "MetricNameBox",
+        MetricsEditor.SourceLabel => "MetricSourceBox",
+        MetricsEditor.UrlLabel => "MetricUrlBox",
+        _ => "MetricValueBox",
+    });
 
     // Once laid out: the row's container exists, and a box just shown can
     // take the keyboard; a control that is off gives it to Add.

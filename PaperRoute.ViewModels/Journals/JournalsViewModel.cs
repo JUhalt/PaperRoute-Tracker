@@ -344,14 +344,23 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
     private bool CanSaveJournal() => MayChange && IsDetailOpen;
 
     // Cancel, and the leave notice's Discard: the panel shows the saved
-    // journal again, or closes when it held a new one.
-    [RelayCommand]
+    // journal again, or closes when it held a new one. Not while a save of
+    // the page runs: the library holds the change until the save has ended,
+    // and a save that then fails must find the panel's edits still there.
+    [RelayCommand(CanExecute = nameof(CanCancel))]
     private void Cancel()
     {
+        if (!CanCancel())
+        {
+            return;
+        }
+
         IsAdding = false;
         LoadEditor();
         Refresh();
     }
+
+    private bool CanCancel() => !IsSaving;
 
     // Delete (DeleteSelected, :515-575): a journal a manuscript or a
     // submission is linked to is not deleted, and the line says so; else
@@ -581,10 +590,12 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
         }
     }
 
-    // Every state the view reads, and the commands' state, again.
+    // Every state the view reads, and the commands' state, again. The fields
+    // take no typing while a save of the page runs: the panel shows the saved
+    // journal once it has ended, and what was typed meanwhile would be gone.
     private void Refresh()
     {
-        Editor.IsReadOnly = !IsReadable || !LibraryWrites.MayWrite(_services.Session);
+        Editor.IsReadOnly = !IsReadable || !LibraryWrites.MayWrite(_services.Session) || IsSaving;
         Editor.Requirements.CanChange = MayChange && IsDetailOpen;
         Editor.Metrics.CanChange = MayChange && IsDetailOpen;
         foreach (string name in (string[])[nameof(CountLine), nameof(JournalCount), nameof(ListLine), nameof(HasListLine), nameof(WhyNotLine), nameof(HasWhyNotLine), nameof(MayChange), nameof(IsListEnabled), nameof(IsDetailOpen), nameof(NothingLine), nameof(DetailHeading), nameof(UsageLine), nameof(HomepageReason), nameof(PortalReason), nameof(IsReadable)])
@@ -594,6 +605,7 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
 
         AddCommand.NotifyCanExecuteChanged();
         SaveJournalCommand.NotifyCanExecuteChanged();
+        CancelCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
         OpenHomepageCommand.NotifyCanExecuteChanged();
         OpenPortalCommand.NotifyCanExecuteChanged();

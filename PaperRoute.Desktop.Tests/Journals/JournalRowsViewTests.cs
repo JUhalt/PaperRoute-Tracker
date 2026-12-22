@@ -304,6 +304,44 @@ public sealed class JournalRowsViewTests : StorageCheckedTests
         Assert.AreEqual("A note typed before the metric.", read.Notes);
     }
 
+    // A metric that cannot be kept puts the keyboard in the box to correct:
+    // the link refused, as today's metric window did; and at the journal's
+    // Save the first box left empty.
+    [TestMethod]
+    public void AMetricThatCannotBeKeptPutsTheKeyboardInTheBoxToCorrect()
+    {
+        using var clock = new FixedClock(Noon);
+        using DiskLibrarySession session = OpenExample();
+
+        Headless.Run(() =>
+        {
+            using BoardWindow window = BoardWindow.Show(session);
+            JournalsView view = ShowJournals(window);
+            var page = (JournalsViewModel)view.DataContext!;
+            Select(page, Letters);
+            ItemsControl yours = Find<ItemsControl>(view, "YourFactList");
+            ClickInView(window, Find<Button>(view, "AddMetric"));
+            Dispatcher.UIThread.RunJobs();
+            TextBox value = Named<TextBox>(yours, "MetricValueBox").Single(box => box.IsEffectivelyVisible);
+            TextBox link = Named<TextBox>(yours, "MetricUrlBox").Single(box => box.IsEffectivelyVisible);
+
+            ClickInView(window, Find<Button>(view, "SaveJournal"));
+            Dispatcher.UIThread.RunJobs();
+            Assert.AreEqual(MetricsEditor.MetricIncomplete, page.Editor.Metrics.OpenRow!.Problem);
+            Assert.AreSame(value, window.Focused(), "Save stopped on the empty Value.");
+            Keyboard.Type(window.Window, "2.5");
+
+            link.Focus(NavigationMethod.Tab);
+            Keyboard.Type(window.Window, "ftp://example.org");
+            value.Focus(NavigationMethod.Tab);
+            window.Press(Key.Enter);
+            Dispatcher.UIThread.RunJobs();
+            Assert.AreEqual("Where you found it must be a valid http:// or https:// address.", page.Editor.Metrics.OpenRow!.Problem);
+            Assert.AreSame(link, window.Focused(), "The keyboard is in the link refused.");
+            return true;
+        });
+    }
+
     // A text box's own menu (cut, copy, paste) keeps its keys too: Esc in it
     // closes the menu, and neither the open row nor the journal's other edits
     // are dropped.

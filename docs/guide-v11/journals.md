@@ -26,7 +26,7 @@ The first problem found is shown under its box, and the keyboard goes there. Not
 
 When you change a journal's ISSNs, PaperRoute forgets the OpenAlex and DOAJ records it had found for the old ones. The journal's submission checklist and saved facts are kept.
 
-**Cancel**, or **Esc** in the panel, drops your changes. While the panel holds changes you have not saved, the list, the search, **Add Journal** and **Delete** wait. If you try to leave the page, PaperRoute stays and asks you to **Save** or **Discard** them first.
+**Cancel**, or **Esc** in the panel, drops your changes. While a save runs, the panel waits for it to end. While the panel holds changes you have not saved, the list, the search, **Add Journal** and **Delete** wait. If you try to leave the page, PaperRoute stays and asks you to **Save** or **Discard** them first.
 
 ### The readiness checklist
 
