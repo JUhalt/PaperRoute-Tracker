@@ -123,6 +123,7 @@ public sealed class JournalSaveViewTests : StorageCheckedTests
             (JournalsView view, JournalsViewModel page) = Show(board, Letters);
             TextBlock unsaved = Find<TextBlock>(view, "UnsavedLine");
             Assert.IsFalse(unsaved.IsEffectivelyVisible, "The line shows with nothing changed.");
+            double fields = Find<ScrollViewer>(view, "DetailScroller").Bounds.Height;
 
             Button add = Find<Button>(view, "AddRequirement");
             add.Focus(NavigationMethod.Tab);
@@ -133,7 +134,8 @@ public sealed class JournalSaveViewTests : StorageCheckedTests
             Dispatcher.UIThread.RunJobs();
             Assert.IsNull(page.Editor.Requirements.Open, "Enter did not keep the row.");
             Assert.IsTrue(unsaved.IsEffectivelyVisible, "Nothing says that the requirement still has to be saved.");
-            Assert.AreEqual("Unsaved changes. Save keeps them. Cancel returns to the saved journal.", unsaved.Text);
+            Assert.AreEqual("Unsaved changes. Save keeps them.", unsaved.Text);
+            Assert.AreEqual(fields, Find<ScrollViewer>(view, "DetailScroller").Bounds.Height, 0.5, "The line moved the fields.");
             Assert.AreEqual(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(unsaved));
             foreach (Control control in new Control[] { unsaved, Find<Button>(view, "SaveJournal"), Find<Button>(view, "CancelJournal"), Named<Button>(Find<ItemsControl>(view, "RequirementList"), "EditRequirement")[^1] })
             {
@@ -146,7 +148,8 @@ public sealed class JournalSaveViewTests : StorageCheckedTests
             page.AddCommand.Execute(null);
             page.Editor.Name = "Annals of Typing";
             Dispatcher.UIThread.RunJobs();
-            Assert.AreEqual("Unsaved changes. Save adds the journal. Cancel drops it.", unsaved.Text);
+            Assert.AreEqual("Unsaved changes. Save adds the journal.", unsaved.Text);
+            Assert.AreEqual(fields, Find<ScrollViewer>(view, "DetailScroller").Bounds.Height, 0.5, "The line of a new journal moved the fields.");
             page.CancelCommand.Execute(null);
             Dispatcher.UIThread.RunJobs();
             Assert.IsFalse(unsaved.IsEffectivelyVisible);

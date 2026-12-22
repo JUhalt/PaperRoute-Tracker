@@ -68,9 +68,9 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
     // An author library the load could not read is never written over.
     public const string UnreadableLine = "PaperRoute could not read the journal library, so journals cannot be changed here.";
 
-    // What the panel says over Save and Cancel while something is unsaved.
-    public const string UnsavedChangesLine = "Unsaved changes. Save keeps them. Cancel returns to the saved journal.";
-    public const string UnsavedNewLine = "Unsaved changes. Save adds the journal. Cancel drops it.";
+    // What the panel says beside Save and Cancel while something is unsaved.
+    public const string UnsavedChangesLine = "Unsaved changes. Save keeps them.";
+    public const string UnsavedNewLine = "Unsaved changes. Save adds the journal.";
 
     // The notice a leave with unsaved changes shows, and its two buttons.
     public const string UnsavedNoticeKey = "Journals.Unsaved";
@@ -166,7 +166,7 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
     // The panel shows fields: a new journal, or the one selected.
     public bool IsDetailOpen => IsAdding || Selected() is not null;
 
-    // Over the panel's Save and Cancel while something is not saved, a
+    // Beside the panel's Save and Cancel while something is not saved, a
     // requirement or a metric kept with Enter included: the manuscript
     // page's bar, in this page's own words.
     public string UnsavedLine => !IsDetailOpen || !Editor.IsEdited ? string.Empty : IsAdding ? UnsavedNewLine : UnsavedChangesLine;

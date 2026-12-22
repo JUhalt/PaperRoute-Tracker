@@ -513,11 +513,12 @@
                       Content="{x:Static jr:MetricsEditor.DoraLinkText}"
                       Command="{Binding Editor.Metrics.OpenDoraCommand}"
                       AutomationProperties.AutomationId="DoraLink" />
-
             </StackPanel>
           </ScrollViewer>
-            <StackPanel x:Name="DetailFoot" Grid.Row="1" Spacing="4" Margin="0,8,0,0">
-              <TextBlock x:Name="UnsavedLine" Classes="journals-line" TextWrapping="Wrap"
+            <Grid x:Name="DetailFoot" Grid.Row="1" ColumnDefinitions="Auto,*" Margin="0,0,12,0">
+              <!-- Beside the buttons, in their height, so nothing in the fields moves when it comes or goes. -->
+              <TextBlock x:Name="UnsavedLine" Grid.Column="1" Classes="journals-line" TextWrapping="Wrap"
+                         Margin="12,8,0,0" VerticalAlignment="Center"
                          Text="{Binding UnsavedLine}"
                          IsVisible="{Binding HasUnsavedLine}"
                          AutomationProperties.LiveSetting="Polite" />
@@ -534,7 +535,7 @@
                         Command="{Binding CancelCommand}"
                         AutomationProperties.AutomationId="CancelJournal" />
               </StackPanel>
-            </StackPanel>
+            </Grid>
           </Grid>
         </Panel>
       </Border>
