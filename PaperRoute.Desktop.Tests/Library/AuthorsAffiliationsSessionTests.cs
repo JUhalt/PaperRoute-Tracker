@@ -144,6 +144,31 @@ public sealed class AuthorsAffiliationsSessionTests : StorageCheckedTests
         Assert.AreEqual("Renamed", again.AuthorLibrary!.Authors.Single(author => author.GivenName == "Jordan").FamilyName);
     }
 
+    // An affiliation added and then deleted on the page is gone from the
+    // disk too, and the example's own affiliation and its people are kept.
+    [TestMethod]
+    public void AnAffiliationDeletedOnThePageIsGoneFromTheDisk()
+    {
+        string root = WriteExample();
+        using DiskLibrarySession session = Open(root);
+        var harness = new AuthorsHarness(session);
+        harness.Notices.Answer = 0;
+        harness.View.SelectedTabIndex = AuthorsAffiliationsViewModel.AffiliationsTab;
+        harness.View.AddAffiliationCommand.Execute(null);
+        harness.View.AffiliationEditor.Institution = "Passing College";
+        harness.SaveAffiliation();
+        Guid added = harness.View.SelectedAffiliation!.Id;
+        Assert.IsTrue(session.AuthorLibrary!.Affiliations.Any(affiliation => affiliation.Id == added));
+
+        harness.DeleteAffiliation();
+
+        Assert.AreEqual("Delete the reusable affiliation 'Passing College'?", harness.Notices.Asked.Single().Text);
+        using DiskLibrarySession again = Open(root);
+        Assert.IsFalse(again.AuthorLibrary!.Affiliations.Any(affiliation => affiliation.Id == added));
+        Assert.HasCount(1, again.AuthorLibrary.Affiliations);
+        Assert.HasCount(3, again.AuthorLibrary.Authors);
+    }
+
     private string WriteExample()
     {
         string root = Path.Combine(_root, "example-" + Guid.NewGuid().ToString("N"));
