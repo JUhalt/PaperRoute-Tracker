@@ -1,0 +1,151 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shortlist="using:PaperRoute.ViewModels.ManuscriptPage.Overview.Shortlist"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Overview.Shortlist.CandidateEditorView"
+             x:DataType="shortlist:CandidateEditor">
+  <!--
+    The shortlist's candidate editor in place (target map 5b, row 70), in the
+    order of today's window (JournalCandidateForm.vb:84-232): the journal and
+    its status, the person's history with it, why it is considered, then the
+    trust questions with their attribution and links, and the fit questions
+    with their source, side by side, each with what the Journals page knows
+    under it. Cancel, then Add (OK when editing). Enter keeps, Esc cancels
+    (CandidateEditorView.axaml.cs).
+  -->
+  <Border x:Name="CandidateEditorPanel" Classes="shortlist-editor"
+          AutomationProperties.Name="{Binding Heading}">
+    <StackPanel>
+      <TextBlock x:Name="CandidateHeading" Classes="shortlist-heading" Text="{Binding Heading}"
+                 AutomationProperties.HeadingLevel="3" />
+
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+        <TextBlock x:Name="CandidateJournalLabel" Grid.Column="0" Classes="overview-label"
+                   Text="{x:Static shortlist:ShortlistTexts.JournalLabel}" />
+        <AutoCompleteBox x:Name="CandidateJournalBox" Grid.Column="1" Margin="0,0,16,8"
+                         ItemsSource="{Binding JournalNames}"
+                         Text="{Binding JournalText, Mode=TwoWay}"
+                         FilterMode="StartsWith"
+                         AutomationProperties.Name="{x:Static shortlist:ShortlistTexts.JournalLabel}"
+                         AutomationProperties.LabeledBy="{Binding #CandidateJournalLabel}"
+                         AutomationProperties.AutomationId="Manuscript.Shortlist.Journal" />
+        <TextBlock x:Name="CandidateStatusLabel" Grid.Column="2" Classes="overview-label"
+                   Text="{x:Static shortlist:ShortlistTexts.StatusLabel}" />
+        <ComboBox x:Name="CandidateStatusBox" Grid.Column="3" MinWidth="150" Margin="0,0,0,8"
+                  ItemsSource="{x:Static shortlist:CandidateEditor.Statuses}"
+                  SelectedItem="{Binding SelectedStatus, Mode=TwoWay}"
+                  AutomationProperties.Name="{x:Static shortlist:ShortlistTexts.StatusLabel}"
+                  AutomationProperties.LabeledBy="{Binding #CandidateStatusLabel}"
+                  AutomationProperties.AutomationId="Manuscript.Shortlist.Status">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="shortlist:StatusChoice">
+              <TextBlock Text="{Binding Name}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </Grid>
+
+      <TextBlock x:Name="CandidateHistory" Classes="shortlist-history"
+                 Text="{Binding HistoryText}"
+                 AutomationProperties.LiveSetting="Polite" />
+
+      <Grid ColumnDefinitions="Auto,*">
+        <TextBlock x:Name="CandidateNotesLabel" Grid.Column="0" Classes="overview-label"
+                   Text="{x:Static shortlist:ShortlistTexts.NotesLabel}" />
+        <TextBox x:Name="CandidateNotesBox" Grid.Column="1" Classes="shortlist-notes"
+                 Text="{Binding Notes, Mode=TwoWay}"
+                 TextWrapping="Wrap"
+                 AutomationProperties.Name="{x:Static shortlist:ShortlistTexts.NotesLabel}"
+                 AutomationProperties.LabeledBy="{Binding #CandidateNotesLabel}"
+                 AutomationProperties.AutomationId="Manuscript.Shortlist.Notes" />
+      </Grid>
+
+      <Grid ColumnDefinitions="*,*">
+        <Border x:Name="TrustChecksCard" Grid.Column="0" Classes="shortlist-checks" Margin="0,0,8,0">
+          <StackPanel>
+            <TextBlock Classes="shortlist-checks-title" Text="{x:Static shortlist:CandidateEditor.TrustHeading}"
+                       AutomationProperties.HeadingLevel="4" />
+            <ItemsControl x:Name="TrustChecks" ItemsSource="{Binding TrustChecks}"
+                          AutomationProperties.Name="{x:Static shortlist:CandidateEditor.TrustHeading}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="shortlist:CheckChoice">
+                  <StackPanel>
+                    <CheckBox Classes="shortlist-check" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=TwoWay}" />
+                    <ItemsControl Classes="shortlist-hints" ItemsSource="{Binding Hints}" IsVisible="{Binding HasHints}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="shortlist:HintLine">
+                          <Panel>
+                            <TextBlock Classes="shortlist-hint" Text="{Binding Text}" IsVisible="{Binding IsText}" />
+                            <Button Classes="link shortlist-hint-link" Content="{Binding Text}" IsVisible="{Binding IsLink}"
+                                    Command="{Binding OpenCommand}" CommandParameter="{Binding Url}"
+                                    ToolTip.Tip="{Binding Url}" />
+                          </Panel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock x:Name="TrustAttribution" Classes="shortlist-source" Text="{x:Static shortlist:CandidateEditor.Attribution}" />
+            <WrapPanel x:Name="TrustLinks">
+              <Button x:Name="SourceLink" Classes="link" Margin="0,0,12,0"
+                      Content="{x:Static shortlist:ShortlistTexts.SourceLinkText}"
+                      Command="{Binding OpenSourceCommand}"
+                      AutomationProperties.Name="{x:Static shortlist:ShortlistTexts.SourceName}" />
+              <Button x:Name="LicenseLink" Classes="link"
+                      Content="{x:Static shortlist:ShortlistTexts.LicenseLinkText}"
+                      Command="{Binding OpenLicenseCommand}" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+        <Border x:Name="FitChecksCard" Grid.Column="1" Classes="shortlist-checks" Margin="8,0,0,0">
+          <StackPanel>
+            <TextBlock Classes="shortlist-checks-title" Text="{x:Static shortlist:CandidateEditor.FitHeading}"
+                       AutomationProperties.HeadingLevel="4" />
+            <ItemsControl x:Name="FitChecks" ItemsSource="{Binding FitChecks}"
+                          AutomationProperties.Name="{x:Static shortlist:CandidateEditor.FitHeading}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="shortlist:CheckChoice">
+                  <StackPanel>
+                    <CheckBox Classes="shortlist-check" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=TwoWay}" />
+                    <ItemsControl Classes="shortlist-hints" ItemsSource="{Binding Hints}" IsVisible="{Binding HasHints}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="shortlist:HintLine">
+                          <Panel>
+                            <TextBlock Classes="shortlist-hint" Text="{Binding Text}" IsVisible="{Binding IsText}" />
+                            <Button Classes="link shortlist-hint-link" Content="{Binding Text}" IsVisible="{Binding IsLink}"
+                                    Command="{Binding OpenCommand}" CommandParameter="{Binding Url}"
+                                    ToolTip.Tip="{Binding Url}" />
+                          </Panel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock x:Name="FitSource" Classes="shortlist-source" Text="{x:Static shortlist:CandidateEditor.FitSource}" />
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <TextBlock x:Name="CandidateLinkMessage" Classes="overview-problem"
+                 Text="{Binding LinkMessage}"
+                 IsVisible="{Binding HasLinkMessage}"
+                 AutomationProperties.LiveSetting="Assertive" />
+      <TextBlock x:Name="CandidateUnfinished" Classes="overview-problem"
+                 Text="{Binding UnfinishedProblem}"
+                 IsVisible="{Binding HasUnfinishedProblem}"
+                 AutomationProperties.LiveSetting="Assertive" />
+      <StackPanel Classes="shortlist-buttons">
+        <Button x:Name="CandidateCancel" Content="{x:Static shortlist:ShortlistTexts.CancelText}"
+                Command="{Binding CancelCommand}"
+                AutomationProperties.AutomationId="Manuscript.Shortlist.Cancel" />
+        <Button x:Name="CandidateOk" Classes="primary" Content="{Binding OkText}"
+                Command="{Binding OkCommand}"
+                AutomationProperties.HelpText="{Binding UnfinishedProblem}"
+                AutomationProperties.AutomationId="Manuscript.Shortlist.Ok" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

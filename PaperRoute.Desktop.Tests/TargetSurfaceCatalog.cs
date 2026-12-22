@@ -130,6 +130,9 @@ internal static class TargetSurfaceCatalog
         // == Manuscript, Overview (#424): Page/Manuscript/Overview/... ==
         new TargetSurface("Page/Manuscript/Overview", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.StageMessage) { State = "stage-message" },
         new TargetSurface("Page/Manuscript/Overview", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.OverviewCardSurfaces.FileDrawer) { State = "file-drawer" },
+        // Journal shortlist (#424, build 9, SHORTLIST): the card with its offer, and the candidate editor open under a row.
+        new TargetSurface("Page/Manuscript/Overview/ShortlistEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Shortlist.ShortlistSurfaces.Offer) { State = "offer" },
+        new TargetSurface("Page/Manuscript/Overview/ShortlistEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Shortlist.ShortlistSurfaces.Editor) { State = "editor" },
 
         // == Part/JournalChooser, the Journal Library chooser (#424, OVERVIEW) ==
         new TargetSurface("Part/JournalChooser", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.OverviewCardSurfaces.ChooserList) { State = "list" },
