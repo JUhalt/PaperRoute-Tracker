@@ -48,12 +48,13 @@
           </ListBox.Styles>
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="rep:ReportChoice">
-              <!-- The row takes the click and the keyboard; the box shows and says the check. -->
+              <!-- The row takes the click and the keyboard; the box shows and says the check. The title is a text of its own, so an underscore in it shows and marks no access key. -->
               <CheckBox Classes="report-choice"
                         IsChecked="{Binding IsChosen, Mode=OneWay}"
-                        Content="{Binding Title}"
                         Focusable="False" IsTabStop="False" IsHitTestVisible="False"
-                        AutomationProperties.Name="{Binding Title}" />
+                        AutomationProperties.Name="{Binding Title}">
+                <TextBlock Text="{Binding Title}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+              </CheckBox>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>

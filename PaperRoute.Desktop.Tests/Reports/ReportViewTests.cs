@@ -343,6 +343,40 @@ public sealed class ReportViewTests : StorageCheckedTests
         Assert.IsEmpty(Directory.GetFiles(_root, "*.html", SearchOption.AllDirectories));
     }
 
+    // Enter in the list of manuscripts, where the keyboard is as the panel
+    // opens, saves (the window's AcceptButton, ReportForm.vb:135) and
+    // changes no check; a title with an underscore shows it, as today's list
+    // did, and marks no access key.
+    [TestMethod]
+    public void EnterInTheListSavesAndATitleShowsItsUnderscore()
+    {
+        const string Title = "The snake_case study";
+        using var session = new MemorySession([Papers.Paper(Title)], LargeLibraryFixture.Today);
+        string expected = ReportService.PipelineReport(session.Manuscripts, LargeLibraryFixture.Today, string.Empty, includeDeadlines: true);
+        string target = Path.Combine(_root, "Entered.html");
+        var dialogs = new ReportDialogs { Path = target };
+
+        (string[] shown, bool saved) = Headless.Run(() =>
+        {
+            using BoardWindow window = BoardWindow.Show(session);
+            window.Shell.WindowDialogs = dialogs;
+            InsightsView view = ShowInsights(window);
+            window.Click(Find<Button>(view, "PipelineReport"));
+            Dispatcher.UIThread.RunJobs();
+            ListBoxItem row = Find<ListBox>(view, "ReportChoices").GetVisualDescendants().OfType<ListBoxItem>().Single();
+            Assert.AreSame(row, FocusWalk.Focused(window.Window), "The keyboard is not on the manuscript.");
+            string[] texts = [.. row.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text ?? string.Empty)];
+
+            window.Press(Key.Enter);
+            bool closed = BoardWindow.WaitFor(() => !((InsightsViewModel)view.DataContext!).HasReport, PageWindow.Limit);
+            return (texts, closed);
+        });
+
+        Assert.IsTrue(saved, "Enter in the list did not save the report.");
+        CollectionAssert.AreEqual(ReportPages.Bytes(expected), File.ReadAllBytes(target), "Enter changed a check before it saved.");
+        CollectionAssert.AreEqual(new[] { Title }, shown, "The list does not show the title as it is.");
+    }
+
     // A library with no manuscript: the button says today's line in the
     // strip and opens nothing (Form1.Reports.vb:24-27).
     [TestMethod]

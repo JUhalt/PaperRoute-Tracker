@@ -34,7 +34,7 @@ public partial class ReportPanelView : UserControl
         AddHandler(KeyDownEvent, OnPanelKeyDown, RoutingStrategies.Bubble, handledEventsToo: false);
         AddHandler(KeyDownEvent, OnBoxKeyDown, RoutingStrategies.Tunnel);
         ReportChoices.AddHandler(KeyDownEvent, OnChoicesKeyDown, RoutingStrategies.Tunnel);
-        ReportChoices.AddHandler(PointerReleasedEvent, OnChoicesReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+        ReportChoices.AddHandler(PointerReleasedEvent, OnChoicesReleased, RoutingStrategies.Tunnel);
         ReportPreview.AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Bubble, handledEventsToo: false);
     }
 
@@ -116,11 +116,13 @@ public partial class ReportPanelView : UserControl
         }
     }
 
-    // Enter on one of the panel's two check boxes saves, as it did in the
-    // window (the AcceptButton); Space checks and clears a box.
+    // Enter on one of the panel's two check boxes or in the list of
+    // manuscripts saves, as it did in the window (the AcceptButton), before
+    // the box or the list takes the key; Space checks and clears.
     private void OnBoxKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && e.Source is CheckBox && _panel is { } panel)
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && _panel is { } panel
+            && (e.Source is CheckBox || (e.Source is Visual source && ReportChoices.IsVisualAncestorOf(source))))
         {
             e.Handled = true;
             if (panel.SaveCommand.CanExecute(null))
@@ -140,7 +142,9 @@ public partial class ReportPanelView : UserControl
         }
     }
 
-    // A click on a manuscript's row checks or clears it.
+    // A click on a manuscript's row checks or clears it: taken on its way to
+    // the row, so a click the window holds while the library is busy
+    // (MainWindow.HoldWhileTheLibraryIsBusy) never gets here.
     private void OnChoicesReleased(object? sender, PointerReleasedEventArgs e)
     {
         if (e.InitialPressMouseButton == MouseButton.Left
