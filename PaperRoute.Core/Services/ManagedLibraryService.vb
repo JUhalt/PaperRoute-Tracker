@@ -158,6 +158,49 @@ Namespace Services
         End Function
 
 
+        ' Whether a file lies directly in the folder given, the one place
+        ' Backup and Restore look for that record's file.
+        Private Shared Function LiesIn(
+            filePath As String,
+            directory As String
+        ) As Boolean
+
+            Return String.Equals(
+                Path.GetDirectoryName(Path.GetFullPath(filePath)),
+                directory,
+                PathComparison.Comparison
+            )
+
+        End Function
+
+
+        ' A marked version or correspondence file already in the Library that
+        ' needs no copy (#582): it lies in its record's own folder, or it is
+        ' gone, and then the save goes through and the record keeps naming
+        ' it. Any other file in the Library belongs to another record, which
+        ' can be deleted without this one, and is copied.
+        Private Function StaysInTheLibrary(
+            filePath As String,
+            ownDirectory As String
+        ) As Boolean
+
+            Return IsInTheLibrary(filePath) AndAlso
+                (LiesIn(filePath, ownDirectory) OrElse
+                 Not File.Exists(filePath))
+
+        End Function
+
+
+        Private Function IsInTheLibrary(
+            filePath As String
+        ) As Boolean
+
+            Return IsManagedPath(filePath) AndAlso
+                Not IsRemovedPath(filePath)
+
+        End Function
+
+
         Public Sub CommitManagedCopies(
             manuscripts As IEnumerable(Of Manuscript)
         )
@@ -171,14 +214,16 @@ Namespace Services
 
         ' The same copies, for a save that may still fail after them
         ' (ManuscriptRepository.Save): the result takes them back, the
-        ' files it made and the references it rewrote, when the library
-        ' file is not replaced (#426, build 11). Nothing when nothing was
-        ' copied.
+        ' files it made, the references it rewrote and the marks it took
+        ' from records with no file (#582), when the library file is not
+        ' replaced (#426, build 11). Nothing when nothing was to be done.
         Friend Function CommitManagedCopiesForSave(
             manuscripts As IEnumerable(Of Manuscript)
         ) As ManagedCopyCommit
 
             Dim operations As New List(Of CopyOperation)()
+            Dim emptyVersions As New List(Of ManuscriptVersion)()
+            Dim emptyItems As New List(Of CorrespondenceItem)()
 
             For Each manuscript As Manuscript In manuscripts
 
@@ -196,11 +241,20 @@ Namespace Services
                         End If
 
                         If String.IsNullOrWhiteSpace(version.LocalFilePath) Then
+                            emptyVersions.Add(version)
                             Continue For
                         End If
 
-                        If IsManagedPath(version.LocalFilePath) AndAlso
-                           Not IsRemovedPath(version.LocalFilePath) Then
+                        Dim destinationDirectory As String =
+                            GetVersionDirectoryPath(
+                                manuscript.Id,
+                                version.Id
+                            )
+
+                        If StaysInTheLibrary(
+                            version.LocalFilePath,
+                            destinationDirectory
+                        ) Then
                             Continue For
                         End If
 
@@ -221,14 +275,6 @@ Namespace Services
 
                         End If
 
-                        Dim destinationDirectory As String =
-                            Path.Combine(
-                                _rootDirectory,
-                                manuscript.Id.ToString("N"),
-                                "versions",
-                                version.Id.ToString("N")
-                            )
-
                         Dim destinationPath As String =
                             CreateUniqueDestinationPath(
                                 destinationDirectory,
@@ -241,7 +287,9 @@ Namespace Services
                                 version.LocalFilePath,
                                 destinationDirectory,
                                 destinationPath
-                            )
+                            ) With {
+                                .FromTheLibrary = IsInTheLibrary(version.LocalFilePath)
+                            }
                         )
 
                     Next
@@ -293,11 +341,7 @@ Namespace Services
                             ' A snapshot belongs to this exact packet-file record.
                             ' A source elsewhere in the library still needs its own
                             ' copy so deleting that source record cannot remove it.
-                            If String.Equals(
-                                Path.GetDirectoryName(Path.GetFullPath(packetFile.LocalFilePath)),
-                                destinationDirectory,
-                                PathComparison.Comparison
-                            ) Then
+                            If LiesIn(packetFile.LocalFilePath, destinationDirectory) Then
                                 Continue For
                             End If
 
@@ -350,11 +394,22 @@ Namespace Services
                         End If
 
                         If String.IsNullOrWhiteSpace(item.LocalFilePath) Then
+                            emptyItems.Add(item)
                             Continue For
                         End If
 
-                        If IsManagedPath(item.LocalFilePath) AndAlso
-                           Not IsRemovedPath(item.LocalFilePath) Then
+                        Dim destinationDirectory As String =
+                            Path.Combine(
+                                _rootDirectory,
+                                manuscript.Id.ToString("N"),
+                                submission.Id.ToString("N"),
+                                item.Id.ToString("N")
+                            )
+
+                        If StaysInTheLibrary(
+                            item.LocalFilePath,
+                            destinationDirectory
+                        ) Then
                             Continue For
                         End If
 
@@ -366,14 +421,6 @@ Namespace Services
                             )
 
                         End If
-
-                        Dim destinationDirectory As String =
-                            Path.Combine(
-                                _rootDirectory,
-                                manuscript.Id.ToString("N"),
-                                submission.Id.ToString("N"),
-                                item.Id.ToString("N")
-                            )
 
                         Dim destinationPath As String =
                             CreateUniqueDestinationPath(
@@ -387,7 +434,9 @@ Namespace Services
                                 item.LocalFilePath,
                                 destinationDirectory,
                                 destinationPath
-                            )
+                            ) With {
+                                .FromTheLibrary = IsInTheLibrary(item.LocalFilePath)
+                            }
                         )
 
                     Next
@@ -396,11 +445,14 @@ Namespace Services
 
             Next
 
-            If operations.Count = 0 Then
+            If operations.Count = 0 AndAlso
+               emptyVersions.Count = 0 AndAlso
+               emptyItems.Count = 0 Then
                 Return Nothing
             End If
 
             Dim createdFiles As New List(Of String)()
+            Dim notCopied As New List(Of CopyOperation)()
 
             Try
 
@@ -410,15 +462,30 @@ Namespace Services
                         _rootDirectory
                     )
 
-                    Directory.CreateDirectory(
-                        operation.DestinationDirectory
-                    )
+                    Try
 
-                    File.Copy(
-                        operation.SourcePath,
-                        operation.DestinationPath,
-                        False
-                    )
+                        Directory.CreateDirectory(
+                            operation.DestinationDirectory
+                        )
+
+                        File.Copy(
+                            operation.SourcePath,
+                            operation.DestinationPath,
+                            False
+                        )
+
+                    Catch copyFailure As Exception When operation.FromTheLibrary AndAlso
+                                                        (TypeOf copyFailure Is IOException OrElse
+                                                         TypeOf copyFailure Is UnauthorizedAccessException)
+
+                        ' The file is in the Library already, so a save that
+                        ' went through before #582 still does: the record
+                        ' keeps naming it and the next save tries again.
+                        operation.DeletePartialCopy()
+                        notCopied.Add(operation)
+                        Continue For
+
+                    End Try
 
                     createdFiles.Add(
                         operation.DestinationPath
@@ -459,12 +526,29 @@ Namespace Services
 
             End Try
 
+            For Each operation As CopyOperation In notCopied
+                operations.Remove(operation)
+            Next
+
             For Each operation As CopyOperation In operations
                 operation.CommitReference()
             Next
 
+            ' A record with no file is not a Library copy: Backup and
+            ' Restore look for the file of every record marked as one.
+            For Each version As ManuscriptVersion In emptyVersions
+                version.IsManagedCopy = False
+            Next
+
+            For Each item As CorrespondenceItem In emptyItems
+                item.IsManagedCopy = False
+            Next
+
             Return New ManagedCopyCommit(
-                operations
+                operations,
+                emptyVersions,
+                emptyItems,
+                notCopied.Select(Function(operation) operation.SourcePath).ToList()
             )
 
         End Function
@@ -475,19 +559,32 @@ Namespace Services
         ' deletes the copied file and the folders made for it, newest
         ' first, as far as it can: a file that cannot be deleted is left
         ' behind, as before this existed, and the references go back all
-        ' the same.
+        ' the same. The marks taken from records with no file go back too.
         Friend NotInheritable Class ManagedCopyCommit
 
             Private ReadOnly _operations As List(Of CopyOperation)
+            Private ReadOnly _emptyVersions As List(Of ManuscriptVersion)
+            Private ReadOnly _emptyItems As List(Of CorrespondenceItem)
 
 
             Friend Sub New(
-                operations As List(Of CopyOperation)
+                operations As List(Of CopyOperation),
+                emptyVersions As List(Of ManuscriptVersion),
+                emptyItems As List(Of CorrespondenceItem),
+                notCopied As List(Of String)
             )
 
                 _operations = operations
+                _emptyVersions = emptyVersions
+                _emptyItems = emptyItems
+                Me.NotCopied = notCopied
 
             End Sub
+
+
+            ' The files in the Library whose copy into their record's own
+            ' folder could not be made; their records still name them.
+            Friend ReadOnly Property NotCopied As IReadOnlyList(Of String)
 
 
             Friend ReadOnly Property CopiedFiles As IReadOnlyList(Of String)
@@ -498,6 +595,14 @@ Namespace Services
 
 
             Friend Sub Rollback()
+
+                For Each version As ManuscriptVersion In _emptyVersions
+                    version.IsManagedCopy = True
+                Next
+
+                For Each item As CorrespondenceItem In _emptyItems
+                    item.IsManagedCopy = True
+                Next
 
                 For index As Integer = _operations.Count - 1 To 0 Step -1
 
@@ -866,8 +971,10 @@ Namespace Services
         End Function
 
 
-        ' The managed correspondence copies the library references, by
-        ' submission and item, which name the folder of each copy.
+        ' The library's correspondence items, by submission and item, which
+        ' name the folder a managed copy has. An item with no mark counts
+        ' too: its folder can still hold the copy it had before its file was
+        ' cleared (#582).
         Friend Shared Function BuildReferencedCorrespondenceMap(
             manuscripts As IEnumerable(Of Manuscript)
         ) As Dictionary(Of Guid, HashSet(Of (SubmissionId As Guid, ItemId As Guid)))
@@ -904,8 +1011,7 @@ Namespace Services
                         For Each item As CorrespondenceItem In submission.Correspondence
 
                             If item IsNot Nothing AndAlso
-                               item.Id <> Guid.Empty AndAlso
-                               item.IsManagedCopy Then
+                               item.Id <> Guid.Empty Then
 
                                 items.Add(
                                     (submission.Id, item.Id)
@@ -927,6 +1033,93 @@ Namespace Services
             Return result
 
         End Function
+
+
+        ' The folders under the root that a version, a packet file or a
+        ' correspondence item of the library points into, linked or marked,
+        ' with every folder above them. A sweep leaves these in place, so
+        ' the file of a record that stays never leaves with another record
+        ' (#582). A managed copy points into its own record's folder only.
+        Friend Shared Function BuildPointedAtFolders(
+            rootDirectory As String,
+            manuscripts As IEnumerable(Of Manuscript)
+        ) As HashSet(Of String)
+
+            Dim result As New HashSet(Of String)(PathComparison.Comparer)
+
+            If manuscripts Is Nothing Then
+                Return result
+            End If
+
+            Dim root As String =
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootDirectory)) &
+                Path.DirectorySeparatorChar
+
+            For Each manuscript As Manuscript In manuscripts
+
+                If manuscript Is Nothing Then
+                    Continue For
+                End If
+
+                If manuscript.Versions IsNot Nothing Then
+                    For Each version As ManuscriptVersion In manuscript.Versions
+                        AddFoldersAbove(result, root, version?.LocalFilePath)
+                    Next
+                End If
+
+                If manuscript.SubmissionPackets IsNot Nothing Then
+                    For Each packet As SubmissionPacket In manuscript.SubmissionPackets
+                        If packet?.Files Is Nothing Then Continue For
+                        For Each packetFile As SubmissionPacketFile In packet.Files
+                            AddFoldersAbove(result, root, packetFile?.LocalFilePath)
+                        Next
+                    Next
+                End If
+
+                If manuscript.Submissions IsNot Nothing Then
+                    For Each submission As JournalSubmission In manuscript.Submissions
+                        If submission?.Correspondence Is Nothing Then Continue For
+                        For Each item As CorrespondenceItem In submission.Correspondence
+                            AddFoldersAbove(result, root, item?.LocalFilePath)
+                        Next
+                    Next
+                End If
+
+            Next
+
+            Return result
+
+        End Function
+
+
+        Private Shared Sub AddFoldersAbove(
+            folders As HashSet(Of String),
+            root As String,
+            filePath As String
+        )
+
+            If String.IsNullOrWhiteSpace(filePath) Then
+                Return
+            End If
+
+            Dim folder As String
+
+            Try
+                folder = Path.GetDirectoryName(Path.GetFullPath(filePath))
+            Catch
+                ' No path of this system, so no file of this library.
+                Return
+            End Try
+
+            While folder IsNot Nothing AndAlso
+                  folder.StartsWith(root, PathComparison.Comparison) AndAlso
+                  folders.Add(folder)
+
+                folder = Path.GetDirectoryName(folder)
+
+            End While
+
+        End Sub
 
 
         Private Shared Function IsReferenced(
@@ -1126,6 +1319,12 @@ Namespace Services
             ' committed, and then move to the removed folder.
             Private ReadOnly _correspondenceFolders As New List(Of String)()
 
+            Private ReadOnly _keptVersions As New List(Of (ManuscriptId As Guid, VersionId As Guid))()
+            Private ReadOnly _keptCorrespondence As New List(Of (ManuscriptId As Guid, SubmissionId As Guid, ItemId As Guid))()
+
+            ' BuildPointedAtFolders, made only when a folder is to go.
+            Private _pointedAt As Lazy(Of HashSet(Of String))
+
             Private _completed As Boolean = False
 
 
@@ -1164,11 +1363,34 @@ Namespace Services
             End Property
 
 
+            ' Folders left where they are because a record of the library
+            ' still points into them (BuildPointedAtFolders). The repository
+            ' keeps them in its baseline, so a later save moves them once
+            ' none does.
+            Friend ReadOnly Property KeptVersions As IReadOnlyList(Of (ManuscriptId As Guid, VersionId As Guid))
+                Get
+                    Return _keptVersions
+                End Get
+            End Property
+
+
+            Friend ReadOnly Property KeptCorrespondence As IReadOnlyList(Of (ManuscriptId As Guid, SubmissionId As Guid, ItemId As Guid))
+                Get
+                    Return _keptCorrespondence
+                End Get
+            End Property
+
+
             Friend Sub StageOrphanedVersionDirectories(
                 manuscripts As IEnumerable(Of Manuscript),
                 baseline As Dictionary(Of Guid, HashSet(Of Guid)),
                 correspondenceBaseline As Dictionary(Of Guid, HashSet(Of (SubmissionId As Guid, ItemId As Guid)))
             )
+
+                _pointedAt =
+                    New Lazy(Of HashSet(Of String))(
+                        Function() ManagedLibraryService.BuildPointedAtFolders(_rootDirectory, manuscripts)
+                    )
 
                 Dim referenced As Dictionary(Of Guid, HashSet(Of Guid)) =
                     ManagedLibraryService.BuildReferencedVersionMap(
@@ -1316,9 +1538,19 @@ Namespace Services
                                         item.ItemId.ToString("N")
                                     )
 
-                                If Directory.Exists(
+                                If Not Directory.Exists(
                                     itemDirectory
                                 ) Then
+                                    Continue For
+                                End If
+
+                                If _pointedAt.Value.Contains(itemDirectory) Then
+
+                                    _keptCorrespondence.Add(
+                                        (pair.Key, item.SubmissionId, item.ItemId)
+                                    )
+
+                                Else
 
                                     _correspondenceFolders.Add(
                                         itemDirectory
@@ -1346,12 +1578,17 @@ Namespace Services
 
 
             ' Moves one version folder into staging, or leaves it in place
-            ' when a file in it is in use.
+            ' when a file in it is in use or a record still points into it.
             Private Sub StageVersionDirectory(
                 manuscriptId As Guid,
                 versionId As Guid,
                 versionDirectory As String
             )
+
+                If _pointedAt.Value.Contains(versionDirectory) Then
+                    _keptVersions.Add((manuscriptId, versionId))
+                    Return
+                End If
 
                 Dim stagedDirectory As String =
                     Path.Combine(
@@ -1627,12 +1864,20 @@ Namespace Services
             Public ReadOnly Property DestinationDirectory As String
             Public ReadOnly Property DestinationPath As String
 
+            ' The source already lies in the Library, in another record's
+            ' folder: a copy that cannot be made does not stop the save.
+            Public Property FromTheLibrary As Boolean
+
+            Private _destinationWasFree As Boolean
+
 
             ' Notes the folders from DestinationDirectory up to the root
             ' that do not exist yet, before they are made.
             Public Sub NoteMissingDirectories(
                 rootDirectory As String
             )
+
+                _destinationWasFree = Not File.Exists(DestinationPath)
 
                 Dim root As String =
                     Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootDirectory))
@@ -1665,6 +1910,26 @@ Namespace Services
                     End If
 
                 Next
+
+            End Sub
+
+
+            ' After a copy that failed: deletes what it wrote and the
+            ' folders made for it, as far as it can.
+            Public Sub DeletePartialCopy()
+
+                Try
+
+                    If _destinationWasFree AndAlso File.Exists(DestinationPath) Then
+                        File.Delete(DestinationPath)
+                    End If
+
+                    DeleteMadeDirectories()
+
+                Catch cleanupFailure As Exception When TypeOf cleanupFailure Is IOException OrElse
+                                                       TypeOf cleanupFailure Is UnauthorizedAccessException
+                    ' Best-effort: what is left names no record.
+                End Try
 
             End Sub
 

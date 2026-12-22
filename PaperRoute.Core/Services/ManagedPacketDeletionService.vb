@@ -530,6 +530,10 @@ Namespace Services
             Private ReadOnly _stagingRoot As String
             Private ReadOnly _operations As New List(Of MoveOperation)()
             Private ReadOnly _skipped As New List(Of (ManuscriptId As Guid, PacketId As Guid, PacketFileId As Guid, Folder As String))()
+            Private ReadOnly _kept As New List(Of (ManuscriptId As Guid, PacketId As Guid, PacketFileId As Guid))()
+
+            ' BuildPointedAtFolders, made only when a folder is to go.
+            Private _pointedAt As Lazy(Of HashSet(Of String))
 
             Private _completed As Boolean = False
 
@@ -568,6 +572,16 @@ Namespace Services
             End Property
 
 
+            ' Folders left where they are because a record of the library
+            ' still points into them (ManagedLibraryService.BuildPointedAtFolders);
+            ' the repository keeps them in its baseline.
+            Friend ReadOnly Property KeptFolders As IReadOnlyList(Of (ManuscriptId As Guid, PacketId As Guid, PacketFileId As Guid))
+                Get
+                    Return _kept
+                End Get
+            End Property
+
+
             Friend Sub StageOrphanedPacketFiles(
                 manuscripts As IEnumerable(Of Manuscript),
                 baseline As Dictionary(
@@ -578,6 +592,11 @@ Namespace Services
                     )
                 )
             )
+
+                _pointedAt =
+                    New Lazy(Of HashSet(Of String))(
+                        Function() ManagedLibraryService.BuildPointedAtFolders(_rootDirectory, manuscripts)
+                    )
 
                 Dim referenced =
                     ManagedPacketDeletionService.BuildReferencedPacketFileMap(
@@ -804,13 +823,19 @@ Namespace Services
 
 
             ' Moves one packet file folder into staging, or leaves it in
-            ' place when a file in it is in use.
+            ' place when a file in it is in use or a record still points
+            ' into it.
             Private Sub StagePacketFileDirectory(
                 manuscriptId As Guid,
                 packetId As Guid,
                 packetFileId As Guid,
                 fileDirectory As String
             )
+
+                If _pointedAt.Value.Contains(fileDirectory) Then
+                    _kept.Add((manuscriptId, packetId, packetFileId))
+                    Return
+                End If
 
                 Dim stagedDirectory As String =
                     Path.Combine(
