@@ -266,3 +266,8 @@ M:ManuscriptPipeline.Services.ReminderService.BuildOccurrences(System.Collection
 T:ManuscriptPipeline.Models.PublicationMatchSource;in memory only: an enum of four sources (Models\PublicationMatch.vb), read by Review Match's words
 T:ManuscriptPipeline.Models.PublicationMatchStatus;in memory only: an enum of three states (Models\PublicationMatch.vb), kept to take Ignore Match and Mark Published back on a refusal
 T:ManuscriptPipeline.Models.ReminderOccurrence;in memory only: auto-properties and two read-only labels; no methods, no I/O (Models\ReminderOccurrence.vb); the occurrences Export Calendar... counts and hands to IcsCalendarService.Export
+#
+# == Correspondence & Files: the list, the item editor and quick adds (#427, build 12, CORRESPONDENCE) ==
+M:ManuscriptPipeline.Services.ChronologyProvenanceService.StampCreated(ManuscriptPipeline.Models.CorrespondenceItem,System.Nullable{System.DateTime});stamps a new correspondence item as created (RecordedAtUtc from CoreClock.UtcNow when it has none, LastModifiedAtUtc cleared) in memory: + Add Item, Link Files..., Copy to Library... and dropped files, as AddCorrespondenceForm.SaveItem and SubmissionDetailsForm.AddFiles; no I/O (Services\ChronologyProvenanceService.vb)
+M:ManuscriptPipeline.Services.ChronologyProvenanceService.StampModified(ManuscriptPipeline.Models.CorrespondenceItem,System.Nullable{System.DateTime});stamps an edited correspondence item as modified (LastModifiedAtUtc from CoreClock.UtcNow) in memory: the item editor's Save Changes, as AddCorrespondenceForm.SaveItem; no I/O (Services\ChronologyProvenanceService.vb)
+T:ManuscriptPipeline.Models.CorrespondenceType;in memory only: an enum of nine values (Models\CorrespondenceType.vb); the item editor's Type list, the rows and the details
