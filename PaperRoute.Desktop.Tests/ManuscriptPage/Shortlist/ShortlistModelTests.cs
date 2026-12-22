@@ -465,6 +465,43 @@ public sealed class ShortlistModelTests : StorageCheckedTests
         }
     }
 
+    // Library work that starts while the editor holds typed values (a
+    // backup, another page's save) turns its Add off and keeps what was
+    // typed; once the work ends, Add keeps it.
+    [TestMethod]
+    public async Task LibraryWorkTurnsTheOpenEditorsAddOffAndKeepsItsValues()
+    {
+        ShortlistTestPage page = await ShortlistTestPage.Open(Paper(Methods));
+        page.Card.AddCommand.Execute(null);
+        CandidateEditor editor = page.Editor;
+        editor.JournalText = Assessment;
+        editor.Notes = "Typed before the backup.";
+        Assert.IsTrue(editor.OkCommand.CanExecute(null));
+        int told = 0;
+        editor.OkCommand.CanExecuteChanged += (_, _) => told++;
+
+        page.Session.SetWorking(true);
+
+        Assert.IsGreaterThan(0, told, "Add was not told that library work began.");
+        Assert.IsFalse(editor.OkCommand.CanExecute(null), "Add stayed on while library work runs.");
+        Assert.AreEqual(LibrarySaveReport.SavingText, page.Card.WhyOff);
+        editor.OkCommand.Execute(null);
+        Assert.IsEmpty(page.Working.JournalShortlist, "Add kept the journal while library work ran.");
+        Assert.AreSame(editor, page.Card.Editor, "The editor closed with what was typed in it.");
+        Assert.IsTrue(page.Frame.HasUnsavedWork, "What was typed is no longer pending.");
+
+        page.Session.SetWorking(false);
+
+        Assert.IsTrue(editor.OkCommand.CanExecute(null), "Add stayed off after the work ended.");
+        Assert.AreEqual(Assessment, editor.JournalText);
+        Assert.AreEqual("Typed before the backup.", editor.Notes);
+        editor.OkCommand.Execute(null);
+        JournalCandidate added = page.Working.JournalShortlist.Single();
+        Assert.AreEqual(Assessment, added.JournalName);
+        Assert.AreEqual("Typed before the backup.", added.Notes);
+        Assert.AreEqual(0, page.Store.Writes);
+    }
+
     // One editor at a time on the page: while the shortlist's editor is
     // open the card's other commands are off; while the Overview's revision
     // deadline editor is open, the card's are.
