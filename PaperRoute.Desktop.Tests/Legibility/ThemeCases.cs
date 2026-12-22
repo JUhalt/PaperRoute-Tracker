@@ -36,6 +36,17 @@ internal sealed record ThemeCase(string Name, ThemeVariant? Variant, SystemContr
     // six cases, as it is no Windows contrast theme.
     public static ThemeCase Fallback { get; } = new("fallback", null, SystemContrastColors.Fallback);
 
+    // The rows of a sweep that judges one case at a time (DynamicData), and
+    // the case a row names. A sweep over every page is one result a case, not
+    // one for all of them: it grows with the pages, and a test run takes five
+    // minutes without a result for a hang and stops (--blame-hang-timeout in
+    // build.yml).
+    public static IEnumerable<object[]> Rows(IEnumerable<ThemeCase> cases) =>
+        cases.Select(themeCase => new object[] { themeCase.Name });
+
+    public static ThemeCase Named(string name) =>
+        All.Append(Fallback).Single(themeCase => themeCase.Name == name);
+
     // A contrast case is entered from a Light or a Dark base (question 8: as
     // today's WinForms R2 runs, under SystemColorMode Classic and Dark).
     public static IReadOnlyList<ThemeVariant> ContrastBases { get; } = [ThemeVariant.Light, ThemeVariant.Dark];
