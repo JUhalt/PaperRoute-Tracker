@@ -960,9 +960,9 @@ jobs:
   trial-macos:
     name: Avalonia Board trial (macOS, ${{ matrix.machine }})
     runs-on: ${{ matrix.runner }}
-    # More than the steps' limits added up (302 minutes), so that a step that
+    # More than the steps' limits added up (342 minutes), so that a step that
     # runs out of time is recorded and the job goes on to its summary.
-    timeout-minutes: 307
+    timeout-minutes: 347
     strategy:
       fail-fast: false
       matrix:
@@ -1101,14 +1101,15 @@ jobs:
 
       # Headless tests (Avalonia.Headless with Skia), all but those marked
       # Manual, counted as the core's are. The view tests' pictures go into
-      # the artifact. The time limit leaves room for a slow Intel runner: the
-      # suite of 2061 tests took 14 minutes on one, and 2088 tests ran past
-      # 20 minutes on one whose build of the same code took 1.7 times as long.
+      # the artifact. The time limit leaves room for a slow Intel runner and
+      # for a suite that grows with every page: 2472 tests took 32 minutes on
+      # one, and a run of some more was cut off at 35 without a result. A test
+      # that hangs is stopped after 5 minutes by --blame-hang-timeout.
       - name: Run trial tests
         id: trial_tests
         if: steps.build.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 35
+        timeout-minutes: 75
         shell: pwsh
         env:
           PAPERROUTE_TRIAL_PICTURES: ${{ github.workspace }}/TestResults/macos/pictures
