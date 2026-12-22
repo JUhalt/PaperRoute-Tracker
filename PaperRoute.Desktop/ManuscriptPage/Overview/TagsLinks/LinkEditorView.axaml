@@ -51,6 +51,7 @@
         <StackPanel Grid.Row="2" Grid.Column="1" Classes="overview-field">
           <TextBox x:Name="LinkNotesBox" Classes="links-notes"
                    Text="{Binding NotesText, Mode=TwoWay}"
+                   AcceptsReturn="True"
                    TextWrapping="Wrap"
                    AutomationProperties.Name="{x:Static tagslinks:TagsLinksTexts.NotesLabel}"
                    AutomationProperties.LabeledBy="{Binding #LinkNotesLabel}"
