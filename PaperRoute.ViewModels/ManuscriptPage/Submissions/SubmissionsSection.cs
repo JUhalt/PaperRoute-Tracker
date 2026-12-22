@@ -138,6 +138,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     private string _portalMessage = string.Empty;
     private bool _inputSaid;
     private int _detailTab = DecisionsTab;
+    private Guid? _detailFor;
 
     public SubmissionsSection(ManuscriptEditorViewModel frame)
     {
@@ -224,8 +225,10 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     public bool IsEditing => Editor is not null;
 
     // The list is not changed while an editor is open, as today's dialogs
-    // were modal: the submission editor or the revision deadline's.
-    public bool IsListEnabled => !IsEditing && !IsEditingDeadline && !Decisions.IsEditing && !Responses.IsEditing;
+    // were modal: the submission editor or the revision deadline's; nor
+    // while Export Markdown's panel is open (REVIEWS), whose text the person
+    // may have edited and which another submission would close.
+    public bool IsListEnabled => !IsEditing && !IsEditingDeadline && !Decisions.IsEditing && !Responses.IsEditing && !Responses.IsExporting;
 
     // The revision deadline editor open, if any.
     public DeadlineEditor? Deadline
@@ -263,7 +266,9 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
 
     // The detail pane's tab shown: Editorial History at first, as today's
     // tab list (SubmissionDetailsForm.vb:458-548). The tabs are off while an
-    // editor of the section is open (IsListEnabled), as the list is.
+    // editor of the section is open (IsListEnabled), as the list is. Another
+    // submission opens on Editorial History again (ShowDetailFor), as
+    // today's pane was made anew for each one.
     public int DetailTab
     {
         get => _detailTab;
@@ -273,6 +278,13 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
             {
                 OnPropertyChanged();
                 return;
+            }
+
+            // The export panel never waits hidden under another tab, where
+            // it would hold the tabs off with no way back to its Close.
+            if (value != ResponsesTab)
+            {
+                Responses.DropExport();
             }
 
             if (SetProperty(ref _detailTab, value))
@@ -685,7 +697,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     // Off while any editor is open, so that opening one never drops what
     // was typed into another; the Overview's revision deadline editor too
     // (DECISIONS), so that two editors never hold one decision.
-    private bool CanOpenEditor() => CanChange && !IsEditing && !IsEditingDeadline && !Decisions.IsEditing && !Responses.IsEditing && !IsOverviewDeadlineEditing;
+    private bool CanOpenEditor() => CanChange && !IsEditing && !IsEditingDeadline && !Decisions.IsEditing && !Responses.IsEditing && !Responses.IsExporting && !IsOverviewDeadlineEditing;
 
     // The Overview's revision deadline editor is open (DECISIONS).
     internal bool IsOverviewDeadlineEditing => _frame.Sections?.OfType<OverviewSection>().FirstOrDefault()?.IsEditingRevisionDeadline == true;
@@ -789,6 +801,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
             CloseEditor();
             CloseDeadline();
             Responses.Clear();
+            Responses.DropExport();
             ShowSubmission(submissionId);
         }
 
@@ -1084,6 +1097,20 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         OpenPortalCommand.NotifyCanExecuteChanged();
         Decisions.Show(SelectedRow?.Id);
         Responses.Show(SelectedRow?.Id);
+        ShowDetailFor(SelectedRow?.Id);
+    }
+
+    // Another submission's detail opens on Editorial History, as today's
+    // pane, made anew for each submission selected, opened on its first tab
+    // (EditManuscriptForm.vb:3640-3712; REVIEWS). The same submission shown
+    // again (after an edit, a save or a discard) keeps its tab.
+    private void ShowDetailFor(Guid? submissionId)
+    {
+        if (submissionId != _detailFor)
+        {
+            _detailFor = submissionId;
+            DetailTab = DecisionsTab;
+        }
     }
 
     private void NotifyCommands()

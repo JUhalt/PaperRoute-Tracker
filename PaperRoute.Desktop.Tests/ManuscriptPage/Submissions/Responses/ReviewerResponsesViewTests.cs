@@ -8,6 +8,7 @@ using ManuscriptPipeline;
 using ManuscriptPipeline.Models;
 using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Tests.Board;
+using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels.Deadlines;
 using PaperRoute.ViewModels.ManuscriptPage;
@@ -222,6 +223,113 @@ public sealed class ReviewerResponsesViewTests : StorageCheckedTests
         Assert.IsFalse(read.Any(item => item.Id == removed), "The comment removed is still on the disk.");
         Assert.AreEqual("Reviewer One", read.Single(item => item.Id == edited).ReviewerLabel);
         CollectionAssert.AreEqual(new[] { order[1], order[0] }.Concat(order.Skip(2).Take(order.Count - 3)).ToArray(), read.Select(item => item.Id).ToArray(), "Move Down did not reach the disk.");
+    }
+
+    // Move Down in the window leaves the comment moved selected, in the
+    // list too, so a second Move Down moves the same comment again, as
+    // today's matrix kept its selection (RefreshItems(item.Id)).
+    [TestMethod]
+    public void TheCommentMovedDownStaysSelectedInTheWindow()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = ResponsesSurfaces.WithComments(session);
+        JournalSubmission latest = ResponsesSurfaces.Latest(paper);
+        Guid moved = latest.ReviewerResponses[0].Id;
+        int moves = Math.Min(2, latest.ReviewerResponses.Count - 1);
+        Assert.IsGreaterThan(0, moves, "The example's submission needs two reviewer comments.");
+
+        (Guid? inModel, Guid? inList, int at) = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper);
+            ShowTab(window);
+            ReviewerResponsesList responses = Section(window).Responses;
+            responses.SelectedRow = responses.Rows.Single(item => item.Id == moved);
+            Dispatcher.UIThread.RunJobs();
+            for (int move = 0; move < moves; move++)
+            {
+                ClickInView(window, window.Part<Button>("MoveDownResponseButton"));
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            JournalSubmission working = window.Page.Copy.Working.Submissions.Single(item => item.Id == latest.Id);
+            return (
+                responses.SelectedRow?.Id,
+                (window.Part<ListBox>("ResponseList").SelectedItem as ResponseRow)?.Id,
+                working.ReviewerResponses.FindIndex(item => item.Id == moved));
+        });
+
+        Assert.AreEqual(moved, inModel, "The comment moved is not the one selected.");
+        Assert.AreEqual(moved, inList, "The list does not show the comment moved as selected.");
+        Assert.AreEqual(moves, at, "Each Move Down did not move the same comment.");
+    }
+
+    // The round typed into its box with the keyboard, then Enter there: the
+    // comment is kept with the round typed, and the page's Save writes it.
+    [TestMethod]
+    public void TheRoundTypedIsKeptWithEnterAndReadBackFromTheDisk()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = ResponsesSurfaces.WithComments(session);
+        JournalSubmission latest = ResponsesSurfaces.Latest(paper);
+        HashSet<Guid> before = [.. latest.ReviewerResponses.Select(item => item.Id)];
+
+        bool kept = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper);
+            ShowTab(window);
+            ClickInView(window, window.Part<Button>("AddResponseButton"));
+            Dispatcher.UIThread.RunJobs();
+            window.Part<ComboBox>("ResponseDecisionBox").SelectedIndex = 0;
+            window.Part<TextBox>("ResponseReviewerBox").Text = "Reviewer 9";
+            window.Part<TextBox>("ResponseCommentBox").Text = "The round is typed.";
+            Dispatcher.UIThread.RunJobs();
+            TextBox round = window.Part<NumericUpDown>("ResponseRoundBox").GetVisualDescendants().OfType<TextBox>().First();
+            round.BringIntoView();
+            Dispatcher.UIThread.RunJobs();
+            round.Focus(NavigationMethod.Tab);
+            round.SelectAll();
+            Dispatcher.UIThread.RunJobs();
+            Keyboard.Type(window.Window, "4");
+            window.Press(Key.Enter);
+            Dispatcher.UIThread.RunJobs();
+            bool closed = Section(window).Responses.Editor is null;
+            window.Click(window.Part<Button>("Save"));
+            window.WaitForSave();
+            Dispatcher.UIThread.RunJobs();
+            return closed;
+        });
+
+        Assert.IsTrue(kept, "Enter in the round's box did not keep the comment.");
+        ReviewerResponseItem added = ReadBack(paper.Id).Submissions.Single(item => item.Id == latest.Id).ReviewerResponses.Single(item => !before.Contains(item.Id));
+        Assert.AreEqual(4, added.RevisionRoundNumber, "The round typed did not reach the disk.");
+        Assert.AreEqual("Reviewer 9", added.ReviewerLabel);
+    }
+
+    // With the export panel open the submissions list and the tabs are off,
+    // as under an open editor, and Close brings them back.
+    [TestMethod]
+    public void TheExportPanelHoldsTheListAndTheTabs()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = ResponsesSurfaces.WithComments(session);
+
+        (bool listOn, bool tabsOn, bool listBack, bool tabsBack) = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper);
+            ShowTab(window);
+            ClickInView(window, window.Part<Button>("ExportResponsesButton"));
+            Dispatcher.UIThread.RunJobs();
+            bool list = window.Part<ListBox>("SubmissionList").IsEffectivelyEnabled;
+            bool tabs = window.Part<TabStrip>("DetailTabs").IsEffectivelyEnabled;
+            ClickInView(window, window.Part<Button>("ResponseExportClose"));
+            Dispatcher.UIThread.RunJobs();
+            return (list, tabs, window.Part<ListBox>("SubmissionList").IsEffectivelyEnabled, window.Part<TabStrip>("DetailTabs").IsEffectivelyEnabled);
+        });
+
+        Assert.IsFalse(listOn, "The submissions list stayed on under the export panel.");
+        Assert.IsFalse(tabsOn, "The tabs stayed on under the export panel.");
+        Assert.IsTrue(listBack, "Close did not bring the submissions list back.");
+        Assert.IsTrue(tabsBack, "Close did not bring the tabs back.");
     }
 
     // Esc in the editor is its Cancel: nothing is kept, and the list is

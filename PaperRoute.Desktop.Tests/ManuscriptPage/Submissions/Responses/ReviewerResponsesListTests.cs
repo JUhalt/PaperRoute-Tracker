@@ -476,6 +476,92 @@ public sealed class ReviewerResponsesListTests : StorageCheckedTests
         Assert.HasCount(3, page.Responses.Rows);
     }
 
+    // While Export Markdown's panel is open the submission shown stays: the
+    // submissions list, the tabs and the section's buttons wait, as today's
+    // window stood over them, so text edited in the panel is not dropped by
+    // a click on another submission or an Open from the Deadlines page.
+    // Close brings them back.
+    [TestMethod]
+    public async Task TheExportPanelHoldsTheSubmissionShown()
+    {
+        Manuscript paper = Paper();
+        JournalSubmission older = new() { JournalName = "Annals of Fine Studies", SubmittedDate = new DateTime(2025, 11, 2) };
+        paper.Submissions.Add(older);
+        ResponsesPage page = await ResponsesPage.Open(paper);
+        page.Section.DetailTab = SubmissionsSection.ResponsesTab;
+        Assert.IsTrue(page.Section.RecordCommand.CanExecute(null));
+
+        page.Responses.OpenExportCommand.Execute(null);
+        ResponseExport export = page.Responses.Export ?? throw new AssertFailedException("Export Markdown... did not open the panel.");
+        export.Markdown += "Edited and not saved yet.";
+
+        Assert.IsFalse(page.Section.IsListEnabled, "The submissions list and the tabs stayed on while the export panel is open.");
+        Assert.IsFalse(page.Section.ShowSubmission(older.Id), "Another submission was shown under the open export panel.");
+        Assert.IsFalse(page.Frame.ShowReviewerResponses(older.Id), "An Open from the Deadlines page changed the submission under the open export panel.");
+        Assert.IsFalse(page.Section.RecordCommand.CanExecute(null), "Record Submission... is on while the export panel is open.");
+        Assert.IsFalse(page.Section.DeleteCommand.CanExecute(null), "Delete is on while the export panel is open.");
+        Assert.AreEqual(SubmissionId, page.Section.SelectedRow?.Id);
+        Assert.AreSame(export, page.Responses.Export, "The export panel closed.");
+        StringAssert.EndsWith(export.Markdown, "Edited and not saved yet.");
+
+        export.CloseCommand.Execute(null);
+        Assert.IsTrue(page.Section.IsListEnabled, "Close did not bring the list and the tabs back.");
+        Assert.IsTrue(page.Section.RecordCommand.CanExecute(null));
+        Assert.IsTrue(page.Section.ShowSubmission(older.Id));
+    }
+
+    // Another submission opens on its Editorial History, under All statuses,
+    // as today's pane was made anew for each submission; the same submission
+    // keeps its tab through a change to a comment and the page's Save.
+    [TestMethod]
+    public async Task AnotherSubmissionOpensOnItsEditorialHistory()
+    {
+        Manuscript paper = Paper();
+        JournalSubmission older = new() { JournalName = "Annals of Fine Studies", SubmittedDate = new DateTime(2025, 11, 2) };
+        paper.Submissions.Add(older);
+        ResponsesPage page = await ResponsesPage.Open(paper);
+        ReviewerResponsesList responses = page.Responses;
+        page.Section.DetailTab = SubmissionsSection.ResponsesTab;
+        responses.SelectedFilter = responses.Filters.Single(choice => choice.Status == ReviewerResponseStatus.Unresolved);
+
+        page.Section.SelectedRow = page.Section.Rows.Single(row => row.Id == older.Id);
+        Assert.AreEqual(SubmissionsSection.DecisionsTab, page.Section.DetailTab, "Another submission did not open on its Editorial History.");
+        Assert.IsTrue(responses.IsAllStatuses, "Another submission kept the status chosen for the last one.");
+
+        page.Section.SelectedRow = page.Section.Rows.Single(row => row.Id == SubmissionId);
+        page.Section.DetailTab = SubmissionsSection.ResponsesTab;
+        responses.SelectedRow = responses.Rows.Single(row => row.Id == AddressedId);
+        responses.MoveDownCommand.Execute(null);
+        Assert.AreEqual(SubmissionsSection.ResponsesTab, page.Section.DetailTab, "A change to a comment left the Reviewer Responses tab.");
+        Assert.AreEqual(AddressedId, responses.SelectedRow?.Id, "The comment moved down is not selected.");
+        Assert.IsTrue(await page.Frame.SaveAsync());
+        Assert.AreEqual(SubmissionsSection.ResponsesTab, page.Section.DetailTab, "The page's Save left the Reviewer Responses tab.");
+        Assert.AreEqual(AddressedId, responses.SelectedRow?.Id, "The page's Save changed the comment selected.");
+    }
+
+    // A Save that stops for a decision (a held stage) with the export panel
+    // open: the panel closes, the latest submission's Editorial History
+    // opens the decision, and after it the list and the tabs are on again,
+    // not held off by a panel hidden under another tab.
+    [TestMethod]
+    public async Task ASaveThatNeedsADecisionClosesTheExportPanel()
+    {
+        ResponsesPage page = await ResponsesPage.Open(Paper());
+        page.Section.DetailTab = SubmissionsSection.ResponsesTab;
+        page.Responses.OpenExportCommand.Execute(null);
+        Assert.IsNotNull(page.Responses.Export);
+        page.Overview.SelectedStage = page.Overview.Stages.Single(choice => choice.Stage == PaperStage.Accepted);
+
+        Assert.IsFalse(await page.Frame.SaveAsync());
+
+        Assert.AreEqual(0, page.Store.Writes);
+        Assert.IsNull(page.Responses.Export, "The export panel stayed open under the decision.");
+        Assert.AreEqual(SubmissionsSection.DecisionsTab, page.Section.DetailTab);
+        Assert.IsNotNull(page.Section.Decisions.Editor, "No decision opened.");
+        page.Section.Decisions.Editor.CancelCommand.Execute(null);
+        Assert.IsTrue(page.Section.IsListEnabled, "The list and the tabs stayed off after the decision editor closed.");
+    }
+
     private static string Date(int year, int month, int day) =>
         new DateTime(year, month, day).ToString("MMM d, yyyy", System.Globalization.CultureInfo.CurrentCulture);
 

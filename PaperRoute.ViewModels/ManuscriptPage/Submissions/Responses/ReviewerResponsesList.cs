@@ -38,7 +38,8 @@ public enum ResponsesFocus
 // order, so Move Up and Move Down work only under All statuses, as today.
 // The comment editor and the section's other editors (the submission's, the
 // revision deadline's, the decision editors) lock each other: only one is
-// open at a time.
+// open at a time. The export panel holds the submission list, the tabs and
+// those editors too while it is open, as today's window stood over them.
 //
 // While the library is read-only, or a save writes, or library work runs,
 // every control that writes is off and says why (the section's WhyNoWrite),
@@ -204,7 +205,10 @@ public sealed partial class ReviewerResponsesList : ObservableObject
 
     public bool IsEditing => Editor is not null;
 
-    // The export panel open in place of the list, if any.
+    // The export panel open in place of the list, if any. While it is open
+    // the submission list, the tabs and the section's editors wait, as
+    // today's window stood over them: its text, which the person may have
+    // edited, belongs to the submission shown.
     public ResponseExport? Export
     {
         get => _export;
@@ -214,7 +218,7 @@ public sealed partial class ReviewerResponsesList : ObservableObject
             {
                 OnPropertyChanged(nameof(IsExporting));
                 OnPropertyChanged(nameof(ShowsList));
-                NotifyCommands();
+                _section.ResponseEditorChanged();
             }
         }
     }
@@ -306,16 +310,18 @@ public sealed partial class ReviewerResponsesList : ObservableObject
             _rows.Remove(gone);
         }
 
+        // The selection is kept by id across the sync: a list lets go of a
+        // row that moves, and Move Down must leave the comment moved selected.
+        Guid? selectedId = _selected?.Id;
         Rows.SyncInto(wanted, int.MaxValue);
         if (Editor is { } open && (_submissionId != open.SubmissionId || (open.ItemId is Guid editing && !kept.Contains(editing))))
         {
             CloseEditor();
         }
 
-        if (_selected is null || !_rows.ContainsKey(_selected.Id))
-        {
-            _selected = wanted.Count > 0 ? wanted[0] : null;
-        }
+        _selected = selectedId is Guid keep && _rows.TryGetValue(keep, out ResponseRow? same) ? same
+            : wanted.Count > 0 ? wanted[0]
+            : null;
 
         int total = all.Count;
         int done = all.Count(item => item.Status is ReviewerResponseStatus.Addressed or ReviewerResponseStatus.NotApplicable);
@@ -338,6 +344,10 @@ public sealed partial class ReviewerResponsesList : ObservableObject
         CloseEditor();
         Message = string.Empty;
     }
+
+    // The export panel closed by the section, not by its Close: the detail
+    // pane leaves this tab, or a Save that needs a decision moves on.
+    internal void DropExport() => Export = null;
 
     internal bool HasPendingInput() => Editor?.HasInput == true;
 
