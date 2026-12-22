@@ -373,7 +373,7 @@ public sealed class LibraryViewModelTests : StorageCheckedTests
         harness.Page.SelectedViewIndex = LibraryViewModel.AuthorsView;
         Assert.IsTrue(harness.Page.IsAuthorsView);
         Assert.IsFalse(harness.Page.IsManuscriptsView);
-        Assert.AreEqual("This view is being built in issue #430.", harness.Page.AuthorsBeingBuilt);
+        Assert.IsTrue(harness.Page.AreViewsEnabled, "The view tabs wait only while Authors & Affiliations holds edits.");
 
         harness.Page.SelectedViewIndex = LibraryViewModel.ManuscriptsView;
         Assert.IsNull(harness.Page.SortColumn);
