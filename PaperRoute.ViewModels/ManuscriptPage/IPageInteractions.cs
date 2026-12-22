@@ -68,6 +68,11 @@ public interface IPageInteractions
     // the destructive confirmation with the question given, Yes and No, No
     // the default: true only for Yes. With no window to ask in, false.
     Task<bool> ConfirmDeleteDecisionAsync(string question) => Task.FromResult(false);
+
+    // Remove Reviewer Comment (ReviewerResponseMatrixForm.vb:428-432; REVIEWS):
+    // the destructive confirmation with the question given, Yes and No, No
+    // the default: true only for Yes. With no window to ask in, false.
+    Task<bool> ConfirmRemoveReviewerCommentAsync(string question) => Task.FromResult(false);
 }
 
 // The save question as today's message box asks it

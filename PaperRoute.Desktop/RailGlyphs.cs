@@ -9,6 +9,8 @@ namespace PaperRoute.Desktop;
 // The view strokes them in the item's ink at 1.5 px with round caps.
 public static class RailGlyphs
 {
+    private const string OnlineCloud = "M4.5,13 A3,3 0 0 1 4.5,7 M4,7.5 A4,4 0 0 1 12,7.5 M12,6.5 A2.5,3.25 0 0 1 12,13 M4.5,13 L12,13";
+
     private static readonly Dictionary<string, string> s_paths = new(StringComparer.Ordinal)
     {
         ["Board"] = "M1.5,2.5 H5.5 V13.5 H1.5 Z M6.5,2.5 H10.5 V9.5 H6.5 Z M11.5,2.5 H14.5 V11.5 H11.5 Z",
@@ -17,7 +19,15 @@ public static class RailGlyphs
         ["Deadlines"] = "M2,3 H14 V14 H2 Z M2,6.5 L14,6.5 M5.5,1.5 L5.5,4.5 M10.5,1.5 L10.5,4.5",
         ["Insights"] = "M2,13.5 L14,13.5 M3.5,8 H5.5 V13 H3.5 Z M7,3 H9 V13 H7 Z M10.5,6 H12.5 V13 H10.5 Z",
         ["ImportExport"] = "M5,2.5 L5,11.5 M2.5,9 L5,11.5 L7.5,9 M11,13.5 L11,4.5 M8.5,7 L11,4.5 L13.5,7",
-        ["Online"] = "M4.5,13 A3,3 0 0 1 4.5,7 M4,7.5 A4,4 0 0 1 12,7.5 M12,6.5 A2.5,3.25 0 0 1 12,13 M4.5,13 L12,13",
+        ["Online"] = OnlineCloud,
+
+        // == The rail's collapse and Online button (#420, build 5, RAILLOOK): Offline, CollapseRail, ExpandRail ==
+        // The cloud struck through while working offline, and the collapse
+        // control's two chevrons each way (RailItems.vb:192-197, 199-208).
+        ["Offline"] = OnlineCloud + " M2,2 L14,14",
+        ["CollapseRail"] = "M8.5,4 L4.5,8 L8.5,12 M12.5,4 L8.5,8 L12.5,12",
+        ["ExpandRail"] = "M3.5,4 L7.5,8 L3.5,12 M7.5,4 L11.5,8 L7.5,12",
+
         ["Settings"] =
             "M5.8,8 A2.2,2.2 0 1 1 10.2,8 A2.2,2.2 0 1 1 5.8,8 " +
             "M12.4,8 L14.2,8 M11.11,11.11 L12.38,12.38 M8,12.4 L8,14.2 M4.89,11.11 L3.62,12.38 " +

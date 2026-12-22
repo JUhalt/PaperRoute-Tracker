@@ -128,6 +128,28 @@ internal static class TargetSurfaceCatalog
             State = "deadlines-row",
         },
         // == Insights (#433): Page/Insights ==
+        // The page as a visit shows it over the example, on each of its three
+        // views: Your Journals, Your Routes and the Route Map; and over a
+        // library with no manuscripts (today's empty figures and lines).
+        new TargetSurface("Page/Insights", ExampleLibrary, typeof(PaperRoute.Desktop.Insights.InsightsView), session =>
+            Insights.InsightsSurfaces.Journals(session ?? throw new InvalidOperationException("Page/Insights needs a library.")))
+        {
+            State = "journals",
+        },
+        new TargetSurface("Page/Insights", ExampleLibrary, typeof(PaperRoute.Desktop.Insights.InsightsView), session =>
+            Insights.InsightsSurfaces.Routes(session ?? throw new InvalidOperationException("Page/Insights needs a library.")))
+        {
+            State = "routes",
+        },
+        new TargetSurface("Page/Insights", ExampleLibrary, typeof(PaperRoute.Desktop.Insights.InsightsView), session =>
+            Insights.InsightsSurfaces.Map(session ?? throw new InvalidOperationException("Page/Insights needs a library.")))
+        {
+            State = "map",
+        },
+        new TargetSurface("Page/Insights", null, typeof(PaperRoute.Desktop.Insights.InsightsView), _ => Insights.InsightsSurfaces.Empty())
+        {
+            State = "empty",
+        },
 
         // == Import & Export (#434): Page/ImportExport/... ==
         // The page over the example, at the main window's own height: the example's
@@ -166,6 +188,8 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Page/Manuscript/Submissions", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.SubmissionsSurfaces.Rows) { State = "rows" },
         new TargetSurface("Page/Manuscript/Submissions/SubmissionEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.SubmissionsSurfaces.Editing) { State = "editing" },
         new TargetSurface("Page/Manuscript/Submissions/DecisionEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Decisions.DecisionsSurfaces.Editing) { State = "editing" },
+        new TargetSurface("Page/Manuscript/Submissions/ReviewerCommentEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Responses.ResponsesSurfaces.Editing) { State = "editing" },
+        new TargetSurface("Page/Manuscript/Submissions/ResponseExport", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Responses.ResponsesSurfaces.Exporting) { State = "exporting" },
 
         // == Manuscript, Readiness and Packets (#428): Page/Manuscript/ReadinessPackets/... ==
 
@@ -255,6 +279,21 @@ internal static class TargetSurfaceCatalog
         // for what is due in the example within the default three days.
         new TargetSurface("Window/Main/StartReminder", ExampleLibrary, typeof(Desktop.Shell.NoticeStripView),
             session => Reminders.StartReminderSurfaces.Strip(session ?? throw new InvalidOperationException("Window/Main/StartReminder needs a library."))),
+
+        // == The rail's collapse and Online button (#420, build 5, RAILLOOK): Window/Main ==
+        // The main window's rail over the example, alone: with Online, and
+        // with Working offline and a count on Deadlines. The collapsed rail
+        // draws no text, so RailLookWindowTests sweeps it (Shell\Rail).
+        new TargetSurface("Window/Main", ExampleLibrary, typeof(Border), Shell.Rail.RailSurfaces.Expanded)
+        {
+            State = "rail",
+            Width = Shell.Rail.RailSurfaces.Width,
+        },
+        new TargetSurface("Window/Main", ExampleLibrary, typeof(Border), Shell.Rail.RailSurfaces.WorkingOffline)
+        {
+            State = "rail-working-offline",
+            Width = Shell.Rail.RailSurfaces.Width,
+        },
 
         // == Modal/DeleteManuscript (#423) ==
         // Delete Manuscript (board design BD9a) as a card's Delete... asks it,

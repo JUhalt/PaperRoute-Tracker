@@ -67,7 +67,7 @@ public sealed class PageCatalog
         new(PageKey.Deadlines, "Deadlines", PageKey.Deadlines.Name, 4, RailPlace.Pages, Kept: true, services => new Deadlines.DeadlinesViewModel(services)),
 
         // == Insights (#433) ==
-        BeingBuilt(PageKey.Insights, "Insights", 5, RailPlace.Pages, "#433"),
+        new(PageKey.Insights, Insights.InsightsWords.PageTitle, PageKey.Insights.Name, 5, RailPlace.Pages, Kept: true, services => new Insights.InsightsViewModel(services)),
 
         // == Import & Export (#434) ==
         new(PageKey.ImportExport, ImportExport.ImportExportViewModel.PageTitle, PageKey.ImportExport.Name, 6, RailPlace.Pages, Kept: true, services => new ImportExport.ImportExportViewModel(services)),

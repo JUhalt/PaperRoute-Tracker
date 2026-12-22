@@ -38,23 +38,33 @@
       <TextBlock x:Name="BannerText" Margin="0,4" Text="{Binding BannerText}" />
     </Border>
 
-    <Border x:Name="Rail" Grid.Row="1" Grid.RowSpan="2" Classes="rail-column" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="0">
+    <!-- == The rail's collapse and Online button (#420, build 5, RAILLOOK): the class "collapsed", the toggle, the dot, the tones and the Online menu ==
+         Collapsed, the rail is 60 wide and shows its icons only (Form1.Shell.vb:312-361; Styles\Rail.axaml). -->
+    <Border x:Name="Rail" Grid.Row="1" Grid.RowSpan="2" Classes="rail-column" Classes.collapsed="{Binding IsRailCollapsed}" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="0">
       <Grid RowDefinitions="Auto,*,Auto">
 
         <!-- Brand: the logo, the name, the tagline and the library summary (Form1.Shell.vb:139-213).
              The logo and the name, double-clicked, open About (Form1.Shell.vb:158-177); the logo has today's name and tooltip.
-             The name is read as its text, as a text block's is. -->
-        <Grid Margin="0,0,0,18" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
-          <Image x:Name="RailLogo" Grid.RowSpan="3" Width="30" Height="30" Margin="5,0,8,0" VerticalAlignment="Center"
+             The name is read as its text, as a text block's is. Beside the name, the control that collapses the rail,
+             the rail's first Tab stop as today's (Form1.Shell.vb:196-208); collapsed, it sits under the logo. -->
+        <Grid Margin="0,0,0,18" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto">
+          <Image x:Name="RailLogo" Classes="rail-logo" Width="30" Height="30" VerticalAlignment="Center"
                  Source="/Assets/PaperRoute.png"
                  ToolTip.Tip="Double-click for About PaperRoute"
                  PointerPressed="OnBrandPressed"
                  AutomationProperties.Name="PaperRoute logo. Double-click for About PaperRoute." />
           <TextBlock x:Name="RailBrand" Grid.Column="1" Classes="rail-brand" Text="PaperRoute"
                      PointerPressed="OnBrandPressed" />
-          <TextBlock Grid.Column="1" Grid.Row="1" Margin="0,1,0,0" Classes="rail-tagline" Text="{Binding Tagline}" />
-          <TextBlock x:Name="RailSummary" Grid.Column="1" Grid.Row="2" Margin="0,2,0,0" Classes="rail-summary"
-                     Text="{Binding RailSummary}" IsVisible="{Binding RailSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <Button x:Name="RailToggle" Classes="rail rail-toggle"
+                  Command="{Binding ToggleRailCommand}"
+                  ToolTip.Tip="{Binding RailToggleName}"
+                  AutomationProperties.AutomationId="Rail.Toggle"
+                  AutomationProperties.Name="{Binding RailToggleName}">
+            <Path Classes="rail-glyph" Data="{Binding RailToggleGlyph, Converter={x:Static local:RailGlyphs.ToGeometry}}" />
+          </Button>
+          <TextBlock Grid.Column="1" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,1,0,0" Classes="rail-tagline" Text="{Binding Tagline}" />
+          <TextBlock x:Name="RailSummary" Grid.Column="1" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,2,0,0" Classes="rail-summary"
+                     Text="{Binding RailSummary}" IsVisible="{Binding ShowsRailSummary}" />
         </Grid>
 
         <!-- Pages: one radio group, as today's RailButtons are (Controls\RailItems.vb:231-234), and one Tab stop, the checked page's (shell design 6). -->
@@ -72,8 +82,11 @@
                            AutomationProperties.Name="{Binding AccessibleName}"
                            AutomationProperties.HelpText="{Binding HelpText}">
                 <DockPanel>
-                  <Path DockPanel.Dock="Left" Classes="rail-glyph" Data="{Binding Glyph, Converter={x:Static local:RailGlyphs.ToGeometry}}" />
-                  <Border DockPanel.Dock="Right" Classes="pill warning count rail-badge" IsVisible="{Binding HasCount}">
+                  <Panel DockPanel.Dock="Left" Classes="rail-icon">
+                    <Path Classes="rail-glyph" Data="{Binding Glyph, Converter={x:Static local:RailGlyphs.ToGeometry}}" />
+                    <Ellipse Classes="rail-dot" IsVisible="{Binding ShowsCountDot}" />
+                  </Panel>
+                  <Border DockPanel.Dock="Right" Classes="pill warning count rail-badge" IsVisible="{Binding ShowsCountPill}">
                     <TextBlock Text="{Binding CountText}" />
                   </Border>
                   <TextBlock Classes="rail-label" Text="{Binding Label}" />
@@ -90,8 +103,9 @@
           <ItemsControl x:Name="RailCommands" ItemsSource="{Binding RailCommands}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:RailItemViewModel">
-                <Button Classes="rail" Classes.current="{Binding IsCurrent}"
+                <Button Classes="rail" Classes.current="{Binding IsCurrent}" Classes.success="{Binding IsSuccessTone}" Classes.info="{Binding IsInfoTone}"
                         Command="{Binding Command}"
+                        ContextMenu="{Binding Menu, Converter={x:Static shell:RailMenus.ToContextMenu}}"
                         ToolTip.Tip="{Binding ToolTip}"
                         AutomationProperties.AutomationId="{Binding AutomationId}"
                         AutomationProperties.Name="{Binding AccessibleName}"
