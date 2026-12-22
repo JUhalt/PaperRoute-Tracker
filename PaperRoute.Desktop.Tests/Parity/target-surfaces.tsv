@@ -30,8 +30,8 @@ Page/Library/AuthorsAffiliations	5,13	#430	planned	5a: Library: Authors & Affili
 Page/Library/AuthorsAffiliations/Detail	66,67	#430	planned	5b: Add / Edit Author, reusable (66), Add / Edit Affiliation (67) become a detail panel beside each list
 # == Journals (#431, build 16, JOURNALS) ==
 Page/Journals	6	#431	built	5a: Journals (6) becomes the Journals page: list and selected-journal detail panel
-Page/Journals/Detail	31,32,33,74	#431	built	5b: Edit journal (74) and its tabs (31-33) become the Journals page detail panel	Built with Edit journal (74) and its Journal tab (31); the checklist (32) and facts (33) tabs join the panel with their own items.
-Page/Journals/Detail/ListRows	75,76	#431	planned	5b: Add / Edit Requirement (75), Add / Edit Metric (76) become rows of the detail panel's two lists
+Page/Journals/Detail	31,32,33,74	#431	built	5b: Edit journal (74) and its tabs (31-33) become the Journals page detail panel	Built with Edit journal (74) and its Journal tab (31); the checklist (32) and facts (33) tabs joined the panel as its Readiness Checklist and Facts and Metrics sections (JOURNALROWS).
+Page/Journals/Detail/ListRows	75,76	#431	built	5b: Add / Edit Requirement (75), Add / Edit Metric (76) become rows of the detail panel's two lists
 # == Deadlines (#432, build 17, DEADLINES) ==
 Page/Deadlines	7	#432	built	5a: Deadlines (7) stays the Deadlines page	Export Calendar... (part of 7) built with DEADLINEREMIND, through the system's save picker; Add and Edit Reminder (50) and Mark Published (46) have rows of their own.
 Page/Deadlines/Postpone	49	#432	built	5b: Postpone / Set Deadline (49) becomes inline editing in the Deadlines row

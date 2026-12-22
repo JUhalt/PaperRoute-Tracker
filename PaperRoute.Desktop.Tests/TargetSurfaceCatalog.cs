@@ -76,6 +76,14 @@ internal static class TargetSurfaceCatalog
             State = "edit",
         },
 
+        // == Journals, the checklist and metric rows (#431, build 16, JOURNALROWS): Page/Journals/Detail/ListRows ==
+        // The panel on the example's journal with a checklist, a new
+        // requirement row open and one of its metrics open for editing.
+        new TargetSurface("Page/Journals/Detail/ListRows", ExampleLibrary, typeof(PaperRoute.Desktop.Journals.JournalsView), Journals.JournalRowsSurfaces.View)
+        {
+            State = "rows",
+        },
+
         // == Deadlines (#432): Page/Deadlines/... ==
         // The page as a visit begins on the example (its four groups); and the
         // date choices of Postpone open in the reminder due today.

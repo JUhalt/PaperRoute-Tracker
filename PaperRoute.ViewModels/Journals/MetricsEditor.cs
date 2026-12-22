@@ -36,6 +36,10 @@ public sealed partial class MetricsEditor : ObservableObject
     public const string EditText = "Edit";
     public const string RemoveText = "Remove";
     public const string DoraLinkText = "About journal metrics (DORA)";
+
+    // Today's card ends this line "Refresh Facts... checks again."; that
+    // sentence sends a person to a button the page does not have yet, and
+    // comes back with the button in #422's look-up.
     public const string StaleLine = "Checked over a year ago; it may be out of date.";
 
     // The metric's fields (JournalMetricForm.vb:84-150): its intro, labels

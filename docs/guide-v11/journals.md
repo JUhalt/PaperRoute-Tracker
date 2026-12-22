@@ -1,6 +1,6 @@
 ﻿## Journals
 
-The Journals page keeps the journals you submit to, once, for every manuscript: their names, publishers, ISSNs, links and notes. PaperRoute stores links only, never publisher passwords or credentials. Open it from **Journals** on the rail.
+The Journals page keeps the journals you submit to, once, for every manuscript: their names, publishers, ISSNs, links and notes, the readiness checklist each journal asks for, and the facts and metrics you keep about it. PaperRoute stores links only, never publisher passwords or credentials. Open it from **Journals** on the rail.
 
 Each visit begins the same way: every journal, an empty search, and none selected.
 
@@ -27,6 +27,34 @@ The first problem found is shown under its box, and the keyboard goes there. Not
 When you change a journal's ISSNs, PaperRoute forgets the OpenAlex and DOAJ records it had found for the old ones. The journal's submission checklist and saved facts are kept.
 
 **Cancel**, or **Esc** in the panel, drops your changes. While the panel holds changes you have not saved, the list, the search, **Add Journal** and **Delete** wait. If you try to leave the page, PaperRoute stays and asks you to **Save** or **Discard** them first.
+
+### The readiness checklist
+
+Under a journal's fields, **Readiness Checklist** lets you build the list of things the journal asks for, such as a cover letter or a data availability statement, once for every manuscript you send there. New manuscript readiness profiles copy these requirements as snapshots, so changing the list later does not rewrite earlier preparations.
+
+Each requirement is one row: **Required** or **Optional**, its category (**General** when it has none), its title, and its instructions under it ("No additional instructions." when there are none). A requirement that began as an AI suggestion says so, and says where it came from.
+
+- **Add Requirement** opens a new row at the end with the keyboard in **Requirement title**. Fill in **Requirement title**, **Category**, **Instructions / details**, and **Importance** (**Required (otherwise optional)**, checked at first), then press **Enter** or choose **Keep**. A requirement needs a title: PaperRoute says "Enter a short requirement title, such as Anonymous manuscript or Cover letter."
+- **Edit** opens a requirement's row. **Enter** or **Keep** keeps what you typed; **Esc** or **Cancel** drops it.
+- **Remove** asks "Remove '...' from this reusable journal template?"; **No** is the default and changes nothing. Manuscript readiness profiles keep their saved snapshot of the requirement.
+- **↑** and **↓** move a requirement up or down the list.
+
+The rows are part of the journal: **Save** writes them with its fields, in the order shown, and **Cancel** drops every change. If a row is still open when you save, PaperRoute keeps it first, as **Enter** would; a requirement with no title stops the save there.
+
+### Facts and metrics
+
+Under the checklist, **Facts and Metrics** shows what PaperRoute knows about the journal, each fact with where it came from:
+
+- **From open indexes**: facts looked up in DOAJ and OpenAlex, with the date they were checked;
+- **Entered by you**: metrics you looked up yourself, such as the Journal Impact Factor or CiteScore, with their year.
+
+Hover over a metric's name or value to read what it measures; a screen reader reads the same description. The lines under the list say where the facts came from, and mark facts checked over a year ago as possibly out of date.
+
+- **Add Metric** opens a new row. Choose the **Metric**; its definition and a **Where it's published** link appear under it, and **Source** fills in with where it is usually published unless you typed your own. Enter the **Value** exactly as its publisher reports it, the **Year** (last year at first), and, if you like, **Where you found it**. For **Other metric**, also give its **Name**. **Keep** stays off until the metric has a value and a source; **Enter** keeps it, **Esc** drops it. A link that is not a full http:// or https:// address is refused with "Where you found it must be a valid http:// or https:// address."
+- **Edit** opens a metric you entered; looked-up facts are not edited.
+- **Remove** takes any fact off. A looked-up fact comes back with the next look-up.
+
+Like the checklist, the facts are saved with the journal's **Save**. PaperRoute never combines metrics into one score; **About journal metrics (DORA)** explains why. Looking a journal up in DOAJ and OpenAlex (**Look Up Facts...**) comes with the online features in a later Preview.
 
 ### Add a journal
 
