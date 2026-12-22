@@ -4,8 +4,8 @@ Choose **Settings** at the foot of the rail to change how PaperRoute looks and w
 
 - **General**: appearance, the File Drawer suggestion, updates, and Backup and Restore;
 - **Attention & reminders**: the Needs Attention thresholds and startup reminders;
-- **Online services**: Work offline and each online service (see **Online Services and Working Offline**); and
-- **AI assistant**: the optional assistant (see **AI Assistant**).
+- **Online services**: Work offline, each online service, and the optional OpenAlex key; and
+- **AI assistant**: the optional assistant, its keys, and **Test Connection**.
 
 The **Online** button above **Settings** in the rail opens the page on its **Online services** tab.
 
@@ -51,3 +51,43 @@ A line by the buttons says what the last one did, or why it could not.
 - **Include upcoming reminders** a number of days ahead, from 0 to 30 (3 at first).
 
 Notifications are optional. The Deadlines page remains available even if Windows (on Linux and macOS, the system) suppresses notifications.
+
+<!-- == Online services and AI assistant (#435, build 20, SETTINGSONLINE) == -->
+
+### Online services
+
+You can work without the internet at all, choose which online services PaperRoute may use, and add an OpenAlex key of your own. The update check at startup is the only request PaperRoute makes by itself; every other service is used only when you choose its command.
+
+- To stop every online service, update checks included, check **Work offline** and choose **Save**. The rail then shows **Working offline**. The services' own switches are dimmed and keep their choices for when you turn it off. **Work Offline** on the rail's **Online** button is the same setting; it takes effect at once, and this tab follows it.
+- To turn off one service, clear its check box and choose **Save**. Under each service's name you can read what it **contacts**, what it **sends**, and **when**. With the update check turned off, or while Work offline is on, **Check for updates when PaperRoute starts** on the General tab is dimmed.
+- The AI assistant's two services are listed with what they send, but have no check box here: you turn the assistant on under **AI assistant**.
+
+A service added in a later version starts on and appears here, with what it sends. If PaperRoute can't read its settings file, it works offline and this tab says so, until you review your choices and choose **Save**.
+
+**OpenAlex key** (optional): a free key raises OpenAlex's daily allowance.
+
+1. Choose **Add Key...**. A panel opens under the button; its link opens the page at openalex.org where you copy your key.
+2. Paste the key. It shows as dots; check **Show** to read it while the panel is open. If the text can't be a key, such as two words, the panel says so and **Add Key** stays dimmed.
+3. Choose **Add Key**, or press **Enter**. The line beside the button now says **Will be added when you save**. **Cancel** or **Escape** closes the panel without adding anything.
+4. Choose **Save**. The line says **Added**.
+
+**Replace Key...** and **Remove Key** work the same way and also wait for **Save**; **Cancel** at the foot of the page, or **Discard**, drops the change. Once added, a key is never shown again.
+
+PaperRoute keeps each key encrypted on this computer: for your Windows account on Windows, and with a key held in your login keychain on a Mac or in your desktop's keyring on Linux. If the key can't be kept, for instance because the keyring is locked, PaperRoute says so and saves the rest of your settings. A key is never written to the settings file, your library, backups, exports, or Diagnostics. After moving to another computer, add your keys again.
+
+### AI assistant
+
+You can turn on the optional AI assistant, choose where it runs, add its key, and test the connection before you save. It is off until you turn it on. In this Preview the assistant's own commands are still to come; these settings are the ones PaperRoute 1.0 uses too.
+
+1. Check **Turn on the AI assistant**. The line under it says what that means: each window shows what it will send before sending, and nothing changes until you accept a suggestion.
+2. Choose where it runs:
+   - **Claude (Anthropic), with your own key.** Type a **Model**, or pick one from the list beside the box, then choose **Add Claude Key...** and paste your key in the panel, as for the OpenAlex key. **Get a key from Anthropic** opens the page that gives one. Anthropic charges your account for what the assistant uses.
+   - **Another server, or a model on this computer (OpenAI-compatible).** Enter its **Address**, such as `http://localhost:11434/v1`, and its **Model**, such as `llama3.1`. The line under the address says whether anything leaves this computer. http works only for a server on this computer; use https for a server elsewhere. The **Server key** is optional and is sent only to the address you added it for: if you change the address, **Save** removes the key.
+3. To check the setup before saving, choose **Test Connection**. The line under the button says what a test sends, which is never your text, and the line under that says what it found: whether the key was accepted, and whether the service has your model. For Claude it also fills the list of models with the ones your account can use. A test saves nothing.
+4. Choose **Save**. If the assistant is on but its address or model is missing or can't be used, Save selects this tab, says what to enter, and saves nothing.
+
+While Work offline is on, the assistant can't be used and **Test Connection** is dimmed, a model on this computer included. You can still change the setup.
+
+**Forget Don't Ask Again Choices** makes PaperRoute ask again before each feature sends to a service elsewhere. The line under it says how many choices are saved. It takes effect when you choose **Save**.
+
+In a read-only snapshot, both tabs say that nothing changed here is saved, and keys can't be added or removed.
