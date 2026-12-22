@@ -381,6 +381,9 @@ public sealed class RailLookWindowTests : StorageCheckedTests
 
     private static string RailLook(BoardWindow board)
     {
+        // An item's face fades to its new color, so the colors are read once
+        // no fade runs (here, in Mark and in OnlineLook).
+        Easing.WaitUntilSteady(board.Window);
         Window window = board.Window;
         Border rail = window.FindControl<Border>("Rail")!;
         Button toggle = Item<Button>(window, "Rail.Toggle");
@@ -411,6 +414,7 @@ public sealed class RailLookWindowTests : StorageCheckedTests
 
     private static string Mark(BoardWindow board)
     {
+        Easing.WaitUntilSteady(board.Window);
         string checkedItems = string.Join(", ", s_items.Take(6).Select(id => Item<RadioButton>(board.Window, id)).Where(item => item.IsChecked == true).Select(AutomationProperties.GetName));
         RadioButton library = Item<RadioButton>(board.Window, "Rail.Library");
         return $"{checkedItems} checked, face {BoardWindow.TokenOf(library, Face(library).Background, "AccentMutedBackgroundBrush")}";
@@ -428,6 +432,7 @@ public sealed class RailLookWindowTests : StorageCheckedTests
 
     private static string OnlineLook(BoardWindow board, Button online)
     {
+        Easing.WaitUntilSteady(board.Window);
         ShapePath glyph = online.GetVisualDescendants().OfType<ShapePath>().Single();
         TextBlock label = online.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("rail-label"));
         IBrush? face = Face(online).Background;
