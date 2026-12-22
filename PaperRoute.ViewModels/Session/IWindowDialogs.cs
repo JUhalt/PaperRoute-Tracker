@@ -107,6 +107,17 @@ public interface IWindowDialogs
     // Responses", Markdown and Text files, the name given, asking before it
     // replaces a file. The path, or null for none chosen.
     Task<string?> ChooseReviewerResponsesFileAsync(string suggestedName) => Task.FromResult<string?>(null);
+
+    // == Export: Publication & CV, BibTeX, RIS, Excel and the import template's save picker (#434, build 19, EXPORT) ==
+
+    // The system's save picker for an export, with today's title, name and
+    // filter (ImportExport.ExportPicker), asking before it replaces a file.
+    // The path, or null for none chosen.
+    Task<string?> ChooseExportFileAsync(ImportExport.ExportPicker picker)
+    {
+        ArgumentNullException.ThrowIfNull(picker);
+        return Task.FromResult<string?>(null);
+    }
 }
 
 // The dialogs of no window: every member's body, so every answer is Cancel.

@@ -159,6 +159,20 @@ internal static class TargetSurfaceCatalog
             Height = 840,
         },
 
+        // The Export panel open on the example (#434, build 19, EXPORT):
+        // Publication & CV Export as it opens (Published only, CV section,
+        // Plain text, its preview), and the BibTeX choice of every record.
+        new TargetSurface("Page/ImportExport/Export", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.ExportSurfaces.Publication)
+        {
+            State = "publication",
+            Height = 840,
+        },
+        new TargetSurface("Page/ImportExport/Export", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.ExportSurfaces.BibTeX)
+        {
+            State = "bibtex",
+            Height = 840,
+        },
+
         // == Manuscript, the frame (#424): Page/Manuscript, Page/Manuscript/Missing ==
         new TargetSurface("Page/Manuscript", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.Edited) { State = "edited" },
         new TargetSurface("Page/Manuscript/Missing", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.ManuscriptSurfaces.Missing),
