@@ -549,11 +549,11 @@ public sealed partial class ReviewerResponsesList : ObservableObject
     }
 
     // Off while any editor of the section is open, the Overview's revision
-    // deadline editor included, so that opening one never drops what was
-    // typed into another.
+    // deadline editor and a requirement's notes (READINESS) included, so
+    // that opening one never drops what was typed into another.
     private bool CanOpen() =>
         CanChange && _submissionId is not null && Editor is null && Export is null &&
-        !_section.IsEditing && !_section.IsEditingDeadline && !_section.Decisions.IsEditing && !_section.IsOverviewDeadlineEditing;
+        !_section.IsEditing && !_section.IsEditingDeadline && !_section.Decisions.IsEditing && !_section.IsOverviewDeadlineEditing && !_section.IsReadinessEditing;
 
     private bool CanAdd() => CanOpen() && Submission() is { } submission && (submission.Decisions ?? []).Any(decision => decision is not null);
 

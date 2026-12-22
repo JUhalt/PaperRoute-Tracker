@@ -30,7 +30,7 @@ The line over the list counts the required items resolved, how many of them are 
 
 Select a requirement and choose **Notes...**. The notes open in place of the box under the list, with the requirement and its instructions over them. Type your notes and choose **Save Notes**, or press **Enter**; to start a new line, hold **Shift** and press **Enter**. **Cancel**, or **Esc**, leaves the notes as they were.
 
-While the notes are open, the list, the journal profile and the section's other buttons wait. **Notes...** itself waits while an editor of the **Submissions** section or the revision deadline editor of the **Overview** is open.
+While the notes are open, the list, the journal profile and the section's other buttons wait. The editors of the **Submissions** section and the revision deadline editor of the **Overview** wait too, and **Notes...** waits while one of them is open: one editor at a time.
 
 ### When the journal's list changes
 

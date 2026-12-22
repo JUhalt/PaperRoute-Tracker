@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.Input;
 using ManuscriptPipeline.Models;
 using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Tests.Board;
@@ -686,8 +687,8 @@ public sealed class ReadinessSectionTests : StorageCheckedTests
 
     // One inline editor at a time: Notes... is off while an editor of the
     // Submissions section or the Overview's revision deadline editor is
-    // open, and on again when it closes; the frame says when the notes are
-    // open (IsReadinessEditing), for the editors that wait for them.
+    // open, and on again when it closes; and those editors wait for the
+    // notes the same way, their buttons told when the notes open and close.
     [TestMethod]
     public async Task TheNotesWaitForTheOtherEditors()
     {
@@ -720,11 +721,45 @@ public sealed class ReadinessSectionTests : StorageCheckedTests
 
         Assert.IsFalse(overview.RevisionDeadline.IsEditing);
         Assert.IsFalse(page.Frame.IsReadinessEditing);
+
+        // The other way round: every button that opens an editor there, with a decision selected.
+        submissions.Decisions.SelectedRow = submissions.Decisions.Rows[0];
+        (string Name, IRelayCommand Command)[] others =
+        [
+            ("Record Submission...", submissions.RecordCommand),
+            ("Edit submission", submissions.EditCommand),
+            ("Add decision", submissions.Decisions.AddCommand),
+            ("Edit decision", submissions.Decisions.EditCommand),
+            ("Add comment", submissions.Responses.AddCommand),
+            ("the revision deadline", overview.RevisionDeadline.OpenCommand),
+        ];
+        string[] onBefore = [.. others.Where(other => other.Command.CanExecute(null)).Select(other => other.Name)];
+        CollectionAssert.AreEqual(others.Select(other => other.Name).ToArray(), onBefore, "Only these are on with no editor open: " + string.Join(", ", onBefore));
+        var told = new HashSet<string>();
+        foreach ((string name, IRelayCommand command) in others)
+        {
+            command.CanExecuteChanged += (_, _) => told.Add(name);
+        }
+
         page.Section.EditNotesCommand.Execute(null);
+
         Assert.IsNotNull(page.Section.Editor);
         Assert.IsTrue(page.Frame.IsReadinessEditing);
+        string[] onBeside = [.. others.Where(other => other.Command.CanExecute(null)).Select(other => other.Name)];
+        Assert.IsEmpty(onBeside, "On beside the notes: " + string.Join(", ", onBeside));
+        Assert.HasCount(others.Length, told, "Told that the notes opened: " + string.Join(", ", told));
+        submissions.RecordCommand.Execute(null);
+        submissions.Decisions.AddCommand.Execute(null);
+        overview.RevisionDeadline.OpenCommand.Execute(null);
+        Assert.IsTrue(submissions.IsListEnabled, "An editor of the Submissions section opened beside the notes.");
+        Assert.IsFalse(overview.RevisionDeadline.IsEditing, "The revision deadline editor opened beside the notes.");
+        told.Clear();
+
         page.Section.Editor!.CancelCommand.Execute(null);
+
         Assert.IsFalse(page.Frame.IsReadinessEditing);
+        CollectionAssert.AreEqual(onBefore, others.Where(other => other.Command.CanExecute(null)).Select(other => other.Name).ToArray(), "A button stayed off after the notes closed.");
+        Assert.HasCount(others.Length, told, "Told that the notes closed: " + string.Join(", ", told));
     }
 
     // On a library that saves nothing, nothing that changes the record is

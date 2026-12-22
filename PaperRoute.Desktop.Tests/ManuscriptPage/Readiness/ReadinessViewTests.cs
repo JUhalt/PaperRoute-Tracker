@@ -108,11 +108,13 @@ public sealed class ReadinessViewTests : StorageCheckedTests
             texts["details with profile"] = window.Part<SelectableTextBlock>("RequirementDetails").Text ?? string.Empty;
             texts["tab summary with profile"] = window.Part<TextBlock>("TabSummary").Text ?? string.Empty;
             string[] second = [.. ProfileButtons.Where(name => window.Part<Button>(name).IsEffectivelyEnabled)];
+            Easing.WaitUntilSteady(window.Window);
             Pictures.Save(window.Window, "page-manuscript-readiness-checklist-" + theme.ToLowerInvariant(), TestContext);
 
             Click(window, window.Part<Button>("EditNotes"));
             string[] parts = [.. NotesParts.Where(name => Shown(window, name))];
             bool details = window.Part<Border>("DetailsPane").IsEffectivelyVisible;
+            Easing.WaitUntilSteady(window.Window);
             Pictures.Save(window.Window, "page-manuscript-readiness-notes-" + theme.ToLowerInvariant(), TestContext);
             return (texts, first, open, chosen, box, lines, spoken, second, parts, details);
         });
@@ -327,6 +329,7 @@ public sealed class ReadinessViewTests : StorageCheckedTests
                 }
             }
 
+            Easing.WaitUntilSteady(window.Window);
             Pictures.Save(window.Window, "page-manuscript-readiness-checklist-960x680", TestContext);
             return (found.ToArray(), lines.Count, lines.Count(line => line.TextLayout.TextLines.Count > 1));
         });

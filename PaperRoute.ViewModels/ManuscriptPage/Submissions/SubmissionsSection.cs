@@ -696,8 +696,12 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
 
     // Off while any editor is open, so that opening one never drops what
     // was typed into another; the Overview's revision deadline editor too
-    // (DECISIONS), so that two editors never hold one decision.
-    private bool CanOpenEditor() => CanChange && !IsEditing && !IsEditingDeadline && !Decisions.IsEditing && !Responses.IsEditing && !Responses.IsExporting && !IsOverviewDeadlineEditing;
+    // (DECISIONS), so that two editors never hold one decision; and a
+    // requirement's notes (READINESS).
+    private bool CanOpenEditor() => CanChange && !IsEditing && !IsEditingDeadline && !Decisions.IsEditing && !Responses.IsEditing && !Responses.IsExporting && !IsOverviewDeadlineEditing && !IsReadinessEditing;
+
+    // The Readiness & Packets section's notes editor is open (READINESS).
+    internal bool IsReadinessEditing => _frame.IsReadinessEditing;
 
     // The Overview's revision deadline editor is open (DECISIONS).
     internal bool IsOverviewDeadlineEditing => _frame.Sections?.OfType<OverviewSection>().FirstOrDefault()?.IsEditingRevisionDeadline == true;
@@ -812,6 +816,15 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     // The decision editor opened or closed: the list and the section's
     // buttons follow it.
     internal void DecisionEditorChanged()
+    {
+        OnPropertyChanged(nameof(IsListEnabled));
+        NotifyCommands();
+    }
+
+    // The Readiness & Packets section's notes editor opened or closed
+    // (READINESS): the section's buttons follow it, and the Overview's
+    // revision deadline button, which follows IsListEnabled.
+    internal void ReadinessEditorChanged()
     {
         OnPropertyChanged(nameof(IsListEnabled));
         NotifyCommands();

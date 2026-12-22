@@ -34,8 +34,9 @@ namespace PaperRoute.ViewModels.ManuscriptPage.Readiness;
 // every command that changes the record is off and says why (WhyNoWrite);
 // Open Submission Portal, which changes nothing, stays. The notes editor
 // does not open while an editor of the Submissions section or the Overview's
-// revision deadline editor is open, and while it is open the section's
-// lists and its other commands are off, as the window was modal.
+// revision deadline editor is open, nor they while it is open
+// (ManuscriptEditorViewModel.IsReadinessEditing), and while it is open the
+// section's lists and its other commands are off, as the window was modal.
 //
 // The Packets part (the Submission Packet Vault, target map row 81) and
 // Draft Cover Letter... (the assistant's, #422) are not here: PACKETS and
@@ -152,8 +153,10 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     // An editor of another section is open: a submission, a decision, a
     // reviewer comment or the Overview's revision deadline.
     private bool OtherEditorOpen =>
-        _frame.Sections?.OfType<SubmissionsSection>().FirstOrDefault() is { IsListEnabled: false } ||
+        Submissions is { IsListEnabled: false } ||
         _frame.Sections?.OfType<OverviewSection>().FirstOrDefault()?.IsEditingRevisionDeadline == true;
+
+    private SubmissionsSection? Submissions => _frame.Sections?.OfType<SubmissionsSection>().FirstOrDefault();
 
     public void Attach(WorkingCopy copy)
     {
@@ -556,6 +559,7 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
         OnPropertyChanged(nameof(DetailsText));
         RaisePendingChanged();
         NotifyCommands();
+        Submissions?.ReadinessEditorChanged();
     }
 
     private void RaisePendingChanged()
