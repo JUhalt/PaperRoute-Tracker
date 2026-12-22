@@ -236,6 +236,77 @@ public sealed class PageLookTests : StorageCheckedTests
         });
     }
 
+    // Reviewer Responses' commands are over their list, as Editorial History's
+    // and Correspondence's are, and in view once the tab is.
+    [TestMethod]
+    public void ReviewerResponsesCommandsAreOverTheirList()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = ResponsesSurfaces.WithComments(session);
+        Headless.Run(() =>
+        {
+            using PageWindow window = ShowSubmissions(session, paper);
+            ShowTab(window, "ReviewerResponsesTab");
+            var findings = new List<string>();
+            double list = window.Part<ListBox>("ResponseList").TranslatePoint(default, window.Window)!.Value.Y;
+            foreach (string name in new[] { "AddResponseButton", "EditResponseButton", "RemoveResponseButton", "MoveUpResponseButton", "MoveDownResponseButton" })
+            {
+                Button button = window.Part<Button>(name);
+                double foot = button.TranslatePoint(new Point(0, button.Bounds.Height), window.Window)!.Value.Y;
+                if (foot > list)
+                {
+                    findings.Add(string.Create(CultureInfo.InvariantCulture, $"{name} is {foot - list:0.#} below the list's top."));
+                }
+
+                InView(findings, window.Board, button);
+            }
+
+            Pictures.Save(window.Window, "look-responses", TestContext);
+            Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
+            return true;
+        });
+    }
+
+    // Correspondence: Link Files..., Copy to Library... and + Add Item stay
+    // where they are when an item with a file and a source is chosen; that
+    // item's own commands are on one line of their own, over the list.
+    [TestMethod]
+    public void CorrespondencesAddCommandsStayWhereTheyAre()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = CorrespondenceSurfaces.WithSubmission(session);
+        JournalSubmission latest = CorrespondenceSurfaces.Latest(paper);
+        latest.Correspondence.Add(new CorrespondenceItem
+        {
+            Title = "Decision letter",
+            ItemDate = LargeLibraryFixture.Today,
+            LocalFilePath = Path.Combine(_root, "letter.txt"),
+            SourceUrl = "https://journal.example.org/letters/9",
+        });
+        Headless.Run(() =>
+        {
+            using PageWindow window = ShowSubmissions(session, paper);
+            ShowTab(window, "CorrespondenceTab");
+            var section = (SubmissionsSection)window.Page.SelectedSection!;
+            section.Correspondence.SelectedRow = null;
+            Settle(window.Board);
+            string[] adds = ["LinkCorrespondenceFilesButton", "CopyCorrespondenceFilesButton", "AddCorrespondenceButton"];
+            Point[] before = [.. adds.Select(name => Place(window, name))];
+            double listBefore = Place(window, "CorrespondenceListBox").Y;
+            section.Correspondence.SelectedRow = section.Correspondence.Rows[0];
+            Settle(window.Board);
+            Assert.AreEqual(listBefore, Place(window, "CorrespondenceListBox").Y, "The list stays under the pointer, for a double-click.");
+            Point[] after = [.. adds.Select(name => Place(window, name))];
+            CollectionAssert.AreEqual(before, after, "The commands that add stay where they are.");
+            Assert.HasCount(1, after.Select(point => point.Y).Distinct().ToList(), "They are on one line.");
+            Point[] item = [.. new[] { "OpenCorrespondenceFileButton", "OpenCorrespondenceSourceButton", "EditCorrespondenceButton", "RemoveCorrespondenceButton" }.Select(name => Place(window, name))];
+            Assert.HasCount(1, item.Select(point => point.Y).Distinct().ToList(), "The item's commands are on one line.");
+            Assert.IsLessThan(Place(window, "CorrespondenceListBox").Y, item[0].Y, "They are over the list.");
+            Pictures.Save(window.Window, "look-correspondence", TestContext);
+            return true;
+        });
+    }
+
     private static double Natural(TextBlock cell)
     {
         var probe = new TextBlock { Text = cell.Text, FontFamily = cell.FontFamily, FontSize = cell.FontSize, FontWeight = cell.FontWeight };
