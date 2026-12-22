@@ -124,7 +124,9 @@
           <TextBlock x:Name="NothingLine" Classes="journals-line" TextWrapping="Wrap"
                      Text="{Binding NothingLine}"
                      IsVisible="{Binding !IsDetailOpen}" />
-          <ScrollViewer x:Name="DetailScroller" IsVisible="{Binding IsDetailOpen}"
+          <!-- The fields scroll; Save, Cancel and the line that says something is unsaved stay in view under them. -->
+          <Grid x:Name="DetailOpen" RowDefinitions="*,Auto" IsVisible="{Binding IsDetailOpen}">
+          <ScrollViewer x:Name="DetailScroller"
                         HorizontalScrollBarVisibility="Disabled">
             <StackPanel x:Name="DetailFields" Spacing="4" Margin="0,0,12,0" Grid.IsSharedSizeScope="True">
               <TextBlock x:Name="DetailHeading" Classes="journals-heading"
@@ -512,6 +514,13 @@
                       Command="{Binding Editor.Metrics.OpenDoraCommand}"
                       AutomationProperties.AutomationId="DoraLink" />
 
+            </StackPanel>
+          </ScrollViewer>
+            <StackPanel x:Name="DetailFoot" Grid.Row="1" Spacing="4" Margin="0,8,0,0">
+              <TextBlock x:Name="UnsavedLine" Classes="journals-line" TextWrapping="Wrap"
+                         Text="{Binding UnsavedLine}"
+                         IsVisible="{Binding HasUnsavedLine}"
+                         AutomationProperties.LiveSetting="Polite" />
               <StackPanel x:Name="DetailButtons" Classes="journals-buttons">
                 <Button x:Name="SaveJournal" Classes="primary"
                         Content="Save"
@@ -526,7 +535,7 @@
                         AutomationProperties.AutomationId="CancelJournal" />
               </StackPanel>
             </StackPanel>
-          </ScrollViewer>
+          </Grid>
         </Panel>
       </Border>
     </Grid>

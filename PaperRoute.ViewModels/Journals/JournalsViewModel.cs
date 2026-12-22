@@ -68,6 +68,10 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
     // An author library the load could not read is never written over.
     public const string UnreadableLine = "PaperRoute could not read the journal library, so journals cannot be changed here.";
 
+    // What the panel says over Save and Cancel while something is unsaved.
+    public const string UnsavedChangesLine = "Unsaved changes. Save keeps them. Cancel returns to the saved journal.";
+    public const string UnsavedNewLine = "Unsaved changes. Save adds the journal. Cancel drops it.";
+
     // The notice a leave with unsaved changes shows, and its two buttons.
     public const string UnsavedNoticeKey = "Journals.Unsaved";
     public const string UnsavedNotice = "Your changes to this journal are not saved. Save them, or discard them, before you leave Journals.";
@@ -161,6 +165,13 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
 
     // The panel shows fields: a new journal, or the one selected.
     public bool IsDetailOpen => IsAdding || Selected() is not null;
+
+    // Over the panel's Save and Cancel while something is not saved, a
+    // requirement or a metric kept with Enter included: the manuscript
+    // page's bar, in this page's own words.
+    public string UnsavedLine => !IsDetailOpen || !Editor.IsEdited ? string.Empty : IsAdding ? UnsavedNewLine : UnsavedChangesLine;
+
+    public bool HasUnsavedLine => UnsavedLine.Length > 0;
 
     public string NothingLine => IsDetailOpen ? string.Empty : JournalCount == 0 ? NothingInLibrary : NothingSelected;
 
@@ -598,7 +609,7 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
         Editor.IsReadOnly = !IsReadable || !LibraryWrites.MayWrite(_services.Session) || IsSaving;
         Editor.Requirements.CanChange = MayChange && IsDetailOpen;
         Editor.Metrics.CanChange = MayChange && IsDetailOpen;
-        foreach (string name in (string[])[nameof(CountLine), nameof(JournalCount), nameof(ListLine), nameof(HasListLine), nameof(WhyNotLine), nameof(HasWhyNotLine), nameof(MayChange), nameof(IsListEnabled), nameof(IsDetailOpen), nameof(NothingLine), nameof(DetailHeading), nameof(UsageLine), nameof(HomepageReason), nameof(PortalReason), nameof(IsReadable)])
+        foreach (string name in (string[])[nameof(CountLine), nameof(JournalCount), nameof(ListLine), nameof(HasListLine), nameof(WhyNotLine), nameof(HasWhyNotLine), nameof(MayChange), nameof(IsListEnabled), nameof(IsDetailOpen), nameof(NothingLine), nameof(DetailHeading), nameof(UsageLine), nameof(HomepageReason), nameof(PortalReason), nameof(IsReadable), nameof(UnsavedLine), nameof(HasUnsavedLine)])
         {
             OnPropertyChanged(name);
         }
