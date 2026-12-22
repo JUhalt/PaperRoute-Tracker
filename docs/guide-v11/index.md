@@ -34,3 +34,7 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 <!-- == Library, Authors & Affiliations (#430, build 15, LIBAUTHORS): authors-affiliations.md == -->
 
 - [Authors & Affiliations](authors-affiliations.md)
+
+<!-- == Journal shortlist (#424, build 9, SHORTLIST): shortlist.md == -->
+
+- [Journal shortlist](shortlist.md)
