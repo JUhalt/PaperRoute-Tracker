@@ -35,7 +35,7 @@
             RowDefinitions="Auto,*,Auto,Auto"
             IsVisible="{Binding HasChoices}">
         <TextBlock x:Name="IncludeHeading" Grid.Row="0" Classes="report-include" Text="{Binding IncludeText}" />
-        <ListBox x:Name="ReportChoices" Grid.Row="1" Classes="report-choices"
+        <view:ReportChoiceList x:Name="ReportChoices" Grid.Row="1" Classes="report-choices"
                  ItemsSource="{Binding Choices}"
                  SelectedItem="{Binding SelectedChoice, Mode=TwoWay}"
                  SelectionMode="Single"
@@ -48,16 +48,16 @@
           </ListBox.Styles>
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="rep:ReportChoice">
-              <!-- The row takes the click and the keyboard; the box shows and says the check. The title is a text of its own, so an underscore in it shows and marks no access key. -->
+              <!-- The row takes the click and the keyboard and says the check to a screen reader (ReportChoiceList); the box shows it. The title is a text of its own, so an underscore in it shows and marks no access key. -->
               <CheckBox Classes="report-choice"
                         IsChecked="{Binding IsChosen, Mode=OneWay}"
                         Focusable="False" IsTabStop="False" IsHitTestVisible="False"
-                        AutomationProperties.Name="{Binding Title}">
+                        AutomationProperties.Name="{Binding Title}" AutomationProperties.AccessibilityView="Raw">
                 <TextBlock Text="{Binding Title}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
               </CheckBox>
             </DataTemplate>
           </ListBox.ItemTemplate>
-        </ListBox>
+        </view:ReportChoiceList>
         <CheckBox x:Name="IncludeDeadlinesBox" Grid.Row="2" Classes="report-choice report-deadlines"
                   IsChecked="{Binding IncludeDeadlines, Mode=TwoWay}"
                   Content="{Binding IncludeDeadlinesText}"

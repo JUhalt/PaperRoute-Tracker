@@ -4,6 +4,7 @@ using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.ManuscriptPage.NewManuscript;
 using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.ManuscriptPage.Overview;
+using PaperRoute.ViewModels.ManuscriptPage.Route;
 using PaperRoute.ViewModels.Reports;
 using PaperRoute.ViewModels.Shell;
 using static PaperRoute.Desktop.Tests.Board.Papers;
@@ -574,6 +575,27 @@ public sealed class ReportPanelTests : StorageCheckedTests
             "The More menu was not told as the work began and ended.");
         Assert.IsTrue(opened, "Route Report... stayed off after the work ended.");
         Assert.IsFalse(keptForAnother, "Another manuscript shows the last one's report.");
+    }
+
+    // The report closes with the page: leaving for the Board ends it, and the
+    // same manuscript opened again at its Route shows the route.
+    [TestMethod]
+    public async Task LeavingTheManuscriptPageClosesTheRouteReport()
+    {
+        Manuscript paper = Paper("Left").With(Submission(40));
+        var harness = new ReportHarness([paper]);
+        ReportPanelViewModel panel = await harness.OpenRoute(paper);
+        RouteSection route = harness.Route;
+
+        Assert.IsTrue(await harness.Navigator.GoAsync(new PageRequest(PageKey.Board)));
+        bool closed = route.Report is null;
+        Assert.IsTrue(await harness.Navigator.GoAsync(PageRequest.ManuscriptAt(paper.Id, ManuscriptSectionKeys.Route)));
+
+        Assert.IsTrue(closed, "The report stayed open when the page was left.");
+        Assert.AreEqual(ManuscriptSectionKeys.Route, harness.Page.SelectedSection?.Key);
+        Assert.IsTrue(harness.Route.ShowsRoute && !harness.Route.HasReport, "The last visit's report stands where the route should.");
+        Assert.IsFalse(panel.CanSave, "A closed panel can still save.");
+        Assert.IsEmpty(harness.Desk.Notices);
     }
 
     // A new manuscript the library does not hold yet has no saved record to

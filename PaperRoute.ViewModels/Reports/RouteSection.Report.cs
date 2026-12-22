@@ -9,7 +9,7 @@ namespace PaperRoute.ViewModels.ManuscriptPage.Route;
 // route until it is closed. It reports the saved record, as today's did
 // (FindManuscript, Form1.ManuscriptPage.vb:816): unsaved edits on the page
 // are not in it, and after the page's Save the preview follows the record
-// saved. A page that shows another manuscript, or none, closes it.
+// saved. A page that is left, or shows another manuscript or none, closes it.
 public sealed partial class RouteSection
 {
     [ObservableProperty]
@@ -83,7 +83,8 @@ public sealed partial class RouteSection
         panel.Refresh();
     }
 
-    private void DismissReport()
+    // The panel goes with nothing saved: another report opens, or the page is left.
+    internal void DismissReport()
     {
         if (Report is { } panel)
         {

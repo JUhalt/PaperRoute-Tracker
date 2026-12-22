@@ -62,6 +62,17 @@ public sealed partial class ManuscriptEditorViewModel
         Sections.OfType<RouteSection>().FirstOrDefault()?.OpenReport();
     }
 
+    // Hidden's line: the page is left, and its report closes with it, as the
+    // Insights page's does, so the Route shows the route when it is next
+    // opened there (from the Board's View route or the Route Map).
+    private void CloseRouteReport()
+    {
+        foreach (RouteSection section in Sections.OfType<RouteSection>())
+        {
+            section.DismissReport();
+        }
+    }
+
     // UpdateCanSave's line: the item and the More button follow what shows
     // and whether library work runs. While the page's own save or delete
     // writes nothing on the page changes but the bar's hint (F-9), as for

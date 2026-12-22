@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Input;
@@ -341,6 +343,55 @@ public sealed class ReportViewTests : StorageCheckedTests
 
         Assert.IsEmpty(dialogs.Opened);
         Assert.IsEmpty(Directory.GetFiles(_root, "*.html", SearchOption.AllDirectories));
+    }
+
+    // A screen reader is told each manuscript as a check box named by its
+    // title, on while the report includes it, as today's checked list was
+    // (ReportForm.vb:69-83): Space is told as the change it makes, and a
+    // press from the reader itself changes the check. The drawn box is not
+    // told a second time.
+    [TestMethod]
+    public void AScreenReaderIsToldWhichManuscriptsAreChecked()
+    {
+        using var session = new MemorySession([Papers.Paper("Alpha"), Papers.Paper("Beta", location: ManuscriptLocation.FileDrawer)], LargeLibraryFixture.Today);
+
+        (string before, string after, string changes, bool drawnBoxTold, bool pressed) = Headless.Run(() =>
+        {
+            using BoardWindow window = BoardWindow.Show(session);
+            InsightsView view = ShowInsights(window);
+            window.Click(Find<Button>(view, "PipelineReport"));
+            Dispatcher.UIThread.RunJobs();
+            ReportPanelViewModel panel = ((InsightsViewModel)view.DataContext!).Report!;
+            List<ListBoxItem> rows = [.. Find<ListBox>(view, "ReportChoices").GetVisualDescendants().OfType<ListBoxItem>()];
+            List<AutomationPeer> peers = [.. rows.Select(ControlAutomationPeer.CreatePeerForElement)];
+            var told = new List<string>();
+            foreach (AutomationPeer peer in peers)
+            {
+                peer.PropertyChanged += (_, e) =>
+                {
+                    if (e.Property == TogglePatternIdentifiers.ToggleStateProperty)
+                    {
+                        told.Add($"{peer.GetName()} {e.OldValue}->{e.NewValue}");
+                    }
+                };
+            }
+
+            string States() => string.Join(", ", peers.Select(peer => $"{peer.GetAutomationControlType()} {peer.GetName()} {peer.GetProvider<IToggleProvider>()?.ToggleState}"));
+            string first = States();
+            window.Press(Key.Space);
+            Dispatcher.UIThread.RunJobs();
+            string second = States();
+            peers[1].GetProvider<IToggleProvider>()!.Toggle();
+            Dispatcher.UIThread.RunJobs();
+            bool drawn = rows.Any(row => ControlAutomationPeer.CreatePeerForElement(row.GetVisualDescendants().OfType<CheckBox>().Single()).IsControlElement());
+            return (first, second, string.Join(", ", told), drawn, panel.Choices[1].IsChosen);
+        });
+
+        Assert.AreEqual("CheckBox Alpha On, CheckBox Beta Off", before);
+        Assert.AreEqual("CheckBox Alpha Off, CheckBox Beta Off", after, "Space did not change what a screen reader is told.");
+        Assert.AreEqual("Alpha On->Off, Beta Off->On", changes, "The changes were not told.");
+        Assert.IsTrue(pressed, "A screen reader's press did not check the manuscript.");
+        Assert.IsFalse(drawnBoxTold, "The drawn box is told beside its row.");
     }
 
     // Enter in the list of manuscripts, where the keyboard is as the panel

@@ -414,6 +414,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         }
 
         _listening = false;
+        CloseRouteReport(); // REPORT (#433, build 18): no report of this visit stays open
         _store.SaveStateChanged -= OnSaveStateChanged;
         _store.LibraryChanged -= OnLibraryChanged;
         if (_busy is not null)
