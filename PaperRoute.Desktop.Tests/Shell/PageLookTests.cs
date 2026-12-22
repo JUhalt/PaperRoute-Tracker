@@ -156,6 +156,58 @@ public sealed class PageLookTests : StorageCheckedTests
         });
     }
 
+    // A metric's Edit and Remove are level with their row's text, in both
+    // groups; and no text names a button the page does not have.
+    [TestMethod]
+    public void AMetricsButtonsAreLevelWithItsText()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Headless.Run(() =>
+        {
+            using BoardWindow window = Show(session);
+            JournalsView view = ShowPage<JournalsView>(window, PageKey.Journals);
+            var page = (JournalsViewModel)view.DataContext!;
+            var findings = new List<string>();
+            int rows = 0;
+            foreach (JournalRow journal in page.Rows.ToList())
+            {
+                page.SelectedRow = journal;
+                Settle(window);
+                foreach (Button button in view.GetVisualDescendants().OfType<Button>().Where(button => button.Name is "EditMetric" or "RemoveFact" && button.IsEffectivelyVisible))
+                {
+                    var row = button.GetVisualAncestors().OfType<Border>().First(border => border.Classes.Contains("journals-row"));
+                    TextBlock label = row.GetVisualDescendants().OfType<TextBlock>().First(block => block.Name == "FactLabel");
+                    TextBlock words = button.GetVisualDescendants().OfType<TextBlock>().First();
+                    if (label.TextLayout.TextLines.Count > 1)
+                    {
+                        continue;
+                    }
+
+                    rows++;
+                    double difference = Middle(words, row) - Middle(label, row);
+                    if (Math.Abs(difference) > 1)
+                    {
+                        findings.Add(string.Create(CultureInfo.InvariantCulture, $"{journal.Text}, {label.Text}: {button.Name} is {difference:0.#} lower than the row's text."));
+                    }
+                }
+            }
+
+            Assert.IsGreaterThan(2, rows, "The example's facts have buttons.");
+            Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
+            Assert.DoesNotContain("Look Up Facts", Find<TextBlock>(view, "FactsIntro").Text ?? string.Empty, "The page has no Look Up Facts... button yet (#422).");
+            return true;
+        });
+    }
+
+    // One form everywhere, 1.0.x's (JournalLibraryForm.vb:216, 222;
+    // ManuscriptLinksForm.vb:243, 248; SubmissionDetailsForm.vb:757).
+    [TestMethod]
+    public void OpenHomepageAndOpenPortalAreWrittenOneWay()
+    {
+        string[] written = [OverviewSection.OpenHomepageText, OverviewSection.OpenPortalText, SubmissionsSection.OpenPortalText];
+        CollectionAssert.AreEqual(new[] { "Open Homepage", "Open Portal", "Open Portal" }, written);
+    }
+
     private static double Natural(TextBlock cell)
     {
         var probe = new TextBlock { Text = cell.Text, FontFamily = cell.FontFamily, FontSize = cell.FontSize, FontWeight = cell.FontWeight };

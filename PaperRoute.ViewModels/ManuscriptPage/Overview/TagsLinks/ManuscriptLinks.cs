@@ -148,7 +148,7 @@ public sealed partial class ManuscriptLinks : ObservableObject
     public bool HasWhyOff => WhyOff.Length > 0;
 
     // Why Open Manuscript URL is off: today's messages (:782-794), here the
-    // off button's reason, as the target journal's Open homepage has them.
+    // off button's reason, as the target journal's Open Homepage has them.
     public string ManuscriptUrlHint => HintFor(ManuscriptUrl.Text, TagsLinksTexts.NoManuscriptUrl);
 
     // Why Open Preprint is off (:819-858).
