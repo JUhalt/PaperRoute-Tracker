@@ -50,10 +50,13 @@ public sealed class R9Tests : StorageCheckedTests
     // R9's cases: Windows' four contrast sets and the fallback set.
     internal static IReadOnlyList<ThemeCase> Cases { get; } = [.. ThemeCase.ContrastCases, ThemeCase.Fallback];
 
+    public static IEnumerable<object[]> CaseRows => ThemeCase.Rows(Cases);
+
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
-    public void R9_EdgesHaveThreeToOneUnderContrast()
+    [DynamicData(nameof(CaseRows))]
+    public void R9_EdgesHaveThreeToOneUnderContrast(string caseName)
     {
         CollectionAssert.IsSubsetOf(
             TargetSurfaceCatalog.Surfaces.Select(surface => surface.Name).ToList(),
@@ -61,73 +64,66 @@ public sealed class R9Tests : StorageCheckedTests
             "The sweep shows every built target surface.");
 
         IReadOnlyList<KnownFailure> known = KnownFailures.Load();
-        var findings = new List<Finding>();
-        foreach (ThemeCase themeCase in Cases)
+        ThemeCase themeCase = ThemeCase.Named(caseName);
+        var edges = new List<DrawnEdge>();
+        foreach (SweepSubject subject in Sweep.Subjects)
         {
-            var edges = new List<DrawnEdge>();
-            foreach (SweepSubject subject in Sweep.Subjects)
-            {
-                SweepFrame read = Sweep.Read(subject, themeCase, TestContext);
-                Assert.IsNotEmpty(read.Edges, $"{themeCase}: {subject.Name}: the sweep found no border drawn in full.");
-                TestContext.WriteLine($"{themeCase}: {subject.Name}: {read.Edges.Count} edges measured, {read.HiddenEdges} partly hidden and left out.");
-                edges.AddRange(read.Edges);
-            }
-
-            foreach (string specimen in s_borderedSpecimens)
-            {
-                Assert.IsTrue(
-                    edges.Any(edge => edge.Subject == "Styles/Gallery" && Names(edge.Part, specimen)),
-                    $"{themeCase}: the gallery's {specimen} has no edge measured.");
-            }
-
-            string path = Measurements.Write(
-                Pictures.Directory(),
-                "R9-edges",
-                themeCase.Name,
-                s_edgeColumns,
-                edges.OrderBy(edge => edge.Margin).ThenBy(edge => edge.Subject, StringComparer.Ordinal).ThenBy(edge => edge.Part, StringComparer.Ordinal).Select(EdgeRow));
-            TestContext.WriteLine($"Measured values saved: {path}");
-            findings.AddRange(Rules.R9Edges(edges).Where(finding => !KnownFailures.Lists(known, finding)));
+            SweepFrame read = Sweep.Read(subject, themeCase, TestContext);
+            Assert.IsNotEmpty(read.Edges, $"{themeCase}: {subject.Name}: the sweep found no border drawn in full.");
+            TestContext.WriteLine($"{themeCase}: {subject.Name}: {read.Edges.Count} edges measured, {read.HiddenEdges} partly hidden and left out.");
+            edges.AddRange(read.Edges);
         }
 
+        foreach (string specimen in s_borderedSpecimens)
+        {
+            Assert.IsTrue(
+                edges.Any(edge => edge.Subject == "Styles/Gallery" && Names(edge.Part, specimen)),
+                $"{themeCase}: the gallery's {specimen} has no edge measured.");
+        }
+
+        string path = Measurements.Write(
+            Pictures.Directory(),
+            "R9-edges",
+            themeCase.Name,
+            s_edgeColumns,
+            edges.OrderBy(edge => edge.Margin).ThenBy(edge => edge.Subject, StringComparer.Ordinal).ThenBy(edge => edge.Part, StringComparer.Ordinal).Select(EdgeRow));
+        TestContext.WriteLine($"Measured values saved: {path}");
+        List<Finding> findings = [.. Rules.R9Edges(edges).Where(finding => !KnownFailures.Lists(known, finding))];
         Assert.IsEmpty(findings, "R9, edges under 3:1 under contrast:" + Environment.NewLine + string.Join(Environment.NewLine, findings));
     }
 
     [TestMethod]
-    public void R9_FocusIsVisibleUnderContrast()
+    [DynamicData(nameof(CaseRows))]
+    public void R9_FocusIsVisibleUnderContrast(string caseName)
     {
         IReadOnlyList<KnownFailure> known = KnownFailures.Load();
-        var findings = new List<Finding>();
-        foreach (ThemeCase themeCase in Cases)
+        ThemeCase themeCase = ThemeCase.Named(caseName);
+        var changes = new List<FocusChange>();
+        foreach (SweepSubject subject in Sweep.Subjects)
         {
-            var changes = new List<FocusChange>();
-            foreach (SweepSubject subject in Sweep.Subjects)
-            {
-                SweepFrame read = Sweep.Read(subject, themeCase, TestContext, walkFocus: true);
-                int judged = read.Focus.Count(change => change.NotJudged is null);
-                Assert.IsGreaterThan(0, judged, $"{themeCase}: {subject.Name}: the sweep judged no focusable control.");
-                TestContext.WriteLine($"{themeCase}: {subject.Name}: {judged} focusable controls judged, {read.Focus.Count - judged} not judged.");
-                changes.AddRange(read.Focus);
-            }
-
-            foreach (string specimen in s_focusSpecimens)
-            {
-                Assert.IsTrue(
-                    changes.Any(change => change.Subject == "Styles/Gallery" && change.NotJudged is null && change.Control.EndsWith("/" + specimen, StringComparison.Ordinal)),
-                    $"{themeCase}: the gallery's {specimen} was not judged.");
-            }
-
-            string path = Measurements.Write(
-                Pictures.Directory(),
-                "R9-focus",
-                themeCase.Name,
-                s_focusColumns,
-                changes.OrderBy(change => change.NotJudged is null ? 0 : 1).ThenBy(change => change.Changed == 0 ? double.MinValue : change.Margin)
-                    .ThenBy(change => change.Subject, StringComparer.Ordinal).ThenBy(change => change.Control, StringComparer.Ordinal).Select(FocusRow));
-            TestContext.WriteLine($"Measured values saved: {path}");
-            findings.AddRange(Rules.R9Focus(changes).Where(finding => !KnownFailures.Lists(known, finding)));
+            SweepFrame read = Sweep.Read(subject, themeCase, TestContext, walkFocus: true);
+            int judged = read.Focus.Count(change => change.NotJudged is null);
+            Assert.IsGreaterThan(0, judged, $"{themeCase}: {subject.Name}: the sweep judged no focusable control.");
+            TestContext.WriteLine($"{themeCase}: {subject.Name}: {judged} focusable controls judged, {read.Focus.Count - judged} not judged.");
+            changes.AddRange(read.Focus);
         }
 
+        foreach (string specimen in s_focusSpecimens)
+        {
+            Assert.IsTrue(
+                changes.Any(change => change.Subject == "Styles/Gallery" && change.NotJudged is null && change.Control.EndsWith("/" + specimen, StringComparison.Ordinal)),
+                $"{themeCase}: the gallery's {specimen} was not judged.");
+        }
+
+        string path = Measurements.Write(
+            Pictures.Directory(),
+            "R9-focus",
+            themeCase.Name,
+            s_focusColumns,
+            changes.OrderBy(change => change.NotJudged is null ? 0 : 1).ThenBy(change => change.Changed == 0 ? double.MinValue : change.Margin)
+                .ThenBy(change => change.Subject, StringComparer.Ordinal).ThenBy(change => change.Control, StringComparer.Ordinal).Select(FocusRow));
+        TestContext.WriteLine($"Measured values saved: {path}");
+        List<Finding> findings = [.. Rules.R9Focus(changes).Where(finding => !KnownFailures.Lists(known, finding))];
         Assert.IsEmpty(findings, "R9, focus not shown at 3:1 under contrast:" + Environment.NewLine + string.Join(Environment.NewLine, findings));
     }
 
