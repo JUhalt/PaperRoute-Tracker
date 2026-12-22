@@ -110,6 +110,52 @@ public sealed class PageLookTests : StorageCheckedTests
         });
     }
 
+    // The author's and the affiliation's panels: each label sits just over
+    // its own box, further from the one before; Save and Cancel are in view
+    // as the panel opens; and an affiliation's row shows its city.
+    [TestMethod]
+    public void TheAuthorAndAffiliationPanelsReadInOrderWithSaveInView()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Headless.Run(() =>
+        {
+            using BoardWindow window = Show(session);
+            LibraryView library = ShowPage<LibraryView>(window, PageKey.Library);
+            ((LibraryViewModel)library.DataContext!).SelectedViewIndex = LibraryViewModel.AuthorsView;
+            Dispatcher.UIThread.RunJobs();
+            AuthorsAffiliationsView view = library.GetVisualDescendants().OfType<AuthorsAffiliationsView>().Single();
+            var model = (AuthorsAffiliationsViewModel)view.DataContext!;
+            var findings = new List<string>();
+
+            model.SelectedAuthor = model.Authors[0];
+            model.EditAuthorCommand.Execute(null);
+            Settle(window);
+            Labels(findings, Find<StackPanel>(view, "AuthorFields"));
+            InView(findings, window, Find<Button>(view, "SaveAuthor"));
+            InView(findings, window, Find<Button>(view, "CancelAuthor"));
+            Pictures.Save(window.Window, "look-author-editor", TestContext);
+            model.CancelAuthorCommand.Execute(null);
+
+            model.SelectedTabIndex = AuthorsAffiliationsViewModel.AffiliationsTab;
+            model.SelectedAffiliation = model.Affiliations[0];
+            Settle(window);
+            TextBlock row = Find<ListBox>(view, "AffiliationList").GetVisualDescendants().OfType<TextBlock>().First(block => block.Classes.Contains("authors-row-name"));
+            if (Cut(row))
+            {
+                findings.Add($"The affiliation's row cuts \"{row.Text}\".");
+            }
+
+            model.EditAffiliationCommand.Execute(null);
+            Settle(window);
+            Labels(findings, Find<StackPanel>(view, "AffiliationFields"));
+            InView(findings, window, Find<Button>(view, "SaveAffiliation"));
+            InView(findings, window, Find<Button>(view, "CancelAffiliation"));
+            Pictures.Save(window.Window, "look-affiliation-editor", TestContext);
+            Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
+            return true;
+        });
+    }
+
     private static double Natural(TextBlock cell)
     {
         var probe = new TextBlock { Text = cell.Text, FontFamily = cell.FontFamily, FontSize = cell.FontSize, FontWeight = cell.FontWeight };
