@@ -101,7 +101,7 @@ internal sealed class WindowQuestions(Control view) : IPageInteractions
             return null;
         }
 
-        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await owner.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await Shell.KeyboardReturn.Of(owner).OpenFilesAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
         {
             Title = ViewModels.ManuscriptPage.Versions.VersionTexts.PickerTitle,
             AllowMultiple = false,
