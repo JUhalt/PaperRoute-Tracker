@@ -49,7 +49,8 @@ public sealed record LinksFocusRequest(Guid? RowId, LinksFocus Part);
 // One editor is open at a time, as today's window was modal: while the link
 // editor is open, and while the Overview's revision deadline editor, the
 // shortlist's editor or an editor of the Submissions section is open, Add
-// Link, Edit and Delete are off. While the library cannot be written now
+// Link, Edit and Delete are off; while the link editor is open, the deadline's
+// and the shortlist's are (OverviewSection.IsEditingLink). While the library cannot be written now
 // (read-only, a save writes, library work runs) they are off and the line
 // under the buttons says why (LibraryWrites, the section's WhyNoWrite). Open
 // writes nothing and stays on.

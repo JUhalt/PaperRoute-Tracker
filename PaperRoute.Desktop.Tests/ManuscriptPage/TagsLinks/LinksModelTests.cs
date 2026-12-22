@@ -529,8 +529,9 @@ public sealed class LinksModelTests : StorageCheckedTests
     }
 
     // One editor at a time on the page: while the link editor is open the
-    // card's other commands are off; while the Overview's revision deadline
-    // editor or the shortlist's editor is open, the card's are.
+    // card's other commands, the shortlist's and the revision deadline's are
+    // off; while the Overview's revision deadline editor or the shortlist's
+    // editor is open, the card's are.
     [TestMethod]
     public async Task OneEditorIsOpenAtATime()
     {
@@ -541,8 +542,18 @@ public sealed class LinksModelTests : StorageCheckedTests
         submission.Decisions.Add(new EditorialDecisionEvent { Decision = EditorialDecision.MajorRevision, DecisionDate = CoreClock.Now.Date.AddDays(-6) });
         paper.Submissions.Add(submission);
         TagsLinksTestPage page = await TagsLinksTestPage.Open(paper);
+        int shortlistTold = 0;
+        int deadlineTold = 0;
+        page.Overview.Shortlist.AddCommand.CanExecuteChanged += (_, _) => shortlistTold++;
+        page.Overview.RevisionDeadline.OpenCommand.CanExecuteChanged += (_, _) => deadlineTold++;
+        Assert.IsTrue(page.Overview.Shortlist.AddCommand.CanExecute(null));
+        Assert.IsTrue(page.Overview.RevisionDeadline.OpenCommand.CanExecute(null));
 
         page.Row(Osf).EditCommand.Execute(null);
+        Assert.IsGreaterThan(0, shortlistTold, "The shortlist did not hear the link editor open.");
+        Assert.IsGreaterThan(0, deadlineTold, "The revision deadline did not hear the link editor open.");
+        Assert.IsFalse(page.Overview.Shortlist.AddCommand.CanExecute(null), "The shortlist's editor could open beside a link's.");
+        Assert.IsFalse(page.Overview.RevisionDeadline.OpenCommand.CanExecute(null), "The deadline's editor could open beside a link's.");
         Assert.IsFalse(page.Row(Data).EditCommand.CanExecute(null), "A second editor could open.");
         Assert.IsFalse(page.Row(Data).DeleteCommand.CanExecute(null));
         Assert.IsFalse(page.Row(Osf).DeleteCommand.CanExecute(null), "The link being edited could be deleted.");
@@ -551,6 +562,8 @@ public sealed class LinksModelTests : StorageCheckedTests
         Assert.IsFalse(page.Links.HasWhyOff, "The read-only line shows beside an open editor.");
         page.Editor.CancelCommand.Execute(null);
         Assert.IsTrue(page.Row(Data).EditCommand.CanExecute(null));
+        Assert.IsTrue(page.Overview.Shortlist.AddCommand.CanExecute(null), "The shortlist stayed off after the link editor closed.");
+        Assert.IsTrue(page.Overview.RevisionDeadline.OpenCommand.CanExecute(null), "The deadline stayed off after the link editor closed.");
 
         RevisionDeadlineEditing deadline = page.Overview.RevisionDeadline;
         int told = 0;

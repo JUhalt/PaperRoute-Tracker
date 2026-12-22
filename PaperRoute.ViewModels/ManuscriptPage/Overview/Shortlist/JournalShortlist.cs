@@ -140,7 +140,8 @@ public sealed partial class JournalShortlist : ObservableObject
 
     // Another editor of the page is open: the Overview's revision deadline
     // editor, or one of the Submissions section's (its list is off then).
-    private bool OtherEditorOpen => _section.IsEditingRevisionDeadline || _submissions is { IsListEnabled: false };
+    private bool OtherEditorOpen =>
+        _section.IsEditingRevisionDeadline || _section.IsEditingLink || _submissions is { IsListEnabled: false };
 
     private static DateTime Today => CoreClock.Now.Date;
 
@@ -469,6 +470,9 @@ public sealed partial class JournalShortlist : ObservableObject
             .Distinct(StringComparer.CurrentCultureIgnoreCase)
             .Order(StringComparer.CurrentCultureIgnoreCase)];
     }
+
+    // The Links card's editor opened or closed (OverviewSection, TAGSLINKS).
+    internal void LinkEditorChanged() => NotifyCommands();
 
     private void RequestFocus(Guid? rowId, ShortlistFocus part) => FocusRequested?.Invoke(this, new ShortlistFocusRequest(rowId, part));
 

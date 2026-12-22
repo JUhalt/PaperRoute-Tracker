@@ -187,8 +187,11 @@ public sealed partial class RevisionDeadlineEditing : ObservableObject, IDecisio
     // IsOverviewDeadlineEditing), as today's dialogs were modal: two editors
     // never hold one decision, so keeping one never undoes what was kept in
     // the other, and a decision or submission deleted there never closes
-    // this editor with what was typed in it.
-    private bool CanOpen() => CanChange && Editor is null && StageShown() == PaperStage.Revision && Submissions is not { IsListEnabled: false };
+    // this editor with what was typed in it. Off too while the Overview's
+    // Links card has a link open in its editor (TAGSLINKS).
+    private bool CanOpen() => CanChange && Editor is null && StageShown() == PaperStage.Revision && Submissions is not { IsListEnabled: false } && !IsEditingLink;
+
+    private bool IsEditingLink => _frame.Sections?.OfType<Overview.OverviewSection>().FirstOrDefault()?.IsEditingLink == true;
 
     private SubmissionsSection? Submissions => _frame.Sections?.OfType<SubmissionsSection>().FirstOrDefault();
 
