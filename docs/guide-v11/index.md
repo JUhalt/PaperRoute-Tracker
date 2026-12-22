@@ -22,3 +22,7 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 - [Insights](insights.md)
 
 <!-- == Settings, About and Diagnostics (#435, build 20, ABOUTDIAG): in settings.md == -->
+
+<!-- == Reviewer Responses (#427, build 12, REVIEWS): reviewer-responses.md == -->
+
+- [Reviewer Responses](reviewer-responses.md)
