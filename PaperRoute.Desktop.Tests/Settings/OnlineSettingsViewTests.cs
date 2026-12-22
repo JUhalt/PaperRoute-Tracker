@@ -542,6 +542,39 @@ public sealed class OnlineSettingsViewTests : KeyStoreDoubleTests
         Assert.AreEqual("Settings.Assistant.Endpoint", focused, "The address box did not take the keyboard.");
     }
 
+    // Save with a text in the key box that is no key selects Online services
+    // and gives that box the keyboard; with a key in it, Save adds the key.
+    [TestMethod]
+    public void SaveWithAKeyStillInTheBoxNamesTheBoxOrAddsTheKey()
+    {
+        using DiskLibrarySession session = OpenExample();
+
+        (string refused, string text, string focused, string saved) = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light, DefaultWidth, DefaultHeight);
+            SettingsPageView view = Open(board, SettingsPageViewModel.OnlineSection);
+            Click(board, ById<Button>(view, "Settings.OpenAlexKey.Add"));
+            PaperRoute.Desktop.Tests.Input.Keyboard.Type(board.Window, "two words");
+            board.Press(Key.G, RawInputModifiers.Alt);
+            board.Click(view.FindControl<Button>("SaveButton") ?? throw new AssertFailedException("The page has no Save."));
+            Dispatcher.UIThread.RunJobs();
+            string said = board.Shell.Notice;
+            string id = FocusWalk.Focused(board.Window) is Control control ? AutomationProperties.GetAutomationId(control) ?? control.GetType().Name : "nothing";
+            string kept = ById<TextBox>(view, "Settings.OpenAlexKey.Box").Text ?? string.Empty;
+
+            PaperRoute.Desktop.Tests.Input.Keyboard.Type(board.Window, MadeUpKeys.OpenAlex);
+            board.Click(view.FindControl<Button>("SaveButton") ?? throw new AssertFailedException("The page has no Save."));
+            BoardWindow.WaitFor(() => board.Shell.Notice == SettingsPageViewModel.SavedNotice, s_limit);
+            return (said, kept, id, board.Shell.Notice);
+        });
+
+        Assert.AreEqual(SettingsPageViewModel.RefusedNoticeStart + "The OpenAlex key you typed can't be added. Correct it, or choose Cancel under it, then save.", refused);
+        Assert.AreEqual("two words", text, "The refused save cleared the box.");
+        Assert.AreEqual("Settings.OpenAlexKey.Box", focused, "The key box did not take the keyboard.");
+        Assert.AreEqual(SettingsPageViewModel.SavedNotice, saved);
+        Assert.AreEqual(MadeUpKeys.OpenAlex, Store().Load(StoredKeys.OpenAlex), "Save did not add the key left in the box.");
+    }
+
     // Opens Settings at a section and waits for the stored keys' read.
     private static SettingsPageView Open(BoardWindow board, string section)
     {
