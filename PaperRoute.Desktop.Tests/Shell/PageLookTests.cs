@@ -1,0 +1,187 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using ManuscriptPipeline;
+using ManuscriptPipeline.Models;
+using ManuscriptPipeline.Services;
+using PaperRoute.Desktop.Journals;
+using PaperRoute.Desktop.Library;
+using PaperRoute.Desktop.Tests.Board;
+using PaperRoute.Desktop.Tests.ManuscriptPage;
+using PaperRoute.Desktop.Tests.ManuscriptPage.Submissions.Correspondence;
+using PaperRoute.Desktop.Tests.ManuscriptPage.Submissions.Responses;
+using PaperRoute.TestFixtures;
+using PaperRoute.ViewModels.Journals;
+using PaperRoute.ViewModels.Library;
+using PaperRoute.ViewModels.ManuscriptPage;
+using PaperRoute.ViewModels.ManuscriptPage.Overview;
+using PaperRoute.ViewModels.ManuscriptPage.Submissions;
+using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Shell;
+
+namespace PaperRoute.Desktop.Tests.Shell;
+
+// What the pages look like at the size the window first had on the Mac
+// (#587, build 5, MACLOOK): 1208 by 726, on the example. Each check measures
+// where a part is, or reads the text it shows, in the app's own window.
+[TestClass]
+public sealed class PageLookTests : StorageCheckedTests
+{
+    // The window's first size on the Mac's screen of 1440 by 900.
+    private const double FirstWidth = 1208;
+    private const double FirstHeight = 726;
+
+    private string _root = string.Empty;
+
+    public TestContext TestContext { get; set; } = null!;
+
+    [TestInitialize]
+    public void CreateRoot()
+    {
+        _root = Path.Combine(Path.GetTempPath(), "PaperRoute-TrialPageLook-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_root);
+    }
+
+    [TestCleanup]
+    public void DeleteRoot()
+    {
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException)
+        {
+            // Left for the system's temporary-file clean-up.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Left for the system's temporary-file clean-up.
+        }
+    }
+
+    // A status too long for the line is cut on it; its tooltip has the whole
+    // of it, and a screen reader is given the whole of it as the line's name.
+    [TestMethod]
+    public void TheStatusLinesTooltipHasTheWholeStatus()
+    {
+        using DiskLibrarySession session = OpenExample();
+        string status = "Saved the manuscript. " + string.Join(" ", Enumerable.Repeat("The latest backup was written beside the library.", 8));
+        Headless.Run(() =>
+        {
+            using BoardWindow window = Show(session);
+            ((IInteractions)window.Shell).Notice(status);
+            Dispatcher.UIThread.RunJobs();
+            TextBlock line = NoticeStripViewTests.StatusLine(window.Window);
+            Assert.IsTrue(Cut(line), "The status is longer than the line.");
+            Assert.AreEqual(status, ToolTip.GetTip(line), "The tooltip has the whole status.");
+            Assert.IsTrue(ToolTip.GetServiceEnabled(line), "The tooltip shows.");
+            Assert.AreEqual(status, ControlAutomationPeer.CreatePeerForElement(line).GetName(), "A screen reader is given the whole status.");
+            return true;
+        });
+    }
+
+    private static double Natural(TextBlock cell)
+    {
+        var probe = new TextBlock { Text = cell.Text, FontFamily = cell.FontFamily, FontSize = cell.FontSize, FontWeight = cell.FontWeight };
+        probe.Measure(Size.Infinity);
+        return probe.DesiredSize.Width;
+    }
+
+    // Each label's space to its box, and to the part before it.
+    private static void Labels(List<string> findings, StackPanel fields)
+    {
+        Control[] parts = [.. fields.Children.Where(child => child.IsVisible)];
+        for (int index = 1; index + 1 < parts.Length; index++)
+        {
+            if (parts[index] is not TextBlock label || parts[index + 1] is not (TextBox or CheckBox) || !(label.Name ?? string.Empty).EndsWith("Label", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            double above = label.Bounds.Top - parts[index - 1].Bounds.Bottom;
+            double below = parts[index + 1].Bounds.Top - label.Bounds.Bottom;
+            if (below > 5 || above < below + 4)
+            {
+                findings.Add(string.Create(CultureInfo.InvariantCulture, $"{label.Text}: {above:0.#} under the box before it, {below:0.#} over its own."));
+            }
+        }
+    }
+
+    // The control is inside the window and inside every scroller it is in.
+    private static void InView(List<string> findings, BoardWindow window, Control control)
+    {
+        double foot = control.TranslatePoint(new Point(0, control.Bounds.Height), window.Window)!.Value.Y;
+        double end = window.Window.ClientSize.Height;
+        foreach (ScrollViewer scroller in control.GetVisualAncestors().OfType<ScrollViewer>())
+        {
+            end = Math.Min(end, scroller.TranslatePoint(new Point(0, scroller.Bounds.Height), window.Window)!.Value.Y);
+        }
+
+        if (!control.IsEffectivelyVisible || foot > end)
+        {
+            findings.Add(string.Create(CultureInfo.InvariantCulture, $"{control.Name} ends {foot - end:0.#} below the visible part."));
+        }
+    }
+
+    private static double Middle(Control control, Visual over) =>
+        control.TranslatePoint(new Point(0, control.Bounds.Height / 2), over)!.Value.Y;
+
+    private static bool Cut(TextBlock text) => text.TextLayout.TextLines.Any(line => line.HasCollapsed);
+
+    private static Point Place(PageWindow window, string name) =>
+        window.Part<Control>(name).TranslatePoint(default, window.Part<Control>("Correspondence"))!.Value;
+
+    private static void Settle(BoardWindow window)
+    {
+        Dispatcher.UIThread.RunJobs();
+        window.Window.UpdateLayout();
+        Easing.WaitUntilSteady(window.Window);
+    }
+
+    private static BoardWindow Show(ILibrarySession session) => BoardWindow.Show(session, null, FirstWidth, FirstHeight);
+
+    private static PageWindow ShowSubmissions(ILibrarySession session, Manuscript paper)
+    {
+        PageWindow window = PageWindow.Show(session, null, null, FirstWidth, FirstHeight);
+        window.Go(new PageRequest(PageKey.Manuscript, paper.Id, SubmissionsSection.SectionKey));
+        Settle(window.Board);
+        return window;
+    }
+
+    // Brings the tab into view and clicks it, as a person does.
+    private static void ShowTab(PageWindow window, string name)
+    {
+        TabStripItem tab = window.Part<TabStripItem>(name);
+        tab.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        window.Click(tab);
+        Settle(window.Board);
+    }
+
+    private static T ShowPage<T>(BoardWindow window, PageKey key)
+        where T : Control
+    {
+        Task<bool> go = window.Shell.Navigator.GoAsync(PageRequest.ForPage(key));
+        Dispatcher.UIThread.RunJobs();
+        Assert.IsTrue(go.IsCompletedSuccessfully && go.Result, $"The navigator showed {key}.");
+        return window.Window.GetVisualDescendants().OfType<T>().Single(view => view.IsEffectivelyVisible);
+    }
+
+    private static T Find<T>(Control view, string name)
+        where T : Control =>
+        view.FindControl<T>(name) ?? throw new AssertFailedException($"{view.GetType().Name} has no {typeof(T).Name} named {name}.");
+
+    // The example, written to this test's folder and read before any window is made.
+    private DiskLibrarySession OpenExample()
+    {
+        LargeLibraryFixture.WriteExample(_root);
+        var session = new DiskLibrarySession(Path.Combine(_root, "data"), Path.Combine(_root, "library"), _root, LibraryKind.Example, LargeLibraryFixture.Today);
+        session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+        return session;
+    }
+}

@@ -12,7 +12,8 @@
     then Info, the newest first within a kind (the model keeps that order).
     Each is a polite group named by its text, with its buttons named by their
     labels; the status line stays the polite text it was (Form1.vb:42-43,
-    647-664). Nothing here takes the keyboard: the strip is declared after
+    647-664), and where the window cuts it, its tooltip has the whole of it,
+    as its name for a screen reader does (#587). Nothing here takes the keyboard: the strip is declared after
     the page, so its buttons come after the page's stops in Tab order. With
     no notice that stays, the list is hidden and out of the tree.
   -->
@@ -51,6 +52,8 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
     <TextBlock x:Name="NoticeText" Classes="notice-status" Text="{Binding Status}" TextTrimming="CharacterEllipsis"
+               ToolTip.Tip="{Binding Status}"
+               ToolTip.ServiceEnabled="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                AutomationProperties.AutomationId="Notice"
                AutomationProperties.LiveSetting="Polite" />
   </StackPanel>
