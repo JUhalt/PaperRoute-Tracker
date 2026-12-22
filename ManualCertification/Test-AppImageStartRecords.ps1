@@ -306,6 +306,23 @@ Test-Case 'copy finder: the running replacement must be among the copies found, 
     }
     $wrong -join '; '
 }
+# --- the mounts left
+Test-Case 'mounts: only one that was not there before the first start counts as left' {
+    $line = { param($point) "$appImage $point fuse.$appImage ro,nosuid,nodev,relatime,user_id=1001,group_id=1001 0 0" }
+    $old = & $line '/tmp/.mount_JUhaltaaaaaa'
+    $new = & $line '/tmp/.mount_JUhaltAAAAAA'
+    $rows = @(
+        @('nothing before, nothing now', @(), @(), @()),
+        @('an earlier mount that stays', @($old), @($old), @()),
+        @('an earlier mount that goes', @($old), @(), @()),
+        @('a new mount alone', @(), @($new), @($new)),
+        @('a new mount beside an earlier one, whose name differs in case only', @($old), @($old, $new), @($new)))
+    $wrong = foreach ($row in $rows) {
+        $got = @(Get-NewMounts $row[1] $row[2])
+        if (($got -join '|') -cne (@($row[3]) -join '|')) { "$($row[0]): found $($got.Count), not $(@($row[3]).Count)" }
+    }
+    $wrong -join '; '
+}
 # --- the workflow, as text
 function Get-Job([string] $Yaml, [string] $Id) { [regex]::Match($Yaml, "(?ms)^  $([regex]::Escape($Id)):\r?\n(.*?)(?=^  [a-z][a-z-]*:\r?\n|\z)").Groups[1].Value }
 function Get-StepNames([string] $Job) { @([regex]::Matches($Job, '(?m)^      - name: (.+?)\s*$') | ForEach-Object { $_.Groups[1].Value }) }
