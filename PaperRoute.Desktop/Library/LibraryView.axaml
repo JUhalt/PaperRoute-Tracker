@@ -16,7 +16,7 @@
     box whose rows are virtualized, both laid out at the same column widths
     (LibraryColumnWidths, LibraryRowPanel). The empty line shows over the
     table where today's EmptyHint draws it. The Authors & Affiliations view
-    is another build's; its tab shows one sentence until then.
+    is AuthorsAffiliationsView; while it holds unsaved edits the view tabs wait.
     For a screen reader the page is a group that is not an element of its
     own, as the Board is; the title is a level-1 heading.
   -->
@@ -51,6 +51,7 @@
       <local:ShelfTabStrip x:Name="ViewTabs" HorizontalAlignment="Left"
                            ItemsSource="{Binding Views}"
                            SelectedIndex="{Binding SelectedViewIndex, Mode=TwoWay}"
+                           IsEnabled="{Binding AreViewsEnabled}"
                            KeyboardNavigation.TabNavigation="Once"
                            AutomationProperties.Name="Library views"
                            AutomationProperties.ControlTypeOverride="Tab"
@@ -145,10 +146,10 @@
         </DockPanel>
       </Border>
 
-      <!-- The Authors & Affiliations view, until its build (#430). -->
-      <TextBlock x:Name="AuthorsBeingBuilt" Classes="empty" VerticalAlignment="Top"
-                 Text="{Binding AuthorsBeingBuilt}"
-                 IsVisible="{Binding IsAuthorsView}" />
+      <!-- The Authors & Affiliations view (ShowLibraryAuthors, :1625-1639; #430, build 15, LIBAUTHORS). -->
+      <Panel x:Name="AuthorsHost" IsVisible="{Binding IsAuthorsView}">
+        <view:AuthorsAffiliationsView x:Name="AuthorsAffiliations" DataContext="{Binding Authors}" />
+      </Panel>
 
     </Panel>
   </Grid>

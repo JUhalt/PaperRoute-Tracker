@@ -724,6 +724,15 @@ public sealed class ReadinessSectionTests : StorageCheckedTests
         Assert.IsTrue(submissions.IsListEnabled);
         Assert.IsTrue(page.Section.EditNotesCommand.CanExecute(null));
 
+        submissions.Correspondence.AddCommand.Execute(null);
+
+        Assert.IsTrue(submissions.Correspondence.IsEditing, "Add Item opened no editor.");
+        Assert.IsFalse(page.Section.EditNotesCommand.CanExecute(null), "Notes... is on beside the correspondence editor.");
+
+        submissions.Correspondence.Editor!.CancelCommand.Execute(null);
+
+        Assert.IsTrue(page.Section.EditNotesCommand.CanExecute(null));
+
         overview.RevisionDeadline.OpenCommand.Execute(null);
 
         Assert.IsTrue(overview.RevisionDeadline.IsEditing, "Set / Edit... opened no editor.");
@@ -743,6 +752,7 @@ public sealed class ReadinessSectionTests : StorageCheckedTests
             ("Add decision", submissions.Decisions.AddCommand),
             ("Edit decision", submissions.Decisions.EditCommand),
             ("Add comment", submissions.Responses.AddCommand),
+            ("Add correspondence", submissions.Correspondence.AddCommand),
             ("the revision deadline", overview.RevisionDeadline.OpenCommand),
         ];
         string[] onBefore = [.. others.Where(other => other.Command.CanExecute(null)).Select(other => other.Name)];

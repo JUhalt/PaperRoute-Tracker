@@ -82,7 +82,9 @@ public sealed class JournalsViewTests : StorageCheckedTests
                 Assert.AreEqual(2, AutomationProperties.GetHeadingLevel(Find<TextBlock>(view, "DetailHeading")));
                 Assert.AreEqual(JournalsViewModel.EditHeading, Find<TextBlock>(view, "DetailHeading").Text);
                 Assert.AreEqual("Fictional Open Psychology", Find<TextBox>(view, "NameBox").Text);
-                List<string> order = [.. Find<StackPanel>(view, "DetailFields").GetVisualDescendants().OfType<TextBox>().Select(box => AutomationProperties.GetName(box) ?? string.Empty)];
+                // The journal's own boxes: a requirement's or a metric's boxes
+                // show only while its row is open (JournalRowsViewTests).
+                List<string> order = [.. Find<StackPanel>(view, "DetailFields").GetVisualDescendants().OfType<TextBox>().Where(box => box.IsEffectivelyVisible).Select(box => AutomationProperties.GetName(box) ?? string.Empty)];
                 CollectionAssert.AreEqual(
                     new[] { "Journal name", "Publisher", "ISSNs", "Homepage URL", "Aims and scope", "Author instructions", "Editorial board", "Submission portal", "Notes" },
                     order);

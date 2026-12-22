@@ -32,6 +32,12 @@ public interface IPageInteractions
     // system took it. With no window to open it from, false.
     Task<bool> OpenLinkAsync(Uri address) => Task.FromResult(false);
 
+    // == Journal shortlist: Remove from Shortlist's question (#424, build 9, SHORTLIST) ==
+    // The question with the words given (caption ShortlistTexts.RemoveCaption),
+    // Yes and No, No the default: true only for Yes. With no window to ask
+    // in, false, and the journal stays.
+    Task<bool> ConfirmRemoveFromShortlistAsync(string question) => Task.FromResult(false);
+
     // == Delete Manuscript from the More menu (#423, build 8, CARDMENU; X1) ==
     // The typed-DELETE window the card's Delete asks, for the working copy's
     // title (EditManuscriptForm.vb:4175-4193): true only when DELETE was

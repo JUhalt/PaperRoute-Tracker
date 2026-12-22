@@ -103,9 +103,10 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         // Online, the catalog's foot (Settings), and Help (Form1.Shell.vb:273-297;
         // Form1.Online.vb:78-91). Online opens Settings at its Online section
         // (3.1 row 12); Help gives the notice F1 gives until the Help panel (B9).
+        // == The rail's collapse and Online button (#420, build 5, RAILLOOK): MakeOnlineItem and PrepareRail, in Shell/Rail/ShellViewModel.Rail.cs ==
         RailCommands =
         [
-            new RailItemViewModel("Online", "Online", shortcut: null, OpenCommand(new PageRequest(PageKey.Settings, Section: OnlineSection))),
+            MakeOnlineItem(),
             .. pages.Rows.Where(row => row.Place == RailPlace.Foot).Select(PageItem),
             new RailItemViewModel("Help", "Help", ShortcutNames.Help, ShowHelpCommand) { ToolTipLabel = "User Guide" },
         ];
@@ -150,6 +151,9 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         session.StateChanged += OnLibraryStateChanged;
         session.LibraryChanged += OnLibraryStateChanged;
         ReadLibraryState();
+
+        // == The rail's collapse and Online button (#420, build 5, RAILLOOK): this line ==
+        PrepareRail();
     }
 
     // The window's own dialogs (IWindowDialogs): the owned question window and

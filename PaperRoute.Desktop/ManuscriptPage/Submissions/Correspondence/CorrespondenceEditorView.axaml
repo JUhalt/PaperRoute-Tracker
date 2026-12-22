@@ -1,0 +1,135 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Submissions.Correspondence"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Submissions.Correspondence.CorrespondenceEditorView"
+             x:DataType="vm:CorrespondenceEditor">
+  <!--
+    Add / Edit Correspondence or File (AddCorrespondenceForm.vb) in place of
+    the Correspondence & Files list (#427, build 12, CORRESPONDENCE; target
+    map row 88): the heading, then today's fields in today's order (Type,
+    Date, Title, Local file with Browse... and Clear, Source URL, Notes),
+    each of today's checks under its field, then Cancel and the button that
+    keeps the item (Add Item, or Save Changes). Enter keeps it and Esc
+    cancels it, as the dialog's AcceptButton and CancelButton did
+    (CorrespondenceEditorView.axaml.cs).
+  -->
+  <StackPanel x:Name="CorrespondenceEditorPanel">
+    <TextBlock x:Name="CorrespondenceHeading" Classes="submissions-heading" Text="{Binding Heading}"
+               AutomationProperties.HeadingLevel="3" />
+    <Grid x:Name="CorrespondenceFields" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+
+      <TextBlock x:Name="CorrespondenceTypeLabel" Grid.Row="0" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:CorrespondenceTexts.TypeLabel}" />
+      <StackPanel Grid.Row="0" Grid.Column="1" Classes="submissions-field">
+        <ComboBox x:Name="CorrespondenceTypeBox" HorizontalAlignment="Stretch"
+                  ItemsSource="{Binding Types}"
+                  SelectedItem="{Binding SelectedType, Mode=TwoWay}"
+                  AutomationProperties.Name="{x:Static vm:CorrespondenceTexts.TypeLabel}"
+                  AutomationProperties.LabeledBy="{Binding #CorrespondenceTypeLabel}"
+                  AutomationProperties.AutomationId="Manuscript.Correspondence.Type">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:CorrespondenceTypeChoice">
+              <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
+
+      <TextBlock x:Name="CorrespondenceDateLabel" Grid.Row="1" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:CorrespondenceTexts.DateLabel}" />
+      <StackPanel Grid.Row="1" Grid.Column="1" Classes="submissions-field">
+        <CalendarDatePicker x:Name="CorrespondenceDateBox"
+                            SelectedDate="{Binding ItemDate, Mode=TwoWay}"
+                            AutomationProperties.Name="{x:Static vm:CorrespondenceTexts.DateLabel}"
+                            AutomationProperties.AutomationId="Manuscript.Correspondence.Date" />
+      </StackPanel>
+
+      <TextBlock x:Name="CorrespondenceTitleLabel" Grid.Row="2" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:CorrespondenceTexts.TitleLabel}" />
+      <StackPanel Grid.Row="2" Grid.Column="1" Classes="submissions-field">
+        <TextBox x:Name="CorrespondenceTitleBox"
+                 Text="{Binding Title, Mode=TwoWay}"
+                 AutomationProperties.Name="{x:Static vm:CorrespondenceTexts.TitleLabel}"
+                 AutomationProperties.LabeledBy="{Binding #CorrespondenceTitleLabel}"
+                 AutomationProperties.HelpText="{Binding TitleProblem}"
+                 AutomationProperties.AutomationId="Manuscript.Correspondence.Title" />
+        <TextBlock x:Name="CorrespondenceTitleProblem" Classes="submissions-problem"
+                   Text="{Binding TitleProblem}"
+                   IsVisible="{Binding HasTitleProblem}"
+                   AutomationProperties.LiveSetting="Assertive" />
+      </StackPanel>
+
+      <TextBlock x:Name="CorrespondenceFileLabel" Grid.Row="3" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:CorrespondenceTexts.FileLabel}" />
+      <StackPanel Grid.Row="3" Grid.Column="1" Classes="submissions-field">
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <TextBox x:Name="CorrespondenceFileBox" Grid.Column="0"
+                   IsReadOnly="True"
+                   Text="{Binding LocalFile, Mode=OneWay}"
+                   AutomationProperties.Name="{x:Static vm:CorrespondenceTexts.FileLabel}"
+                   AutomationProperties.LabeledBy="{Binding #CorrespondenceFileLabel}"
+                   AutomationProperties.HelpText="{Binding FileProblem}"
+                   AutomationProperties.AutomationId="Manuscript.Correspondence.File" />
+          <Button x:Name="CorrespondenceBrowse" Grid.Column="1" Margin="8,0,0,0"
+                  Content="{x:Static vm:CorrespondenceTexts.BrowseText}"
+                  Command="{Binding BrowseCommand}"
+                  ToolTip.Tip="{Binding WhyNoWrite}"
+                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.Name="{x:Static vm:CorrespondenceTexts.BrowseName}"
+                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.AutomationId="Manuscript.Correspondence.Browse" />
+          <Button x:Name="CorrespondenceClearFile" Grid.Column="2" Margin="8,0,0,0"
+                  Content="{x:Static vm:CorrespondenceTexts.ClearText}"
+                  Command="{Binding ClearFileCommand}"
+                  AutomationProperties.Name="{x:Static vm:CorrespondenceTexts.ClearName}"
+                  AutomationProperties.AutomationId="Manuscript.Correspondence.ClearFile" />
+        </Grid>
+        <TextBlock x:Name="CorrespondenceFileProblem" Classes="submissions-problem"
+                   Text="{Binding FileProblem}"
+                   IsVisible="{Binding HasFileProblem}"
+                   AutomationProperties.LiveSetting="Assertive" />
+      </StackPanel>
+
+      <TextBlock x:Name="CorrespondenceSourceLabel" Grid.Row="4" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:CorrespondenceTexts.SourceLabel}" />
+      <StackPanel Grid.Row="4" Grid.Column="1" Classes="submissions-field">
+        <TextBox x:Name="CorrespondenceSourceBox"
+                 Text="{Binding SourceUrl, Mode=TwoWay}"
+                 AutomationProperties.Name="{x:Static vm:CorrespondenceTexts.SourceLabel}"
+                 AutomationProperties.LabeledBy="{Binding #CorrespondenceSourceLabel}"
+                 AutomationProperties.HelpText="{Binding SourceProblem}"
+                 AutomationProperties.AutomationId="Manuscript.Correspondence.Source" />
+        <TextBlock x:Name="CorrespondenceSourceProblem" Classes="submissions-problem"
+                   Text="{Binding SourceProblem}"
+                   IsVisible="{Binding HasSourceProblem}"
+                   AutomationProperties.LiveSetting="Assertive" />
+      </StackPanel>
+
+      <TextBlock x:Name="CorrespondenceNotesLabel" Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" Classes="submissions-notes-label"
+                 Text="{x:Static vm:CorrespondenceTexts.NotesLabel}" />
+      <TextBox x:Name="CorrespondenceNotesBox" Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="2" Classes="submissions-notes"
+               Text="{Binding Notes, Mode=TwoWay}"
+               AcceptsReturn="True"
+               TextWrapping="Wrap"
+               AutomationProperties.Name="{x:Static vm:CorrespondenceTexts.NotesLabel}"
+               AutomationProperties.LabeledBy="{Binding #CorrespondenceNotesLabel}"
+               AutomationProperties.AutomationId="Manuscript.Correspondence.Notes" />
+    </Grid>
+
+    <StackPanel Classes="submissions-editor-buttons">
+      <Button x:Name="CorrespondenceCancel" Content="{x:Static vm:CorrespondenceTexts.CancelText}" Command="{Binding CancelCommand}"
+              AutomationProperties.AutomationId="Manuscript.Correspondence.Cancel" />
+      <Button x:Name="CorrespondenceSave" Classes="primary" Content="{Binding SaveText}" Command="{Binding SaveCommand}"
+              ToolTip.Tip="{Binding WhyNoWrite}"
+              ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+              ToolTip.ShowOnDisabled="True"
+              AutomationProperties.HelpText="{Binding UnfinishedProblem}"
+              AutomationProperties.AutomationId="Manuscript.Submissions.Correspondence.Editor" />
+    </StackPanel>
+    <TextBlock x:Name="CorrespondenceUnfinished" Classes="submissions-problem"
+               Text="{Binding UnfinishedProblem}"
+               IsVisible="{Binding HasUnfinishedProblem}"
+               AutomationProperties.LiveSetting="Assertive" />
+  </StackPanel>
+</UserControl>

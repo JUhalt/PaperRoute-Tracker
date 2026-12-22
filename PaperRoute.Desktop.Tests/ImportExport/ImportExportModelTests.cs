@@ -58,8 +58,8 @@ public sealed class ImportExportModelTests : StorageCheckedTests
     }
 
     // A command a later build brings is in its place, off, and names its
-    // issue: the Stage openers #422, the spreadsheet and export panels #434's
-    // next part. Add Manuscript (#425) is built.
+    // issue: the Stage openers #422, the spreadsheet import #434's next part.
+    // Add Manuscript (#425) and the exports (EXPORT) are built.
     [TestMethod]
     public void TheCommandsOfLaterBuildsAreOffAndNameTheirIssue()
     {
@@ -67,7 +67,7 @@ public sealed class ImportExportModelTests : StorageCheckedTests
         ImportExportViewModel page = new ImportExportHarness(session).Page;
 
         ImportExportRow[] later = [.. page.Sections.SelectMany(section => section.Rows).Where(row => !row.IsBuilt)];
-        Assert.HasCount(10, later);
+        Assert.HasCount(5, later);
         foreach (ImportExportRow row in later)
         {
             Assert.IsFalse(row.Command.CanExecute(null), $"{row.Text} runs before its build.");

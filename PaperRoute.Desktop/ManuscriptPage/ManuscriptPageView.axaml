@@ -84,8 +84,9 @@
                   AutomationProperties.AutomationId="Manuscript.More">
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedRight">
-                <!-- Today's three items (Form1.ManuscriptPage.vb:815-828): Route Report (#429) and Check for Publication (#422) off until their builds, Delete Manuscript (#423, X1) built. The button shows only while one can act (D13: ManuscriptEditorViewModel.ShowsMoreActions). -->
-                <MenuItem x:Name="RouteReport" Header="Route Report..." IsEnabled="False"
+                <!-- Today's three items (Form1.ManuscriptPage.vb:815-828): Route Report (#433, build 18, REPORT) built, Check for Publication (#422) off until its build, Delete Manuscript (#423, X1) built. The button shows only while one can act (D13: ManuscriptEditorViewModel.ShowsMoreActions). -->
+                <MenuItem x:Name="RouteReport" Header="{Binding RouteReportText}"
+                          Command="{Binding RouteReportCommand}"
                           AutomationProperties.AutomationId="Manuscript.More.RouteReport" />
                 <MenuItem x:Name="CheckForPublication" Header="Check for Publication..." IsEnabled="False"
                           AutomationProperties.AutomationId="Manuscript.More.CheckForPublication" />

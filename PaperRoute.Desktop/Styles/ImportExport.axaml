@@ -60,4 +60,78 @@
     <Setter Property="Margin" Value="0,2,0,0" />
   </Style>
 
+  <!-- The Export panel (EXPORT): a card in place of the commands, today's export window's parts in it. -->
+  <Style Selector="Border.importexport-panel">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="Margin" Value="0,14,0,0" />
+  </Style>
+  <Style Selector="StackPanel.importexport-panel-body">
+    <Setter Property="Spacing" Value="10" />
+  </Style>
+  <Style Selector="TextBlock.importexport-panel-heading">
+    <Setter Property="FontSize" Value="{DynamicResource CardTitleFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="WrapPanel.importexport-options">
+    <Setter Property="Orientation" Value="Horizontal" />
+  </Style>
+  <!-- An option's label, bold, before its box (today's CreateOptionLabel). -->
+  <Style Selector="TextBlock.importexport-label">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,4,6,4" />
+  </Style>
+  <Style Selector="ComboBox.importexport-option">
+    <Setter Property="Margin" Value="0,4,16,4" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.importexport-buttons">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="8" />
+  </Style>
+  <Style Selector="StackPanel.importexport-footer">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+  <!-- The records, in a framed list that scrolls; the preview beside it. -->
+  <Style Selector="Border.importexport-list-frame">
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+    <Setter Property="Padding" Value="8,4" />
+  </Style>
+  <Style Selector="ScrollViewer.importexport-list-scroller">
+    <Setter Property="Height" Value="340" />
+    <Setter Property="HorizontalScrollBarVisibility" Value="Auto" />
+    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+  </Style>
+  <Style Selector="TextBox.importexport-preview">
+    <Setter Property="Width" Value="480" />
+    <Setter Property="Height" Value="350" />
+    <Setter Property="Margin" Value="12,0,0,0" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+  </Style>
+  <!-- The check boxes: the window text in every state; under a contrast theme the frame too (R9), as the Journals page's. -->
+  <Style Selector="CheckBox.importexport-choice">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="CheckBox.importexport-choice:checked, CheckBox.importexport-choice:unchecked">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast CheckBox.importexport-choice /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.importexport-choice:checked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.importexport-choice:unchecked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.importexport-choice:pointerover /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.importexport-choice:checked:pointerover /template/ Border#NormalRectangle">
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="CheckBox.importexport-record">
+    <Setter Property="Margin" Value="0,1" />
+  </Style>
+
 </Styles>

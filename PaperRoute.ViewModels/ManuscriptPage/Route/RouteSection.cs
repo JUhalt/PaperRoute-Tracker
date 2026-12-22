@@ -99,6 +99,7 @@ public sealed partial class RouteSection : ObservableObject, IManuscriptSection
     // The rows, the summary and the map from the saved record, or none.
     private void Rebuild()
     {
+        ReportFollowsRecord(); // REPORT (#433, build 18): an open Route Report follows the saved record
         if (_frame.RouteRecord is not { } saved)
         {
             HasRecord = false;
