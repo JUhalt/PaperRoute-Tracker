@@ -59,6 +59,7 @@ public sealed partial class InsightsViewModel
             (chosen, deadlines) => ReportService.PipelineReport(chosen, today, preparedBy, deadlines),
             _services.Interactions,
             _services.Busy,
+            _services.Debouncer,
             OnReportClosed);
         Report = panel;
         panel.RequestFocus();

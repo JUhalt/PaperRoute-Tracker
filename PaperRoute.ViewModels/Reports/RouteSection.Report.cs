@@ -56,6 +56,7 @@ public sealed partial class RouteSection
             (_, _) => _frame.RouteRecord is { } record && record.Id == id ? ReportService.RouteReport(record, today) : null,
             _frame.ReportInteractions,
             _frame.ReportBusy,
+            previewWait: null,
             OnReportClosed);
         _reportOf = id;
         Report = panel;

@@ -17,7 +17,8 @@ namespace PaperRoute.ViewModels.Reports;
 //
 // What it keeps: for the Pipeline Report the list of every manuscript with
 // the Pipeline's checked, "Include the next deadline" checked, and the note
-// on what a report never holds; the preview, which follows each change; Save
+// on what a report never holds; the preview, which follows each change after
+// today's short wait; Save
 // Report..., off while no manuscript is checked, which asks the system's
 // save picker under the window's title with today's file type and name
 // (IWindowDialogs), writes exactly the core's page as UTF-8 without a byte
@@ -36,11 +37,17 @@ namespace PaperRoute.ViewModels.Reports;
 // work has ended the preview is built again.
 public sealed partial class ReportPanelViewModel : ObservableObject
 {
+    // From the last check changed to the new preview (previewTimer,
+    // ReportForm.vb:26), so a run of clicks in a large library builds one
+    // preview, not one for each.
+    public static readonly TimeSpan PreviewDelay = TimeSpan.FromMilliseconds(250);
+
     private readonly Func<IReadOnlyList<Manuscript>, bool, string?> _build;
     private readonly Func<string> _fileName;
     private readonly string _savedStart;
     private readonly IInteractions _interactions;
     private readonly LibraryBusy? _busy;
+    private readonly IDebouncer? _previewWait;
     private readonly Action<ReportPanelViewModel> _close;
 
     private bool _closed;
@@ -77,7 +84,8 @@ public sealed partial class ReportPanelViewModel : ObservableObject
     // today's window was given Nothing. build is given the manuscripts
     // checked and whether deadlines are included, and answers the core's
     // page, or null when what it reports on is gone. fileName is asked when
-    // the picker opens.
+    // the picker opens. previewWait is the wait before a changed choice shows
+    // in the preview; null for a report with nothing to choose.
     internal ReportPanelViewModel(
         string title,
         Func<string> fileName,
@@ -86,6 +94,7 @@ public sealed partial class ReportPanelViewModel : ObservableObject
         Func<IReadOnlyList<Manuscript>, bool, string?> build,
         IInteractions interactions,
         LibraryBusy? busy,
+        IDebouncer? previewWait,
         Action<ReportPanelViewModel> close)
     {
         Title = title;
@@ -94,6 +103,7 @@ public sealed partial class ReportPanelViewModel : ObservableObject
         _build = build;
         _interactions = interactions;
         _busy = busy;
+        _previewWait = previewWait;
         _close = close;
         HasChoices = choices is not null;
         if (choices is not null)
@@ -135,7 +145,9 @@ public sealed partial class ReportPanelViewModel : ObservableObject
 
     public string OpenAfterSavingText => ReportWords.OpenAfterSaving;
 
-    // The page as the core wrote it: what Save Report... writes, byte for byte.
+    // The page as the core wrote it, as the preview shows it. Save Report...
+    // writes the page of the choices as they are then, byte for byte: this
+    // one, unless a choice was changed within the wait before it.
     public string Html { get; private set; } = string.Empty;
 
     public bool HasMessage => Message.Length > 0;
@@ -202,6 +214,7 @@ public sealed partial class ReportPanelViewModel : ObservableObject
             return;
         }
 
+        _previewWait?.Stop();
         if (IsBusy)
         {
             _refreshWhenFree = true;
@@ -232,6 +245,7 @@ public sealed partial class ReportPanelViewModel : ObservableObject
         }
 
         _closed = true;
+        _previewWait?.Stop();
         if (_busy is not null)
         {
             _busy.PropertyChanged -= OnBusyChanged;
@@ -323,7 +337,7 @@ public sealed partial class ReportPanelViewModel : ObservableObject
     [RelayCommand]
     private void Cancel() => Close();
 
-    partial void OnIncludeDeadlinesChanged(bool value) => Refresh();
+    partial void OnIncludeDeadlinesChanged(bool value) => SchedulePreview();
 
     partial void OnChoicesChanged(IReadOnlyList<ReportChoice> value) => SaidChanged();
 
@@ -338,7 +352,27 @@ public sealed partial class ReportPanelViewModel : ObservableObject
         _close(this);
     }
 
-    private void OnChoiceChanged(ReportChoice choice) => Refresh();
+    private void OnChoiceChanged(ReportChoice choice) => SchedulePreview();
+
+    // A choice changed (SchedulePreview, ReportForm.vb:166-169): Save
+    // Report... goes on or off at once, and the preview follows after the
+    // wait, or once the library work that runs has ended.
+    private void SchedulePreview()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        if (_previewWait is null || IsBusy)
+        {
+            Refresh();
+            return;
+        }
+
+        SaidChanged();
+        _previewWait.Restart(PreviewDelay, Refresh);
+    }
 
     private void OnBusyChanged(object? sender, PropertyChangedEventArgs e)
     {

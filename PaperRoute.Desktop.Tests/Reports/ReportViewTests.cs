@@ -152,15 +152,16 @@ public sealed class ReportViewTests : StorageCheckedTests
             Assert.IsFalse(Find<TextBlock>(view, "ReportMessage").IsVisible || Find<TextBlock>(view, "ReportBusyLine").IsVisible, "A line shows with nothing to say.");
 
             // The keyboard: on the first manuscript; Space clears and sets
-            // its check, and the preview follows at once.
+            // its check, and the preview follows after its short wait.
             Assert.AreSame(rows[0], FocusWalk.Focused(window.Window), "The keyboard is not on the list's first manuscript.");
+            string withoutTheFirst = ReportService.PipelineReport(flipped, LargeLibraryFixture.Today, preparedBy, includeDeadlines: true);
             window.Press(Key.Space);
+            Assert.IsTrue(BoardWindow.WaitFor(() => panel.Html == withoutTheFirst, PageWindow.Limit), "Space did not change the first manuscript's check.");
             Dispatcher.UIThread.RunJobs();
-            Assert.AreEqual(ReportService.PipelineReport(flipped, LargeLibraryFixture.Today, preparedBy, includeDeadlines: true), panel.Html, "Space did not change the first manuscript's check.");
             Assert.AreEqual(ReportPages.BodyText(panel.Html), PreviewText(view), "The preview did not follow the check.");
             window.Press(Key.Space);
+            Assert.IsTrue(BoardWindow.WaitFor(() => panel.Html == expected, PageWindow.Limit), "A second Space did not set the check back.");
             Dispatcher.UIThread.RunJobs();
-            Assert.AreEqual(expected, panel.Html, "A second Space did not set the check back.");
             IReadOnlyList<Control> stops = FocusWalk.Tab(window.Window, 5);
             CollectionAssert.AreEqual(
                 new[] { "Report.IncludeDeadlines", "Report.Preview", "Report.OpenAfterSaving", "Report.Cancel", "Report.Save" },

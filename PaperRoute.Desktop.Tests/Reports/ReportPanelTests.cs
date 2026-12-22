@@ -106,6 +106,7 @@ public sealed class ReportPanelTests : StorageCheckedTests
             choice.IsChosen = true;
         }
 
+        Assert.IsTrue(harness.PreviewWait.Fire());
         IReadOnlyList<ReportBlock> blocks = panel.Document.Blocks;
         var title = (ReportHeading)blocks[0];
         var meta = (ReportLine)blocks[1];
@@ -136,9 +137,11 @@ public sealed class ReportPanelTests : StorageCheckedTests
         Assert.AreEqual(ReportPages.BodyText(panel.Html), ReportPages.OneLine(panel.Document));
     }
 
-    // A check changed and the deadline box follow into the preview at once
-    // (RefreshPreview, ReportForm.vb:166-178); with none checked Save
-    // Report... is off (:176) and the preview is the core's empty report.
+    // A check changed and the deadline box follow into the preview after
+    // today's 250 ms, one preview for a run of changes (SchedulePreview and
+    // RefreshPreview, ReportForm.vb:26, 166-178); with none checked Save
+    // Report... is off at once (:176) and the preview is the core's empty
+    // report.
     [TestMethod]
     public void ChecksAndTheDeadlineBoxRebuildThePreview()
     {
@@ -147,11 +150,16 @@ public sealed class ReportPanelTests : StorageCheckedTests
         string preparedBy = PreparedBy(harness);
         ReportPanelViewModel panel = harness.OpenPipeline();
 
+        string opened = panel.Html;
+
         panel.IncludeDeadlines = false;
+        string beforeTheWait = panel.Html;
+        Assert.IsTrue(harness.PreviewWait.Fire());
         string withoutDeadlines = panel.Html;
         ReportChoice other = panel.Choices.First(choice => !choice.IsChosen);
         panel.ToggleCommand.Execute(other);
         List<Manuscript> chosen = [.. listed.Where((_, index) => panel.Choices[index].IsChosen)];
+        Assert.IsTrue(harness.PreviewWait.Fire());
         string withOneMore = panel.Html;
         string preview = ReportPages.OneLine(panel.Document);
         foreach (ReportChoice choice in panel.Choices)
@@ -159,6 +167,15 @@ public sealed class ReportPanelTests : StorageCheckedTests
             choice.IsChosen = false;
         }
 
+        bool offAtOnce = !panel.CanSave;
+        string duringTheRun = panel.Html;
+        bool one = harness.PreviewWait.Fire() && !harness.PreviewWait.Fire();
+
+        Assert.AreEqual(opened, beforeTheWait, "The preview was built before the wait ended.");
+        Assert.AreEqual(TimeSpan.FromMilliseconds(250), harness.PreviewWait.Delay);
+        Assert.IsTrue(offAtOnce, "Save Report... waited for the preview to go off.");
+        Assert.AreEqual(withOneMore, duringTheRun, "A run of changes built a preview for each.");
+        Assert.IsTrue(one, "A run of changes left more than one preview to build.");
         Assert.AreEqual(
             ReportService.PipelineReport([.. listed.Where(item => item.Location == ManuscriptLocation.Pipeline)], Today, preparedBy, includeDeadlines: false),
             withoutDeadlines);
@@ -217,6 +234,30 @@ public sealed class ReportPanelTests : StorageCheckedTests
         Assert.IsTrue(harness.Insights.OpenPipelineReportCommand.CanExecute(null), "The button stayed off after the panel closed.");
         Assert.AreEqual(0, harness.Session.SavesAsked, "A report asked the library to save.");
         CollectionAssert.AreEqual(new[] { target }, Directory.GetFiles(_root), "The save wrote more than the one file.");
+    }
+
+    // A choice changed just before Save Report..., the preview not yet built
+    // again: the file holds the choices as they are (CurrentHtml at the save,
+    // ReportForm.vb:201), and no wait outlives the closed panel.
+    [TestMethod]
+    public async Task ASaveBeforeThePreviewFollowsHoldsTheChoicesAsTheyAre()
+    {
+        ReportHarness harness = Example();
+        ReportPanelViewModel panel = harness.OpenPipeline();
+        ReportChoice cleared = panel.Choices.First(choice => choice.IsChosen);
+        string target = Path.Combine(_root, "At once.html");
+        harness.Dialogs.Path = target;
+
+        panel.ToggleCommand.Execute(cleared);
+        panel.IncludeDeadlines = false;
+        await panel.SaveCommand.ExecuteAsync(null);
+
+        Assert.IsFalse(cleared.IsChosen);
+        CollectionAssert.AreEqual(
+            ReportPages.Bytes(ReportService.PipelineReport(panel.Chosen, Today, PreparedBy(harness), includeDeadlines: false)),
+            File.ReadAllBytes(target),
+            "The file holds the preview's choices, not the person's last ones.");
+        Assert.IsFalse(harness.PreviewWait.IsPending, "A closed panel still waits to build its preview.");
     }
 
     // With the box cleared the saved page is not opened; a page that cannot
@@ -278,6 +319,7 @@ public sealed class ReportPanelTests : StorageCheckedTests
         ReportHarness harness = Example();
         ReportPanelViewModel panel = harness.OpenPipeline();
         panel.IncludeDeadlines = false;
+        Assert.IsTrue(harness.PreviewWait.Fire());
         string html = panel.Html;
         string missing = Path.Combine(_root, "no such folder", "Report.html");
         harness.Dialogs.Path = missing;

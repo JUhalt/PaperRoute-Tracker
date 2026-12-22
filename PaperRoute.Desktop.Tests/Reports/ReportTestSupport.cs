@@ -86,7 +86,7 @@ internal sealed class ReportHarness
         Desk = new ReportDesk(Dialogs);
         var catalog = new PageCatalog(PageCatalog.Standard.Rows.Select(row =>
             row.Key == PageKey.Manuscript ? row : row with { Make = _ => new FakePage(row.Key) }));
-        Navigator = new Navigator(catalog, library, Desk, new QueuedUiDispatcher(), new ManualDebouncer());
+        Navigator = new Navigator(catalog, library, Desk, new QueuedUiDispatcher(), PreviewWait);
         Insights = new InsightsViewModel(Navigator.Services);
     }
 
@@ -99,6 +99,9 @@ internal sealed class ReportHarness
     public ReportDialogs Dialogs { get; } = new();
 
     public ReportDesk Desk { get; }
+
+    // The wait before a changed choice shows in the preview, fired by hand.
+    public ManualDebouncer PreviewWait { get; } = new();
 
     public Navigator Navigator { get; }
 
