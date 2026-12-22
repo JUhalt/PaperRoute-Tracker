@@ -220,6 +220,64 @@ public sealed class FirstSaveBackupTests : StorageCheckedTests
         Assert.AreEqual(FirstSaveBackup.PartialCopy, Record(folder).Single().Copy, "The record does not say the copy is partial.");
     }
 
+    // A library 1.0.x left with a record marked as stored that has no file in
+    // its own folder (#582), a letter whose file was cleared or a version that
+    // names another record's file: the first save keeps a partial copy, goes
+    // through and puts the record right, and Backup Library... then makes a
+    // backup that opens. Nothing is written before that save.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ALibraryWithAStoredRecordOutOfPlaceIsPutRightByItsFirstSaveAndBacksUp(bool cleared)
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.WithStoredVersion();
+        List<Manuscript> library = new ManuscriptRepository(folder.DataFolder, folder.ManagedLibraryRoot).Load();
+        Manuscript other = library.Single(manuscript => manuscript.Title == OwnLibraryFolder.Titles[1]);
+        if (cleared)
+        {
+            var submission = new JournalSubmission { JournalName = "Journal of Coastal Notes", SubmittedDate = new DateTime(2026, 6, 1) };
+            submission.Correspondence.Add(new CorrespondenceItem { Title = "A cleared letter", ItemDate = new DateTime(2026, 7, 1), IsManagedCopy = true });
+            other.Submissions.Add(submission);
+        }
+        else
+        {
+            other.Versions.Add(new ManuscriptVersion { Label = "From another manuscript", IsManagedCopy = true, LocalFilePath = folder.StoredVersionFile });
+        }
+
+        // The library file as 1.0.x wrote it: no repository of this version
+        // saves the state any more.
+        var options = new JsonSerializerOptions { WriteIndented = true, IgnoreReadOnlyProperties = true };
+        options.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+        File.WriteAllText(folder.LibraryFile, JsonSerializer.Serialize(library, options));
+
+        using DiskLibrarySession session = Open(folder, Preview1);
+        SortedDictionary<string, string> before = folder.Hashes();
+        string zip = Path.Combine(folder.Root, "library-backup.zip");
+        Assert.AreEqual(ArchiveOutcomeKind.Failed, (await session.BackupAsync(zip, CancellationToken.None)).Kind, "The state no longer stops a backup: this test shows nothing.");
+        StorageFixture.AssertSame(before, folder.Hashes(), "A refused backup wrote to the library.");
+
+        SaveOutcome saved = await session.SaveAsync(CancellationToken.None);
+
+        Assert.AreEqual(SaveOutcomeKind.Saved, saved.Kind, saved.Message);
+        Assert.AreEqual(string.Empty, saved.Warning);
+        Assert.AreEqual(FirstSaveBackup.PartialCopy, Record(folder).Single().Copy);
+        ArchiveOutcome<string> backup = await session.BackupAsync(zip, CancellationToken.None);
+        Assert.AreEqual(ArchiveOutcomeKind.Done, backup.Kind, backup.Message);
+        ArchiveOutcome<BackupInspection> inspected = await session.InspectBackupAsync(zip, CancellationToken.None);
+        Assert.AreEqual(cleared ? 1 : 2, inspected.Value!.ManagedFileCount);
+
+        Manuscript right = session.Manuscripts.Single(manuscript => manuscript.Id == other.Id);
+        if (cleared)
+        {
+            Assert.IsFalse(right.Submissions.Single().Correspondence.Single().IsManagedCopy, "A letter with no file is still marked as stored.");
+        }
+        else
+        {
+            ManuscriptVersion copied = right.Versions.Single();
+            Assert.AreEqual(Path.Combine(folder.ManagedLibraryRoot, other.Id.ToString("N"), "versions", copied.Id.ToString("N")), Path.GetDirectoryName(copied.LocalFilePath));
+            CollectionAssert.AreEqual(File.ReadAllBytes(folder.StoredVersionFile), File.ReadAllBytes(copied.LocalFilePath), "The copy is not the file it was made from.");
+        }
+    }
     // Whatever the first write of a session is, the backup comes first: a
     // page save that adds a person (the author file is written first), a
     // Journals save, a delete. Each in a library of its own, whose backup
