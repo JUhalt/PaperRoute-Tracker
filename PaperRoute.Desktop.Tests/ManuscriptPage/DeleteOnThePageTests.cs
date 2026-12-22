@@ -22,7 +22,9 @@ namespace PaperRoute.Desktop.Tests.ManuscriptPage;
 // (Form1.ManuscriptPage.vb:1218-1246). Here only that one record goes, by
 // reference, and only after the library was written; a failed write keeps
 // the record and the page. The item is off, saying why, on a person's own
-// library and while the library is busy, and the More button then hides (D13).
+// library and while the library is busy; the More button hides while none of
+// its items can act (D13), which since Route Report (#433, build 18) is while
+// the library is busy.
 [TestClass]
 public sealed class DeleteOnThePageTests : StorageCheckedTests
 {
@@ -116,8 +118,8 @@ public sealed class DeleteOnThePageTests : StorageCheckedTests
 
     // A library that cannot be saved, a snapshot (a person's own library was
     // shown here until 1.1.0-preview.1 lifted its guard): the item is off
-    // with the read-only line, the More button hides, and running it anyway
-    // asks nothing.
+    // with the read-only line, and running it anyway asks nothing. The More
+    // button stays for Route Report (#433, build 18), which writes no record.
     [TestMethod]
     public async Task OnALibraryThatCannotBeSavedDeleteIsOffAndSaysWhy()
     {
@@ -133,7 +135,8 @@ public sealed class DeleteOnThePageTests : StorageCheckedTests
         (bool on, bool command, bool more, string why) = (page.CanDeleteManuscript, page.DeleteManuscriptCommand.CanExecute(null), page.ShowsMoreActions, page.WhyNoDelete);
         await page.DeleteManuscriptCommand.ExecuteAsync(null);
 
-        Assert.AreEqual((false, false, false, LibraryWrites.ReadOnlyLine), (on, command, more, why));
+        Assert.AreEqual((false, false, true, LibraryWrites.ReadOnlyLine), (on, command, more, why));
+        Assert.IsTrue(page.CanRouteReport, "Route Report is off on a library that cannot be saved.");
         Assert.IsEmpty(answers.Asked, "An off item asked the window.");
         Assert.HasCount(7, session.Manuscripts);
     }

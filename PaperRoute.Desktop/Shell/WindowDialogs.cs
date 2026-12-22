@@ -205,4 +205,107 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
         });
         return file is null ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(file);
     }
+
+    // == Correspondence & Files: its open pickers (#427, build 12, CORRESPONDENCE) ==
+
+    // The system's open picker for one file, with today's title and two
+    // filters (AddCorrespondenceForm.vb:311-316); null for Cancel and for a
+    // file with no local path.
+    public async Task<string?> ChooseCorrespondenceFileAsync()
+    {
+        if (!Owner.IsVisible)
+        {
+            return null;
+        }
+
+        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await Owner.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        {
+            Title = ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.BrowsePickerTitle,
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new Avalonia.Platform.Storage.FilePickerFileType(ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.CommonDocuments)
+                {
+                    Patterns = [.. ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.CommonPatterns],
+                },
+                new Avalonia.Platform.Storage.FilePickerFileType(ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.AllFiles) { Patterns = [.. ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.AllPatterns] },
+            ],
+        });
+        return files.Count > 0 ? Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]) : null;
+    }
+
+    // The system's open picker for several files, with the title given and
+    // today's one filter (SubmissionDetailsForm.vb:2063-2116); files with no
+    // local path are left out.
+    public async Task<IReadOnlyList<string>> ChooseCorrespondenceFilesAsync(string title)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        if (!Owner.IsVisible)
+        {
+            return [];
+        }
+
+        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await Owner.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = true,
+            FileTypeFilter =
+            [
+                new Avalonia.Platform.Storage.FilePickerFileType(ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.AllFiles) { Patterns = [.. ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.AllPatterns] },
+            ],
+        });
+        return [.. files.Select(file => Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(file)).OfType<string>().Where(path => path.Length > 0)];
+    }
+
+    // == Reports: Save Report...'s save picker and the saved page opened (#433, build 18, REPORT) ==
+
+    // The system's save picker, which asks before it replaces a file, with
+    // the report's title, today's one file type and the name given
+    // (ReportForm.vb:187-197).
+    public async Task<string?> ChooseReportPageAsync(string title, string suggestedName)
+    {
+        if (!Owner.IsVisible)
+        {
+            return null;
+        }
+
+        Avalonia.Platform.Storage.IStorageFile? file = await Owner.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        {
+            Title = title,
+            SuggestedFileName = suggestedName,
+            DefaultExtension = PaperRoute.ViewModels.Reports.ReportWords.Extension,
+            FileTypeChoices =
+            [
+                new Avalonia.Platform.Storage.FilePickerFileType(PaperRoute.ViewModels.Reports.ReportWords.WebPageFiles)
+                {
+                    Patterns = ["*.html"],
+                    AppleUniformTypeIdentifiers = ["public.html"],
+                    MimeTypes = ["text/html"],
+                },
+            ],
+            ShowOverwritePrompt = true,
+        });
+        return file is null ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(file);
+    }
+
+    // The system's launcher opens the saved page in the program it opens web
+    // pages with, on Windows, Linux and macOS alike; false with no window
+    // shown or when the system refuses it.
+    public async Task<bool> OpenReportPageAsync(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (!Owner.IsVisible)
+        {
+            return false;
+        }
+
+        try
+        {
+            return await Avalonia.Platform.Storage.LauncherExtensions.LaunchFileInfoAsync(Owner.Launcher, new FileInfo(path));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
+        }
+    }
 }

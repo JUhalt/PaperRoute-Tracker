@@ -95,6 +95,17 @@ internal static class TargetSurfaceCatalog
             State = "edit",
         },
 
+        // == Journals, the checklist and metric rows (#431, build 16, JOURNALROWS): Page/Journals/Detail/ListRows ==
+        // The panel on the example's journal with a checklist, a new
+        // requirement row open and one of its metrics open for editing. The
+        // window is tall enough to show both sections under the fields: at the
+        // usual 800 the sweeps drew only the fields above them.
+        new TargetSurface("Page/Journals/Detail/ListRows", ExampleLibrary, typeof(PaperRoute.Desktop.Journals.JournalsView), Journals.JournalRowsSurfaces.View)
+        {
+            State = "rows",
+            Height = Journals.JournalRowsSurfaces.Height,
+        },
+
         // == Deadlines (#432): Page/Deadlines/... ==
         // The page as a visit begins on the example (its four groups); and the
         // date choices of Postpone open in the reminder due today.
@@ -150,6 +161,13 @@ internal static class TargetSurfaceCatalog
         {
             State = "empty",
         },
+
+        // == Part/Report, the Pipeline Report and the Route Report (#433, build 18, REPORT) ==
+        // The report panel open in its two pages over the example: the Pipeline
+        // Report on the Insights page, and the Route Report in the Route section
+        // of the Pipeline manuscript with the most submissions.
+        new TargetSurface("Part/Report", ExampleLibrary, typeof(PaperRoute.Desktop.Insights.InsightsView), Reports.ReportSurfaces.Pipeline) { State = "pipeline" },
+        new TargetSurface("Part/Report", ExampleLibrary, typeof(PaperRoute.Desktop.ManuscriptPage.ManuscriptPageView), Reports.ReportSurfaces.Route) { State = "route" },
 
         // == Import & Export (#434): Page/ImportExport/... ==
         // The page over the example, at the main window's own height: the example's
@@ -207,8 +225,13 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Page/Manuscript/Submissions/DecisionEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Decisions.DecisionsSurfaces.Editing) { State = "editing" },
         new TargetSurface("Page/Manuscript/Submissions/ReviewerCommentEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Responses.ResponsesSurfaces.Editing) { State = "editing" },
         new TargetSurface("Page/Manuscript/Submissions/ResponseExport", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Responses.ResponsesSurfaces.Exporting) { State = "exporting" },
+        new TargetSurface("Page/Manuscript/Submissions/CorrespondenceEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Correspondence.CorrespondenceSurfaces.Editing) { State = "editing" },
 
         // == Manuscript, Readiness and Packets (#428): Page/Manuscript/ReadinessPackets/... ==
+        // (build 13, READINESS) The readiness half: a profile begun from the example's journal with a checklist
+        // template, its first requirement selected; and that requirement's notes editor.
+        new TargetSurface("Page/Manuscript/ReadinessPackets", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.ReadinessSurfaces.Checklist) { State = "checklist" },
+        new TargetSurface("Page/Manuscript/ReadinessPackets/Notes", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.ReadinessSurfaces.Notes) { State = "editing" },
 
         // == Manuscript, Route (#429): Page/Manuscript/Route ==
         new TargetSurface("Page/Manuscript/Route", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), RouteMap.RouteSurfaces.Route) { State = "route" },

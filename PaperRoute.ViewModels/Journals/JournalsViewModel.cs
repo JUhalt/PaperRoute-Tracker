@@ -24,8 +24,10 @@ namespace PaperRoute.ViewModels.Journals;
 // search, Add Journal and Delete are off, as today's modal dialog held the
 // window, and leaving the page offers Save or Discard; the in-use note is a
 // line in the window, not a box; Open Homepage and Open Portal are off with
-// their reason when there is no address. The checklist, facts and Look Up
-// Facts are later items'.
+// their reason when there is no address. The journal's Readiness Checklist
+// and Facts and Metrics (JOURNALROWS) are rows under the fields, a working
+// copy saved by the same Save (RequirementsEditor, MetricsEditor); Look Up
+// Facts is #422's.
 public sealed partial class JournalsViewModel : ObservableObject, IPage, ISavingPage
 {
     // The page's title (its catalog row), its line (Form1.Shell.vb:1088-
@@ -105,6 +107,8 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
         Editor.PropertyChanged += OnEditorChanged;
+        Editor.Requirements.Ask = question => services.Interactions.Dialogs.AskAsync(question);
+        Editor.Metrics.Open = LaunchAsync;
         SaveToolTip = "Save the journal (" + services.ShortcutNames.Save + ")";
     }
 
@@ -279,8 +283,28 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
         }
 
         Editor.Show(null);
+
+        // A requirement or a metric still open is kept first, as Enter keeps
+        // it; one that cannot be stops Save there.
+        if (Editor.Requirements.KeepOpen() is not null)
+        {
+            ProblemShown?.Invoke(this, RequirementsEditor.ProblemField);
+            return;
+        }
+
+        if (!Editor.Metrics.KeepOpen())
+        {
+            ProblemShown?.Invoke(this, MetricsEditor.ProblemField);
+            return;
+        }
+
         JournalRecord? source = IsAdding ? null : Selected();
         JournalRecord written = JournalRules.Written(source, fields);
+
+        // The checklist and the facts as the rows hold them (SaveJournal,
+        // JournalEditForm.vb:1174-1182).
+        written.ReadinessChecklistTemplate = Editor.Requirements.Result();
+        written.Facts = Editor.Metrics.Result();
         library.Journals ??= [];
         int index = source is null ? -1 : library.Journals.FindIndex(journal => journal is not null && journal.Id == source.Id);
         if (index >= 0)
@@ -320,14 +344,23 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
     private bool CanSaveJournal() => MayChange && IsDetailOpen;
 
     // Cancel, and the leave notice's Discard: the panel shows the saved
-    // journal again, or closes when it held a new one.
-    [RelayCommand]
+    // journal again, or closes when it held a new one. Not while a save of
+    // the page runs: the library holds the change until the save has ended,
+    // and a save that then fails must find the panel's edits still there.
+    [RelayCommand(CanExecute = nameof(CanCancel))]
     private void Cancel()
     {
+        if (!CanCancel())
+        {
+            return;
+        }
+
         IsAdding = false;
-        Editor.Load(JournalRules.FieldsOf(Selected()));
+        LoadEditor();
         Refresh();
     }
+
+    private bool CanCancel() => !IsSaving;
 
     // Delete (DeleteSelected, :515-575): a journal a manuscript or a
     // submission is linked to is not deleted, and the line says so; else
@@ -414,22 +447,27 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
             return;
         }
 
-        bool opened = false;
-        if (Platform is { } platform)
-        {
-            try
-            {
-                opened = await platform.LaunchAsync(new Uri(address.Trim(), UriKind.Absolute));
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
-            {
-                opened = false;
-            }
-        }
-
-        if (!opened)
+        if (!await LaunchAsync(address))
         {
             LinkMessage = CouldNotOpenLink;
+        }
+    }
+
+    // A safe link opened through the window's launcher: true when it opened.
+    private async Task<bool> LaunchAsync(string address)
+    {
+        if (Platform is not { } platform)
+        {
+            return false;
+        }
+
+        try
+        {
+            return await platform.LaunchAsync(new Uri(address.Trim(), UriKind.Absolute));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 
@@ -474,7 +512,7 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
 
         if (!Editor.IsEdited && !IsAdding)
         {
-            Editor.Load(JournalRules.FieldsOf(Selected()));
+            LoadEditor();
         }
 
         Refresh();
@@ -506,7 +544,7 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
 
         if (!Editor.IsEdited)
         {
-            Editor.Load(JournalRules.FieldsOf(Selected()));
+            LoadEditor();
         }
 
         Refresh();
@@ -552,10 +590,14 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
         }
     }
 
-    // Every state the view reads, and the commands' state, again.
+    // Every state the view reads, and the commands' state, again. The fields
+    // take no typing while a save of the page runs: the panel shows the saved
+    // journal once it has ended, and what was typed meanwhile would be gone.
     private void Refresh()
     {
-        Editor.IsReadOnly = !IsReadable || !LibraryWrites.MayWrite(_services.Session);
+        Editor.IsReadOnly = !IsReadable || !LibraryWrites.MayWrite(_services.Session) || IsSaving;
+        Editor.Requirements.CanChange = MayChange && IsDetailOpen;
+        Editor.Metrics.CanChange = MayChange && IsDetailOpen;
         foreach (string name in (string[])[nameof(CountLine), nameof(JournalCount), nameof(ListLine), nameof(HasListLine), nameof(WhyNotLine), nameof(HasWhyNotLine), nameof(MayChange), nameof(IsListEnabled), nameof(IsDetailOpen), nameof(NothingLine), nameof(DetailHeading), nameof(UsageLine), nameof(HomepageReason), nameof(PortalReason), nameof(IsReadable)])
         {
             OnPropertyChanged(name);
@@ -563,6 +605,7 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
 
         AddCommand.NotifyCanExecuteChanged();
         SaveJournalCommand.NotifyCanExecuteChanged();
+        CancelCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
         OpenHomepageCommand.NotifyCanExecuteChanged();
         OpenPortalCommand.NotifyCanExecuteChanged();
@@ -582,6 +625,14 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
             _unsavedShown = false;
             _services.Interactions.Withdraw(UnsavedNoticeKey);
         }
+    }
+
+    // The panel shows the journal selected as saved: its fields, checklist
+    // and facts.
+    private void LoadEditor()
+    {
+        JournalRecord? journal = Selected();
+        Editor.Load(JournalRules.FieldsOf(journal), journal);
     }
 
     // The journal selected, as the session's library holds it now.

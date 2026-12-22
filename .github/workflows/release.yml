@@ -345,7 +345,7 @@ jobs:
     name: Build, test and pack ${{ matrix.rid }}
     needs: prepare
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
+    timeout-minutes: 130
     permissions:
       contents: read
     strategy:

@@ -38,3 +38,11 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 <!-- == Journal shortlist (#424, build 9, SHORTLIST): shortlist.md == -->
 
 - [Journal shortlist](shortlist.md)
+
+<!-- == Correspondence and Files (#427, build 12, CORRESPONDENCE): correspondence.md == -->
+
+- [Correspondence and Files](correspondence.md)
+
+<!-- == Readiness (#428, build 13, READINESS): readiness.md == -->
+
+- [Readiness](readiness.md)

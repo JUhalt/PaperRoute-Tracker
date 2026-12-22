@@ -56,7 +56,7 @@ public sealed class SubmissionsViewTests : StorageCheckedTests
     // submission named as today's list reads it, the selected one's header,
     // and the detail pane's tab list: three named tabs, Editorial History on
     // and selected with its view under it (DECISIONS), Reviewer Responses on
-    // (REVIEWS), Correspondence & Files dimmed.
+    // (REVIEWS), Correspondence & Files on (CORRESPONDENCE).
     [TestMethod]
     public void TheExampleShowsItsSubmissions()
     {
@@ -88,7 +88,7 @@ public sealed class SubmissionsViewTests : StorageCheckedTests
         CollectionAssert.AreEqual(paper.Submissions.Select(SubmissionRow.Text).ToArray(), names);
         Assert.AreEqual(paper.Submissions.OrderBy(item => item.SubmittedDate).Last().JournalName, journal);
         CollectionAssert.AreEqual(new[] { "Editorial History", "Reviewer Responses", "Correspondence & Files" }, tabs);
-        CollectionAssert.AreEqual(new[] { true, true, false }, tabsOn, "A tab not built yet is on, or a built one is off.");
+        CollectionAssert.AreEqual(new[] { true, true, true }, tabsOn, "A built tab is off.");
         Assert.IsTrue(decisionsShown, "The Editorial History is not shown under its tab.");
         Assert.AreEqual("Submission details", tabsName);
         Assert.IsTrue(recordOn);
