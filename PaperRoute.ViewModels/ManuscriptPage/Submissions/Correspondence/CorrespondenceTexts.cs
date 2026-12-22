@@ -71,6 +71,11 @@ public static class CorrespondenceTexts
 
     public const string AllFiles = "All files";
 
+    // Every file, on every system: Windows and macOS read "*.*" as any file,
+    // while Linux matches it to the letter and would hide a file with no
+    // extension, which "*" shows.
+    public static IReadOnlyList<string> AllPatterns { get; } = ["*.*", "*"];
+
     // The notices of a quick add (:2253-2276), now the list's line.
     public const string NoFilesAdded = "No new files were added. The selected files were either unavailable or already attached.";
 

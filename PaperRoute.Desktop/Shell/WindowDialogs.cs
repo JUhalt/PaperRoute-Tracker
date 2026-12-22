@@ -196,7 +196,7 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
                 {
                     Patterns = [.. ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.CommonPatterns],
                 },
-                new Avalonia.Platform.Storage.FilePickerFileType(ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.AllFiles) { Patterns = ["*.*"] },
+                new Avalonia.Platform.Storage.FilePickerFileType(ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.AllFiles) { Patterns = [.. ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.AllPatterns] },
             ],
         });
         return files.Count > 0 ? Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]) : null;
@@ -219,7 +219,7 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
             AllowMultiple = true,
             FileTypeFilter =
             [
-                new Avalonia.Platform.Storage.FilePickerFileType(ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.AllFiles) { Patterns = ["*.*"] },
+                new Avalonia.Platform.Storage.FilePickerFileType(ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.AllFiles) { Patterns = [.. ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.AllPatterns] },
             ],
         });
         return [.. files.Select(file => Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(file)).OfType<string>().Where(path => path.Length > 0)];
