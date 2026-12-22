@@ -51,6 +51,12 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
 
     public const string NotesButtonId = "Manuscript.Readiness.Notes";
 
+    public const string ProfileBoxId = "Manuscript.Readiness.Profile";
+
+    public const string NewFromJournalId = "Manuscript.Readiness.NewFromJournal";
+
+    public const string DeleteProfileId = "Manuscript.Readiness.DeleteProfile";
+
     private readonly ManuscriptEditorViewModel _frame;
     private readonly Dictionary<Guid, ReadinessProfileRow> _profiles = [];
     private readonly Dictionary<Guid, ReadinessRow> _rows = [];
@@ -330,7 +336,10 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     }
 
     // Delete Profile, after the question (Yes, No; No by default). A profile
-    // a Submission Packet uses stays, and the core's words say why.
+    // a Submission Packet uses stays, and the core's words say why. The
+    // button is off while the question shows, so the keyboard is put back:
+    // on the button when the profile stays; after a delete on the profile
+    // list, or on New from Journal... when no profile is left.
     [RelayCommand(CanExecute = nameof(CanUseProfile))]
     private async Task DeleteProfileAsync()
     {
@@ -344,6 +353,7 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
         int token = _frame.Copy.Token;
         if (!await _frame.PageInteractions.ConfirmDeleteReadinessProfileAsync(ReadinessTexts.DeleteQuestion(profile.JournalName)) || !CanChange)
         {
+            FocusRequested?.Invoke(this, DeleteProfileId);
             return;
         }
 
@@ -361,6 +371,7 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
         }))
         {
             Say(refusal, failure: true);
+            FocusRequested?.Invoke(this, refusal.Length > 0 ? DeleteProfileId : HasProfile ? ProfileBoxId : NewFromJournalId);
         }
     }
 

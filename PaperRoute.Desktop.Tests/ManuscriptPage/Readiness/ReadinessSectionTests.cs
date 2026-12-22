@@ -465,11 +465,13 @@ public sealed class ReadinessSectionTests : StorageCheckedTests
     }
 
     // Delete Profile (DeleteProfile) asks first, in today's words; No keeps
-    // the profile, Yes removes it from the working copy.
+    // the profile, Yes removes it from the working copy. The keyboard goes
+    // back to the button after No, to the profile list while a profile is
+    // left, and to New from Journal... when none is.
     [TestMethod]
     public async Task DeleteProfileAsksFirst()
     {
-        Page page = await Page.Open(PaperWithProfile(), LibraryOf(Journal()));
+        Page page = await Page.Open(PaperWithProfile(), LibraryOf(Journal(), Other()));
 
         await page.Section.DeleteProfileCommand.ExecuteAsync(null);
 
@@ -479,11 +481,20 @@ public sealed class ReadinessSectionTests : StorageCheckedTests
             page.Questions.Questions.Single());
         Assert.HasCount(1, page.Working.ReadinessProfiles, "No removed the profile.");
         Assert.IsFalse(page.Frame.HasUnsavedWork);
+        Assert.AreEqual(ReadinessSection.DeleteProfileId, page.Focus[^1]);
 
         page.Questions.DeleteAnswer = true;
+        Choose(page, OtherJournalId);
         await page.Section.DeleteProfileCommand.ExecuteAsync(null);
 
-        Assert.HasCount(2, page.Questions.Questions);
+        Assert.AreEqual(JournalId, page.Working.ReadinessProfiles.Single().JournalId, "Yes did not remove the profile selected.");
+        Assert.AreEqual("Journal of Tests  •  Current target", page.Section.SelectedProfile?.Text);
+        Assert.AreEqual(ReadinessSection.ProfileBoxId, page.Focus[^1]);
+
+        await page.Section.DeleteProfileCommand.ExecuteAsync(null);
+
+        Assert.HasCount(3, page.Questions.Questions);
+        Assert.AreEqual(ReadinessSection.NewFromJournalId, page.Focus[^1]);
         Assert.IsEmpty(page.Working.ReadinessProfiles);
         Assert.IsEmpty(page.Section.Profiles);
         Assert.IsNull(page.Section.SelectedProfile);
@@ -512,6 +523,7 @@ public sealed class ReadinessSectionTests : StorageCheckedTests
         Assert.AreEqual("This readiness profile is linked to a Submission Packet and cannot be removed.", page.Section.Message);
         Assert.IsTrue(page.Section.HasFailure);
         Assert.IsFalse(page.Section.HasNotice);
+        Assert.AreEqual(ReadinessSection.DeleteProfileId, page.Focus[^1]);
         Assert.AreEqual("1 readiness checklist." + Environment.NewLine + "1 packet, 0 linked to a recorded submission.", page.Section.TabSummary);
         Assert.IsFalse(page.Frame.HasUnsavedWork);
     }
