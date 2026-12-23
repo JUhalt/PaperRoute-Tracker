@@ -280,7 +280,7 @@ public static class CorrespondenceTexts
     public static string DropQuestion(int count) =>
         "How should PaperRoute handle the dropped " + (count == 1 ? "file?" : "files?") +
         Environment.NewLine + Environment.NewLine +
-        "YES  — Copy into the PaperRoute Library when you Save & Close" + Environment.NewLine +
+        "YES  — Copy into the PaperRoute Library when you save this manuscript" + Environment.NewLine +
         (count == 1 ? "NO   — Link to the file in its current location" : "NO   — Link to the files in their current location") + Environment.NewLine +
         "CANCEL — Do nothing";
 

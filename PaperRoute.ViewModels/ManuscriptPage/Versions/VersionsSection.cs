@@ -609,7 +609,7 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
         }
         else
         {
-            lines.Add("Storage: Will copy into the PaperRoute Library when you Save & Close");
+            lines.Add("Storage: Will copy into the PaperRoute Library when you save this manuscript");
             label = "Source selected for snapshot: ";
         }
 

@@ -558,7 +558,7 @@ public sealed class CorrespondenceListTests : StorageCheckedTests
             Lines(
                 "How should PaperRoute handle the dropped file?",
                 string.Empty,
-                "YES  \u2014 Copy into the PaperRoute Library when you Save & Close",
+                "YES  \u2014 Copy into the PaperRoute Library when you save this manuscript",
                 "NO   \u2014 Link to the file in its current location",
                 "CANCEL \u2014 Do nothing"),
             one.Text);
@@ -573,7 +573,7 @@ public sealed class CorrespondenceListTests : StorageCheckedTests
             Lines(
                 "How should PaperRoute handle the dropped files?",
                 string.Empty,
-                "YES  \u2014 Copy into the PaperRoute Library when you Save & Close",
+                "YES  \u2014 Copy into the PaperRoute Library when you save this manuscript",
                 "NO   \u2014 Link to the files in their current location",
                 "CANCEL \u2014 Do nothing"),
             dialogs.Asked[^1].Text);
