@@ -149,7 +149,7 @@ public sealed partial class ManuscriptLinks : ObservableObject
     public bool HasWhyOff => WhyOff.Length > 0;
 
     // Why Open Manuscript URL is off: today's messages (:782-794), here the
-    // off button's reason, as the target journal's Open homepage has them.
+    // off button's reason, as the target journal's Open Homepage has them.
     public string ManuscriptUrlHint => HintFor(ManuscriptUrl.Text, TagsLinksTexts.NoManuscriptUrl);
 
     // Why Open Preprint is off (:819-858).
@@ -457,7 +457,12 @@ public sealed partial class ManuscriptLinks : ObservableObject
         }
 
         var editor = new LinkEditor(this, link);
-        editor.InputStateChanged += (_, _) => SayPending();
+        editor.InputStateChanged += (_, _) =>
+        {
+            // Raised though a link of the card is pending too: Save keeps that one, not this.
+            _pendingSaid = HasPendingInput();
+            PendingChanged?.Invoke(this, EventArgs.Empty);
+        };
         Editor = editor;
         if (link is not null && _rows.TryGetValue(link.Id, out LinkRow? row))
         {

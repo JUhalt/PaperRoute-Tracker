@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.ViewModels.ManuscriptPage.Overview.Shortlist;
 
 namespace PaperRoute.Desktop.ManuscriptPage.Overview.Shortlist;
@@ -123,7 +124,7 @@ public partial class JournalShortlistCard : UserControl
             ShortlistFocus.EditorOk => Find("CandidateOk", editor) ?? Find("CandidateCancel", editor),
             _ => null,
         };
-        target?.Focus(NavigationMethod.Tab);
+        StoppedSave.Show(this, target, request.Part == ShortlistFocus.EditorOk ? ["CandidateUnfinished"] : []);
     }
 
     // The visible, enabled control of that name whose data context is the one given.

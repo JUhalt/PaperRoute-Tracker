@@ -132,7 +132,7 @@
 
       <!-- Row 3, the section shown, or why there is none. -->
       <Panel x:Name="Body" Grid.Row="3">
-        <ScrollViewer x:Name="SectionScroll" IsVisible="{Binding IsLoaded}"
+        <ScrollViewer x:Name="SectionScroll" Classes="beside-cards" IsVisible="{Binding IsLoaded}"
                       HorizontalScrollBarVisibility="Disabled">
           <ContentControl x:Name="SectionHost" />
         </ScrollViewer>

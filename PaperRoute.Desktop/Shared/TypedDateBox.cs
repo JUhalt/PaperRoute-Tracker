@@ -23,6 +23,8 @@ namespace PaperRoute.Desktop.Shared;
 //   - Enter takes the date and goes on to the editor's own key, which presses
 //     its button, as Enter did over the old windows' date pickers;
 //   - Typed may ask for the keyboard, when a keep stopped on the box;
+//   - a date is read and written by DateRule, as Typed reads it: the toolkit
+//     would put the old date back over a form of the system's it cannot read;
 //   - the wheel moves the page, and no date.
 // Its look, its calendar and its other keys are the toolkit's.
 public class TypedDateBox : CalendarDatePicker
@@ -52,6 +54,7 @@ public class TypedDateBox : CalendarDatePicker
 
     public TypedDateBox()
     {
+        TextConverter = new ByTheRule(this);
         AddHandler(KeyDownEvent, OnKeyGoingDown, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnKeyPassed, RoutingStrategies.Bubble);
         AddHandler(RequestBringIntoViewEvent, OnBringIntoView);
@@ -170,7 +173,7 @@ public class TypedDateBox : CalendarDatePicker
         }
         finally
         {
-            TextConverter = null;
+            TextConverter = new ByTheRule(this);
             _writing = false;
         }
 
@@ -354,6 +357,17 @@ public class TypedDateBox : CalendarDatePicker
             _dayChosen = false;
             _typed?.Drop();
         }
+    }
+
+    // The toolkit's reading and writing, by DateRule. Text that is no date is
+    // the toolkit's own format error, which it answers (OnDateValidationError).
+    private sealed class ByTheRule(TypedDateBox box) : IValueConverter
+    {
+        public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+            value is DateTime date ? DateRule.Write(date, box.SelectedDateFormat == CalendarDatePickerFormat.Long) : null;
+
+        public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+            DateRule.TryRead(value as string, out DateTime date) ? date : throw new FormatException();
     }
 
     // For the toolkit's reading as the keyboard leaves the box: the text is

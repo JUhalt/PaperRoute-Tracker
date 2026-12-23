@@ -8,9 +8,10 @@
     The selected submission's Correspondence & Files tab (#427, build 12,
     CORRESPONDENCE; target map row 22), in place of today's tab
     (SubmissionDetailsForm.vb:1508-1766): today's help line, then today's
-    buttons in today's order (Open File, Open Source, Edit and Remove, which
-    show for the selected item as today; then Link Files..., Copy to
-    Library... and + Add Item), what a step said, then the list above the
+    buttons on two lines (Link Files..., Copy to Library... and + Add Item,
+    which stay where they are; then Open File, Open Source, Edit and Remove,
+    which show for the selected item as today; today's one row wrapped as
+    those came, #587), what a step said, then the list above the
     selected item's details (inline, today's list lies above its details
     box, #217). A row reads as today's list line. Files dropped on the list,
     or on its hint while it is empty, ask today's question. + Add Item and
@@ -27,36 +28,6 @@
 
       <!-- The buttons (:1561-1635). -->
       <WrapPanel x:Name="CorrespondenceButtons" Classes="submissions-buttons">
-        <Button x:Name="OpenCorrespondenceFileButton"
-                Content="{x:Static vm:CorrespondenceTexts.OpenFileText}"
-                Command="{Binding OpenFileCommand}"
-                IsVisible="{Binding HasFile}"
-                AutomationProperties.AutomationId="Manuscript.Correspondence.OpenFile" />
-        <Button x:Name="OpenCorrespondenceSourceButton"
-                Content="{x:Static vm:CorrespondenceTexts.OpenSourceText}"
-                Command="{Binding OpenSourceCommand}"
-                IsVisible="{Binding HasSource}"
-                AutomationProperties.AutomationId="Manuscript.Correspondence.OpenSource" />
-        <Button x:Name="EditCorrespondenceButton"
-                Content="{x:Static vm:CorrespondenceTexts.EditText}"
-                Command="{Binding EditCommand}"
-                IsVisible="{Binding HasSelection}"
-                ToolTip.Tip="{Binding WhyNoWrite}"
-                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                ToolTip.ShowOnDisabled="True"
-                AutomationProperties.Name="{x:Static vm:CorrespondenceTexts.EditName}"
-                AutomationProperties.HelpText="{Binding WhyNoWrite}"
-                AutomationProperties.AutomationId="Manuscript.Correspondence.Edit" />
-        <Button x:Name="RemoveCorrespondenceButton"
-                Content="{x:Static vm:CorrespondenceTexts.RemoveText}"
-                Command="{Binding RemoveCommand}"
-                IsVisible="{Binding HasSelection}"
-                ToolTip.Tip="{Binding WhyNoWrite}"
-                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                ToolTip.ShowOnDisabled="True"
-                AutomationProperties.Name="{x:Static vm:CorrespondenceTexts.RemoveName}"
-                AutomationProperties.HelpText="{Binding WhyNoWrite}"
-                AutomationProperties.AutomationId="Manuscript.Correspondence.Remove" />
         <Button x:Name="LinkCorrespondenceFilesButton"
                 Content="{x:Static vm:CorrespondenceTexts.LinkFilesText}"
                 Command="{Binding LinkFilesCommand}"
@@ -83,6 +54,41 @@
                 AutomationProperties.HelpText="{Binding WhyNoWrite}"
                 AutomationProperties.AutomationId="Manuscript.Correspondence.Add" />
       </WrapPanel>
+      <!-- The selected item's own: a line that is there with the list, so choosing an item moves neither the buttons over it nor the row under the pointer. -->
+      <Panel MinHeight="36" IsVisible="{Binding HasRows}">
+        <WrapPanel x:Name="CorrespondenceItemButtons" Classes="submissions-buttons">
+          <Button x:Name="OpenCorrespondenceFileButton"
+                  Content="{x:Static vm:CorrespondenceTexts.OpenFileText}"
+                  Command="{Binding OpenFileCommand}"
+                  IsVisible="{Binding HasFile}"
+                  AutomationProperties.AutomationId="Manuscript.Correspondence.OpenFile" />
+          <Button x:Name="OpenCorrespondenceSourceButton"
+                  Content="{x:Static vm:CorrespondenceTexts.OpenSourceText}"
+                  Command="{Binding OpenSourceCommand}"
+                  IsVisible="{Binding HasSource}"
+                  AutomationProperties.AutomationId="Manuscript.Correspondence.OpenSource" />
+          <Button x:Name="EditCorrespondenceButton"
+                  Content="{x:Static vm:CorrespondenceTexts.EditText}"
+                  Command="{Binding EditCommand}"
+                  IsVisible="{Binding HasSelection}"
+                  ToolTip.Tip="{Binding WhyNoWrite}"
+                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.Name="{x:Static vm:CorrespondenceTexts.EditName}"
+                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.AutomationId="Manuscript.Correspondence.Edit" />
+          <Button x:Name="RemoveCorrespondenceButton"
+                  Content="{x:Static vm:CorrespondenceTexts.RemoveText}"
+                  Command="{Binding RemoveCommand}"
+                  IsVisible="{Binding HasSelection}"
+                  ToolTip.Tip="{Binding WhyNoWrite}"
+                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.Name="{x:Static vm:CorrespondenceTexts.RemoveName}"
+                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.AutomationId="Manuscript.Correspondence.Remove" />
+        </WrapPanel>
+      </Panel>
 
       <!-- What a step said: files added and skipped, a file or a source not opened. -->
       <TextBlock x:Name="CorrespondenceMessage" Classes="submissions-message"

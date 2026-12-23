@@ -171,6 +171,10 @@
     <Setter Property="Spacing" Value="4" />
     <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
+  <!-- A fact's row: its texts level with its buttons, which are taller. -->
+  <Style Selector="Border.journals-row.fact TextBlock.journals-row-detail, Border.journals-row.fact TextBlock.journals-row-value, Border.journals-row.fact StackPanel.journals-row-buttons">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
   <Style Selector="StackPanel.journals-row-editor">
     <Setter Property="Spacing" Value="4" />
     <Setter Property="Margin" Value="0,0,0,4" />

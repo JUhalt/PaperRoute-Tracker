@@ -124,9 +124,11 @@
           <TextBlock x:Name="NothingLine" Classes="journals-line" TextWrapping="Wrap"
                      Text="{Binding NothingLine}"
                      IsVisible="{Binding !IsDetailOpen}" />
-          <ScrollViewer x:Name="DetailScroller" IsVisible="{Binding IsDetailOpen}"
+          <!-- The fields scroll; Save, Cancel and the line that says something is unsaved stay in view under them. -->
+          <Grid x:Name="DetailOpen" RowDefinitions="*,Auto" IsVisible="{Binding IsDetailOpen}">
+          <ScrollViewer x:Name="DetailScroller"
                         HorizontalScrollBarVisibility="Disabled">
-            <StackPanel x:Name="DetailFields" Spacing="4" Margin="0,0,12,0" Grid.IsSharedSizeScope="True">
+            <StackPanel x:Name="DetailFields" Spacing="4" Margin="0,0,16,0" Grid.IsSharedSizeScope="True">
               <TextBlock x:Name="DetailHeading" Classes="journals-heading"
                          Text="{Binding DetailHeading}"
                          AutomationProperties.HeadingLevel="2" />
@@ -364,7 +366,7 @@
                             AutomationProperties.AutomationId="OpenFactList">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="jr:MetricRow">
-                    <Border Classes="journals-row">
+                    <Border Classes="journals-row fact">
                       <Grid>
                         <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="2*" />
@@ -399,7 +401,7 @@
                             AutomationProperties.AutomationId="YourFactList">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="jr:MetricRow">
-                    <Border Classes="journals-row">
+                    <Border Classes="journals-row fact">
                       <Panel>
                         <Grid IsVisible="{Binding IsShown}">
                           <Grid.ColumnDefinitions>
@@ -511,7 +513,15 @@
                       Content="{x:Static jr:MetricsEditor.DoraLinkText}"
                       Command="{Binding Editor.Metrics.OpenDoraCommand}"
                       AutomationProperties.AutomationId="DoraLink" />
-
+            </StackPanel>
+          </ScrollViewer>
+            <Grid x:Name="DetailFoot" Grid.Row="1" ColumnDefinitions="Auto,*" Margin="0,0,12,0">
+              <!-- Beside the buttons, in their height, so nothing in the fields moves when it comes or goes. -->
+              <TextBlock x:Name="UnsavedLine" Grid.Column="1" Classes="journals-line" TextWrapping="Wrap"
+                         Margin="12,8,0,0" VerticalAlignment="Center"
+                         Text="{Binding UnsavedLine}"
+                         IsVisible="{Binding HasUnsavedLine}"
+                         AutomationProperties.LiveSetting="Polite" />
               <StackPanel x:Name="DetailButtons" Classes="journals-buttons">
                 <Button x:Name="SaveJournal" Classes="primary"
                         Content="Save"
@@ -525,8 +535,8 @@
                         Command="{Binding CancelCommand}"
                         AutomationProperties.AutomationId="CancelJournal" />
               </StackPanel>
-            </StackPanel>
-          </ScrollViewer>
+            </Grid>
+          </Grid>
         </Panel>
       </Border>
     </Grid>

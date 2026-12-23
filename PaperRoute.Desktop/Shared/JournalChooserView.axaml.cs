@@ -96,13 +96,13 @@ public partial class JournalChooserView : UserControl
 
     private void OnProblemFocusRequested(object? sender, FieldProblem problem)
     {
-        Control field = problem.Field switch
+        (Control field, string line) = problem.Field switch
         {
-            JournalChooserViewModel.IssnsField => NewIssns,
-            JournalChooserViewModel.PortalField => NewPortal,
-            _ => NewName,
+            JournalChooserViewModel.IssnsField => (NewIssns, "IssnsProblem"),
+            JournalChooserViewModel.PortalField => (NewPortal, "PortalProblem"),
+            _ => ((Control)NewName, "NameProblem"),
         };
-        field.Focus(NavigationMethod.Tab);
+        StoppedSave.Show(this, field, line);
     }
 
     private void OnSearchKeyDown(object? sender, KeyEventArgs e)

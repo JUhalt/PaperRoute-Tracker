@@ -15,6 +15,8 @@
 
   <!-- A tab's cards, one under the other, as today's group boxes stood (SettingsForm.vb:219-305), at most as wide as today's window. -->
   <Style Selector="StackPanel.settings-tab">
+    <!-- The scroll bar's room, which a narrow window's cards would reach under. -->
+    <Setter Property="Margin" Value="0,0,16,0" />
     <Setter Property="MaxWidth" Value="760" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="Spacing" Value="10" />

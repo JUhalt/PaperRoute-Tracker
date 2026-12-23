@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.ViewModels.ManuscriptPage.Versions;
 
 namespace PaperRoute.Desktop.ManuscriptPage.Versions;
@@ -105,7 +106,7 @@ public partial class VersionsView : UserControl
             target = list.SelectedItem is { } item && list.ContainerFromItem(item) is Control row ? row : list;
         }
 
-        target?.Focus(NavigationMethod.Tab);
+        StoppedSave.Show(this, target, "LabelProblem", "FileProblem", "StorageProblem");
     }
 
     private bool Within(Visual source, string className)

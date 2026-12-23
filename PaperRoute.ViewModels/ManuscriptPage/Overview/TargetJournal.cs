@@ -15,7 +15,7 @@ namespace PaperRoute.ViewModels.ManuscriptPage.Overview;
 // today's rule at ManuscriptLinksForm.vb:1063-1083): typing other text drops
 // the link from the line, typing the journal's name back brings it back
 // (C-6), as the id stays in the working copy until Save. Clear link takes
-// the id out and keeps the text. Open homepage and Open portal open the
+// the id out and keeps the text. Open Homepage and Open Portal open the
 // linked journal's addresses; one with no address, or with one PaperRoute
 // will not open, is off and says why in today's words.
 //
@@ -36,9 +36,9 @@ public sealed partial class OverviewSection
 
     public const string ClearLinkText = "Clear link";
 
-    public const string OpenHomepageText = "Open homepage";
+    public const string OpenHomepageText = "Open Homepage";
 
-    public const string OpenPortalText = "Open portal";
+    public const string OpenPortalText = "Open Portal";
 
     // Today's messages of Open Homepage and Open Portal (:738-772), here an
     // off button's reason.
