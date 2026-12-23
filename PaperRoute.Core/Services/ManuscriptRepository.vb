@@ -1184,6 +1184,9 @@ Namespace Services
 
                 End If
 
+                Dim notCopied As IReadOnlyList(Of String) =
+                    copies?.NotCopied
+
                 copies =
                     Nothing
 
@@ -1197,6 +1200,15 @@ Namespace Services
                 KeepFoldersLeftInPlace(
                     deletionTransaction,
                     packetDeletionTransaction
+                )
+
+                KeepFoldersStillPointedAt(
+                    deletionTransaction,
+                    packetDeletionTransaction
+                )
+
+                WarnOfFilesNotCopied(
+                    notCopied
                 )
 
                 packetDeletionTransaction.Commit()
@@ -1290,6 +1302,70 @@ Namespace Services
                 End If
 
             End Try
+
+        End Sub
+
+
+        ' Folders a sweep left because a record still points into them stay
+        ' in the baseline, so the save after the last such record goes moves
+        ' them. Nothing is wrong, so nothing is said.
+        Private Sub KeepFoldersStillPointedAt(
+            versionTransaction As ManagedLibraryService.ManagedVersionDeletionTransaction,
+            packetTransaction As ManagedPacketDeletionService.ManagedPacketDeletionTransaction
+        )
+
+            For Each kept In versionTransaction.KeptVersions
+                AddBaselineVersion(kept.ManuscriptId, kept.VersionId)
+            Next
+
+            For Each kept In packetTransaction.KeptFolders
+                AddBaselinePacketFile(kept.ManuscriptId, kept.PacketId, kept.PacketFileId)
+            Next
+
+            For Each kept In versionTransaction.KeptCorrespondence
+
+                ' The version sweep walks its own baseline for deleted
+                ' manuscripts, so the manuscript has a place in both.
+                If Not _baselineVersions.ContainsKey(kept.ManuscriptId) Then
+                    _baselineVersions(kept.ManuscriptId) = New HashSet(Of Guid)()
+                End If
+
+                If Not _baselineCorrespondence.ContainsKey(kept.ManuscriptId) Then
+                    _baselineCorrespondence(kept.ManuscriptId) = New HashSet(Of (SubmissionId As Guid, ItemId As Guid))()
+                End If
+
+                _baselineCorrespondence(kept.ManuscriptId).Add((kept.SubmissionId, kept.ItemId))
+
+            Next
+
+        End Sub
+
+
+        ' A file already in the Library that could not be copied into its
+        ' record's own folder (#582): the save went through, and the status
+        ' line names it, since Backup Library refuses until it is there.
+        Private Sub WarnOfFilesNotCopied(
+            filePaths As IReadOnlyList(Of String)
+        )
+
+            If filePaths Is Nothing OrElse filePaths.Count = 0 Then
+                Return
+            End If
+
+            Dim warning As String =
+                If(
+                    filePaths.Count = 1,
+                    "A file in the PaperRoute Library could not be copied for the record that names it, so the next save tries again: ",
+                    filePaths.Count.ToString() & " files in the PaperRoute Library could not be copied for the records that name them, so the next save tries again: "
+                ) &
+                String.Join("; ", filePaths)
+
+            _lastSaveWarning =
+                If(
+                    _lastSaveWarning.Length = 0,
+                    warning,
+                    _lastSaveWarning & ". " & warning
+                )
 
         End Sub
 
