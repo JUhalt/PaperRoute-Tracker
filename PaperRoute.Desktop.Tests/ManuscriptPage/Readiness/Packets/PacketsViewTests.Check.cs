@@ -128,6 +128,9 @@ public sealed partial class PacketsViewTests
                 .Where(control => control is CheckBox or TextBox).Select(control => AutomationProperties.GetName(control) ?? string.Empty)];
             bool beside = Shown(window, "PacketFileListBox");
             Picture(window, "packet-export-" + theme.ToLowerInvariant());
+            window.Part<Button>("PacketExportSave").BringIntoView();
+            window.Settle();
+            Picture(window, "packet-export-end-" + theme.ToLowerInvariant());
             window.Press(Key.Escape);
             window.Settle();
             return (shown, focus, spoken, beside, window.FocusedId, List(window).Export is null);
