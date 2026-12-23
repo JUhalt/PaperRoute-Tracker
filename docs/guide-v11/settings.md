@@ -90,4 +90,6 @@ While Work offline is on, the assistant can't be used and **Test Connection** is
 
 **Forget Don't Ask Again Choices** makes PaperRoute ask again before each feature sends to a service elsewhere. The line under it says how many choices are saved. It takes effect when you choose **Save**.
 
+Each tab has a link that opens its part of this topic beside the page: **What PaperRoute sends, and when**, and **What the AI assistant sends**.
+
 In a read-only snapshot, both tabs say that nothing changed here is saved, and keys can't be added or removed.
