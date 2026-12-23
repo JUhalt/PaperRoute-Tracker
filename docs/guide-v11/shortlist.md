@@ -64,4 +64,6 @@ The next journal is the first one you have not submitted to: first the **Preferr
 
 While the library is read-only, while a save is being written, or while other library work runs, the card's buttons are off and the line under them says why. They are also off while another editor on the page is open, such as the revision deadline editor or one in the Submissions section.
 
-**Find Journals...** and the **How to choose a journal** link are not on the card yet. They come with the Find Journals panel and the Help panel.
+**How to choose a journal**, on the card and in the editor, opens [Choosing a journal](choosing-a-journal.md) beside the page. The editor stays open with what you typed.
+
+**Find Journals...** is not on the card yet. It comes with the Find Journals panel.

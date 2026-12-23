@@ -160,6 +160,17 @@ public interface IWindowDialogs
     // ChooseZipPath): "Export Submission Packet", Zip file, the name given,
     // asking before it replaces a file. The path, or null for none chosen.
     Task<string?> ChoosePacketExportFileAsync(string suggestedName) => Task.FromResult<string?>(null);
+
+    // == Help: a web link of the guide (#435, build 20, HELP) ==
+
+    // The address in the person's browser, through the window's launcher, as
+    // the pages' links open (IPageInteractions.OpenLinkAsync): true when the
+    // system took it. With no window to open it from, false.
+    Task<bool> OpenLinkAsync(Uri address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        return Task.FromResult(false);
+    }
 }
 
 // The dialogs of no window: every member's body, so every answer is Cancel.

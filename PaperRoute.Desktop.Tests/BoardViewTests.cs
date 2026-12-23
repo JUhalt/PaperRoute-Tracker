@@ -812,7 +812,7 @@ public sealed class BoardViewTests : StorageCheckedTests
     // welcome links to the Quick Start; the example link is left out of the
     // example window (Form1.Welcome.vb:215). Import Existing Work, and the
     // BibTeX or RIS and Spreadsheet chips, open Import & Export (shell design
-    // B6b); Read the Quick Start gives the notice F1 gives, and Add is
+    // B6b); Read the Quick Start opens Help at that topic (#435), and Add is
     // disabled (d1 1.2).
     [TestMethod]
     public void H1_AnEmptyLibraryShowsTheWelcomeUntilTheFirstManuscript()
@@ -843,12 +843,14 @@ public sealed class BoardViewTests : StorageCheckedTests
             facts["Privacy"] = welcome.FindControl<Border>("PrivacyNote")!.IsEffectivelyVisible.ToString();
             facts["PrivacyText"] = (welcome.FindControl<Border>("PrivacyNote")!.Child as TextBlock)?.Text ?? "no text";
 
+            string before = board.Shell.Notice;
             quickStart.Focus(NavigationMethod.Tab);
             board.Press(Key.Enter);
-            facts["QuickStartNotice"] = board.Shell.Notice;
+            facts["QuickStartTopic"] = board.Shell.Help.IsOpen + " " + board.Shell.Help.Topic?.Title;
+            facts["QuickStartNotice"] = (board.Shell.Notice == before).ToString();
             board.Click(welcome.FindControl<Button>("WelcomeImport")!);
             facts["ImportPage"] = board.Shell.Navigator.Current?.Page.Name ?? "nothing";
-            facts["ImportNotice"] = board.Shell.Notice;
+            facts["ImportNotice"] = (board.Shell.Notice == before).ToString();
             Assert.IsTrue(board.Shell.Navigator.GoBackAsync().GetAwaiter().GetResult(), "Back did not return to the Board.");
             Dispatcher.UIThread.RunJobs();
 
@@ -877,8 +879,7 @@ public sealed class BoardViewTests : StorageCheckedTests
         Expect("Title", "Your manuscript library is empty");
         Expect("Heading", "1");
         Expect("QuickStart", "True Read the Quick Start");
-        // What the link does until the Help panel (#435): it gives the notice below.
-        Expect("QuickStartHelp", "Says that the User Guide is not in this Preview yet.");
+        Expect("QuickStartHelp", "Opens Help at the Quick Start.");
         Expect("ExampleLine", "False");
         Expect("Add", "False");
         Expect("Ways", "Ways to start");
@@ -889,13 +890,14 @@ public sealed class BoardViewTests : StorageCheckedTests
         // interface has it (Settings, General tab, Updates; SettingsPageView's
         // CheckAtStartBox), not today's Preferences.
         Expect("PrivacyText", "PaperRoute keeps your library on this computer. No account is needed, and your library is never uploaded. The one request PaperRoute makes by itself is a check for updates when it starts; it sends nothing about you, and you can turn it off under Updates on the General tab of Settings.");
-        // Read the Quick Start gives the notice F1 gives, until the Help panel (#435).
-        Expect("QuickStartNotice", ShellViewModel.HelpNotice);
+        // Read the Quick Start opens Help at that topic (#435), and gives no notice.
+        Expect("QuickStartTopic", "True Quick Start");
+        Expect("QuickStartNotice", "True");
 
         // Import Existing Work opens Import & Export (Form1.Welcome.vb:104-107;
         // shell design B6b) and gives no notice of its own.
         Expect("ImportPage", "ImportExport");
-        Expect("ImportNotice", ShellViewModel.HelpNotice);
+        Expect("ImportNotice", "True");
 
         // The BibTeX or RIS and Spreadsheet chips start today's imports
         // (Form1.Welcome.vb:126-127); here they open Import & Export, where

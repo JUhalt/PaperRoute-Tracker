@@ -124,7 +124,9 @@ public static class VersionTexts
 
     public const string UnresolvedDecision = "Unresolved historical editorial decision";
 
-    public const string AssociationHelp = "Workflow associations are optional. Use the ? hints for the distinction between a submitted version and a version created in response to editorial feedback.";
+    // Today's line sends the person to the "? hints" (ManuscriptVersionEditForm.vb);
+    // the page has none, and the Help panel at Versions explains the same.
+    public const string AssociationHelp = "Workflow associations are optional. Use Help for the distinction between a submitted version and a version created in response to editorial feedback.";
 
     public const string RevisionRoundLabel = "Revision round";
 
@@ -150,7 +152,7 @@ public static class VersionTexts
 
     public const string LockedHelp = "This PaperRoute Library snapshot is immutable. You can edit its label, date, notes, and workflow links; create a new version to replace the file.";
 
-    public const string ManagedHelp = "On Save & Close, PaperRoute copies the selected file into its Library. That managed snapshot then becomes immutable.";
+    public const string ManagedHelp = "When you save this manuscript, PaperRoute copies the selected file into its Library. That managed snapshot then becomes immutable.";
 
     public const string LinkedHelp = "This points to the original file in place. Browse or Clear can change the link later.";
 

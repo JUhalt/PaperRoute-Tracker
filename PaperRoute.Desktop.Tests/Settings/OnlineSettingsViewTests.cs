@@ -229,6 +229,13 @@ public sealed class OnlineSettingsViewTests : KeyStoreDoubleTests
             Click(board, ById<CheckBox>(view, "Settings.Assistant.Enabled"));
             board.Press(Key.I, RawInputModifiers.Alt);
             List<string> walked = [.. Walk(board, view, found, "AI assistant, turned on").Where(IsAssistantStop)];
+
+            // The tab's link to the guide is its last stop (#435, build 20, HELP).
+            if (!walked.Remove("Settings.Assistant.WhatItSends"))
+            {
+                found.Add("What the AI assistant sends is not reached");
+            }
+
             bool last = !walked.Contains("Settings.Assistant.Compatible") || walked[^1] == "Settings.Assistant.Compatible";
             string assistantOn = string.Join(" ", walked.Where(id => id != "Settings.Assistant.Compatible"));
             page.DiscardCommand.Execute(null);
@@ -241,7 +248,7 @@ public sealed class OnlineSettingsViewTests : KeyStoreDoubleTests
             "Settings.WorkOffline " + string.Join(" ", s_switches.Select(id => id + " " + id + ".Details")) +
             " Settings.Service.assistant-claude.Details Settings.Service.assistant-compatible.Details Settings.OpenAlexKey.Add",
             onlineStops);
-        Assert.AreEqual("Settings.Assistant.Enabled", offStops, "With the assistant off, only its switch takes the keyboard.");
+        Assert.AreEqual("Settings.Assistant.Enabled Settings.Assistant.WhatItSends", offStops, "With the assistant off, only its switch and the link to the guide take the keyboard.");
         Assert.AreEqual(
             "Settings.Assistant.Enabled Settings.Assistant.Claude Settings.Assistant.ClaudeModel Settings.Assistant.ClaudeModels Settings.ClaudeKey.Add Settings.Assistant.GetAKey",
             onStops);

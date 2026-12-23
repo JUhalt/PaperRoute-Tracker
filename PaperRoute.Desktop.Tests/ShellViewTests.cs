@@ -236,24 +236,25 @@ public sealed class ShellViewTests
         Assert.IsFalse(shell.RailPages.Skip(1).Any(page => page.IsSelected), "Only the Board is selected.");
     }
 
-    // d1 1.2: F1 opens the User Guide today; until the Help panel (#435) it
-    // gives a notice that says the guide is not in this Preview and names
-    // the issue that builds it, as a page being built names its issue.
+    // d1 1.2: F1 opens the User Guide today, here the Help panel (#435, build
+    // 20, HELP; Help\HelpWindowTests), and gives no notice; F1 again closes it.
     [TestMethod]
-    public void F1GivesANotice()
+    public void F1OpensHelpAndClosesIt()
     {
         using DiskLibrarySession session = OpenSession();
         ShellViewModel shell = LibrarySessionTests.ShellOver(session);
 
-        (string notice, string shown) = Headless.Run(() =>
+        (string before, string notice, bool open, bool openAgain) = Headless.Run(() =>
         {
             MainWindow window = Show(shell);
             try
             {
+                string was = shell.Notice;
                 RailPages(window)[0].Focus();
                 Keyboard.Press(window, Key.F1);
-                TextBlock text = Shell.NoticeStripViewTests.StatusLine(window);
-                return (shell.Notice, text.Text ?? string.Empty);
+                bool opened = shell.Help.IsOpen && window.HelpView is not null;
+                Keyboard.Press(window, Key.F1);
+                return (was, shell.Notice, opened, shell.Help.IsOpen || window.HelpView is not null);
             }
             finally
             {
@@ -261,9 +262,9 @@ public sealed class ShellViewTests
             }
         });
 
-        Assert.AreEqual("The User Guide is not in this Preview yet; it is being built in issue #435.", ShellViewModel.HelpNotice);
-        Assert.AreEqual(ShellViewModel.HelpNotice, notice);
-        Assert.AreEqual(ShellViewModel.HelpNotice, shown, "The notice strip shows the notice.");
+        Assert.IsTrue(open, "F1 did not open Help.");
+        Assert.IsFalse(openAgain, "F1 again did not close Help.");
+        Assert.AreEqual(before, notice, "F1 gives no notice.");
     }
 
     // A person's own library's window (Form1.vb:294-303): the title names the

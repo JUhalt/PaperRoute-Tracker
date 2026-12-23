@@ -2,6 +2,11 @@
 
 The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Each page's build adds its line under its own heading below, so builds of two pages never change the same lines.
 
+<!-- == Help (#435, build 20, HELP): quick-start.md, manuscript-page.md, choosing-a-journal.md; the Help panel lists the topics in this file's order == -->
+- [Quick Start](quick-start.md)
+- [The manuscript page](manuscript-page.md)
+- [Choosing a journal](choosing-a-journal.md)
+
 - [Library](library.md)
 - [Import & Export](import-export.md)
 - [Settings](settings.md)

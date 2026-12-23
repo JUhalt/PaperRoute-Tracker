@@ -14,8 +14,8 @@
     and, while the library cannot be written now, why. A row's editor opens
     under the row. The keys (Esc, Enter, the menu key, a double-click) are
     the view's code (JournalShortlistCard.axaml.cs).
-    Find Journals... comes with #422's Stage panel, and "How to choose a
-    journal" with the Help panel.
+    Find Journals... comes with #422's Stage panel. "How to choose a
+    journal" opens the Help panel at that topic.
   -->
   <Border x:Name="ShortlistCard" Classes="card titled">
     <StackPanel>
@@ -130,6 +130,11 @@
                 ToolTip.ShowOnDisabled="True"
                 AutomationProperties.HelpText="{Binding WhyOff}"
                 AutomationProperties.AutomationId="Manuscript.Shortlist.Add" />
+        <Button x:Name="ShortlistGuideLink" Classes="link guide-link"
+                Content="{x:Static shortlist:ShortlistTexts.GuideText}"
+                Command="{Binding ShowGuideCommand}"
+                AutomationProperties.ControlTypeOverride="Hyperlink"
+                AutomationProperties.AutomationId="Manuscript.Shortlist.Guide" />
       </WrapPanel>
       <TextBlock x:Name="ShortlistWhyOff" Classes="overview-link-line"
                  Text="{Binding WhyOff}"

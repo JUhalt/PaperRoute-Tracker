@@ -109,7 +109,7 @@ public sealed partial class VersionsSectionTests : StorageCheckedTests
         page.Section.SelectedRow = page.Section.Rows[2];
         StringAssert.Contains(page.Section.DetailsText, "Storage: PaperRoute Library immutable snapshot" + Environment.NewLine + "Managed snapshot: " + SnapshotPath(Snapshot, "snapshot.pdf") + "   [FILE NOT FOUND]");
         page.Section.SelectedRow = page.Section.Rows[3];
-        StringAssert.Contains(page.Section.DetailsText, "Storage: Will copy into the PaperRoute Library when you Save & Close" + Environment.NewLine + "Source selected for snapshot: ");
+        StringAssert.Contains(page.Section.DetailsText, "Storage: Will copy into the PaperRoute Library when you save this manuscript" + Environment.NewLine + "Source selected for snapshot: ");
         Assert.AreEqual("Versions", page.Section.Title);
     }
 
@@ -303,7 +303,7 @@ public sealed partial class VersionsSectionTests : StorageCheckedTests
         Assert.AreEqual(chosen, editor.FilePath);
         Assert.AreEqual("Revised manuscript", editor.Label);
         Assert.IsTrue(editor.IsManagedCopyChosen);
-        Assert.AreEqual("On Save & Close, PaperRoute copies the selected file into its Library. That managed snapshot then becomes immutable.", editor.FileHelp);
+        Assert.AreEqual("When you save this manuscript, PaperRoute copies the selected file into its Library. That managed snapshot then becomes immutable.", editor.FileHelp);
         Assert.IsTrue(editor.ClearCommand.CanExecute(null));
 
         editor.Label = "Kept";

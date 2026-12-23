@@ -41,7 +41,7 @@ Each kind of row has its own actions. The first is also what Enter does, and the
 | Revision | **Open**, **Postpone...** |
 | Revision with no deadline | **Set Deadline...**, **Open** |
 | Follow-up | **Open**, **Postpone...**; in the menu, **Clear Follow-up...** |
-| Reminder | **Done**, **Postpone...**; in the menu, **Edit Reminder...** and **Open Manuscript** |
+| Reminder | **Done**, **Postpone...**; in the menu, **Edit Reminder...**, **Delete Reminder...** and **Open Manuscript** |
 | Preparation | **Open Readiness** |
 | Possible publication | **Review Match**, **Mark Published...**; in the menu, **Ignore Match** and **Open Manuscript** |
 | Done reminder | in the menu, **Open Manuscript** |
@@ -50,12 +50,24 @@ Each kind of row has its own actions. The first is also what Enter does, and the
 - **Postpone...** and **Set Deadline...** open the date choices inside the row: **Tomorrow**, **In 1 week**, **In 2 weeks**, or **Pick a date**. A note says which record the date belongs to. The button at the bottom says exactly what will happen, for example **Postpone to Oct 23**. Press Enter to apply it, or Esc (or **Cancel**) to close the choices and change nothing. The new date is saved on the record that owns it (the submission's follow-up date, the editorial decision's revision deadline, or the reminder), so the manuscript page shows the same date.
 - **Clear Follow-up...** asks first, then removes the follow-up date. The submission itself stays as it is.
 - **Done** marks a reminder done today. It moves to the done items.
+- **Edit Reminder...** opens the reminder's fields inside its row. **Delete Reminder...** asks first, then removes the reminder. The manuscript stays as it is.
+- **Review Match** opens the article's page in your browser. **Mark Published...** first shows, inside the row, exactly what will change. **Ignore Match** hides the match, and later checks leave it out.
 
 Each of these changes is saved at once, and the status line says what was done, for example: Moved "Draft the cover letter" to Oct 23. If the library could not be saved, the status line says so.
 
-When the library cannot be saved (a read-only library, or while PaperRoute is busy saving it), **Postpone...**, **Set Deadline...**, **Clear Follow-up...** and **Done** stay on screen but are turned off, and their tooltip says why.
+When the library cannot be saved (a read-only library, or while PaperRoute is busy saving it), every action that changes the library stays on screen but is turned off, and its tooltip says why.
 
-**+ Add Reminder**, **Edit Reminder...**, **Export Calendar...**, **Review Match**, **Mark Published...** and **Ignore Match** are still being built for this version. Until they are, they are turned off and say so.
+### Add a reminder
+
+Choose **+ Add Reminder**. A row opens at the top of the list, with the manuscript of the row you were on. Choose the manuscript and the due date, say what to remember, add notes if you like, and choose **Add Reminder**. **Cancel** or Esc adds nothing.
+
+If you go to another page before you save a reminder, PaperRoute keeps you here and offers **Save** and **Discard**.
+
+### Put your dates in a calendar
+
+Choose **Export Calendar...** to save the dated items as an iCalendar file (`.ics`), which Outlook, Google Calendar, Apple Calendar and others can import. Items with no date are left out. The file is a copy: a date you change later does not change in the calendar.
+
+This never changes your library, and it works in a library you can only look at.
 
 ### Keyboard
 

@@ -231,6 +231,11 @@ public sealed partial class CandidateEditor : ObservableObject
         }
     }
 
+    // How to choose a journal (JournalCandidateForm.ShowGuide): Help beside
+    // the editor, which stays open with what is typed.
+    [RelayCommand]
+    private void ShowGuide() => _card.ShowGuide();
+
     [RelayCommand]
     private Task OpenSource() => OpenLink(JournalChoiceGuide.SourceUrl);
 

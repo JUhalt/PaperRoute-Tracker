@@ -79,6 +79,11 @@
         <local:KeyRowView x:Name="OpenAlexKeyRow" DataContext="{Binding OpenAlexKey}" />
         <TextBlock x:Name="OpenAlexKeyHelp" Classes="settings-help"
                    Text="{x:Static online:OnlineSettingsViewModel.OpenAlexKeyHelp}" />
+        <Button x:Name="WhatIsSentLink" Classes="link guide-link"
+                Content="{x:Static online:OnlineSettingsViewModel.WhatIsSentText}"
+                Command="{Binding ShowWhatIsSentCommand}"
+                AutomationProperties.ControlTypeOverride="Hyperlink"
+                AutomationProperties.AutomationId="Settings.Online.WhatIsSent" />
       </StackPanel>
     </Border>
   </StackPanel>

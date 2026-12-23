@@ -43,4 +43,9 @@
     <ProjectReference Include="..\PaperRoute.Core\PaperRoute.Core.vbproj" />
   </ItemGroup>
 
+  <!-- The User Guide the Help panel shows (#435, build 20, HELP; Help\Guide.cs): the 1.1 guide's own pages, embedded as they are, so there is one copy to write. A new page needs no line here; GuideTests fails when one is missing from index.md. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\docs\guide-v11\*.md" LogicalName="guide-v11/%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+
 </Project>
