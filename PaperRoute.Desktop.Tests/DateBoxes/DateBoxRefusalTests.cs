@@ -7,6 +7,7 @@ using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.ManuscriptPage;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels;
+using PaperRoute.ViewModels.Deadlines;
 using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.ManuscriptPage.Overview;
 using PaperRoute.ViewModels.ManuscriptPage.Versions;
@@ -426,6 +427,156 @@ public sealed class DateBoxRefusalTests : StorageCheckedTests
             },
             culture);
         AssertOnDisk(place, DateBoxStage.Wanted);
+    }
+
+    // Another section and back: the text is still in the box, a date or not,
+    // and Save from the other section comes back to a box that needs one.
+    [TestMethod]
+    [DataRow(DateBoxPlace.Correspondence)]
+    [DataRow(DateBoxPlace.DecisionDate)]
+    [DataRow(DateBoxPlace.DecisionDeadline)]
+    [DataRow(DateBoxPlace.OverviewDecisionDeadline)]
+    [DataRow(DateBoxPlace.SubmissionDeadline)]
+    [DataRow(DateBoxPlace.Submitted)]
+    [DataRow(DateBoxPlace.FollowUp)]
+    [DataRow(DateBoxPlace.VersionDate)]
+    [DataRow(DateBoxPlace.NewDeadline)]
+    public void AnotherSectionKeepsWhatIsTyped(DateBoxPlace place) => Refuses(place, stage =>
+    {
+        foreach (string text in new[] { DateBoxStage.Written(DateBoxStage.Wanted), NoDate })
+        {
+            foreach (bool byClick in new[] { true, false })
+            {
+                stage.Type(text);
+                stage.ShowAnotherSection(byClick);
+                Assert.IsTrue(stage.HoldsAChange(), $"{place}: '{text}' is no unsaved change once another section shows (by a click: {byClick}).");
+                stage.ShowBoxSection();
+                Assert.IsTrue(stage.IsEditorOpen, $"{place}: the editor closed.");
+                Assert.AreEqual(text, stage.Field.Text, $"{place}: the text is gone after another section (by a click: {byClick}).");
+            }
+        }
+
+        stage.ShowAnotherSection(byClick: false);
+        stage.Window.Press(Key.S, RawInputModifiers.Control);
+        stage.Settle();
+        AssertStopped(stage);
+    });
+
+    // Cancel to the question stays, with everything as it was typed.
+    [TestMethod]
+    [DataRow(DateBoxPlace.Correspondence)]
+    [DataRow(DateBoxPlace.DecisionDate)]
+    [DataRow(DateBoxPlace.DecisionDeadline)]
+    [DataRow(DateBoxPlace.OverviewDecisionDeadline)]
+    [DataRow(DateBoxPlace.SubmissionDeadline)]
+    [DataRow(DateBoxPlace.Submitted)]
+    [DataRow(DateBoxPlace.FollowUp)]
+    [DataRow(DateBoxPlace.VersionDate)]
+    [DataRow(DateBoxPlace.NewDeadline)]
+    public void CancelKeepsWhatIsTyped(DateBoxPlace place) => Refuses(place, stage =>
+    {
+        foreach (string text in new[] { DateBoxStage.Written(DateBoxStage.Wanted), NoDate })
+        {
+            stage.Type(text);
+            stage.Window.Press(Key.D1, RawInputModifiers.Control);
+            Assert.IsTrue(BoardWindow.WaitFor(() => stage.Window.Question is not null, PageWindow.Limit), $"{place}: the page did not ask.");
+            stage.Window.Answer(Key.Escape);
+            stage.Settle();
+            Assert.AreEqual(PageKey.Manuscript, stage.Shell.Navigator.Current!.Page, $"{place}: Cancel left the page.");
+            Assert.IsTrue(stage.IsEditorOpen, $"{place}: Cancel closed the editor.");
+            Assert.AreEqual(text, stage.Field.Text, $"{place}: Cancel dropped the text.");
+            Assert.IsTrue(stage.HoldsAChange(), $"{place}: the text is no unsaved change after Cancel.");
+        }
+    });
+
+    // The wheel over a date box moves the page, and no date: not one nobody
+    // touched, and nothing typed.
+    [TestMethod]
+    [DataRow(DateBoxPlace.Correspondence)]
+    [DataRow(DateBoxPlace.DecisionDate)]
+    [DataRow(DateBoxPlace.DecisionDeadline)]
+    [DataRow(DateBoxPlace.OverviewDecisionDeadline)]
+    [DataRow(DateBoxPlace.SubmissionDeadline)]
+    [DataRow(DateBoxPlace.Submitted)]
+    [DataRow(DateBoxPlace.FollowUp)]
+    [DataRow(DateBoxPlace.VersionDate)]
+    [DataRow(DateBoxPlace.NewDeadline)]
+    [DataRow(DateBoxPlace.Reminder)]
+    [DataRow(DateBoxPlace.Postpone)]
+    public void TheWheelChangesNoDate(DateBoxPlace place)
+    {
+        Over(place, stage =>
+        {
+            bool before = stage.HoldsAChange();
+            DateTime? held = stage.Held;
+            stage.TurnTheWheel();
+            Assert.AreEqual(held, stage.Held, $"{place}: the wheel changed the date.");
+            Assert.AreEqual(before, stage.HoldsAChange(), $"{place}: the wheel is a change.");
+            foreach (string text in new[] { DateBoxStage.Written(DateBoxStage.Wanted), NoDate })
+            {
+                stage.Type(text);
+                stage.TurnTheWheel();
+                Assert.AreEqual(text, stage.Field.Text, $"{place}: the wheel wrote over the text.");
+            }
+        });
+        AssertOnDisk(place, place == DateBoxPlace.NewDeadline ? null : DateBoxStage.Opened);
+    }
+
+    // The filter hides the row a date is typed in: the editor is kept unseen
+    // with its text, the page is still held, and the row shows it again.
+    [TestMethod]
+    [DataRow(DateBoxPlace.Reminder)]
+    [DataRow(DateBoxPlace.Postpone)]
+    public void AHiddenRowKeepsWhatIsTyped(DateBoxPlace place) => Refuses(place, stage =>
+    {
+        foreach (string text in new[] { DateBoxStage.Written(DateBoxStage.Wanted), NoDate })
+        {
+            stage.Type(text);
+            stage.Deadlines.FilterText = "zzqx";
+            stage.Run();
+            Assert.IsFalse(stage.IsEditorOpen, $"{place}: the filter did not hide the row.");
+            Assert.IsTrue(stage.HoldsAChange(), $"{place}: '{text}' was dropped with its row, with no question.");
+            stage.Deadlines.FilterText = string.Empty;
+            stage.Run();
+            Assert.IsTrue(stage.IsEditorOpen, $"{place}: the editor did not come back with its row.");
+            Assert.AreEqual(text, stage.Field.Text, $"{place}: the text is gone.");
+        }
+    });
+
+    // The notice's Save, the row still hidden, saves the date typed there.
+    [TestMethod]
+    public void AHiddenPostponeIsSavedFromTheNotice()
+    {
+        Over(DateBoxPlace.Postpone, stage =>
+        {
+            DeadlinePostponeViewModel choices = stage.Deadlines.Rows.Single(row => row.IsPostponing).Postpone!;
+            stage.Type(DateBoxStage.Written(DateBoxStage.Wanted));
+            stage.Deadlines.FilterText = "zzqx";
+            stage.Run();
+            Assert.IsTrue(stage.HoldsAChange());
+            choices.ApplyCommand.Execute(null);
+            stage.Settle();
+            Assert.IsFalse(stage.HoldsAChange(), "The saved date still holds the page.");
+        });
+        AssertOnDisk(DateBoxPlace.Postpone, DateBoxStage.Wanted);
+    }
+
+    // The reminder marked done while a date is typed for it: there is nothing
+    // left to postpone, so nothing holds the page.
+    [TestMethod]
+    public void APostponeOfWhatIsDoneHoldsNothing()
+    {
+        Over(DateBoxPlace.Postpone, stage =>
+        {
+            stage.Type(DateBoxStage.Written(DateBoxStage.Wanted));
+            Assert.IsTrue(stage.HoldsAChange());
+            DeadlineRowViewModel row = stage.Deadlines.Rows.Single(candidate => candidate.IsPostponing);
+            row.Action(DeadlineActionKind.Done).RunCommand.Execute(null);
+            stage.Settle();
+            Assert.IsFalse(stage.IsEditorOpen, "The choices stay open on a row that is gone.");
+            Assert.IsFalse(stage.HoldsAChange(), "A date for a reminder already done holds the page.");
+        });
+        AssertOnDisk(DateBoxPlace.Postpone, DateBoxStage.Opened);
     }
 
     // The page stopped on the box: its message, the keyboard and the text.

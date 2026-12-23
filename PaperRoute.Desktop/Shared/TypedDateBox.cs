@@ -22,7 +22,8 @@ namespace PaperRoute.Desktop.Shared;
 //     chosen, or Typed drops it;
 //   - Enter takes the date and goes on to the editor's own key, which presses
 //     its button, as Enter did over the old windows' date pickers;
-//   - Typed may ask for the keyboard, when a keep stopped on the box.
+//   - Typed may ask for the keyboard, when a keep stopped on the box;
+//   - the wheel moves the page, and no date.
 // Its look, its calendar and its other keys are the toolkit's.
 public class TypedDateBox : CalendarDatePicker
 {
@@ -177,6 +178,16 @@ public class TypedDateBox : CalendarDatePicker
         {
             _typed?.Settle();
         }
+    }
+
+    // The toolkit moves the date a day at each turn of the wheel over the
+    // box, the keyboard in it or not: a page scrolled past it changed a date
+    // nobody touched, and wrote over what was typed. So its own handling is
+    // not called; the turn goes on to the page, unless the calendar is open.
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        e.Handled |= IsDropDownOpen;
     }
 
     // A text written into the field while the keyboard is elsewhere scrolls

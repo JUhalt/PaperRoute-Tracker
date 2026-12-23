@@ -1,6 +1,9 @@
 using System.Globalization;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -278,6 +281,56 @@ internal sealed class DateBoxStage : IDisposable
         OpenEditor(_session);
         Run();
     }
+
+    // The page's own tab strip, or a request, shows another section; the
+    // editor stays open behind it.
+    public void ShowAnotherSection(bool byClick)
+    {
+        TabStrip strip = _window.Part<TabStrip>("SectionTabs");
+        TabStripItem other = strip.GetVisualDescendants().OfType<TabStripItem>().First(item => !item.IsSelected && item.IsEffectivelyVisible);
+        if (byClick)
+        {
+            _window.Click(other);
+        }
+        else
+        {
+            string shown = _window.Page.SelectedSection!.Key;
+            Assert.IsTrue(_window.Page.ShowSection(_window.Page.Sections.First(section => section.Key != shown).Key));
+        }
+
+        Run();
+        Assert.AreNotEqual(BoxSection, _window.Page.SelectedSection!.Key, $"{Place}: no other section shows.");
+    }
+
+    public void ShowBoxSection()
+    {
+        Assert.IsTrue(_window.Page.ShowSection(BoxSection));
+        Run();
+    }
+
+    // Turns the wheel over the box, the pointer being nowhere else. What is
+    // under the pointer is read from the picture last drawn, so one is drawn
+    // after the page has moved.
+    public void TurnTheWheel()
+    {
+        Box.BringIntoView();
+        Run();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Run();
+        Point over = Box.TranslatePoint(new Point(Box.Bounds.Width / 3, Box.Bounds.Height / 2), _window.Window)
+            ?? throw new AssertFailedException($"{Place}: the box is not in the window.");
+        var hit = _window.Window.InputHitTest(over) as Visual;
+        Assert.IsTrue(hit is not null && (ReferenceEquals(hit, Box) || Box.IsVisualAncestorOf(hit)), $"{Place}: the pointer at {over} is over {hit}, not over the box.");
+        _window.Window.MouseWheel(over, new Vector(0, -1));
+        Run();
+    }
+
+    private string BoxSection => Place switch
+    {
+        DateBoxPlace.VersionDate => VersionsSection.SectionKey,
+        DateBoxPlace.OverviewDecisionDeadline or DateBoxPlace.NewDeadline => OverviewSection.SectionKey,
+        _ => SubmissionsSection.SectionKey,
+    };
 
     public void Settle()
     {
