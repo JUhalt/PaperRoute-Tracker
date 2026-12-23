@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using PaperRoute.Desktop.ImportExport;
 using PaperRoute.Desktop.Insights;
 using PaperRoute.Desktop.Journals;
+using PaperRoute.Desktop.Modal.Question;
 using PaperRoute.Desktop.Shell;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Input;
@@ -245,6 +246,45 @@ public sealed class KeyboardReturnTests : StorageCheckedTests
             Assert.AreSame(other, board.Focused());
             return true;
         });
+    }
+
+    // A second question asked as soon as the first closes, by a command that
+    // ends while it shows: the keyboard stays in the second question, and is
+    // on the button again after it.
+    [TestMethod]
+    public void ASecondQuestionKeepsTheKeyboardUntilItCloses()
+    {
+        using DiskLibrarySession session = Open();
+        Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            Button button = ById(ShowImportExport(board), "ImportExport.ExportRis");
+            button.Focus(NavigationMethod.Tab);
+            button.IsEnabled = false;
+            Task asked = AskTwice(board.Window);
+            Dispatcher.UIThread.RunJobs();
+            PageWindow.KeyDown(Question("First"), Key.Escape);
+            Dispatcher.UIThread.RunJobs();
+            Window second = Question("Second");
+            object? had = FocusWalk.Focused(second);
+            Assert.IsNotNull(had, "The second question has no keyboard.");
+            button.IsEnabled = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.AreSame(had, FocusWalk.Focused(second), "The button took the keyboard from the second question.");
+            PageWindow.KeyDown(second, Key.Escape);
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsTrue(asked.IsCompletedSuccessfully, "Esc did not reach the second question.");
+            Assert.AreSame(button, board.Focused(), "After the second question.");
+            return true;
+
+            Window Question(string caption) => board.Window.OwnedWindows.Single(owned => owned.IsVisible && owned.Title == caption);
+        });
+
+        static async Task AskTwice(Window owner)
+        {
+            await QuestionWindow.AskAsync(owner, new AskedQuestion("First", "One?", [new QuestionChoice("_No")], 0, 0));
+            await QuestionWindow.AskAsync(owner, new AskedQuestion("Second", "Two?", [new QuestionChoice("_No")], 0, 0));
+        }
     }
 
     private DiskLibrarySession Open()
