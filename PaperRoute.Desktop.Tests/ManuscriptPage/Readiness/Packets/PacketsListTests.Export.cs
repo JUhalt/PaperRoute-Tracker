@@ -322,8 +322,25 @@ public sealed partial class PacketsListTests
             Task stop = page.List.Export.StopCommand.ExecuteAsync(null);
             held.LetGo();
             await stop;
+            Assert.IsTrue(held.WasCut, "The core's check was not given the run's stop.");
             Assert.IsNull(page.List.Export);
             Assert.AreEqual("The check was stopped. Nothing was exported.", page.List.FileMessage);
+        }
+
+        // Leaving during the check stops it too; the person who stays finds
+        // the files back, not a panel that says they couldn't be checked.
+        page.Frame.Copy.Edit(working => working.Title += ".");
+        using (var held = new HeldReading(page.List))
+        {
+            page.List.ExportPacketCommand.Execute(null);
+            held.WaitUntilReading();
+            Task<bool> leaving = page.Frame.CanLeaveAsync().AsTask();
+            held.LetGo();
+            Assert.IsFalse(await leaving, "The unsaved change was left with no question.");
+            Assert.IsNull(page.List.Export);
+            Assert.AreEqual("The check was stopped. Nothing was exported.", page.List.FileMessage);
+            Assert.IsTrue(page.Frame.HasUnsavedWork);
+            page.Frame.DiscardCommand.Execute(null);
         }
 
         PacketExportPanel panel = await OpenExport(page);

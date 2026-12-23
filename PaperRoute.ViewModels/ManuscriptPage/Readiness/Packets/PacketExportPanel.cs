@@ -361,6 +361,14 @@ public sealed partial class PacketExportPanel : ObservableObject
                 return;
             }
 
+            if (work.IsStopped)
+            {
+                // Stopped by leaving the page, and the person stayed: as
+                // with Stop, the panel closes, having nothing to show.
+                _host.CloseExport(this, PacketExportTexts.CheckStopped);
+                return;
+            }
+
             OnPropertyChanged(nameof(IsAcknowledged));
             ShowStatus(failed ? PacketExportTexts.CheckFailed : statusAfter, failed || statusAfter.Length > 0 ? PacketExportTone.Problem : PacketExportTone.Plain);
             RefreshState();

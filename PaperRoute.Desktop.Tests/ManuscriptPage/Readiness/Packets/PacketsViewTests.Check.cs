@@ -27,9 +27,13 @@ public sealed partial class PacketsViewTests
     // Record Fingerprint by pointer, the page's Save, and the fields read
     // back from the disk by a new session; the file changed by one byte and
     // checked says Changed in its row, its details and the summary; and
-    // neither the check nor the recording touches a file.
+    // neither the check nor the recording touches a file. The same when the
+    // fingerprint is recorded before the save that makes the Library copy:
+    // it goes with the file into the Library.
     [TestMethod]
-    public void ARecordedFingerprintIsReadBackAndAChangeIsSeen()
+    [DataRow(true, DisplayName = "ARecordedFingerprintIsReadBackAndAChangeIsSeen")]
+    [DataRow(false, DisplayName = "AFingerprintOfACopyNotMadeYetIsKept")]
+    public void ARecordedFingerprintIsReadBackAndAChangeIsSeen(bool savesFirst)
     {
         using DiskLibrarySession session = OpenExample();
         Manuscript paper = PacketsSurfaces.WithPacket(session);
@@ -40,13 +44,18 @@ public sealed partial class PacketsViewTests
             using PageWindow window = Show(session, paper);
             window.Board.Shell.WindowDialogs = new Pickers(window.Board.Shell.WindowDialogs!) { File = file };
             AddCopy(window);
-            Save(window);
+            if (savesFirst)
+            {
+                Save(window);
+            }
+
             string first = window.Part<Button>("RecordFingerprintButton").Content as string ?? string.Empty;
             Click(window, "RecordFingerprintButton");
             WaitUntilRead(window);
             string second = window.Part<Button>("RecordFingerprintButton").Content as string ?? string.Empty;
-            string copy = Working(window, "figure 1.txt").LocalFilePath;
             Save(window);
+            string copy = Working(window, "figure 1.txt").LocalFilePath;
+            Assert.AreNotEqual(file, copy, "The save made no Library copy.");
 
             File.WriteAllText(copy, "A figurE.");
             IReadOnlyDictionary<string, string> disk = FileState(_root);

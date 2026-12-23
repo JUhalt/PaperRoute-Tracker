@@ -192,6 +192,7 @@ public sealed partial class PacketsListTests
         held.LetGo();
         await run;
 
+        Assert.IsTrue(held.WasCut, "The core was not given the run's stop.");
         Assert.AreEqual(records ? "The recording was stopped. No fingerprint was recorded or changed." : "The check was stopped. Nothing was changed.", page.List.FileMessage);
         Assert.AreEqual(summary, page.List.SummaryText, "A stopped run left what it saw.");
         Assert.AreEqual(before, Snapshot(page.Working));
@@ -202,7 +203,8 @@ public sealed partial class PacketsListTests
     }
 
     // Stop in the middle of a large file answers within a moment, as the
-    // core looks at it every 80 KB.
+    // core looks at it every 80 KB: the reading ends by the stop itself. A
+    // busy PC may read the whole file before Stop comes, so it is tried again.
     [TestMethod]
     public async Task StopAnswersInTheMiddleOfALargeFile()
     {
@@ -216,14 +218,26 @@ public sealed partial class PacketsListTests
         packet.Files.Clear();
         packet.Files.Add(Linked("large.bin", new string('0', 64)));
         Page page = await Page.Open(paper);
-        using var reading = new ManualResetEventSlim();
-        page.List.BeforeReading = _ => reading.Set();
-        Task run = page.List.CheckFilesCommand.ExecuteAsync(null);
-        Assert.IsTrue(reading.Wait(TimeSpan.FromSeconds(30)));
-        var watch = Stopwatch.StartNew();
-        page.List.StopCheckingCommand.Execute(null);
-        await run;
-        Assert.IsLessThan(5, watch.Elapsed.TotalSeconds, "Stop waited for the file.");
+        bool cut = false;
+        for (int attempt = 0; attempt < 10 && !cut; attempt++)
+        {
+            using var held = new HeldReading(page.List);
+            Task run = page.List.CheckFilesCommand.ExecuteAsync(null);
+            held.WaitUntilReading();
+            held.LetGo();
+            await Task.Delay(5);
+            var watch = Stopwatch.StartNew();
+            page.List.StopCheckingCommand.Execute(null);
+            await run;
+            Assert.IsLessThan(5, watch.Elapsed.TotalSeconds, "Stop waited for the file.");
+            cut = held.WasCut;
+            if (!cut)
+            {
+                page.Frame.DiscardCommand.Execute(null);
+            }
+        }
+
+        Assert.IsTrue(cut, "Stop never ended the reading of the file.");
         Assert.AreEqual(PacketTexts.CheckStopped, page.List.FileMessage);
         Assert.AreEqual("Last observation: 1 not checked", page.List.SummaryText);
     }
