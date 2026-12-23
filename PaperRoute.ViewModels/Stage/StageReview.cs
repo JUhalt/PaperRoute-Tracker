@@ -46,6 +46,10 @@ public sealed class StageReview
     // found, and for nothing otherwise.
     public string? Line { get; init; }
 
+    // The run ended itself early (a rate limit, a refusal), so that Back is
+    // offered to try again even when it found no row.
+    public bool EndedEarly { get; init; }
+
     public IEnumerable<UseRow> CheckedRows => Rows.Where(row => row.IsChecked);
 
     // The live summary line for the rows as they are checked now

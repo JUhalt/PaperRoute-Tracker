@@ -209,15 +209,16 @@ public sealed class FillBlanksStage : StageAdapter<IReadOnlyList<FillBlanksLooku
         : Input.CheckedRows.Any() ? []
         : [new FieldProblem(ListName, NoneChecked)];
 
-    // Exactly what a lookup sends (CrossrefClient.LookupAsync; the gate's one
-    // user agent): the DOI in the address, and nothing about the person.
+    // Exactly what a lookup sends (CrossrefClient.LookupAsync): the DOI in
+    // the address, and the gate's one user agent, which is the program's
+    // name, its version and the address of its page; nothing about the person.
     public override string WhatIsSent()
     {
         List<string> dois = [.. Input.CheckedRows.Select(row => _dois[(Guid)row.Id])];
         return dois.Count == 0
             ? "Nothing: no manuscript is checked."
             : "To Crossref (api.crossref.org), one at a time, " + (dois.Count == 1 ? "this DOI: " : "these DOIs: ") + string.Join(", ", dois)
-                + (dois.Count == 1 ? ". With it goes" : ". With each goes") + " PaperRoute's name and version. Nothing else about you or your library is sent.";
+                + (dois.Count == 1 ? ". With it goes" : ". With each goes") + " PaperRoute's name, version, and web address. Nothing about you, and nothing else from your library, is sent.";
     }
 
     public override IReadOnlyList<FillBlanksLookup> TakeSnapshot()
@@ -277,7 +278,7 @@ public sealed class FillBlanksStage : StageAdapter<IReadOnlyList<FillBlanksLooku
             {
                 stopped = ex.Message;
             }
-            catch (JsonException)
+            catch (Exception ex) when (ex is JsonException || IsWrongShape(ex))
             {
                 failures.Add(lookup.Title + ": " + CouldNotRead);
             }
@@ -289,6 +290,11 @@ public sealed class FillBlanksStage : StageAdapter<IReadOnlyList<FillBlanksLooku
 
         return new FillBlanksFound(works, failures, stopped);
     }
+
+    // Well-formed JSON that is not an object, which the core's client reads
+    // as one: the reader's own technical sentence is no use to a person.
+    private static bool IsWrongShape(Exception failure) =>
+        failure is InvalidOperationException && failure.Source?.StartsWith("System.Text.Json", StringComparison.Ordinal) == true;
 
     // ShowPreview (:227-281).
     public override StageReview ReviewOf(FillBlanksFound result)
@@ -307,6 +313,7 @@ public sealed class FillBlanksStage : StageAdapter<IReadOnlyList<FillBlanksLooku
         return new StageReview(result, rows, result.Failures.Count == 0 ? null : new StageNotes(NotLookedUp, result.Failures))
         {
             Line = LineOf(result, rows.Count),
+            EndedEarly = result.StoppedReason.Length > 0,
         };
     }
 

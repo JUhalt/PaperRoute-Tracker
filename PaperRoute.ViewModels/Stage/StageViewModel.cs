@@ -172,10 +172,10 @@ public sealed partial class StageViewModel : ObservableObject
     public bool HasRows => Review is { Rows.Count: > 0 };
 
     // Back from a review: always while it has rows; with none, only when it
-    // says why (its extra part, or a stopped run), so that the person can try
-    // again. With nothing to try again, Close is the one button, as today
+    // says why (its extra part, or a run stopped or ended early), so that the
+    // person can try again. With nothing to try again, Close is the one button, as today
     // (FillBlanksForm.vb:263-274).
-    public bool CanGoBack => HasRows || Review?.ExtraPart is not null || _reviewStoppedEarly;
+    public bool CanGoBack => HasRows || Review is { ExtraPart: not null } or { EndedEarly: true } || _reviewStoppedEarly;
 
     // What the panel does, above its input; the review's own line above its rows.
     public string Lead => IsReview ? (HasRows ? Texts.ReviewLead : string.Empty) : Texts.Lead;

@@ -89,10 +89,10 @@ public sealed class FillBlanksStageTests
     {
         var flow = new Flow();
         Assert.AreEqual(
-            $"To Crossref (api.crossref.org), one at a time, these DOIs: {AlphaDoi}, {BetaDoi}. With each goes PaperRoute's name and version. Nothing else about you or your library is sent.",
+            $"To Crossref (api.crossref.org), one at a time, these DOIs: {AlphaDoi}, {BetaDoi}. With each goes PaperRoute's name, version, and web address. Nothing about you, and nothing else from your library, is sent.",
             flow.Machine.WhatIsSent);
         flow.Adapter.Input.Rows[1].IsChecked = false;
-        Assert.Contains("this DOI: " + AlphaDoi + ". With it goes PaperRoute's name and version.", flow.Machine.WhatIsSent);
+        Assert.Contains("this DOI: " + AlphaDoi + ". With it goes PaperRoute's name, version, and web address.", flow.Machine.WhatIsSent);
         flow.Adapter.Input.Rows[0].IsChecked = false;
         Assert.AreEqual("Nothing: no manuscript is checked.", flow.Machine.WhatIsSent);
         Assert.IsEmpty(flow.Crossref.Asked, "Crossref was asked before the lookup was started.");
@@ -170,6 +170,18 @@ public sealed class FillBlanksStageTests
             Assert.HasCount(2, flow.Crossref.Asked, "The run went on after it was told to stop.");
             Assert.AreEqual("Stopped early: " + reason.Message, flow.Machine.StatusLine);
             Assert.IsTrue(flow.Machine.HasRows, "What was found before is not offered.");
+
+            // Told to wait at the first lookup: nothing was found, and the
+            // person can go back and try again.
+            var first = new Flow();
+            first.Crossref.Fails(AlphaDoi, reason);
+            first.RunToReview();
+            Assert.HasCount(1, first.Crossref.Asked);
+            Assert.AreEqual("Stopped early: " + reason.Message, first.Machine.StatusLine);
+            Assert.IsFalse(first.Machine.HasRows);
+            Assert.IsTrue(first.Machine.CanGoBack, "There is no way to try again.");
+            first.Press(first.Machine.BackCommand);
+            Assert.IsTrue(first.Machine.RunCommand.CanExecute(null));
         }
     }
 
@@ -198,6 +210,7 @@ public sealed class FillBlanksStageTests
             (new HttpRequestException("No such host."), "PaperRoute couldn't reach Crossref. Check your internet connection, then try again."),
             (new TaskCanceledException("Timed out.", new TimeoutException()), "Crossref didn't answer in time. Try again later."),
             (new JsonException("'<' is an invalid start of a value."), FillBlanksStage.CouldNotRead),
+            (NotAnObject(), FillBlanksStage.CouldNotRead),
             (new InvalidOperationException("Crossref returned HTTP 503. Please try again later."), "Crossref returned HTTP 503. Please try again later."),
         ];
         foreach ((Exception? error, string words) in failures)
@@ -372,6 +385,14 @@ public sealed class FillBlanksStageTests
     }
 
     private static string FieldOf(UseRow row) => row.Facts[0].Value;
+
+    // What the JSON reader throws where an answer is a list and not an object.
+    private static InvalidOperationException NotAnObject()
+    {
+        using JsonDocument list = JsonDocument.Parse("[]");
+        JsonElement root = list.RootElement;
+        return Assert.ThrowsExactly<InvalidOperationException>(() => root.TryGetProperty("message", out _));
+    }
 
     private static CrossrefMetadataSuggestion With(CrossrefMetadataSuggestion work, Action<CrossrefMetadataSuggestion> change)
     {
