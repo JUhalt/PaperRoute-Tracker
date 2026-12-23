@@ -18,11 +18,11 @@ namespace PaperRoute.ViewModels;
 // while one runs is written again into the settings it read.
 //
 // The Online button shows Online in green or Working offline in blue, and
-// says which services are turned off and whether the AI assistant is on; a
-// press opens Online services, the Settings page's tab (its build is
-// SETTINGSONLINE). Its own menu holds Work Offline, today an item of the
-// rail's Settings menu, which in 1.1 is a page: Work offline is set in the
-// session's settings and saved through the online gate, so OnlineAccess
+// says which services are turned off and whether the AI assistant is on. A
+// press opens its own menu, which holds Work Offline, today an item of the
+// rail's Settings menu, which in 1.1 is a page, and Online Services..., the
+// Settings page's tab, which a press opened in 1.0.x. Work offline is set in
+// the session's settings and saved through the online gate, so OnlineAccess
 // refuses every online feature at once, and the status line says so as
 // today's does. The gate follows the choice even where it cannot be saved
 // (a snapshot), and the line then says it lasts until PaperRoute closes.
@@ -74,15 +74,16 @@ public sealed partial class ShellViewModel
     // Whether Work offline is on, as the gate holds it.
     public bool IsWorkingOffline => Services.Online.IsWorkingOffline;
 
-    // The Online button, made with the rail's commands: a press opens Settings
-    // at Online services (Form1.Online.vb:78-91).
+    // The Online button, made with the rail's commands. Its command opens
+    // Settings at Online services (Form1.Online.vb:78-91), from its menu.
     private RailItemViewModel MakeOnlineItem()
     {
-        _workOfflineItem = new RailMenuItemViewModel(RailWords.WorkOffline, RailWords.WorkOfflineToolTip, "Rail.Online.WorkOffline", ToggleWorkOfflineCommand);
-        _onlineItem = new RailItemViewModel(RailWords.Online, "Online", shortcut: null, OpenCommand(new PageRequest(PageKey.Settings, Section: OnlineSection)))
+        IAsyncRelayCommand openServices = OpenCommand(new PageRequest(PageKey.Settings, Section: OnlineSection));
+        _workOfflineItem = new RailMenuItemViewModel(RailWords.WorkOffline, RailWords.WorkOfflineToolTip, "Rail.Online.WorkOffline", ToggleWorkOfflineCommand) { IsChoice = true };
+        _onlineItem = new RailItemViewModel(RailWords.Online, "Online", shortcut: null, openServices)
         {
             Tone = RailTone.Success,
-            Menu = [_workOfflineItem],
+            Menu = [_workOfflineItem, new RailMenuItemViewModel(RailWords.OnlineServices, string.Empty, "Rail.Online.Services", openServices)],
         };
         return _onlineItem;
     }
@@ -196,7 +197,7 @@ public sealed partial class ShellViewModel
         _onlineItem.Label = offline ? RailWords.WorkingOffline : RailWords.Online;
         _onlineItem.Glyph = offline ? "Offline" : "Online";
         _onlineItem.Tone = offline ? RailTone.Info : RailTone.Success;
-        _onlineItem.Description = state + RailWords.OpensOnlineServices;
+        _onlineItem.Description = state + RailWords.OpensMenu;
         _onlineItem.ToolTipText = state + RailWords.ChooseToReview;
         _workOfflineItem.IsChecked = offline;
         OnPropertyChanged(nameof(IsWorkingOffline));

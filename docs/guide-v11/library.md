@@ -19,7 +19,9 @@ The table has one row per manuscript and these columns:
 | Tags | Its tags, separated by commas. |
 | Days in stage | For a manuscript on the Pipeline, the days since it entered its stage. Blank on the other shelves. |
 
-Stage, Shelf, Type and Days in stage are as wide as their longest entry. Title, Target journal, Route and Tags share the rest of the width, and Title keeps at least 220 pixels. When the window is too narrow, the shared columns narrow and long entries end in an ellipsis.
+Stage, Shelf, Type and Days in stage are as wide as their longest entry. Title, Target journal, Route and Tags share the rest of the width, and Title keeps at least 220 pixels. As the window narrows the shared columns narrow with it, and long entries end in an ellipsis.
+
+In a window too narrow for every column, scroll the table sideways to reach them all: drag the bar at its foot, hold Shift and turn the mouse wheel, or move two fingers sideways on a trackpad. The headings move with their columns. With the keyboard, press Left or Right on a row to move the table by a column, or move along the headings, and the table follows. Each visit begins at the first column.
 
 The **Manuscripts** tab shows how many manuscripts the library holds, whatever the filter.
 

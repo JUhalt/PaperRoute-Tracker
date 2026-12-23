@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.ViewModels.Insights;
 
 namespace PaperRoute.Desktop.Insights;
@@ -25,8 +26,8 @@ public partial class InsightsView : UserControl
     // columns were (:467, 470, 517-523): as wide as its heading needs on two
     // lines with no word broken, or as its widest value. The fit is made once
     // the page's font is known (FitColumns); these are where it starts from.
-    // Where the window is too narrow for every column a row is cut at the
-    // right, as the Library's table is.
+    // Where the window is too narrow for every column the table scrolls
+    // sideways, as the Library's does (SidewaysTable).
     public static readonly StyledProperty<string> JournalWidthsProperty =
         AvaloniaProperty.Register<InsightsView, string>(nameof(JournalWidths), "200*,112,92,92,116,92,128,112,104");
 
@@ -42,6 +43,8 @@ public partial class InsightsView : UserControl
     private const double GlyphRoom = 14;
 
     private readonly TextBlock _probe = new();
+    private readonly SidewaysTable _journalsSideways;
+    private readonly SidewaysTable _routesSideways;
     private InsightsViewModel? _page;
 
     public InsightsView()
@@ -58,6 +61,8 @@ public partial class InsightsView : UserControl
         JournalHeadings.AddHandler(KeyDownEvent, OnHeadingsKeyDown, RoutingStrategies.Bubble);
         RouteHeadings.AddHandler(KeyDownEvent, OnHeadingsKeyDown, RoutingStrategies.Bubble);
         ShowAll.Click += OnShowAllClick;
+        _journalsSideways = new SidewaysTable(JournalTable, JournalHeadings, JournalHeadingScroller);
+        _routesSideways = new SidewaysTable(RouteTable, RouteHeadings, RouteHeadingScroller);
         PipelineReport.Click += OnPipelineReportClick; // REPORT (#433)
     }
 
@@ -105,6 +110,8 @@ public partial class InsightsView : UserControl
 
         SetCurrentValue(JournalWidthsProperty, string.Join(",", journalWidths));
         SetCurrentValue(RouteWidthsProperty, string.Join(",", routeWidths));
+        _journalsSideways.LeastWidth = InsightsRowPanel.LeastWidth(JournalWidths);
+        _routesSideways.LeastWidth = InsightsRowPanel.LeastWidth(RouteWidths);
     }
 
     // A fitted column: its heading with its glyph, or its widest value.

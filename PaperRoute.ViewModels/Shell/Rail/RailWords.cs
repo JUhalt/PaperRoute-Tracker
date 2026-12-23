@@ -21,15 +21,20 @@ public static class RailWords
     public const string WorkOffline = "Work Offline";
     public const string WorkOfflineToolTip = "Stop every online service, update checks included, until you turn this off.";
 
+    // The menu's other item, which opens what a press on 1.0.x's button does:
+    // Online services, in 1.1 a tab of the Settings page.
+    public const string OnlineServices = "Online Services...";
+
     // The status line after Work Offline (Form1.Online.vb:121-125).
     public const string NowOffline = "Working offline. PaperRoute won't contact any online service until you turn Work Offline off.";
     public const string NowOnline = "Online services are available again.";
     public const string NotKept = " PaperRoute couldn't save this choice, so it lasts until PaperRoute closes.";
 
-    // What the button does, after its state (Form1.Online.vb:71-72). Today's
-    // description named Preferences; 1.1's Preferences are the Settings page.
-    public const string OpensOnlineServices = " Opens Online services in Settings.";
-    public const string ChooseToReview = " Choose to review Online services.";
+    // What the button does, after its state (Form1.Online.vb:71-72). In 1.0.x
+    // a press opened Online services alone; in 1.1 it opens a menu that has
+    // Work Offline too, so its description and its tooltip name both.
+    public const string OpensMenu = " Opens a menu to work offline or review Online services.";
+    public const string ChooseToReview = " Choose to work offline or review Online services.";
 
     // The state in a sentence (Form1.Online.vb:51-63): Working offline, or
     // Online with the services turned off by name and the AI assistant's

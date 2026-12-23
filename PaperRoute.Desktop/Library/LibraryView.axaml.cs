@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.ViewModels.Library;
 
 namespace PaperRoute.Desktop.Library;
@@ -21,9 +22,9 @@ namespace PaperRoute.Desktop.Library;
 // (:1815-1817), and the table back at its top as each visit begins
 // (:1463-1469).
 //
-// Where the window is too narrow for every column, today's grid scrolls
-// across; this table never does: the shared columns shrink to the grid's
-// least width and a row is cut at the right (LibraryColumnWidths).
+// Where the window is too narrow for every column, the table scrolls
+// sideways as today's grid does, its headings with it (SidewaysTable,
+// LibraryColumnWidths.LeastTotal).
 public partial class LibraryView : UserControl
 {
     // The filter box is at least this wide, or as wide as its placeholder
@@ -36,6 +37,7 @@ public partial class LibraryView : UserControl
     private const double GlyphRoom = 14;
 
     private readonly TextBlock _probe = new();
+    private readonly SidewaysTable _sideways;
     private LibraryViewModel? _page;
 
     // Whether the keyboard was in the table as its rows were replaced, and
@@ -50,6 +52,7 @@ public partial class LibraryView : UserControl
         MacScreenReader.MarkHeading(PageTitle, MacScreenReader.Applies);
         DataContextChanged += (_, _) => Follow(DataContext as LibraryViewModel);
         ManuscriptsView.SizeChanged += (_, e) => ColumnWidths.SetAvailable(e.NewSize.Width);
+        _sideways = new SidewaysTable(ManuscriptTable, Headings, HeadingScroller);
         // Both on the way down, before the list box takes the key or the
         // press, and never for input the window holds while the library is
         // busy (the library save's wait marks it handled first).
@@ -231,7 +234,9 @@ public partial class LibraryView : UserControl
 
     // FitLibraryColumns (:1862-1889): each fitted column as wide as its
     // heading or the widest text its rows show, measured once per distinct
-    // text (per length, for a number), in the page's font.
+    // text (per length, for a number), in the page's font. A column that
+    // shares the width left keeps at least its heading's first word whole,
+    // and Title its 220 (:1710).
     private void FitColumns()
     {
         if (_page is not { } page || TopLevel.GetTopLevel(this) is null)
@@ -246,6 +251,8 @@ public partial class LibraryView : UserControl
             LibraryColumn column = columns[index];
             if (!LibraryColumns.IsFitted(column))
             {
+                double least = Measure(FirstWord(LibraryColumns.Header(column)), FontWeight.Bold, BodySize()) + CellInset + GlyphRoom;
+                widths[index] = Math.Ceiling(column == LibraryColumn.Title ? Math.Max(LibraryColumns.TitleMinimumWidth, least) : least);
                 continue;
             }
 
@@ -264,8 +271,14 @@ public partial class LibraryView : UserControl
             widths[index] = Math.Ceiling(width);
         }
 
-        ColumnWidths.SetFitted(widths);
+        ColumnWidths.SetOwn(widths);
+        _sideways.LeastWidth = ColumnWidths.LeastTotal;
     }
+
+    // A heading's first word as a trimmed heading shows it: with the
+    // ellipsis that stands for the rest.
+    private static string FirstWord(string header) =>
+        header.IndexOf(' ', StringComparison.Ordinal) is > 0 and int at ? header[..at] + "\u2026" : header;
 
     // The table's text size.
     private double BodySize() =>
