@@ -22,7 +22,7 @@
     <TextBlock x:Name="PacketsIntro" Classes="authors-info"
                Text="{x:Static vm:PacketTexts.Intro}" />
 
-    <!-- What a step said: 1.0.x's message boxes. -->
+    <!-- What a step on a packet said: 1.0.x's message boxes. A file's is under the files' buttons. -->
     <TextBlock x:Name="PacketsMessage" Classes="authors-problem" Margin="0,0,0,6"
                Text="{Binding Message}"
                IsVisible="{Binding HasMessage}"
@@ -167,6 +167,10 @@
                     AutomationProperties.Name="{x:Static vm:PacketTexts.OpenFileName}"
                     AutomationProperties.AutomationId="Manuscript.Packets.OpenFile" />
           </WrapPanel>
+          <TextBlock x:Name="PacketFilesMessage" Classes="authors-problem" Margin="0,0,0,6"
+                     Text="{Binding FileMessage}"
+                     IsVisible="{Binding HasFileMessage}"
+                     AutomationProperties.LiveSetting="Assertive" />
           <Border x:Name="PacketFileDropArea"
                   Background="{DynamicResource CardBackgroundBrush}"
                   DragDrop.AllowDrop="True">

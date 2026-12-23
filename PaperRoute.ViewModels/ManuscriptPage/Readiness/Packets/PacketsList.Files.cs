@@ -22,6 +22,7 @@ public sealed partial class PacketsList
     private Guid? _fileId;
     private PacketRow? _selectedFile;
     private PacketFileEditor? _fileEditor;
+    private string _fileMessage = string.Empty;
 
     // The selected packet's files, by role, then by label (RefreshFiles).
     public SyncedCollection<PacketRow> Files { get; } = [];
@@ -42,7 +43,7 @@ public sealed partial class PacketsList
 
             _selectedFile = value;
             _fileId = value.Id;
-            Message = string.Empty;
+            Say();
             OnPropertyChanged();
             RaiseFile();
         }
@@ -53,6 +54,21 @@ public sealed partial class PacketsList
         : Selected() is not { } packet ? PacketTexts.NoPacketSelected
         : SelectedFileRecord() is not { } file ? PacketTexts.NoFiles
         : PacketTexts.FileDetails(file, StateOf(file));
+
+    // What a step on a file said, under the files' buttons.
+    public string FileMessage
+    {
+        get => _fileMessage;
+        private set
+        {
+            if (SetProperty(ref _fileMessage, value))
+            {
+                OnPropertyChanged(nameof(HasFileMessage));
+            }
+        }
+    }
+
+    public bool HasFileMessage => FileMessage.Length > 0;
 
     // The file editor open in place of the files, if any.
     public PacketFileEditor? FileEditor
@@ -82,7 +98,7 @@ public sealed partial class PacketsList
             return;
         }
 
-        Message = string.Empty;
+        Say();
         FileEditor = PacketFileEditor.ForNew(this, packetId);
         FileEditor.RequestFocus(PacketFileEditorFocus.Role);
     }
@@ -96,7 +112,7 @@ public sealed partial class PacketsList
             return;
         }
 
-        Message = string.Empty;
+        Say();
         FileEditor = PacketFileEditor.ForEdit(this, packetId, file);
         FileEditor.RequestFocus(PacketFileEditorFocus.Role);
     }
@@ -114,11 +130,11 @@ public sealed partial class PacketsList
 
         if (PacketTexts.UsedBy(_frame.Copy.Working, packet, [file], _frame.LibraryManuscripts) is string user)
         {
-            Message = PacketTexts.CopyInUse(user);
+            Say(fileMessage: PacketTexts.CopyInUse(user));
             return;
         }
 
-        Message = string.Empty;
+        Say();
         Guid packetId = packet.Id;
         Guid fileId = file.Id;
         int token = _frame.Copy.Token;
@@ -156,17 +172,17 @@ public sealed partial class PacketsList
         string path = file.LocalFilePath;
         if (!File.Exists(path))
         {
-            Message = PacketTexts.FileMissing(path);
+            Say(fileMessage: PacketTexts.FileMissing(path));
             return;
         }
 
         if (ProgramFileRule.IsProgramOrScript(path) && !await _frame.PageInteractions.ConfirmOpenProgramAsync(path))
         {
-            Message = string.Empty;
+            Say();
             return;
         }
 
-        Message = await _frame.PageInteractions.OpenVersionFileAsync(path) ? string.Empty : PacketTexts.FileNotOpened;
+        Say(fileMessage: await _frame.PageInteractions.OpenVersionFileAsync(path) ? string.Empty : PacketTexts.FileNotOpened);
     }
 
     // Files can be dropped now.
@@ -185,7 +201,7 @@ public sealed partial class PacketsList
             return;
         }
 
-        Message = string.Empty;
+        Say();
         int token = _frame.Copy.Token;
         var question = new WindowQuestion(PacketTexts.DropCaption, PacketTexts.DropQuestion(paths.Count), PacketTexts.DropChoices, 0, 2);
         int answer = await _frame.Dialogs.AskAsync(question);
@@ -225,9 +241,9 @@ public sealed partial class PacketsList
             SelectFile(packetId, added[^1]);
         }
 
-        Message = added.Count == paths.Count ? string.Empty
+        Say(fileMessage: added.Count == paths.Count ? string.Empty
             : added.Count == 0 ? PacketTexts.NoFilesAdded
-            : PacketTexts.FilesAdded(added.Count, paths.Count - added.Count);
+            : PacketTexts.FilesAdded(added.Count, paths.Count - added.Count));
         RequestFocus(HasFiles ? PacketsFocus.Files : PacketsFocus.AddFile);
     }
 

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -15,6 +16,7 @@ namespace PaperRoute.Desktop.ManuscriptPage.Readiness.Packets;
 // copy cursor and, dropped, go to the list with their local paths; and the
 // keyboard goes where the list asks, once laid out, also when the list asked
 // before this view was shown (from the Versions or the Submissions section).
+// A line that says why a step did nothing is scrolled into view.
 public partial class PacketsView : UserControl
 {
     private PacketsList? _list;
@@ -44,12 +46,14 @@ public partial class PacketsView : UserControl
         if (_list is not null)
         {
             _list.FocusRequested -= OnFocusRequested;
+            _list.PropertyChanged -= OnListChanged;
         }
 
         _list = DataContext as PacketsList;
         if (_list is not null)
         {
             _list.FocusRequested += OnFocusRequested;
+            _list.PropertyChanged += OnListChanged;
             OnFocusRequested(_list, EventArgs.Empty);
         }
     }
@@ -99,6 +103,30 @@ public partial class PacketsView : UserControl
     {
         e.Handled = true;
         _ = DropAsync(e.DataTransfer);
+    }
+
+    // The packets' line, or the files', says something else.
+    private void OnListChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        TextBlock? line = e.PropertyName switch
+        {
+            nameof(PacketsList.Message) => PacketsMessage,
+            nameof(PacketsList.FileMessage) => PacketFilesMessage,
+            _ => null,
+        };
+        if (line is not null)
+        {
+            Dispatcher.UIThread.Post(() => ShowLine(line), DispatcherPriority.Background);
+        }
+    }
+
+    private void ShowLine(TextBlock line)
+    {
+        if (line.IsEffectivelyVisible)
+        {
+            UpdateLayout();
+            line.BringIntoView();
+        }
     }
 
     // The list asked for the keyboard: after layout, the control asked for

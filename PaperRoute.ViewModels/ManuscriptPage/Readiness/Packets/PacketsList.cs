@@ -126,7 +126,7 @@ public sealed partial class PacketsList : ObservableObject
 
             _selected = value;
             _packetId = value.Id;
-            Message = string.Empty;
+            Say();
             OnPropertyChanged();
             RefreshFiles();
             RaiseSelection();
@@ -173,7 +173,8 @@ public sealed partial class PacketsList : ObservableObject
     // window was modal.
     public bool IsListEnabled => !IsEditing;
 
-    // What a step said: 1.0.x's message boxes.
+    // What a step on a packet said: 1.0.x's message boxes. A step on a file
+    // says it beside the files (FileMessage); one line shows at a time.
     public string Message
     {
         get => _message;
@@ -211,7 +212,7 @@ public sealed partial class PacketsList : ObservableObject
     internal void Attach()
     {
         CloseEditors();
-        Message = string.Empty;
+        Say();
         Guid id = _frame.Copy.Working.Id;
         if (_manuscriptId != id)
         {
@@ -237,7 +238,7 @@ public sealed partial class PacketsList : ObservableObject
 
         _scope = scope;
         _showsAll = false;
-        Message = string.Empty;
+        Say();
         Refresh();
         RequestFocus(HasRows ? PacketsFocus.List : PacketsFocus.NewPacket);
     }
@@ -328,7 +329,7 @@ public sealed partial class PacketsList : ObservableObject
     internal void Clear()
     {
         CloseEditors();
-        Message = string.Empty;
+        Say();
     }
 
     internal void ShowUnfinished()
@@ -365,11 +366,11 @@ public sealed partial class PacketsList : ObservableObject
         Manuscript working = _frame.Copy.Working;
         if (!(working.Versions ?? []).Any(version => version is not null))
         {
-            Message = PacketTexts.VersionRequired;
+            Say(PacketTexts.VersionRequired);
             return;
         }
 
-        Message = string.Empty;
+        Say();
         Editor = PacketEditor.ForNew(this, working, _scope);
         Editor.RequestFocus(PacketEditorFocus.Name);
     }
@@ -383,7 +384,7 @@ public sealed partial class PacketsList : ObservableObject
             return;
         }
 
-        Message = string.Empty;
+        Say();
         Editor = PacketEditor.ForEdit(this, _frame.Copy.Working, packet);
         Editor.RequestFocus(PacketEditorFocus.Name);
     }
@@ -401,11 +402,11 @@ public sealed partial class PacketsList : ObservableObject
 
         if (PacketTexts.UsedBy(_frame.Copy.Working, packet, [.. FilesOf(packet)], _frame.LibraryManuscripts) is string user)
         {
-            Message = PacketTexts.CopyInUse(user);
+            Say(PacketTexts.CopyInUse(user));
             return;
         }
 
-        Message = string.Empty;
+        Say();
         Guid id = packet.Id;
         int token = _frame.Copy.Token;
         var question = new WindowQuestion(PacketTexts.DeleteCaption, PacketTexts.DeleteQuestion(_frame.Copy.Working, packet), PacketTexts.YesNo, 1, 1);
@@ -661,6 +662,13 @@ public sealed partial class PacketsList : ObservableObject
     {
         Editor = null;
         FileEditor = null;
+    }
+
+    // The packets' line and the files' line; with nothing said, both go.
+    private void Say(string message = "", string fileMessage = "")
+    {
+        Message = message;
+        FileMessage = fileMessage;
     }
 
     private void RequestFocus(PacketsFocus part)

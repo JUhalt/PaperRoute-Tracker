@@ -475,9 +475,10 @@ public sealed class PacketsListTests : StorageCheckedTests
         page.List.SelectedFile = page.List.Files.Single(row => row.Id == fileId);
 
         await page.List.RemoveFileCommand.ExecuteAsync(null);
-        Assert.Contains("Shared' uses a PaperRoute Library copy", page.List.Message);
+        Assert.Contains("Shared' uses a PaperRoute Library copy", page.List.FileMessage);
         await page.List.DeletePacketCommand.ExecuteAsync(null);
         Assert.Contains("Shared' uses a PaperRoute Library copy", page.List.Message);
+        Assert.AreEqual(string.Empty, page.List.FileMessage, "The line of Remove stayed beside Delete's.");
 
         Assert.IsEmpty(dialogs.Asked);
         Assert.IsFalse(page.Frame.HasUnsavedWork);
@@ -486,7 +487,7 @@ public sealed class PacketsListTests : StorageCheckedTests
         dialogs.Answers.Enqueue(0);
         await page.List.RemoveFileCommand.ExecuteAsync(null);
 
-        Assert.AreEqual(string.Empty, page.List.Message);
+        Assert.AreEqual(string.Empty, page.List.FileMessage);
         Assert.IsFalse(Packet(page, NewPacketId).Files.Any(file => file.Id == fileId));
     }
 
@@ -509,9 +510,10 @@ public sealed class PacketsListTests : StorageCheckedTests
         page.List.SelectedFile = page.List.Files.Single(row => row.Id == fileId);
 
         await page.List.RemoveFileCommand.ExecuteAsync(null);
-        Assert.StartsWith("'Shared' of 'Another Study' uses a PaperRoute Library copy", page.List.Message);
+        Assert.Contains("Shared' of 'Another Study' uses a PaperRoute Library copy", page.List.FileMessage);
         await page.List.DeletePacketCommand.ExecuteAsync(null);
-        Assert.StartsWith("'Shared' of 'Another Study' uses a PaperRoute Library copy", page.List.Message);
+        Assert.Contains("Shared' of 'Another Study' uses a PaperRoute Library copy", page.List.Message);
+        Assert.AreEqual(string.Empty, page.List.FileMessage, "The line of Remove stayed beside Delete's.");
 
         Assert.IsEmpty(dialogs.Asked);
         Assert.IsFalse(page.Frame.HasUnsavedWork);
@@ -520,7 +522,7 @@ public sealed class PacketsListTests : StorageCheckedTests
         dialogs.Answers.Enqueue(0);
         await page.List.RemoveFileCommand.ExecuteAsync(null);
 
-        Assert.AreEqual(string.Empty, page.List.Message);
+        Assert.AreEqual(string.Empty, page.List.FileMessage);
         Assert.IsFalse(Packet(page, NewPacketId).Files.Any(file => file.Id == fileId));
     }
 
@@ -742,12 +744,12 @@ public sealed class PacketsListTests : StorageCheckedTests
 
         page.Opens.Opens = false;
         await page.List.OpenFileCommand.ExecuteAsync(null);
-        Assert.AreEqual("PaperRoute could not open the file.", page.List.Message);
+        Assert.AreEqual("PaperRoute could not open the file.", page.List.FileMessage);
         page.Opens.Opens = true;
         page.Opens.Files.Clear();
 
         page.List.SelectedFile = page.List.Files[1];
-        Assert.AreEqual(string.Empty, page.List.Message, "Another file kept the line of the last.");
+        Assert.AreEqual(string.Empty, page.List.FileMessage, "Another file kept the line of the last.");
         await page.List.OpenFileCommand.ExecuteAsync(null);
         CollectionAssert.AreEqual(new[] { script }, page.Opens.Programs);
         Assert.IsEmpty(page.Opens.Files, "A program was opened after No.");
@@ -790,11 +792,11 @@ public sealed class PacketsListTests : StorageCheckedTests
         CollectionAssert.AreEqual(
             new[] { "[No fingerprint]  Linked  •  Other  —  one.txt", "[No fingerprint]  Managed (pending)  •  Other  —  two.txt" },
             page.List.Files.Select(row => row.Text).ToArray());
-        Assert.AreEqual("1 file added. 2 files were skipped.", page.List.Message);
+        Assert.AreEqual("1 file added. 2 files were skipped.", page.List.FileMessage);
         Assert.AreEqual("two.txt", Label(page.List.SelectedFile));
         dialogs.Answers.Enqueue(0);
         await page.List.DropFilesAsync([_root]);
-        Assert.AreEqual("No files were added. The dropped files were unavailable.", page.List.Message);
+        Assert.AreEqual("No files were added. The dropped files were unavailable.", page.List.FileMessage);
         CollectionAssert.AreEqual(new[] { "one.txt", "two.txt" }, Files(), "A drop copied, moved or made a file.");
     }
 

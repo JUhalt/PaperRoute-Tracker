@@ -400,7 +400,7 @@ public sealed class PacketsViewTests : StorageCheckedTests
             });
             Save(window);
             Click(window, "RemovePacketFileButton");
-            string line = window.Part<TextBlock>("PacketsMessage").Text ?? string.Empty;
+            string line = window.Part<TextBlock>("PacketFilesMessage").Text ?? string.Empty;
             bool there = File.Exists(made) && List(window).Files.Any(row => row.Text.EndsWith("shared.txt", StringComparison.Ordinal));
             window.Page.Copy.Edit(working => working.Versions[^1].LocalFilePath = string.Empty);
             Click(window, "RemovePacketFileButton");
@@ -840,6 +840,54 @@ public sealed class PacketsViewTests : StorageCheckedTests
                 CheckInView(window, save, found);
                 window.Press(Key.Escape);
                 window.Settle();
+            }
+
+            return found.ToArray();
+        });
+
+        Assert.IsEmpty(problems, string.Join(" ", problems));
+    }
+
+    // In the smallest window the line that says why nothing was done is in
+    // view: Remove's beside the files, Delete's over the packets.
+    [TestMethod]
+    public void TheLineOfARefusalIsInView()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = PacketsSurfaces.WithPacket(session);
+
+        string[] problems = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            using PageWindow window = Show(session, paper, ThemeVariant.Light, 960, 680);
+            window.Page.Copy.Edit(working =>
+            {
+                SubmissionPacket packet = working.SubmissionPackets[0];
+                foreach (SubmissionPacketFile file in packet.Files)
+                {
+                    file.StorageMode = SubmissionPacketFileStorageMode.ManagedCopy;
+                    file.LocalFilePath = Path.Combine(OwnFolder(working.Id, packet.Id, file.Id), "copy_1a2b3c4d.txt");
+                }
+
+                working.Versions[^1].LocalFilePath = List(window).SelectedFile is { } shown ? packet.Files.Single(file => file.Id == shown.Id).LocalFilePath : string.Empty;
+            });
+            foreach ((string button, string line) in new[] { ("RemovePacketFileButton", "PacketFilesMessage"), ("DeletePacketButton", "PacketsMessage"), ("RemovePacketFileButton", "PacketFilesMessage") })
+            {
+                Click(window, button);
+                window.Settle();
+                if (!Shown(window, line))
+                {
+                    found.Add($"{button} said nothing in {line}.");
+                    continue;
+                }
+
+                CheckInView(window, line, found);
+                CheckInView(window, button, found);
+            }
+
+            if (Shown(window, "PacketsMessage"))
+            {
+                found.Add("Both lines are shown.");
             }
 
             return found.ToArray();
