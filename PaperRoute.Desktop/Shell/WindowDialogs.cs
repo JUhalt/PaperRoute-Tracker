@@ -331,4 +331,26 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
         });
         return files.Count > 0 ? Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]) : null;
     }
+
+    // == Help: a web link of the guide (#435, build 20, HELP) ==
+
+    // The window's own launcher, as the pages' links open (WindowQuestions):
+    // false when the window is not shown or the system refuses the address.
+    public async Task<bool> OpenLinkAsync(Uri address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        if (!Owner.IsVisible)
+        {
+            return false;
+        }
+
+        try
+        {
+            return await Owner.Launcher.LaunchUriAsync(address);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 }

@@ -151,6 +151,11 @@
                    Text="{Binding ChoicesText}"
                    AutomationProperties.AutomationId="Settings.Assistant.Choices"
                    AutomationProperties.LiveSetting="Polite" />
+        <Button x:Name="WhatTheAssistantSendsLink" Classes="link guide-link"
+                Content="{x:Static online:OnlineSettingsViewModel.WhatTheAssistantSendsText}"
+                Command="{Binding ShowWhatTheAssistantSendsCommand}"
+                AutomationProperties.ControlTypeOverride="Hyperlink"
+                AutomationProperties.AutomationId="Settings.Assistant.WhatItSends" />
       </StackPanel>
     </Border>
   </StackPanel>

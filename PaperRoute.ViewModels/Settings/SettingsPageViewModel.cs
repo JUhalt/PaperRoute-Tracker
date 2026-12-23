@@ -140,6 +140,7 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IPage, ISa
         _services = services;
         _keys = keys;
         Online.Edited += (_, _) => MarkEdited();
+        Online.HelpAsked += (_, place) => _services.Interactions.ShowHelp(place);
 
         Tabs =
         [

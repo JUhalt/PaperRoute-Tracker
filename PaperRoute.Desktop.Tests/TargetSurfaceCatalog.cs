@@ -367,6 +367,14 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Window/Main/StartReminder", ExampleLibrary, typeof(Desktop.Shell.NoticeStripView),
             session => Reminders.StartReminderSurfaces.Strip(session ?? throw new InvalidOperationException("Window/Main/StartReminder needs a library."))),
 
+        // == The Help panel (#435, build 20, HELP): Window/Main/HelpPanel ==
+        // The panel open after a search, at a page with one of everything the
+        // guide uses, as wide as it stands beside a page.
+        new TargetSurface("Window/Main/HelpPanel", null, typeof(PaperRoute.Desktop.Help.HelpPanelView), _ => Help.HelpSurfaces.Open())
+        {
+            Width = MainWindow.HelpMostWidth,
+        },
+
         // == The rail's collapse and Online button (#420, build 5, RAILLOOK): Window/Main ==
         // The main window's rail over the example, alone: with Online, and
         // with Working offline and a count on Deadlines. The collapsed rail

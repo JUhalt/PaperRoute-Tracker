@@ -153,9 +153,15 @@ public sealed class ShellWindowTests : StorageCheckedTests
             found.AddRange(CommandDrawn(commands[0], current: false, "on Online while Settings shows"));
 
             board.Click(commands[2]);
-            if (board.Shell.Notice != ShellViewModel.HelpNotice)
+            if (board.Window.HelpView is null || board.Shell.Navigator.Current?.Page != PageKey.Settings)
             {
-                found.Add($"Help gave \"{board.Shell.Notice}\", not F1's notice");
+                found.Add($"Help open {board.Window.HelpView is not null} at {board.Shell.Navigator.Current}, not open beside Settings");
+            }
+
+            board.Click(commands[2]);
+            if (board.Window.HelpView is not null)
+            {
+                found.Add("Help pressed again did not close it");
             }
 
             Assert.IsTrue(board.Shell.Navigator.GoAsync(new PageRequest(PageKey.Manuscript)).GetAwaiter().GetResult(), "The navigator did not show the manuscript page.");

@@ -15,6 +15,12 @@ public interface IInteractions
 
     void Withdraw(string key);
 
+    // Opens the Help panel at a place of the guide (#435, build 20, HELP);
+    // with no window (the tests' NoticeLog) there is none to open.
+    void ShowHelp(Help.HelpPlace place)
+    {
+    }
+
     // The window's dialogs; with no window (the tests' NoticeLog), dialogs
     // that answer as their Cancel does. The shell gives its window's
     // (ShellViewModel.WindowDialogs).

@@ -22,8 +22,8 @@ namespace PaperRoute.Desktop.Tests.Shell;
 // physical key a keyboard reports for it. Today all 13 shortcuts are in
 // Form1.ProcessCmdKey (Form1.vb:2539-2600), which runs before the control
 // that has the keyboard, so each works from a text box too; here the
-// bindings run before any control's KeyDown. F1 keeps the trial's notice
-// until the Help panel (B9).
+// bindings run before any control's KeyDown. F1 opens the Help panel
+// (Help\HelpWindowTests).
 //
 // Stand-ins carry part of the acceptance (the maintainer's answer to the
 // shell's question 2): five pages and Settings are pages being built, and
@@ -427,14 +427,14 @@ public sealed partial class WindowKeyTests : StorageCheckedTests
     // (KeyboardDevice), so a page's own binding for one of the window's keys
     // wins inside that page (shell design 2.3): with a binding for F1 on the
     // Board's view, F1 in the Board's search box runs the page's command and
-    // not the window's notice; with the keyboard on the rail, outside the
-    // page, F1 is the window's again.
+    // does not open the window's Help; with the keyboard on the rail, outside
+    // the page, F1 is the window's again.
     [TestMethod]
     public void APagesOwnBindingWinsOverTheWindows()
     {
         using DiskLibrarySession session = OpenSession();
 
-        (int inPage, string noticeInPage, int onRail, string noticeOnRail) = Headless.Run(() =>
+        (int inPage, bool helpInPage, int onRail, bool helpOnRail) = Headless.Run(() =>
         {
             using BoardWindow board = BoardWindow.Show(session);
             int pressed = 0;
@@ -442,16 +442,16 @@ public sealed partial class WindowKeyTests : StorageCheckedTests
             _ = InTheSearchBox(board, caret: 0);
             board.Press(Key.F1);
             int page = pressed;
-            string notice = board.Shell.Notice;
+            bool help = board.Shell.Help.IsOpen;
             _ = OnTheRail(board, 0);
             board.Press(Key.F1);
-            return (page, notice, pressed, board.Shell.Notice);
+            return (page, help, pressed, board.Shell.Help.IsOpen);
         });
 
         Assert.AreEqual(1, inPage, "F1 in the page did not run the page's own binding.");
-        Assert.AreNotEqual(ShellViewModel.HelpNotice, noticeInPage, "F1 in the page also ran the window's.");
+        Assert.IsFalse(helpInPage, "F1 in the page also ran the window's.");
         Assert.AreEqual(1, onRail, "F1 on the rail ran the page's binding.");
-        Assert.AreEqual(ShellViewModel.HelpNotice, noticeOnRail, "F1 on the rail did not run the window's (the tooth).");
+        Assert.IsTrue(helpOnRail, "F1 on the rail did not run the window's (the tooth).");
     }
 
     // While a card's menu is open, the window's keys do not act, as today's
