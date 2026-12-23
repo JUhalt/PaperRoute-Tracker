@@ -3,12 +3,14 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ManuscriptPipeline;
 using ManuscriptPipeline.Models;
 using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Tests.Board;
+using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels.ManuscriptPage.Overview;
 using PaperRoute.ViewModels.ManuscriptPage.Overview.Shortlist;
@@ -346,6 +348,48 @@ public sealed class ShortlistViewTests : StorageCheckedTests
         Assert.HasCount(listed + 1, names);
         Assert.AreEqual(Added, names[^1]);
         CollectionAssert.AreEqual(new[] { JournalChoiceGuide.TrustChecks[0].Id }, checks[^1], "Enter ticked the question it was pressed on.");
+    }
+
+    // Why this journal takes several lines, pasted or with Ctrl+Enter, as
+    // 1.0.x's box does; Enter alone keeps the journal.
+    [TestMethod]
+    public void ReasonsTakeSeveralLines()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = Rerouting(session);
+        Guid first = paper.JournalShortlist[0].Id;
+        paper.JournalShortlist[0].Notes = string.Empty;
+
+        bool kept = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper);
+            JournalShortlist card = ((OverviewSection)window.Page.SelectedSection!).Shortlist;
+            Button edit = Row(window, first, "EditButton");
+            edit.BringIntoView();
+            Dispatcher.UIThread.RunJobs();
+            window.Click(edit);
+            window.Settle();
+            TextBox notes = window.Part<TextBox>("CandidateNotesBox");
+            notes.BringIntoView();
+            notes.Focus();
+            Dispatcher.UIThread.RunJobs();
+            Task copied = window.Window.Clipboard!.SetTextAsync("One.\nTwo.");
+            Assert.IsTrue(BoardWindow.WaitFor(() => copied.IsCompleted, PageWindow.Limit), "The clipboard took nothing.");
+            notes.Paste();
+            BoardWindow.WaitFor(() => notes.Text is { Length: > 8 }, TimeSpan.FromSeconds(2));
+            window.Press(Key.Enter, RawInputModifiers.Control);
+            Keyboard.Type(window.Window, "Three.");
+            window.Press(Key.Enter);
+            bool closed = card.Editor is null;
+            window.Press(Key.S, RawInputModifiers.Control);
+            window.WaitForSave();
+            Dispatcher.UIThread.RunJobs();
+            return closed;
+        });
+
+        Assert.IsTrue(kept, "Enter did not keep the journal.");
+        string read = ReadBack(paper.Id).JournalShortlist.Single(item => item.Id == first).Notes;
+        CollectionAssert.AreEqual(new[] { "One.", "Two.", "Three." }, read.ReplaceLineEndings("\n").Split('\n'));
     }
 
     private static PageWindow Show(ILibrarySession session, Manuscript paper)

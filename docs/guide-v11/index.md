@@ -46,3 +46,7 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 <!-- == Readiness (#428, build 13, READINESS): readiness.md == -->
 
 - [Readiness](readiness.md)
+
+<!-- == Type and tags, and Links (#424, build 9, TAGSLINKS): type-tags-links.md == -->
+
+- [Type, tags and links](type-tags-links.md)

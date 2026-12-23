@@ -188,8 +188,11 @@ public sealed partial class RevisionDeadlineEditing : ObservableObject, IDecisio
     // never hold one decision, so keeping one never undoes what was kept in
     // the other, and a decision or submission deleted there never closes
     // this editor with what was typed in it. Off beside a requirement's
-    // notes too (READINESS).
-    private bool CanOpen() => CanChange && Editor is null && StageShown() == PaperStage.Revision && Submissions is not { IsListEnabled: false } && !_frame.IsReadinessEditing;
+    // notes too (READINESS), and while the Overview's Links card has a link
+    // open in its editor (TAGSLINKS).
+    private bool CanOpen() => CanChange && Editor is null && StageShown() == PaperStage.Revision && Submissions is not { IsListEnabled: false } && !_frame.IsReadinessEditing && !IsEditingLink;
+
+    private bool IsEditingLink => _frame.Sections?.OfType<Overview.OverviewSection>().FirstOrDefault()?.IsEditingLink == true;
 
     private SubmissionsSection? Submissions => _frame.Sections?.OfType<SubmissionsSection>().FirstOrDefault();
 
