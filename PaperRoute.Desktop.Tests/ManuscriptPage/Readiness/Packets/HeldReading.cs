@@ -2,7 +2,9 @@ using PaperRoute.ViewModels.ManuscriptPage.Readiness.Packets;
 
 namespace PaperRoute.Desktop.Tests.ManuscriptPage.Readiness.Packets;
 
-// The worker held before it reads, after some files, until it is stopped.
+// The worker held before it reads, after some files, until it is let go:
+// stopped or not, so that a test with no interface thread sees what Stop did
+// before the run's end reaches it.
 internal sealed class HeldReading : IDisposable
 {
     private readonly PacketsList _list;
@@ -14,7 +16,7 @@ internal sealed class HeldReading : IDisposable
     {
         _list = list;
         _left = letThrough;
-        list.BeforeReading = stop =>
+        list.BeforeReading = _ =>
         {
             if (Interlocked.Decrement(ref _left) >= 0)
             {
@@ -22,11 +24,13 @@ internal sealed class HeldReading : IDisposable
             }
 
             _reading.Set();
-            WaitHandle.WaitAny([stop.WaitHandle, _letGo.WaitHandle], TimeSpan.FromSeconds(60));
+            _letGo.Wait(TimeSpan.FromSeconds(60), CancellationToken.None);
         };
     }
 
     public void WaitUntilReading() => Assert.IsTrue(_reading.Wait(TimeSpan.FromSeconds(30)), "No file was read.");
+
+    public void LetGo() => _letGo.Set();
 
     public void Dispose()
     {

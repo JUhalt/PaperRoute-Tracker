@@ -284,7 +284,10 @@ public sealed partial class PacketsListTests
         Assert.AreEqual(saves, page.Store.Saves, "Save wrote during the export.");
         Assert.AreEqual(PacketExportTexts.Unfinished, panel.UnfinishedProblem);
 
-        await (cancels ? panel.CancelCommand : panel.StopCommand).ExecuteAsync(null);
+        Task stop = (cancels ? panel.CancelCommand : panel.StopCommand).ExecuteAsync(null);
+        Assert.AreEqual("Stopping...", panel.Status);
+        held.LetGo();
+        await stop;
         await run;
 
         if (cancels)
@@ -316,7 +319,9 @@ public sealed partial class PacketsListTests
             page.List.ExportPacketCommand.Execute(null);
             held.WaitUntilReading();
             Assert.AreEqual("Checking the packet's files on this computer...", page.List.Export!.Status);
-            await page.List.Export.StopCommand.ExecuteAsync(null);
+            Task stop = page.List.Export.StopCommand.ExecuteAsync(null);
+            held.LetGo();
+            await stop;
             Assert.IsNull(page.List.Export);
             Assert.AreEqual("The check was stopped. Nothing was exported.", page.List.FileMessage);
         }
@@ -329,6 +334,7 @@ public sealed partial class PacketsListTests
             held.WaitUntilReading();
             page.Frame.DiscardCommand.Execute(null);
             Assert.IsNull(page.List.Export);
+            held.LetGo();
             await run;
             Assert.IsFalse(page.List.IsWorking);
         }
@@ -338,7 +344,9 @@ public sealed partial class PacketsListTests
         {
             Task run = panel.ExportCommand.ExecuteAsync(null);
             held.WaitUntilReading();
-            Assert.IsTrue(await page.Frame.CanLeaveAsync());
+            Task<bool> leaving = page.Frame.CanLeaveAsync().AsTask();
+            held.LetGo();
+            Assert.IsTrue(await leaving);
             Assert.IsFalse(page.List.IsWorking);
             await run;
         }

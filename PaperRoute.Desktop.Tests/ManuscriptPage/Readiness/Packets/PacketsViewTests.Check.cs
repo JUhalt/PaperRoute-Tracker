@@ -88,6 +88,7 @@ public sealed partial class PacketsViewTests
             string text = window.Part<TextBlock>("PacketIntegritySummary").Text ?? string.Empty;
             bool on = window.Part<ListBox>("PacketFileListBox").IsEffectivelyEnabled || window.Part<ListBox>("PacketListBox").IsEffectivelyEnabled;
             window.Press(Key.Space);
+            held.LetGo();
             WaitUntilRead(window);
             return (stopId, text, on, window.Part<TextBlock>("PacketFilesMessage").Text ?? string.Empty, window.FocusedId, Shown(window, "StopCheckingButton"));
         });
@@ -218,6 +219,7 @@ public sealed partial class PacketsViewTests
             held.WaitUntilReading();
             window.Settle();
             Task<bool> leaving = window.Board.Shell.Navigator.GoAsync(PageRequest.ForPage(PageKey.Journals));
+            held.LetGo();
             Assert.IsTrue(BoardWindow.WaitFor(() => leaving.IsCompleted, PageWindow.Limit), "Leaving did not end.");
             return (leaving.Result, list.IsWorking, Changed(disk, FileState(_root)));
         });

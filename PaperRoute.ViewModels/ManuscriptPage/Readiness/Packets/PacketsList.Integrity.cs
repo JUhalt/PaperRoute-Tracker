@@ -103,8 +103,8 @@ public sealed partial class PacketsList
     {
         if (_work is { IsStopped: false } work)
         {
-            work.Stop();
             ShowWork(PacketTexts.Stopping);
+            work.Stop();
             StopCheckingCommand.NotifyCanExecuteChanged();
         }
     }

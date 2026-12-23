@@ -304,8 +304,8 @@ public sealed partial class PacketExportPanel : ObservableObject
     {
         if (_isExporting)
         {
-            _host.StopWork();
             ShowStatus(PacketTexts.Stopping, PacketExportTone.Working);
+            _host.StopWork();
             StopCommand.NotifyCanExecuteChanged();
             return;
         }
@@ -414,6 +414,11 @@ public sealed partial class PacketExportPanel : ObservableObject
     {
         string stopped = _isExporting ? PacketExportTexts.ExportStopped : IsBusy ? PacketExportTexts.CheckStopped : string.Empty;
         IsClosing = true;
+        if (IsBusy)
+        {
+            ShowStatus(PacketTexts.Stopping, PacketExportTone.Working);
+        }
+
         StopCommand.NotifyCanExecuteChanged();
         await _host.StopWorkAsync();
         _host.CloseExport(this, _isWritten ? string.Empty : stopped);

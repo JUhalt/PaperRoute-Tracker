@@ -189,6 +189,7 @@ public sealed partial class PacketsListTests
         Assert.IsTrue(page.List.StopCheckingCommand.CanExecute(null));
         page.List.StopCheckingCommand.Execute(null);
         Assert.AreEqual("Stopping...", page.List.SummaryText);
+        held.LetGo();
         await run;
 
         Assert.AreEqual(records ? "The recording was stopped. No fingerprint was recorded or changed." : "The check was stopped. Nothing was changed.", page.List.FileMessage);
@@ -246,6 +247,7 @@ public sealed partial class PacketsListTests
             Assert.AreEqual(PacketTexts.WorkUnfinished, page.List.FileMessage);
 
             page.Frame.DiscardCommand.Execute(null);
+            held.LetGo();
             await run;
         }
 
@@ -258,7 +260,10 @@ public sealed partial class PacketsListTests
         {
             Task run = page.List.CheckFilesCommand.ExecuteAsync(null);
             held.WaitUntilReading();
-            Assert.IsTrue(await page.Frame.CanLeaveAsync(), "Leaving was refused.");
+            Task<bool> leaving = page.Frame.CanLeaveAsync().AsTask();
+            Assert.IsFalse(leaving.IsCompleted, "Leaving did not wait for the reading's end.");
+            held.LetGo();
+            Assert.IsTrue(await leaving, "Leaving was refused.");
             Assert.IsFalse(page.List.IsWorking, "The page was left before the reading ended.");
             await run;
         }
