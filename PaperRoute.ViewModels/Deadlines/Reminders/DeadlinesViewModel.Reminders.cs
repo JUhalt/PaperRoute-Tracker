@@ -639,7 +639,11 @@ public sealed partial class DeadlinesViewModel
             NoticeKind.Warning,
             [new NoticeAction(ReminderEditWords.SaveAction, choices.ApplyCommand), new NoticeAction(ReminderEditWords.DiscardAction, choices.CancelCommand)]));
         _unsavedDateShown = true;
-        choices.PickedTyped.RequestFocus();
+        if (Rows.Any(row => ReferenceEquals(row.Postpone, choices)))
+        {
+            choices.PickedTyped.RequestFocus();
+        }
+
         return true;
     }
 

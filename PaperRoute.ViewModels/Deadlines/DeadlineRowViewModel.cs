@@ -116,16 +116,23 @@ public sealed partial class DeadlineRowViewModel : DeadlineEntryViewModel
     public override bool IsStop => true;
 
     // Which row this is, for the record it belongs to, across fills (the date choices stay open).
-    public string Key => string.Join(
-        "|",
-        Kind.ToString(),
-        Group == DeadlineGroup.Done ? "done" : "open",
-        Item.ManuscriptId.ToString(),
-        Item.SubmissionId?.ToString() ?? string.Empty,
-        Item.DecisionId?.ToString() ?? string.Empty,
-        Item.ReminderId?.ToString() ?? string.Empty,
-        Item.PacketId?.ToString() ?? string.Empty,
-        Item.PublicationMatchId?.ToString() ?? string.Empty);
+    public string Key => KeyOf(Item);
+
+    // The same for an item whose row a chip or the filter hides.
+    public static string KeyOf(DeadlineItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return string.Join(
+            "|",
+            item.Kind.ToString(),
+            item.Group == DeadlineGroup.Done ? "done" : "open",
+            item.ManuscriptId.ToString(),
+            item.SubmissionId?.ToString() ?? string.Empty,
+            item.DecisionId?.ToString() ?? string.Empty,
+            item.ReminderId?.ToString() ?? string.Empty,
+            item.PacketId?.ToString() ?? string.Empty,
+            item.PublicationMatchId?.ToString() ?? string.Empty);
+    }
 
     public string AutomationKey { get; }
 
