@@ -238,6 +238,9 @@ internal static class TargetSurfaceCatalog
         // (build 13, PACKETS) The packets half, at the example's packet: its editor (82) and its file editor (83).
         new TargetSurface("Page/Manuscript/ReadinessPackets/PacketDetail", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.Packets.PacketsSurfaces.EditingPacket) { State = "packet" },
         new TargetSurface("Page/Manuscript/ReadinessPackets/PacketDetail", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.Packets.PacketsSurfaces.EditingFile) { State = "file" },
+        // (build 13, PACKETCHECK) The packet's files checked, one of them missing (81), and the export panel after its check (84).
+        new TargetSurface("Page/Manuscript/ReadinessPackets", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.Packets.PacketsSurfaces.Checked) { State = "checked" },
+        new TargetSurface("Page/Manuscript/ReadinessPackets/PacketExport", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.Packets.PacketsSurfaces.Exporting) { State = "export" },
 
         // == Manuscript, Route (#429): Page/Manuscript/Route ==
         new TargetSurface("Page/Manuscript/Route", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), RouteMap.RouteSurfaces.Route) { State = "route" },

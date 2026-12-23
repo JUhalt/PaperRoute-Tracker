@@ -640,6 +640,7 @@ public sealed partial class ReviewerResponsesList : ObservableObject
 
         Editor = null;
         NotifyCommands();
+        _section.NotePendingInput();
     }
 
     private void RaiseDetails() =>

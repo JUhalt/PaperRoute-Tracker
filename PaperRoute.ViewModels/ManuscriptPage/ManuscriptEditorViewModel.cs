@@ -39,6 +39,10 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     // The bar's hints (Form1.ManuscriptPage.vb:59-66).
     public const string EditedHint = "Save keeps them. Discard returns to the last saved version.";
 
+    // While an editor is open whose text Save does not keep (HasUnkeptInput):
+    // it stops Save until its own button or Cancel.
+    public const string UnkeptHint = "Finish or cancel the open editor before you save. Discard returns to the last saved version.";
+
     public const string SaveFailedHint = "Your last save did not finish. Save tries again.";
 
     // After a save has run for SavingHintDelay (2.5, step 7).
@@ -415,6 +419,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
 
         _listening = false;
         CloseRouteReport(); // REPORT (#433, build 18): no report of this visit stays open
+        StopPacket(); // PACKETCHECK (#428, build 13): no packet's file is read for a page left
         _store.SaveStateChanged -= OnSaveStateChanged;
         _store.LibraryChanged -= OnLibraryChanged;
         if (_busy is not null)
@@ -431,6 +436,11 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         if (!IsSaving && !_asking && IsLibraryBusy)
         {
             return ValueTask.FromResult(!HasUnsavedWork);
+        }
+
+        if (IsReadingPacket)
+        {
+            return new ValueTask<bool>(StopPacketAndLeaveAsync()); // PACKETCHECK (#428, build 13)
         }
 
         return new ValueTask<bool>(ConfirmLeaveAsync(LeaveKind.Leave));
@@ -955,6 +965,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         bool unsaved = HasUnsavedWork;
         ShowsSaveBar = IsLoaded && (unsaved || _store.LastLibrarySaveFailed);
         SaveBarHint = _savingShown ? SavingHint
+            : Sections.Any(section => section.HasUnkeptInput()) ? UnkeptHint
             : _lastSaveFailed || (_store.LastLibrarySaveFailed && !unsaved) ? SaveFailedHint
             : EditedHint;
         UpdateCanSave();

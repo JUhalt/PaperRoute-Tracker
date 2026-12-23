@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions;
 
 namespace PaperRoute.Desktop.ManuscriptPage.Submissions;
@@ -95,7 +96,14 @@ public partial class SubmissionsView : UserControl
             SubmissionFocus.Deadline => Named("DeadlineSetBox"),
             _ => null,
         };
-        (target ?? Named("RecordButton"))?.Focus(NavigationMethod.Tab);
+        StoppedSave.Show(this, target ?? Named("RecordButton"), part switch
+        {
+            SubmissionFocus.Journal => ["JournalProblem"],
+            SubmissionFocus.Portal => ["PortalProblem"],
+            SubmissionFocus.EditorSave => ["EditorUnfinished"],
+            SubmissionFocus.Deadline => ["DeadlineUnfinished"],
+            _ => [],
+        });
     }
 
     // The selected row of the list, else the list itself.

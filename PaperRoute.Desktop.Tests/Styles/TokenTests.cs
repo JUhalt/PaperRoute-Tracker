@@ -187,6 +187,7 @@ public sealed partial class TokenTests
         ("LinkFocusRadius", "4"),
         ("RailItemRadius", "7"),
         ("PillIconRadius", "7"),
+        ("ControlEndRadius", "0,7,7,0"),
         ("SpaceXs", "4"),
         ("SpaceSm", "8"),
         ("SpaceMd", "12"),

@@ -11,7 +11,9 @@
   and its placeholder in TextBlock#PART_Placeholder; ComboBox draws its face in
   Border#Background, a focus fill in Border#HighlightBackground and the arrow
   in PathIcon#DropDownGlyph. Fluent recolours these on hover, press and focus,
-  so those states are set here too.
+  so those states are set here too, in rules of their own: a rule on a state
+  outranks one without, and a list of selectors of which one names no state
+  counts as a rule without, so Fluent's own would win (#587).
 -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -29,6 +31,16 @@
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     <Setter Property="CaretBrush" Value="{DynamicResource PrimaryTextBrush}" />
     <Setter Property="PlaceholderForeground" Value="{DynamicResource MutedTextBrush}" />
+    <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="SelectionForegroundBrush" Value="{DynamicResource OnAccentTextBrush}" />
+  </Style>
+  <Style Selector="SelectableTextBlock">
+    <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="SelectionForegroundBrush" Value="{DynamicResource OnAccentTextBrush}" />
+  </Style>
+  <!-- A box that takes several lines, or wraps its text, starts at its top. -->
+  <Style Selector="TextBox[AcceptsReturn=True], TextBox[TextWrapping=Wrap]">
+    <Setter Property="VerticalContentAlignment" Value="Top" />
   </Style>
   <Style Selector="TextBox:pointerover, TextBox:focus">
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
@@ -48,7 +60,10 @@
     Today's placeholder is solid MutedText; App.Initialize resets the opacity
     when a text box's template is applied (InputTemplates.cs).
   -->
-  <Style Selector="TextBox /template/ TextBlock#PART_Placeholder, TextBox:focus /template/ TextBlock#PART_Placeholder, TextBox:pointerover /template/ TextBlock#PART_Placeholder">
+  <Style Selector="TextBox /template/ TextBlock#PART_Placeholder">
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+  <Style Selector="TextBox:focus /template/ TextBlock#PART_Placeholder, TextBox:pointerover /template/ TextBlock#PART_Placeholder">
     <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
   </Style>
   <Style Selector="TextBox:disabled">
@@ -57,6 +72,98 @@
   <Style Selector="TextBox:disabled /template/ Border#PART_BorderElement">
     <Setter Property="Background" Value="{DynamicResource BoardBackgroundBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+  </Style>
+
+  <!-- Number boxes, date boxes and boxes with suggestions: a text box's frame. Fluent binds the frame's values from the box into the text box inside it, which outranks the rules above, so each kind takes them itself. -->
+  <Style Selector="NumericUpDown, CalendarDatePicker, AutoCompleteBox">
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="MinHeight" Value="{DynamicResource ControlMinHeight}" />
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="CalendarDatePicker">
+    <Setter Property="Padding" Value="10,5" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+  <Style Selector="NumericUpDown">
+    <Setter Property="Padding" Value="10,6,6,6" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+  <Style Selector="AutoCompleteBox">
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+  <Style Selector="NumericUpDown:focus-within">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="NumericUpDown:disabled, CalendarDatePicker:disabled, AutoCompleteBox:disabled">
+    <Setter Property="Background" Value="{DynamicResource BoardBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+  <!-- The text box inside a number box or a date box draws no frame of its own. -->
+  <Style Selector="NumericUpDown /template/ TextBox#PART_TextBox:pointerover /template/ Border#PART_BorderElement, NumericUpDown /template/ TextBox#PART_TextBox:focus /template/ Border#PART_BorderElement, NumericUpDown /template/ TextBox#PART_TextBox:focus:pointerover /template/ Border#PART_BorderElement, NumericUpDown /template/ TextBox#PART_TextBox:disabled /template/ Border#PART_BorderElement, CalendarDatePicker /template/ TextBox#PART_TextBox:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <!-- A number box's two arrows: the drop-down arrow's ink, on the box's own fill, with its frame's colour between them, the last one following the box's corners. -->
+  <Style Selector="NumericUpDown /template/ ButtonSpinner#PART_Spinner">
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="NumericUpDown:focus-within /template/ ButtonSpinner#PART_Spinner /template/ RepeatButton">
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+  </Style>
+  <Style Selector="NumericUpDown /template/ ButtonSpinner#PART_Spinner /template/ RepeatButton#PART_DecreaseButton /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlEndRadius}" />
+  </Style>
+  <Style Selector="NumericUpDown /template/ ButtonSpinner#PART_Spinner /template/ RepeatButton:pointerover /template/ ContentPresenter#PART_ContentPresenter, NumericUpDown /template/ ButtonSpinner#PART_Spinner /template/ RepeatButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+  </Style>
+  <Style Selector="NumericUpDown /template/ ButtonSpinner#PART_Spinner /template/ RepeatButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+  <!-- A date box draws its frame in Border#Background, which Fluent recolours in each state and thickens with the keyboard. -->
+  <Style Selector="CalendarDatePicker /template/ TextBox#PART_TextBox">
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <Style Selector="CalendarDatePicker:pointerover /template/ Border#Background, CalendarDatePicker:pressed /template/ Border#Background">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+  </Style>
+  <Style Selector="CalendarDatePicker:focus-within /template/ Border#Background">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="CalendarDatePicker:disabled /template/ Border#Background">
+    <Setter Property="Background" Value="{DynamicResource BoardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+  </Style>
+  <Style Selector="CalendarDatePicker:error /template/ Border#Background">
+    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <!-- A box's suggestions: a drop-down list's rows. The list's fill and border are the bridge's. -->
+  <Style Selector="AutoCompleteBox /template/ ListBox#PART_SelectingItemsControl ListBoxItem">
+    <Setter Property="Padding" Value="11,5,11,7" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="AutoCompleteBox /template/ ListBox#PART_SelectingItemsControl ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, AutoCompleteBox /template/ ListBox#PART_SelectingItemsControl ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="AutoCompleteBox /template/ ListBox#PART_SelectingItemsControl ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, AutoCompleteBox /template/ ListBox#PART_SelectingItemsControl ListBoxItem:selected:not(:focus) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast AutoCompleteBox /template/ ListBox#PART_SelectingItemsControl ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast AutoCompleteBox /template/ ListBox#PART_SelectingItemsControl ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast AutoCompleteBox /template/ ListBox#PART_SelectingItemsControl ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
   </Style>
 
   <!-- Drop-down lists. -->
@@ -71,21 +178,27 @@
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     <Setter Property="PlaceholderForeground" Value="{DynamicResource MutedTextBrush}" />
   </Style>
-  <Style Selector="ComboBox /template/ Border#Background, ComboBox:pointerover /template/ Border#Background, ComboBox:pressed /template/ Border#Background">
+  <Style Selector="ComboBox:pointerover /template/ Border#Background, ComboBox:pressed /template/ Border#Background">
     <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
   </Style>
   <Style Selector="ComboBox:focus-within /template/ Border#Background, ComboBox:dropdownopen /template/ Border#Background">
     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
   </Style>
-  <!-- Fluent fills a keyboard-focused box with the accent; the frame alone shows focus here. -->
-  <Style Selector="ComboBox /template/ Border#HighlightBackground">
+  <!-- Fluent fills a keyboard-focused box with the accent; the frame alone shows focus here. Its rule is on :focus-visible, so the state is named here. -->
+  <Style Selector="ComboBox:focus-visible /template/ Border#HighlightBackground">
     <Setter Property="IsVisible" Value="False" />
   </Style>
-  <Style Selector="ComboBox /template/ ContentControl#ContentPresenter, ComboBox:pointerover /template/ ContentControl#ContentPresenter, ComboBox:focus-visible /template/ ContentControl#ContentPresenter, ComboBox:pressed /template/ ContentControl#ContentPresenter">
+  <Style Selector="ComboBox /template/ ContentControl#ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
   </Style>
-  <Style Selector="ComboBox /template/ PathIcon#DropDownGlyph, ComboBox:pointerover /template/ PathIcon#DropDownGlyph, ComboBox:focus-visible /template/ PathIcon#DropDownGlyph, ComboBox:pressed /template/ PathIcon#DropDownGlyph">
+  <Style Selector="ComboBox:pointerover /template/ ContentControl#ContentPresenter, ComboBox:focus-visible /template/ ContentControl#ContentPresenter, ComboBox:pressed /template/ ContentControl#ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="ComboBox /template/ PathIcon#DropDownGlyph">
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="ComboBox:pointerover /template/ PathIcon#DropDownGlyph, ComboBox:focus-visible /template/ PathIcon#DropDownGlyph, ComboBox:pressed /template/ PathIcon#DropDownGlyph">
     <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
   </Style>
   <Style Selector="ComboBox:disabled /template/ Border#Background">
@@ -101,4 +214,10 @@
   <Style Selector="ComboBox:disabled /template/ TextBlock#PlaceholderTextBlock">
     <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
   </Style>
+
+  <!-- Check boxes. Their colours are the Fluent bridge's (FluentBridge.cs); a ticked box's frame at rest is one key with its fill, so under a contrast theme it takes the window's text here, as an empty one's does (R9). -->
+  <Style Selector=":is(TopLevel).contrast CheckBox:checked:not(:disabled) /template/ Border#NormalRectangle">
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+
 </Styles>

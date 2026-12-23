@@ -61,6 +61,10 @@ public static class LibraryColumns
 
     // Title is never narrower than 220 (:1710).
     public const double TitleMinimumWidth = 220;
+
+    // Up to this width the titles come before the other columns' texts, once
+    // every heading is whole: they say which manuscript a row is (#587).
+    public const double TitleFirstWidth = 400;
 }
 
 // One column's heading: its text, and whether the table is sorted by it.
@@ -68,7 +72,7 @@ public static class LibraryColumns
 public sealed partial class LibraryColumnViewModel : ObservableObject
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAscending), nameof(IsDescending), nameof(SortStatus))]
+    [NotifyPropertyChangedFor(nameof(IsSorted), nameof(IsAscending), nameof(IsDescending), nameof(SortStatus))]
     private LibrarySort _sort;
 
     internal LibraryColumnViewModel(LibraryColumn column)
@@ -88,6 +92,9 @@ public sealed partial class LibraryColumnViewModel : ObservableObject
 
     // What activating the heading does, for a screen reader.
     public string HelpText => "Sorts the table by " + Header + ".";
+
+    // The heading makes room for its sort glyph only while it shows one.
+    public bool IsSorted => Sort != LibrarySort.None;
 
     public bool IsAscending => Sort == LibrarySort.Ascending;
 

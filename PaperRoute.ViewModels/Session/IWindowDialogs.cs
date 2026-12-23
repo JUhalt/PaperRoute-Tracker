@@ -154,6 +154,13 @@ public interface IWindowDialogs
     // for none chosen.
     Task<string?> ChoosePacketFileAsync() => Task.FromResult<string?>(null);
 
+    // == Submission packets: Export Submission Packet's save picker (#428, build 13, PACKETCHECK) ==
+
+    // The system's save picker for the export, as 1.0.x's (PacketExportForm.vb,
+    // ChooseZipPath): "Export Submission Packet", Zip file, the name given,
+    // asking before it replaces a file. The path, or null for none chosen.
+    Task<string?> ChoosePacketExportFileAsync(string suggestedName) => Task.FromResult<string?>(null);
+
     // == Help: a web link of the guide (#435, build 20, HELP) ==
 
     // The address in the person's browser, through the window's launcher, as

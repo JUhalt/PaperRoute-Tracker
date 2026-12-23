@@ -9,7 +9,9 @@ namespace PaperRoute.Desktop.ManuscriptPage;
 // The save question in the page's window (build 9's design 3.3): the owned
 // question window, with today's caption, text, choices and default
 // (LeaveQuestion; Form1.ManuscriptPage.vb:1261-1291). Cancel puts the
-// keyboard back on the control that had it (design 6). With no window
+// keyboard back on the control that had it (design 6), or, when a click
+// outside the section asked (the rail, Back), in the box worked in before
+// it: today's menus and buttons never took it from there. With no window
 // shown, the answer is Cancel: the page stays and nothing is lost.
 internal sealed class WindowQuestions(Control view) : IPageInteractions
 {
@@ -30,7 +32,12 @@ internal sealed class WindowQuestions(Control view) : IPageInteractions
             DefaultChoice: IndexOf(choices, LeaveQuestion.DefaultChoice),
             CancelChoice: IndexOf(choices, SaveChoice.Cancel));
         SaveChoice answer = choices[await QuestionWindow.AskAsync(owner, question)];
-        if (answer == SaveChoice.Cancel && focused is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true })
+        if (answer != SaveChoice.Cancel || (!showedFocus && view is ManuscriptPageView page && page.ReturnToWork(focused)))
+        {
+            return answer;
+        }
+
+        if (focused is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true })
         {
             focused.Focus(showedFocus ? NavigationMethod.Tab : NavigationMethod.Unspecified);
         }
@@ -101,7 +108,7 @@ internal sealed class WindowQuestions(Control view) : IPageInteractions
             return null;
         }
 
-        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await owner.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await Shell.KeyboardReturn.Of(owner).OpenFilesAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
         {
             Title = ViewModels.ManuscriptPage.Versions.VersionTexts.PickerTitle,
             AllowMultiple = false,

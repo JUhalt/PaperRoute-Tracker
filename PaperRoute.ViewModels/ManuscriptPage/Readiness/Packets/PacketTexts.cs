@@ -90,10 +90,43 @@ public static class PacketTexts
     // The vault's last line, without its Save & Close.
     public const string SafetyLine = "Save the manuscript to keep these changes. Linked external files are never deleted.";
 
-    // Check Files, Record Fingerprint, Stop and Export Packet... are the next
-    // part's to build (PACKETCHECK, target map row 84): until then the
-    // section says so, as a part being built does.
-    public const string NextPartLine = "Checking a packet's files and exporting a packet come with the next part of this section (issue #428).";
+    // == The integrity bar (PACKETCHECK) ==
+    public const string CheckFiles = "Check Files";
+
+    public const string CheckFilesName = "Check files in selected packet";
+
+    public const string RecordFingerprint = "Record Fingerprint";
+
+    public const string ReplaceFingerprint = "Replace Fingerprint...";
+
+    public const string RecordName = "Record or replace selected file fingerprint";
+
+    public const string SummaryName = "Packet integrity summary";
+
+    public const string NothingToCheck = "Select a packet with files to check.";
+
+    public const string Recording = "Recording fingerprint locally...";
+
+    // Stop, which 1.0.x's Cancel was: it closed the window and adopted nothing.
+    public const string Stop = "Stop";
+
+    public const string StopName = "Stop reading the packet's files";
+
+    public const string Stopping = "Stopping...";
+
+    public const string CheckStopped = "The check was stopped. Nothing was changed.";
+
+    public const string RecordingStopped = "The recording was stopped. No fingerprint was recorded or changed.";
+
+    public const string NotRecorded = "The fingerprint was not recorded, because PaperRoute was doing other library work. Record it again.";
+
+    // Save while a check or a recording runs.
+    public const string WorkUnfinished = "Wait for the packet's files to be read, or choose Stop, then save.";
+
+    public const string LastObservation = "Results reflect the last observation. Check Files again after editing a file.";
+
+    // Replace Fingerprint...'s question (RecordFingerprintClicked).
+    public const string ReplaceCaption = "Replace File Fingerprint";
 
     // The questions (DeletePacket, RemoveFile): Yes and No, No by default.
     public const string DeleteCaption = "Delete Submission Packet";
@@ -324,21 +357,35 @@ public static class PacketTexts
 
     // The selected file's details (FileSelectionChanged): its label, its
     // status and what the status means, its saved fingerprint, its path and
-    // its notes. The line 1.0.x ends the fingerprint with, "Results reflect
-    // the last observation. Check Files again after editing a file.", names
-    // Check Files and comes with it (PACKETCHECK).
+    // its notes; after a check, when it was and, for a changed file, the
+    // fingerprint seen (BuildIntegrityDetail).
     public static string FileDetails(SubmissionPacketFile file, PacketFileIntegrityResult result)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(result);
         List<string> lines = [Or(file.Label, "(Unlabeled file)"), "Status: " + StatusName(result.Status), result.Message];
+        if (result.CheckedAtUtc is DateTime seen)
+        {
+            lines.Add("Last checked: " + Moment(seen));
+        }
+
         if (!string.IsNullOrWhiteSpace(file.Sha256))
         {
             lines.Add("Saved SHA-256: " + file.Sha256);
             if (file.HashComputedAtUtc is DateTime recorded)
             {
-                lines.Add("Fingerprint recorded: " + recorded.ToLocalTime().ToString("MMM d, yyyy h:mm tt", CultureInfo.CurrentCulture));
+                lines.Add("Fingerprint recorded: " + Moment(recorded));
             }
+        }
+
+        if (result.Status == PacketFileIntegrityStatus.Changed && !string.IsNullOrWhiteSpace(result.Sha256))
+        {
+            lines.Add("Observed SHA-256: " + result.Sha256);
+        }
+
+        if (file.StorageMode != SubmissionPacketFileStorageMode.MetadataOnly)
+        {
+            lines.Add(LastObservation);
         }
 
         lines.Add(string.Empty);
@@ -361,6 +408,33 @@ public static class PacketTexts
         PacketFileIntegrityStatus.Changed => "Changed",
         _ => "Unavailable",
     };
+
+    // "Checking files locally... 2 of 5": 1.0.x's line, and how far it is.
+    public static string Checking(int number, int count) =>
+        "Checking files locally... " + Number(number) + " of " + Number(count);
+
+    // The bar's summary (UpdateIntegritySummary): "Last observation: 1
+    // missing · 2 unchanged", in the statuses' order.
+    public static string Observation(IEnumerable<PacketFileIntegrityStatus> statuses) =>
+        "Last observation: " + string.Join(" · ", statuses
+            .GroupBy(status => status)
+            .OrderBy(group => (int)group.Key)
+            .Select(group => Number(group.Count()) + " " + StatusName(group.Key).ToLower(CultureInfo.CurrentCulture)));
+
+    public static string ReplaceQuestion(SubmissionPacketFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        return "Replace the saved fingerprint for '" + file.Label + "' with the file's current contents?" + Environment.NewLine + Environment.NewLine +
+            "Future checks will use the new fingerprint. The previous comparison point will be lost when you save these changes. " +
+            "To preserve the earlier submitted file, keep its packet record and add a new file record instead.";
+    }
+
+    // A reading that ended in an error the core has no answer for.
+    public static string CheckNotFinished(Exception failed)
+    {
+        ArgumentNullException.ThrowIfNull(failed);
+        return "PaperRoute could not finish this integrity operation." + Environment.NewLine + failed.Message;
+    }
 
     // How a file is kept (FormatFile).
     public static string StorageName(Manuscript manuscript, SubmissionPacket packet, SubmissionPacketFile file)
@@ -519,6 +593,8 @@ public static class PacketTexts
 
         return words.Trim();
     }
+
+    private static string Moment(DateTime utc) => utc.ToLocalTime().ToString("MMM d, yyyy h:mm tt", CultureInfo.CurrentCulture);
 
     private static string FolderOf(string path) => Path.GetDirectoryName(path.Trim()) ?? string.Empty;
 

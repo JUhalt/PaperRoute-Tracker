@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.ViewModels.ManuscriptPage.Readiness.Packets;
 
 namespace PaperRoute.Desktop.ManuscriptPage.Readiness.Packets;
@@ -72,7 +73,8 @@ public partial class PacketEditorView : UserControl
 
     // The editor asked for the keyboard: after layout, the control asked
     // for takes it, shown as the keyboard's, with the editor's buttons in
-    // view too where the window has room for them.
+    // view too where the window has room for them; a button Save stopped at,
+    // with the line that says why.
     private void OnFocusRequested(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(TakeFocus, DispatcherPriority.Background);
 
@@ -90,7 +92,11 @@ public partial class PacketEditorView : UserControl
             PacketEditorFocus.Save => PacketEditorSave.IsEffectivelyEnabled ? PacketEditorSave : PacketEditorCancel,
             _ => PacketNameBox,
         };
-        if (target.IsEffectivelyVisible && target.IsEffectivelyEnabled)
+        if (part == PacketEditorFocus.Save)
+        {
+            StoppedSave.Show(this, target, "PacketEditorUnfinished");
+        }
+        else if (target.IsEffectivelyVisible && target.IsEffectivelyEnabled)
         {
             PacketEditorSave.BringIntoView();
             UpdateLayout();

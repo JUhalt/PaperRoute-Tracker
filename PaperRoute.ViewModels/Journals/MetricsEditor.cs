@@ -28,7 +28,10 @@ public sealed partial class MetricsEditor : ObservableObject
     // groups (:1218, 1233-1234), the buttons (:1239-1245), the DORA link
     // (:1253-1260), and the card's lines (JournalFactsCard.vb:213).
     public const string Heading = "Facts and Metrics";
-    public const string Intro = "Facts from DOAJ and OpenAlex come from Look Up Facts... on the Journals page. Add metrics such as the Journal Impact Factor or CiteScore here, exactly as their publishers report them, with the year.";
+    // The intro's first sentence, "Facts from DOAJ and OpenAlex come from
+    // Look Up Facts... on the Journals page.", comes back in front of this
+    // one with the button it names (#422, Stage/LookUpFacts).
+    public const string Intro = "Add metrics such as the Journal Impact Factor or CiteScore here, exactly as their publishers report them, with the year.";
     public const string ListName = "Facts and metrics";
     public const string OpenGroup = "From open indexes";
     public const string YoursGroup = "Entered by you";

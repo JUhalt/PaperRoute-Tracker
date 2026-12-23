@@ -141,7 +141,7 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     // runs; else empty.
     public string WhyNoWrite =>
         IsReadOnly || !_frame.IsLoaded ? (_frame.WhyReadOnly is { Length: > 0 } line ? line : LibraryWrites.ReadOnlyLine)
-        : _frame.IsSaving || _frame.IsLibraryBusy || _frame.IsInputBlocked ? LibrarySaveReport.SavingText
+        : IsLibraryInUse ? LibrarySaveReport.SavingText
         : string.Empty;
 
     // The standing line over the buttons on a library that cannot be saved.
@@ -158,6 +158,9 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     // journal chosen a profile, or selects the profile it has.
     public JournalChooserViewModel Chooser => _chooser ??= MakeChooser();
 
+    // A save writes, or library work runs.
+    internal bool IsLibraryInUse => _frame.IsSaving || _frame.IsLibraryBusy || _frame.IsInputBlocked;
+
     // A command may change the copy now.
     internal bool CanChange => WhyNoWrite.Length == 0;
 
@@ -168,8 +171,8 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
         Submissions is { IsListEnabled: false } ||
         _frame.Sections?.OfType<OverviewSection>().FirstOrDefault() is { } overview && (overview.IsEditingRevisionDeadline || overview.IsEditingShortlist || overview.IsEditingLink);
 
-    // The notes, a packet's or a packet file's editor is open: the other
-    // sections' editors wait for each of them (ManuscriptEditorViewModel.IsReadinessEditing).
+    // The notes, a packet's or a packet file's editor or a packet's export
+    // is open, or a packet's files are being read: the other sections' editors wait for each of them (ManuscriptEditorViewModel.IsReadinessEditing).
     internal bool IsAnyEditorOpen => IsEditing || Packets.IsEditing;
 
     // What a packet's editor waits for: an editor of another section, the
@@ -250,6 +253,9 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     // Typed notes not kept yet, text typed in the chooser's "Add a journal"
     // form, or a packet or packet file typed and not kept yet.
     public bool HasPendingInput() => Editor is { HasChanges: true } || _chooser?.HasFormInput == true || Packets.HasPendingInput();
+
+    // The new journal's form, and a packet or a file: Save keeps the notes as typed.
+    public bool HasUnkeptInput() => _chooser?.HasFormInput == true || Packets.HasPendingInput();
 
     // Save (step 3): typed notes join the record as Save Notes keeps them,
     // and the editor closes; an editor with nothing typed closes. For a
@@ -809,7 +815,9 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
             switch (e.PropertyName)
             {
                 case nameof(JournalChooserViewModel.HasFormInput):
-                    RaisePendingChanged();
+                    // Raised though the notes are pending too: the form's text is not kept by Save.
+                    _pendingSaid = HasPendingInput();
+                    PendingChanged?.Invoke(this, EventArgs.Empty);
                     break;
 
                 case nameof(JournalChooserViewModel.IsOpen):

@@ -707,6 +707,41 @@
     <Setter Property="Margin" Value="0,0,0,6" />
   </Style>
 
+  <!-- == The packet's integrity bar and export panel (#428, build 13, PACKETCHECK) == -->
+  <!-- One fact of a file in the export (PacketExportForm.vb, UpdateGridRow): the words say it, the colour repeats it. -->
+  <Style Selector="TextBlock.packet-fact">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,0,0,2" />
+  </Style>
+  <Style Selector="TextBlock.packet-fact.warning">
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+  </Style>
+  <Style Selector="TextBlock.packet-fact.lost">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <!-- The panel's lines: what runs and the anonymized note in the info ink, how it went in the success or danger ink, the strong warning bold. -->
+  <Style Selector="TextBlock.packet-line">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,4,0,8" />
+  </Style>
+  <Style Selector="TextBlock.packet-line.working">
+    <Setter Property="Foreground" Value="{DynamicResource InfoBrush}" />
+  </Style>
+  <Style Selector="TextBlock.packet-line.done">
+    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+  </Style>
+  <Style Selector="TextBlock.packet-line.problem">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="TextBlock.packet-line.strong">
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+  </Style>
+
   <!-- == Route, and its map (#429, build 14, ROUTE) == -->
   <!-- The header card (ManuscriptRouteViewForm.vb:150-215): the accent's eyebrow, then the summary and the hint in today's grey. -->
   <Style Selector="TextBlock.route-eyebrow">

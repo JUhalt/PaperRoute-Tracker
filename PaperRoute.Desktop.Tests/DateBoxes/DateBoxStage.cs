@@ -309,14 +309,12 @@ internal sealed class DateBoxStage : IDisposable
     }
 
     // Turns the wheel over the box, the pointer being nowhere else. What is
-    // under the pointer is read from the picture last drawn, so one is drawn
-    // after the page has moved.
+    // under the pointer is read from the picture last drawn, and one frame is
+    // not enough: the page's move waits while the frame before it is drawn.
     public void TurnTheWheel()
     {
         Box.BringIntoView();
-        Run();
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        Run();
+        Easing.WaitUntilSteady(_window.Window);
         Point over = Box.TranslatePoint(new Point(Box.Bounds.Width / 3, Box.Bounds.Height / 2), _window.Window)
             ?? throw new AssertFailedException($"{Place}: the box is not in the window.");
         var hit = _window.Window.InputHitTest(over) as Visual;

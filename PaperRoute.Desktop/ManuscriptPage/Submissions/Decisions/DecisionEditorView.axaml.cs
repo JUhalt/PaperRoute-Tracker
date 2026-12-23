@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions.Decisions;
 
 namespace PaperRoute.Desktop.ManuscriptPage.Submissions.Decisions;
@@ -85,7 +86,7 @@ public partial class DecisionEditorView : UserControl
 
         UpdateLayout();
         Control? target = part == DecisionEditorFocus.Save ? Named("DecisionSave") : Named("DecisionBox");
-        target?.Focus(NavigationMethod.Tab);
+        StoppedSave.Show(this, target, "DecisionUnfinished");
     }
 
     // The visible, enabled control of that name in this view.

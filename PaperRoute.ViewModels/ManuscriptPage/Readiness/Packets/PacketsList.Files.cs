@@ -53,7 +53,7 @@ public sealed partial class PacketsList
     public string FileDetailsText => !IsShown ? string.Empty
         : Selected() is not { } packet ? PacketTexts.NoPacketSelected
         : SelectedFileRecord() is not { } file ? PacketTexts.NoFiles
-        : PacketTexts.FileDetails(file, StateOf(file));
+        : PacketTexts.FileDetails(file, StateOf(packet.Id, file));
 
     // What a step on a file said, under the files' buttons.
     public string FileMessage
@@ -87,7 +87,7 @@ public sealed partial class PacketsList
 
     public bool IsEditingFile => FileEditor is not null;
 
-    public bool ShowsFiles => !IsEditingFile;
+    public bool ShowsFiles => !IsEditingFile && !IsExporting;
 
     // Add File... (AddFile).
     [RelayCommand(CanExecute = nameof(CanUsePacket))]
@@ -339,9 +339,15 @@ public sealed partial class PacketsList
     private SubmissionPacketFile? SelectedFileRecord() =>
         _fileId is Guid id && Selected() is { } packet ? FilesOf(packet).FirstOrDefault(file => file.Id == id) : null;
 
-    // What was seen of the file when the list was last refreshed.
-    private PacketFileIntegrityResult StateOf(SubmissionPacketFile file)
+    // What a check saw of the file, while it is still that file; else what
+    // was seen of it when the list was last refreshed.
+    private PacketFileIntegrityResult StateOf(Guid packetId, SubmissionPacketFile file)
     {
+        if (_seen.TryGetValue((packetId, file.Id), out Seen? seen) && seen.IsOf(file))
+        {
+            return seen.Result;
+        }
+
         if (!_states.TryGetValue(file.Id, out PacketFileIntegrityResult? state))
         {
             state = SubmissionPacketIntegrityService.Inspect(file);
@@ -383,7 +389,7 @@ public sealed partial class PacketsList
                 _fileRows[file.Id] = row;
             }
 
-            row.Show(PacketTexts.FileRow(working, packet!, file, StateOf(file).Status));
+            row.Show(PacketTexts.FileRow(working, packet!, file, StateOf(packet!.Id, file).Status));
             wanted.Add(row);
         }
 
@@ -423,6 +429,7 @@ public sealed partial class PacketsList
     private void RaiseFile()
     {
         OnPropertyChanged(nameof(FileDetailsText));
+        OnPropertyChanged(nameof(SummaryText));
         NotifyFileCommands();
     }
 
@@ -433,5 +440,11 @@ public sealed partial class PacketsList
         EditFileCommand.NotifyCanExecuteChanged();
         RemoveFileCommand.NotifyCanExecuteChanged();
         OpenFileCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(RecordText));
+        OnPropertyChanged(nameof(WhyNoRead));
+        CheckFilesCommand.NotifyCanExecuteChanged();
+        RecordFingerprintCommand.NotifyCanExecuteChanged();
+        StopCheckingCommand.NotifyCanExecuteChanged();
+        ExportPacketCommand.NotifyCanExecuteChanged();
     }
 }

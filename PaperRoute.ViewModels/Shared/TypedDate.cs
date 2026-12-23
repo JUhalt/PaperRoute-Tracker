@@ -4,16 +4,22 @@ using ManuscriptPipeline;
 
 namespace PaperRoute.ViewModels.Shared;
 
-// How a date box reads and writes a date: the toolkit's own rule
-// (Avalonia's CalendarDatePicker), so that what the box takes and what the
-// view model takes are the same: the system's date format, day before month
-// where the system writes it so, always in the Gregorian calendar.
+// How a date box reads and writes a date: the system's date format, day
+// before month where the system writes it so, always in the Gregorian
+// calendar, as the toolkit's own box does (Avalonia's CalendarDatePicker).
+// The box reads by this rule too (TypedDateBox), so that what it takes and
+// what the view model takes are the same.
 public static class DateRule
 {
     // The date a text says, without a time of day; false when it says none.
+    // What the box writes is always read: TryParse does not know every form
+    // a system has, such as a Mac's in Saudi Arabia, with an Arabic comma
+    // after the month and the era after the year.
     public static bool TryRead(string? text, out DateTime date)
     {
-        bool read = DateTime.TryParse(text, Format(CultureInfo.CurrentCulture), DateTimeStyles.None, out date);
+        DateTimeFormatInfo format = Format(CultureInfo.CurrentCulture);
+        bool read = DateTime.TryParse(text, format, DateTimeStyles.None, out date)
+            || DateTime.TryParseExact(text, [format.ShortDatePattern, format.LongDatePattern], format, DateTimeStyles.AllowWhiteSpaces, out date);
         date = date.Date;
         return read;
     }

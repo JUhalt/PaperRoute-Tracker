@@ -88,8 +88,10 @@ public sealed class TypedDateTests
         Assert.IsFalse(typed.DiffersFrom(s_opened));
     }
 
-    // The box itself, in each system's format, writes and reads what the
-    // rule does: the day first, and a calendar other than the Gregorian.
+    // The box writes a date as the toolkit's does and reads back what it
+    // writes, in each system's format: the day first, a calendar other than
+    // the Gregorian, and a form the toolkit writes and cannot read, as a
+    // Mac's in Saudi Arabia (an Arabic comma, and the era after the year).
     [TestMethod]
     [DataRow("en-US")]
     [DataRow("en-GB")]
@@ -98,32 +100,49 @@ public sealed class TypedDateTests
     [DataRow("th-TH")]
     [DataRow("ar-SA")]
     [DataRow("fa-IR")]
-    public void TheRuleIsTheToolkitsOwn(string culture) => Headless.Run(() =>
+    [DataRow(CommaAndEra)]
+    public void TheBoxReadsWhatItWrites(string culture) => Headless.Run(() =>
     {
         CultureInfo before = CultureInfo.CurrentCulture;
-        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+        CultureInfo.CurrentCulture = Culture(culture);
         try
         {
             foreach (CalendarDatePickerFormat format in new[] { CalendarDatePickerFormat.Short, CalendarDatePickerFormat.Long })
             {
                 var date = new DateTime(2027, 3, 5);
-                var box = new CalendarDatePicker { SelectedDateFormat = format, SelectedDate = s_opened };
+                TypedDate typed = Make();
+                var toolkits = new CalendarDatePicker { SelectedDateFormat = format, SelectedDate = s_opened };
+                var box = new TypedDateBox { SelectedDateFormat = format, SelectedDate = s_opened, Typed = typed };
                 var other = new TextBox();
-                var window = new Window { Content = new StackPanel { Children = { box, other } }, Width = 400, Height = 200 };
+                var window = new Window { Content = new StackPanel { Children = { toolkits, box, other } }, Width = 400, Height = 200 };
                 window.Show();
                 Dispatcher.UIThread.RunJobs();
                 bool isLong = format == CalendarDatePickerFormat.Long;
-                Assert.AreEqual(DateRule.Write(s_opened, isLong), box.Text, $"{culture}, {format}: how a date is written.");
+                Assert.AreEqual(DateRule.Write(s_opened, isLong), toolkits.Text, $"{culture}, {format}: how the toolkit writes a date.");
+                Assert.AreEqual(toolkits.Text, box.Text, $"{culture}, {format}: how the box writes it.");
 
                 TextBox field = box.GetVisualDescendants().OfType<TextBox>().First();
+                foreach (bool typedLong in new[] { false, true })
+                {
+                    string text = DateRule.Write(date, typedLong);
+                    field.Focus();
+                    field.Text = text;
+                    Assert.IsFalse(typed.IsRefused, $"{culture}, {format}: {text} is refused.");
+                    Assert.AreEqual(date, typed.Value, $"{culture}, {format}: how {text} counts while it is typed.");
+                    other.Focus();
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.AreEqual(date, box.SelectedDate?.Date, $"{culture}, {format}: how {text} is read.");
+                    Assert.AreEqual(DateRule.Write(date, isLong), field.Text, $"{culture}, {format}: how {text} is written back.");
+                    date = date.AddDays(40);
+                }
+
                 field.Focus();
-                field.Text = DateRule.Write(date);
+                field.Text = "soon";
+                Assert.IsTrue(typed.IsRefused, $"{culture}, {format}: a text that is no date is taken.");
                 other.Focus();
                 Dispatcher.UIThread.RunJobs();
-                Assert.AreEqual(date, box.SelectedDate?.Date, $"{culture}, {format}: how {DateRule.Write(date)} is read.");
-                Assert.IsTrue(DateRule.TryRead(DateRule.Write(date), out DateTime read));
-                Assert.AreEqual(date, read);
-                Assert.IsFalse(DateRule.TryRead("soon", out _));
+                Assert.AreEqual("soon", field.Text, $"{culture}, {format}: what was typed is gone.");
+                Assert.AreEqual(date.AddDays(-40), box.SelectedDate?.Date, $"{culture}, {format}: the date behind it changed.");
                 window.Close();
                 Dispatcher.UIThread.RunJobs();
             }
@@ -133,6 +152,21 @@ public sealed class TypedDateTests
             CultureInfo.CurrentCulture = before;
         }
     });
+
+    private const string CommaAndEra = "a comma after the month and the era";
+
+    private static CultureInfo Culture(string name)
+    {
+        if (name != CommaAndEra)
+        {
+            return CultureInfo.GetCultureInfo(name);
+        }
+
+        var culture = (CultureInfo)CultureInfo.GetCultureInfo("en-US").Clone();
+        culture.DateTimeFormat.ShortDatePattern = "d MMM\u060C yyyy g";
+        culture.DateTimeFormat.LongDatePattern = "dddd\u060C d MMMM\u060C yyyy g";
+        return culture;
+    }
 
     // The shared box has the toolkit's look, and showing it types nothing.
     [TestMethod]

@@ -126,7 +126,7 @@
     </Border>
 
     <!-- Row 5, the list, in one scroller. -->
-    <ScrollViewer x:Name="ListScroller" Grid.Row="5"
+    <ScrollViewer x:Name="ListScroller" Grid.Row="5" Classes="beside-cards"
                   HorizontalScrollBarVisibility="Disabled"
                   VerticalScrollBarVisibility="Auto">
       <ItemsControl x:Name="EntriesList" Classes="deadlines-list"

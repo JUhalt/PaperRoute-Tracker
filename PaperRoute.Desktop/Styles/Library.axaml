@@ -117,8 +117,8 @@
   </Style>
 
   <!-- == Authors & Affiliations (#430, build 15, LIBAUTHORS) == -->
-  <!-- The view's rules, as the Journals page draws its list and panel (Journals.axaml): the intro and grey lines, why nothing can be changed, the inner tabs, the lists, the button rows, the panel, its labels, problems, notes and check box. -->
-  <Style Selector="TextBlock.authors-line">
+  <!-- The view's rules, as the Journals page draws its list and panel (Journals.axaml): the intro and grey lines, why nothing can be changed, the inner tabs, the lists, the button rows, the panel, its labels, problems, notes and check box. The classes whose names a manuscript's Authors section has too (ManuscriptPage.axaml, which comes later and so won) are authors-panel-... here (#587). -->
+  <Style Selector="TextBlock.authors-panel-line">
     <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
     <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
     <Setter Property="TextWrapping" Value="Wrap" />
@@ -177,9 +177,10 @@
       </FocusAdornerTemplate>
     </Setter>
   </Style>
+  <!-- A long name goes on to a second line, so an affiliation's city shows. -->
   <Style Selector="TextBlock.authors-row-name">
     <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="TextBlock.authors-row-details">
     <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
@@ -196,7 +197,7 @@
     <Setter Property="Margin" Value="12" />
     <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
-  <Style Selector="StackPanel.authors-buttons">
+  <Style Selector="StackPanel.authors-panel-buttons">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="8" />
     <Setter Property="Margin" Value="0,8,0,0" />
@@ -214,28 +215,28 @@
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     <Setter Property="Margin" Value="0,0,0,4" />
   </Style>
-  <Style Selector="TextBlock.authors-label">
+  <Style Selector="TextBlock.authors-panel-label">
     <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
     <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
     <Setter Property="Margin" Value="0,6,0,0" />
   </Style>
-  <Style Selector="TextBlock.authors-problem">
+  <Style Selector="TextBlock.authors-panel-problem">
     <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
     <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="0,2,0,0" />
   </Style>
-  <Style Selector="TextBox.authors-notes">
+  <Style Selector="TextBox.authors-panel-notes">
     <Setter Property="MinHeight" Value="84" />
   </Style>
-  <Style Selector="CheckBox.authors-choice">
+  <Style Selector="CheckBox.authors-panel-choice">
     <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
   </Style>
-  <Style Selector="CheckBox.authors-choice:checked, CheckBox.authors-choice:unchecked">
+  <Style Selector="CheckBox.authors-panel-choice:checked, CheckBox.authors-panel-choice:unchecked">
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
   </Style>
-  <Style Selector=":is(TopLevel).contrast CheckBox.authors-choice /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.authors-choice:checked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.authors-choice:unchecked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.authors-choice:pointerover /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.authors-choice:checked:pointerover /template/ Border#NormalRectangle">
+  <Style Selector=":is(TopLevel).contrast CheckBox.authors-panel-choice /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.authors-panel-choice:checked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.authors-panel-choice:unchecked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.authors-panel-choice:pointerover /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.authors-panel-choice:checked:pointerover /template/ Border#NormalRectangle">
     <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
   </Style>
 
