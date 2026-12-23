@@ -474,7 +474,7 @@ public sealed class PageLookTests : StorageCheckedTests
         double[] headings = [41, 50, 45, 104, 50, 44, 43, 98];
         double[] texts = [900, 98, 82, 248, 171, 100, 94, 35];
         var widths = new LibraryColumnWidths();
-        widths.SetNeeds(headings, texts);
+        widths.SetNeeds(headings, texts, 14, -1);
         double[] At(double available)
         {
             widths.SetAvailable(available);
@@ -487,10 +487,22 @@ public sealed class PageLookTests : StorageCheckedTests
         Assert.IsGreaterThan(104, wide[3], "So does the target journal.");
         Assert.AreEqual(171, wide[4], "The route stops at its widest text.");
         Assert.AreEqual(94, wide[6], "So do the tags.");
-        CollectionAssert.AreEqual(new double[] { 220, 98, 82, 104, 70, 100, 45, 98 }, At(700), "In a narrow table the titles keep their least width and every heading is whole.");
-        Assert.AreEqual(817, widths.LeastTotal, "Under this width the table scrolls sideways.");
-        CollectionAssert.AreEqual(At(700), At(817), "At this width nothing scrolls, and nothing is wider yet.");
-        widths.SetNeeds(headings, [200, 98, 82, 90, 60, 100, 40, 35]);
+        double[] scrolled = [220, 98, 82, 118, 70, 100, 57, 112];
+        CollectionAssert.AreEqual(scrolled, At(700), "In a table that scrolls every heading is whole, with room for its arrow.");
+        Assert.AreEqual(scrolled.Sum(), widths.LeastTotal, "The table is as wide as its columns while it scrolls.");
+        CollectionAssert.AreEqual(scrolled, At(830), "This is the last width it scrolls at.");
+        Assert.AreEqual(831, At(831).Sum(), "Here the columns fit.");
+        Assert.AreEqual(831, widths.LeastTotal, "Under this width the table scrolls sideways.");
+
+        // A sort: the arrow's room is the titles' where the columns fit, and
+        // nobody's where the table scrolls, at the same width for any column.
+        widths.SetNeeds(headings, texts, 14, 3);
+        CollectionAssert.AreEqual(new double[] { 344, 98, 82, 118, 70, 100, 45, 98 }, At(955), "The sorted heading has its arrow's room.");
+        CollectionAssert.AreEqual(scrolled, At(700), "A sort moves no column of a table that scrolls.");
+        CollectionAssert.AreEqual(scrolled, At(830), "The sort changed the width it scrolls at.");
+        Assert.AreEqual(831, At(831).Sum(), "The columns do not fit with a sorted one.");
+        Assert.AreEqual(831, widths.LeastTotal);
+        widths.SetNeeds(headings, [200, 98, 82, 90, 60, 100, 40, 35], 14, -1);
         Assert.AreEqual(1600, At(1600).Sum(), "What no text needs goes to the titles.");
     }
 

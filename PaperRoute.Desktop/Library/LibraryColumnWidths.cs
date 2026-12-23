@@ -13,8 +13,10 @@ namespace PaperRoute.Desktop.Library;
 // each heading whole and each share's own number of pixels; the titles, up
 // to TitleFirstWidth; the rest by the shares, no column past its widest
 // text; and what is then left, to Title. Where the window is too narrow for
-// the first step, the columns stay as wide as they are at LeastTotal, and
-// the table scrolls sideways (SidewaysTable), as today's grid does.
+// the first step, the table scrolls sideways (SidewaysTable), as today's
+// grid does. The sorted heading alone has room for its arrow, so that the
+// titles keep the rest; a table that scrolls has it for every heading, so
+// that a sort moves no column under the pointer.
 public sealed class LibraryColumnWidths
 {
     private static readonly LibraryColumn[] s_columns = [.. LibraryColumns.All];
@@ -23,6 +25,8 @@ public sealed class LibraryColumnWidths
     private readonly double[] _texts = new double[s_columns.Length];
     private readonly double[] _widths = new double[s_columns.Length];
     private double _available;
+    private double _arrow;
+    private int _sorted = -1;
 
     // Raised when a width changed: the rows lay themselves out again.
     public event EventHandler? Changed;
@@ -36,7 +40,8 @@ public sealed class LibraryColumnWidths
     public double Available => _available;
 
     // The width under which the table scrolls: each fitted column's, each
-    // heading whole, and Title's 220.
+    // heading whole with whichever is sorted, and Title's 220. For a table
+    // with less room than that, how wide it is while it scrolls.
     public double LeastTotal { get; private set; }
 
     public void SetAvailable(double width)
@@ -50,8 +55,9 @@ public sealed class LibraryColumnWidths
     }
 
     // What each column needs, by place: for its heading, and for its widest
-    // text.
-    public void SetNeeds(IReadOnlyList<double> headings, IReadOnlyList<double> texts)
+    // text; what a sorted heading's arrow needs, and the sorted column's
+    // place, -1 for none.
+    public void SetNeeds(IReadOnlyList<double> headings, IReadOnlyList<double> texts, double arrow, int sorted)
     {
         ArgumentNullException.ThrowIfNull(headings);
         ArgumentNullException.ThrowIfNull(texts);
@@ -61,29 +67,40 @@ public sealed class LibraryColumnWidths
             _texts[index] = Math.Max(0, texts[index]);
         }
 
+        _arrow = Math.Max(0, arrow);
+        _sorted = sorted;
         Compute();
     }
 
     // A column's least width: a fitted column's own, and for one that shares
     // its heading's, its share's number of pixels, and Title's 220.
-    private double Least(int index)
+    private double Least(int index, bool hasArrow)
     {
         LibraryColumn column = s_columns[index];
+        double heading = _headings[index] + (hasArrow ? _arrow : 0);
         if (LibraryColumns.IsFitted(column))
         {
-            return Math.Max(_headings[index], _texts[index]);
+            return Math.Max(heading, _texts[index]);
         }
 
-        double least = Math.Max(LibraryColumns.FillWeight(column), _headings[index]);
+        double least = Math.Max(LibraryColumns.FillWeight(column), heading);
         return column == LibraryColumn.Title ? Math.Max(least, LibraryColumns.TitleMinimumWidth) : least;
     }
 
     // The widths before they are rounded down to whole pixels.
     private double[] Share()
     {
-        double[] widths = [.. Enumerable.Range(0, s_columns.Length).Select(Least)];
-        LeastTotal = Math.Ceiling(widths.Sum());
-        double rest = Math.Max(0, _available - LeastTotal);
+        double[] widths = [.. Enumerable.Range(0, s_columns.Length).Select(index => Least(index, hasArrow: index == _sorted))];
+        double[] bare = [.. Enumerable.Range(0, s_columns.Length).Select(index => Least(index, hasArrow: false))];
+        double[] arrows = [.. Enumerable.Range(0, s_columns.Length).Select(index => Least(index, hasArrow: true))];
+        LeastTotal = Math.Ceiling(bare.Sum() + arrows.Zip(bare, (with, without) => with - without).Max());
+        if (_available < LeastTotal)
+        {
+            LeastTotal = Math.Ceiling(arrows.Sum());
+            return arrows;
+        }
+
+        double rest = Math.Max(0, _available - widths.Sum());
         int title = Array.IndexOf(s_columns, LibraryColumn.Title);
         double first = Math.Clamp(Math.Min(_texts[title], LibraryColumns.TitleFirstWidth) - widths[title], 0, rest);
         widths[title] += first;

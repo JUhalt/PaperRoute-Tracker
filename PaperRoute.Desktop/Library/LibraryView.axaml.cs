@@ -32,8 +32,8 @@ public partial class LibraryView : UserControl
     public const double FilterLeastWidth = 260;
 
     // A cell's text sits 6 px in from each side (CreatePageGrid, :1681); a
-    // heading's, 6 px all round (:1686), with its sort glyph and its gap
-    // while the table is sorted by it.
+    // heading's, 6 px all round (:1686); its sort glyph and its gap besides
+    // (LibraryColumnWidths says when a heading has room for them).
     private const double CellInset = 12;
     private const double GlyphRoom = 14;
 
@@ -42,6 +42,9 @@ public partial class LibraryView : UserControl
 
     private readonly TextBlock _probe = new();
     private readonly SidewaysTable _sideways;
+
+    // The width of each column's widest text, by place, at the last fill that had a row.
+    private double[] _texts = [];
     private LibraryViewModel? _page;
 
     // Whether the keyboard was in the table as its rows were replaced, and
@@ -55,8 +58,12 @@ public partial class LibraryView : UserControl
         InitializeComponent();
         MacScreenReader.MarkHeading(PageTitle, MacScreenReader.Applies);
         DataContextChanged += (_, _) => Follow(DataContext as LibraryViewModel);
-        ManuscriptsView.SizeChanged += (_, e) => ColumnWidths.SetAvailable(e.NewSize.Width);
         _sideways = new SidewaysTable(ManuscriptTable, Headings, HeadingScroller);
+        ManuscriptsView.SizeChanged += (_, e) =>
+        {
+            ColumnWidths.SetAvailable(e.NewSize.Width);
+            _sideways.LeastWidth = ColumnWidths.LeastTotal;
+        };
         // Both on the way down, before the list box takes the key or the
         // press, and never for input the window holds while the library is
         // busy (the library save's wait marks it handled first).
@@ -244,7 +251,9 @@ public partial class LibraryView : UserControl
     // heading or the widest text its rows show, measured once per distinct
     // text (per length, for a number), in the page's font. The others are
     // told their heading's width and their widest text's, which is looked for
-    // among the few longest, so that a large library measures no more.
+    // among the few longest, so that a large library measures no more. A
+    // fill with no row keeps the widths the rows had: a filter that finds
+    // nothing moves no heading, and no table that is scrolled sideways.
     private void FitColumns()
     {
         if (_page is not { } page || TopLevel.GetTopLevel(this) is null)
@@ -254,11 +263,13 @@ public partial class LibraryView : UserControl
 
         var headings = new double[page.Columns.Count];
         var texts = new double[page.Columns.Count];
+        int sorted = -1;
         for (int index = 0; index < page.Columns.Count; index++)
         {
             LibraryColumnViewModel heading = page.Columns[index];
             LibraryColumn column = heading.Column;
-            headings[index] = Math.Ceiling(Measure(heading.Header, FontWeight.Bold, BodySize()) + CellInset + (heading.IsSorted ? GlyphRoom : 0));
+            headings[index] = Math.Ceiling(Measure(heading.Header, FontWeight.Bold, BodySize()) + CellInset);
+            sorted = heading.IsSorted ? index : sorted;
             IEnumerable<string> shown = page.Rows.Select(row => row.Text(column));
             shown = LibraryColumns.IsFitted(column)
                 ? shown.DistinctBy(text => column == LibraryColumn.Days ? "#" + text.Length.ToString(CultureInfo.InvariantCulture) : text, StringComparer.Ordinal)
@@ -272,7 +283,12 @@ public partial class LibraryView : UserControl
             texts[index] = Math.Ceiling(widest);
         }
 
-        ColumnWidths.SetNeeds(headings, texts);
+        if (page.Rows.Count > 0 || _texts.Length != texts.Length)
+        {
+            _texts = texts;
+        }
+
+        ColumnWidths.SetNeeds(headings, _texts, GlyphRoom, sorted);
         _sideways.LeastWidth = ColumnWidths.LeastTotal;
     }
 
