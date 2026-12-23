@@ -1,30 +1,28 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Data.Converters;
+using Avalonia.Threading;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop.Shell;
 
-// A rail item's own menu (#420, build 5, RAILLOOK): the Online button's Work
-// Offline, today an item of the rail's Settings menu (Form1.Online.vb:94-106).
-// It opens as a context menu: a right-click, Shift+F10 or the menu key on
-// the button, so a press keeps opening Online services as today's does. Each
-// item is checked while its state is on, named for a screen reader by its
-// header, with today's tooltip.
+// A rail item's own menu (#420, build 5): the Online button's, with Work
+// Offline, today an item of the rail's Settings menu (Form1.Online.vb:94-106),
+// and Online Services..., which a press on the button opened before it opened
+// this menu (Form1.Online.vb:78-91). RailCommandButton shows it. An item that
+// is a choice is checked while its state is on; each is named for a screen
+// reader by its header, with its tooltip if it has one.
 public static class RailMenus
 {
-    // Binds RailItemViewModel.Menu to a button's ContextMenu; null for an item
-    // with no menu.
-    public static FuncValueConverter<IReadOnlyList<RailMenuItemViewModel>?, ContextMenu?> ToContextMenu { get; } = new(MenuOf);
-
-    public static ContextMenu? MenuOf(IReadOnlyList<RailMenuItemViewModel>? items)
+    // The menu of a rail item; null for an item with none. It opens above the
+    // button, which stands at the window's foot, over the rail.
+    public static MenuFlyout? MenuOf(IReadOnlyList<RailMenuItemViewModel>? items)
     {
         if (items is null || items.Count == 0)
         {
             return null;
         }
 
-        var menu = new ContextMenu();
+        var menu = new MenuFlyout { Placement = PlacementMode.TopEdgeAlignedLeft };
         foreach (RailMenuItemViewModel item in items)
         {
             menu.Items.Add(ItemOf(item));
@@ -38,13 +36,15 @@ public static class RailMenus
         var menuItem = new MenuItem
         {
             Header = item.Header,
-            ToggleType = MenuItemToggleType.CheckBox,
+            ToggleType = item.IsChoice ? MenuItemToggleType.CheckBox : MenuItemToggleType.None,
             IsChecked = item.IsChecked,
-            Command = item.Command,
         };
-        ToolTip.SetTip(menuItem, item.ToolTip);
+        ToolTip.SetTip(menuItem, item.ToolTip.Length > 0 ? item.ToolTip : null);
         AutomationProperties.SetName(menuItem, item.Header);
         AutomationProperties.SetAutomationId(menuItem, item.AutomationId);
+
+        // Run once the menu has closed and given the keyboard back, as a card's menu does.
+        menuItem.Click += (_, _) => Dispatcher.UIThread.Post(() => Run(item), DispatcherPriority.Background);
 
         // The check follows the state, whatever the menu item did with the click.
         item.PropertyChanged += (_, e) =>
@@ -55,5 +55,13 @@ public static class RailMenus
             }
         };
         return menuItem;
+    }
+
+    private static void Run(RailMenuItemViewModel item)
+    {
+        if (item.Command.CanExecute(null))
+        {
+            item.Command.Execute(null);
+        }
     }
 }

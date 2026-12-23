@@ -1,15 +1,17 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Readiness"
+             xmlns:packets="using:PaperRoute.ViewModels.ManuscriptPage.Readiness.Packets"
+             xmlns:views="using:PaperRoute.Desktop.ManuscriptPage.Readiness.Packets"
              xmlns:shared="using:PaperRoute.Desktop.Shared"
              x:Class="PaperRoute.Desktop.ManuscriptPage.Readiness.ReadinessView"
              x:DataType="vm:ReadinessSection">
   <!--
-    The Readiness & Packets section, its readiness half (#428, build 13;
-    target map rows 23, 79 and 80). The first card is today's Readiness &
-    Packets tab (EditManuscriptForm.Readiness.vb): its description and its
-    summary, and one line for the Packets part until PACKETS builds it. The
-    second is today's Submission Readiness window (ManuscriptReadinessForm.vb)
+    The Readiness & Packets section (#428, build 13; target map rows 23, 79
+    and 80). The first card is today's Readiness & Packets tab
+    (EditManuscriptForm.Readiness.vb): its description and its summary. The
+    third is the packets half (PacketsView, rows 81 to 83). The second is
+    today's Submission Readiness window (ManuscriptReadinessForm.vb)
     in its own order: the intro, the journal profile list and its buttons,
     the summary, the requirements, the selected requirement's details, and
     Mark Complete, Not Applicable, Reset and Notes.... New from Journal...
@@ -28,9 +30,6 @@
         <TextBlock x:Name="TabSummary" Classes="readiness-text"
                    Text="{Binding TabSummary}"
                    AutomationProperties.LiveSetting="Polite" />
-        <!-- The Packets part (the Submission Packet Vault, target map row 81) is PACKETS' to build. -->
-        <TextBlock x:Name="PacketsLine" Classes="authors-info"
-                   Text="{x:Static vm:ReadinessTexts.PacketsLine}" />
       </StackPanel>
     </Border>
 
@@ -92,6 +91,12 @@
                   Command="{Binding OpenPortalCommand}"
                   AutomationProperties.Name="{x:Static vm:ReadinessTexts.OpenPortalName}"
                   AutomationProperties.AutomationId="Manuscript.Readiness.OpenPortal" />
+          <!-- "Save & View Packets": the profile's packets, in the card under this one (PACKETS). -->
+          <Button x:Name="ViewPackets"
+                  Content="{x:Static vm:ReadinessTexts.ViewPackets}"
+                  Command="{Binding ViewPacketsCommand}"
+                  AutomationProperties.Name="{x:Static vm:ReadinessTexts.ViewPacketsName}"
+                  AutomationProperties.AutomationId="Manuscript.Readiness.ViewPackets" />
         </WrapPanel>
 
         <!-- New from Journal...: the Journal Library chooser (target map row 72). -->
@@ -218,6 +223,14 @@
                   AutomationProperties.HelpText="{Binding WhyNoWrite}"
                   AutomationProperties.AutomationId="Manuscript.Readiness.Notes" />
         </WrapPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- The packets half, in place of the Submission Packet Vault (#428, build 13, PACKETS). -->
+    <Border x:Name="PacketsCard" Classes="card titled">
+      <StackPanel>
+        <TextBlock Classes="card-title" Text="{x:Static packets:PacketTexts.CardTitle}" AutomationProperties.HeadingLevel="2" />
+        <views:PacketsView x:Name="PacketsPart" DataContext="{Binding Packets}" />
       </StackPanel>
     </Border>
 

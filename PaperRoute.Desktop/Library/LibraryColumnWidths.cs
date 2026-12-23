@@ -13,15 +13,10 @@ namespace PaperRoute.Desktop.Library;
 // each heading whole and each share's own number of pixels; the titles, up
 // to TitleFirstWidth; the rest by the shares, no column past its widest
 // text; and what is then left, to Title. Where the window is too narrow for
-// the first step, Title keeps its 220, the others shrink together to the
-// grid's least column width and the row is cut at the right, where today's
-// grid would scroll across (the view decides this; LibraryView's notes).
+// the first step, the columns stay as wide as they are at LeastTotal, and
+// the table scrolls sideways (SidewaysTable), as today's grid does.
 public sealed class LibraryColumnWidths
 {
-    // A column the grid sizes by its share is never narrower than this
-    // (DataGridViewColumn.MinimumWidth's default).
-    public const double LeastWidth = 5;
-
     private static readonly LibraryColumn[] s_columns = [.. LibraryColumns.All];
 
     private readonly double[] _headings = new double[s_columns.Length];
@@ -37,8 +32,12 @@ public sealed class LibraryColumnWidths
     // A column's width, by its place in the table.
     public double this[int index] => _widths[index];
 
-    // The width the table has to share.
+    // The room the table has.
     public double Available => _available;
+
+    // The width under which the table scrolls: each fitted column's, each
+    // heading whole, and Title's 220.
+    public double LeastTotal { get; private set; }
 
     public void SetAvailable(double width)
     {
@@ -65,51 +64,27 @@ public sealed class LibraryColumnWidths
         Compute();
     }
 
+    // A column's least width: a fitted column's own, and for one that shares
+    // its heading's, its share's number of pixels, and Title's 220.
+    private double Least(int index)
+    {
+        LibraryColumn column = s_columns[index];
+        if (LibraryColumns.IsFitted(column))
+        {
+            return Math.Max(_headings[index], _texts[index]);
+        }
+
+        double least = Math.Max(LibraryColumns.FillWeight(column), _headings[index]);
+        return column == LibraryColumn.Title ? Math.Max(least, LibraryColumns.TitleMinimumWidth) : least;
+    }
+
     // The widths before they are rounded down to whole pixels.
     private double[] Share()
     {
-        var widths = new double[s_columns.Length];
-        double rest = _available;
-        double othersLeast = 0;
-        int title = 0;
-        for (int index = 0; index < s_columns.Length; index++)
-        {
-            LibraryColumn column = s_columns[index];
-            if (LibraryColumns.IsFitted(column))
-            {
-                widths[index] = Math.Max(_headings[index], _texts[index]);
-                rest -= widths[index];
-            }
-            else
-            {
-                widths[index] = Math.Max(LibraryColumns.FillWeight(column), _headings[index]);
-                if (column == LibraryColumn.Title)
-                {
-                    title = index;
-                }
-                else
-                {
-                    othersLeast += widths[index];
-                }
-            }
-        }
-
-        widths[title] = Math.Max(widths[title], LibraryColumns.TitleMinimumWidth);
-        rest -= widths[title] + othersLeast;
-        if (rest < 0)
-        {
-            double part = othersLeast > 0 ? Math.Max(0, othersLeast + rest) / othersLeast : 0;
-            for (int index = 0; index < s_columns.Length; index++)
-            {
-                if (index != title && !LibraryColumns.IsFitted(s_columns[index]))
-                {
-                    widths[index] = Math.Max(LeastWidth, widths[index] * part);
-                }
-            }
-
-            return widths;
-        }
-
+        double[] widths = [.. Enumerable.Range(0, s_columns.Length).Select(Least)];
+        LeastTotal = Math.Ceiling(widths.Sum());
+        double rest = Math.Max(0, _available - LeastTotal);
+        int title = Array.IndexOf(s_columns, LibraryColumn.Title);
         double first = Math.Clamp(Math.Min(_texts[title], LibraryColumns.TitleFirstWidth) - widths[title], 0, rest);
         widths[title] += first;
         rest -= first;

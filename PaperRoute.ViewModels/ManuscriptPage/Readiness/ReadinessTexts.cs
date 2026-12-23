@@ -24,10 +24,6 @@ public static class ReadinessTexts
         "Journal-specific checklists and the exact files you prepare for each submission. " +
         "What you change here stays with this manuscript's other unsaved changes until you save.";
 
-    // The Packets part is PACKETS' and PACKETCHECK's to build (#428): until
-    // then the section says so, as a part being built does.
-    public const string PacketsLine = "Submission packets come with the next part of this section (issue #428).";
-
     // The window's intro (ManuscriptReadinessForm.vb:113-116).
     public const string Intro =
         "Track journal-specific requirements for this manuscript. Readiness is advisory: " +
@@ -45,6 +41,12 @@ public static class ReadinessTexts
     public const string OpenPortal = "Open Submission Portal";
 
     public const string OpenPortalName = "Open selected journal submission portal";
+
+    // "Save & View Packets" (ManuscriptReadinessForm.Workflow.vb:17), with
+    // nothing to save first: the profile's packets, under the checklist (PACKETS).
+    public const string ViewPackets = "View Packets";
+
+    public const string ViewPacketsName = "View packets for the selected profile";
 
     // A profile's name in the list (FormatProfileName).
     public const string UnnamedJournal = "(Unnamed journal)";

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:dl="using:PaperRoute.ViewModels.Deadlines"
+             xmlns:shared="using:PaperRoute.Desktop.Shared"
              x:Class="PaperRoute.Desktop.Deadlines.DeadlinePostponeView"
              x:DataType="dl:DeadlinePostponeViewModel"
              AutomationProperties.ControlTypeOverride="Group"
@@ -45,12 +46,16 @@
                        Content="{Binding PickName}"
                        IsChecked="{Binding IsPickChosen, Mode=TwoWay}"
                        AutomationProperties.Name="{Binding PickName}" />
-          <CalendarDatePicker x:Name="PickedDate" Width="220" VerticalAlignment="Center"
-                              SelectedDateFormat="Long"
-                              SelectedDate="{Binding PickedDate, Mode=TwoWay}"
-                              AutomationProperties.Name="{Binding PickName}"
-                              AutomationProperties.AutomationId="Deadlines.PickedDate" />
+          <shared:TypedDateBox x:Name="PickedDate" Width="220" VerticalAlignment="Center"
+                               SelectedDateFormat="Long"
+                               Typed="{Binding PickedTyped}"
+                               SelectedDate="{Binding PickedDate, Mode=TwoWay}"
+                               AutomationProperties.Name="{Binding PickName}"
+                               AutomationProperties.HelpText="{Binding PickedTyped.Problem}"
+                               AutomationProperties.AutomationId="Deadlines.PickedDate" />
         </StackPanel>
+        <TextBlock x:Name="PickedDateProblem" Classes="deadline-problem"
+                   Text="{Binding PickedTyped.Problem}" IsVisible="{Binding PickedTyped.HasProblem}" />
       </StackPanel>
       <TextBlock x:Name="PostponeNote" Classes="deadline-postpone-note" Margin="0,12,0,12" Text="{Binding Note}" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">

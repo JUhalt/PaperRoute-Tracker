@@ -91,13 +91,25 @@ internal static class FirstSaveBackup
     // a version's, a Submission Packet's or a correspondence record's file).
     private const string MissingStoredFile = "The backup is missing a managed";
 
+    // And the words of the same proof when a record is marked as stored but
+    // names no file ("A managed correspondence record does not contain a
+    // file path."): a letter kept in the library whose file was cleared in
+    // 1.0.x (#582). Only a save takes the mark away, so the backup before
+    // the first one must not refuse it.
+    private const string StoredRecord = "A managed ";
+    private const string WithNoFile = " does not contain a file path.";
+
     // The text file in a plain copy that says what it is.
     public const string AboutFileName = "about-this-copy.txt";
 
     // Whether the core's backup failed only because a stored file the
-    // library names is missing; any other failure refuses the write.
+    // library names is missing, or a record marked as stored names none; any
+    // other failure refuses the write.
     public static bool IsMissingStoredFile(Exception failure) =>
-        failure is InvalidDataException && failure.Message.StartsWith(MissingStoredFile, StringComparison.Ordinal);
+        failure is InvalidDataException
+        && (failure.Message.StartsWith(MissingStoredFile, StringComparison.Ordinal)
+            || (failure.Message.StartsWith(StoredRecord, StringComparison.Ordinal)
+                && failure.Message.EndsWith(WithNoFile, StringComparison.Ordinal)));
 
     // Whether the data folder holds any record file.
     public static bool HoldsRecords(string dataFolder) =>

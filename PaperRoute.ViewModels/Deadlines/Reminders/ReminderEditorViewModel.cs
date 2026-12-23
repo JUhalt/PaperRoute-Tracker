@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PaperRoute.ViewModels.Shared;
 
 namespace PaperRoute.ViewModels.Deadlines.Reminders;
 
@@ -46,6 +47,7 @@ public sealed partial class ReminderEditorViewModel : ObservableObject
         RowKey = rowKey;
         SaveCommand = new AsyncRelayCommand(() => _page.SaveReminderAsync(this), () => CanSave);
         CancelCommand = new RelayCommand(() => _page.CloseReminderEditor(this));
+        DueDateTyped = new TypedDate(() => DueDate, date => DueDate = date, OnDueDateTyped, mayBeEmpty: true, TypedDate.Enter);
 
         // LoadValues (:296-346): the manuscript chosen, else the first; a week from today.
         SelectedManuscript = chosen ?? (manuscripts.Count > 0 ? manuscripts[0] : null);
@@ -62,7 +64,9 @@ public sealed partial class ReminderEditorViewModel : ObservableObject
 
     // The person changed a field since it opened: leaving the page, or
     // opening another row's editor, would lose it (the page's leave guard).
-    public bool IsEdited => _openedWith != (SelectedManuscript?.Id, DueDate, ReminderText, Notes);
+    public bool IsEdited =>
+        DueDateTyped.DiffersFrom(_openedWith.DueDate) ||
+        _openedWith != (SelectedManuscript?.Id, _openedWith.DueDate, ReminderText, Notes);
 
     // Raised when Save found a problem: the field's name (ManuscriptLabel or
     // ReminderLabel), so the view can put the keyboard there, as today's
@@ -99,6 +103,9 @@ public sealed partial class ReminderEditorViewModel : ObservableObject
     [ObservableProperty]
     private ReminderManuscriptOption? _selectedManuscript;
 
+    // What is typed in the date field and not taken yet.
+    public TypedDate DueDateTyped { get; }
+
     // The date field; empty, there is no date to save.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSave))]
@@ -132,28 +139,40 @@ public sealed partial class ReminderEditorViewModel : ObservableObject
     // The save button's tooltip: why it is off, or none.
     public string? Tip => WhyOff.Length > 0 ? WhyOff : null;
 
-    public bool CanSave => WhyOff.Length == 0 && DueDate is not null;
+    // On while the field's text is not read yet: Save says what is wrong with it.
+    public bool CanSave => WhyOff.Length == 0 && (DueDate is not null || DueDateTyped.Text is not null);
 
     public IAsyncRelayCommand SaveCommand { get; }
 
     public IRelayCommand CancelCommand { get; }
 
-    // SaveReminder's two checks (:380-412), in today's order; each problem
-    // beside its field. True when there is none.
+    // SaveReminder's two checks (:380-412), in today's order, and between
+    // them the date typed is taken, or refused when it is none (today's field
+    // held only dates); each problem beside its field. True when there is none.
     internal bool Check()
     {
         _checked = true;
         Recheck();
+        bool dated = DueDateTyped.Take() && DueDate is not null;
+        if (!dated)
+        {
+            DueDateTyped.ShowProblem();
+        }
+
         if (HasManuscriptProblem)
         {
             ProblemShown?.Invoke(this, ReminderEditWords.ManuscriptLabel);
+        }
+        else if (!dated)
+        {
+            DueDateTyped.RequestFocus();
         }
         else if (HasReminderProblem)
         {
             ProblemShown?.Invoke(this, ReminderEditWords.ReminderLabel);
         }
 
-        return !HasManuscriptProblem && !HasReminderProblem;
+        return dated && !HasManuscriptProblem && !HasReminderProblem;
     }
 
     // The reminder Save writes (:414-441): the same Id, done state and done
@@ -171,6 +190,13 @@ public sealed partial class ReminderEditorViewModel : ObservableObject
     partial void OnSelectedManuscriptChanged(ReminderManuscriptOption? value) => Recheck();
 
     partial void OnReminderTextChanged(string value) => Recheck();
+
+    private void OnDueDateTyped()
+    {
+        OnPropertyChanged(nameof(IsEdited));
+        OnPropertyChanged(nameof(CanSave));
+        SaveCommand.NotifyCanExecuteChanged();
+    }
 
     // Once Save has checked, a problem goes as its field is put right.
     private void Recheck()

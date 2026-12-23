@@ -1,0 +1,220 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Readiness.Packets"
+             xmlns:local="using:PaperRoute.Desktop.ManuscriptPage.Readiness.Packets"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Readiness.Packets.PacketsView"
+             x:DataType="vm:PacketsList">
+  <!--
+    The packets half of the Readiness & Packets section (#428, build 13,
+    PACKETS; target map rows 81 to 83), in place of 1.0.x's Submission Packet
+    Vault (SubmissionPacketVaultForm.vb) and its two windows: the intro, which
+    packets are shown with Show all packets, New Packet..., Edit and Delete,
+    the packet list and the selected packet's details, the ways to its
+    related records (Save & Go To...), then its files with Add File...,
+    Edit, Remove and Open and the selected file's details. New Packet... and
+    Edit put the packet's editor (PacketEditorView) in place of the lists;
+    Add File... and a file's Edit put the file's (PacketFileEditorView) in
+    place of the files. Files dropped on the file list are asked about and
+    added. A double-click on a row edits it, as in 1.0.x; where the keyboard
+    goes is the view's code (PacketsView.axaml.cs).
+  -->
+  <StackPanel x:Name="PacketsPart">
+    <TextBlock x:Name="PacketsIntro" Classes="authors-info"
+               Text="{x:Static vm:PacketTexts.Intro}" />
+
+    <!-- What a step on a packet said: 1.0.x's message boxes. A file's is under the files' buttons. -->
+    <TextBlock x:Name="PacketsMessage" Classes="authors-problem" Margin="0,0,0,6"
+               Text="{Binding Message}"
+               IsVisible="{Binding HasMessage}"
+               AutomationProperties.LiveSetting="Assertive" />
+
+    <StackPanel x:Name="PacketLists" IsVisible="{Binding ShowsLists}">
+
+      <!-- The workflow scope (SubmissionPacketVaultForm.Workflow.vb): which packets are shown. -->
+      <WrapPanel x:Name="PacketScopeLine" Classes="overview-actions" IsVisible="{Binding HasScopeText}">
+        <TextBlock x:Name="PacketScopeText" Classes="readiness-text" Margin="0,0,8,6" VerticalAlignment="Center"
+                   Text="{Binding ScopeText}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <Button x:Name="ShowAllPacketsButton" Classes="link"
+                Content="{x:Static vm:PacketTexts.ShowAll}"
+                Command="{Binding ShowAllCommand}"
+                IsVisible="{Binding IsScoped}"
+                AutomationProperties.Name="{x:Static vm:PacketTexts.ShowAllName}"
+                AutomationProperties.AutomationId="Manuscript.Packets.ShowAll" />
+      </WrapPanel>
+
+      <WrapPanel x:Name="PacketButtons" Classes="overview-actions" Margin="0,0,0,6">
+        <Button x:Name="NewPacketButton"
+                Content="{x:Static vm:PacketTexts.NewPacket}"
+                Command="{Binding NewPacketCommand}"
+                ToolTip.Tip="{Binding WhyNoWrite}"
+                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                AutomationProperties.AutomationId="Manuscript.Packets.New" />
+        <Button x:Name="EditPacketButton"
+                Content="{x:Static vm:PacketTexts.Edit}"
+                Command="{Binding EditPacketCommand}"
+                ToolTip.Tip="{Binding WhyNoWrite}"
+                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.Name="{x:Static vm:PacketTexts.EditPacketName}"
+                AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                AutomationProperties.AutomationId="Manuscript.Packets.Edit" />
+        <Button x:Name="DeletePacketButton" Classes="danger"
+                Content="{x:Static vm:PacketTexts.Delete}"
+                Command="{Binding DeletePacketCommand}"
+                ToolTip.Tip="{Binding WhyNoWrite}"
+                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.Name="{x:Static vm:PacketTexts.DeletePacketName}"
+                AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                AutomationProperties.AutomationId="Manuscript.Packets.Delete" />
+      </WrapPanel>
+
+      <TextBlock x:Name="PacketsEmpty" Classes="authors-info"
+                 Text="{Binding EmptyText}"
+                 IsVisible="{Binding !HasRows}" />
+      <ListBox x:Name="PacketListBox" Classes="versions-list" MinHeight="72"
+               ItemsSource="{Binding Rows}"
+               SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+               SelectionMode="Single"
+               IsVisible="{Binding HasRows}"
+               IsEnabled="{Binding IsListEnabled}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               AutomationProperties.Name="{x:Static vm:PacketTexts.ListName}"
+               AutomationProperties.AutomationId="Manuscript.Packets.List">
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem" x:DataType="vm:PacketRow">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
+          </Style>
+        </ListBox.Styles>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:PacketRow">
+            <TextBlock Classes="versions-line" Text="{Binding Text}" TextWrapping="Wrap" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <StackPanel x:Name="SelectedPacket" IsVisible="{Binding HasSelection}">
+        <Border Classes="versions-details" Margin="0,8,0,0">
+          <SelectableTextBlock x:Name="PacketDetails" Classes="versions-details-text"
+                               Text="{Binding DetailsText}"
+                               AutomationProperties.Name="{x:Static vm:PacketTexts.DetailsName}"
+                               AutomationProperties.AutomationId="Manuscript.Packets.Details" />
+        </Border>
+
+        <!-- "Save & Go To...": nothing has to be saved first, so its menu is a row of buttons. -->
+        <WrapPanel x:Name="PacketGoTo" Classes="overview-actions" Margin="0,8,0,0">
+          <TextBlock x:Name="PacketGoToLabel" Classes="readiness-label" Margin="0,0,12,6"
+                     Text="{x:Static vm:PacketTexts.GoTo}" />
+          <Button x:Name="GoToVersionButton"
+                  Content="{x:Static vm:PacketTexts.ExactVersion}"
+                  Command="{Binding GoToVersionCommand}"
+                  AutomationProperties.AutomationId="Manuscript.Packets.GoToVersion" />
+          <Button x:Name="GoToReadinessButton"
+                  Content="{x:Static vm:PacketTexts.Readiness}"
+                  Command="{Binding GoToReadinessCommand}"
+                  AutomationProperties.AutomationId="Manuscript.Packets.GoToReadiness" />
+          <Button x:Name="GoToSubmissionButton"
+                  Content="{x:Static vm:PacketTexts.ActualSubmission}"
+                  Command="{Binding GoToSubmissionCommand}"
+                  AutomationProperties.AutomationId="Manuscript.Packets.GoToSubmission" />
+          <Button x:Name="RecordSubmissionButton"
+                  Content="{x:Static vm:PacketTexts.RecordSubmission}"
+                  Command="{Binding RecordSubmissionCommand}"
+                  ToolTip.Tip="{Binding WhyNoWrite}"
+                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.AutomationId="Manuscript.Packets.RecordSubmission" />
+        </WrapPanel>
+
+        <!-- The packet's files, or the editor of one of them. -->
+        <TextBlock x:Name="PacketFilesHeading" Classes="versions-heading" Margin="0,12,0,8"
+                   Text="{x:Static vm:PacketTexts.FilesHeading}" AutomationProperties.HeadingLevel="3" />
+        <StackPanel x:Name="PacketFiles" IsVisible="{Binding ShowsFiles}">
+          <WrapPanel x:Name="PacketFileButtons" Classes="overview-actions" Margin="0,0,0,6">
+            <Button x:Name="AddPacketFileButton"
+                    Content="{x:Static vm:PacketTexts.AddFile}"
+                    Command="{Binding AddFileCommand}"
+                    ToolTip.Tip="{Binding WhyNoWrite}"
+                    ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    ToolTip.ShowOnDisabled="True"
+                    AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                    AutomationProperties.AutomationId="Manuscript.Packets.AddFile" />
+            <Button x:Name="EditPacketFileButton"
+                    Content="{x:Static vm:PacketTexts.Edit}"
+                    Command="{Binding EditFileCommand}"
+                    ToolTip.Tip="{Binding WhyNoWrite}"
+                    ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    ToolTip.ShowOnDisabled="True"
+                    AutomationProperties.Name="{x:Static vm:PacketTexts.EditFileName}"
+                    AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                    AutomationProperties.AutomationId="Manuscript.Packets.EditFile" />
+            <Button x:Name="RemovePacketFileButton"
+                    Content="{x:Static vm:PacketTexts.Remove}"
+                    Command="{Binding RemoveFileCommand}"
+                    ToolTip.Tip="{Binding WhyNoWrite}"
+                    ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    ToolTip.ShowOnDisabled="True"
+                    AutomationProperties.Name="{x:Static vm:PacketTexts.RemoveFileName}"
+                    AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                    AutomationProperties.AutomationId="Manuscript.Packets.RemoveFile" />
+            <Button x:Name="OpenPacketFileButton"
+                    Content="{x:Static vm:PacketTexts.Open}"
+                    Command="{Binding OpenFileCommand}"
+                    AutomationProperties.Name="{x:Static vm:PacketTexts.OpenFileName}"
+                    AutomationProperties.AutomationId="Manuscript.Packets.OpenFile" />
+          </WrapPanel>
+          <TextBlock x:Name="PacketFilesMessage" Classes="authors-problem" Margin="0,0,0,6"
+                     Text="{Binding FileMessage}"
+                     IsVisible="{Binding HasFileMessage}"
+                     AutomationProperties.LiveSetting="Assertive" />
+          <Border x:Name="PacketFileDropArea"
+                  Background="{DynamicResource CardBackgroundBrush}"
+                  DragDrop.AllowDrop="True">
+            <ListBox x:Name="PacketFileListBox" Classes="versions-list" MinHeight="72"
+                     ItemsSource="{Binding Files}"
+                     SelectedItem="{Binding SelectedFile, Mode=TwoWay}"
+                     SelectionMode="Single"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AutomationProperties.Name="{x:Static vm:PacketTexts.FilesListName}"
+                     AutomationProperties.AutomationId="Manuscript.Packets.Files">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem" x:DataType="vm:PacketRow">
+                  <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
+                </Style>
+              </ListBox.Styles>
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:PacketRow">
+                  <TextBlock Classes="versions-line" Text="{Binding Text}" TextWrapping="Wrap" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Border>
+          <Border Classes="versions-details" Margin="0,8,0,0">
+            <SelectableTextBlock x:Name="PacketFileDetails" Classes="versions-details-text"
+                                 Text="{Binding FileDetailsText}"
+                                 AutomationProperties.Name="{x:Static vm:PacketTexts.FileDetailsName}"
+                                 AutomationProperties.AutomationId="Manuscript.Packets.FileDetails" />
+          </Border>
+        </StackPanel>
+        <Border x:Name="PacketFileEditorHost" Classes="submissions-editor" Margin="0" IsVisible="{Binding IsEditingFile}">
+          <local:PacketFileEditorView x:Name="PacketFileEditorPart" DataContext="{Binding FileEditor}" />
+        </Border>
+      </StackPanel>
+
+      <TextBlock x:Name="PacketsSafety" Classes="authors-info" Margin="0,8,0,0"
+                 Text="{x:Static vm:PacketTexts.SafetyLine}" />
+      <!-- Check Files, Record Fingerprint, Stop and Export Packet... are PACKETCHECK's to build (target map row 84). -->
+      <TextBlock x:Name="PacketsNextPart" Classes="authors-info"
+                 Text="{x:Static vm:PacketTexts.NextPartLine}" />
+    </StackPanel>
+
+    <!-- New / Edit Submission Packet (SubmissionPacketEditForm.vb), in place of the lists. -->
+    <Border x:Name="PacketEditorHost" Classes="submissions-editor" IsVisible="{Binding IsEditingPacket}">
+      <local:PacketEditorView x:Name="PacketEditorPart" DataContext="{Binding Editor}" />
+    </Border>
+  </StackPanel>
+</UserControl>

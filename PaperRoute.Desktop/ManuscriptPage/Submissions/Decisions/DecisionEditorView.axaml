@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Submissions.Decisions"
+             xmlns:shared="using:PaperRoute.Desktop.Shared"
              x:Class="PaperRoute.Desktop.ManuscriptPage.Submissions.Decisions.DecisionEditorView"
              x:DataType="vm:DecisionEditor">
   <!--
@@ -42,25 +43,45 @@
       <TextBlock x:Name="DecisionDateLabel" Grid.Row="1" Grid.Column="0" Classes="submissions-label"
                  Text="{x:Static vm:DecisionTexts.DateLabel}" />
       <StackPanel Grid.Row="1" Grid.Column="1" Classes="submissions-field">
-        <CalendarDatePicker x:Name="DecisionDateBox"
-                            SelectedDate="{Binding DecisionDate, Mode=TwoWay}"
-                            AutomationProperties.Name="{x:Static vm:DecisionTexts.DateLabel}"
-                            AutomationProperties.AutomationId="Manuscript.Decisions.Date" />
+        <shared:TypedDateBox x:Name="DecisionDateBox"
+                             Typed="{Binding DecisionDateTyped}"
+                             SelectedDate="{Binding DecisionDate, Mode=TwoWay}"
+                             AutomationProperties.Name="{x:Static vm:DecisionTexts.DateLabel}"
+                             AutomationProperties.HelpText="{Binding DecisionDateTyped.Problem}"
+                             AutomationProperties.AutomationId="Manuscript.Decisions.Date" />
+        <TextBlock x:Name="DecisionDateProblem" Classes="submissions-problem"
+                   Text="{Binding DecisionDateTyped.Problem}"
+                   IsVisible="{Binding DecisionDateTyped.HasProblem}"
+                   AutomationProperties.LiveSetting="Assertive" />
       </StackPanel>
 
       <TextBlock x:Name="DecisionDeadlineLabel" Grid.Row="2" Grid.Column="0" Classes="submissions-label"
                  Text="{x:Static vm:DecisionTexts.DeadlineLabel}" />
-      <WrapPanel Grid.Row="2" Grid.Column="1" Classes="submissions-follow-up">
-        <CheckBox x:Name="DecisionDeadlineSetBox" Classes="submissions-choice"
-                  Content="{x:Static vm:DecisionTexts.SetDeadlineText}"
-                  IsChecked="{Binding IsDeadlineSet, Mode=TwoWay}"
-                  AutomationProperties.AutomationId="Manuscript.Decisions.SetDeadline" />
-        <CalendarDatePicker x:Name="DecisionDeadlineBox"
-                            SelectedDate="{Binding DeadlineDate, Mode=TwoWay}"
-                            IsVisible="{Binding IsDeadlineSet}"
-                            AutomationProperties.Name="{x:Static vm:DecisionTexts.DeadlineLabel}"
-                            AutomationProperties.AutomationId="Manuscript.Decisions.Deadline" />
-      </WrapPanel>
+      <StackPanel Grid.Row="2" Grid.Column="1">
+        <WrapPanel Classes="submissions-follow-up">
+          <CheckBox x:Name="DecisionDeadlineSetBox" Classes="submissions-choice"
+                    Content="{x:Static vm:DecisionTexts.SetDeadlineText}"
+                    IsChecked="{Binding IsDeadlineSet, Mode=TwoWay}"
+                    AutomationProperties.AutomationId="Manuscript.Decisions.SetDeadline" />
+          <shared:TypedDateBox x:Name="DecisionDeadlineBox"
+                               Typed="{Binding DeadlineTyped}"
+                               SelectedDate="{Binding DeadlineDate, Mode=TwoWay}"
+                               IsVisible="{Binding IsDeadlineSet}"
+                               AutomationProperties.Name="{x:Static vm:DecisionTexts.DeadlineLabel}"
+                               AutomationProperties.HelpText="{Binding DeadlineTyped.Problem}"
+                               AutomationProperties.AutomationId="Manuscript.Decisions.Deadline" />
+        </WrapPanel>
+        <TextBlock x:Name="DecisionDeadlineProblem" Classes="submissions-problem"
+                   Text="{Binding DeadlineTyped.Problem}"
+                   AutomationProperties.LiveSetting="Assertive">
+          <TextBlock.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.And}">
+              <Binding Path="IsDeadlineSet" />
+              <Binding Path="DeadlineTyped.HasProblem" />
+            </MultiBinding>
+          </TextBlock.IsVisible>
+        </TextBlock>
+      </StackPanel>
 
       <TextBlock x:Name="DecisionNotesLabel" Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" Classes="submissions-notes-label"
                  Text="{x:Static vm:DecisionTexts.NotesLabel}" />

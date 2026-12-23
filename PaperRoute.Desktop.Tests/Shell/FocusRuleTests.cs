@@ -521,7 +521,8 @@ public sealed class FocusRuleTests : StorageCheckedTests
     // the foot's are buttons, which Space and Enter press. The GNOME pass of
     // 2026-11-28 thought Space did not press the foot's buttons; it was made
     // blind through a virtual machine's keyboard. Each item is pressed while
-    // another page shows, so that its press shows.
+    // another page shows, so that its press shows. Online's press opens its
+    // menu, and no page; Esc gives the keyboard back (OnlineMenuTests).
     [TestMethod]
     public void SpaceAndEnterOpenARailPageAndPressAFootButton()
     {
@@ -542,7 +543,13 @@ public sealed class FocusRuleTests : StorageCheckedTests
                     window.Press(key);
                     PageRequest? shown = window.Shell.Navigator.Current;
                     found.Add($"{name} on {item}: page {shown?.Page.Name}{(shown?.Section is { } section ? " at " + section : string.Empty)}, " +
-                              $"{window.Shell.Navigator.BackHistory.Count - recorded} recorded, notice \"{window.Shell.Notice}\"");
+                              $"{window.Shell.Navigator.BackHistory.Count - recorded} recorded, notice \"{window.Shell.Notice}\"" +
+                              (item == "Rail.Online" ? ", keyboard on " + window.KeyboardOn : string.Empty));
+                    if (item == "Rail.Online")
+                    {
+                        window.Press(Key.Escape);
+                        found.Add($"Esc after {name}: keyboard on {window.KeyboardOn}");
+                    }
                 }
             }
 
@@ -558,7 +565,8 @@ public sealed class FocusRuleTests : StorageCheckedTests
                 expected.Add($"{name} on Rail.{page}: page {page}, 1 recorded, notice \"Before the press.\"");
             }
 
-            expected.Add($"{name} on Rail.Online: page Settings at {ShellViewModel.OnlineSection}, 1 recorded, notice \"Before the press.\"");
+            expected.Add($"{name} on Rail.Online: page Board, 0 recorded, notice \"Before the press.\", keyboard on Rail.Online.WorkOffline");
+            expected.Add($"Esc after {name}: keyboard on Rail.Online");
             expected.Add($"{name} on Rail.Settings: page Settings, 1 recorded, notice \"Before the press.\"");
             expected.Add($"{name} on Rail.Help: page Board, 0 recorded, notice \"{ShellViewModel.HelpNotice}\"");
         }

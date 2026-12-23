@@ -526,6 +526,9 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
             return;
         }
 
+        // A date typed with the keyboard still in its box counts from here on.
+        Editor?.TakeDates();
+        Deadline?.TakeDates();
         if (Editor is { HasInput: false })
         {
             CloseEditor();
@@ -580,12 +583,12 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         List<FieldProblem> found = [];
         if (Editor is { HasInput: true } editor)
         {
-            found.Add(new FieldProblem(EditorField, editor.Unfinished));
+            found.Add(new FieldProblem(EditorField, editor.RefusedDate?.Message ?? editor.Unfinished));
         }
 
-        if (Deadline is { HasInput: true })
+        if (Deadline is { HasInput: true } deadline)
         {
-            found.Add(new FieldProblem(DeadlineField, DeadlineEditor.Unfinished));
+            found.Add(new FieldProblem(DeadlineField, deadline.RefusedDate?.Message ?? DeadlineEditor.Unfinished));
         }
 
         Decisions.AddProblems(found);
@@ -920,7 +923,9 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         // may not be the one Save stopped on, if they chose another meanwhile.
         PaperStage? held = _frame.Copy.HeldStage;
         Guid builtId = built.Id;
-        bool kept = existing is null
+        string? refusal = null;
+        bool kept = editor.PacketId is Guid packetId ? _frame.Copy.Edit(working => refusal = RecordOnPacket(working, packetId, built))
+            : existing is null
             ? _frame.Copy.Edit(working =>
             {
                 Submissions(working).Add(built);
@@ -938,6 +943,12 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
             });
         if (!kept)
         {
+            return;
+        }
+
+        if (refusal is not null)
+        {
+            editor.ShowJournalProblem(refusal);
             return;
         }
 
@@ -968,6 +979,12 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         }
 
         CloseEditor();
+        if (editor.PacketId is Guid packetId)
+        {
+            ReturnToPacket(packetId);
+            return;
+        }
+
         RequestFocus(Rows.Count > 0 ? SubmissionFocus.List : SubmissionFocus.Record);
     }
 
@@ -976,7 +993,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     // (EditManuscriptForm.vb:2580-2610).
     internal void CommitDeadline(DeadlineEditor editor)
     {
-        if (!CanChange || !ReferenceEquals(editor, Deadline))
+        if (!CanChange || !ReferenceEquals(editor, Deadline) || (editor.IsSet && !editor.DateTyped.TakeOrAsk()))
         {
             return;
         }
@@ -1169,6 +1186,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         EditCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
         EditDeadlineCommand.NotifyCanExecuteChanged();
+        ViewPacketsCommand.NotifyCanExecuteChanged();
         Editor?.NotifyCommands();
         Deadline?.NotifyCommands();
         Decisions.NotifyCommands();
@@ -1204,18 +1222,31 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     }
 
     // Save stopped on an editor's typed values: this section is shown, and
-    // the keyboard goes to the editor's button, its line under it.
+    // the keyboard goes to the editor's button, its line under it, or to the
+    // date box whose text is no date.
     private void OnProblemFocusRequested(object? sender, FieldProblem problem)
     {
-        if (problem.Field == EditorField && Editor is not null)
+        if (problem.Field == EditorField && Editor is { } editor)
         {
             _frame.ShowSection(Key);
-            RequestFocus(SubmissionFocus.EditorSave);
+            FocusStopped(editor.RefusedDate, SubmissionFocus.EditorSave);
         }
-        else if (problem.Field == DeadlineField && Deadline is not null)
+        else if (problem.Field == DeadlineField && Deadline is { } deadline)
         {
             _frame.ShowSection(Key);
-            RequestFocus(SubmissionFocus.Deadline);
+            FocusStopped(deadline.RefusedDate, SubmissionFocus.Deadline);
+        }
+    }
+
+    private void FocusStopped(TypedDate? refused, SubmissionFocus part)
+    {
+        if (refused is null)
+        {
+            RequestFocus(part);
+        }
+        else
+        {
+            refused.RequestFocus();
         }
     }
 }

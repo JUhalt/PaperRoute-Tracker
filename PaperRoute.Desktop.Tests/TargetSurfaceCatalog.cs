@@ -235,6 +235,9 @@ internal static class TargetSurfaceCatalog
         // template, its first requirement selected; and that requirement's notes editor.
         new TargetSurface("Page/Manuscript/ReadinessPackets", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.ReadinessSurfaces.Checklist) { State = "checklist" },
         new TargetSurface("Page/Manuscript/ReadinessPackets/Notes", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.ReadinessSurfaces.Notes) { State = "editing" },
+        // (build 13, PACKETS) The packets half, at the example's packet: its editor (82) and its file editor (83).
+        new TargetSurface("Page/Manuscript/ReadinessPackets/PacketDetail", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.Packets.PacketsSurfaces.EditingPacket) { State = "packet" },
+        new TargetSurface("Page/Manuscript/ReadinessPackets/PacketDetail", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.Packets.PacketsSurfaces.EditingFile) { State = "file" },
 
         // == Manuscript, Route (#429): Page/Manuscript/Route ==
         new TargetSurface("Page/Manuscript/Route", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), RouteMap.RouteSurfaces.Route) { State = "route" },

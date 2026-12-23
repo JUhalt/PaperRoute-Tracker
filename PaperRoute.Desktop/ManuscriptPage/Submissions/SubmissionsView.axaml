@@ -134,6 +134,12 @@
                            Text="{Binding PortalMessage}"
                            IsVisible="{Binding HasPortalMessage}"
                            AutomationProperties.LiveSetting="Assertive" />
+                <!-- View Submission Packets... (SubmissionDetailsForm.vb:501-520, PACKETS). -->
+                <Button x:Name="ViewPacketsButton" Margin="0,8,0,0"
+                        Content="{x:Static vm:SubmissionsSection.ViewPacketsText}"
+                        Command="{Binding ViewPacketsCommand}"
+                        AutomationProperties.Name="{x:Static vm:SubmissionsSection.ViewPacketsName}"
+                        AutomationProperties.AutomationId="Manuscript.Submissions.ViewPackets" />
 
                 <!-- The revision deadline (EditManuscriptForm.vb:2426-2620), beside the latest submission's dates. -->
                 <Grid x:Name="DeadlineRow" ColumnDefinitions="Auto,*,Auto" Margin="0,8,0,0" IsVisible="{Binding ShowsDeadline}">
@@ -164,12 +170,24 @@
                                 Content="{x:Static vm:DeadlineEditor.SetDeadlineText}"
                                 IsChecked="{Binding IsSet, Mode=TwoWay}"
                                 AutomationProperties.AutomationId="Manuscript.Submissions.DeadlineSet" />
-                      <CalendarDatePicker x:Name="DeadlineDateBox"
-                                          SelectedDate="{Binding Date, Mode=TwoWay}"
-                                          IsVisible="{Binding IsSet}"
-                                          AutomationProperties.Name="{x:Static vm:DeadlineEditor.DateName}"
-                                          AutomationProperties.AutomationId="Manuscript.Submissions.DeadlineDate" />
+                      <shared:TypedDateBox x:Name="DeadlineDateBox"
+                                           Typed="{Binding DateTyped}"
+                                           SelectedDate="{Binding Date, Mode=TwoWay}"
+                                           IsVisible="{Binding IsSet}"
+                                           AutomationProperties.Name="{x:Static vm:DeadlineEditor.DateName}"
+                                           AutomationProperties.HelpText="{Binding DateTyped.Problem}"
+                                           AutomationProperties.AutomationId="Manuscript.Submissions.DeadlineDate" />
                     </WrapPanel>
+                    <TextBlock x:Name="DeadlineDateProblem" Classes="submissions-problem"
+                               Text="{Binding DateTyped.Problem}"
+                               AutomationProperties.LiveSetting="Assertive">
+                      <TextBlock.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                          <Binding Path="IsSet" />
+                          <Binding Path="DateTyped.HasProblem" />
+                        </MultiBinding>
+                      </TextBlock.IsVisible>
+                    </TextBlock>
                     <StackPanel Classes="submissions-editor-buttons">
                       <Button x:Name="DeadlineCancel" Content="{x:Static vm:DeadlineEditor.CancelText}" Command="{Binding CancelCommand}"
                               AutomationProperties.AutomationId="Manuscript.Submissions.DeadlineCancel" />
@@ -275,10 +293,16 @@
                     <TextBlock x:Name="SubmittedLabel" Grid.Row="2" Grid.Column="0" Classes="submissions-label"
                                Text="{x:Static vm:SubmissionEditor.SubmittedLabel}" />
                     <StackPanel Grid.Row="2" Grid.Column="1" Classes="submissions-field">
-                      <CalendarDatePicker x:Name="SubmittedBox"
-                                          SelectedDate="{Binding SubmittedDate, Mode=TwoWay}"
-                                          AutomationProperties.Name="{x:Static vm:SubmissionEditor.SubmittedLabel}"
-                                          AutomationProperties.AutomationId="Manuscript.Submissions.Submitted" />
+                      <shared:TypedDateBox x:Name="SubmittedBox"
+                                           Typed="{Binding SubmittedTyped}"
+                                           SelectedDate="{Binding SubmittedDate, Mode=TwoWay}"
+                                           AutomationProperties.Name="{x:Static vm:SubmissionEditor.SubmittedLabel}"
+                                           AutomationProperties.HelpText="{Binding SubmittedTyped.Problem}"
+                                           AutomationProperties.AutomationId="Manuscript.Submissions.Submitted" />
+                      <TextBlock x:Name="SubmittedProblem" Classes="submissions-problem"
+                                 Text="{Binding SubmittedTyped.Problem}"
+                                 IsVisible="{Binding SubmittedTyped.HasProblem}"
+                                 AutomationProperties.LiveSetting="Assertive" />
                     </StackPanel>
 
                     <TextBlock x:Name="PortalLabel" Grid.Row="3" Grid.Column="0" Classes="submissions-label"
@@ -297,17 +321,31 @@
 
                     <TextBlock x:Name="FollowUpLabel" Grid.Row="4" Grid.Column="0" Classes="submissions-label"
                                Text="{x:Static vm:SubmissionEditor.FollowUpLabel}" />
-                    <WrapPanel Grid.Row="4" Grid.Column="1" Classes="submissions-follow-up">
-                      <CheckBox x:Name="FollowUpBox" Classes="submissions-choice"
-                                Content="{x:Static vm:SubmissionEditor.RemindText}"
-                                IsChecked="{Binding RemindFollowUp, Mode=TwoWay}"
-                                AutomationProperties.AutomationId="Manuscript.Submissions.RemindFollowUp" />
-                      <CalendarDatePicker x:Name="FollowUpDateBox"
-                                          SelectedDate="{Binding FollowUpDate, Mode=TwoWay}"
-                                          IsVisible="{Binding RemindFollowUp}"
-                                          AutomationProperties.Name="{x:Static vm:SubmissionEditor.FollowUpDateName}"
-                                          AutomationProperties.AutomationId="Manuscript.Submissions.FollowUpDate" />
-                    </WrapPanel>
+                    <StackPanel Grid.Row="4" Grid.Column="1">
+                      <WrapPanel Classes="submissions-follow-up">
+                        <CheckBox x:Name="FollowUpBox" Classes="submissions-choice"
+                                  Content="{x:Static vm:SubmissionEditor.RemindText}"
+                                  IsChecked="{Binding RemindFollowUp, Mode=TwoWay}"
+                                  AutomationProperties.AutomationId="Manuscript.Submissions.RemindFollowUp" />
+                        <shared:TypedDateBox x:Name="FollowUpDateBox"
+                                             Typed="{Binding FollowUpTyped}"
+                                             SelectedDate="{Binding FollowUpDate, Mode=TwoWay}"
+                                             IsVisible="{Binding RemindFollowUp}"
+                                             AutomationProperties.Name="{x:Static vm:SubmissionEditor.FollowUpDateName}"
+                                             AutomationProperties.HelpText="{Binding FollowUpTyped.Problem}"
+                                             AutomationProperties.AutomationId="Manuscript.Submissions.FollowUpDate" />
+                      </WrapPanel>
+                      <TextBlock x:Name="FollowUpProblem" Classes="submissions-problem"
+                                 Text="{Binding FollowUpTyped.Problem}"
+                                 AutomationProperties.LiveSetting="Assertive">
+                        <TextBlock.IsVisible>
+                          <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="RemindFollowUp" />
+                            <Binding Path="FollowUpTyped.HasProblem" />
+                          </MultiBinding>
+                        </TextBlock.IsVisible>
+                      </TextBlock>
+                    </StackPanel>
 
                     <TextBlock x:Name="NotesLabel" Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" Classes="submissions-notes-label"
                                Text="{x:Static vm:SubmissionEditor.NotesLabel}" />

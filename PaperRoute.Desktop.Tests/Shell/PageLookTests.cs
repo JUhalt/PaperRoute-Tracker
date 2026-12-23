@@ -487,10 +487,9 @@ public sealed class PageLookTests : StorageCheckedTests
         Assert.IsGreaterThan(104, wide[3], "So does the target journal.");
         Assert.AreEqual(171, wide[4], "The route stops at its widest text.");
         Assert.AreEqual(94, wide[6], "So do the tags.");
-        double[] narrow = At(700);
-        Assert.AreEqual(220, narrow[0], "The titles keep their least width.");
-        Assert.IsLessThan(104, narrow[3], "The others shrink together.");
-        Assert.AreEqual(98, narrow[1], "A fitted column keeps its width.");
+        CollectionAssert.AreEqual(new double[] { 220, 98, 82, 104, 70, 100, 45, 98 }, At(700), "In a narrow table the titles keep their least width and every heading is whole.");
+        Assert.AreEqual(817, widths.LeastTotal, "Under this width the table scrolls sideways.");
+        CollectionAssert.AreEqual(At(700), At(817), "At this width nothing scrolls, and nothing is wider yet.");
         widths.SetNeeds(headings, [200, 98, 82, 90, 60, 100, 40, 35]);
         Assert.AreEqual(1600, At(1600).Sum(), "What no text needs goes to the titles.");
     }

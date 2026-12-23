@@ -66,6 +66,11 @@ public static class ReminderEditWords
 
     public const string UnsavedNotice = "Your reminder is not saved. Save it, or discard it, before you go on.";
 
+    // The same for a new date picked or typed in Postpone's choices.
+    public const string UnsavedDateKey = "Deadlines.UnsavedDate";
+
+    public const string UnsavedDateNotice = "Your new date is not saved. Save it, or discard it, before you go on.";
+
     public const string SaveAction = "Save";
 
     public const string DiscardAction = "Discard";

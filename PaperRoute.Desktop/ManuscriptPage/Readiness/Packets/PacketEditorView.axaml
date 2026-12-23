@@ -1,0 +1,127 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Readiness.Packets"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Readiness.Packets.PacketEditorView"
+             x:DataType="vm:PacketEditor">
+  <!--
+    New / Edit Submission Packet (SubmissionPacketEditForm.vb) in place of
+    the packet lists (#428, build 13, PACKETS; target map row 82): the
+    heading, 1.0.x's intro, its fields in its order (Packet name, Exact
+    manuscript version, Readiness profile, Real journal submission, Revision
+    round, Notes), what its check or the core refused, then Cancel and the
+    button that keeps the packet. Enter keeps it and Esc cancels it, as the
+    window's AcceptButton and CancelButton did (PacketEditorView.axaml.cs).
+  -->
+  <StackPanel x:Name="PacketEditorPanel">
+    <TextBlock x:Name="PacketEditorHeading" Classes="submissions-heading" Text="{Binding Heading}"
+               AutomationProperties.HeadingLevel="3" />
+    <TextBlock x:Name="PacketEditorIntro" Classes="submissions-info" Text="{x:Static vm:PacketTexts.EditorIntro}" />
+    <Grid x:Name="PacketFields" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+
+      <TextBlock x:Name="PacketNameLabel" Grid.Row="0" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:PacketTexts.NameLabel}" />
+      <StackPanel Grid.Row="0" Grid.Column="1" Classes="submissions-field">
+        <TextBox x:Name="PacketNameBox"
+                 Text="{Binding Name, Mode=TwoWay}"
+                 PlaceholderText="{x:Static vm:PacketTexts.NamePrompt}"
+                 AutomationProperties.Name="{x:Static vm:PacketTexts.NameLabel}"
+                 AutomationProperties.LabeledBy="{Binding #PacketNameLabel}"
+                 AutomationProperties.AutomationId="Manuscript.Packets.Name" />
+      </StackPanel>
+
+      <TextBlock x:Name="PacketVersionBoxLabel" Grid.Row="1" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:PacketTexts.VersionLabel}" />
+      <StackPanel Grid.Row="1" Grid.Column="1" Classes="submissions-field">
+        <ComboBox x:Name="PacketVersionBox" HorizontalAlignment="Stretch"
+                  ItemsSource="{Binding Versions}"
+                  SelectedItem="{Binding SelectedVersion, Mode=TwoWay}"
+                  AutomationProperties.Name="{x:Static vm:PacketTexts.VersionLabel}"
+                  AutomationProperties.LabeledBy="{Binding #PacketVersionBoxLabel}"
+                  AutomationProperties.AutomationId="Manuscript.Packets.Version">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:PacketLinkChoice">
+              <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
+
+      <TextBlock x:Name="PacketProfileBoxLabel" Grid.Row="2" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:PacketTexts.ProfileLabel}" />
+      <StackPanel Grid.Row="2" Grid.Column="1" Classes="submissions-field">
+        <ComboBox x:Name="PacketProfileBox" HorizontalAlignment="Stretch"
+                  ItemsSource="{Binding Profiles}"
+                  SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
+                  AutomationProperties.Name="{x:Static vm:PacketTexts.ProfileLabel}"
+                  AutomationProperties.LabeledBy="{Binding #PacketProfileBoxLabel}"
+                  AutomationProperties.AutomationId="Manuscript.Packets.Profile">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:PacketLinkChoice">
+              <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
+
+      <TextBlock x:Name="PacketSubmissionBoxLabel" Grid.Row="3" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:PacketTexts.SubmissionLabel}" />
+      <StackPanel Grid.Row="3" Grid.Column="1" Classes="submissions-field">
+        <ComboBox x:Name="PacketSubmissionBox" HorizontalAlignment="Stretch"
+                  ItemsSource="{Binding Submissions}"
+                  SelectedItem="{Binding SelectedSubmission, Mode=TwoWay}"
+                  AutomationProperties.Name="{x:Static vm:PacketTexts.SubmissionLabel}"
+                  AutomationProperties.LabeledBy="{Binding #PacketSubmissionBoxLabel}"
+                  AutomationProperties.AutomationId="Manuscript.Packets.Submission">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:PacketLinkChoice">
+              <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
+
+      <TextBlock x:Name="PacketRoundLabel" Grid.Row="4" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:PacketTexts.RoundLabel}" />
+      <StackPanel Grid.Row="4" Grid.Column="1" Classes="submissions-field">
+        <NumericUpDown x:Name="PacketRoundBox" Width="140" HorizontalAlignment="Left"
+                       Value="{Binding Round, Mode=TwoWay}"
+                       Minimum="0" Maximum="2147483647" Increment="1" FormatString="0"
+                       IsEnabled="{Binding HasSubmission}"
+                       AutomationProperties.Name="{x:Static vm:PacketTexts.RoundLabel}"
+                       AutomationProperties.HelpText="{x:Static vm:PacketTexts.RoundHelp}"
+                       AutomationProperties.AutomationId="Manuscript.Packets.Round" />
+        <TextBlock x:Name="PacketRoundHelp" Classes="submissions-info" Text="{x:Static vm:PacketTexts.RoundHelp}" />
+      </StackPanel>
+
+      <TextBlock x:Name="PacketNotesLabel" Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" Classes="submissions-notes-label"
+                 Text="{x:Static vm:PacketTexts.NotesLabel}" />
+      <TextBox x:Name="PacketNotesBox" Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="2" Classes="submissions-notes"
+               Text="{Binding Notes, Mode=TwoWay}"
+               PlaceholderText="{x:Static vm:PacketTexts.PacketNotesPrompt}"
+               AcceptsReturn="True"
+               TextWrapping="Wrap"
+               AutomationProperties.Name="{x:Static vm:PacketTexts.NotesLabel}"
+               AutomationProperties.LabeledBy="{Binding #PacketNotesLabel}"
+               AutomationProperties.AutomationId="Manuscript.Packets.Notes" />
+    </Grid>
+
+    <TextBlock x:Name="PacketEditorProblem" Classes="submissions-problem" Margin="0,0,0,8"
+               Text="{Binding Problem}"
+               IsVisible="{Binding HasProblem}"
+               AutomationProperties.LiveSetting="Assertive" />
+    <StackPanel Classes="submissions-editor-buttons">
+      <Button x:Name="PacketEditorCancel" Content="{x:Static vm:PacketTexts.Cancel}" Command="{Binding CancelCommand}"
+              AutomationProperties.AutomationId="Manuscript.Packets.PacketEditorCancel" />
+      <Button x:Name="PacketEditorSave" Classes="primary" Content="{Binding SaveText}" Command="{Binding SaveCommand}"
+              ToolTip.Tip="{Binding WhyNoWrite}"
+              ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+              ToolTip.ShowOnDisabled="True"
+              AutomationProperties.HelpText="{Binding UnfinishedProblem}"
+              AutomationProperties.AutomationId="Manuscript.Readiness.Packets.Editor" />
+    </StackPanel>
+    <TextBlock x:Name="PacketEditorUnfinished" Classes="submissions-problem"
+               Text="{Binding UnfinishedProblem}"
+               IsVisible="{Binding HasUnfinishedProblem}"
+               AutomationProperties.LiveSetting="Assertive" />
+  </StackPanel>
+</UserControl>

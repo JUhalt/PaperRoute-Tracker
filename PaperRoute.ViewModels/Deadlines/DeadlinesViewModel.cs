@@ -281,7 +281,7 @@ public sealed partial class DeadlinesViewModel : ObservableObject, IPage
     internal async Task ApplyPostponeAsync(DeadlinePostponeViewModel choices)
     {
         choices.WhyOff = LibraryWrites.WhyNotNow(_services);
-        if (!choices.CanApply)
+        if (!choices.CanApply || !choices.TakePicked())
         {
             return;
         }
@@ -309,6 +309,7 @@ public sealed partial class DeadlinesViewModel : ObservableObject, IPage
     private void ClosePostpone(bool notify)
     {
         DeadlineRowViewModel? row = Rows.FirstOrDefault(candidate => candidate.Postpone is not null);
+        WithdrawUnsavedDate();
         _postponing = null;
         _postponingKey = null;
         if (row is null)
@@ -370,11 +371,12 @@ public sealed partial class DeadlinesViewModel : ObservableObject, IPage
             {
                 UpdateAction(action);
             }
+        }
 
-            if (row.Postpone is { } choices)
-            {
-                choices.WhyOff = LibraryWrites.WhyNotNow(_services);
-            }
+        // The open date choices, their row shown or hidden.
+        if (_postponing is { } choices)
+        {
+            choices.WhyOff = LibraryWrites.WhyNotNow(_services);
         }
 
         UpdateReminderStates();
@@ -487,13 +489,17 @@ public sealed partial class DeadlinesViewModel : ObservableObject, IPage
             stop.IsCurrent = true;
         }
 
-        // The date choices stay open on their row's record; they close when it is gone.
+        // The date choices stay open on their row's record; they close when it
+        // is gone. Another date picked or typed is kept, unseen, while a chip
+        // or the filter hides its row, as a reminder's editor with changes is
+        // (KeepRowPanels).
         if (_postponingKey is not null && rows.FirstOrDefault(row => row.Key == _postponingKey) is { } postponed && _postponing is not null)
         {
             postponed.Postpone = _postponing;
         }
-        else
+        else if (_postponing is not { IsEdited: true } || !open.Any(item => DeadlineRowViewModel.KeyOf(item) == _postponingKey))
         {
+            WithdrawUnsavedDate();
             _postponing = null;
             _postponingKey = null;
         }

@@ -186,7 +186,7 @@ public sealed class RailLookWindowTests : StorageCheckedTests
             string.Join(Environment.NewLine, seen));
     }
 
-    // Work Offline from the Online button's context menu, opened with
+    // Work Offline from the Online button's menu, opened with
     // Shift+F10 from the keyboard: checked while on, today's tooltip, and a
     // choice that turns the gate offline and back.
     [TestMethod]
@@ -197,17 +197,15 @@ public sealed class RailLookWindowTests : StorageCheckedTests
         {
             using BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light);
             Button online = Item<Button>(board.Window, "Rail.Online");
-            ContextMenu menu = online.ContextMenu ?? throw new AssertFailedException("The Online button has no menu.");
+            MenuFlyout menu = online.Flyout as MenuFlyout ?? throw new AssertFailedException("The Online button has no menu.");
             var found = new List<string>();
             foreach (bool turnOn in new[] { true, false })
             {
                 online.Focus(NavigationMethod.Tab);
                 board.Press(Key.F10, RawInputModifiers.Shift);
-                MenuItem item = menu.Items.OfType<MenuItem>().Single();
+                MenuItem item = menu.Items.OfType<MenuItem>().First();
                 found.Add($"menu open {menu.IsOpen}, \"{AutomationProperties.GetName(item)}\" ({AutomationProperties.GetAutomationId(item)}) checked {item.IsChecked}, tip \"{ToolTip.GetTip(item)}\"");
-                item.Command!.Execute(null);
-                menu.Close();
-                Dispatcher.UIThread.RunJobs();
+                board.Press(Key.Enter);
                 BoardWindow.WaitFor(() => OnlineAccess.IsWorkingOffline == turnOn, TimeSpan.FromSeconds(10));
                 found.Add($"offline {OnlineAccess.IsWorkingOffline}, button \"{AutomationProperties.GetName(online)}\", checked {item.IsChecked}, notice \"{board.Shell.Notice}\"");
             }
@@ -360,7 +358,7 @@ public sealed class RailLookWindowTests : StorageCheckedTests
             "Rail.Deadlines" => "Deadlines \"Deadlines (Ctrl+4)\"",
             "Rail.Insights" => "Insights \"Insights (Ctrl+5)\"",
             "Rail.ImportExport" => "Import & Export \"Import & Export (Ctrl+6)\"",
-            "Rail.Online" => "Online \"Online: PaperRoute goes online for the features listed in Online services. Choose to review Online services.\"",
+            "Rail.Online" => "Online \"Online: PaperRoute goes online for the features listed in Online services. Choose to work offline or review Online services.\"",
             "Rail.Settings" => "Settings \"Settings\"",
             _ => "Help \"User Guide (F1)\"",
         }));

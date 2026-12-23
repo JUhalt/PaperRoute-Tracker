@@ -72,6 +72,7 @@ public sealed partial class OverviewSection
             {
                 _shortlist?.LinkEditorChanged();
                 _revisionDeadline?.Refresh();
+                _frame.OverviewEditorChanged();
             }
         };
         return card;

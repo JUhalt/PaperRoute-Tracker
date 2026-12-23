@@ -48,9 +48,10 @@ public sealed record LinksFocusRequest(Guid? RowId, LinksFocus Part);
 //
 // One editor is open at a time, as today's window was modal: while the link
 // editor is open, and while the Overview's revision deadline editor, the
-// shortlist's editor or an editor of the Submissions section is open, Add
-// Link, Edit and Delete are off; while the link editor is open, the deadline's
-// and the shortlist's are (OverviewSection.IsEditingLink). While the library cannot be written now
+// shortlist's editor or an editor of the Submissions or Readiness & Packets
+// section is open, Add Link, Edit and Delete are off; while the link editor
+// is open, the deadline's, the shortlist's and the Readiness & Packets
+// section's are (OverviewSection.IsEditingLink). While the library cannot be written now
 // (read-only, a save writes, library work runs) they are off and the line
 // under the buttons says why (LibraryWrites, the section's WhyNoWrite). Open
 // writes nothing and stays on.
@@ -172,10 +173,12 @@ public sealed partial class ManuscriptLinks : ObservableObject
     private IReadOnlyList<LinkField> Fields { get; }
 
     // Another editor of the page is open: the Overview's revision deadline
-    // editor or its shortlist's, or one of the Submissions section's (its
-    // list is off then).
+    // editor or its shortlist's, one of the Submissions section's (its list
+    // is off then), or one of the Readiness & Packets section's: a
+    // requirement's notes, a packet's or a packet file's (PACKETS). The
+    // Submissions section says when one of those opens or closes too.
     private bool OtherEditorOpen =>
-        _section.IsEditingRevisionDeadline || _shortlist is { IsEditing: true } || _submissions is { IsListEnabled: false };
+        _section.IsEditingRevisionDeadline || _shortlist is { IsEditing: true } || _submissions is { IsListEnabled: false } || _frame.IsReadinessEditing;
 
     // After the copy's Changed, a load, a discard or a save: the boxes, and
     // the rows by id.
