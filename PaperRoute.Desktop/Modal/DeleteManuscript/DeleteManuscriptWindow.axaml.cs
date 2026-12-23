@@ -32,7 +32,7 @@ public partial class DeleteManuscriptWindow : Window
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(title);
         var window = new DeleteManuscriptWindow(new DeleteManuscriptViewModel(title));
-        return await window.ShowDialog<bool>(owner);
+        return await Shell.KeyboardReturn.Of(owner).After(() => window.ShowDialog<bool>(owner));
     }
 
     protected override void OnOpened(EventArgs e)

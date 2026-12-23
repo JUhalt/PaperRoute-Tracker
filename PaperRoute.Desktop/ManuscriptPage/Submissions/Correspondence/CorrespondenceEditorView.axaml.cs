@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions.Correspondence;
 
 namespace PaperRoute.Desktop.ManuscriptPage.Submissions.Correspondence;
@@ -94,8 +95,13 @@ public partial class CorrespondenceEditorView : UserControl
         };
         if (target.IsEffectivelyVisible && target.IsEffectivelyEnabled)
         {
-            target.BringIntoView();
-            target.Focus(NavigationMethod.Tab);
+            StoppedSave.Show(this, target, part switch
+            {
+                CorrespondenceEditorFocus.Title => "CorrespondenceTitleProblem",
+                CorrespondenceEditorFocus.File => "CorrespondenceFileProblem",
+                CorrespondenceEditorFocus.Source => "CorrespondenceSourceProblem",
+                _ => "CorrespondenceUnfinished",
+            });
         }
     }
 

@@ -13,7 +13,16 @@ namespace PaperRoute.Desktop.Shell;
 // dialog's member in IWindowDialogs under the same line there.
 public sealed class WindowDialogs(Window owner) : IWindowDialogs
 {
-    public Window Owner { get; } = owner ?? throw new ArgumentNullException(nameof(owner));
+    public Window Owner { get; } = Followed(owner);
+
+    // The keyboard goes back where it was after each of these windows
+    // (KeyboardReturn), which follows it from here on.
+    private static Window Followed(Window owner)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        _ = KeyboardReturn.Of(owner);
+        return owner;
+    }
 
     // The owned question window (QuestionWindow), with the question's
     // caption, text, choices, default and cancel.
@@ -67,7 +76,7 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
             return null;
         }
 
-        Avalonia.Platform.Storage.IStorageFile? file = await Owner.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        Avalonia.Platform.Storage.IStorageFile? file = await KeyboardReturn.Of(Owner).SaveFileAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
         {
             Title = BackupPickerTitle,
             SuggestedFileName = suggestedName,
@@ -86,7 +95,7 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
             return null;
         }
 
-        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await Owner.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await KeyboardReturn.Of(Owner).OpenFilesAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
         {
             Title = RestorePickerTitle,
             AllowMultiple = false,
@@ -104,7 +113,7 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
             return false;
         }
 
-        bool yes = await new PaperRoute.Desktop.Startup.RestoreConfirmationWindow(confirmation).ShowDialog<bool>(Owner);
+        bool yes = await KeyboardReturn.Of(Owner).After(() => new PaperRoute.Desktop.Startup.RestoreConfirmationWindow(confirmation).ShowDialog<bool>(Owner));
         return yes && confirmation.IsConfirmed;
     }
 
@@ -119,7 +128,7 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
             return null;
         }
 
-        Avalonia.Platform.Storage.IStorageFile? file = await Owner.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        Avalonia.Platform.Storage.IStorageFile? file = await KeyboardReturn.Of(Owner).SaveFileAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
         {
             Title = ViewModels.Deadlines.Reminders.ReminderEditWords.PickerTitle,
             SuggestedFileName = suggestedName,
@@ -149,7 +158,7 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
             return null;
         }
 
-        Avalonia.Platform.Storage.IStorageFile? file = await Owner.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        Avalonia.Platform.Storage.IStorageFile? file = await KeyboardReturn.Of(Owner).SaveFileAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
         {
             Title = ViewModels.ManuscriptPage.Submissions.Responses.ResponseTexts.PickerTitle,
             SuggestedFileName = suggestedName,
@@ -187,7 +196,7 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
             return null;
         }
 
-        Avalonia.Platform.Storage.IStorageFile? file = await Owner.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        Avalonia.Platform.Storage.IStorageFile? file = await KeyboardReturn.Of(Owner).SaveFileAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
         {
             Title = picker.Title,
             SuggestedFileName = picker.SuggestedName,
@@ -218,7 +227,7 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
             return null;
         }
 
-        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await Owner.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await KeyboardReturn.Of(Owner).OpenFilesAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
         {
             Title = ViewModels.ManuscriptPage.Submissions.Correspondence.CorrespondenceTexts.BrowsePickerTitle,
             AllowMultiple = false,
@@ -245,7 +254,7 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
             return [];
         }
 
-        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await Owner.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await KeyboardReturn.Of(Owner).OpenFilesAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
         {
             Title = title,
             AllowMultiple = true,
@@ -269,7 +278,7 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
             return null;
         }
 
-        Avalonia.Platform.Storage.IStorageFile? file = await Owner.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        Avalonia.Platform.Storage.IStorageFile? file = await KeyboardReturn.Of(Owner).SaveFileAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
         {
             Title = title,
             SuggestedFileName = suggestedName,

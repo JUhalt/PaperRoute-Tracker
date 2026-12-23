@@ -47,7 +47,7 @@ public sealed class WindowAboutPlatform : IAboutPlatform
     // today's SaveFileDialog does by default.
     public async Task<string?> ChooseReportFileAsync(string suggestedName)
     {
-        IStorageFile? file = await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        IStorageFile? file = await Shell.KeyboardReturn.Of(_window).SaveFileAsync(new FilePickerSaveOptions
         {
             Title = DiagnosticsSectionViewModel.PickerTitle,
             SuggestedFileName = suggestedName,

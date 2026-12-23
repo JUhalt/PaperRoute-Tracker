@@ -198,6 +198,11 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
     // something typed in it (text not in the working copy yet).
     public bool HasPendingInput() => _pending is not null || HasFormInput;
 
+    // A form not added yet, or a new row with something on it and no author;
+    // Save drops a new row with nothing on it (ApplyPending).
+    public bool HasUnkeptInput() =>
+        HasFormInput || (_pending is not null && Editor is { HasContent: true } open && ReferenceEquals(open.Row, _pending));
+
     // Save (step 3): a pending row with nothing chosen on it is dropped; one
     // with something chosen stays, and is a problem (Problems). An editor on
     // a row of the copy closes, its affiliations written as Done writes them.
@@ -458,6 +463,7 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
     {
         if (editor.Row.Key is not AuthorKey key)
         {
+            PendingChanged?.Invoke(this, EventArgs.Empty);
             return true;
         }
 
@@ -475,6 +481,7 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
     {
         if (editor.Row.Key is not AuthorKey key)
         {
+            PendingChanged?.Invoke(this, EventArgs.Empty);
             return true;
         }
 

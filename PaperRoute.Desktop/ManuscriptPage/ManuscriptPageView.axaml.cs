@@ -32,13 +32,18 @@ public partial class ManuscriptPageView : UserControl
     private IInputElement? _lastFocused;
     private IInputElement? _focusedWhenHidden;
 
+    // The control last worked in: the last of this view with the keyboard
+    // but the Back link, and whether it showed the keyboard's ring.
+    private IInputElement? _workedIn;
+    private bool _workedInShown;
+
     public ManuscriptPageView()
     {
         InitializeComponent();
         Body.AddHandler(KeyDownEvent, OnBlockedInput, RoutingStrategies.Tunnel, handledEventsToo: false);
         Body.AddHandler(KeyUpEvent, OnBlockedInput, RoutingStrategies.Tunnel, handledEventsToo: false);
         Body.AddHandler(TextInputEvent, OnBlockedText, RoutingStrategies.Tunnel, handledEventsToo: false);
-        AddHandler(GotFocusEvent, (_, e) => _lastFocused = e.Source as IInputElement, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(GotFocusEvent, OnGotFocus, RoutingStrategies.Bubble, handledEventsToo: true);
         Discard.Click += (_, _) => Dispatcher.UIThread.Post(KeepTheKeyboardShown);
     }
 
@@ -139,9 +144,37 @@ public partial class ManuscriptPageView : UserControl
         return title is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } && title.Focus(showFocus ? NavigationMethod.Tab : NavigationMethod.Unspecified);
     }
 
+    // The page stays after a question that a click asked, on the rail, on
+    // Back or on another control outside the section: the keyboard goes back
+    // to the control last worked in, so typing goes on there. False when no
+    // such control is shown, or when the keyboard itself went to the control
+    // that asked, where it stays.
+    internal bool ReturnToWork(IInputElement? asked)
+    {
+        if (asked is StyledElement element && element.Classes.Contains(":focus-visible")
+            || (asked is not null && Within(asked) && !ReferenceEquals(asked, BackLink))
+            || _workedIn is not { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } worked
+            || !Within(worked))
+        {
+            return false;
+        }
+
+        return worked.Focus(_workedInShown ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+    }
+
     // The section shown's tab, which takes the keyboard on arrival.
     public TabStripItem? SelectedTab() =>
         SectionTabs.GetVisualDescendants().OfType<TabStripItem>().FirstOrDefault(item => item.IsSelected);
+
+    private void OnGotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        _lastFocused = e.Source as IInputElement;
+        if (_lastFocused is not null && !ReferenceEquals(_lastFocused, BackLink))
+        {
+            _workedIn = _lastFocused;
+            _workedInShown = e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional;
+        }
+    }
 
     private void OnFrameChanged(object? sender, PropertyChangedEventArgs e)
     {

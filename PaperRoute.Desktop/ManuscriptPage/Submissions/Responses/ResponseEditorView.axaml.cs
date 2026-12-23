@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions.Responses;
 
 namespace PaperRoute.Desktop.ManuscriptPage.Submissions.Responses;
@@ -101,11 +102,14 @@ public partial class ResponseEditorView : UserControl
             ResponseEditorFocus.Save => "ResponseSave",
             _ => "ResponseDecisionBox",
         };
-        if (Named(name) is { } target)
+        StoppedSave.Show(this, Named(name), part switch
         {
-            target.BringIntoView();
-            target.Focus(NavigationMethod.Tab);
-        }
+            ResponseEditorFocus.Round => "ResponseRoundProblem",
+            ResponseEditorFocus.Reviewer => "ResponseReviewerProblem",
+            ResponseEditorFocus.Comment => "ResponseCommentProblem",
+            ResponseEditorFocus.Save => "ResponseUnfinished",
+            _ => "ResponseDecisionProblem",
+        });
     }
 
     // The visible, enabled control of that name in this view.

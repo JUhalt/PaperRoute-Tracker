@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.ViewModels.ManuscriptPage.Authors;
 
 namespace PaperRoute.Desktop.ManuscriptPage.Authors;
@@ -165,7 +166,13 @@ public partial class AuthorsView : UserControl
             AuthorFocus.NewAffiliationButton => Find("NewAffiliationButton", editor),
             _ => null,
         };
-        target?.Focus(NavigationMethod.Tab);
+        StoppedSave.Show(this, target, request.Part switch
+        {
+            AuthorFocus.Person => ["PersonProblem"],
+            AuthorFocus.NewPerson => ["PersonUnfinished"],
+            AuthorFocus.NewAffiliation => ["AffiliationUnfinished"],
+            _ => [],
+        });
     }
 
     // The control of that name whose data context is the one given.

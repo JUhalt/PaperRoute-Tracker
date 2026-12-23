@@ -1,10 +1,13 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PaperRoute.Desktop.Platform;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.ViewModels.Journals;
 
 namespace PaperRoute.Desktop.Journals;
@@ -20,10 +23,17 @@ namespace PaperRoute.Desktop.Journals;
 // one-line box or on the check box keeps the row and Esc drops what was typed
 // in it, as the requirement and metric windows' own Save and Cancel did; the
 // keyboard goes to the row's first box when it opens, and back to the row (or
-// to Add Requirement or Add Metric) when it closes.
+// to Add Requirement or Add Metric) when it closes. After a save it is where
+// it was, though the rows are built anew.
 public partial class JournalsView : UserControl
 {
     private JournalsViewModel? _page;
+
+    // Where the keyboard was when a save began: the control, or for a
+    // button of a checklist or metric row its list, row and name, because the
+    // rows are built anew from the saved journal.
+    private Func<Control?>? _beforeSave;
+    private bool _beforeSaveShown;
 
     public JournalsView()
     {
@@ -66,6 +76,7 @@ public partial class JournalsView : UserControl
         {
             _page.ProblemShown -= OnProblemShown;
             _page.AddStarted -= OnAddStarted;
+            _page.PropertyChanged -= OnPageChanged;
             _page.Editor.Requirements.FocusRequested -= OnRequirementFocus;
             _page.Editor.Metrics.FocusRequested -= OnMetricFocus;
         }
@@ -75,6 +86,7 @@ public partial class JournalsView : UserControl
         {
             page.ProblemShown += OnProblemShown;
             page.AddStarted += OnAddStarted;
+            page.PropertyChanged += OnPageChanged;
             page.Editor.Requirements.FocusRequested += OnRequirementFocus;
             page.Editor.Metrics.FocusRequested += OnMetricFocus;
             GiveLauncher();
@@ -92,15 +104,81 @@ public partial class JournalsView : UserControl
 
     private void OnProblemShown(object? sender, string field)
     {
-        if (BoxFor(field) is { } box)
+        UpdateLayout();
+        StoppedSave.Show(this, BoxFor(field), LineFor(field));
+    }
+
+    // The line under a box, by the same names; an open row has one for all its boxes.
+    private static string LineFor(string field) => field switch
+    {
+        JournalRules.NameField => "NameProblem",
+        JournalRules.IssnsField => "IssnsProblem",
+        JournalRules.HomepageField => "HomepageProblem",
+        JournalRules.AimsScopeField => "AimsScopeProblem",
+        JournalRules.InstructionsField => "InstructionsProblem",
+        JournalRules.BoardField => "BoardProblem",
+        JournalRules.PortalField => "PortalProblem",
+        RequirementsEditor.ProblemField => "RequirementProblem",
+        _ => "MetricProblem",
+    };
+
+    // A save turns every button of the panel off and shows the saved journal
+    // once it has ended: the keyboard goes back to where it was.
+    private void OnPageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(JournalsViewModel.IsSaving) || _page is null)
         {
-            box.BringIntoView();
-            box.Focus(NavigationMethod.Tab);
+            return;
+        }
+
+        if (_page.IsSaving)
+        {
+            var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+            _beforeSaveShown = focused?.Classes.Contains(":focus-visible") == true;
+            _beforeSave = focused is not null && this.IsVisualAncestorOf(focused) ? PlaceOf(focused) : null;
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(ReturnAfterSave);
         }
     }
 
+    private void ReturnAfterSave()
+    {
+        Func<Control?>? place = _beforeSave;
+        _beforeSave = null;
+        if (place is null || !IsEffectivelyVisible || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not null)
+        {
+            return;
+        }
+
+        UpdateLayout();
+        if (place() is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } control)
+        {
+            control.Focus(_beforeSaveShown ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+        }
+    }
+
+    // How a control is found again after a save.
+    private Func<Control?> PlaceOf(Control control)
+    {
+        foreach (ItemsControl list in (ItemsControl[])[RequirementList, YourFactList, OpenFactList])
+        {
+            for (int index = 0; index < list.ItemCount; index++)
+            {
+                if (control.Name is { } name && list.ContainerFromIndex(index) is { } row && row.IsVisualAncestorOf(control))
+                {
+                    int at = index;
+                    return () => Named<Control>(list, at, name);
+                }
+            }
+        }
+
+        return () => control;
+    }
+
     private void OnAddStarted(object? sender, EventArgs e) =>
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => NameBox.Focus(NavigationMethod.Tab));
+        Dispatcher.UIThread.Post(() => NameBox.Focus(NavigationMethod.Tab));
 
     private void OnListKeyDown(object? sender, KeyEventArgs e)
     {
@@ -197,17 +275,30 @@ public partial class JournalsView : UserControl
         return null;
     }
 
-    private void OnRequirementFocus(object? sender, RequirementRow? row) =>
-        FocusLater(() => row is null ? AddRequirement
+    private void OnRequirementFocus(object? sender, RequirementRow? row)
+    {
+        int at = row is null || _page is null ? -1 : _page.Editor.Requirements.Rows.IndexOf(row);
+        FocusLater(
+            () => row is null ? AddRequirement
             : row.IsEditing ? Named<TextBox>(RequirementList, row, "RequirementTitleBox")
-            : (Control?)Named<Button>(RequirementList, row, "EditRequirement"));
+            : (Control?)Named<Button>(RequirementList, row, "EditRequirement"),
+            () => at < 0 ? AddRequirement : Named<Button>(RequirementList, at, "EditRequirement"),
+            LineFor(RequirementsEditor.ProblemField));
+    }
 
-    private void OnMetricFocus(object? sender, MetricRow? row) =>
-        FocusLater(() => row is null ? AddMetric
+    private void OnMetricFocus(object? sender, MetricRow? row)
+    {
+        bool yours = row is not { IsEnteredByYou: false };
+        int at = row is null || _page is null ? -1 : (yours ? _page.Editor.Metrics.YourRows : _page.Editor.Metrics.OpenRows).IndexOf(row);
+        FocusLater(
+            () => row is null ? AddMetric
             : row is { IsEditing: true, HasProblem: true } ? ProblemBox(row)
             : row.IsEditing ? (row.Fact is null ? Named<ComboBox>(YourFactList, row, "MetricBox") : Named<TextBox>(YourFactList, row, "MetricValueBox"))
             : row.IsEnteredByYou ? Named<Button>(YourFactList, row, "EditMetric")
-            : (Control?)Named<Button>(OpenFactList, row, "RemoveFact"));
+            : (Control?)Named<Button>(OpenFactList, row, "RemoveFact"),
+            () => at < 0 ? AddMetric : yours ? Named<Button>(YourFactList, at, "EditMetric") : Named<Button>(OpenFactList, at, "RemoveFact"),
+            LineFor(MetricsEditor.ProblemField));
+    }
 
     // The box of an open metric its problem is in.
     private TextBox? ProblemBox(MetricRow row) => Named<TextBox>(YourFactList, row, row.ProblemIn switch
@@ -219,16 +310,26 @@ public partial class JournalsView : UserControl
     });
 
     // Once laid out: the row's container exists, and a box just shown can
-    // take the keyboard; a control that is off gives it to Add.
-    private static void FocusLater(Func<Control?> find) =>
-        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    // take the keyboard. A row Save kept is built anew when the save has
+    // ended, so then it is found again by its place in the list.
+    private void FocusLater(Func<Control?> find, Func<Control?> again, string line) =>
+        Dispatcher.UIThread.Post(() =>
         {
-            if (find() is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } control)
+            if (_page is { IsSaving: true })
             {
-                control.BringIntoView();
-                control.Focus(NavigationMethod.Tab);
+                _beforeSave = again;
+                _beforeSaveShown = true;
+            }
+            else if ((find() ?? again()) is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } control)
+            {
+                StoppedSave.Show(this, control, line);
             }
         });
+
+    // A named control of the row at a place in the list.
+    private static T? Named<T>(ItemsControl list, int index, string name)
+        where T : Control =>
+        list.ContainerFromIndex(index)?.GetVisualDescendants().OfType<T>().FirstOrDefault(control => control.Name == name);
 
     // A named control in a row's container.
     private static T? Named<T>(ItemsControl list, object row, string name)

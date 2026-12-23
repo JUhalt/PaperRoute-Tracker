@@ -93,6 +93,11 @@ public sealed class ReportChoiceAutomationPeer : ListItemAutomationPeer, IToggle
 
     protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.CheckBox;
 
+    // The row is the check box, so nothing is inside it. The box and the
+    // title drawn in it are marked Raw (ReportPanelView.axaml), which Windows
+    // leaves out; macOS lists every child, and read each manuscript twice.
+    protected override IReadOnlyList<AutomationPeer>? GetChildrenCore() => [];
+
     private static ToggleState State(bool chosen) => chosen ? ToggleState.On : ToggleState.Off;
 
     private void OnOwnerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
