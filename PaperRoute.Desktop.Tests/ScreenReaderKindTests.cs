@@ -89,6 +89,24 @@ public sealed partial class ScreenReaderKindTests : StorageCheckedTests
         Assert.AreEqual(string.Join(Environment.NewLine, "CheckBox \"A Study Left Out\" Off, 0 inside", "CheckBox \"A Study Shown\" On, 0 inside"), found);
     }
 
+    // The same for every list of the app whose rows are check boxes: the
+    // peer that says so also says that nothing is inside it.
+    [TestMethod]
+    public void EveryRowThatIsACheckBoxHoldsNothing()
+    {
+        string source = Path.Combine(AppContext.BaseDirectory, "Source");
+        string[] peers = [.. Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories).Where(file => CheckBoxPeers().IsMatch(File.ReadAllText(file)))];
+        string[] missing =
+        [
+            .. peers
+                .Where(file => CheckBoxPeers().Count(File.ReadAllText(file)) != EmptyPeers().Count(File.ReadAllText(file)))
+                .Select(file => Path.GetFileName(file)),
+        ];
+
+        Assert.IsGreaterThanOrEqualTo(2, peers.Length, "The report's list and the Stage panel's were not found under " + source + ".");
+        Assert.AreEqual(string.Empty, string.Join(", ", missing), "macOS would read these rows twice.");
+    }
+
     // Today's number box names its two buttons Up and Down
     // (NumericUpDown's own names).
     [TestMethod]
@@ -116,6 +134,12 @@ public sealed partial class ScreenReaderKindTests : StorageCheckedTests
     // Every peer under one, as deep as they go.
     private static IEnumerable<AutomationPeer> Within(AutomationPeer peer) =>
         peer.GetChildren().SelectMany(child => Within(child).Prepend(child));
+
+    [GeneratedRegex(@"GetAutomationControlTypeCore\(\) => AutomationControlType\.CheckBox;", RegexOptions.CultureInvariant)]
+    private static partial Regex CheckBoxPeers();
+
+    [GeneratedRegex(@"GetChildrenCore\(\) => \[\];", RegexOptions.CultureInvariant)]
+    private static partial Regex EmptyPeers();
 
     [GeneratedRegex(@"<(?:\w+:)?(?:Shelf)?TabStrip(?:Item)?\s[^>]*>", RegexOptions.CultureInvariant)]
     private static partial Regex Strips();

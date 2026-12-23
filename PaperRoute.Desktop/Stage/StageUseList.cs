@@ -169,6 +169,11 @@ public sealed class StageUseAutomationPeer : ListItemAutomationPeer, IToggleProv
 
     protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.CheckBox;
 
+    // The row is the check box, so nothing is inside it: macOS lists every
+    // child, those marked Raw too, and would read each row twice (as the
+    // report's list, ReportChoiceAutomationPeer).
+    protected override IReadOnlyList<AutomationPeer>? GetChildrenCore() => [];
+
     private static ToggleState State(bool isChecked) => isChecked ? ToggleState.On : ToggleState.Off;
 
     private void OnOwnerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)

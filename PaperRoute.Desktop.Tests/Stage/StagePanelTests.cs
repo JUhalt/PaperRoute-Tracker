@@ -211,6 +211,7 @@ public sealed class StagePanelTests : StorageCheckedTests
         List<StageUseItem> items = [.. shown.Named<StageUseList>("ReviewList").GetVisualDescendants().OfType<StageUseItem>()];
         AutomationPeer first = ControlAutomationPeer.CreatePeerForElement(items[0]);
         Assert.AreEqual((AutomationControlType.CheckBox, "A Study, Field: Volume, Now: empty, New value: 12"), (first.GetAutomationControlType(), first.GetName()));
+        Assert.IsEmpty(first.GetChildren(), "macOS lists what is inside a row, so a row that is the check box holds nothing.");
         IToggleProvider toggle = first.GetProvider<IToggleProvider>()!;
         Assert.AreEqual(ToggleState.On, toggle.ToggleState);
         toggle.Toggle();
