@@ -78,9 +78,17 @@ public sealed class PageLookTests : StorageCheckedTests
             Dispatcher.UIThread.RunJobs();
             TextBlock line = NoticeStripViewTests.StatusLine(window.Window);
             Assert.IsTrue(Cut(line), "The status is longer than the line.");
-            Assert.AreEqual(status, ToolTip.GetTip(line), "The tooltip has the whole status.");
             Assert.IsTrue(ToolTip.GetServiceEnabled(line), "The tooltip shows.");
-            Assert.AreEqual(status, ControlAutomationPeer.CreatePeerForElement(line).GetName(), "A screen reader is given the whole status.");
+            ToolTip.SetIsOpen(line, true);
+            Dispatcher.UIThread.RunJobs();
+            var tip = ToolTip.GetTip(line) as TextBlock;
+            Assert.IsNotNull(tip, "The line has a tooltip.");
+            Assert.AreEqual(status, tip.Text, "The tooltip has the whole status.");
+            Assert.IsTrue(tip.IsEffectivelyVisible && !Cut(tip), "It shows whole.");
+            ToolTip.SetIsOpen(line, false);
+            AutomationPeer peer = ControlAutomationPeer.CreatePeerForElement(line);
+            Assert.AreEqual(status, peer.GetName(), "A screen reader is given the whole status.");
+            Assert.AreEqual(string.Empty, peer.GetHelpText() ?? string.Empty, "It is given it once.");
             return true;
         });
     }
