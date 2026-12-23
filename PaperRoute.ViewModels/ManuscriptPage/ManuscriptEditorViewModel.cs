@@ -419,6 +419,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
 
         _listening = false;
         CloseRouteReport(); // REPORT (#433, build 18): no report of this visit stays open
+        StopPacket(); // PACKETCHECK (#428, build 13): no packet's file is read for a page left
         _store.SaveStateChanged -= OnSaveStateChanged;
         _store.LibraryChanged -= OnLibraryChanged;
         if (_busy is not null)
@@ -435,6 +436,11 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         if (!IsSaving && !_asking && IsLibraryBusy)
         {
             return ValueTask.FromResult(!HasUnsavedWork);
+        }
+
+        if (IsReadingPacket)
+        {
+            return new ValueTask<bool>(StopPacketAndLeaveAsync()); // PACKETCHECK (#428, build 13)
         }
 
         return new ValueTask<bool>(ConfirmLeaveAsync(LeaveKind.Leave));

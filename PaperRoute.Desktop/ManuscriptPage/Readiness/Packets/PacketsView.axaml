@@ -14,9 +14,12 @@
     Edit, Remove and Open and the selected file's details. New Packet... and
     Edit put the packet's editor (PacketEditorView) in place of the lists;
     Add File... and a file's Edit put the file's (PacketFileEditorView) in
-    place of the files. Files dropped on the file list are asked about and
-    added. A double-click on a row edits it, as in 1.0.x; where the keyboard
-    goes is the view's code (PacketsView.axaml.cs).
+    place of the files. Under the file buttons is the integrity bar (Check
+    Files, Record Fingerprint, Stop while files are read, and its summary)
+    and Export Packet..., which puts the export panel (PacketExportView,
+    target map row 84) in place of the files too. Files dropped on the file
+    list are asked about and added. A double-click on a row edits it, as in
+    1.0.x; where the keyboard goes is the view's code (PacketsView.axaml.cs).
   -->
   <StackPanel x:Name="PacketsPart">
     <TextBlock x:Name="PacketsIntro" Classes="authors-info"
@@ -167,6 +170,47 @@
                     AutomationProperties.Name="{x:Static vm:PacketTexts.OpenFileName}"
                     AutomationProperties.AutomationId="Manuscript.Packets.OpenFile" />
           </WrapPanel>
+          <!-- The integrity bar (SubmissionPacketVaultForm.vb:147-171), and Export Packet... from the vault's footer. -->
+          <WrapPanel x:Name="PacketIntegrityButtons" Classes="overview-actions" Margin="0,0,0,6">
+            <Button x:Name="CheckFilesButton"
+                    Content="{x:Static vm:PacketTexts.CheckFiles}"
+                    Command="{Binding CheckFilesCommand}"
+                    ToolTip.Tip="{Binding WhyNoRead}"
+                    ToolTip.ServiceEnabled="{Binding WhyNoRead, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    ToolTip.ShowOnDisabled="True"
+                    AutomationProperties.Name="{x:Static vm:PacketTexts.CheckFilesName}"
+                    AutomationProperties.HelpText="{Binding WhyNoRead}"
+                    AutomationProperties.AutomationId="Manuscript.Packets.CheckFiles" />
+            <Button x:Name="RecordFingerprintButton"
+                    Content="{Binding RecordText}"
+                    Command="{Binding RecordFingerprintCommand}"
+                    ToolTip.Tip="{Binding WhyNoWrite}"
+                    ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    ToolTip.ShowOnDisabled="True"
+                    AutomationProperties.Name="{x:Static vm:PacketTexts.RecordName}"
+                    AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                    AutomationProperties.AutomationId="Manuscript.Packets.RecordFingerprint" />
+            <Button x:Name="StopCheckingButton"
+                    Content="{x:Static vm:PacketTexts.Stop}"
+                    Command="{Binding StopCheckingCommand}"
+                    IsVisible="{Binding IsChecking}"
+                    AutomationProperties.Name="{x:Static vm:PacketTexts.StopName}"
+                    AutomationProperties.AutomationId="Manuscript.Packets.StopChecking" />
+            <Button x:Name="ExportPacketButton"
+                    Content="{x:Static vm:PacketExportTexts.OpenText}"
+                    Command="{Binding ExportPacketCommand}"
+                    ToolTip.Tip="{Binding WhyNoRead}"
+                    ToolTip.ServiceEnabled="{Binding WhyNoRead, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    ToolTip.ShowOnDisabled="True"
+                    AutomationProperties.Name="{x:Static vm:PacketExportTexts.OpenName}"
+                    AutomationProperties.HelpText="{Binding WhyNoRead}"
+                    AutomationProperties.AutomationId="Manuscript.Packets.ExportPacket" />
+          </WrapPanel>
+          <TextBlock x:Name="PacketIntegritySummary" Classes="readiness-text"
+                     Text="{Binding SummaryText}"
+                     AutomationProperties.HelpText="{x:Static vm:PacketTexts.SummaryName}"
+                     AutomationProperties.LiveSetting="Polite"
+                     AutomationProperties.AutomationId="Manuscript.Packets.IntegritySummary" />
           <TextBlock x:Name="PacketFilesMessage" Classes="authors-problem" Margin="0,0,0,6"
                      Text="{Binding FileMessage}"
                      IsVisible="{Binding HasFileMessage}"
@@ -178,6 +222,7 @@
                      ItemsSource="{Binding Files}"
                      SelectedItem="{Binding SelectedFile, Mode=TwoWay}"
                      SelectionMode="Single"
+                     IsEnabled="{Binding IsListEnabled}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      AutomationProperties.Name="{x:Static vm:PacketTexts.FilesListName}"
                      AutomationProperties.AutomationId="Manuscript.Packets.Files">
@@ -203,13 +248,14 @@
         <Border x:Name="PacketFileEditorHost" Classes="submissions-editor" Margin="0" IsVisible="{Binding IsEditingFile}">
           <local:PacketFileEditorView x:Name="PacketFileEditorPart" DataContext="{Binding FileEditor}" />
         </Border>
+        <!-- Export Submission Packet (PacketExportForm.vb), in place of the files. -->
+        <Border x:Name="PacketExportHost" Classes="submissions-editor" Margin="0" IsVisible="{Binding IsExporting}">
+          <local:PacketExportView x:Name="PacketExportPart" DataContext="{Binding Export}" />
+        </Border>
       </StackPanel>
 
       <TextBlock x:Name="PacketsSafety" Classes="authors-info" Margin="0,8,0,0"
                  Text="{x:Static vm:PacketTexts.SafetyLine}" />
-      <!-- Check Files, Record Fingerprint, Stop and Export Packet... are PACKETCHECK's to build (target map row 84). -->
-      <TextBlock x:Name="PacketsNextPart" Classes="authors-info"
-                 Text="{x:Static vm:PacketTexts.NextPartLine}" />
     </StackPanel>
 
     <!-- New / Edit Submission Packet (SubmissionPacketEditForm.vb), in place of the lists. -->

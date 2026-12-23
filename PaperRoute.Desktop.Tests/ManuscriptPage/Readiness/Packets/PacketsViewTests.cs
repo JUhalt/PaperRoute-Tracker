@@ -39,7 +39,7 @@ namespace PaperRoute.Desktop.Tests.ManuscriptPage.Readiness.Packets;
 // section; and a library that cannot be saved. A save writes the test's
 // folder only, under the assembly's storage guard; nothing is started.
 [TestClass]
-public sealed class PacketsViewTests : StorageCheckedTests
+public sealed partial class PacketsViewTests : StorageCheckedTests
 {
     private static readonly string[] EditorParts =
         ["PacketEditorHeading", "PacketNameBox", "PacketVersionBox", "PacketProfileBox", "PacketSubmissionBox", "PacketRoundBox", "PacketNotesBox", "PacketEditorCancel", "PacketEditorSave"];
@@ -88,7 +88,7 @@ public sealed class PacketsViewTests : StorageCheckedTests
         Manuscript paper = PacketsSurfaces.WithPacket(session);
         SubmissionPacket packet = paper.SubmissionPackets.OrderByDescending(item => item.CreatedAtUtc).First();
 
-        (string[] rows, string[] names, string details, int files, string next, string[] editor, string[] fileEditor, bool listsBeside) = Headless.Run(() =>
+        (string[] rows, string[] names, string details, int files, string summary, string[] editor, string[] fileEditor, bool listsBeside) = Headless.Run(() =>
         {
             using PageWindow window = Show(session, paper, theme == "Dark" ? ThemeVariant.Dark : ThemeVariant.Light);
             ListBox list = window.Part<ListBox>("PacketListBox");
@@ -97,8 +97,10 @@ public sealed class PacketsViewTests : StorageCheckedTests
             string[] lines = [.. Items(list).Select(item => item.GetVisualDescendants().OfType<TextBlock>().First().Text ?? string.Empty)];
             string[] spoken = [AutomationProperties.GetName(list) ?? string.Empty, .. Items(list).Select(item => AutomationProperties.GetName(item) ?? string.Empty)];
             string text = window.Part<SelectableTextBlock>("PacketDetails").Text ?? string.Empty;
+            window.Part<ListBox>("PacketFileListBox").BringIntoView();
+            window.Settle();
             int count = Items(window.Part<ListBox>("PacketFileListBox")).Count;
-            string line = window.Part<TextBlock>("PacketsNextPart").Text ?? string.Empty;
+            string line = window.Part<TextBlock>("PacketIntegritySummary").Text ?? string.Empty;
             Picture(window, "packets-" + theme.ToLowerInvariant());
 
             Click(window, "EditPacketButton");
@@ -116,7 +118,7 @@ public sealed class PacketsViewTests : StorageCheckedTests
         CollectionAssert.AreEqual(rows.Prepend("Submission packets").ToArray(), names, "A row does not say its line to a screen reader.");
         Assert.AreEqual(PacketTexts.PacketDetails(paper, packet), details);
         Assert.AreEqual(packet.Files.Count, files);
-        Assert.AreEqual(PacketTexts.NextPartLine, next);
+        Assert.AreEqual("Last observation: 4 metadata only", summary);
         CollectionAssert.AreEqual(EditorParts, editor, "The packet editor lacks a part of 1.0.x's window.");
         CollectionAssert.AreEqual(FileEditorParts, fileEditor, "The file editor lacks a part of 1.0.x's window.");
         Assert.IsFalse(listsBeside, "The packet lists stayed beside the editor.");
@@ -1037,5 +1039,16 @@ public sealed class PacketsViewTests : StorageCheckedTests
         public Task<int> AskAsync(WindowQuestion question) => window.AskAsync(question);
 
         public Task<string?> ChoosePacketFileAsync() => Task.FromResult(File);
+
+        // The export's save picker.
+        public string? Target { get; set; }
+
+        public List<string> Suggested { get; } = [];
+
+        public Task<string?> ChoosePacketExportFileAsync(string suggestedName)
+        {
+            Suggested.Add(suggestedName);
+            return Task.FromResult(Target);
+        }
     }
 }
