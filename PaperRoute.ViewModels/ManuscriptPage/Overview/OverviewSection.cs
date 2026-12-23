@@ -155,12 +155,24 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
 
     partial void ProblemsOfShortlist(List<FieldProblem> found);
 
+    // == Type and tags card and Links card: the type, the tags, the manuscript and preprint links and the related links edited in place (#424, build 9, TAGSLINKS) ==
+    partial void RefreshTagsLinks();
+
+    partial void HasPendingInTagsLinks(ref bool pending);
+
+    partial void ApplyPendingOfTagsLinks(Manuscript target, PendingUse use);
+
+    partial void ClearPendingOfTagsLinks();
+
+    partial void ProblemsOfTagsLinks(List<FieldProblem> found);
+
     // The working copy itself is the frame's; the section reads it. A new
     // record, a discard or a save closes the deadline's editor.
     public void Attach(WorkingCopy copy)
     {
         ClearPendingOfRevisionDeadline();
         ClearPendingOfShortlist();
+        ClearPendingOfTagsLinks();
         Refresh();
     }
 
@@ -171,6 +183,7 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
         RefreshNewManuscript();
         RefreshRevisionDeadlineEditing();
         RefreshShortlist();
+        RefreshTagsLinks();
     }
 
     public bool HasPendingInput()
@@ -181,6 +194,7 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
         HasPendingInRevisionDeadline(ref pending);
         HasPendingInTitlePage(ref pending);
         HasPendingInShortlist(ref pending);
+        HasPendingInTagsLinks(ref pending);
         return pending;
     }
 
@@ -191,6 +205,7 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
         ApplyPendingOfRevisionDeadline(use);
         ApplyPendingOfTitlePage(use);
         ApplyPendingOfShortlist(use);
+        ApplyPendingOfTagsLinks(target, use);
     }
 
     public void ClearPending()
@@ -200,6 +215,7 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
         ClearPendingOfRevisionDeadline();
         ClearPendingOfTitlePage();
         ClearPendingOfShortlist();
+        ClearPendingOfTagsLinks();
     }
 
     public IReadOnlyList<FieldProblem> Problems()
@@ -210,6 +226,7 @@ public sealed partial class OverviewSection : ObservableObject, IManuscriptSecti
         ProblemsOfRevisionDeadline(found);
         ProblemsOfTitlePage(found);
         ProblemsOfShortlist(found);
+        ProblemsOfTagsLinks(found);
         return found;
     }
 

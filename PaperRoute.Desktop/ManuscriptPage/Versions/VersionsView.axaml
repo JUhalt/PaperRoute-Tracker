@@ -28,6 +28,11 @@
                    IsVisible="{Binding HasReadOnlyLine}" />
 
         <WrapPanel x:Name="VersionButtons" Classes="overview-actions" Margin="0,0,0,6">
+          <!-- Submission Packets..., the first of today's buttons: the packets of the selected version (PACKETS). -->
+          <Button x:Name="ShowPackets" Content="{x:Static versions:VersionTexts.ShowPackets}"
+                  Command="{Binding ShowPacketsCommand}"
+                  AutomationProperties.Name="{x:Static versions:VersionTexts.ShowPacketsName}"
+                  AutomationProperties.AutomationId="Manuscript.Versions.Packets" />
           <Button x:Name="AddVersion" Content="{x:Static versions:VersionTexts.AddVersion}"
                   Command="{Binding AddVersionCommand}"
                   AutomationProperties.HelpText="{Binding ReadOnlyLine}"

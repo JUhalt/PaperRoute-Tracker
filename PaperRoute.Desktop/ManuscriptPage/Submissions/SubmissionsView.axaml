@@ -134,6 +134,12 @@
                            Text="{Binding PortalMessage}"
                            IsVisible="{Binding HasPortalMessage}"
                            AutomationProperties.LiveSetting="Assertive" />
+                <!-- View Submission Packets... (SubmissionDetailsForm.vb:501-520, PACKETS). -->
+                <Button x:Name="ViewPacketsButton" Margin="0,8,0,0"
+                        Content="{x:Static vm:SubmissionsSection.ViewPacketsText}"
+                        Command="{Binding ViewPacketsCommand}"
+                        AutomationProperties.Name="{x:Static vm:SubmissionsSection.ViewPacketsName}"
+                        AutomationProperties.AutomationId="Manuscript.Submissions.ViewPackets" />
 
                 <!-- The revision deadline (EditManuscriptForm.vb:2426-2620), beside the latest submission's dates. -->
                 <Grid x:Name="DeadlineRow" ColumnDefinitions="Auto,*,Auto" Margin="0,8,0,0" IsVisible="{Binding ShowsDeadline}">

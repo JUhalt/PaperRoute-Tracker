@@ -32,6 +32,8 @@ public static class ManuscriptSections
         yield return new Submissions.SubmissionsSection(frame);
 
         // == Readiness and Packets (#428) ==
+        // (build 13, READINESS and PACKETS: key ManuscriptSectionKeys.Readiness)
+        yield return new Readiness.ReadinessSection(frame);
 
         // == Route (#429, build 14, ROUTE): key ManuscriptSectionKeys.Route ==
         yield return new Route.RouteSection(frame);
@@ -57,8 +59,11 @@ public static class ManuscriptSectionKeys
 
     public const string Submissions = "Submissions";
 
+    // Readiness & Packets, the old editor's fifth tab (#428, build 13, READINESS).
+    public const string Readiness = "Readiness";
+
     // View route on a card asks for it by this key (BoardViewModel.RouteSection).
     public const string Route = global::PaperRoute.ViewModels.Board.BoardViewModel.RouteSection;
 
-    public static IReadOnlyList<string> StripOrder { get; } = [Overview, Authors, Versions, Submissions, Route];
+    public static IReadOnlyList<string> StripOrder { get; } = [Overview, Authors, Versions, Submissions, Readiness, Route];
 }

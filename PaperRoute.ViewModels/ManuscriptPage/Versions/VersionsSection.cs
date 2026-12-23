@@ -536,6 +536,7 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
 
     private void NotifyCommands()
     {
+        ShowPacketsCommand.NotifyCanExecuteChanged();
         AddVersionCommand.NotifyCanExecuteChanged();
         EditDetailsCommand.NotifyCanExecuteChanged();
         OpenFileCommand.NotifyCanExecuteChanged();

@@ -162,6 +162,13 @@ internal static class TargetSurfaceCatalog
             State = "empty",
         },
 
+        // == Part/Report, the Pipeline Report and the Route Report (#433, build 18, REPORT) ==
+        // The report panel open in its two pages over the example: the Pipeline
+        // Report on the Insights page, and the Route Report in the Route section
+        // of the Pipeline manuscript with the most submissions.
+        new TargetSurface("Part/Report", ExampleLibrary, typeof(PaperRoute.Desktop.Insights.InsightsView), Reports.ReportSurfaces.Pipeline) { State = "pipeline" },
+        new TargetSurface("Part/Report", ExampleLibrary, typeof(PaperRoute.Desktop.ManuscriptPage.ManuscriptPageView), Reports.ReportSurfaces.Route) { State = "route" },
+
         // == Import & Export (#434): Page/ImportExport/... ==
         // The page over the example, at the main window's own height: the example's
         // sections (no Learn and teach), Backup and Restore on, later builds' commands off.
@@ -199,6 +206,9 @@ internal static class TargetSurfaceCatalog
         // Journal shortlist (#424, build 9, SHORTLIST): the card with its offer, and the candidate editor open under a row.
         new TargetSurface("Page/Manuscript/Overview/ShortlistEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Shortlist.ShortlistSurfaces.Offer) { State = "offer" },
         new TargetSurface("Page/Manuscript/Overview/ShortlistEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Shortlist.ShortlistSurfaces.Editor) { State = "editor" },
+        // Type and tags, and Links (#424, build 9, TAGSLINKS): the Type and tags card with its chips in their colours, and the Links card with a related link's editor open under its row; each tall enough to draw its card in full.
+        new TargetSurface("Page/Manuscript/Overview/TypeAndTags", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.TagsLinks.TagsLinksSurfaces.Tags) { State = "tags", Height = ManuscriptPage.TagsLinks.TagsLinksSurfaces.Height },
+        new TargetSurface("Page/Manuscript/Overview/Links", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.TagsLinks.TagsLinksSurfaces.Editor) { State = "editor", Height = ManuscriptPage.TagsLinks.TagsLinksSurfaces.Height },
 
         // == Part/JournalChooser, the Journal Library chooser (#424, OVERVIEW) ==
         new TargetSurface("Part/JournalChooser", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.OverviewCardSurfaces.ChooserList) { State = "list" },
@@ -221,6 +231,13 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Page/Manuscript/Submissions/CorrespondenceEditor", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Correspondence.CorrespondenceSurfaces.Editing) { State = "editing" },
 
         // == Manuscript, Readiness and Packets (#428): Page/Manuscript/ReadinessPackets/... ==
+        // (build 13, READINESS) The readiness half: a profile begun from the example's journal with a checklist
+        // template, its first requirement selected; and that requirement's notes editor.
+        new TargetSurface("Page/Manuscript/ReadinessPackets", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.ReadinessSurfaces.Checklist) { State = "checklist" },
+        new TargetSurface("Page/Manuscript/ReadinessPackets/Notes", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.ReadinessSurfaces.Notes) { State = "editing" },
+        // (build 13, PACKETS) The packets half, at the example's packet: its editor (82) and its file editor (83).
+        new TargetSurface("Page/Manuscript/ReadinessPackets/PacketDetail", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.Packets.PacketsSurfaces.EditingPacket) { State = "packet" },
+        new TargetSurface("Page/Manuscript/ReadinessPackets/PacketDetail", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.Packets.PacketsSurfaces.EditingFile) { State = "file" },
 
         // == Manuscript, Route (#429): Page/Manuscript/Route ==
         new TargetSurface("Page/Manuscript/Route", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), RouteMap.RouteSurfaces.Route) { State = "route" },
@@ -250,6 +267,47 @@ internal static class TargetSurfaceCatalog
             Height = 840,
         },
         new TargetSurface("Page/Settings/Diagnostics", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.AboutDiagnosticsSurfaces.DiagnosticsOpen)
+        {
+            State = "open",
+            Height = 840,
+        },
+
+        // == Settings, Online services and AI assistant (#435, build 20, SETTINGSONLINE): Page/Settings, Page/Settings/OnlineServices, Page/Settings/AiAssistant, Page/Settings/KeyEntry ==
+        // The page as the rail opens it, now that each of its tabs is built;
+        // Online services as first seen and with Work offline ticked; the AI
+        // assistant off, on with Claude, and on with a server whose address
+        // Save refuses; and the OpenAlex key's panel open. The stored keys are
+        // held in memory: no sweep reads a key store.
+        new TargetSurface("Page/Settings", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.OnlineSettingsSurfaces.AsOpened)
+        {
+            Height = 840,
+        },
+        new TargetSurface("Page/Settings/OnlineServices", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.OnlineSettingsSurfaces.OnlineServices)
+        {
+            State = "online",
+            Height = 840,
+        },
+        new TargetSurface("Page/Settings/OnlineServices", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.OnlineSettingsSurfaces.WorkingOffline)
+        {
+            State = "offline",
+            Height = 840,
+        },
+        new TargetSurface("Page/Settings/AiAssistant", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.OnlineSettingsSurfaces.AssistantOff)
+        {
+            State = "off",
+            Height = 840,
+        },
+        new TargetSurface("Page/Settings/AiAssistant", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.OnlineSettingsSurfaces.AssistantClaude)
+        {
+            State = "claude",
+            Height = 840,
+        },
+        new TargetSurface("Page/Settings/AiAssistant", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.OnlineSettingsSurfaces.AssistantServer)
+        {
+            State = "server",
+            Height = 840,
+        },
+        new TargetSurface("Page/Settings/KeyEntry", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.OnlineSettingsSurfaces.KeyEntry)
         {
             State = "open",
             Height = 840,

@@ -532,8 +532,8 @@ public sealed partial class DeadlinesViewModel : ObservableObject, IPage
 
     // OpenDeadline (:356-378): the manuscript, at its Submissions section for
     // a revision or a follow-up with a submission, when the page has that
-    // section. Readiness & Packets is not a section of the page yet, so a
-    // preparation row opens the manuscript.
+    // section, and at its Readiness & Packets section for a preparation row
+    // (:374-375, ShowReadinessAndPackets; READINESS).
     private async Task OpenAsync(DeadlineItem item)
     {
         if (Find(item.ManuscriptId) is not { } manuscript)
@@ -560,6 +560,10 @@ public sealed partial class DeadlinesViewModel : ObservableObject, IPage
             {
                 page.ShowSubmission(item.SubmissionId.Value);
             }
+        }
+        else if (item.Kind == DeadlineKind.Preparation && _services.Navigator.CurrentPage is ManuscriptEditorViewModel readiness)
+        {
+            readiness.ShowReadinessAndPackets();
         }
     }
 

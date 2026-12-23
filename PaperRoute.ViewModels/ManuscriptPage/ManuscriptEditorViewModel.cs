@@ -81,10 +81,9 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     public const string MoreActionsName = "More actions for this manuscript";
 
     // The More menu's three items (Form1.ManuscriptPage.vb:815-828), each off
-    // until its build: Route Report (#429), Check for Publication (#422) and
-    // Delete Manuscript (#423, X1).
-    public bool CanRouteReport => false;
-
+    // until its build: Route Report (#433, build 18, REPORT: CanRouteReport and
+    // the item's command are in Reports\ManuscriptEditorViewModel.RouteReport.cs),
+    // Check for Publication (#422) and Delete Manuscript (#423, X1).
     public bool CanCheckForPublication => false;
 
     // == Delete Manuscript in the More menu (#423, build 8, CARDMENU): this line and the item's command ==
@@ -415,6 +414,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         }
 
         _listening = false;
+        CloseRouteReport(); // REPORT (#433, build 18): no report of this visit stays open
         _store.SaveStateChanged -= OnSaveStateChanged;
         _store.LibraryChanged -= OnLibraryChanged;
         if (_busy is not null)
@@ -980,6 +980,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
             DiscardCommand.NotifyCanExecuteChanged();
         }
 
+        RefreshRouteReport(); // REPORT (#433, build 18): Route Report... in the More menu
         RefreshDeleteManuscript();
     }
 

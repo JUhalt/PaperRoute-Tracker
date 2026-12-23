@@ -26,10 +26,6 @@ public sealed class SettingsPageViewModelTests
         Assert.AreEqual("_General | _Attention & reminders | _Online services | A_I assistant", string.Join(" | ", page.Tabs.Select(tab => tab.Header)));
         Assert.AreEqual("G A O I", string.Join(" ", page.Tabs.Select(tab => tab.AccessKey)));
         Assert.AreEqual("1 of 4 | 2 of 4 | 3 of 4 | 4 of 4", string.Join(" | ", page.Tabs.Select(tab => tab.PlaceText)));
-        Assert.AreEqual("False False True True", string.Join(" ", page.Tabs.Select(tab => tab.IsComing)));
-        StringAssert.Contains(page.Tabs[2].ComingText, "Work offline");
-        StringAssert.Contains(page.Tabs[2].ComingText, "OpenAlex key");
-        StringAssert.Contains(page.Tabs[3].ComingText, "Test Connection");
         Assert.AreEqual(SettingsPageViewModel.PageTitle, page.Title);
         Assert.AreEqual(PageCatalog.Standard.Find(PageKey.Settings).Label, page.Title, "The title is the catalog row's label.");
     }

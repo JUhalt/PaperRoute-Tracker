@@ -38,7 +38,7 @@ public sealed record ShortlistFocusRequest(Guid? RowId, ShortlistFocus Part);
 //
 // One editor is open at a time, as today's window was modal: while it is
 // open, and while the Overview's revision deadline editor or an editor of the
-// Submissions section is open, the card's commands are off. While the library
+// Submissions or Readiness & Packets section is open, the card's commands are off. While the library
 // cannot be written now (read-only, a save writes, library work runs) every
 // command is off and the line under the buttons says why (LibraryWrites, the
 // section's WhyNoWrite).
@@ -99,6 +99,7 @@ public sealed partial class JournalShortlist : ObservableObject
                 OnPropertyChanged(nameof(NewEditor));
                 OnPropertyChanged(nameof(IsAdding));
                 OnPropertyChanged(nameof(IsEditing));
+                _frame.OverviewEditorChanged();
             }
         }
     }
@@ -139,8 +140,11 @@ public sealed partial class JournalShortlist : ObservableObject
     public bool HasWhyOff => WhyOff.Length > 0;
 
     // Another editor of the page is open: the Overview's revision deadline
-    // editor, or one of the Submissions section's (its list is off then).
-    private bool OtherEditorOpen => _section.IsEditingRevisionDeadline || _submissions is { IsListEnabled: false };
+    // editor or a related link's (TAGSLINKS), one of the Submissions
+    // section's (its list is off then), or one of the Readiness & Packets
+    // section's: a requirement's notes, a packet's or a packet file's (PACKETS).
+    private bool OtherEditorOpen =>
+        _section.IsEditingRevisionDeadline || _section.IsEditingLink || _submissions is { IsListEnabled: false } || _frame.IsReadinessEditing;
 
     private static DateTime Today => CoreClock.Now.Date;
 
@@ -469,6 +473,9 @@ public sealed partial class JournalShortlist : ObservableObject
             .Distinct(StringComparer.CurrentCultureIgnoreCase)
             .Order(StringComparer.CurrentCultureIgnoreCase)];
     }
+
+    // The Links card's editor opened or closed (OverviewSection, TAGSLINKS).
+    internal void LinkEditorChanged() => NotifyCommands();
 
     private void RequestFocus(Guid? rowId, ShortlistFocus part) => FocusRequested?.Invoke(this, new ShortlistFocusRequest(rowId, part));
 

@@ -268,7 +268,7 @@ public sealed class RailLookModelTests : StorageCheckedTests
         Assert.IsTrue(shell.WorkOfflineItem.IsChecked);
         Assert.IsTrue(shell.IsWorkingOffline);
         Assert.AreEqual(
-            "Working offline, Offline, Info, \"Working offline: PaperRoute contacts no online service. Opens Online services in Settings.\", \"Working offline: PaperRoute contacts no online service. Choose to review Online services.\"",
+            "Working offline, Offline, Info, \"Working offline: PaperRoute contacts no online service. Opens a menu to work offline or review Online services.\", \"Working offline: PaperRoute contacts no online service. Choose to work offline or review Online services.\"",
             Face(shell.OnlineItem));
         using (JsonDocument written = JsonDocument.Parse(await File.ReadAllTextAsync(file)))
         {
@@ -347,10 +347,10 @@ public sealed class RailLookModelTests : StorageCheckedTests
         CollectionAssert.AreEqual(
             new[]
             {
-                $"Online, Online, Success, \"{Online}. Opens Online services in Settings.\", \"{Online}. Choose to review Online services.\"",
-                $"Online, Online, Success, \"{Online} (turned off: DOI lookup (Crossref), Your citations (ORCID and OpenAlex)). Opens Online services in Settings.\", \"{Online} (turned off: DOI lookup (Crossref), Your citations (ORCID and OpenAlex)). Choose to review Online services.\"",
-                $"Online, Online, Success, \"{Online}. AI assistant: on (Claude). Opens Online services in Settings.\", \"{Online}. AI assistant: on (Claude). Choose to review Online services.\"",
-                "Working offline, Offline, Info, \"Working offline: PaperRoute contacts no online service. Opens Online services in Settings.\", \"Working offline: PaperRoute contacts no online service. Choose to review Online services.\"",
+                $"Online, Online, Success, \"{Online}. Opens a menu to work offline or review Online services.\", \"{Online}. Choose to work offline or review Online services.\"",
+                $"Online, Online, Success, \"{Online} (turned off: DOI lookup (Crossref), Your citations (ORCID and OpenAlex)). Opens a menu to work offline or review Online services.\", \"{Online} (turned off: DOI lookup (Crossref), Your citations (ORCID and OpenAlex)). Choose to work offline or review Online services.\"",
+                $"Online, Online, Success, \"{Online}. AI assistant: on (Claude). Opens a menu to work offline or review Online services.\", \"{Online}. AI assistant: on (Claude). Choose to work offline or review Online services.\"",
+                "Working offline, Offline, Info, \"Working offline: PaperRoute contacts no online service. Opens a menu to work offline or review Online services.\", \"Working offline: PaperRoute contacts no online service. Choose to work offline or review Online services.\"",
             },
             seen,
             string.Join(Environment.NewLine, seen));
@@ -358,20 +358,22 @@ public sealed class RailLookModelTests : StorageCheckedTests
         Assert.AreEqual(shell.OnlineItem.Description, shell.OnlineItem.HelpText, "A screen reader does not read the state.");
     }
 
-    // The button still opens Online services (Form1.Online.vb:85), and its
-    // menu holds Work Offline with today's tooltip.
+    // The button's menu, which a press opens: Work Offline, a check
+    // with today's tooltip, then Online Services..., which opens what a press
+    // opened (Form1.Online.vb:85).
     [TestMethod]
-    public async Task TheOnlineButtonOpensOnlineServicesAndItsMenuHoldsWorkOffline()
+    public async Task TheOnlineButtonsMenuHoldsWorkOfflineAndOnlineServices()
     {
         var session = new MemorySession([], Papers.Today);
         ShellViewModel shell = ShellOver(session);
 
-        shell.OnlineItem.Command.Execute(null);
+        Assert.AreEqual("Online", string.Join(", ", shell.RailPages.Concat(shell.RailCommands).Where(item => item.HasMenu).Select(item => item.Label)), "The items with a menu of their own.");
+        shell.OnlineItem.Menu[1].Command.Execute(null);
         await Task.Yield();
 
         Assert.AreEqual(new PageRequest(PageKey.Settings, Section: ShellViewModel.OnlineSection), shell.Navigator.Current);
-        Assert.AreEqual("Work Offline: Stop every online service, update checks included, until you turn this off.",
-            string.Join(" | ", shell.OnlineItem.Menu.Select(item => item.Header + ": " + item.ToolTip)));
+        Assert.AreEqual("Work Offline (choice True): Stop every online service, update checks included, until you turn this off. | Online Services... (choice False): ",
+            string.Join(" | ", shell.OnlineItem.Menu.Select(item => $"{item.Header} (choice {item.IsChoice}): {item.ToolTip}")));
         Assert.AreSame(shell.WorkOfflineItem, shell.OnlineItem.Menu[0]);
     }
 

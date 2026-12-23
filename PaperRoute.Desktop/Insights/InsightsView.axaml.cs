@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.ViewModels.Insights;
 
 namespace PaperRoute.Desktop.Insights;
@@ -15,7 +16,8 @@ namespace PaperRoute.Desktop.Insights;
 // double-click on a table's row (:496-503, 547-554), a click on a route of
 // the Route Map or Enter on the one selected (RouteMapChart.OnMouseClick and
 // OnKeyDown), Left and Right along a table's headings, the keyboard on the
-// view an action shows, and the page back at its top as each visit begins.
+// view an action shows, the page back at its top as each visit begins, and
+// the keyboard back on Pipeline Report... when its panel closes.
 public partial class InsightsView : UserControl
 {
     // The tables' columns (InsightsRowPanel). The name or title shares the
@@ -24,8 +26,8 @@ public partial class InsightsView : UserControl
     // columns were (:467, 470, 517-523): as wide as its heading needs on two
     // lines with no word broken, or as its widest value. The fit is made once
     // the page's font is known (FitColumns); these are where it starts from.
-    // Where the window is too narrow for every column a row is cut at the
-    // right, as the Library's table is.
+    // Where the window is too narrow for every column the table scrolls
+    // sideways, as the Library's does (SidewaysTable).
     public static readonly StyledProperty<string> JournalWidthsProperty =
         AvaloniaProperty.Register<InsightsView, string>(nameof(JournalWidths), "200*,112,92,92,116,92,128,112,104");
 
@@ -41,6 +43,8 @@ public partial class InsightsView : UserControl
     private const double GlyphRoom = 14;
 
     private readonly TextBlock _probe = new();
+    private readonly SidewaysTable _journalsSideways;
+    private readonly SidewaysTable _routesSideways;
     private InsightsViewModel? _page;
 
     public InsightsView()
@@ -57,6 +61,9 @@ public partial class InsightsView : UserControl
         JournalHeadings.AddHandler(KeyDownEvent, OnHeadingsKeyDown, RoutingStrategies.Bubble);
         RouteHeadings.AddHandler(KeyDownEvent, OnHeadingsKeyDown, RoutingStrategies.Bubble);
         ShowAll.Click += OnShowAllClick;
+        _journalsSideways = new SidewaysTable(JournalTable, JournalHeadings, JournalHeadingScroller);
+        _routesSideways = new SidewaysTable(RouteTable, RouteHeadings, RouteHeadingScroller);
+        PipelineReport.Click += OnPipelineReportClick; // REPORT (#433)
     }
 
     public string JournalWidths
@@ -103,6 +110,8 @@ public partial class InsightsView : UserControl
 
         SetCurrentValue(JournalWidthsProperty, string.Join(",", journalWidths));
         SetCurrentValue(RouteWidthsProperty, string.Join(",", routeWidths));
+        _journalsSideways.LeastWidth = InsightsRowPanel.LeastWidth(JournalWidths);
+        _routesSideways.LeastWidth = InsightsRowPanel.LeastWidth(RouteWidths);
     }
 
     // A fitted column: its heading with its glyph, or its widest value.
@@ -148,13 +157,41 @@ public partial class InsightsView : UserControl
         if (_page is not null)
         {
             _page.VisitStarted -= OnVisitStarted;
+            _page.ReportClosing -= OnReportClosing; // REPORT (#433)
         }
 
         _page = page;
         if (_page is not null)
         {
             _page.VisitStarted += OnVisitStarted;
+            _page.ReportClosing += OnReportClosing; // REPORT (#433)
         }
+    }
+
+    // Pipeline Report... was pressed (REPORT, #433 build 18): the panel it
+    // opens hides the button, so whether the keyboard pressed it is told to
+    // the panel now (Click comes before the command), and the keyboard shows
+    // its ring in the panel exactly when it did on the button.
+    private void OnPipelineReportClick(object? sender, RoutedEventArgs e) =>
+        ReportView.OpenedBy = PipelineReport.Classes.Contains(":focus-visible") ? NavigationMethod.Tab : NavigationMethod.Unspecified;
+
+    // The Pipeline Report's panel closes: once it has gone the keyboard is
+    // back on the button that opened it, as it was when today's window
+    // closed, with its ring when the panel was left by the keyboard.
+    private void OnReportClosing(object? sender, EventArgs e)
+    {
+        NavigationMethod method = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control from && from.Classes.Contains(":focus-visible")
+            ? NavigationMethod.Tab
+            : NavigationMethod.Unspecified;
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (_page is { HasReport: false } && PipelineReport.IsEffectivelyVisible)
+                {
+                    PipelineReport.Focus(method);
+                }
+            },
+            DispatcherPriority.Loaded);
     }
 
     // A visit begins at the top of each view.

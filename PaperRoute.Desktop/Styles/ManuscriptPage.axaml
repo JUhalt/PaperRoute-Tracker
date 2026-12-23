@@ -253,6 +253,79 @@
     <Setter Property="Spacing" Value="8" />
     <Setter Property="Margin" Value="0,8,0,0" />
   </Style>
+  <!-- == Type and tags card and Links card (#424, build 9, TAGSLINKS) == -->
+  <!-- A tag's chip is a button around the Board's tag (Chip.axaml, Border.tag): no fill or outline of its own, 4 px around the tag for its focus ring, which is as round as the tag. -->
+  <Style Selector="Button.tag-chip">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Padding" Value="4" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="{DynamicResource FullRadius}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border Margin="1" BorderThickness="2" CornerRadius="{DynamicResource FullRadius}"
+                BorderBrush="{DynamicResource AccentSecondaryBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.tag-chip:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.tag-chip:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <!-- The chip's x, for the pointer (TagChips.vb:349-361), close to its tag and clear of the next one. -->
+  <Style Selector="Button.tag-remove">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,0,8,0" />
+  </Style>
+  <!-- The box that adds a tag, at today's width (TagChips.vb:211), under the chips. -->
+  <Style Selector="AutoCompleteBox.tag-box">
+    <Setter Property="MinWidth" Value="220" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+  <!-- The Links card's parts (ManuscriptLinksForm.vb:305, 377: Preprint, Related Web Links) and an editor's heading. -->
+  <Style Selector="TextBlock.links-heading">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,8,0,8" />
+  </Style>
+  <!-- A related link's row: a line under each, its text in the list's words; the row's line takes a double-click anywhere on it and draws nothing. -->
+  <Style Selector="Border.links-row">
+    <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="0,6,0,6" />
+  </Style>
+  <Style Selector="Grid.links-row-header">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="TextBlock.links-row-text">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.links-row-header > Button">
+    <Setter Property="Margin" Value="8,0,0,0" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <!-- The link editor in place: a bordered panel under its row or under the list, in today's window's order (ExternalLinkEditForm.vb). -->
+  <Style Selector="Border.links-editor">
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+    <Setter Property="Padding" Value="{DynamicResource SpaceSmPad}" />
+    <Setter Property="Margin" Value="0,8,0,8" />
+  </Style>
+  <Style Selector="TextBox.links-notes">
+    <Setter Property="MinHeight" Value="58" />
+  </Style>
+  <Style Selector="StackPanel.links-buttons">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Spacing" Value="8" />
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
   <!-- == Authors (#424) == -->
   <!-- The info line and the editor's hints (EditManuscriptForm.vb:1424-1431, ManuscriptAuthorForm.vb:186-188): today's grey text, wrapped. -->
   <Style Selector="TextBlock.authors-info">
@@ -611,6 +684,28 @@
   </Style>
 
   <!-- == Readiness and Packets (#428) == -->
+  <!-- "Journal profile:" and the summary over the requirements (ManuscriptReadinessForm.vb:131-140, 192-200): bold, as today's. -->
+  <Style Selector="TextBlock.readiness-label">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,0,12,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.readiness-summary">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,0,0,6" />
+  </Style>
+  <!-- The tab's summary (EditManuscriptForm.Readiness.vb:97-100) and what a command has to say (today's message boxes): the page's text, wrapped. -->
+  <Style Selector="TextBlock.readiness-text">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,0,0,6" />
+  </Style>
 
   <!-- == Route, and its map (#429, build 14, ROUTE) == -->
   <!-- The header card (ManuscriptRouteViewForm.vb:150-215): the accent's eyebrow, then the summary and the hint in today's grey. -->

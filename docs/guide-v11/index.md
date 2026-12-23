@@ -42,3 +42,15 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 <!-- == Correspondence and Files (#427, build 12, CORRESPONDENCE): correspondence.md == -->
 
 - [Correspondence and Files](correspondence.md)
+
+<!-- == Readiness (#428, build 13, READINESS): readiness.md == -->
+
+- [Readiness](readiness.md)
+
+<!-- == Type and tags, and Links (#424, build 9, TAGSLINKS): type-tags-links.md == -->
+
+- [Type, tags and links](type-tags-links.md)
+
+<!-- == Submission packets (#428, build 13, PACKETS): packets.md == -->
+
+- [Submission packets](packets.md)

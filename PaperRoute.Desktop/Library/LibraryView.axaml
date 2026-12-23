@@ -14,7 +14,8 @@
     and the view. The Manuscripts view is a table built from the Board's
     parts (no DataGrid package): a heading row of sort buttons over a list
     box whose rows are virtualized, both laid out at the same column widths
-    (LibraryColumnWidths, LibraryRowPanel). The empty line shows over the
+    (LibraryColumnWidths, LibraryRowPanel); where the columns do not fit, the
+    two scroll sideways as one (SidewaysTable). The empty line shows over the
     table where today's EmptyHint draws it. The Authors & Affiliations view
     is AuthorsAffiliationsView; while it holds unsaved edits the view tabs wait.
     For a screen reader the page is a group that is not an element of its
@@ -80,35 +81,38 @@
       <Border x:Name="ManuscriptsView" Classes="library-table" IsVisible="{Binding IsManuscriptsView}">
         <DockPanel>
           <Border x:Name="HeadingRow" Classes="library-heading-row" DockPanel.Dock="Top">
-            <ItemsControl x:Name="Headings" ItemsSource="{Binding Columns}"
-                          KeyboardNavigation.TabNavigation="Once">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <view:LibraryRowPanel />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="lib:LibraryColumnViewModel">
-                  <Button Classes="library-heading"
-                          Command="{Binding $parent[view:LibraryView].((lib:LibraryViewModel)DataContext).SortCommand}"
-                          CommandParameter="{Binding}"
-                          AutomationProperties.Name="{Binding Header}"
-                          AutomationProperties.ItemStatus="{Binding SortStatus}"
-                          AutomationProperties.HelpText="{Binding HelpText}"
-                          AutomationProperties.AutomationId="{Binding AutomationId}">
-                    <DockPanel>
-                      <Panel DockPanel.Dock="Right" Width="8" Height="5" Margin="6,0,0,0" VerticalAlignment="Center">
-                        <Path Classes="sort-glyph" Data="M 0,5 L 4,0 L 8,5 Z" IsVisible="{Binding IsAscending}"
-                              AutomationProperties.AccessibilityView="Raw" />
-                        <Path Classes="sort-glyph" Data="M 0,0 L 4,5 L 8,0 Z" IsVisible="{Binding IsDescending}"
-                              AutomationProperties.AccessibilityView="Raw" />
-                      </Panel>
-                      <TextBlock Classes="library-heading-text" Text="{Binding Header}" />
-                    </DockPanel>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <ScrollViewer x:Name="HeadingScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
+                          AutomationProperties.AccessibilityView="Raw">
+              <ItemsControl x:Name="Headings" ItemsSource="{Binding Columns}"
+                            KeyboardNavigation.TabNavigation="Once">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <view:LibraryRowPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="lib:LibraryColumnViewModel">
+                    <Button Classes="library-heading"
+                            Command="{Binding $parent[view:LibraryView].((lib:LibraryViewModel)DataContext).SortCommand}"
+                            CommandParameter="{Binding}"
+                            AutomationProperties.Name="{Binding Header}"
+                            AutomationProperties.ItemStatus="{Binding SortStatus}"
+                            AutomationProperties.HelpText="{Binding HelpText}"
+                            AutomationProperties.AutomationId="{Binding AutomationId}">
+                      <DockPanel>
+                        <Panel DockPanel.Dock="Right" Width="8" Height="5" Margin="6,0,0,0" VerticalAlignment="Center">
+                          <Path Classes="sort-glyph" Data="M 0,5 L 4,0 L 8,5 Z" IsVisible="{Binding IsAscending}"
+                                AutomationProperties.AccessibilityView="Raw" />
+                          <Path Classes="sort-glyph" Data="M 0,0 L 4,5 L 8,0 Z" IsVisible="{Binding IsDescending}"
+                                AutomationProperties.AccessibilityView="Raw" />
+                        </Panel>
+                        <TextBlock Classes="library-heading-text" Text="{Binding Header}" />
+                      </DockPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
           </Border>
           <Panel>
             <ListBox x:Name="ManuscriptTable" Classes="library-table"
