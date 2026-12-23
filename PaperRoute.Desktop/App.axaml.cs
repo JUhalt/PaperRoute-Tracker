@@ -151,6 +151,7 @@ public partial class App : Application
         FluentBridge.Apply(Resources);
         AppTheme.Of(this);
         InputTemplates.Register();
+        Shared.SpinnerNames.Register();
     }
 
     public override void OnFrameworkInitializationCompleted()

@@ -17,6 +17,7 @@ namespace PaperRoute.Desktop.Startup;
 public sealed class WindowStartupQuestions : IStartupQuestions
 {
     private readonly Func<TopLevel, Task<string?>> _chooseBackup;
+    private Window? _owner;
 
     public WindowStartupQuestions()
         : this(ChooseWithThePicker)
@@ -31,12 +32,27 @@ public sealed class WindowStartupQuestions : IStartupQuestions
 
     // The window the questions are asked over: the failure window, set once
     // it is made (StartupFailureWindow.For).
-    public Window? Owner { get; set; }
+    public Window? Owner
+    {
+        get => _owner;
+        set
+        {
+            _owner = value;
+            if (value is not null)
+            {
+                // The keyboard goes back where it was after each window it asks with.
+                _ = Shell.KeyboardReturn.Of(value);
+            }
+        }
+    }
 
     public Task<string?> ChooseBackupAsync() => _chooseBackup(OwnerOrRefuse());
 
-    public Task<bool> ConfirmRestoreAsync(BackupInspection backup) =>
-        new RestoreConfirmationWindow(new RestoreConfirmationViewModel(backup)).ShowDialog<bool>(OwnerOrRefuse());
+    public Task<bool> ConfirmRestoreAsync(BackupInspection backup)
+    {
+        Window owner = OwnerOrRefuse();
+        return Shell.KeyboardReturn.Of(owner).After(() => new RestoreConfirmationWindow(new RestoreConfirmationViewModel(backup)).ShowDialog<bool>(owner));
+    }
 
     // The system's picker, with today's title and filters; the archive's
     // path, or null when the person chose none or the choice has no path on
@@ -44,7 +60,7 @@ public sealed class WindowStartupQuestions : IStartupQuestions
     public static async Task<string?> ChooseWithThePicker(TopLevel owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
-        IReadOnlyList<IStorageFile> files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        IReadOnlyList<IStorageFile> files = await Shell.KeyboardReturn.Of(owner).OpenFilesAsync(new FilePickerOpenOptions
         {
             Title = "Restore From Backup",
             AllowMultiple = false,

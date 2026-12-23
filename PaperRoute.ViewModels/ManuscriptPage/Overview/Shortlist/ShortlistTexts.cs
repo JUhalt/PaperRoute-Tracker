@@ -24,6 +24,9 @@ public static partial class ShortlistTexts
 
     public const string AddText = "Add Journal...";
 
+    // The link to the guide, on the card and in the editor (:1893; JournalCandidateForm.vb:206).
+    public const string GuideText = "How to choose a journal";
+
     // A row's two buttons and its menu (JournalShortlistList.vb:74-75, 617-621).
     public const string EditText = "Edit...";
 

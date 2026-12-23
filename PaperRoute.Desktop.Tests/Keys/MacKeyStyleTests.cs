@@ -381,7 +381,7 @@ public sealed partial class MacKeyStyleTests : StorageCheckedTests
         Assert.AreEqual(ExpectedWalk, Walk(style, ShellKeys.Table[10].GesturesIn(style)[0], ShellKeys.Table[11].GesturesIn(style)[0]));
 
     // The help row (Form1.vb:2589-2591): F1 in both styles, and Command-? on
-    // a Mac, give the guide's notice (the trial's, until B9), consumed.
+    // a Mac, open the guide in the Help panel (#435), consumed.
     [TestMethod]
     [DataRow(KeyStyle.Pc)]
     [DataRow(KeyStyle.Mac)]
@@ -398,12 +398,14 @@ public sealed partial class MacKeyStyleTests : StorageCheckedTests
                 var shell = (ShellViewModel)window.DataContext!;
                 foreach (KeyGesture gesture in ShellKeys.Table[12].GesturesIn(style))
                 {
-                    ((IInteractions)shell).Notice("Before the key.");
                     bool handled = WindowKeyTests.HandledOnArrival(InTheSearchBox(window, 0), gesture.Key, () => Press(window, gesture));
-                    if (!handled || shell.Notice != ShellViewModel.HelpNotice)
+                    if (!handled || !shell.Help.IsOpen)
                     {
-                        found.Add($"{Describe(gesture)}: consumed {handled}, the notice \"{shell.Notice}\"");
+                        found.Add($"{Describe(gesture)}: consumed {handled}, Help open {shell.Help.IsOpen}");
                     }
+
+                    shell.Help.Close();
+                    Dispatcher.UIThread.RunJobs();
                 }
             }
             finally

@@ -345,7 +345,9 @@ public sealed class OnlineMenuTests : StorageCheckedTests
     }
 
     // Opens the button's menu with a click and chooses the item with that
-    // header, for the tests of other parts that go by the rail's Online.
+    // header, for the tests of other parts that go by the rail's Online. The
+    // pointer is then taken off the button: its tip, once it opens, lies over
+    // the rail's Help and would take the next click there.
     internal static void Choose(BoardWindow board, Button online, string header)
     {
         board.Click(online);
@@ -359,6 +361,8 @@ public sealed class OnlineMenuTests : StorageCheckedTests
         }
 
         board.Press(Key.Enter);
+        board.Window.MouseMove(new Point(board.Window.Bounds.Width / 2, board.Window.Bounds.Height / 2), RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
     }
 
     private static Button Online(BoardWindow board) =>

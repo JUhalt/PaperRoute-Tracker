@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.ViewModels.ManuscriptPage.Overview.TagsLinks;
 
 namespace PaperRoute.Desktop.ManuscriptPage.Overview.TagsLinks;
@@ -117,7 +118,16 @@ public partial class LinksCard : UserControl
             LinksFocus.EditorDone => Find("LinkDone", editor) ?? Find("LinkCancel", editor),
             _ => null,
         };
-        target?.Focus(NavigationMethod.Tab);
+        StoppedSave.Show(this, target, request.Part switch
+        {
+            LinksFocus.ManuscriptUrl => ["ManuscriptUrlProblem"],
+            LinksFocus.PreprintDoi => ["PreprintDoiProblem"],
+            LinksFocus.PreprintUrl => ["PreprintUrlProblem"],
+            LinksFocus.EditorLabel => ["LinkLabelProblem"],
+            LinksFocus.EditorUrl => ["LinkUrlProblem"],
+            LinksFocus.EditorDone => ["LinkUnfinished"],
+            _ => [],
+        });
     }
 
     // The visible, enabled control of that name whose data context is the one given.

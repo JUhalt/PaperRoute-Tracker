@@ -138,15 +138,23 @@
                  Text="{Binding UnfinishedProblem}"
                  IsVisible="{Binding HasUnfinishedProblem}"
                  AutomationProperties.LiveSetting="Assertive" />
-      <StackPanel Classes="shortlist-buttons">
-        <Button x:Name="CandidateCancel" Content="{x:Static shortlist:ShortlistTexts.CancelText}"
-                Command="{Binding CancelCommand}"
-                AutomationProperties.AutomationId="Manuscript.Shortlist.Cancel" />
-        <Button x:Name="CandidateOk" Classes="primary" Content="{Binding OkText}"
-                Command="{Binding OkCommand}"
-                AutomationProperties.HelpText="{Binding UnfinishedProblem}"
-                AutomationProperties.AutomationId="Manuscript.Shortlist.Ok" />
-      </StackPanel>
+      <DockPanel>
+        <!-- Help on the left, the buttons on the right (JournalCandidateForm.vb:204). -->
+        <Button x:Name="CandidateGuideLink" DockPanel.Dock="Left" Classes="link guide-link"
+                Content="{x:Static shortlist:ShortlistTexts.GuideText}"
+                Command="{Binding ShowGuideCommand}"
+                AutomationProperties.ControlTypeOverride="Hyperlink"
+                AutomationProperties.AutomationId="Manuscript.Shortlist.EditorGuide" />
+        <StackPanel Classes="shortlist-buttons">
+          <Button x:Name="CandidateCancel" Content="{x:Static shortlist:ShortlistTexts.CancelText}"
+                  Command="{Binding CancelCommand}"
+                  AutomationProperties.AutomationId="Manuscript.Shortlist.Cancel" />
+          <Button x:Name="CandidateOk" Classes="primary" Content="{Binding OkText}"
+                  Command="{Binding OkCommand}"
+                  AutomationProperties.HelpText="{Binding UnfinishedProblem}"
+                  AutomationProperties.AutomationId="Manuscript.Shortlist.Ok" />
+        </StackPanel>
+      </DockPanel>
     </StackPanel>
   </Border>
 </UserControl>

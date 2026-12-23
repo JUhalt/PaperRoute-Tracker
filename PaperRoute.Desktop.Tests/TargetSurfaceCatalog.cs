@@ -238,6 +238,9 @@ internal static class TargetSurfaceCatalog
         // (build 13, PACKETS) The packets half, at the example's packet: its editor (82) and its file editor (83).
         new TargetSurface("Page/Manuscript/ReadinessPackets/PacketDetail", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.Packets.PacketsSurfaces.EditingPacket) { State = "packet" },
         new TargetSurface("Page/Manuscript/ReadinessPackets/PacketDetail", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.Packets.PacketsSurfaces.EditingFile) { State = "file" },
+        // (build 13, PACKETCHECK) The packet's files checked, one of them missing (81), and the export panel after its check (84).
+        new TargetSurface("Page/Manuscript/ReadinessPackets", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.Packets.PacketsSurfaces.Checked) { State = "checked" },
+        new TargetSurface("Page/Manuscript/ReadinessPackets/PacketExport", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Readiness.Packets.PacketsSurfaces.Exporting) { State = "export" },
 
         // == Manuscript, Route (#429): Page/Manuscript/Route ==
         new TargetSurface("Page/Manuscript/Route", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), RouteMap.RouteSurfaces.Route) { State = "route" },
@@ -369,6 +372,14 @@ internal static class TargetSurfaceCatalog
         // for what is due in the example within the default three days.
         new TargetSurface("Window/Main/StartReminder", ExampleLibrary, typeof(Desktop.Shell.NoticeStripView),
             session => Reminders.StartReminderSurfaces.Strip(session ?? throw new InvalidOperationException("Window/Main/StartReminder needs a library."))),
+
+        // == The Help panel (#435, build 20, HELP): Window/Main/HelpPanel ==
+        // The panel open after a search, at a page with one of everything the
+        // guide uses, as wide as it stands beside a page.
+        new TargetSurface("Window/Main/HelpPanel", null, typeof(PaperRoute.Desktop.Help.HelpPanelView), _ => Help.HelpSurfaces.Open())
+        {
+            Width = MainWindow.HelpMostWidth,
+        },
 
         // == The rail's collapse and Online button (#420, build 5, RAILLOOK): Window/Main ==
         // The main window's rail over the example, alone: with Online, and

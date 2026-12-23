@@ -32,6 +32,8 @@
     <StyleInclude Source="/Styles/Windows.axaml" />
     <!-- The report panel's rules (#433, build 18, REPORT): shown on the Insights page and in the manuscript page's Route section. -->
     <StyleInclude Source="/Styles/Reports.axaml" />
+    <!-- The Help panel's rules (#435, build 20, HELP). -->
+    <StyleInclude Source="/Styles/Help.axaml" />
     <!-- The Stage panels' rules (#422, build 7, STAGEFILL): shown on whichever page holds one. -->
     <StyleInclude Source="/Styles/Stage.axaml" />
     <!-- Last, so it wins; its rules hold only under a contrast variant (AppTheme). -->

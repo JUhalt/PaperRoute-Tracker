@@ -28,9 +28,10 @@
     window adds the banner after the shell (Form1.vb:673), so the example's
     "Return to My Library" is its last Tab stop, never its first.
   -->
-  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,*,Auto">
+  <!-- The third column is the Help panel's, empty until it opens beside the page (#435, build 20, HELP; Help\MainWindow.Help.cs). -->
+  <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,*,Auto">
 
-    <Border x:Name="Banner" Grid.ColumnSpan="2" Classes="banner" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="3"
+    <Border x:Name="Banner" Grid.ColumnSpan="3" Classes="banner" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="3"
             IsVisible="{Binding ShowsBanner, FallbackValue=True}"
             AutomationProperties.AutomationId="Banner"
             AutomationProperties.Name="{Binding BannerName}"
@@ -132,7 +133,7 @@
     </shell:PageHost>
 
     <!-- The notice strip under the page (shell design B11): the notices that stay, then the status line (Form1.vb:42-43, 647-664), read out as they change, without taking focus. -->
-    <shell:NoticeStripView x:Name="NoticeStrip" Grid.Row="2" Grid.Column="1" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2" DataContext="{Binding NoticeStrip}" />
+    <shell:NoticeStripView x:Name="NoticeStrip" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2" DataContext="{Binding NoticeStrip}" />
 
   </Grid>
 </Window>

@@ -55,8 +55,7 @@ public sealed record ShellKey(
 // table (ShortcutNames) has a name, the row's is the same, letter for letter
 // (MacKeyStyleTests.EveryRowHasAPcAndAMacName).
 //
-// F1 still gives the notice it gives today in the trial; the Help panel
-// comes with B9.
+// F1 opens the Help panel at the page shown, and closes it (#435).
 public static class ShellKeys
 {
     public static IReadOnlyList<ShellKey> Table { get; } =

@@ -44,8 +44,8 @@ public sealed record ShortlistFocusRequest(Guid? RowId, ShortlistFocus Part);
 // section's WhyNoWrite).
 //
 // Find Journals... (inventory row 71) is the online lookup of #422's Stage
-// panel and is not shown here until that panel brings it; the "How to choose
-// a journal" link waits for the Help panel.
+// panel and is not shown here until that panel brings it. The "How to choose
+// a journal" link, here and in the editor, opens the Help panel at that topic.
 public sealed partial class JournalShortlist : ObservableObject
 {
     // Save stopped on the open editor's typed values, under this name.
@@ -257,6 +257,11 @@ public sealed partial class JournalShortlist : ObservableObject
         (Library.Journals ?? []).FirstOrDefault(item => item is not null && ShortlistTexts.SameJournal(item.Name, name));
 
     internal Task<bool> OpenLinkAsync(Uri address) => _frame.PageInteractions.OpenLinkAsync(address);
+
+    // How to choose a journal (EditManuscriptForm.vb:1893-1899): Help at that
+    // topic (#435, build 20, HELP). It changes nothing, so it is never off.
+    [RelayCommand]
+    internal void ShowGuide() => _frame.ShowHelp(Help.HelpPlaces.ChoosingAJournal);
 
     // Add Journal...: the editor opens under the list, empty, Considering.
     [RelayCommand(CanExecute = nameof(CanAct))]

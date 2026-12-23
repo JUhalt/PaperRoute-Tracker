@@ -81,7 +81,7 @@ public partial class QuestionWindow : Window
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(question);
         var window = new QuestionWindow(question);
-        int? answer = await window.ShowDialog<int?>(owner);
+        int? answer = await Shell.KeyboardReturn.Of(owner).After(() => window.ShowDialog<int?>(owner));
         return answer ?? question.CancelChoice;
     }
 

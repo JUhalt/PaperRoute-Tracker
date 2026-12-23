@@ -34,7 +34,7 @@ namespace PaperRoute.Desktop.Tests.ManuscriptPage.Readiness.Packets;
 // busy rules. The files are the test's own, in a folder of its own that each
 // test finds as it left it (what a save does on the disk is PacketsViewTests').
 [TestClass]
-public sealed class PacketsListTests : StorageCheckedTests
+public sealed partial class PacketsListTests : StorageCheckedTests
 {
     private static readonly Guid PaperId = Guid.Parse("c4c00000-0000-4000-8000-000000000001");
     private static readonly Guid OtherPaperId = Guid.Parse("c4c00000-0000-4000-8000-000000000002");
@@ -1064,10 +1064,12 @@ public sealed class PacketsListTests : StorageCheckedTests
     // correspondence, revision deadline, shortlist, link and notes editors, their
     // buttons told when one opens and closes; and each of those for them.
     [TestMethod]
-    [DataRow(false, DisplayName = "ThePacketEditorAndTheOthersWaitForEachOther")]
-    [DataRow(true, DisplayName = "TheFileEditorAndTheOthersWaitForEachOther")]
-    public async Task ThePacketsEditorsAndTheOthersWaitForEachOther(bool file)
+    [DataRow("packet", DisplayName = "ThePacketEditorAndTheOthersWaitForEachOther")]
+    [DataRow("file", DisplayName = "TheFileEditorAndTheOthersWaitForEachOther")]
+    [DataRow("export", DisplayName = "TheExportPanelAndTheOthersWaitForEachOther")]
+    public async Task ThePacketsEditorsAndTheOthersWaitForEachOther(string which)
     {
+        bool file = which == "file";
         Manuscript paper = Papers.Revision("A Study of Tests", 10);
         paper.Id = PaperId;
         AddVersions(paper);
@@ -1096,6 +1098,7 @@ public sealed class PacketsListTests : StorageCheckedTests
         [
             ("New Packet...", page.List.NewPacketCommand), ("Edit packet", page.List.EditPacketCommand), ("Delete packet", page.List.DeletePacketCommand),
             ("Add File...", page.List.AddFileCommand), ("Edit file", page.List.EditFileCommand), ("Remove file", page.List.RemoveFileCommand),
+            ("Check Files", page.List.CheckFilesCommand), ("Export Packet...", page.List.ExportPacketCommand),
         ];
         var told = new HashSet<string>();
         foreach ((string name, IRelayCommand command) in mine.Concat(others.Select(other => (other.Name, other.Open))))
@@ -1116,6 +1119,8 @@ public sealed class PacketsListTests : StorageCheckedTests
             CollectionAssert.IsSubsetOf(mine.Select(item => item.Name).ToArray(), told.ToArray(), $"Not every button was told that {name} opened: " + string.Join(", ", told));
             page.List.NewPacketCommand.Execute(null);
             page.List.AddFileCommand.Execute(null);
+            page.List.ExportPacketCommand.Execute(null);
+            page.List.CheckFilesCommand.Execute(null);
             Assert.IsFalse(page.List.IsEditing, "A packet's editor opened beside " + name + ".");
             told.Clear();
             close();
@@ -1126,9 +1131,11 @@ public sealed class PacketsListTests : StorageCheckedTests
         }
 
         told.Clear();
-        (file ? page.List.AddFileCommand : page.List.NewPacketCommand).Execute(null);
+        (which == "export" ? page.List.ExportPacketCommand : file ? page.List.AddFileCommand : page.List.NewPacketCommand).Execute(null);
+        await page.List.ExportChecked;
         Assert.IsTrue(page.List.IsEditing);
         Assert.AreEqual(file, page.List.IsEditingFile);
+        Assert.AreEqual(which == "export", page.List.IsExporting);
         string[] beside = [.. others.Where(other => other.Open.CanExecute(null)).Select(other => other.Name)];
         Assert.IsEmpty(beside, "On beside the packet's editor: " + string.Join(", ", beside));
         CollectionAssert.IsSubsetOf(others.Select(other => other.Name).ToArray(), told.ToArray(), "Told that the editor opened: " + string.Join(", ", told));
@@ -1143,6 +1150,10 @@ public sealed class PacketsListTests : StorageCheckedTests
         if (file)
         {
             page.List.FileEditor!.CancelCommand.Execute(null);
+        }
+        else if (page.List.Export is { } export)
+        {
+            await export.CancelCommand.ExecuteAsync(null);
         }
         else
         {
@@ -1457,6 +1468,18 @@ public sealed class PacketsListTests : StorageCheckedTests
         }
 
         public Task<string?> ChoosePacketFileAsync() => Task.FromResult(File);
+
+        // The export's save picker: the names it was given, and the path set.
+        public List<string> Suggested { get; } = [];
+
+        public string? Target { get; set; }
+
+        public Task<string?> ChoosePacketExportFileAsync(string suggestedName)
+        {
+            Suggested.Add(suggestedName);
+            WhileAsking?.Invoke();
+            return Task.FromResult(Target);
+        }
     }
 
     // A notice log whose window has the given dialogs.

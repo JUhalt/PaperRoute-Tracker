@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.ViewModels.ManuscriptPage.NewManuscript.TitlePage;
 
 namespace PaperRoute.Desktop.ManuscriptPage.NewManuscript.TitlePage;
@@ -111,8 +112,7 @@ public partial class TitlePageRow : UserControl
         }
 
         UpdateLayout();
-        Button target = UseTitlePage.IsEffectivelyEnabled ? UseTitlePage : CancelTitlePage;
-        target.Focus(NavigationMethod.Tab);
+        StoppedSave.Show(this, UseTitlePage.IsEffectivelyEnabled ? UseTitlePage : CancelTitlePage, "TitlePageUnfinished");
     }
 
     // A key pressed in a cell of the authors' grid: today's grid took Enter

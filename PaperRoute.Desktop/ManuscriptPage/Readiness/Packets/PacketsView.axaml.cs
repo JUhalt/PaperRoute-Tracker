@@ -142,6 +142,12 @@ public partial class PacketsView : UserControl
         }
 
         UpdateLayout();
+        if (part is PacketsFocus.Check or PacketsFocus.Record && IsKeyboardElsewhere())
+        {
+            // The person went on while the files were read.
+            return;
+        }
+
         Control? target = part switch
         {
             PacketsFocus.List => RowOf(PacketListBox),
@@ -149,12 +155,23 @@ public partial class PacketsView : UserControl
             PacketsFocus.AddFile => Usable(AddPacketFileButton),
             PacketsFocus.Delete => Usable(DeletePacketButton),
             PacketsFocus.Remove => Usable(RemovePacketFileButton),
+            PacketsFocus.Stop => Usable(StopCheckingButton),
+            PacketsFocus.Check => Usable(CheckFilesButton),
+            PacketsFocus.Record => Usable(RecordFingerprintButton),
+            PacketsFocus.Export => Usable(ExportPacketButton),
             _ => Usable(NewPacketButton),
         };
         target ??= RowOf(PacketListBox) ?? Usable(NewPacketButton);
         target?.BringIntoView();
         target?.Focus(NavigationMethod.Tab);
     }
+
+    // Something else that is shown and on has the keyboard, not the Stop
+    // button that goes when the files are read.
+    private bool IsKeyboardElsewhere() =>
+        TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } focused
+        && focused is not TopLevel
+        && !PacketIntegrityButtons.IsVisualAncestorOf(focused);
 
     private static Control? Usable(Control control) => control.IsEffectivelyVisible && control.IsEffectivelyEnabled ? control : null;
 

@@ -110,7 +110,11 @@ public partial class MainWindow : Window
             PageHost.Keeps = shell is null ? null : shell.Keeps;
             BindKeys(shell);
             GiveDialogs(shell);
+            FollowHelp(shell);
         };
+
+        // == The Help panel (#435, build 20, HELP): Help/MainWindow.Help.cs ==
+        WatchForHelp();
     }
 
     // The start size and the minimum for a working area of a screen, in its

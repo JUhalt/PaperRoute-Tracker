@@ -544,11 +544,18 @@ public sealed class FocusRuleTests : StorageCheckedTests
                     PageRequest? shown = window.Shell.Navigator.Current;
                     found.Add($"{name} on {item}: page {shown?.Page.Name}{(shown?.Section is { } section ? " at " + section : string.Empty)}, " +
                               $"{window.Shell.Navigator.BackHistory.Count - recorded} recorded, notice \"{window.Shell.Notice}\"" +
-                              (item == "Rail.Online" ? ", keyboard on " + window.KeyboardOn : string.Empty));
+                              (item is "Rail.Online" or "Rail.Help" ? ", keyboard on " + window.KeyboardOn : string.Empty));
                     if (item == "Rail.Online")
                     {
                         window.Press(Key.Escape);
                         found.Add($"Esc after {name}: keyboard on {window.KeyboardOn}");
+                    }
+
+                    // Help opens beside the page (#435); Esc closes it and gives the keyboard back.
+                    if (item == "Rail.Help")
+                    {
+                        window.Press(Key.Escape);
+                        found.Add($"Esc after {name}: Help open {window.Shell.Help.IsOpen}, keyboard on {window.KeyboardOn}");
                     }
                 }
             }
@@ -568,7 +575,8 @@ public sealed class FocusRuleTests : StorageCheckedTests
             expected.Add($"{name} on Rail.Online: page Board, 0 recorded, notice \"Before the press.\", keyboard on Rail.Online.WorkOffline");
             expected.Add($"Esc after {name}: keyboard on Rail.Online");
             expected.Add($"{name} on Rail.Settings: page Settings, 1 recorded, notice \"Before the press.\"");
-            expected.Add($"{name} on Rail.Help: page Board, 0 recorded, notice \"{ShellViewModel.HelpNotice}\"");
+            expected.Add($"{name} on Rail.Help: page Board, 0 recorded, notice \"Before the press.\", keyboard on Help.Reading");
+            expected.Add($"Esc after {name}: Help open False, keyboard on Rail.Help");
         }
 
         AssertRows(expected, rows);

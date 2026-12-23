@@ -62,6 +62,10 @@ public sealed partial class OnlineSettingsViewModel : ObservableObject
     public const string WillForgetText = "Will be forgotten when you save.";
     public const string AsksEveryTimeText = "PaperRoute asks every time before sending to a service elsewhere.";
 
+    // The links to the guide under each card (:889-900, 1144-1155).
+    public const string WhatIsSentText = "What PaperRoute sends, and when";
+    public const string WhatTheAssistantSendsText = "What the AI assistant sends";
+
     // What the address box says (EndpointCheck, :1313-1334).
     public const string OnThisComputerText = "On this computer: nothing leaves it.";
     public const string ElsewhereText = "Elsewhere, over https.";
@@ -190,6 +194,16 @@ public sealed partial class OnlineSettingsViewModel : ObservableObject
 
     // Raised when the person changes anything that Save writes.
     public event EventHandler? Edited;
+
+    // One of the two links to the guide was chosen: the page opens Help there
+    // (#435, build 20, HELP).
+    public event EventHandler<Help.HelpPlace>? HelpAsked;
+
+    [RelayCommand]
+    private void ShowWhatIsSent() => HelpAsked?.Invoke(this, Help.HelpPlaces.SettingsOnline);
+
+    [RelayCommand]
+    private void ShowWhatTheAssistantSends() => HelpAsked?.Invoke(this, Help.HelpPlaces.SettingsAssistant);
 
     // Every online service, in the catalog's order.
     public IReadOnlyList<OnlineServiceRow> Services { get; }

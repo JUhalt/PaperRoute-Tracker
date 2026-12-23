@@ -52,11 +52,6 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         "Example library: a fictional research group's manuscripts, to explore and to teach with. " +
         "Change anything; it is discarded when this window closes, and your own library is never opened.";
 
-    // F1 opens the User Guide today (Form1.vb:2589-2591). Until the Help panel
-    // (#435) it gives a notice only, which names that issue as a page being
-    // built does; the rail's Help and the welcome's Read the Quick Start give it too.
-    public const string HelpNotice = "The User Guide is not in this Preview yet; it is being built in issue #435.";
-
     private readonly ILibrarySession _session;
 
     private readonly Navigator _navigator;
@@ -102,7 +97,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
         // Online, the catalog's foot (Settings), and Help (Form1.Shell.vb:273-297;
         // Form1.Online.vb:78-91). Online opens Settings at its Online section
-        // (3.1 row 12); Help gives the notice F1 gives until the Help panel (B9).
+        // (3.1 row 12); Help opens and closes the Help panel, as F1 does (B9).
         // == The rail's collapse and Online button (#420, build 5, RAILLOOK): MakeOnlineItem and PrepareRail, in Shell/Rail/ShellViewModel.Rail.cs ==
         RailCommands =
         [
@@ -372,9 +367,7 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task GoForwardAsync() => await _navigator.GoForwardAsync();
 
-    // F1 and the rail's Help (d1 1.2): a notice only, until the Help panel (B9, #435).
-    [RelayCommand]
-    private void ShowHelp() => NoticeStrip.Notice(HelpNotice);
+    // == Help (#435, build 20, HELP): F1, the rail's Help and the panel, in Help/ShellViewModel.Help.cs ==
 
     // == Recovery drafts (#424, build 9, DRAFTS): the shutdown's draft, in Recovery/ShellViewModel.Drafts.cs ==
     // Writes the open page's draft through Services.Recovery, or at a hand-off
