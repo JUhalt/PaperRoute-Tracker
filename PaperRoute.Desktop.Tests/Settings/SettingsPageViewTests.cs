@@ -140,7 +140,7 @@ public sealed class SettingsPageViewTests : StorageCheckedTests
     }
 
     // The rail's Online button opens Settings on its Online services tab,
-    // which says what its build adds.
+    // where Work offline is the first choice.
     [TestMethod]
     public void TheOnlineRailItemOpensOnlineServices()
     {
@@ -154,11 +154,11 @@ public sealed class SettingsPageViewTests : StorageCheckedTests
             SettingsPageView view = PageView(board);
             Easing.WaitUntilSteady(board.Window);
             Pictures.Save(board.Window, "settings-online-light", TestContext);
-            return (Named<TabControl>(view, "SettingsTabs").SelectedIndex, Named<TextBlock>(view, "OnlineComing").Text ?? string.Empty, board.Shell.Navigator.Current?.ToString() ?? string.Empty);
+            return (Named<TabControl>(view, "SettingsTabs").SelectedIndex, view.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault(box => box.IsEffectivelyVisible)?.Content as string ?? string.Empty, board.Shell.Navigator.Current?.ToString() ?? string.Empty);
         });
 
         Assert.AreEqual(2, selected, current);
-        StringAssert.Contains(shown, "Work offline");
+        Assert.AreEqual("Work offline", shown);
     }
 
     // Ctrl+Tab and Ctrl+Shift+Tab walk the strip round, from a box on the

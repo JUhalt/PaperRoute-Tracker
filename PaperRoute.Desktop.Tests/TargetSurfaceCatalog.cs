@@ -266,6 +266,47 @@ internal static class TargetSurfaceCatalog
             Height = 840,
         },
 
+        // == Settings, Online services and AI assistant (#435, build 20, SETTINGSONLINE): Page/Settings, Page/Settings/OnlineServices, Page/Settings/AiAssistant, Page/Settings/KeyEntry ==
+        // The page as the rail opens it, now that each of its tabs is built;
+        // Online services as first seen and with Work offline ticked; the AI
+        // assistant off, on with Claude, and on with a server whose address
+        // Save refuses; and the OpenAlex key's panel open. The stored keys are
+        // held in memory: no sweep reads a key store.
+        new TargetSurface("Page/Settings", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.OnlineSettingsSurfaces.AsOpened)
+        {
+            Height = 840,
+        },
+        new TargetSurface("Page/Settings/OnlineServices", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.OnlineSettingsSurfaces.OnlineServices)
+        {
+            State = "online",
+            Height = 840,
+        },
+        new TargetSurface("Page/Settings/OnlineServices", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.OnlineSettingsSurfaces.WorkingOffline)
+        {
+            State = "offline",
+            Height = 840,
+        },
+        new TargetSurface("Page/Settings/AiAssistant", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.OnlineSettingsSurfaces.AssistantOff)
+        {
+            State = "off",
+            Height = 840,
+        },
+        new TargetSurface("Page/Settings/AiAssistant", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.OnlineSettingsSurfaces.AssistantClaude)
+        {
+            State = "claude",
+            Height = 840,
+        },
+        new TargetSurface("Page/Settings/AiAssistant", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.OnlineSettingsSurfaces.AssistantServer)
+        {
+            State = "server",
+            Height = 840,
+        },
+        new TargetSurface("Page/Settings/KeyEntry", ExampleLibrary, typeof(Desktop.Settings.SettingsPageView), Settings.OnlineSettingsSurfaces.KeyEntry)
+        {
+            State = "open",
+            Height = 840,
+        },
+
         // "PaperRoute could not start" before start-up (build 6 F2), at
         // today's frame (StartupFailureWindow): the storage step's failure
         // with both offers, the same for a library a newer PaperRoute wrote
