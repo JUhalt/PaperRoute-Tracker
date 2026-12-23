@@ -141,7 +141,7 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     // runs; else empty.
     public string WhyNoWrite =>
         IsReadOnly || !_frame.IsLoaded ? (_frame.WhyReadOnly is { Length: > 0 } line ? line : LibraryWrites.ReadOnlyLine)
-        : _frame.IsSaving || _frame.IsLibraryBusy || _frame.IsInputBlocked ? LibrarySaveReport.SavingText
+        : IsLibraryInUse ? LibrarySaveReport.SavingText
         : string.Empty;
 
     // The standing line over the buttons on a library that cannot be saved.
@@ -158,6 +158,9 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     // journal chosen a profile, or selects the profile it has.
     public JournalChooserViewModel Chooser => _chooser ??= MakeChooser();
 
+    // A save writes, or library work runs.
+    internal bool IsLibraryInUse => _frame.IsSaving || _frame.IsLibraryBusy || _frame.IsInputBlocked;
+
     // A command may change the copy now.
     internal bool CanChange => WhyNoWrite.Length == 0;
 
@@ -168,8 +171,8 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
         Submissions is { IsListEnabled: false } ||
         _frame.Sections?.OfType<OverviewSection>().FirstOrDefault() is { } overview && (overview.IsEditingRevisionDeadline || overview.IsEditingShortlist || overview.IsEditingLink);
 
-    // The notes, a packet's or a packet file's editor is open: the other
-    // sections' editors wait for each of them (ManuscriptEditorViewModel.IsReadinessEditing).
+    // The notes, a packet's or a packet file's editor or a packet's export
+    // is open, or a packet's files are being read: the other sections' editors wait for each of them (ManuscriptEditorViewModel.IsReadinessEditing).
     internal bool IsAnyEditorOpen => IsEditing || Packets.IsEditing;
 
     // What a packet's editor waits for: an editor of another section, the

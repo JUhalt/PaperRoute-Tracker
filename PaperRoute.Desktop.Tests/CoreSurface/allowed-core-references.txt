@@ -420,3 +420,23 @@ T:ManuscriptPipeline.Models.PacketFileIntegrityStatus;in memory only: an enum of
 T:ManuscriptPipeline.Models.SubmissionPacketFile;in memory only: auto-properties with defaults; LocalFilePath is only a string; no methods, no I/O (Models\SubmissionPacketFile.vb); one file of a packet, read for its row, its details and its editor
 T:ManuscriptPipeline.Models.SubmissionPacketFileRole;in memory only: an enum of file roles (Models\SubmissionPacketFileRole.vb); the file editor's File role list
 T:ManuscriptPipeline.Models.SubmissionPacketFileStorageMode;in memory only: an enum of three storage modes (Models\SubmissionPacketFileStorageMode.vb); the file editor's Storage list
+#
+# == The packet's integrity bar and export panel (#428, build 13, PACKETCHECK) ==
+M:ManuscriptPipeline.Services.PacketExportPackage.SubmissionText(ManuscriptPipeline.Services.PacketExportPlan);returns the export's Submission line from the plan in memory; no I/O (Services\PacketExportPackage.vb)
+M:ManuscriptPipeline.Services.PacketExportService.CheckFiles(ManuscriptPipeline.Services.PacketExportPlan,System.Threading.CancellationToken);READS each file of the export's plan through handles that only read, for its fingerprint and hidden information, on a worker, and keeps what it saw in the plan; it records and writes nothing (Services\PacketExportService.vb)
+M:ManuscriptPipeline.Services.PacketExportService.FingerprintText(ManuscriptPipeline.Services.PacketExportFingerprint);returns a fingerprint state's words; no I/O (Services\PacketExportService.vb)
+M:ManuscriptPipeline.Services.PacketExportService.Prepare(ManuscriptPipeline.Models.Manuscript,ManuscriptPipeline.Models.SubmissionPacket,ManuscriptPipeline.Models.AuthorLibraryData);copies what an export needs from the page's working copy into a plan in memory; no I/O (Services\PacketExportService.vb)
+M:ManuscriptPipeline.Services.PacketExportService.SizeText(System.Nullable{System.Int64});returns a file size in words; no I/O (Services\PacketExportService.vb)
+M:ManuscriptPipeline.Services.PacketExportService.WriteZip(ManuscriptPipeline.Services.PacketExportPlan,System.String,System.Nullable{System.DateTime},System.String,System.Threading.CancellationToken);WRITES one .zip, the file the person chose in the save picker: it writes <name>.<8 hex>.partial beside it, moves that over it once complete and deletes it on a failure or a stop; it refuses the packet's own files as the target, only reads those, and changes no record or library file (Services\PacketExportService.vb)
+M:ManuscriptPipeline.Services.SubmissionPacketIntegrityService.CaptureBaseline(ManuscriptPipeline.Models.SubmissionPacketFile,System.Boolean,System.Nullable{System.DateTime},System.Threading.CancellationToken);READS a packet file's contents through a handle that only reads, on a worker, and sets the four fingerprint fields of the record given, a copy the page made; it writes no file (Services\SubmissionPacketIntegrityService.vb)
+M:ManuscriptPipeline.Services.SubmissionPacketIntegrityService.Verify(ManuscriptPipeline.Models.SubmissionPacketFile,System.Threading.CancellationToken);READS a packet file's contents through a handle that only reads, on a worker, and compares them with its saved fingerprint; it writes nothing (Services\SubmissionPacketIntegrityService.vb)
+T:ManuscriptPipeline.Services.HiddenMetadataFinding;in memory only: one finding's label and value; no I/O (Services\HiddenMetadataService.vb)
+T:ManuscriptPipeline.Services.HiddenMetadataGap;in memory only: an enum (Services\HiddenMetadataService.vb)
+T:ManuscriptPipeline.Services.HiddenMetadataReport;in memory only: what a look inside one file found; no I/O (Services\HiddenMetadataService.vb)
+T:ManuscriptPipeline.Services.HiddenMetadataState;in memory only: an enum (Services\HiddenMetadataService.vb)
+T:ManuscriptPipeline.Services.PacketExportException;in memory only: an export's refusal or failure, its kind and message (Services\PacketExportService.vb)
+T:ManuscriptPipeline.Services.PacketExportFailure;in memory only: an enum of the ways an export fails (Services\PacketExportService.vb)
+T:ManuscriptPipeline.Services.PacketExportFingerprint;in memory only: an enum of fingerprint states (Services\PacketExportService.vb)
+T:ManuscriptPipeline.Services.PacketExportPlan;in memory only: what one export has and leaves out, its names and checks as string work; its methods touch no file (Services\PacketExportService.vb)
+T:ManuscriptPipeline.Services.PacketExportResult;in memory only: the count of files exported and the .zip's name (Services\PacketExportService.vb)
+T:ManuscriptPipeline.Services.PacketExportRow;in memory only: one file of an export, its choice, names and what the check saw; no I/O (Services\PacketExportService.vb)

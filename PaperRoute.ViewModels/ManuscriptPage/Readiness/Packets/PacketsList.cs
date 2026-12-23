@@ -28,6 +28,18 @@ public enum PacketsFocus
 
     // Remove, after its question was answered No.
     Remove,
+
+    // Stop, while a check or a recording runs.
+    Stop,
+
+    // Check Files, after a check.
+    Check,
+
+    // Record Fingerprint, after a recording.
+    Record,
+
+    // Export Packet..., after its panel closed.
+    Export,
 }
 
 // The packets half of the Readiness & Packets section (#428, build 13,
@@ -66,10 +78,9 @@ public enum PacketsFocus
 // requirement's notes and the journal chooser, and each of those for these
 // (ReadinessSection.IsAnyEditorOpen).
 //
-// Not here, each to come with its own build: Check Files, Record
-// Fingerprint, Stop and Export Packet... (PACKETCHECK, target map row 84),
-// for which one line stands in (PacketTexts.NextPartLine), and Draft Cover
-// Letter... (the assistant's, #422).
+// Check Files, Record Fingerprint and Stop are in PacketsList.Integrity.cs
+// and Export Packet... in PacketsList.Export.cs (PACKETCHECK, target map rows
+// 81 and 84). Not here: Draft Cover Letter... (the assistant's, #422).
 public sealed partial class PacketsList : ObservableObject
 {
     // Save stopped on an editor's typed values, under these names.
@@ -166,11 +177,12 @@ public sealed partial class PacketsList : ObservableObject
 
     public bool ShowsLists => !IsEditingPacket;
 
-    // One of the two editors is open.
-    public bool IsEditing => IsEditingPacket || IsEditingFile;
+    // One of the two editors or the export panel is open, or files are being
+    // read: nothing else of the page's opens meanwhile.
+    public bool IsEditing => IsEditingPacket || IsEditingFile || IsExporting || IsWorking;
 
-    // The packet list is not changed while a file is edited, as the file's
-    // window was modal.
+    // The lists are not changed meanwhile, as 1.0.x's windows were modal and
+    // its lists off while files were read.
     public bool IsListEnabled => !IsEditing;
 
     // What a step on a packet said: 1.0.x's message boxes. A step on a file
@@ -303,12 +315,13 @@ public sealed partial class PacketsList : ObservableObject
     internal bool HasPendingInput() => Editor?.HasInput == true || FileEditor?.HasInput == true;
 
     // Save (step 3): an editor with nothing typed closes; one with typed
-    // values stays and is a problem.
+    // values stays and is a problem. The export panel stays until a save has
+    // written the record (Attach), whose files' places may be new.
     internal void CloseIfUntouched()
     {
         if (!HasPendingInput())
         {
-            CloseEditors();
+            CloseRecordEditors();
         }
     }
 
@@ -323,11 +336,20 @@ public sealed partial class PacketsList : ObservableObject
         {
             found.Add(new FieldProblem(FileEditorField, file.Unfinished));
         }
+
+        if (IsWorking)
+        {
+            found.Add(new FieldProblem(WorkField, IsExporting ? PacketExportTexts.Unfinished : PacketTexts.WorkUnfinished));
+        }
     }
 
-    // Discard, or a No on leaving: the editors close, nothing is kept.
+    // Discard, a No on leaving, or a new visit: the editors close and what
+    // reads files stops, nothing is kept, and what a check saw is forgotten,
+    // as it was with 1.0.x's window.
     internal void Clear()
     {
+        StopWork();
+        _seen.Clear();
         CloseEditors();
         Say();
     }
@@ -336,6 +358,11 @@ public sealed partial class PacketsList : ObservableObject
     {
         Editor?.ShowUnfinished();
         FileEditor?.ShowUnfinished();
+        if (_frame.Problems.Any(problem => problem.Field == WorkField))
+        {
+            Export?.ShowUnfinished();
+            Say(fileMessage: IsChecking ? PacketTexts.WorkUnfinished : string.Empty);
+        }
     }
 
     // Save stopped on an editor's typed values: the keyboard goes to its
@@ -349,6 +376,14 @@ public sealed partial class PacketsList : ObservableObject
         else if (field == FileEditorField)
         {
             FileEditor?.RequestFocus(PacketFileEditorFocus.Save);
+        }
+        else if (field == WorkField && Export is { } export)
+        {
+            export.RequestFocus(PacketExportFocus.Stop);
+        }
+        else if (field == WorkField)
+        {
+            RequestFocus(PacketsFocus.Stop);
         }
     }
 
@@ -577,6 +612,7 @@ public sealed partial class PacketsList : ObservableObject
         NotifyFileCommands();
         Editor?.NotifyCommands();
         FileEditor?.NotifyCommands();
+        Export?.NotifyCommands();
     }
 
     private static IEnumerable<SubmissionPacket> Packets(Manuscript manuscript) =>
@@ -656,9 +692,21 @@ public sealed partial class PacketsList : ObservableObject
         {
             FileEditor = null;
         }
+
+        if (Export is { } export && Find(working, export.PacketId) is null)
+        {
+            StopWork();
+            Export = null;
+        }
     }
 
     private void CloseEditors()
+    {
+        CloseRecordEditors();
+        Export = null;
+    }
+
+    private void CloseRecordEditors()
     {
         Editor = null;
         FileEditor = null;
@@ -703,6 +751,10 @@ public sealed partial class PacketsList : ObservableObject
         OnPropertyChanged(nameof(IsEditingPacket));
         OnPropertyChanged(nameof(IsEditingFile));
         OnPropertyChanged(nameof(IsEditing));
+        OnPropertyChanged(nameof(IsExporting));
+        OnPropertyChanged(nameof(IsWorking));
+        OnPropertyChanged(nameof(IsChecking));
+        OnPropertyChanged(nameof(SummaryText));
         OnPropertyChanged(nameof(ShowsLists));
         OnPropertyChanged(nameof(ShowsFiles));
         OnPropertyChanged(nameof(IsListEnabled));

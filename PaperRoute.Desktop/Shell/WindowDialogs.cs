@@ -331,4 +331,26 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
         });
         return files.Count > 0 ? Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]) : null;
     }
+
+    // == Submission packets: Export Submission Packet's save picker (#428, build 13, PACKETCHECK) ==
+
+    // The system's save picker, which asks before it replaces a file, with
+    // 1.0.x's title, one filter and name (PacketExportForm.vb, ChooseZipPath).
+    public async Task<string?> ChoosePacketExportFileAsync(string suggestedName)
+    {
+        if (!Owner.IsVisible)
+        {
+            return null;
+        }
+
+        Avalonia.Platform.Storage.IStorageFile? file = await Owner.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        {
+            Title = ViewModels.ManuscriptPage.Readiness.Packets.PacketExportTexts.Heading,
+            SuggestedFileName = suggestedName,
+            DefaultExtension = "zip",
+            FileTypeChoices = [ZipType(ViewModels.ManuscriptPage.Readiness.Packets.PacketExportTexts.ZipFile)],
+            ShowOverwritePrompt = true,
+        });
+        return file is null ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(file);
+    }
 }

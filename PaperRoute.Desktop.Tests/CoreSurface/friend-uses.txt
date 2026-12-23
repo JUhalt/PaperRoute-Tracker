@@ -41,6 +41,7 @@ M:ManuscriptPipeline.Services.ManuscriptRepository.#ctor(System.String,System.St
 M:ManuscriptPipeline.Services.OnlineAccess.ConnectionFor(ManuscriptPipeline.Models.AssistantSettings);PaperRoute.Core/Services/OnlineAccess.vb:224;make Public (#436)
 M:ManuscriptPipeline.Services.OnlineAccess.CreateClient(System.String,System.TimeSpan);PaperRoute.Core/Services/OnlineAccess.vb:380;make Public (#435)
 M:ManuscriptPipeline.Services.OnlineAccess.KeyStore;PaperRoute.Core/Services/OnlineAccess.vb:457;make Public (#436)
+M:ManuscriptPipeline.Services.PacketExportPackage.SubmissionText(ManuscriptPipeline.Services.PacketExportPlan);PaperRoute.Core/Services/PacketExportPackage.vb:483;make Public (#436)
 M:ManuscriptPipeline.Services.PortableBackupService.#ctor(System.String);PaperRoute.Core/Services/PortableBackupService.vb:53;make Public (#436)
 M:ManuscriptPipeline.Services.PortableRestoreService.#ctor(System.String);PaperRoute.Core/Services/PortableRestoreService.vb:184;make Public (#436)
 M:ManuscriptPipeline.Services.ReminderService.SafeManuscriptTitle(ManuscriptPipeline.Models.Manuscript);PaperRoute.Core/Services/ReminderService.vb:465;make Public (#436)
@@ -51,4 +52,5 @@ T:ManuscriptPipeline.Services.AssistantConnectionTest;PaperRoute.Core/Services/A
 T:ManuscriptPipeline.Services.AssistantErrorText;PaperRoute.Core/Services/AssistantProviders.vb:68;make Public (#436)
 T:ManuscriptPipeline.Services.AssistantTestResult;PaperRoute.Core/Services/AssistantProviders.vb:529;make Public (#436)
 T:ManuscriptPipeline.Services.AssistantTrial;PaperRoute.Core/Services/OnlineAccess.vb:60;make Public (#436)
+T:ManuscriptPipeline.Services.PacketExportPackage;PaperRoute.Core/Services/PacketExportPackage.vb:16;make Public (#436)
 T:ManuscriptPipeline.Services.StorageFileInUseException;PaperRoute.Core/Services/StorageFile.vb:291;make Public (#421)

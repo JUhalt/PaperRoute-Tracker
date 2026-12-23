@@ -11,6 +11,26 @@ public sealed partial class ManuscriptEditorViewModel
     // shortlist and link editors ask here before they open.
     internal bool IsReadinessEditing => Sections?.OfType<ReadinessSection>().FirstOrDefault()?.IsAnyEditorOpen == true;
 
+    // == Check Files, Record Fingerprint and the packet export (PACKETCHECK) ==
+
+    private PacketsList? PacketsPart => Sections?.OfType<ReadinessSection>().FirstOrDefault()?.Packets;
+
+    // A packet's files are being read, or a packet exported.
+    private bool IsReadingPacket => PacketsPart?.IsWorking == true;
+
+    // Before the page is left: that work is stopped and its end waited for,
+    // an unfinished .zip deleted, before the page asks anything.
+    private async Task<bool> StopPacketAndLeaveAsync()
+    {
+        await (PacketsPart?.StopWorkAsync() ?? Task.CompletedTask);
+        return await CanLeaveAsync();
+    }
+
+    // The page was left in a way that asks nothing.
+    private void StopPacket() => PacketsPart?.StopWork();
+
+    internal void NotePacketExport(string text) => _interactions.Notice(text);
+
     // The Overview's shortlist or link editor opened or closed (PACKETS,
     // TAGSLINKS): the section's editors, which wait for both, follow.
     internal void OverviewEditorChanged() => Sections?.OfType<ReadinessSection>().FirstOrDefault()?.OtherEditorChanged();

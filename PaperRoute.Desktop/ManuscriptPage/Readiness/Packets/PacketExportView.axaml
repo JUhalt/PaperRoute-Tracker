@@ -1,0 +1,158 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Readiness.Packets"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Readiness.Packets.PacketExportView"
+             x:DataType="vm:PacketExportPanel">
+  <!--
+    Export Submission Packet (PacketExportForm.vb) in place of the packet's
+    files (#428, build 13, PACKETCHECK; target map row 84), in its order: the
+    intro, the note of an anonymized packet, the package's name, the files,
+    the notes beside the package's details, the two options, the strong
+    warning, the acknowledgment, the line that says what runs or how it went,
+    then Cancel, Export... and, while files are read or written, Stop. The
+    window's file grid, seven columns wide, is a group of controls per file:
+    Include with the role, the name in the package and the label, then the
+    size, the fingerprint and the hidden information. Esc cancels; Enter in a
+    name or a label ends its edit (PacketExportView.axaml.cs).
+  -->
+  <StackPanel x:Name="PacketExportPanelPart">
+    <TextBlock x:Name="PacketExportHeading" Classes="submissions-heading" Text="{x:Static vm:PacketExportTexts.Heading}"
+               AutomationProperties.HeadingLevel="4" />
+    <TextBlock x:Name="PacketExportIntro" Classes="submissions-info" Text="{x:Static vm:PacketExportTexts.Intro}" />
+    <TextBlock x:Name="PacketExportBlinded" Classes="packet-line working"
+               Text="{x:Static vm:PacketExportTexts.Blinded}"
+               IsVisible="{Binding IsBlinded}" />
+
+    <Grid ColumnDefinitions="Auto,*">
+      <TextBlock x:Name="PackageNameLabel" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:PacketExportTexts.PackageNameLabel}" />
+      <StackPanel Grid.Column="1" Classes="submissions-field">
+        <TextBox x:Name="PackageNameBox"
+                 Text="{Binding PackageName, Mode=TwoWay}"
+                 MaxLength="{x:Static vm:PacketExportTexts.LabelLength}"
+                 IsReadOnly="{Binding IsNameReadOnly}"
+                 AutomationProperties.Name="{x:Static vm:PacketExportTexts.PackageNameLabel}"
+                 AutomationProperties.LabeledBy="{Binding #PackageNameLabel}"
+                 AutomationProperties.AutomationId="Manuscript.Packets.Export.PackageName" />
+      </StackPanel>
+    </Grid>
+
+    <ItemsControl x:Name="PacketExportFiles" ItemsSource="{Binding Files}"
+                  AutomationProperties.Name="{x:Static vm:PacketExportTexts.FilesName}"
+                  AutomationProperties.AutomationId="Manuscript.Packets.Export.Files">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:PacketExportItem">
+          <Border Classes="authors-row">
+            <StackPanel>
+              <WrapPanel>
+                <CheckBox Classes="submissions-choice"
+                          Content="{x:Static vm:PacketExportTexts.Include}"
+                          IsChecked="{Binding IsIncluded, Mode=TwoWay}"
+                          IsEnabled="{Binding CanEdit}"
+                          ToolTip.Tip="{Binding Note}"
+                          ToolTip.ServiceEnabled="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                          ToolTip.ShowOnDisabled="True"
+                          AutomationProperties.Name="{Binding IncludeName}"
+                          AutomationProperties.HelpText="{Binding Note}" />
+                <TextBlock Classes="readiness-label" Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding RoleText}" />
+              </WrapPanel>
+              <Grid ColumnDefinitions="3*,2*">
+                <StackPanel Grid.Column="0" Margin="0,0,12,6">
+                  <TextBlock Classes="packet-fact" Text="{x:Static vm:PacketExportTexts.NameLabel}" />
+                  <TextBox Classes="packet-name"
+                           Text="{Binding Name, Mode=TwoWay}"
+                           MaxLength="{x:Static vm:PacketExportTexts.NameLength}"
+                           IsEnabled="{Binding CanEdit}"
+                           AutomationProperties.Name="{Binding NameName}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="0,0,0,6">
+                  <TextBlock Classes="packet-fact" Text="{x:Static vm:PacketExportTexts.LabelLabel}" />
+                  <TextBox Classes="packet-label"
+                           Text="{Binding Label, Mode=TwoWay}"
+                           MaxLength="{x:Static vm:PacketExportTexts.LabelLength}"
+                           IsEnabled="{Binding CanEdit}"
+                           AutomationProperties.Name="{Binding LabelName}" />
+                </StackPanel>
+              </Grid>
+              <TextBlock Classes="packet-fact" Text="{Binding SizeText}" />
+              <TextBlock Classes="packet-fact" Classes.warning="{Binding HasChanged}" Classes.lost="{Binding IsLost}"
+                         Text="{Binding FingerprintText}" />
+              <TextBlock Classes="packet-fact" Classes.warning="{Binding HasFindings}" Text="{Binding HiddenText}" />
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <Grid ColumnDefinitions="*,*" Margin="0,8,0,8">
+      <StackPanel Grid.Column="0" Margin="0,0,6,0">
+        <TextBlock Classes="versions-heading" Text="{x:Static vm:PacketExportTexts.NotesHeading}" />
+        <Border Classes="versions-details">
+          <SelectableTextBlock x:Name="PacketExportNotes" Classes="versions-details-text"
+                               Text="{Binding Notes}"
+                               AutomationProperties.Name="{x:Static vm:PacketExportTexts.NotesName}"
+                               AutomationProperties.AutomationId="Manuscript.Packets.Export.Notes" />
+        </Border>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Margin="6,0,0,0">
+        <TextBlock Classes="versions-heading" Text="{x:Static vm:PacketExportTexts.DetailsHeading}" />
+        <Border Classes="versions-details">
+          <SelectableTextBlock x:Name="PacketExportDetails" Classes="versions-details-text"
+                               Text="{Binding Details}"
+                               AutomationProperties.Name="{x:Static vm:PacketExportTexts.DetailsHeading}"
+                               AutomationProperties.AutomationId="Manuscript.Packets.Export.Details" />
+        </Border>
+      </StackPanel>
+    </Grid>
+
+    <CheckBox x:Name="IncludeAuthorsBox" Classes="submissions-choice"
+              Content="{x:Static vm:PacketExportTexts.IncludeAuthors}"
+              IsChecked="{Binding IncludesAuthors, Mode=TwoWay}"
+              IsEnabled="{Binding CanIncludeAuthors}"
+              AutomationProperties.AutomationId="Manuscript.Packets.Export.IncludeAuthors" />
+    <CheckBox x:Name="IncludeAbstractBox" Classes="submissions-choice"
+              Content="{x:Static vm:PacketExportTexts.IncludeAbstract}"
+              IsChecked="{Binding IncludesAbstract, Mode=TwoWay}"
+              IsEnabled="{Binding IsIdle}"
+              AutomationProperties.AutomationId="Manuscript.Packets.Export.IncludeAbstract" />
+
+    <TextBlock x:Name="PacketExportStrongWarning" Classes="packet-line strong"
+               Text="{Binding StrongWarning}"
+               IsVisible="{Binding HasStrongWarning}"
+               AutomationProperties.LiveSetting="Polite" />
+    <CheckBox x:Name="AcknowledgeBox" Classes="submissions-choice"
+              IsChecked="{Binding IsAcknowledged, Mode=TwoWay}"
+              IsEnabled="{Binding IsIdle}"
+              IsVisible="{Binding NeedsAcknowledgment}"
+              AutomationProperties.Name="{x:Static vm:PacketExportTexts.Acknowledge}"
+              AutomationProperties.AutomationId="Manuscript.Packets.Export.Acknowledge">
+      <TextBlock Text="{x:Static vm:PacketExportTexts.Acknowledge}" TextWrapping="Wrap" />
+    </CheckBox>
+
+    <TextBlock x:Name="PacketExportStatus" Classes="packet-line"
+               Classes.working="{Binding IsStatusWorking}" Classes.done="{Binding IsStatusDone}" Classes.problem="{Binding IsStatusProblem}"
+               Text="{Binding Status}"
+               IsVisible="{Binding HasStatus}"
+               AutomationProperties.LiveSetting="Polite"
+               AutomationProperties.AutomationId="Manuscript.Packets.Export.Status" />
+    <StackPanel Classes="submissions-editor-buttons">
+      <Button x:Name="PacketExportCancel" Content="{x:Static vm:PacketExportTexts.Cancel}" Command="{Binding CancelCommand}"
+              AutomationProperties.AutomationId="Manuscript.Packets.Export.Cancel" />
+      <Button x:Name="PacketExportStop" Content="{x:Static vm:PacketTexts.Stop}" Command="{Binding StopCommand}"
+              IsVisible="{Binding IsBusy}"
+              AutomationProperties.Name="{x:Static vm:PacketTexts.StopName}"
+              AutomationProperties.AutomationId="Manuscript.Packets.Export.Stop" />
+      <Button x:Name="PacketExportSave" Classes="primary" Content="{x:Static vm:PacketExportTexts.Export}" Command="{Binding ExportCommand}"
+              ToolTip.Tip="{Binding WhyNoExport}"
+              ToolTip.ServiceEnabled="{Binding WhyNoExport, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+              ToolTip.ShowOnDisabled="True"
+              AutomationProperties.Name="{x:Static vm:PacketExportTexts.ExportName}"
+              AutomationProperties.HelpText="{Binding WhyNoExport}"
+              AutomationProperties.AutomationId="Manuscript.Packets.Export.Export" />
+    </StackPanel>
+    <TextBlock x:Name="PacketExportUnfinished" Classes="submissions-problem"
+               Text="{Binding UnfinishedProblem}"
+               IsVisible="{Binding HasUnfinishedProblem}"
+               AutomationProperties.LiveSetting="Assertive" />
+  </StackPanel>
+</UserControl>
