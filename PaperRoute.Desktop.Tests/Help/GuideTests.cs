@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Tests.Release;
 using PaperRoute.ViewModels.Help;
 
@@ -99,6 +100,37 @@ public sealed partial class GuideTests
         }
 
         Assert.IsEmpty(problems, string.Join(Environment.NewLine, problems));
+    }
+
+    // The questions of Choosing a journal are the shortlist's own (JournalChoiceGuide):
+    // the same headings, as many questions under each, the source and its licence.
+    [TestMethod]
+    public void ChoosingAJournalHasTheShortlistsQuestions()
+    {
+        GuideTopic topic = Guide.Shipped.Topic(HelpPlaces.ChoosingAJournal.File)!;
+        foreach ((string heading, int questions) in new[] { (JournalChoiceGuide.TrustHeading, JournalChoiceGuide.TrustChecks.Count), (JournalChoiceGuide.FitHeading, JournalChoiceGuide.FitChecks.Count) })
+        {
+            GuideList list = topic.Blocks.SkipWhile(block => block is not GuideHeading at || at.Text.Text != heading).OfType<GuideList>().FirstOrDefault()
+                ?? throw new AssertFailedException("Choosing a journal has no questions under " + heading);
+            Assert.HasCount(questions, list.Items, heading);
+        }
+
+        string[] links = [.. Texts(topic).SelectMany(text => text.Spans).Select(span => span.Link).OfType<string>()];
+        CollectionAssert.Contains(links, JournalChoiceGuide.SourceUrl);
+        CollectionAssert.Contains(links, JournalChoiceGuide.LicenseUrl);
+    }
+
+    // What each "?" of 1.0.x explained (WorkflowHelpCatalog) is a tooltip now,
+    // which the keyboard alone does not show; F1 there opens a topic that
+    // names the same thing.
+    [TestMethod]
+    [DataRow("manuscript-page.md", "Version date", "Submission", "Decision", "Track revision round", "Set Current", "CURRENT VERSION", "CURRENT STATE", "Journal manuscript ID")]
+    [DataRow("journals.md", "Requirement title", "Category", "Instructions / details", "Importance")]
+    [DataRow("readiness.md", "Not Applicable", "Add New Template Requirements")]
+    public void WhatTheOldQuestionMarksExplainedIsInTheGuide(string file, params string[] names)
+    {
+        string[] bold = [.. Texts(Guide.Shipped.Topic(file)!).SelectMany(text => text.Spans).Where(span => span.IsBold).Select(span => span.Text)];
+        Assert.IsEmpty(names.Except(bold), file + " does not explain: " + string.Join(", ", names.Except(bold)));
     }
 
     // The blocks and the words in them, on a page that uses each once.

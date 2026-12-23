@@ -37,13 +37,20 @@ Choose **Add Version**, give it a label and a date, and choose how its file is k
 - linked to the original file, which stays where it is; or
 - tracked with no file.
 
-A version can name the submission it was sent with, or the decision it answers and its revision round. **Set Current** marks the version you are working on now. That is a different thing from the manuscript's stage, which says where it is in its life.
+The other fields are optional, but they keep your history clear:
+
+- **Version date** is when this version existed in your work, not when you typed it in. PaperRoute records that separately.
+- **Submission** is for a version that is the very file you sent with that submission.
+- **Decision** is for a version you made in response to an editorial decision. A version you submitted can have no decision, and that is correct.
+- **Track revision round** numbers the revised versions made for one submission as you answer its editor and reviewers.
+
+**Set Current** marks the version you are working on now, and the Route shows it as **CURRENT VERSION**. That is a different thing from the manuscript's stage, which says where it is in its life.
 
 **Delete Version** takes the record away once you save. A snapshot in the PaperRoute Library goes with it; a linked file is never deleted.
 
 ### Submissions
 
-Submissions lists each time the manuscript went to a journal. Choose **Record Submission...** when you send it: the journal and the date, and, if you have them, the journal's manuscript ID, its portal, your notes and a follow-up date.
+Submissions lists each time the manuscript went to a journal. Choose **Record Submission...** when you send it: the journal and the date, and, if you have them, the **Journal manuscript ID**, its portal, your notes and a follow-up date. The ID is the one the journal gives the paper after you submit it, such as JCS-2026-1234; it is not the name of one of your versions.
 
 Select a submission to see its details under three tabs:
 
@@ -57,6 +64,6 @@ This section holds the journal's checklist and the files you will send. See [Rea
 
 ### Route
 
-The Route shows where the manuscript has been, in order: its submissions, the journals' decisions and its versions. Nothing is changed here. To change something, choose **Open in Manuscript** on it, or double-click it, and the page opens the section that holds it.
+The Route shows where the manuscript has been, in order: its submissions, the journals' decisions and its versions. **CURRENT STATE** marks the point that says where the manuscript is now, such as Submitted, Revision or Accepted. Nothing is changed here. To change something, choose **Open in Manuscript** on it, or double-click it, and the page opens the section that holds it.
 
 The route map draws the same history to scale, from the first submission: how long each journal had the manuscript, and how long you did.

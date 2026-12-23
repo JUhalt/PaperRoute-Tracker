@@ -124,7 +124,9 @@ public static class VersionTexts
 
     public const string UnresolvedDecision = "Unresolved historical editorial decision";
 
-    public const string AssociationHelp = "Workflow associations are optional. Use the ? hints for the distinction between a submitted version and a version created in response to editorial feedback.";
+    // Today's line sends the person to the "? hints" (ManuscriptVersionEditForm.vb);
+    // the page has none, and the Help panel at Versions explains the same.
+    public const string AssociationHelp = "Workflow associations are optional. Use Help for the distinction between a submitted version and a version created in response to editorial feedback.";
 
     public const string RevisionRoundLabel = "Revision round";
 

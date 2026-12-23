@@ -112,7 +112,7 @@ public sealed class HelpPanelViewModelTests
         panel.FindText = "zebra";
         Assert.AreEqual(string.Empty, panel.Line, "Typing clears the line.");
         panel.FindNextCommand.Execute(null);
-        Assert.AreEqual("PaperRoute could not find 'zebra' in the User Guide.", panel.Line);
+        Assert.AreEqual("PaperRoute could not find 'zebra' in the local User Guide.", panel.Line);
     }
 
     [TestMethod]

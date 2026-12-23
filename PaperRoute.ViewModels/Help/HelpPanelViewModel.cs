@@ -192,7 +192,7 @@ public sealed partial class HelpPanelViewModel : ObservableObject
         if (found.Count == 0)
         {
             _match = null;
-            Line = "PaperRoute could not find '" + text + "' in the User Guide.";
+            Line = "PaperRoute could not find '" + text + "' in the local User Guide.";
             return;
         }
 
