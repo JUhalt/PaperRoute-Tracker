@@ -99,7 +99,7 @@ public sealed partial class JournalShortlist : ObservableObject
                 OnPropertyChanged(nameof(NewEditor));
                 OnPropertyChanged(nameof(IsAdding));
                 OnPropertyChanged(nameof(IsEditing));
-                _frame.ShortlistEditorChanged();
+                _frame.OverviewEditorChanged();
             }
         }
     }
@@ -140,10 +140,11 @@ public sealed partial class JournalShortlist : ObservableObject
     public bool HasWhyOff => WhyOff.Length > 0;
 
     // Another editor of the page is open: the Overview's revision deadline
-    // editor, or one of the Submissions section's (its list is off then).
-    // Or one of the Readiness & Packets section's: a requirement's notes, a
-    // packet's or a packet file's (PACKETS).
-    private bool OtherEditorOpen => _section.IsEditingRevisionDeadline || _submissions is { IsListEnabled: false } || _frame.IsReadinessEditing;
+    // editor or a related link's (TAGSLINKS), one of the Submissions
+    // section's (its list is off then), or one of the Readiness & Packets
+    // section's: a requirement's notes, a packet's or a packet file's (PACKETS).
+    private bool OtherEditorOpen =>
+        _section.IsEditingRevisionDeadline || _section.IsEditingLink || _submissions is { IsListEnabled: false } || _frame.IsReadinessEditing;
 
     private static DateTime Today => CoreClock.Now.Date;
 
@@ -472,6 +473,9 @@ public sealed partial class JournalShortlist : ObservableObject
             .Distinct(StringComparer.CurrentCultureIgnoreCase)
             .Order(StringComparer.CurrentCultureIgnoreCase)];
     }
+
+    // The Links card's editor opened or closed (OverviewSection, TAGSLINKS).
+    internal void LinkEditorChanged() => NotifyCommands();
 
     private void RequestFocus(Guid? rowId, ShortlistFocus part) => FocusRequested?.Invoke(this, new ShortlistFocusRequest(rowId, part));
 

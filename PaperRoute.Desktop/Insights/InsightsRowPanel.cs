@@ -25,6 +25,9 @@ public sealed class InsightsRowPanel : Panel
         set => SetValue(ColumnWidthsProperty, value);
     }
 
+    // The least width that holds every column at no less than its own.
+    public static double LeastWidth(string columns) => Widths(columns, 0).Sum();
+
     // The columns' widths in the width given.
     public static double[] Widths(string columns, double available)
     {

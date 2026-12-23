@@ -1,0 +1,180 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:tagslinks="using:PaperRoute.ViewModels.ManuscriptPage.Overview.TagsLinks"
+             xmlns:views="using:PaperRoute.Desktop.ManuscriptPage.Overview.TagsLinks"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Overview.TagsLinks.LinksCard"
+             x:DataType="tagslinks:ManuscriptLinks">
+  <!--
+    The Overview's Links card (#424, build 9, TAGSLINKS; target map 5c row 62
+    and 5b row 63), what is left of today's Journal, Preprint & Links window
+    (ManuscriptLinksForm.vb) beside the Manuscript card's Target journal row:
+    the manuscript's own address with Open Manuscript URL; Preprint, its DOI
+    and address with Open Preprint; and Related Web Links, one row per link
+    in the list's words with Open, Edit and Delete, the editor of Add Link,
+    Add Link and, while the library cannot be written now, why. A row's
+    editor opens under the row. A double-click on a row, and where the
+    keyboard goes, are the view's code (LinksCard.axaml.cs).
+    Nothing here looks a link's facts up online; those lookups come with
+    #422's Stage panels.
+  -->
+  <Border x:Name="LinksPanel" Classes="card titled">
+    <StackPanel>
+      <TextBlock Classes="card-title" Text="{x:Static tagslinks:TagsLinksTexts.LinksCardTitle}" AutomationProperties.HeadingLevel="2" />
+
+      <Grid ColumnDefinitions="Auto,*">
+        <TextBlock x:Name="ManuscriptUrlLabel" Grid.Column="0" Classes="overview-label"
+                   Text="{x:Static tagslinks:TagsLinksTexts.ManuscriptUrlLabel}" />
+        <StackPanel Grid.Column="1" Classes="overview-field">
+          <TextBox x:Name="ManuscriptUrlBox"
+                   Text="{Binding ManuscriptUrl.Text, Mode=TwoWay}"
+                   IsReadOnly="{Binding IsReadOnly}"
+                   AutomationProperties.Name="{x:Static tagslinks:TagsLinksTexts.ManuscriptUrlLabel}"
+                   AutomationProperties.HelpText="{Binding ManuscriptUrl.Problem}"
+                   AutomationProperties.LabeledBy="{Binding #ManuscriptUrlLabel}"
+                   AutomationProperties.AutomationId="Manuscript.Links.ManuscriptUrl" />
+          <TextBlock x:Name="ManuscriptUrlProblem" Classes="overview-problem"
+                     Text="{Binding ManuscriptUrl.Problem}"
+                     IsVisible="{Binding ManuscriptUrl.HasProblem}"
+                     AutomationProperties.LiveSetting="Assertive" />
+          <WrapPanel Classes="overview-actions">
+            <Button x:Name="OpenManuscriptUrlButton"
+                    Content="{x:Static tagslinks:TagsLinksTexts.OpenManuscriptUrlText}"
+                    Command="{Binding OpenManuscriptUrlCommand}"
+                    ToolTip.Tip="{Binding ManuscriptUrlHint}"
+                    ToolTip.ServiceEnabled="{Binding ManuscriptUrlHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    ToolTip.ShowOnDisabled="True"
+                    AutomationProperties.HelpText="{Binding ManuscriptUrlHint}"
+                    AutomationProperties.AutomationId="Manuscript.Links.OpenManuscriptUrl" />
+          </WrapPanel>
+        </StackPanel>
+      </Grid>
+
+      <TextBlock x:Name="PreprintHeading" Classes="links-heading"
+                 Text="{x:Static tagslinks:TagsLinksTexts.PreprintHeading}"
+                 AutomationProperties.HeadingLevel="3" />
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+        <TextBlock x:Name="PreprintDoiLabel" Grid.Row="0" Grid.Column="0" Classes="overview-label"
+                   Text="{x:Static tagslinks:TagsLinksTexts.PreprintDoiLabel}" />
+        <StackPanel Grid.Row="0" Grid.Column="1" Classes="overview-field">
+          <TextBox x:Name="PreprintDoiBox"
+                   Text="{Binding PreprintDoi.Text, Mode=TwoWay}"
+                   IsReadOnly="{Binding IsReadOnly}"
+                   AutomationProperties.Name="{x:Static tagslinks:TagsLinksTexts.PreprintDoiLabel}"
+                   AutomationProperties.HelpText="{Binding PreprintDoi.Problem}"
+                   AutomationProperties.LabeledBy="{Binding #PreprintDoiLabel}"
+                   AutomationProperties.AutomationId="Manuscript.Links.PreprintDoi" />
+          <TextBlock x:Name="PreprintDoiProblem" Classes="overview-problem"
+                     Text="{Binding PreprintDoi.Problem}"
+                     IsVisible="{Binding PreprintDoi.HasProblem}"
+                     AutomationProperties.LiveSetting="Assertive" />
+        </StackPanel>
+
+        <TextBlock x:Name="PreprintUrlLabel" Grid.Row="1" Grid.Column="0" Classes="overview-label"
+                   Text="{x:Static tagslinks:TagsLinksTexts.PreprintUrlLabel}" />
+        <StackPanel Grid.Row="1" Grid.Column="1" Classes="overview-field">
+          <TextBox x:Name="PreprintUrlBox"
+                   Text="{Binding PreprintUrl.Text, Mode=TwoWay}"
+                   IsReadOnly="{Binding IsReadOnly}"
+                   AutomationProperties.Name="{x:Static tagslinks:TagsLinksTexts.PreprintUrlLabel}"
+                   AutomationProperties.HelpText="{Binding PreprintUrl.Problem}"
+                   AutomationProperties.LabeledBy="{Binding #PreprintUrlLabel}"
+                   AutomationProperties.AutomationId="Manuscript.Links.PreprintUrl" />
+          <TextBlock x:Name="PreprintUrlProblem" Classes="overview-problem"
+                     Text="{Binding PreprintUrl.Problem}"
+                     IsVisible="{Binding PreprintUrl.HasProblem}"
+                     AutomationProperties.LiveSetting="Assertive" />
+          <WrapPanel Classes="overview-actions">
+            <Button x:Name="OpenPreprintButton"
+                    Content="{x:Static tagslinks:TagsLinksTexts.OpenPreprintText}"
+                    Command="{Binding OpenPreprintCommand}"
+                    ToolTip.Tip="{Binding PreprintHint}"
+                    ToolTip.ServiceEnabled="{Binding PreprintHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    ToolTip.ShowOnDisabled="True"
+                    AutomationProperties.HelpText="{Binding PreprintHint}"
+                    AutomationProperties.AutomationId="Manuscript.Links.OpenPreprint" />
+          </WrapPanel>
+        </StackPanel>
+      </Grid>
+
+      <TextBlock x:Name="RelatedHeading" Classes="links-heading"
+                 Text="{x:Static tagslinks:TagsLinksTexts.RelatedHeading}"
+                 AutomationProperties.HeadingLevel="3" />
+      <ItemsControl x:Name="RelatedLinks" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}"
+                    Focusable="False" IsTabStop="False"
+                    AutomationProperties.Name="{x:Static tagslinks:TagsLinksTexts.RelatedListName}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="tagslinks:LinkRow">
+            <Border Classes="links-row" AutomationProperties.Name="{Binding Text}">
+              <StackPanel>
+                <Grid Classes="links-row-header" ColumnDefinitions="*,Auto,Auto,Auto">
+                  <TextBlock x:Name="LinkText" Grid.Column="0" Classes="links-row-text" Text="{Binding Text}" />
+                  <Button x:Name="OpenLinkButton" Grid.Column="1"
+                          Content="{x:Static tagslinks:TagsLinksTexts.OpenText}"
+                          Command="{Binding OpenCommand}"
+                          ToolTip.Tip="{Binding OpenHint}"
+                          ToolTip.ServiceEnabled="{Binding OpenHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                          ToolTip.ShowOnDisabled="True"
+                          AutomationProperties.Name="{Binding OpenName}"
+                          AutomationProperties.HelpText="{Binding OpenHint}"
+                          AutomationProperties.AutomationId="Manuscript.Links.Open" />
+                  <Button x:Name="EditLinkButton" Grid.Column="2"
+                          Content="{x:Static tagslinks:TagsLinksTexts.EditText}"
+                          Command="{Binding EditCommand}"
+                          ToolTip.Tip="{Binding WhyOff}"
+                          ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                          ToolTip.ShowOnDisabled="True"
+                          AutomationProperties.Name="{Binding EditName}"
+                          AutomationProperties.HelpText="{Binding WhyOff}"
+                          AutomationProperties.AutomationId="Manuscript.Links.Edit" />
+                  <Button x:Name="DeleteLinkButton" Grid.Column="3"
+                          Content="{x:Static tagslinks:TagsLinksTexts.DeleteText}"
+                          Command="{Binding DeleteCommand}"
+                          ToolTip.Tip="{Binding WhyOff}"
+                          ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                          ToolTip.ShowOnDisabled="True"
+                          AutomationProperties.Name="{Binding DeleteName}"
+                          AutomationProperties.HelpText="{Binding WhyOff}"
+                          AutomationProperties.AutomationId="Manuscript.Links.Delete" />
+                </Grid>
+
+                <ContentControl x:Name="LinkEditorHost" Content="{Binding Editor}" IsVisible="{Binding IsEditing}">
+                  <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="tagslinks:LinkEditor">
+                      <views:LinkEditorView />
+                    </DataTemplate>
+                  </ContentControl.ContentTemplate>
+                </ContentControl>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <ContentControl x:Name="NewLinkEditorHost" Content="{Binding NewEditor}" IsVisible="{Binding IsAdding}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="tagslinks:LinkEditor">
+            <views:LinkEditorView />
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+
+      <WrapPanel x:Name="LinksActions" Classes="overview-actions">
+        <Button x:Name="AddLinkButton"
+                Content="{x:Static tagslinks:TagsLinksTexts.AddLinkText}"
+                Command="{Binding AddCommand}"
+                ToolTip.Tip="{Binding WhyOff}"
+                ToolTip.ServiceEnabled="{Binding HasWhyOff}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.HelpText="{Binding WhyOff}"
+                AutomationProperties.AutomationId="Manuscript.Links.Add" />
+      </WrapPanel>
+      <TextBlock x:Name="LinksMessage" Classes="overview-problem"
+                 Text="{Binding LinkMessage}"
+                 IsVisible="{Binding HasLinkMessage}"
+                 AutomationProperties.LiveSetting="Assertive" />
+      <TextBlock x:Name="LinksWhyOff" Classes="overview-link-line"
+                 Text="{Binding WhyOff}"
+                 IsVisible="{Binding HasWhyOff}" />
+    </StackPanel>
+  </Border>
+</UserControl>

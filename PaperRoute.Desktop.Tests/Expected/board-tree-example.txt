@@ -75,7 +75,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                     None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
                       None | name="" | help="" | id="" | tabstop=no | tab=-
                         None | name="" | help="" | id="" | tabstop=no | tab=-
-                          Button | name="Online" | help="Online: PaperRoute goes online for the features listed in Online services. Opens Online services in Settings." | id="Rail.Online" | tabstop=yes | tab=3
+                          Button | name="Online" | help="Online: PaperRoute goes online for the features listed in Online services. Opens a menu to work offline or review Online services." | id="Rail.Online" | tabstop=yes | tab=3
                             None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                 None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -369,9 +369,9 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
 # tab order (up to 120 stops)
 1 | Button | Button | name="Collapse navigation" | id="Rail.Toggle"
 2 | RadioButton | RadioButton | name="Board" | id="Rail.Board"
-3 | Button | Button | name="Online" | id="Rail.Online"
-4 | Button | Button | name="Settings" | id="Rail.Settings"
-5 | Button | Button | name="Help" | id="Rail.Help"
+3 | RailCommandButton | Button | name="Online" | id="Rail.Online"
+4 | RailCommandButton | Button | name="Settings" | id="Rail.Settings"
+5 | RailCommandButton | Button | name="Help" | id="Rail.Help"
 6 | TextBox | Edit | name="Search the board (Ctrl+F)" | id="BoardSearch"
 7 | Button | Button | name="Add Manuscript" | id="AddManuscript"
 8 | Button | Button | name="1 revision due soon" | id="Chip.RevisionDueSoon"

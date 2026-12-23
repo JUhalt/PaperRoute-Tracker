@@ -7,13 +7,13 @@ namespace PaperRoute.ViewModels.ManuscriptPage;
 public sealed partial class ManuscriptEditorViewModel
 {
     // The section's notes editor, or a packet's or packet file's, is open.
-    // The Submissions section's editors and the Overview's revision deadline
-    // and shortlist editors ask here before they open.
+    // The Submissions section's editors and the Overview's revision deadline,
+    // shortlist and link editors ask here before they open.
     internal bool IsReadinessEditing => Sections?.OfType<ReadinessSection>().FirstOrDefault()?.IsAnyEditorOpen == true;
 
-    // The Overview's shortlist editor opened or closed (PACKETS): the
-    // section's editors, which wait for it, follow.
-    internal void ShortlistEditorChanged() => Sections?.OfType<ReadinessSection>().FirstOrDefault()?.OtherEditorChanged();
+    // The Overview's shortlist or link editor opened or closed (PACKETS,
+    // TAGSLINKS): the section's editors, which wait for both, follow.
+    internal void OverviewEditorChanged() => Sections?.OfType<ReadinessSection>().FirstOrDefault()?.OtherEditorChanged();
 
     // The section shown with the packets of a version, a readiness profile
     // or a submission: the Versions section's Submission Packets... and a

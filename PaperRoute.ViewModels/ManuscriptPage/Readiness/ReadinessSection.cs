@@ -35,8 +35,8 @@ namespace PaperRoute.ViewModels.ManuscriptPage.Readiness;
 // every command that changes the record is off and says why (WhyNoWrite);
 // Open Submission Portal, which changes nothing, stays. The notes editor
 // does not open while an editor of the Submissions section, the Overview's
-// revision deadline or shortlist editor, or a packet's or packet file's
-// editor is open, nor they while it is open
+// revision deadline, shortlist or link editor, or a packet's or packet
+// file's editor is open, nor they while it is open
 // (ManuscriptEditorViewModel.IsReadinessEditing), and while it is open the
 // section's lists and its other commands are off, as the window was modal.
 //
@@ -162,10 +162,11 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     internal bool CanChange => WhyNoWrite.Length == 0;
 
     // An editor of another section is open: a submission, a decision, a
-    // reviewer comment or the Overview's revision deadline.
+    // reviewer comment, correspondence, or the Overview's revision deadline,
+    // shortlist or a related link.
     private bool OtherEditorOpen =>
         Submissions is { IsListEnabled: false } ||
-        _frame.Sections?.OfType<OverviewSection>().FirstOrDefault() is { } overview && (overview.IsEditingRevisionDeadline || overview.IsEditingShortlist);
+        _frame.Sections?.OfType<OverviewSection>().FirstOrDefault() is { } overview && (overview.IsEditingRevisionDeadline || overview.IsEditingShortlist || overview.IsEditingLink);
 
     // The notes, a packet's or a packet file's editor is open: the other
     // sections' editors wait for each of them (ManuscriptEditorViewModel.IsReadinessEditing).
@@ -865,7 +866,8 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
 
     // An editor of the Submissions section, or the Overview's revision
     // deadline, opened or closed (the section says both with IsListEnabled),
-    // or the Overview's shortlist editor did: the buttons that wait for it follow.
+    // or the Overview's shortlist or link editor did: the buttons that wait
+    // for it follow.
     internal void OtherEditorChanged() => NotifyCommands();
 
     // The other sections are heard once the frame has made them.

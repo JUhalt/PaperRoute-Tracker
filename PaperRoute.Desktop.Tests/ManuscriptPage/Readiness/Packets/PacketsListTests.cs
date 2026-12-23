@@ -1061,7 +1061,7 @@ public sealed class PacketsListTests : StorageCheckedTests
 
     // One inline editor at a time, each pair both ways: a packet's editor
     // and a file's wait for the submission, decision, reviewer comment,
-    // correspondence, revision deadline, shortlist and notes editors, their
+    // correspondence, revision deadline, shortlist, link and notes editors, their
     // buttons told when one opens and closes; and each of those for them.
     [TestMethod]
     [DataRow(false, DisplayName = "ThePacketEditorAndTheOthersWaitForEachOther")]
@@ -1089,6 +1089,7 @@ public sealed class PacketsListTests : StorageCheckedTests
             ("correspondence", submissions.Correspondence.AddCommand, () => submissions.Correspondence.IsEditing, () => submissions.Correspondence.Editor!.CancelCommand.Execute(null)),
             ("the revision deadline", overview.RevisionDeadline.OpenCommand, () => overview.RevisionDeadline.IsEditing, () => overview.RevisionDeadline.Editor!.CancelCommand.Execute(null)),
             ("the shortlist", overview.Shortlist.AddCommand, () => overview.Shortlist.IsEditing, () => overview.Shortlist.Editor!.CancelCommand.Execute(null)),
+            ("a related link", overview.Links.AddCommand, () => overview.Links.IsEditing, () => overview.Links.Editor!.CancelCommand.Execute(null)),
             ("the notes", page.Section.EditNotesCommand, () => page.Section.IsEditing, () => page.Section.Editor!.CancelCommand.Execute(null)),
         ];
         (string Name, IRelayCommand Command)[] mine =

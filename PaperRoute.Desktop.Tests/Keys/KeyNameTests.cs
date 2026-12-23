@@ -169,7 +169,7 @@ public sealed class KeyNameTests
     // The Online button's tooltip names no key: today's state and what a
     // press does (Form1.Online.vb:56-72; #420, build 5, RAILLOOK).
     private const string OnlineToolTip =
-        "Online: PaperRoute goes online for the features listed in Online services. Choose to review Online services.";
+        "Online: PaperRoute goes online for the features listed in Online services. Choose to work offline or review Online services.";
 
     // The shell shows the PC's names unless it is given others, on every
     // system (the Command keys are bound with MC4b), and hands the same to

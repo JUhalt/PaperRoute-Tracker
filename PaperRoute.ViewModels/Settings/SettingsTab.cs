@@ -13,12 +13,10 @@ public enum SettingsTabKey
 }
 
 // One tab of the strip: its name, its access key, its place in the strip
-// for a screen reader ("2 of 4"), the section a link names it by, and for a
-// tab whose settings come with a later build, the sentence saying what it
-// will hold.
+// for a screen reader ("2 of 4"), and the section a link names it by.
 public sealed class SettingsTab
 {
-    public SettingsTab(SettingsTabKey key, string name, char accessKey, string section, string comingText = "")
+    public SettingsTab(SettingsTabKey key, string name, char accessKey, string section)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(section);
@@ -33,7 +31,6 @@ public sealed class SettingsTab
         AccessKey = char.ToUpperInvariant(accessKey);
         Header = name.Insert(at, "_");
         Section = section;
-        ComingText = comingText ?? string.Empty;
     }
 
     public SettingsTabKey Key { get; }
@@ -56,11 +53,6 @@ public sealed class SettingsTab
     public static int Count => Enum.GetValues<SettingsTabKey>().Length;
 
     public string PlaceText => Position.ToString(CultureInfo.CurrentCulture) + " of " + Count.ToString(CultureInfo.CurrentCulture);
-
-    // For a tab whose settings are not here yet: what it will hold.
-    public string ComingText { get; }
-
-    public bool IsComing => ComingText.Length > 0;
 
     public string AutomationId => "SettingsTab." + Key;
 }

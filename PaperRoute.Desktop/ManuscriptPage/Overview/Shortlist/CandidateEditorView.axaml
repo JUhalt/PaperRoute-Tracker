@@ -53,6 +53,7 @@
                    Text="{x:Static shortlist:ShortlistTexts.NotesLabel}" />
         <TextBox x:Name="CandidateNotesBox" Grid.Column="1" Classes="shortlist-notes"
                  Text="{Binding Notes, Mode=TwoWay}"
+                 AcceptsReturn="True"
                  TextWrapping="Wrap"
                  AutomationProperties.Name="{x:Static shortlist:ShortlistTexts.NotesLabel}"
                  AutomationProperties.LabeledBy="{Binding #CandidateNotesLabel}"
