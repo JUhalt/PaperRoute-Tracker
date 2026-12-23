@@ -27,7 +27,8 @@ its program (the window's record names none); the replacement
 must run PaperRouteTracker (the matrix's program) from inside the AppImage;
 the example window's record must carry the example's title
 (ShellViewModel.ExampleWindowTitle); every copy must end with exit code 0;
-and no copy started from the AppImage and no AppImage mount may be left.
+and no copy started from the AppImage and no AppImage mount may be left
+(a mount that was there before the first start is told, not judged).
 When the pack found that this host cannot mount the AppImage (no FUSE), every
 start runs extracted (APPIMAGE_EXTRACT_AND_RUN=1) and passes only when
 APPIMAGE still names the AppImage file; otherwise it fails with "AppImage not
@@ -199,6 +200,16 @@ function Get-EnvironValue([byte[]] $Bytes, [string] $Name) {
         if ($entry.StartsWith("$Name=", [StringComparison]::Ordinal)) { return $entry.Substring($Name.Length + 1) }
     }
     return $null
+}
+
+# The mounts in Now (lines of /proc/mounts) that were not there in Before,
+# told apart by their mount point. The step before this one starts the same
+# AppImage, and its platform check opens a web address in a browser; a mount
+# from that start can still be there when this script begins (run
+# 51154054007), and no start made here left it.
+function Get-NewMounts([string[]] $Before, [string[]] $Now) {
+    $known = @(@($Before) | Where-Object { $_ } | ForEach-Object { ($_ -split ' ')[1] })
+    foreach ($line in @($Now) | Where-Object { $_ }) { if ($known -cnotcontains ($line -split ' ')[1]) { $line } }
 }
 
 # The copy finder's own proof, made while the replacement is known to run:
@@ -452,6 +463,12 @@ function Get-AppImageMounts {
     @(Get-Content -LiteralPath '/proc/mounts' | Where-Object { $_ -match '/\.mount_' })
 }
 
+# What runs beside a mount that is still there, youngest first, so that the log
+# shows what may hold it. Printed, never judged.
+function Show-ProcessesBesideMounts {
+    foreach ($line in @(& /bin/ps -eo 'pid,ppid,etimes,comm' '--sort=etimes' 2>$null) | Select-Object -First 25) { Write-Host "  $line" }
+}
+
 # Where a process runs from: /proc/<pid>/exe on Linux, its command on macOS.
 function Get-ProgramOf([int] $ProcessId) {
     if ($linux) {
@@ -469,6 +486,14 @@ Write-Host "Test root: $testRoot"
 # step's limit, which the self-test checks against build.yml.
 $limits = Get-StartLimits $linux
 Write-Host "Limits (s): $(($limits.GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name) $($_.Value)" }) -join ', '); if every copy hangs, the waits add up to $(Get-WorstCaseSeconds $limits $linux) s, $([Math]::Round($scriptClock.Elapsed.TotalSeconds, 1)) s after this script began."
+
+$mountsBefore = @(Get-AppImageMounts)
+if ($mountsBefore.Count -gt 0) {
+    $line = "$($mountsBefore.Count) AppImage mount(s) were there before these starts, from an earlier step: $($mountsBefore -join ' / ')"
+    Write-Host $line
+    $facts.Add($line)
+    Show-ProcessesBesideMounts
+}
 
 try {
     # --- the restart
@@ -568,16 +593,17 @@ try {
     # --- nothing left: no copy, no mount
     Write-Host ''
     Write-Host '=== left behind'
-    if (-not (Wait-Until { @(Get-RunningCopies).Count -eq 0 -and @(Get-AppImageMounts).Count -eq 0 } $limits.leftovers)) {
+    if (-not (Wait-Until { @(Get-RunningCopies).Count -eq 0 -and @(Get-NewMounts $mountsBefore @(Get-AppImageMounts)).Count -eq 0 } $limits.leftovers)) {
         $left = @(Get-RunningCopies)
-        $mounts = @(Get-AppImageMounts)
+        $mounts = @(Get-NewMounts $mountsBefore @(Get-AppImageMounts))
+        if ($mounts.Count -gt 0) { Show-ProcessesBesideMounts }
         if ($left.Count -gt 0) {
             $failures.Add("$($left.Count) copies are still running $($limits.leftovers) s after the last ended: $(@($left | ForEach-Object { "$_ ($(Get-ProgramOf $_))" }) -join ', ').")
             foreach ($id in $left) { & /bin/kill -KILL "$id" 2>&1 | Out-Null }
         }
         if ($mounts.Count -gt 0) { $failures.Add("AppImage mounts are left: $($mounts -join ' / ')") }
     } else {
-        $facts.Add('no copy and no AppImage mount left')
+        $facts.Add('no copy and no AppImage mount left by these starts')
     }
 } finally {
     Remove-Item -LiteralPath $testRoot -Recurse -Force -ErrorAction SilentlyContinue

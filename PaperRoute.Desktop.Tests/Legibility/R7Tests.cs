@@ -29,6 +29,8 @@ public sealed class R7Tests : StorageCheckedTests
         "token ratio", "strongest ratio", "full ink", "margin", "bounds",
     ];
 
+    public static IEnumerable<object[]> CaseRows => ThemeCase.Rows(ThemeCase.All);
+
     public TestContext TestContext { get; set; } = null!;
 
     // P_R7_CardTitlesHaveTheirContrastOnScreenInLight and ...InDark still
@@ -40,7 +42,8 @@ public sealed class R7Tests : StorageCheckedTests
     // measure them on the runners, then fold P-R7 in and rename it as the
     // design's naming rule says (P_R7_ becomes R7_).
     [TestMethod]
-    public void R7_EveryTextHasItsContrastByItsStrongestPixel()
+    [DynamicData(nameof(CaseRows))]
+    public void R7_EveryTextHasItsContrastByItsStrongestPixel(string caseName)
     {
         CollectionAssert.IsSubsetOf(
             TargetSurfaceCatalog.Surfaces.Select(surface => surface.Name).ToList(),
@@ -48,32 +51,28 @@ public sealed class R7Tests : StorageCheckedTests
             "The sweep shows every built target surface.");
 
         IReadOnlyList<KnownFailure> known = KnownFailures.Load();
-        var findings = new List<Finding>();
-        foreach (ThemeCase themeCase in ThemeCase.All)
+        ThemeCase themeCase = ThemeCase.Named(caseName);
+        var texts = new List<DrawnText>();
+        foreach (SweepSubject subject in Sweep.Subjects)
         {
-            var texts = new List<DrawnText>();
-            foreach (SweepSubject subject in Sweep.Subjects)
-            {
-                SweepFrame read = Sweep.Read(subject, themeCase, TestContext);
-                Assert.IsNotEmpty(read.Texts, $"{themeCase}: {subject.Name}: the sweep found no text drawn in full.");
-                TestContext.WriteLine($"{themeCase}: {subject.Name}: {read.Texts.Count} texts measured, {read.HiddenTexts} partly hidden and left out.");
-                texts.AddRange(read.Texts);
-            }
-
-            string path = Write(Pictures.Directory(), themeCase.Name, texts);
-            string[] lines = File.ReadAllLines(path);
-            Assert.AreEqual(string.Join('\t', Columns), lines[0], "The first line names the columns.");
-            Assert.HasCount(texts.Count + 1, lines, $"{themeCase}: one line per text.");
-            TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"Measured values saved: {path}; {texts.Count(text => text.Margin < 0)} texts under {Thresholds.Text}:1 by their strongest pixel, {texts.Count(text => text.Strongest < Thresholds.R7Text)} under R7's line, {Thresholds.R7Text:F2}:1."));
-            foreach (string line in lines.Skip(1).Take(5))
-            {
-                TestContext.WriteLine("  " + line);
-            }
-
-            findings.AddRange(Rules.R7(texts).Where(finding => !KnownFailures.Lists(known, finding)));
+            SweepFrame read = Sweep.Read(subject, themeCase, TestContext);
+            Assert.IsNotEmpty(read.Texts, $"{themeCase}: {subject.Name}: the sweep found no text drawn in full.");
+            TestContext.WriteLine($"{themeCase}: {subject.Name}: {read.Texts.Count} texts measured, {read.HiddenTexts} partly hidden and left out.");
+            texts.AddRange(read.Texts);
         }
 
+        string path = Write(Pictures.Directory(), themeCase.Name, texts);
+        string[] lines = File.ReadAllLines(path);
+        Assert.AreEqual(string.Join('\t', Columns), lines[0], "The first line names the columns.");
+        Assert.HasCount(texts.Count + 1, lines, $"{themeCase}: one line per text.");
+        TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"Measured values saved: {path}; {texts.Count(text => text.Margin < 0)} texts under {Thresholds.Text}:1 by their strongest pixel, {texts.Count(text => text.Strongest < Thresholds.R7Text)} under R7's line, {Thresholds.R7Text:F2}:1."));
+        foreach (string line in lines.Skip(1).Take(5))
+        {
+            TestContext.WriteLine("  " + line);
+        }
+
+        List<Finding> findings = [.. Rules.R7(texts).Where(finding => !KnownFailures.Lists(known, finding))];
         Assert.IsEmpty(findings, $"R7, drawn text under {Thresholds.R7Text.ToString("F2", CultureInfo.InvariantCulture)}:1 by its strongest pixel:" + Environment.NewLine + string.Join(Environment.NewLine, findings));
     }
 
