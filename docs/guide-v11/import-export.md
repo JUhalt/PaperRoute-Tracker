@@ -44,6 +44,24 @@ Choose **Export Library to Excel...** and where to save the workbook; PaperRoute
 
 Choose **Get Import Template...** and where to save `PaperRoute_Import_Template.xlsx`: a blank workbook with the standard columns (Manuscripts, Submissions, Decisions, Correspondence) and instructions, ready to fill in.
 
+### Keep records current
+
+#### Fill Blanks from Crossref
+
+For manuscripts that have a DOI, PaperRoute can look the published work up in Crossref, the public register of DOIs, and fill in what you left empty: the journal, publisher, publication date, volume, issue, pages, publication URL, abstract, and keywords. You see every change first, and a field that has a value is never changed.
+
+1. Choose **Fill Blanks from Crossref...**. The panel opens on the page, in place of the list of commands. It lists the manuscripts with a DOI, and checks those with an empty journal, date, volume, pages, or abstract. A line under the list says how many manuscripts have no DOI, and names any whose DOI is not a valid one.
+2. Check the manuscripts you want. **What Look Up will send** shows exactly what goes to Crossref: the DOIs, one at a time, with PaperRoute's name and version. Nothing else about you or your library is sent, and nothing at all is sent before you start.
+3. Choose **Look Up 3 Manuscripts** (the button counts what you checked). The panel says which manuscript it is looking up. **Stop**, or **Esc**, ends the lookup at any moment and keeps what was found so far.
+4. Go through **Changes to make**. Each line names the manuscript, the field, that it is empty now, and the value from Crossref. Clear the ones you do not want. A manuscript that could not be looked up is listed under **Not looked up:** with the reason.
+5. Choose **Fill 6 Fields and Save the Library**. PaperRoute fills the fields, saves your library once, and says how many it filled. **Cancel** changes nothing.
+
+You can go to another page while a lookup runs. PaperRoute tells you when it has finished, and its results wait on Import & Export until you fill or cancel. If you gave a field a value in the meantime, your value stays, and PaperRoute says how many fields it left alone. If the library cannot be saved, nothing is changed, PaperRoute says why, and you can try again.
+
+The command is dimmed, with the reason beside it, while **Work offline** is on, when DOI lookup (Crossref) is turned off in Settings, while PaperRoute is saving, and in a library you can only look at. Turning on Work offline during a lookup stops it. A DOI and the publication details cannot be typed on the manuscript page in this preview yet, so this works for manuscripts that have their DOI already.
+
+With the keyboard, **Tab** reaches a list once: **Up**, **Down**, **Home** and **End** move along it, and **Space** checks or clears a line. **Enter** presses the main button, and **Esc** closes the panel.
+
 ### Backup Library
 
 A backup is a ZIP of the complete library, including the files PaperRoute manages. It is the only format that keeps everything.
