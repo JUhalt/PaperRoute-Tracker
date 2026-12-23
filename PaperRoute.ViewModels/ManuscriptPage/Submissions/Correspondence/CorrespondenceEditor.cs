@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ManuscriptPipeline;
+using PaperRoute.ViewModels.Shared;
 
 namespace PaperRoute.ViewModels.ManuscriptPage.Submissions.Correspondence;
 
@@ -68,13 +69,6 @@ public sealed partial class CorrespondenceEditor : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasSourceProblem))]
     private string _sourceProblem = string.Empty;
 
-    // The date box holds text the keyboard has not left yet, which it takes
-    // as the item's date only then; the view says so. It counts as typed, so
-    // a Ctrl+S from that box stops on this editor instead of closing it.
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasInput))]
-    private bool _hasTypedDate;
-
     // Save stopped on this editor's typed values.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUnfinishedProblem))]
@@ -95,6 +89,7 @@ public sealed partial class CorrespondenceEditor : ObservableObject
         _localFile = opened.File;
         _sourceUrl = opened.Source;
         _notes = opened.Notes;
+        DateTyped = new TypedDate(() => ItemDate, date => ItemDate = date, () => OnPropertyChanged(nameof(HasInput)));
     }
 
     // Asked by the editor for the keyboard; the view takes it once shown.
@@ -153,6 +148,9 @@ public sealed partial class CorrespondenceEditor : ObservableObject
         }
     }
 
+    // What is typed in the date box and not taken yet.
+    public TypedDate DateTyped { get; }
+
     public bool HasTitleProblem => TitleProblem.Length > 0;
 
     public bool HasFileProblem => FileProblem.Length > 0;
@@ -166,9 +164,8 @@ public sealed partial class CorrespondenceEditor : ObservableObject
 
     // Typed values that differ from what the editor opened with.
     public bool HasInput =>
-        HasTypedDate ||
         !ReferenceEquals(SelectedType, _opened.Type) ||
-        _itemDate != _opened.Date ||
+        DateTyped.DiffersFrom(_opened.Date) ||
         !Same(Title, _opened.Title) ||
         !Same(LocalFile, _opened.File) ||
         !Same(SourceUrl, _opened.Source) ||
@@ -206,8 +203,30 @@ public sealed partial class CorrespondenceEditor : ObservableObject
         FocusRequested?.Invoke(this, EventArgs.Empty);
     }
 
-    // Save stopped on this editor: its line, under its button.
-    internal void ShowUnfinished() => UnfinishedProblem = HasInput ? Unfinished : string.Empty;
+    // Save stopped on this editor: the date box says what it needs, else the
+    // line under the button.
+    internal void ShowUnfinished()
+    {
+        if (DateTyped.IsRefused)
+        {
+            DateTyped.ShowProblem();
+        }
+
+        UnfinishedProblem = HasInput && !DateTyped.IsRefused ? Unfinished : string.Empty;
+    }
+
+    // Where Save stopped: the date box whose text is no date, else the button.
+    internal void FocusWhereItStopped()
+    {
+        if (DateTyped.IsRefused)
+        {
+            DateTyped.RequestFocus();
+        }
+        else
+        {
+            RequestFocus(CorrespondenceEditorFocus.Save);
+        }
+    }
 
     // The item as typed (SaveItem, :340-468), after today's checks in today's
     // order; null, with the check under its field and the keyboard there,
@@ -220,6 +239,11 @@ public sealed partial class CorrespondenceEditor : ObservableObject
     internal CorrespondenceItem? Build()
     {
         ClearChecks();
+        if (!DateTyped.TakeOrAsk())
+        {
+            return null;
+        }
+
         string localPath = (LocalFile ?? string.Empty).Trim();
         if (localPath.Length > 0 && !File.Exists(localPath))
         {

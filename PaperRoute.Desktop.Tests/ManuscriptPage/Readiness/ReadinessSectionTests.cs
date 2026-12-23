@@ -754,6 +754,7 @@ public sealed class ReadinessSectionTests : StorageCheckedTests
             ("Add comment", submissions.Responses.AddCommand),
             ("Add correspondence", submissions.Correspondence.AddCommand),
             ("the revision deadline", overview.RevisionDeadline.OpenCommand),
+            ("the shortlist", overview.Shortlist.AddCommand),
         ];
         string[] onBefore = [.. others.Where(other => other.Command.CanExecute(null)).Select(other => other.Name)];
         CollectionAssert.AreEqual(others.Select(other => other.Name).ToArray(), onBefore, "Only these are on with no editor open: " + string.Join(", ", onBefore));

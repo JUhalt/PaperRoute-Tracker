@@ -230,7 +230,7 @@ public sealed partial class DecisionsList : ObservableObject, IDecisionHost
     {
         if (Editor is { HasInput: true } editor)
         {
-            found.Add(new FieldProblem(EditorField, editor.Unfinished));
+            found.Add(new FieldProblem(EditorField, editor.RefusedDate?.Message ?? editor.Unfinished));
         }
     }
 
@@ -238,6 +238,7 @@ public sealed partial class DecisionsList : ObservableObject, IDecisionHost
     // values stays and is a problem.
     internal void CloseIfUntouched()
     {
+        Editor?.TakeDates();
         if (Editor is { HasInput: false })
         {
             CloseEditor();
@@ -479,14 +480,14 @@ public sealed partial class DecisionsList : ObservableObject, IDecisionHost
     }
 
     // Save stopped on the editor's typed values: the section is shown, and
-    // the keyboard goes to the editor's button, its line under it.
+    // the keyboard goes where the editor stopped: its button, or a date box.
     private void OnProblemFocusRequested(object? sender, FieldProblem problem)
     {
         if (problem.Field == EditorField && Editor is { } editor)
         {
             _frame.ShowSection(SubmissionsSection.SectionKey);
             _section.ShowDecisionsTab();
-            editor.RequestFocus(DecisionEditorFocus.Save);
+            editor.FocusWhereItStopped();
         }
     }
 }

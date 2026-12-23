@@ -15,7 +15,8 @@ public enum RailTone
 
 // One item of a rail item's own menu (#420, build 5, RAILLOOK): today's
 // "Work Offline" of the rail's Settings menu (Form1.Online.vb:94-106), a
-// check mark showing whether it is on.
+// check mark showing whether it is on, and "Online Services...", which opens
+// that tab of Settings and has no check mark.
 public sealed partial class RailMenuItemViewModel : ObservableObject
 {
     [ObservableProperty]
@@ -39,6 +40,9 @@ public sealed partial class RailMenuItemViewModel : ObservableObject
     public string AutomationId { get; }
 
     public ICommand Command { get; }
+
+    // Whether the item is a choice, on or off, and not only a command.
+    public bool IsChoice { get; init; }
 
     public override string ToString() => Header;
 }

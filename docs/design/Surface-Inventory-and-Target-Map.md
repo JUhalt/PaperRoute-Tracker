@@ -350,7 +350,7 @@ That is 30 surfaces (counting 31-33 with row 74 and 52-53 as two).
 
 | Surface (row) | Merges into | Where its fields and actions go |
 |---|---|---|
-| Preferences (51) | Settings page in the rail | Its seven sections as panels; the rail Online button opens Online services; the restart offer becomes a notice with Restart now. The rail Settings menu items (Preferences, Work Offline, Check for Updates, Diagnostics, Backup, Restore, About) become sections or actions of this page; Backup and Restore also stay on Import & Export. |
+| Preferences (51) | Settings page in the rail | Its seven sections as panels; the rail Online button's menu holds Work Offline and Online Services..., which opens Online services; the restart offer becomes a notice with Restart now. The rail Settings menu items (Preferences, Work Offline, Check for Updates, Diagnostics, Backup, Restore, About) become sections or actions of this page; Backup and Restore also stay on Import & Export. |
 | About PaperRoute (34) | Settings page, About section | Version, license, Copy Version Info with an inline "Copied" note; the logo double-click opens it. |
 | Diagnostics (54) | Settings page, Diagnostics section | The report, Copy, Save (picker stays), Open Data Folder, results as inline notes. |
 | Installing update (59) | The update notice | Progress and status inline; the window is locked while it installs. |

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PaperRoute.ViewModels.Shared;
 
 namespace PaperRoute.ViewModels.ManuscriptPage.Versions;
 
@@ -36,6 +37,7 @@ public sealed partial class VersionEditor : ObservableObject
         _existingDate = existing?.CreatedDate;
         IsCurrentAlready = existing is not null && isCurrent;
         IsFileLocked = existing is not null && isLibrarySnapshot;
+        DateTyped = new TypedDate(() => VersionDate, date => VersionDate = date, () => OnPropertyChanged(nameof(HasChanges)), mayBeEmpty: true);
 
         (Submissions, Decisions) = Links(working, existing);
         _selectedSubmission = Submissions[0];
@@ -89,6 +91,9 @@ public sealed partial class VersionEditor : ObservableObject
 
     [ObservableProperty]
     private DateTime? _versionDate;
+
+    // What is typed in the date box and not taken yet; the box may be empty.
+    public TypedDate DateTyped { get; }
 
     // The chosen file, shown read-only: Browse... and Clear change it.
     [ObservableProperty]
@@ -190,7 +195,7 @@ public sealed partial class VersionEditor : ObservableObject
 
     // Something differs from what the editor opened with: the section's
     // pending input.
-    public bool HasChanges => Now() != _atOpen;
+    public bool HasChanges => DateTyped.IsRefused || Now() != _atOpen;
 
     // Save would stop at it (Check): no label, or a file with no storage
     // chosen. The disk is not read at every key: a file that is not there
@@ -224,7 +229,7 @@ public sealed partial class VersionEditor : ObservableObject
     {
         get
         {
-            DateTime chosen = (VersionDate ?? _atOpen.Date).Date;
+            DateTime chosen = (DateTyped.Value ?? _atOpen.Date).Date;
             return _existingDate is DateTime existing && existing.Date == chosen ? existing : chosen;
         }
     }
@@ -287,15 +292,22 @@ public sealed partial class VersionEditor : ObservableObject
     [RelayCommand]
     private void Cancel() => _section.CancelEditor(this);
 
-    // Today's checks, in their order (SaveVersion): a label; a file chosen
+    // Today's checks, in their order (SaveVersion): a label; a date, where
+    // text that is none was typed (a draft takes the date before it, so that
+    // a half-typed one keeps nothing else out of the draft); a file chosen
     // that is not there (a path the version already had may be missing); a
     // storage for a file. An empty path becomes metadata only, as today, when
     // the check may change the editor (fix false for a draft).
-    internal FieldProblem? Check(bool fix)
+    internal FieldProblem? Check(bool fix, bool forDraft = false)
     {
         if (string.IsNullOrWhiteSpace(Label))
         {
             return new FieldProblem(VersionsSection.LabelField, VersionTexts.LabelRequired);
+        }
+
+        if (!forDraft && DateTyped.IsRefused)
+        {
+            return new FieldProblem(VersionsSection.DateField, DateTyped.Message);
         }
 
         string path = FilePathValue;
@@ -324,6 +336,15 @@ public sealed partial class VersionEditor : ObservableObject
     internal void ShowProblem(FieldProblem? problem)
     {
         LabelProblem = problem?.Field == VersionsSection.LabelField ? problem.Message : string.Empty;
+        if (problem?.Field == VersionsSection.DateField)
+        {
+            DateTyped.ShowProblem();
+        }
+        else
+        {
+            DateTyped.HideProblem();
+        }
+
         FileProblem = problem?.Field == VersionsSection.FileField ? problem.Message : string.Empty;
         StorageProblem = problem?.Field == VersionsSection.StorageField ? problem.Message : string.Empty;
     }
@@ -382,7 +403,7 @@ public sealed partial class VersionEditor : ObservableObject
     private void OnChanged(object? sender, PropertyChangedEventArgs e) => _section.NoteEditorChanged();
 
     private Values Now() => new(
-        Label, (VersionDate ?? DateTime.MinValue).Date, FilePath, Storage, SelectedSubmission.Id, SelectedDecision.Id,
+        Label, DateTyped.Value ?? DateTime.MinValue, FilePath, Storage, SelectedSubmission.Id, SelectedDecision.Id,
         TracksRevisionRound, TracksRevisionRound ? RevisionRound : null, MakeCurrent, Notes);
 
     // The Submission and Decision lists (PopulateAssociations,

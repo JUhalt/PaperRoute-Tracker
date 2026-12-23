@@ -7,7 +7,7 @@ Choose **Settings** at the foot of the rail to change how PaperRoute looks and w
 - **Online services**: Work offline, each online service, and the optional OpenAlex key; and
 - **AI assistant**: the optional assistant, its keys, and **Test Connection**.
 
-The **Online** button above **Settings** in the rail opens the page on its **Online services** tab.
+To go straight to **Online services**, choose **Online** above **Settings** in the rail, then **Online Services...**.
 
 On a Mac, **Settings...** in the **PaperRoute Tracker** menu, or **Command-Comma (,)**, opens the page too, and **About PaperRoute Tracker** in that menu opens it at **About PaperRoute**.
 

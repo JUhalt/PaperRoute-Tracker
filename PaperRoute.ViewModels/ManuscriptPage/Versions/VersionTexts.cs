@@ -17,6 +17,11 @@ public static class VersionTexts
 
     public const string ListName = "Versions";
 
+    // Submission Packets..., before the others (PACKETS).
+    public const string ShowPackets = "Submission Packets...";
+
+    public const string ShowPacketsName = "View packets for selected version";
+
     public const string AddVersion = "Add Version";
 
     public const string EditDetails = "Edit Details";

@@ -17,7 +17,8 @@
     chosen journal, the line that says the page waits, the view, and the note
     under it. The tables are built as the Library's are (no DataGrid
     package): a heading row of sort buttons over a list box, both laid out at
-    the same widths (InsightsRowPanel). The Route Map is a card of its own,
+    the same widths (InsightsRowPanel); where the columns do not fit, the two
+    scroll sideways as one (SidewaysTable). The Route Map is a card of its own,
     its routes a list box whose bars the app draws itself (InsightsRouteBar).
     Your Citations (CITATIONS, part of #422) is a later item's: no tab until
     then. Pipeline Report... (REPORT, #433 build 18, Part/Report) is today's
@@ -134,35 +135,38 @@
       <Border x:Name="JournalsView" Classes="insights-table" IsVisible="{Binding IsJournalsView}">
         <DockPanel>
           <Border Classes="insights-heading-row" DockPanel.Dock="Top">
-            <ItemsControl x:Name="JournalHeadings" ItemsSource="{Binding Journals.Columns}"
-                          KeyboardNavigation.TabNavigation="Once">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <view:InsightsRowPanel ColumnWidths="{Binding $parent[view:InsightsView].JournalWidths}" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="ins:InsightsColumn">
-                  <Button Classes="insights-heading"
-                          Command="{Binding $parent[view:InsightsView].((ins:InsightsViewModel)DataContext).Journals.SortCommand}"
-                          CommandParameter="{Binding}"
-                          AutomationProperties.Name="{Binding Header}"
-                          AutomationProperties.ItemStatus="{Binding SortStatus}"
-                          AutomationProperties.HelpText="{Binding HelpText}"
-                          AutomationProperties.AutomationId="{Binding AutomationId}">
-                    <DockPanel>
-                      <Panel DockPanel.Dock="Right" Width="8" Height="5" Margin="6,0,0,0" VerticalAlignment="Center">
-                        <Path Classes="insights-sort-glyph" Data="M 0,5 L 4,0 L 8,5 Z" IsVisible="{Binding IsAscending}"
-                              AutomationProperties.AccessibilityView="Raw" />
-                        <Path Classes="insights-sort-glyph" Data="M 0,0 L 4,5 L 8,0 Z" IsVisible="{Binding IsDescending}"
-                              AutomationProperties.AccessibilityView="Raw" />
-                      </Panel>
-                      <TextBlock Classes="insights-heading-text" Classes.number="{Binding IsNumber}" Text="{Binding Header}" />
-                    </DockPanel>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <ScrollViewer x:Name="JournalHeadingScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
+                          AutomationProperties.AccessibilityView="Raw">
+              <ItemsControl x:Name="JournalHeadings" ItemsSource="{Binding Journals.Columns}"
+                            KeyboardNavigation.TabNavigation="Once">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <view:InsightsRowPanel ColumnWidths="{Binding $parent[view:InsightsView].JournalWidths}" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="ins:InsightsColumn">
+                    <Button Classes="insights-heading"
+                            Command="{Binding $parent[view:InsightsView].((ins:InsightsViewModel)DataContext).Journals.SortCommand}"
+                            CommandParameter="{Binding}"
+                            AutomationProperties.Name="{Binding Header}"
+                            AutomationProperties.ItemStatus="{Binding SortStatus}"
+                            AutomationProperties.HelpText="{Binding HelpText}"
+                            AutomationProperties.AutomationId="{Binding AutomationId}">
+                      <DockPanel>
+                        <Panel DockPanel.Dock="Right" Width="8" Height="5" Margin="6,0,0,0" VerticalAlignment="Center">
+                          <Path Classes="insights-sort-glyph" Data="M 0,5 L 4,0 L 8,5 Z" IsVisible="{Binding IsAscending}"
+                                AutomationProperties.AccessibilityView="Raw" />
+                          <Path Classes="insights-sort-glyph" Data="M 0,0 L 4,5 L 8,0 Z" IsVisible="{Binding IsDescending}"
+                                AutomationProperties.AccessibilityView="Raw" />
+                        </Panel>
+                        <TextBlock Classes="insights-heading-text" Classes.number="{Binding IsNumber}" Text="{Binding Header}" />
+                      </DockPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
           </Border>
           <Panel>
             <ListBox x:Name="JournalTable" Classes="insights-table"
@@ -205,35 +209,38 @@
       <Border x:Name="RoutesView" Classes="insights-table" IsVisible="{Binding IsRoutesView}">
         <DockPanel>
           <Border Classes="insights-heading-row" DockPanel.Dock="Top">
-            <ItemsControl x:Name="RouteHeadings" ItemsSource="{Binding Routes.Columns}"
-                          KeyboardNavigation.TabNavigation="Once">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <view:InsightsRowPanel ColumnWidths="{Binding $parent[view:InsightsView].RouteWidths}" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="ins:InsightsColumn">
-                  <Button Classes="insights-heading"
-                          Command="{Binding $parent[view:InsightsView].((ins:InsightsViewModel)DataContext).Routes.SortCommand}"
-                          CommandParameter="{Binding}"
-                          AutomationProperties.Name="{Binding Header}"
-                          AutomationProperties.ItemStatus="{Binding SortStatus}"
-                          AutomationProperties.HelpText="{Binding HelpText}"
-                          AutomationProperties.AutomationId="{Binding AutomationId}">
-                    <DockPanel>
-                      <Panel DockPanel.Dock="Right" Width="8" Height="5" Margin="6,0,0,0" VerticalAlignment="Center">
-                        <Path Classes="insights-sort-glyph" Data="M 0,5 L 4,0 L 8,5 Z" IsVisible="{Binding IsAscending}"
-                              AutomationProperties.AccessibilityView="Raw" />
-                        <Path Classes="insights-sort-glyph" Data="M 0,0 L 4,5 L 8,0 Z" IsVisible="{Binding IsDescending}"
-                              AutomationProperties.AccessibilityView="Raw" />
-                      </Panel>
-                      <TextBlock Classes="insights-heading-text" Classes.number="{Binding IsNumber}" Text="{Binding Header}" />
-                    </DockPanel>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <ScrollViewer x:Name="RouteHeadingScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
+                          AutomationProperties.AccessibilityView="Raw">
+              <ItemsControl x:Name="RouteHeadings" ItemsSource="{Binding Routes.Columns}"
+                            KeyboardNavigation.TabNavigation="Once">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <view:InsightsRowPanel ColumnWidths="{Binding $parent[view:InsightsView].RouteWidths}" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="ins:InsightsColumn">
+                    <Button Classes="insights-heading"
+                            Command="{Binding $parent[view:InsightsView].((ins:InsightsViewModel)DataContext).Routes.SortCommand}"
+                            CommandParameter="{Binding}"
+                            AutomationProperties.Name="{Binding Header}"
+                            AutomationProperties.ItemStatus="{Binding SortStatus}"
+                            AutomationProperties.HelpText="{Binding HelpText}"
+                            AutomationProperties.AutomationId="{Binding AutomationId}">
+                      <DockPanel>
+                        <Panel DockPanel.Dock="Right" Width="8" Height="5" Margin="6,0,0,0" VerticalAlignment="Center">
+                          <Path Classes="insights-sort-glyph" Data="M 0,5 L 4,0 L 8,5 Z" IsVisible="{Binding IsAscending}"
+                                AutomationProperties.AccessibilityView="Raw" />
+                          <Path Classes="insights-sort-glyph" Data="M 0,0 L 4,5 L 8,0 Z" IsVisible="{Binding IsDescending}"
+                                AutomationProperties.AccessibilityView="Raw" />
+                        </Panel>
+                        <TextBlock Classes="insights-heading-text" Classes.number="{Binding IsNumber}" Text="{Binding Header}" />
+                      </DockPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
           </Border>
           <Panel>
             <ListBox x:Name="RouteTable" Classes="insights-table"
@@ -272,7 +279,7 @@
       </Border>
 
       <!-- The Route Map (CreateRouteMapView, :566-708): every route at day 0 on one scale, shortest first. -->
-      <ScrollViewer x:Name="MapView" IsVisible="{Binding IsMapView}"
+      <ScrollViewer x:Name="MapView" Classes="beside-cards" IsVisible="{Binding IsMapView}"
                     HorizontalScrollBarVisibility="Disabled">
         <Border x:Name="MapCard" Classes="card insights-map"
                 AutomationProperties.Name="{Binding MapName}">

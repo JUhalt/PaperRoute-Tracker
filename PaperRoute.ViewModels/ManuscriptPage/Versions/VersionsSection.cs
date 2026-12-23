@@ -32,6 +32,8 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
     // carry them as "Manuscript." + field.
     public const string LabelField = "Versions.Label";
 
+    public const string DateField = "Versions.Date";
+
     public const string FileField = "Versions.File";
 
     public const string StorageField = "Versions.Storage";
@@ -181,7 +183,7 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
 
         if (use == PendingUse.Draft)
         {
-            if (editor.HasChanges && editor.Check(fix: false) is null)
+            if (editor.HasChanges && editor.Check(fix: false, forDraft: true) is null)
             {
                 Apply(target, editor, out _);
             }
@@ -189,6 +191,7 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
             return;
         }
 
+        editor.DateTyped.Take();
         if (!editor.HasChanges)
         {
             CloseEditor();
@@ -415,6 +418,7 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
             return;
         }
 
+        editor.DateTyped.Take();
         if (editor.Check(fix: true) is { } problem)
         {
             editor.ShowProblem(problem);
@@ -538,6 +542,7 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
 
     private void NotifyCommands()
     {
+        ShowPacketsCommand.NotifyCanExecuteChanged();
         AddVersionCommand.NotifyCanExecuteChanged();
         EditDetailsCommand.NotifyCanExecuteChanged();
         OpenFileCommand.NotifyCanExecuteChanged();
@@ -692,6 +697,10 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
         if (problem.Field.StartsWith("Versions.", StringComparison.Ordinal))
         {
             _frame.ShowSection(SectionKey);
+            if (problem.Field == DateField)
+            {
+                Editor?.DateTyped.RequestFocus();
+            }
         }
     }
 }

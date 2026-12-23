@@ -145,12 +145,13 @@ public sealed partial class RevisionDeadlineEditing : ObservableObject, IDecisio
     {
         if (Editor is { HasInput: true } editor)
         {
-            found.Add(new FieldProblem(EditorField, editor.Unfinished));
+            found.Add(new FieldProblem(EditorField, editor.RefusedDate?.Message ?? editor.Unfinished));
         }
     }
 
     internal void CloseIfUntouched()
     {
+        Editor?.TakeDates();
         if (Editor is { HasInput: false })
         {
             CloseEditor();
@@ -307,13 +308,13 @@ public sealed partial class RevisionDeadlineEditing : ObservableObject, IDecisio
     }
 
     // Save stopped on the editor's typed values: the Overview is shown, and
-    // the keyboard goes to the editor's button, its line under it.
+    // the keyboard goes where the editor stopped: its button, or a date box.
     private void OnProblemFocusRequested(object? sender, FieldProblem problem)
     {
         if (problem.Field == EditorField && Editor is { } editor)
         {
             _frame.ShowSection(_sectionKey);
-            editor.RequestFocus(DecisionEditorFocus.Save);
+            editor.FocusWhereItStopped();
         }
     }
 }

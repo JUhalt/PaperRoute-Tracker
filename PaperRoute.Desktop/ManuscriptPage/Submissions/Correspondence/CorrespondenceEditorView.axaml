@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Submissions.Correspondence"
+             xmlns:shared="using:PaperRoute.Desktop.Shared"
              x:Class="PaperRoute.Desktop.ManuscriptPage.Submissions.Correspondence.CorrespondenceEditorView"
              x:DataType="vm:CorrespondenceEditor">
   <!--
@@ -38,10 +39,16 @@
       <TextBlock x:Name="CorrespondenceDateLabel" Grid.Row="1" Grid.Column="0" Classes="submissions-label"
                  Text="{x:Static vm:CorrespondenceTexts.DateLabel}" />
       <StackPanel Grid.Row="1" Grid.Column="1" Classes="submissions-field">
-        <CalendarDatePicker x:Name="CorrespondenceDateBox"
-                            SelectedDate="{Binding ItemDate, Mode=TwoWay}"
-                            AutomationProperties.Name="{x:Static vm:CorrespondenceTexts.DateLabel}"
-                            AutomationProperties.AutomationId="Manuscript.Correspondence.Date" />
+        <shared:TypedDateBox x:Name="CorrespondenceDateBox"
+                             Typed="{Binding DateTyped}"
+                             SelectedDate="{Binding ItemDate, Mode=TwoWay}"
+                             AutomationProperties.Name="{x:Static vm:CorrespondenceTexts.DateLabel}"
+                             AutomationProperties.HelpText="{Binding DateTyped.Problem}"
+                             AutomationProperties.AutomationId="Manuscript.Correspondence.Date" />
+        <TextBlock x:Name="CorrespondenceDateProblem" Classes="submissions-problem"
+                   Text="{Binding DateTyped.Problem}"
+                   IsVisible="{Binding DateTyped.HasProblem}"
+                   AutomationProperties.LiveSetting="Assertive" />
       </StackPanel>
 
       <TextBlock x:Name="CorrespondenceTitleLabel" Grid.Row="2" Grid.Column="0" Classes="submissions-label"

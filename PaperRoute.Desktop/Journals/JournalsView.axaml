@@ -128,7 +128,7 @@
           <Grid x:Name="DetailOpen" RowDefinitions="*,Auto" IsVisible="{Binding IsDetailOpen}">
           <ScrollViewer x:Name="DetailScroller"
                         HorizontalScrollBarVisibility="Disabled">
-            <StackPanel x:Name="DetailFields" Spacing="4" Margin="0,0,12,0" Grid.IsSharedSizeScope="True">
+            <StackPanel x:Name="DetailFields" Spacing="4" Margin="0,0,16,0" Grid.IsSharedSizeScope="True">
               <TextBlock x:Name="DetailHeading" Classes="journals-heading"
                          Text="{Binding DetailHeading}"
                          AutomationProperties.HeadingLevel="2" />
@@ -366,7 +366,7 @@
                             AutomationProperties.AutomationId="OpenFactList">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="jr:MetricRow">
-                    <Border Classes="journals-row">
+                    <Border Classes="journals-row fact">
                       <Grid>
                         <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="2*" />
@@ -401,7 +401,7 @@
                             AutomationProperties.AutomationId="YourFactList">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="jr:MetricRow">
-                    <Border Classes="journals-row">
+                    <Border Classes="journals-row fact">
                       <Panel>
                         <Grid IsVisible="{Binding IsShown}">
                           <Grid.ColumnDefinitions>

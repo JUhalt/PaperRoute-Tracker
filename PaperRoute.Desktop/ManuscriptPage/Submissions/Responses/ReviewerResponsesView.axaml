@@ -7,11 +7,13 @@
   <!--
     The selected submission's Reviewer Responses tab (#427, build 12,
     REVIEWS; target map row 21), in place of today's inline matrix
-    (ReviewerResponseMatrixForm.vb, inline): Show status beside the count,
-    why a step was refused, the list of comments above the selected one's
-    details (inline, today's list sits above its details), then Add
-    Comment..., Edit..., Remove, Move Up and Move Down, today's line about
-    saving, and Export Markdown.... A row reads as today's drawn row: the
+    (ReviewerResponseMatrixForm.vb, inline): Add Comment..., Edit...,
+    Remove, Move Up and Move Down, over the list as the other lists of the
+    page have theirs (today's sat under the details, #587), then Show status
+    beside the count, why a step was refused, the list of comments above the
+    selected one's details (inline, today's list sits above its details),
+    today's line about saving, and Export Markdown.... A row reads as
+    today's drawn row: the
     status as a pill in its tone, the reviewer and round in bold, then the
     comment. Add Comment... and Edit... open the reviewer comment editor
     (ResponseEditorView) in place of the list, as today's modal window
@@ -23,6 +25,55 @@
   <StackPanel x:Name="Responses" Margin="0,8,0,0">
 
     <StackPanel x:Name="ResponsesMatrix" IsVisible="{Binding ShowsList}">
+      <!-- The actions row (:147-160), over the list as Editorial History's is. -->
+      <WrapPanel x:Name="ResponseButtons" Classes="submissions-buttons" Margin="0,0,0,6">
+        <Button x:Name="AddResponseButton"
+                Content="{x:Static vm:ResponseTexts.AddText}"
+                Command="{Binding AddCommand}"
+                ToolTip.Tip="{Binding WhyNoWrite}"
+                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.Name="{x:Static vm:ResponseTexts.AddName}"
+                AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                AutomationProperties.AutomationId="Manuscript.Responses.Add" />
+        <Button x:Name="EditResponseButton"
+                Content="{x:Static vm:ResponseTexts.EditText}"
+                Command="{Binding EditCommand}"
+                ToolTip.Tip="{Binding WhyNoWrite}"
+                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.Name="{x:Static vm:ResponseTexts.EditName}"
+                AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                AutomationProperties.AutomationId="Manuscript.Responses.Edit" />
+        <Button x:Name="RemoveResponseButton"
+                Content="{x:Static vm:ResponseTexts.RemoveText}"
+                Command="{Binding RemoveCommand}"
+                ToolTip.Tip="{Binding WhyNoWrite}"
+                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.Name="{x:Static vm:ResponseTexts.RemoveName}"
+                AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                AutomationProperties.AutomationId="Manuscript.Responses.Remove" />
+        <Button x:Name="MoveUpResponseButton"
+                Content="{x:Static vm:ResponseTexts.MoveUpText}"
+                Command="{Binding MoveUpCommand}"
+                ToolTip.Tip="{Binding WhyNoWrite}"
+                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.Name="{x:Static vm:ResponseTexts.MoveUpName}"
+                AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                AutomationProperties.AutomationId="Manuscript.Responses.MoveUp" />
+        <Button x:Name="MoveDownResponseButton"
+                Content="{x:Static vm:ResponseTexts.MoveDownText}"
+                Command="{Binding MoveDownCommand}"
+                ToolTip.Tip="{Binding WhyNoWrite}"
+                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.Name="{x:Static vm:ResponseTexts.MoveDownName}"
+                AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                AutomationProperties.AutomationId="Manuscript.Responses.MoveDown" />
+      </WrapPanel>
+
       <!-- The filter row (:93-112): the label, the list of statuses, then the count at the right. -->
       <Grid x:Name="ResponseFilterRow" ColumnDefinitions="Auto,200,*" Margin="0,0,0,8">
         <TextBlock x:Name="ResponseFilterLabel" Grid.Column="0" Classes="submissions-label"
@@ -101,55 +152,7 @@
                AutomationProperties.Name="{x:Static vm:ResponseTexts.DetailsName}"
                AutomationProperties.AutomationId="Manuscript.Responses.Details" />
 
-      <!-- The actions row (:147-160). -->
-      <WrapPanel x:Name="ResponseButtons" Classes="submissions-buttons" Margin="0,10,0,0">
-        <Button x:Name="AddResponseButton"
-                Content="{x:Static vm:ResponseTexts.AddText}"
-                Command="{Binding AddCommand}"
-                ToolTip.Tip="{Binding WhyNoWrite}"
-                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                ToolTip.ShowOnDisabled="True"
-                AutomationProperties.Name="{x:Static vm:ResponseTexts.AddName}"
-                AutomationProperties.HelpText="{Binding WhyNoWrite}"
-                AutomationProperties.AutomationId="Manuscript.Responses.Add" />
-        <Button x:Name="EditResponseButton"
-                Content="{x:Static vm:ResponseTexts.EditText}"
-                Command="{Binding EditCommand}"
-                ToolTip.Tip="{Binding WhyNoWrite}"
-                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                ToolTip.ShowOnDisabled="True"
-                AutomationProperties.Name="{x:Static vm:ResponseTexts.EditName}"
-                AutomationProperties.HelpText="{Binding WhyNoWrite}"
-                AutomationProperties.AutomationId="Manuscript.Responses.Edit" />
-        <Button x:Name="RemoveResponseButton"
-                Content="{x:Static vm:ResponseTexts.RemoveText}"
-                Command="{Binding RemoveCommand}"
-                ToolTip.Tip="{Binding WhyNoWrite}"
-                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                ToolTip.ShowOnDisabled="True"
-                AutomationProperties.Name="{x:Static vm:ResponseTexts.RemoveName}"
-                AutomationProperties.HelpText="{Binding WhyNoWrite}"
-                AutomationProperties.AutomationId="Manuscript.Responses.Remove" />
-        <Button x:Name="MoveUpResponseButton"
-                Content="{x:Static vm:ResponseTexts.MoveUpText}"
-                Command="{Binding MoveUpCommand}"
-                ToolTip.Tip="{Binding WhyNoWrite}"
-                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                ToolTip.ShowOnDisabled="True"
-                AutomationProperties.Name="{x:Static vm:ResponseTexts.MoveUpName}"
-                AutomationProperties.HelpText="{Binding WhyNoWrite}"
-                AutomationProperties.AutomationId="Manuscript.Responses.MoveUp" />
-        <Button x:Name="MoveDownResponseButton"
-                Content="{x:Static vm:ResponseTexts.MoveDownText}"
-                Command="{Binding MoveDownCommand}"
-                ToolTip.Tip="{Binding WhyNoWrite}"
-                ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                ToolTip.ShowOnDisabled="True"
-                AutomationProperties.Name="{x:Static vm:ResponseTexts.MoveDownName}"
-                AutomationProperties.HelpText="{Binding WhyNoWrite}"
-                AutomationProperties.AutomationId="Manuscript.Responses.MoveDown" />
-      </WrapPanel>
-      <TextBlock x:Name="ResponseSaveNote" Classes="submissions-info"
+      <TextBlock x:Name="ResponseSaveNote" Classes="submissions-info" Margin="0,10,0,6"
                  Text="{x:Static vm:ResponseTexts.SaveNote}" />
       <WrapPanel x:Name="ResponseFooter" Classes="submissions-buttons">
         <Button x:Name="ExportResponsesButton"

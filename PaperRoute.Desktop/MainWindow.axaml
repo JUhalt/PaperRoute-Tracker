@@ -97,15 +97,16 @@
         </ItemsControl>
 
         <!-- Commands at the foot: Online, Settings, Help, under a rule (Form1.Shell.vb:255-301).
-             Settings is drawn current while its page shows, by whatever way it was opened (shell design 6, class "current"). -->
+             Settings is drawn current while its page shows, by whatever way it was opened (shell design 6, class "current").
+             A press on Online opens its menu: Work Offline, and Online Services... (Shell\RailCommandButton.cs). -->
         <StackPanel Grid.Row="2">
           <Border Classes="rail-rule" />
           <ItemsControl x:Name="RailCommands" ItemsSource="{Binding RailCommands}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:RailItemViewModel">
-                <Button Classes="rail" Classes.current="{Binding IsCurrent}" Classes.success="{Binding IsSuccessTone}" Classes.info="{Binding IsInfoTone}"
+                <shell:RailCommandButton Classes="rail" Classes.current="{Binding IsCurrent}" Classes.success="{Binding IsSuccessTone}" Classes.info="{Binding IsInfoTone}"
                         Command="{Binding Command}"
-                        ContextMenu="{Binding Menu, Converter={x:Static shell:RailMenus.ToContextMenu}}"
+                        Menu="{Binding Menu}"
                         ToolTip.Tip="{Binding ToolTip}"
                         AutomationProperties.AutomationId="{Binding AutomationId}"
                         AutomationProperties.Name="{Binding AccessibleName}"
@@ -114,7 +115,7 @@
                     <Path Classes="rail-glyph" Data="{Binding Glyph, Converter={x:Static local:RailGlyphs.ToGeometry}}" />
                     <TextBlock Classes="rail-label" Text="{Binding Label}" />
                   </DockPanel>
-                </Button>
+                </shell:RailCommandButton>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>

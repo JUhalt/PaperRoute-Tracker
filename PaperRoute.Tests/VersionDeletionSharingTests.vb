@@ -176,4 +176,46 @@ Public Class VersionDeletionSharingTests
 
     End Sub
 
+    ' A letter that names another manuscript's version in the Library (#582),
+    ' open in another program: the save goes through and names the file, and
+    ' the next one copies it into the letter's own folder.
+    <TestMethod>
+    Public Sub RepositorySave_ALibraryFileInUseIsCopiedByTheNextSave()
+
+        Dim workingPath As String = Path.Combine(_root, "draft.txt")
+        File.WriteAllText(workingPath, "Another manuscript's draft.")
+
+        Dim owner As New Manuscript With {.Title = "Owner"}
+        Dim version As ManuscriptVersion =
+            ManuscriptVersionService.CreateVersion(owner, "Draft", String.Empty, workingPath, True)
+        Dim manuscript As New Manuscript With {.Title = "Letter"}
+        manuscript.Submissions.Add(New JournalSubmission With {.JournalName = "Journal of Examples"})
+
+        Dim managedDirectory As String = Path.Combine(_root, "managed")
+        Dim repository As New ManuscriptRepository(Path.Combine(_root, "data"), managedDirectory)
+        Dim library As New List(Of Manuscript) From {owner, manuscript}
+        repository.Save(library)
+
+        Dim letter As New CorrespondenceItem With {
+            .Title = "Letter",
+            .LocalFilePath = version.LocalFilePath,
+            .IsManagedCopy = True
+        }
+        manuscript.Submissions(0).Correspondence.Add(letter)
+
+        Using File.Open(version.LocalFilePath, FileMode.Open, FileAccess.Read, FileShare.None)
+            repository.Save(library)
+        End Using
+
+        StringAssert.Contains(repository.LastSaveWarning, version.LocalFilePath)
+        Assert.AreEqual(version.LocalFilePath, letter.LocalFilePath)
+
+        repository.Save(library)
+
+        Assert.AreEqual(String.Empty, repository.LastSaveWarning)
+        StringAssert.Contains(letter.LocalFilePath, letter.Id.ToString("N"))
+        Assert.AreEqual("Another manuscript's draft.", File.ReadAllText(letter.LocalFilePath))
+
+    End Sub
+
 End Class
