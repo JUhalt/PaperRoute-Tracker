@@ -329,7 +329,7 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
             return null;
         }
 
-        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await Owner.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await KeyboardReturn.Of(Owner).OpenFilesAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
         {
             Title = ViewModels.ManuscriptPage.Readiness.Packets.PacketTexts.PickerTitle,
             AllowMultiple = false,
@@ -352,7 +352,7 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
             return null;
         }
 
-        Avalonia.Platform.Storage.IStorageFile? file = await Owner.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        Avalonia.Platform.Storage.IStorageFile? file = await KeyboardReturn.Of(Owner).SaveFileAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
         {
             Title = ViewModels.ManuscriptPage.Readiness.Packets.PacketExportTexts.Heading,
             SuggestedFileName = suggestedName,

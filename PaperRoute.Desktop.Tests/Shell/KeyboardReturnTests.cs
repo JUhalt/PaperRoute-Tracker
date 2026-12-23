@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -13,10 +14,13 @@ using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.Desktop.Tests.Journals;
 using PaperRoute.Desktop.Tests.ManuscriptPage;
+using PaperRoute.Desktop.Tests.ManuscriptPage.Readiness.Packets;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels.ImportExport;
 using PaperRoute.ViewModels.Insights;
 using PaperRoute.ViewModels.Journals;
+using PaperRoute.ViewModels.ManuscriptPage.Readiness;
+using PaperRoute.ViewModels.ManuscriptPage.Readiness.Packets;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions;
 using PaperRoute.ViewModels.ManuscriptPage.Versions;
 using PaperRoute.ViewModels.Session;
@@ -32,7 +36,7 @@ namespace PaperRoute.Desktop.Tests.Shell;
 // and OpenPicker): no system window opens.
 // Limits of headless: HeadlessLimits.md
 [TestClass]
-public sealed class KeyboardReturnTests : StorageCheckedTests
+public sealed partial class KeyboardReturnTests : StorageCheckedTests
 {
     private string _root = string.Empty;
 
@@ -205,6 +209,59 @@ public sealed class KeyboardReturnTests : StorageCheckedTests
             return true;
         });
     }
+
+    // A submission packet's file: Browse..., cancelled.
+    [TestMethod]
+    public void BrowseForAPacketFileHasTheKeyboardAgainAfterACancel()
+    {
+        using DiskLibrarySession session = Open();
+        Guid paper = PacketsSurfaces.WithPacket(session).Id;
+        Headless.Run(() =>
+        {
+            using PageWindow window = PageWindow.Show(session);
+            var picker = new Picker(window.Window);
+            window.Go(new PageRequest(PageKey.Manuscript, paper, ReadinessSection.SectionKey));
+            PacketsList packets = ((ReadinessSection)window.Page.SelectedSection!).Packets;
+            packets.SelectedRow = packets.Rows[0];
+            packets.AddFileCommand.Execute(null);
+            packets.FileEditor!.SelectedStorage = PacketTexts.Storages.Single(choice => choice.Mode == ManuscriptPipeline.Models.SubmissionPacketFileStorageMode.LinkedExternal);
+            Dispatcher.UIThread.RunJobs();
+            Button browse = window.Part<Button>("PacketFileBrowse");
+            Press(window.Board, browse, byKeyboard: true);
+            Assert.IsNotNull(picker.Open, "Browse... asked for no file, or not through KeyboardReturn.");
+            picker.CancelOpen();
+            Assert.AreSame(browse, window.Focused);
+            return true;
+        });
+    }
+
+    // Every file window of the app is opened through KeyboardReturn. The
+    // platform check's own window is no page's.
+    [TestMethod]
+    public void EveryFileWindowGivesTheKeyboardBack()
+    {
+        string[] allowed = ["KeyboardReturn.cs", "AvaloniaPlatformActions.cs"];
+        var found = new List<string>();
+        int seen = 0;
+        foreach (string file in Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "Source"), "*.cs", SearchOption.AllDirectories))
+        {
+            int calls = FilePickers().Count(File.ReadAllText(file));
+            if (allowed.Contains(Path.GetFileName(file), StringComparer.Ordinal))
+            {
+                seen += calls;
+            }
+            else if (calls > 0)
+            {
+                found.Add($"{Path.GetFileName(file)}: {calls}");
+            }
+        }
+
+        Assert.IsGreaterThanOrEqualTo(3, seen, "The scan found too few file windows to be right.");
+        Assert.IsEmpty(found, string.Join(Environment.NewLine, found));
+    }
+
+    [GeneratedRegex(@"\b(Save|Open)(File|Folder)PickerAsync\(")]
+    private static partial Regex FilePickers();
 
     // A question: Delete on the Journals page, answered No.
     [TestMethod]
