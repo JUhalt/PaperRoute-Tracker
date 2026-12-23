@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -90,6 +92,60 @@ public sealed class VersionsViewTests : StorageCheckedTests
         Assert.IsTrue(addOn, "Add Version is off on a library that saves.");
         CollectionAssert.AreEqual(EditorParts, editorParts, "The edit mode lacks a field of today's window.");
         Assert.IsFalse(detailsShown, "The details stayed beside the edit mode.");
+    }
+
+    // 1.0.x's five question marks of this window: the hint shows when the
+    // pointer rests on the label's words, and goes when it leaves.
+    [TestMethod]
+    public void RestingOnALabelShowsItsHint()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = VersionsSurfaces.Paper(session);
+        (string Label, string Hint)[] hints =
+        [
+            ("DateLabel", VersionTexts.DateHelp),
+            ("SubmissionLabel", VersionTexts.SubmissionHelp),
+            ("DecisionLabel", VersionTexts.DecisionHelp),
+            ("RoundLabel", VersionTexts.RevisionRoundHelp),
+            ("CurrentLabel", VersionTexts.CurrentVersionHelp),
+        ];
+
+        string[] wrong = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper, ThemeVariant.Light);
+            window.Click(window.Part<Button>("EditDetails"));
+            window.Settle();
+            var found = new List<string>();
+            foreach ((string name, string hint) in hints)
+            {
+                TextBlock label = window.Part<TextBlock>(name);
+                label.BringIntoView();
+                Dispatcher.UIThread.RunJobs();
+                Easing.WaitUntilSteady(window.Window);
+                Point at = label.TranslatePoint(new Point(6, label.Bounds.Height / 2), window.Window) ?? throw new AssertFailedException($"{name} is not in the window.");
+                window.Window.MouseMove(at, RawInputModifiers.None);
+                if (!BoardWindow.WaitFor(() => ToolTip.GetIsOpen(label), PageWindow.Limit))
+                {
+                    found.Add($"{name} shows nothing.");
+                    break;
+                }
+
+                if (ToolTip.GetTip(label) as string != hint)
+                {
+                    found.Add($"{name} shows \"{ToolTip.GetTip(label)}\".");
+                }
+
+                window.Window.MouseMove(new Point(2, 2), RawInputModifiers.None);
+                if (!BoardWindow.WaitFor(() => !ToolTip.GetIsOpen(label), PageWindow.Limit))
+                {
+                    found.Add($"{name} keeps its hint after the pointer left.");
+                }
+            }
+
+            return found.ToArray();
+        });
+
+        Assert.IsEmpty(wrong, string.Join(Environment.NewLine, wrong));
     }
 
     // The disk round trip: a version whose file Browse... chose, marked for
