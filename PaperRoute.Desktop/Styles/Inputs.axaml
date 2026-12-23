@@ -218,4 +218,6 @@
   <!-- Check boxes. Their colours are the Fluent bridge's (FluentBridge.cs); a ticked box's frame at rest is one key with its fill, so under a contrast theme it takes the window's text here, as an empty one's does (R9). -->
   <Style Selector=":is(TopLevel).contrast CheckBox:checked:not(:disabled) /template/ Border#NormalRectangle">
     <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
-  </Style></Styles>
+  </Style>
+
+</Styles>

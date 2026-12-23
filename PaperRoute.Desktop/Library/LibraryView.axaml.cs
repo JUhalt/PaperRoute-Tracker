@@ -271,6 +271,7 @@ public partial class LibraryView : UserControl
 
         ColumnWidths.SetNeeds(headings, texts);
     }
+
     // The table's text size.
     private double BodySize() =>
         this.TryFindResource("BodyFontSize", ActualThemeVariant, out object? size) && size is double body ? body : FontSize;
