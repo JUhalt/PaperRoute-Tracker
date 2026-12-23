@@ -116,7 +116,8 @@
                     </StackPanel>
 
                     <!-- Version date, with its hint (WorkflowHelpCatalog.VersionDate) -->
-                    <TextBlock x:Name="DateLabel" Grid.Row="2" Classes="authors-label" Text="{x:Static versions:VersionTexts.DateLabel}" />
+                    <TextBlock x:Name="DateLabel" Grid.Row="2" Classes="authors-label" Text="{x:Static versions:VersionTexts.DateLabel}"
+                               ToolTip.Tip="{x:Static versions:VersionTexts.DateHelp}" />
                     <StackPanel Grid.Row="2" Grid.Column="1" Classes="authors-field">
                       <shared:TypedDateBox x:Name="DateBox" SelectedDate="{Binding VersionDate, Mode=TwoWay}"
                                            Typed="{Binding DateTyped}"
@@ -179,7 +180,8 @@
                     </StackPanel>
 
                     <!-- Submission and Decision, with their hints -->
-                    <TextBlock x:Name="SubmissionLabel" Grid.Row="5" Classes="authors-label" Text="{x:Static versions:VersionTexts.SubmissionLabel}" />
+                    <TextBlock x:Name="SubmissionLabel" Grid.Row="5" Classes="authors-label" Text="{x:Static versions:VersionTexts.SubmissionLabel}"
+                               ToolTip.Tip="{x:Static versions:VersionTexts.SubmissionHelp}" />
                     <ComboBox x:Name="SubmissionBox" Grid.Row="5" Grid.Column="1" Classes="versions-box" HorizontalAlignment="Stretch"
                               ItemsSource="{Binding Submissions}"
                               SelectedItem="{Binding SelectedSubmission, Mode=TwoWay}"
@@ -193,7 +195,8 @@
                         </DataTemplate>
                       </ComboBox.ItemTemplate>
                     </ComboBox>
-                    <TextBlock x:Name="DecisionLabel" Grid.Row="6" Classes="authors-label" Text="{x:Static versions:VersionTexts.DecisionLabel}" />
+                    <TextBlock x:Name="DecisionLabel" Grid.Row="6" Classes="authors-label" Text="{x:Static versions:VersionTexts.DecisionLabel}"
+                               ToolTip.Tip="{x:Static versions:VersionTexts.DecisionHelp}" />
                     <ComboBox x:Name="DecisionBox" Grid.Row="6" Grid.Column="1" Classes="versions-box" HorizontalAlignment="Stretch"
                               ItemsSource="{Binding Decisions}"
                               SelectedItem="{Binding SelectedDecision, Mode=TwoWay}"
@@ -211,7 +214,8 @@
                                Text="{x:Static versions:VersionTexts.AssociationHelp}" />
 
                     <!-- Revision round: tracked or not, and its number -->
-                    <TextBlock x:Name="RoundLabel" Grid.Row="8" Classes="authors-label" Text="{x:Static versions:VersionTexts.RevisionRoundLabel}" />
+                    <TextBlock x:Name="RoundLabel" Grid.Row="8" Classes="authors-label" Text="{x:Static versions:VersionTexts.RevisionRoundLabel}"
+                               ToolTip.Tip="{x:Static versions:VersionTexts.RevisionRoundHelp}" />
                     <StackPanel Grid.Row="8" Grid.Column="1" Classes="authors-field" Orientation="Horizontal">
                       <CheckBox x:Name="TrackRoundBox" Classes="authors-choice" Margin="0,0,12,0"
                                 Content="{x:Static versions:VersionTexts.TrackRevisionRound}"
@@ -223,17 +227,20 @@
                                      Value="{Binding RevisionRound, Mode=TwoWay}"
                                      Minimum="1" Maximum="2147483647" Increment="1" FormatString="0"
                                      IsEnabled="{Binding TracksRevisionRound}"
+                                     ToolTip.Tip="{x:Static versions:VersionTexts.RevisionRoundHelp}" ToolTip.ShowOnDisabled="True"
+                                     AutomationProperties.HelpText="{x:Static versions:VersionTexts.RevisionRoundHelp}"
                                      AutomationProperties.Name="{x:Static versions:VersionTexts.RevisionRoundLabel}"
                                      AutomationProperties.AutomationId="Manuscript.Versions.Round" />
                     </StackPanel>
 
                     <!-- Current version -->
-                    <TextBlock x:Name="CurrentLabel" Grid.Row="9" Classes="authors-label" Text="{x:Static versions:VersionTexts.CurrentVersionLabel}" />
+                    <TextBlock x:Name="CurrentLabel" Grid.Row="9" Classes="authors-label" Text="{x:Static versions:VersionTexts.CurrentVersionLabel}"
+                               ToolTip.Tip="{x:Static versions:VersionTexts.CurrentVersionHelp}" />
                     <CheckBox x:Name="MakeCurrentBox" Grid.Row="9" Grid.Column="1" Classes="authors-choice"
                               Content="{Binding MakeCurrentText}"
                               IsChecked="{Binding MakeCurrent, Mode=TwoWay}"
                               IsEnabled="{Binding CanChooseMakeCurrent}"
-                              ToolTip.Tip="{x:Static versions:VersionTexts.CurrentVersionHelp}"
+                              ToolTip.Tip="{x:Static versions:VersionTexts.CurrentVersionHelp}" ToolTip.ShowOnDisabled="True"
                               AutomationProperties.HelpText="{x:Static versions:VersionTexts.CurrentVersionHelp}"
                               AutomationProperties.AutomationId="Manuscript.Versions.MakeCurrent" />
 
