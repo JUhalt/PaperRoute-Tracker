@@ -4,6 +4,7 @@
              xmlns:local="using:PaperRoute.Desktop"
              x:Class="PaperRoute.Desktop.ShelfView"
              x:DataType="board:ShelfViewModel"
+             ClipToBounds="False"
              AutomationProperties.ControlTypeOverride="Group"
              AutomationProperties.AccessibilityView="Raw">
   <!--
@@ -21,6 +22,8 @@
     For a screen reader (#478) the shelf is a group that is not an element of
     its own, never a custom control ("unknown" on macOS), and the list of cards
     is named as its tab is, with the count: "Pipeline (5)".
+    The scroll bar stands beside the shelf, in the page's margin, so the shelf
+    does not clip to its bounds (Shell.axaml, beside-cards; #587).
   -->
   <ScrollViewer x:Name="Scroller" Classes="beside-cards" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel x:Name="ShelfPanel" Margin="4">

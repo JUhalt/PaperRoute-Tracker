@@ -4,6 +4,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ManuscriptPipeline;
@@ -12,6 +13,7 @@ using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Journals;
 using PaperRoute.Desktop.Library;
 using PaperRoute.Desktop.Tests.Board;
+using PaperRoute.Desktop.Tests.Legibility;
 using PaperRoute.Desktop.Tests.ManuscriptPage;
 using PaperRoute.Desktop.Tests.ManuscriptPage.Submissions.Correspondence;
 using PaperRoute.Desktop.Tests.ManuscriptPage.Submissions.Responses;
@@ -316,7 +318,8 @@ public sealed class PageLookTests : StorageCheckedTests
     }
 
     // On every page whose cards scroll, the scroll bar is beside the cards,
-    // not over their right edge.
+    // not over their right edge; it is drawn there and takes the pointer, as
+    // a control that clips to its bounds would cut it off outside them.
     [TestMethod]
     public void TheScrollBarIsBesideTheCards()
     {
@@ -325,8 +328,11 @@ public sealed class PageLookTests : StorageCheckedTests
         Headless.Run(() =>
         {
             using PageWindow window = PageWindow.Show(session, null, null, 960, 420);
+            int looked;
             foreach (PageKey key in new[] { PageKey.Board, PageKey.Deadlines, PageKey.Insights, PageKey.Settings, PageKey.Manuscript })
             {
+                // Low, so that the cards scroll; the map stands lower on its page, and at 420 has no room for a thumb.
+                window.Window.Height = key == PageKey.Insights ? 600 : 420;
                 window.Go(key == PageKey.Manuscript ? PageRequest.ManuscriptAt(session.Manuscripts[0].Id) : PageRequest.ForPage(key));
                 Settle(window.Board);
                 if (key == PageKey.Insights)
@@ -336,7 +342,34 @@ public sealed class PageLookTests : StorageCheckedTests
                     Settle(window.Board);
                 }
 
-                int looked = 0;
+                looked = 0;
+                Look(key.ToString());
+                if (key == PageKey.Settings)
+                {
+                    // The window's least width, where a tab's cards are widest against it.
+                    TabControl tabs = window.Window.GetVisualDescendants().OfType<TabControl>().Single(control => control.Name == "SettingsTabs");
+                    for (int tab = 1; tab < tabs.ItemCount; tab++)
+                    {
+                        tabs.SelectedIndex = tab;
+                        Settle(window.Board);
+                        Look($"{key}, tab {tab + 1}");
+                    }
+                }
+
+                if (looked == 0)
+                {
+                    findings.Add($"{key}: no scrolling cards were found.");
+                }
+            }
+
+            return true;
+
+            void Look(string key)
+            {
+                Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+                var frame = FramePixels.Capture(window.Window);
+                Assert.IsTrue(window.Window.TryFindResource("BoardBackgroundBrush", window.Window.ActualThemeVariant, out object? page), "The page's fill resolves.");
+                Color under = ((ISolidColorBrush)page!).Color;
                 foreach (ScrollViewer scroller in window.Window.GetVisualDescendants().OfType<ScrollViewer>()
                     .Where(scroller => scroller.IsEffectivelyVisible && scroller.TemplatedParent is null && scroller.Extent.Height > scroller.Viewport.Height + 1))
                 {
@@ -361,16 +394,23 @@ public sealed class PageLookTests : StorageCheckedTests
                     if (barLeft + bar.Bounds.Width > window.Window.ClientSize.Width)
                     {
                         findings.Add($"{key}, {scroller.Name}: the bar is past the window's edge.");
+                        continue;
+                    }
+
+                    Point top = bar.TranslatePoint(default, window.Window)!.Value;
+                    var area = new PixelRect((int)Math.Ceiling(top.X), (int)Math.Ceiling(top.Y), (int)bar.Bounds.Width, (int)bar.Bounds.Height - 1);
+                    if (frame.StrongestContrast(area, under) < 2)
+                    {
+                        findings.Add($"{key}, {scroller.Name}: the bar is not drawn.");
+                    }
+
+                    var middle = new Point(top.X + (bar.Bounds.Width / 2), top.Y + (bar.Bounds.Height / 2));
+                    if (window.Window.InputHitTest(middle) is not Visual hit || (hit != bar && !bar.IsVisualAncestorOf(hit)))
+                    {
+                        findings.Add($"{key}, {scroller.Name}: the bar does not take the pointer.");
                     }
                 }
-
-                if (looked == 0)
-                {
-                    findings.Add($"{key}: no scrolling cards were found.");
-                }
             }
-
-            return true;
         });
         Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
     }
