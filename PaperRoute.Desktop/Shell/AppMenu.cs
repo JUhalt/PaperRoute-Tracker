@@ -39,8 +39,14 @@ namespace PaperRoute.Desktop.Shell;
 // Avalonia ships the fix, no item matches and this does nothing; remove it
 // then.
 //
-// Windows and Linux get none: there no menu bar appears. File, Edit, Window
-// and Help menus are a later item's.
+// The main window adds a Help menu with one item, "PaperRoute Tracker Help"
+// (#587). macOS keeps Shift-Command-? for an app's Help menu ("Show Help
+// menu" among its keyboard shortcuts), and without one the key never opened
+// Help on a real Mac, although the window binds it: 7 tries of 7. The item
+// carries the key, as in other Mac apps.
+//
+// Windows and Linux get none: there no menu bar appears. File, Edit and
+// Window menus are a later item's.
 public static class AppMenu
 {
     // Command-Comma (Avalonia's Meta is the Command key on a Mac).
@@ -48,6 +54,13 @@ public static class AppMenu
 
     // macOS's Hide Others: Option-Command-H.
     public static KeyGesture HideOthersGesture { get; } = new(Key.H, KeyModifiers.Meta | KeyModifiers.Alt);
+
+    // macOS's key for an app's help: Shift-Command-?, which is typed as
+    // Shift-Command-/.
+    public static KeyGesture HelpGesture { get; } = new(Key.OemQuestion, KeyModifiers.Meta | KeyModifiers.Shift);
+
+    // The Help menu's name in the menu bar, by which macOS knows it.
+    public const string HelpMenuHeader = "Help";
 
     // The header Avalonia 12.1.6 gives its Hide Others item.
     public const string HideOthersHeader = "Hide Others";
@@ -68,6 +81,23 @@ public static class AppMenu
         menu.Items.Add(new NativeMenuItem(ShellViewModel.SettingsMenuText) { Command = new ShellCommand(shell, found => found.OpenSettingsCommand), Gesture = SettingsGesture });
         ((INotifyCollectionChanged)menu.Items).CollectionChanged += CorrectToolkitKeys;
         return menu;
+    }
+
+    // The main window's own part of the menu bar on a Mac, after the
+    // application menu: Help. None off a Mac.
+    public static NativeMenu? ForWindow(bool onMac, Func<ShellViewModel?> shell)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        if (!onMac)
+        {
+            return null;
+        }
+
+        var help = new NativeMenu();
+        help.Items.Add(new NativeMenuItem(ShellViewModel.HelpMenuText) { Command = new ShellCommand(shell, found => found.ShowHelpCommand), Gesture = HelpGesture });
+        var bar = new NativeMenu();
+        bar.Items.Add(new NativeMenuItem(HelpMenuHeader) { Menu = help });
+        return bar;
     }
 
     // An item added to the menu after its own three, as the toolkit adds its
@@ -96,6 +126,16 @@ public static class AppMenu
         if (For(onMac, shell) is { } menu)
         {
             NativeMenu.SetMenu(application, menu);
+        }
+    }
+
+    // Gives the main window its menus on a Mac; elsewhere nothing.
+    public static void GiveWindow(Window window, bool onMac, Func<ShellViewModel?> shell)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        if (ForWindow(onMac, shell) is { } menu)
+        {
+            NativeMenu.SetMenu(window, menu);
         }
     }
 

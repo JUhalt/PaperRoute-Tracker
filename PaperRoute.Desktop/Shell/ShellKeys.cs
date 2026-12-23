@@ -85,7 +85,7 @@ public static class ShellKeys
             "Browser Forward", [new KeyGesture(Key.BrowserForward)],
             shell => shell.GoForwardCommand),
         new("F1", [new KeyGesture(Key.F1)],
-            "F1", [new KeyGesture(Key.F1), new KeyGesture(Key.OemQuestion, KeyModifiers.Meta | KeyModifiers.Shift)],
+            "F1", [new KeyGesture(Key.F1), AppMenu.HelpGesture],
             shell => shell.ShowHelpCommand),
     ];
 

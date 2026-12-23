@@ -97,8 +97,8 @@ public sealed class JournalsViewTests : StorageCheckedTests
     }
 
     // The keyboard: Add Journal puts it in the name; Enter in a one-line box
-    // saves, and a missing name keeps it there with today's words; Esc drops
-    // the new journal.
+    // saves, and a missing name keeps it there with today's words; Esc closes
+    // a new journal nothing was entered in, and asks before it drops one.
     [TestMethod]
     public void TheKeyboardAddsSavesAndCancels()
     {
@@ -126,8 +126,22 @@ public sealed class JournalsViewTests : StorageCheckedTests
 
             window.Press(Key.Escape);
             Dispatcher.UIThread.RunJobs();
-            Assert.IsFalse(page.IsAdding);
+            Assert.IsTrue(page.IsAdding, "Esc keeps a new journal that holds something.");
+            Assert.AreEqual("A Press", Find<TextBox>(view, "PublisherBox").Text);
+            Assert.AreSame(name, window.Focused(), "Esc leaves the keyboard where it was.");
+            DiscardInNotice(window);
+            Assert.IsFalse(page.IsAdding, "Discard drops it.");
             Assert.IsTrue(Find<ListBox>(view, "JournalList").IsEffectivelyEnabled);
+            Assert.AreSame(Find<Button>(view, "AddJournal"), window.Focused(), "The panel closed, so the keyboard is on Add Journal.");
+
+            window.Press(Key.Enter);
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsTrue(page.IsAdding);
+            Assert.AreSame(name, window.Focused());
+            window.Press(Key.Escape);
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsFalse(page.IsAdding, "Esc closes a new journal nothing was entered in.");
+            Assert.AreSame(Find<Button>(view, "AddJournal"), window.Focused());
 
             page.SelectedRow = page.Rows.Single(row => row.Text == "Fictional Assessment Quarterly");
             Dispatcher.UIThread.RunJobs();
@@ -140,6 +154,16 @@ public sealed class JournalsViewTests : StorageCheckedTests
             Assert.AreEqual("Society Two", session.AuthorLibrary!.Journals.Single(journal => journal.Name == "Fictional Assessment Quarterly").Publisher);
             return true;
         });
+    }
+
+    // The notice's Discard, with the keyboard.
+    internal static void DiscardInNotice(BoardWindow window)
+    {
+        Control notice = window.Window.GetVisualDescendants().OfType<Control>().Single(control =>
+            control.IsEffectivelyVisible && AutomationProperties.GetAutomationId(control) == "Notice." + JournalsViewModel.UnsavedNoticeKey);
+        notice.GetVisualDescendants().OfType<Button>().Single(button => AutomationProperties.GetName(button) == JournalsViewModel.DiscardActionLabel).Focus(NavigationMethod.Tab);
+        window.Press(Key.Enter);
+        Dispatcher.UIThread.RunJobs();
     }
 
     // Go to Journals under the Overview's open chooser opens the Journals

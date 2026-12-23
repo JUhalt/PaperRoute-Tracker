@@ -76,6 +76,7 @@ public partial class JournalsView : UserControl
         {
             _page.ProblemShown -= OnProblemShown;
             _page.AddStarted -= OnAddStarted;
+            _page.EditDropping -= OnEditDropping;
             _page.PropertyChanged -= OnPageChanged;
             _page.Editor.Requirements.FocusRequested -= OnRequirementFocus;
             _page.Editor.Metrics.FocusRequested -= OnMetricFocus;
@@ -86,6 +87,7 @@ public partial class JournalsView : UserControl
         {
             page.ProblemShown += OnProblemShown;
             page.AddStarted += OnAddStarted;
+            page.EditDropping += OnEditDropping;
             page.PropertyChanged += OnPageChanged;
             page.Editor.Requirements.FocusRequested += OnRequirementFocus;
             page.Editor.Metrics.FocusRequested += OnMetricFocus;
@@ -133,14 +135,42 @@ public partial class JournalsView : UserControl
 
         if (_page.IsSaving)
         {
-            var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
-            _beforeSaveShown = focused?.Classes.Contains(":focus-visible") == true;
-            _beforeSave = focused is not null && this.IsVisualAncestorOf(focused) ? PlaceOf(focused) : null;
+            RememberPlace();
         }
         else
         {
             Dispatcher.UIThread.Post(ReturnAfterSave);
         }
+    }
+
+    private void RememberPlace()
+    {
+        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+        _beforeSaveShown = focused?.Classes.Contains(":focus-visible") == true;
+        _beforeSave = focused is not null && this.IsVisualAncestorOf(focused) ? PlaceOf(focused) : null;
+    }
+
+    // Dropped edits take the control with the keyboard away: the row it was
+    // in, the panel of a new journal, or the notice's Discard. It goes back
+    // to where it was if that is still there, else to the journal in the
+    // list, else to Add Journal.
+    private void OnEditDropping(object? sender, EventArgs e)
+    {
+        RememberPlace();
+        Dispatcher.UIThread.Post(ReturnAfterDrop);
+    }
+
+    private void ReturnAfterDrop()
+    {
+        ReturnAfterSave();
+        if (!IsEffectivelyVisible || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not null)
+        {
+            return;
+        }
+
+        UpdateLayout();
+        Control next = JournalList.SelectedItem is { } journal && JournalList.ContainerFromItem(journal) is { } row ? row : AddJournal;
+        next.Focus(_beforeSaveShown ? NavigationMethod.Tab : NavigationMethod.Unspecified);
     }
 
     private void ReturnAfterSave()
@@ -219,7 +249,7 @@ public partial class JournalsView : UserControl
         if (e.Key == Key.Escape && (_page.Editor.IsEdited || _page.IsAdding))
         {
             e.Handled = true;
-            Run(_page.CancelCommand);
+            _page.CancelOrAsk();
         }
         else if (e.Key == Key.Enter && e.Source is TextBox { AcceptsReturn: false } && _page.SaveJournalCommand.CanExecute(null))
         {

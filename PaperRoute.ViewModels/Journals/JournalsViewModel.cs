@@ -75,6 +75,7 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
     // The notice a leave with unsaved changes shows, and its two buttons.
     public const string UnsavedNoticeKey = "Journals.Unsaved";
     public const string UnsavedNotice = "Your changes to this journal are not saved. Save them, or discard them, before you leave Journals.";
+    public const string UnsavedEscNotice = "Your changes to this journal are not saved. Save them, or discard them.";
     public const string SaveActionLabel = "Save";
     public const string DiscardActionLabel = "Discard";
 
@@ -123,6 +124,10 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
     // Raised when Add Journal opened an empty panel: the view puts the
     // keyboard in its first box.
     public event EventHandler? AddStarted;
+
+    // Cancel is about to drop the panel's edits: the rows are built anew, or
+    // the panel closes, and the view keeps the keyboard on the page.
+    public event EventHandler? EditDropping;
 
     public event EventHandler? CanSaveChanged;
 
@@ -243,13 +248,34 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
             return ValueTask.FromResult(true);
         }
 
+        ShowUnsaved(UnsavedNotice);
+        return ValueTask.FromResult(false);
+    }
+
+    // Esc in the panel. A new journal nothing was entered in closes, as with
+    // Cancel. Edits are not dropped by a key: Esc also closes a row, so one
+    // press too many would take a kept requirement or metric with it (#587).
+    // The notice offers Save and Discard; Cancel beside Save still drops them.
+    public void CancelOrAsk()
+    {
+        if (!Editor.IsEdited)
+        {
+            Cancel();
+        }
+        else if (CanCancel())
+        {
+            ShowUnsaved(UnsavedEscNotice);
+        }
+    }
+
+    private void ShowUnsaved(string text)
+    {
         _services.Interactions.Show(new StandingNotice(
             UnsavedNoticeKey,
-            UnsavedNotice,
+            text,
             NoticeKind.Warning,
             [new NoticeAction(SaveActionLabel, SaveJournalCommand), new NoticeAction(DiscardActionLabel, CancelCommand)]));
         _unsavedShown = true;
-        return ValueTask.FromResult(false);
     }
 
     Task ISavingPage.SaveAsync() => SaveJournalAsync();
@@ -366,6 +392,7 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
             return;
         }
 
+        EditDropping?.Invoke(this, EventArgs.Empty);
         IsAdding = false;
         LoadEditor();
         Refresh();
