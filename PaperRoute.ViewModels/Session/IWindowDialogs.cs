@@ -145,6 +145,14 @@ public interface IWindowDialogs
     // (FileOpenService.OpenRecordedFile, ReportForm.vb:211-217): true when
     // the system took it. With no window to open it from, false.
     Task<bool> OpenReportPageAsync(string path) => Task.FromResult(false);
+
+    // == Submission packets: the packet file's open picker (#428, build 13, PACKETS) ==
+
+    // The system's open picker of the packet file editor's Browse..., as
+    // 1.0.x's (SubmissionPacketFileEditForm.vb, BrowseForFile): "Choose
+    // Submission Packet file", All files, one file. The local path, or null
+    // for none chosen.
+    Task<string?> ChoosePacketFileAsync() => Task.FromResult<string?>(null);
 }
 
 // The dialogs of no window: every member's body, so every answer is Cancel.

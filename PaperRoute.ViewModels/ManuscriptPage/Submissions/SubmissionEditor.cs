@@ -143,6 +143,10 @@ public sealed partial class SubmissionEditor : ObservableObject
     // The submission an edit changes; null for a new one.
     public Guid? SubmissionId { get; }
 
+    // The packet this submission is recorded for, which joins it (#428,
+    // build 13, PACKETS); null for a submission of its own.
+    internal Guid? PacketId { get; set; }
+
     // The held stage Record and Save saves.
     public PaperStage? RequestedStage { get; }
 

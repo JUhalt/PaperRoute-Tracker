@@ -32,7 +32,7 @@ public static class ManuscriptSections
         yield return new Submissions.SubmissionsSection(frame);
 
         // == Readiness and Packets (#428) ==
-        // (build 13, READINESS: key ManuscriptSectionKeys.Readiness; the Packets part comes with PACKETS)
+        // (build 13, READINESS and PACKETS: key ManuscriptSectionKeys.Readiness)
         yield return new Readiness.ReadinessSection(frame);
 
         // == Route (#429, build 14, ROUTE): key ManuscriptSectionKeys.Route ==

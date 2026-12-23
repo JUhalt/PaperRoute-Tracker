@@ -308,4 +308,27 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
             return false;
         }
     }
+
+    // == Submission packets: the packet file's open picker (#428, build 13, PACKETS) ==
+
+    // The system's open picker for one file of any kind, with 1.0.x's title
+    // (SubmissionPacketFileEditForm.vb, BrowseForFile).
+    public async Task<string?> ChoosePacketFileAsync()
+    {
+        if (!Owner.IsVisible)
+        {
+            return null;
+        }
+
+        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await Owner.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        {
+            Title = ViewModels.ManuscriptPage.Readiness.Packets.PacketTexts.PickerTitle,
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new Avalonia.Platform.Storage.FilePickerFileType(ViewModels.ManuscriptPage.Readiness.Packets.PacketTexts.AllFiles) { Patterns = [.. ViewModels.ManuscriptPage.Readiness.Packets.PacketTexts.AllPatterns] },
+            ],
+        });
+        return files.Count > 0 ? Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]) : null;
+    }
 }
