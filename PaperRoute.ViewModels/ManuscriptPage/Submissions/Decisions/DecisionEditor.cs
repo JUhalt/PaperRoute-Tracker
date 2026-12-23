@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PaperRoute.ViewModels.Shared;
 
 namespace PaperRoute.ViewModels.ManuscriptPage.Submissions.Decisions;
 
@@ -92,6 +93,8 @@ public sealed partial class DecisionEditor : ObservableObject
         _isDeadlineSet = opened.IsDeadlineSet;
         _deadlineDate = opened.DeadlineDate;
         _notes = opened.Notes;
+        DecisionDateTyped = new TypedDate(() => DecisionDate, date => DecisionDate = date, () => OnPropertyChanged(nameof(HasInput)));
+        DeadlineTyped = new TypedDate(() => DeadlineDate, date => DeadlineDate = date, () => OnPropertyChanged(nameof(HasInput)));
     }
 
     // Asked by the editor for the keyboard; the view takes it once shown.
@@ -189,6 +192,18 @@ public sealed partial class DecisionEditor : ObservableObject
         }
     }
 
+    // What is typed in the two date boxes and not taken yet.
+    public TypedDate DecisionDateTyped { get; }
+
+    public TypedDate DeadlineTyped { get; }
+
+    // The first date box whose text is no date; the deadline's counts only
+    // while ticked.
+    internal TypedDate? RefusedDate =>
+        DecisionDateTyped.IsRefused ? DecisionDateTyped
+        : IsDeadlineSet && DeadlineTyped.IsRefused ? DeadlineTyped
+        : null;
+
     public bool HasCheckText => CheckText.Length > 0;
 
     public bool HasUnfinishedProblem => UnfinishedProblem.Length > 0;
@@ -196,9 +211,9 @@ public sealed partial class DecisionEditor : ObservableObject
     // Typed values that differ from what the editor opened with.
     public bool HasInput =>
         SelectedChoice != _opened.Choice ||
-        _decisionDate != _opened.DecisionDate ||
+        DecisionDateTyped.DiffersFrom(_opened.DecisionDate) ||
         IsDeadlineSet != _opened.IsDeadlineSet ||
-        (IsDeadlineSet && _deadlineDate != _opened.DeadlineDate) ||
+        (IsDeadlineSet && DeadlineTyped.DiffersFrom(_opened.DeadlineDate)) ||
         !string.Equals(Notes, _opened.Notes, StringComparison.Ordinal);
 
     // The decision as an edit found it; null for a new one.
@@ -239,8 +254,36 @@ public sealed partial class DecisionEditor : ObservableObject
         FocusRequested?.Invoke(this, EventArgs.Empty);
     }
 
-    // Save stopped on this editor: its line, under its button.
-    internal void ShowUnfinished() => UnfinishedProblem = HasInput ? Unfinished : string.Empty;
+    // Save stopped on this editor: a date box says what it needs, else the
+    // line under the button.
+    internal void ShowUnfinished()
+    {
+        RefusedDate?.ShowProblem();
+        UnfinishedProblem = HasInput && RefusedDate is null ? Unfinished : string.Empty;
+    }
+
+    // Where Save stopped: the date box whose text is no date, else the button.
+    internal void FocusWhereItStopped()
+    {
+        if (RefusedDate is { } refused)
+        {
+            refused.RequestFocus();
+        }
+        else
+        {
+            RequestFocus(DecisionEditorFocus.Save);
+        }
+    }
+
+    // The dates typed are taken; text that is no date stays.
+    internal void TakeDates()
+    {
+        DecisionDateTyped.Take();
+        if (IsDeadlineSet)
+        {
+            DeadlineTyped.Take();
+        }
+    }
 
     // Today's check and the decision it allows (SaveDecision,
     // AddDecisionForm.vb:605-681): null, with the check shown, when no
@@ -257,6 +300,11 @@ public sealed partial class DecisionEditor : ObservableObject
         }
 
         CheckText = string.Empty;
+        if (!DecisionDateTyped.TakeOrAsk() || (IsDeadlineSet && !DeadlineTyped.TakeOrAsk()))
+        {
+            return null;
+        }
+
         var built = new EditorialDecisionEvent
         {
             DecisionDate = _decisionDate.Date,

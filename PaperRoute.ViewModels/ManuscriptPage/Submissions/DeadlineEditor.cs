@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PaperRoute.ViewModels.Shared;
 
 namespace PaperRoute.ViewModels.ManuscriptPage.Submissions;
 
@@ -49,6 +50,7 @@ public sealed partial class DeadlineEditor : ObservableObject
         _openedDate = (deadline ?? today.Date.AddDays(DefaultDays)).Date;
         _isSet = _openedSet;
         _date = _openedDate;
+        DateTyped = new TypedDate(() => Date, date => Date = date, () => OnPropertyChanged(nameof(HasInput)));
     }
 
     public Guid SubmissionId { get; }
@@ -78,14 +80,35 @@ public sealed partial class DeadlineEditor : ObservableObject
         }
     }
 
+    // What is typed in the date box and not taken yet.
+    public TypedDate DateTyped { get; }
+
+    // The date box, while its text is no date; it counts only while ticked.
+    internal TypedDate? RefusedDate => IsSet && DateTyped.IsRefused ? DateTyped : null;
+
     // The deadline the editor writes: the date while ticked, else none.
     public DateTime? Deadline => IsSet ? _date : null;
 
-    public bool HasInput => IsSet != _openedSet || (IsSet && _date != _openedDate);
+    public bool HasInput => IsSet != _openedSet || (IsSet && DateTyped.DiffersFrom(_openedDate));
 
     public bool HasUnfinishedProblem => UnfinishedProblem.Length > 0;
 
-    internal void ShowUnfinished() => UnfinishedProblem = HasInput ? Unfinished : string.Empty;
+    // Save stopped on this editor: the date box says what it needs, else the
+    // line under the buttons.
+    internal void ShowUnfinished()
+    {
+        RefusedDate?.ShowProblem();
+        UnfinishedProblem = HasInput && RefusedDate is null ? Unfinished : string.Empty;
+    }
+
+    // A date typed is taken; text that is no date stays.
+    internal void TakeDates()
+    {
+        if (IsSet)
+        {
+            DateTyped.Take();
+        }
+    }
 
     [RelayCommand(CanExecute = nameof(CanSave))]
     private void Save() => _section.CommitDeadline(this);

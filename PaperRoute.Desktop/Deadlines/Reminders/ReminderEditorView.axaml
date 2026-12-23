@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:rm="using:PaperRoute.ViewModels.Deadlines.Reminders"
+             xmlns:shared="using:PaperRoute.Desktop.Shared"
              x:Class="PaperRoute.Desktop.Deadlines.Reminders.ReminderEditorView"
              x:DataType="rm:ReminderEditorViewModel"
              AutomationProperties.ControlTypeOverride="Group"
@@ -43,11 +44,15 @@
 
       <TextBlock Grid.Row="1" Classes="deadline-field-label" Text="{Binding DueDateLabel}" />
       <StackPanel Grid.Row="1" Grid.Column="1" Classes="deadline-field">
-        <CalendarDatePicker x:Name="ReminderDueDate" Width="220" HorizontalAlignment="Left"
-                            SelectedDateFormat="Short"
-                            SelectedDate="{Binding DueDate, Mode=TwoWay}"
-                            AutomationProperties.Name="{Binding DueDateLabel}"
-                            AutomationProperties.AutomationId="Deadlines.ReminderDueDate" />
+        <shared:TypedDateBox x:Name="ReminderDueDate" Width="220" HorizontalAlignment="Left"
+                             SelectedDateFormat="Short"
+                             Typed="{Binding DueDateTyped}"
+                             SelectedDate="{Binding DueDate, Mode=TwoWay}"
+                             AutomationProperties.Name="{Binding DueDateLabel}"
+                             AutomationProperties.HelpText="{Binding DueDateTyped.Problem}"
+                             AutomationProperties.AutomationId="Deadlines.ReminderDueDate" />
+        <TextBlock x:Name="DueDateProblem" Classes="deadline-problem"
+                   Text="{Binding DueDateTyped.Problem}" IsVisible="{Binding DueDateTyped.HasProblem}" />
       </StackPanel>
 
       <TextBlock Grid.Row="2" Classes="deadline-field-label" Text="{Binding ReminderLabel}" />

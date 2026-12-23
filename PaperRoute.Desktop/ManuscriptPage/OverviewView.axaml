@@ -184,11 +184,23 @@
                      IsEnabled="{Binding CanEditDeadline}"
                      AutomationProperties.Name="{x:Static overview:OverviewSection.FirstDeadlineLabel}"
                      AutomationProperties.AutomationId="Manuscript.New.Deadline" />
-            <CalendarDatePicker x:Name="DeadlineDateBox"
-                                SelectedDate="{Binding DeadlineDate, Mode=TwoWay}"
-                                IsEnabled="{Binding CanEditDeadline}"
-                                AutomationProperties.Name="{x:Static overview:OverviewSection.DeadlineDateName}"
-                                AutomationProperties.AutomationId="Manuscript.New.DeadlineDate" />
+            <shared:TypedDateBox x:Name="DeadlineDateBox"
+                                 Typed="{Binding DeadlineDateTyped}"
+                                 SelectedDate="{Binding DeadlineDate, Mode=TwoWay}"
+                                 IsEnabled="{Binding CanEditDeadline}"
+                                 AutomationProperties.Name="{x:Static overview:OverviewSection.DeadlineDateName}"
+                                 AutomationProperties.HelpText="{Binding DeadlineDateTyped.Problem}"
+                                 AutomationProperties.AutomationId="Manuscript.New.DeadlineDate" />
+            <TextBlock x:Name="DeadlineDateProblem" Classes="overview-problem"
+                       Text="{Binding DeadlineDateTyped.Problem}"
+                       AutomationProperties.LiveSetting="Assertive">
+              <TextBlock.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="RemindMe" />
+                  <Binding Path="DeadlineDateTyped.HasProblem" />
+                </MultiBinding>
+              </TextBlock.IsVisible>
+            </TextBlock>
           </WrapPanel>
 
         </Grid>

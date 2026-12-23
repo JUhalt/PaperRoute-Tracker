@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PaperRoute.ViewModels.Shared;
 
 namespace PaperRoute.ViewModels.Deadlines;
 
@@ -115,16 +116,23 @@ public sealed partial class DeadlineRowViewModel : DeadlineEntryViewModel
     public override bool IsStop => true;
 
     // Which row this is, for the record it belongs to, across fills (the date choices stay open).
-    public string Key => string.Join(
-        "|",
-        Kind.ToString(),
-        Group == DeadlineGroup.Done ? "done" : "open",
-        Item.ManuscriptId.ToString(),
-        Item.SubmissionId?.ToString() ?? string.Empty,
-        Item.DecisionId?.ToString() ?? string.Empty,
-        Item.ReminderId?.ToString() ?? string.Empty,
-        Item.PacketId?.ToString() ?? string.Empty,
-        Item.PublicationMatchId?.ToString() ?? string.Empty);
+    public string Key => KeyOf(Item);
+
+    // The same for an item whose row a chip or the filter hides.
+    public static string KeyOf(DeadlineItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return string.Join(
+            "|",
+            item.Kind.ToString(),
+            item.Group == DeadlineGroup.Done ? "done" : "open",
+            item.ManuscriptId.ToString(),
+            item.SubmissionId?.ToString() ?? string.Empty,
+            item.DecisionId?.ToString() ?? string.Empty,
+            item.ReminderId?.ToString() ?? string.Empty,
+            item.PacketId?.ToString() ?? string.Empty,
+            item.PublicationMatchId?.ToString() ?? string.Empty);
+    }
 
     public string AutomationKey { get; }
 
@@ -301,6 +309,7 @@ public sealed partial class DeadlinePostponeViewModel : ObservableObject
 {
     private readonly DeadlinesViewModel _page;
     private readonly DateTime _today;
+    private readonly DateTime? _openedWith;
     private bool _choosing;
 
     internal DeadlinePostponeViewModel(DeadlinesViewModel page, DeadlineItem item, DateTime today)
@@ -310,6 +319,7 @@ public sealed partial class DeadlinePostponeViewModel : ObservableObject
         _today = today.Date;
         ApplyCommand = new AsyncRelayCommand(() => _page.ApplyPostponeAsync(this), () => CanApply);
         CancelCommand = new RelayCommand(() => _page.ClosePostpone());
+        PickedTyped = new TypedDate(() => PickedDate, date => PickedDate = date, OnPickedTyped, mayBeEmpty: true, TypedDate.Enter);
         (Heading, Note, Verb) = DeadlineWords.PostponeWords(item);
         Context = item.Title + "  ·  " + item.ManuscriptTitle;
         Choices =
@@ -323,6 +333,7 @@ public sealed partial class DeadlinePostponeViewModel : ObservableObject
         _choosing = true;
         PickedDate = current.HasValue && current.Value > _today ? current.Value : _today.AddDays(7);
         _choosing = false;
+        _openedWith = PickedDate;
         Choices[current.HasValue && current.Value >= _today ? 1 : 0].IsChecked = true;
     }
 
@@ -355,6 +366,14 @@ public sealed partial class DeadlinePostponeViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
     private DateTime? _pickedDate;
 
+    // What is typed in the date field and not taken yet; typing chooses it.
+    public TypedDate PickedTyped { get; }
+
+    // Another date picked or typed, or text that is none: leaving the page,
+    // or opening another row's choices, would lose it (the page's leave guard).
+    public bool IsEdited =>
+        IsPickChosen && (PickedTyped.IsRefused || (PickedTyped.Value is DateTime picked && picked != _openedWith?.Date));
+
     // Why the apply button is off now (the read-only rule's line); empty while it can act.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanApply), nameof(Tip))]
@@ -366,17 +385,44 @@ public sealed partial class DeadlinePostponeViewModel : ObservableObject
 
     // The date chosen (DeadlineDateForm.vb:149-157).
     public DateTime SelectedDate =>
-        IsPickChosen ? (PickedDate ?? _today.AddDays(7)).Date
+        IsPickChosen ? (PickedTyped.Value ?? _today.AddDays(7)).Date
         : Choices.FirstOrDefault(choice => choice.IsChecked)?.Date ?? _today.AddDays(7);
 
     public string ApplyText => DeadlineWords.ApplyText(Verb, SelectedDate);
 
-    // A date field left empty has no date to apply.
-    public bool CanApply => WhyOff.Length == 0 && !(IsPickChosen && PickedDate is null);
+    // A date field left empty has no date to apply; while its text is not
+    // read yet, applying says what is wrong with it.
+    public bool CanApply => WhyOff.Length == 0 && !(IsPickChosen && PickedDate is null && PickedTyped.Text is null);
 
     public IAsyncRelayCommand ApplyCommand { get; }
 
     public IRelayCommand CancelCommand { get; }
+
+    // The date typed is taken; false, with the field's words beside it and
+    // the keyboard in it, when the field is chosen and holds no date.
+    internal bool TakePicked()
+    {
+        if (!IsPickChosen || (PickedTyped.Take() && PickedDate is not null))
+        {
+            return true;
+        }
+
+        PickedTyped.Ask();
+        return false;
+    }
+
+    private void OnPickedTyped()
+    {
+        if (PickedTyped.Text is not null && PickedTyped.DiffersFrom(PickedDate))
+        {
+            IsPickChosen = true;
+        }
+
+        OnPropertyChanged(nameof(SelectedDate));
+        OnPropertyChanged(nameof(ApplyText));
+        OnPropertyChanged(nameof(CanApply));
+        ApplyCommand.NotifyCanExecuteChanged();
+    }
 
     internal void Chosen(DeadlineDateChoiceViewModel chosen)
     {
