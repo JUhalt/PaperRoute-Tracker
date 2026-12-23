@@ -32,6 +32,7 @@ M:ManuscriptPipeline.Services.AssistantTrial.set_Connection(ManuscriptPipeline.S
 M:ManuscriptPipeline.Services.AssistantTrial.set_PendingKey(System.String);PaperRoute.Core/Services/OnlineAccess.vb:65;make Public (#436)
 M:ManuscriptPipeline.Services.AssistantTrial.set_UseStoredKey(System.Boolean);PaperRoute.Core/Services/OnlineAccess.vb:69;make Public (#436)
 M:ManuscriptPipeline.Services.AuthorLibraryRepository.#ctor(System.String,System.Func{System.String,System.IO.Stream});PaperRoute.Core/Services/AuthorLibraryRepository.vb:33;make Public (#421)
+M:ManuscriptPipeline.Services.CrossrefApplyService.RecordProvenance(ManuscriptPipeline.Models.ManuscriptMetadata,ManuscriptPipeline.Models.CrossrefMetadataSuggestion);PaperRoute.Core/Services/CrossrefApplyService.vb:534;make Public (#436)
 M:ManuscriptPipeline.Services.ExampleLibraryService.EndSession;PaperRoute.Core/Services/ExampleLibraryService.vb:103;make Public (#421)
 M:ManuscriptPipeline.Services.ExampleLibraryService.OnlineArguments(ManuscriptPipeline.Models.OnlineServicesSettings);PaperRoute.Core/Services/ExampleLibraryService.vb:50;make Public (#421)
 M:ManuscriptPipeline.Services.ExampleLibraryService.OnlineSettingsFrom(System.String[]);PaperRoute.Core/Services/ExampleLibraryService.vb:60;make Public (#421)

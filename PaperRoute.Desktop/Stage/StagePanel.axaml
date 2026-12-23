@@ -1,0 +1,240 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:st="using:PaperRoute.ViewModels.Stage"
+             xmlns:mp="using:PaperRoute.ViewModels.ManuscriptPage"
+             xmlns:local="using:PaperRoute.Desktop.Stage"
+             x:Class="PaperRoute.Desktop.Stage.StagePanel"
+             x:DataType="st:StageViewModel"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.LandmarkType="Region"
+             AutomationProperties.Name="{Binding Texts.Title}"
+             AutomationProperties.AutomationId="Stage.Panel">
+  <!--
+    The one view of every Stage panel (#422, build 7, ST5; design part 6): it
+    shows any StageViewModel in its page, never in a window. From top to
+    bottom: the title, a level-2 heading; what the panel does; its one polite
+    line, which says progress, Stop, failures and what a run ended in, always
+    in its place so that nothing below moves when it speaks; then the part of
+    the step: the input with what will be sent and to whom, Before Sending,
+    the run with its time and Stop, or the review. A surface brings its
+    adapter; an input or extra part of its own kind brings a data template for
+    it, in its host's or the app's DataTemplates.
+  -->
+  <UserControl.Resources>
+    <!-- One row of either list: its group's name on the first of a group, the Use box with the row's text, then its facts and its status in words. -->
+    <DataTemplate x:Key="UseRowTemplate" DataType="st:UseRow">
+      <StackPanel>
+        <TextBlock Classes="stage-group" Text="{Binding GroupHeading}" IsVisible="{Binding HasGroupHeading}" />
+        <CheckBox Classes="use" Focusable="False"
+                  IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                  IsEnabled="{Binding CanUse}"
+                  AutomationProperties.AccessibilityView="Raw">
+          <TextBlock Classes="stage-row-text" Text="{Binding Text}" />
+        </CheckBox>
+        <TextBlock Classes="stage-row-facts" Text="{Binding FactsLine}" IsVisible="{Binding HasFacts}"
+                   AutomationProperties.AccessibilityView="Raw" />
+        <TextBlock Classes="stage-row-note" Text="{Binding Note}" IsVisible="{Binding HasNote}"
+                   AutomationProperties.AccessibilityView="Raw" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="st:StageListInput">
+      <StackPanel Classes="stage-part">
+        <TextBlock Classes="stage-label" Text="{Binding Name}" IsVisible="{Binding HasRows}" />
+        <local:StageUseList Classes="stage-list"
+                            ItemsSource="{Binding Rows}"
+                            IsVisible="{Binding HasRows}"
+                            ItemTemplate="{StaticResource UseRowTemplate}"
+                            AutomationProperties.Name="{Binding Name}"
+                            AutomationProperties.AutomationId="Stage.InputList" />
+        <TextBlock Classes="stage-meta" Text="{Binding Note}" IsVisible="{Binding HasNote}"
+                   AutomationProperties.AutomationId="Stage.InputNote" />
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="st:StageNotes">
+      <StackPanel Classes="stage-part">
+        <TextBlock Classes="stage-label" Text="{Binding Heading}" />
+        <TextBox Classes="stage-text-box" IsReadOnly="True" TextWrapping="Wrap"
+                 Text="{Binding Text, Mode=OneWay}"
+                 AutomationProperties.Name="{Binding Heading}"
+                 AutomationProperties.AutomationId="Stage.Notes" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Border x:Name="StageFrame" Classes="stage">
+    <StackPanel x:Name="StageBody" Classes="stage-body">
+
+      <TextBlock x:Name="StageHeading" Classes="stage-heading"
+                 Text="{Binding Texts.Title}"
+                 AutomationProperties.AutomationId="Stage.Heading"
+                 AutomationProperties.HeadingLevel="2" />
+      <TextBlock x:Name="StageLead" Classes="stage-text"
+                 Text="{Binding Lead}"
+                 IsVisible="{Binding Lead, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <TextBlock x:Name="StageStatus" Classes="stage-status"
+                 Text="{Binding StatusLine}"
+                 AutomationProperties.AutomationId="Stage.Status"
+                 AutomationProperties.LiveSetting="Polite" />
+
+      <!-- Input: the adapter's part, what stops Run, what Run sends, Run and the close button. -->
+      <StackPanel x:Name="InputPart" Classes="stage-part" IsVisible="{Binding IsInput}">
+        <ContentControl x:Name="InputHost" Classes="stage-host"
+                        Content="{Binding Adapter.InputPart}"
+                        AutomationProperties.ControlTypeOverride="Group"
+                        AutomationProperties.AccessibilityView="Raw" />
+        <ItemsControl x:Name="InputProblems" ItemsSource="{Binding InputProblems}"
+                      AutomationProperties.AccessibilityView="Raw">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="mp:FieldProblem">
+              <TextBlock Classes="stage-problem" Text="{Binding Message}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel x:Name="SentPart" Classes="stage-part"
+                    IsVisible="{Binding WhatIsSent, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock Classes="stage-label" Text="{Binding WhatIsSentName}" />
+          <TextBox x:Name="SentBox" Classes="stage-text-box" IsReadOnly="True" TextWrapping="Wrap"
+                   Text="{Binding WhatIsSent, Mode=OneWay}"
+                   AutomationProperties.Name="{Binding WhatIsSentName}"
+                   AutomationProperties.AutomationId="Stage.WhatIsSent" />
+        </StackPanel>
+        <TextBlock x:Name="BlockLine" Classes="stage-problem"
+                   Text="{Binding BlockReason}"
+                   IsVisible="{Binding BlockReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <WrapPanel Classes="stage-buttons">
+          <Button x:Name="RunButton" Classes="primary"
+                  Content="{Binding RunLabel}"
+                  Command="{Binding RunCommand}"
+                  AutomationProperties.HelpText="{Binding BlockReason}"
+                  AutomationProperties.AutomationId="Stage.Run" />
+          <Button x:Name="CloseInputButton"
+                  Content="{Binding CloseLabel}"
+                  Command="{Binding CloseCommand}"
+                  AutomationProperties.AutomationId="Stage.CloseInput" />
+        </WrapPanel>
+      </StackPanel>
+
+      <!-- Before Sending, for a feature that asks first: the keyboard starts on Cancel. -->
+      <StackPanel x:Name="ConsentPart" Classes="stage-part" IsVisible="{Binding IsConsent}">
+        <TextBlock Classes="stage-label" Text="Before sending" />
+        <TextBox x:Name="ConsentBox" Classes="stage-text-box" IsReadOnly="True" TextWrapping="Wrap"
+                 Text="{Binding WhatIsSent, Mode=OneWay}"
+                 AutomationProperties.Name="What will be sent"
+                 AutomationProperties.AutomationId="Stage.Consent" />
+        <CheckBox x:Name="DontAskBox" Classes="use"
+                  Content="Don't ask again"
+                  IsChecked="{Binding DontAskAgain, Mode=TwoWay}"
+                  AutomationProperties.AutomationId="Stage.DontAskAgain" />
+        <WrapPanel Classes="stage-buttons">
+          <Button x:Name="CancelSendButton"
+                  Content="Cancel"
+                  Command="{Binding CancelBeforeSendingCommand}"
+                  AutomationProperties.AutomationId="Stage.CancelSend" />
+          <Button x:Name="SendButton" Classes="primary"
+                  Content="Send"
+                  Command="{Binding SendCommand}"
+                  AutomationProperties.AutomationId="Stage.Send" />
+        </WrapPanel>
+      </StackPanel>
+
+      <!-- Running: its progress is the line above; the time is not live. -->
+      <StackPanel x:Name="RunningPart" Classes="stage-part" IsVisible="{Binding IsRunning}">
+        <TextBlock x:Name="ElapsedLine" Classes="stage-meta" Text="{Binding ElapsedText}"
+                   AutomationProperties.AutomationId="Stage.Elapsed" />
+        <WrapPanel Classes="stage-buttons">
+          <Button x:Name="StopButton"
+                  Content="Stop"
+                  Command="{Binding StopCommand}"
+                  AutomationProperties.AutomationId="Stage.Stop" />
+        </WrapPanel>
+      </StackPanel>
+
+      <!-- Review: the extra part, the rows, the selected row's own editor and actions, then the buttons. -->
+      <StackPanel x:Name="ReviewPart" Classes="stage-part" IsVisible="{Binding IsReview}">
+        <ContentControl x:Name="ExtraHost" Classes="stage-host"
+                        Content="{Binding Review.ExtraPart}"
+                        IsVisible="{Binding Review.ExtraPart, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        AutomationProperties.ControlTypeOverride="Group"
+                        AutomationProperties.AccessibilityView="Raw" />
+        <StackPanel Classes="stage-part" IsVisible="{Binding HasRows}">
+          <WrapPanel x:Name="SelectButtons" Classes="stage-buttons"
+                     IsVisible="{Binding Adapter.Select, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Button x:Name="SelectAllButton"
+                    Content="{Binding Adapter.Select.AllLabel}"
+                    Command="{Binding SelectAllCommand}"
+                    AutomationProperties.AutomationId="Stage.SelectAll" />
+            <Button x:Name="SelectNoneButton"
+                    Content="{Binding Adapter.Select.NoneLabel}"
+                    Command="{Binding SelectNoneCommand}"
+                    AutomationProperties.AutomationId="Stage.SelectNone" />
+          </WrapPanel>
+          <TextBlock x:Name="ListLabel" Classes="stage-label" Text="{x:Static st:StageViewModel.ReviewListName}" />
+          <local:StageUseList x:Name="ReviewList" Classes="stage-list"
+                              ItemsSource="{Binding Review.Rows}"
+                              ItemTemplate="{StaticResource UseRowTemplate}"
+                              AutomationProperties.Name="{x:Static st:StageViewModel.ReviewListName}"
+                              AutomationProperties.AutomationId="Stage.ReviewList" />
+          <StackPanel x:Name="SelectedRowPart" Classes="stage-part" DataContext="{Binding #ReviewList.SelectedItem}" x:DataType="st:UseRow"
+                      IsVisible="{Binding HasPart, FallbackValue=False, TargetNullValue=False}">
+            <TextBox x:Name="SelectedRowBox" Classes="stage-text-box"
+                     TextWrapping="Wrap"
+                     Text="{Binding Text, Mode=TwoWay}"
+                     IsVisible="{Binding TextIsEditable, FallbackValue=False}"
+                     AutomationProperties.Name="Selected row"
+                     AutomationProperties.AutomationId="Stage.SelectedRow" />
+            <ItemsControl x:Name="RowActions" ItemsSource="{Binding Actions}"
+                          IsVisible="{Binding !!Actions.Count, FallbackValue=False}"
+                          AutomationProperties.AccessibilityView="Raw">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel Classes="stage-buttons" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="st:RowAction">
+                  <Button Content="{Binding Label}" Click="OnRowActionClick" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+          <TextBlock x:Name="SelectionLine" Classes="stage-meta" Text="{Binding SelectionLine}" />
+          <TextBlock x:Name="SummaryLine" Classes="stage-meta" Text="{Binding SummaryLine}"
+                     IsVisible="{Binding SummaryLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+        <WrapPanel Classes="stage-buttons">
+          <Button x:Name="ApplyButton" Classes="primary"
+                  Content="{Binding ApplyLabel}"
+                  Command="{Binding ApplyCommand}"
+                  IsVisible="{Binding HasRows}"
+                  AutomationProperties.AutomationId="Stage.Apply" />
+          <ItemsControl x:Name="ReviewActions" ItemsSource="{Binding Review.Actions}"
+                        IsVisible="{Binding !!Review.Actions.Count, FallbackValue=False}"
+                        AutomationProperties.AccessibilityView="Raw">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Classes="stage-inner-buttons" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="st:ReviewAction">
+                <Button Content="{Binding Label}" Click="OnReviewActionClick" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button x:Name="BackButton"
+                  Content="{Binding Texts.BackLabel}"
+                  Command="{Binding BackCommand}"
+                  IsVisible="{Binding CanGoBack}"
+                  AutomationProperties.AutomationId="Stage.Back" />
+          <Button x:Name="CloseReviewButton"
+                  Content="{Binding CloseLabel}"
+                  Command="{Binding CloseCommand}"
+                  AutomationProperties.AutomationId="Stage.CloseReview" />
+        </WrapPanel>
+      </StackPanel>
+
+    </StackPanel>
+  </Border>
+</UserControl>

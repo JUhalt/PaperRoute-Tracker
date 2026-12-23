@@ -231,7 +231,9 @@ public sealed class PageHost : Panel
     // The keyboard to the page shown, which the page left had (shell design
     // 3.2; Form1.Shell.vb SwitchPage, :644-651): to the control of the page
     // shown that had it when the page was last left, if it can still take it
-    // (today the Board's ReturnFocusToBoard, #213); else to the page's first
+    // (today the Board's ReturnFocusToBoard, #213); else, where that control
+    // is gone, to the place the page's view names (IKeyboardReturn, a Stage
+    // panel whose step changed meanwhile); else to the page's first
     // stop (FocusPageShown); else, for a page with no stop, to the rail
     // (RailStop). With the keyboard not in the page left but still where the
     // last switch put it (not intoThePage), a page's first stop does not take
@@ -250,6 +252,10 @@ public sealed class PageHost : Panel
             if (back is not null && Within(shown, back) && back.Focusable && back.IsEffectivelyEnabled && back.IsEffectivelyVisible)
             {
                 target = back;
+            }
+            else if (back is not null && shown is IKeyboardReturn { KeyboardPlace: { } place })
+            {
+                target = place;
             }
             else if (FocusManager.FindFirstFocusableElement(shown) is { } first)
             {

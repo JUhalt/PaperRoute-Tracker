@@ -17,7 +17,8 @@ namespace PaperRoute.ViewModels.ImportExport;
 // it; "Learn and teach" is left out of the example, as today's is (:1995).
 // This build brings Backup, Restore and Explore an Example Library, and the
 // second wave Add Manuscript (#425), and the exports (EXPORT, its own
-// partial file ImportExportViewModel.Export.cs); every
+// partial file ImportExportViewModel.Export.cs), and Fill Blanks from
+// Crossref (STAGEFILL, ImportExportViewModel.FillBlanks.cs); every
 // other command is in its place, off, naming the issue that builds it, each
 // under its own line below so that build changes only its own row.
 //
@@ -118,6 +119,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
         RestoreRow = new ImportExportRow(RestoreText, RestoreDescription, "ImportExport.Restore", RestoreCommand);
         AddManuscriptRow = new ImportExportRow(AddManuscriptText, AddManuscriptDescription, "ImportExport.AddManuscript", AddManuscriptCommand);
         CreateExportRows();
+        CreateFillBlanks();
 
         List<ImportExportSection> sections =
         [
@@ -152,7 +154,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
             [
                 // == Check for Publications and Fill Blanks from Crossref, Stage openers (#422) ==
                 ImportExportRow.Later("Check for Publications...", "Asks Crossref, and your ORCID record if you like, whether manuscripts you are tracking have been published. Only when you ask; nothing changes until you choose Mark Published.", "ImportExport.CheckForPublications", "#422"),
-                ImportExportRow.Later("Fill Blanks from Crossref...", "For manuscripts with a DOI: fills empty fields such as the journal, date, volume, and pages, after showing every change. It never replaces a value.", "ImportExport.FillBlanks", "#422"),
+                FillBlanksRow,
             ]),
         ];
 
@@ -198,9 +200,12 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
             _listening = true;
             _services.Session.LibraryChanged += OnLibraryChanged;
             _services.Busy.PropertyChanged += OnBusyChanged;
+            _services.Online.Changed += OnOnlineChanged;
         }
 
         ReadLibrary();
+        ReadFillBlanksPanel();
+        Stage.Shown();
     }
 
     public void Hidden()
@@ -210,7 +215,11 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
             _listening = false;
             _services.Session.LibraryChanged -= OnLibraryChanged;
             _services.Busy.PropertyChanged -= OnBusyChanged;
+            _services.Online.Changed -= OnOnlineChanged;
         }
+
+        // A Stage panel stays as it is: its run goes on (StageSlot).
+        Stage.Hidden();
 
         // The Export panel holds no work: it closes when the page is left
         // (EXPORT), once the window shows the next page. Closed here, before
@@ -371,6 +380,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
                 return;
             case ArchiveOutcomeKind.Done when restored.Value is { } result:
                 _restored = true;
+                Stage.Abandon();
 
                 // What memory holds is the library replaced: the window's
                 // close asks nothing from here on, the restart's included
@@ -463,6 +473,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
     {
         ReadLibrary();
         ExportPanel?.LibraryChanged();
+        ReadFillBlanksPanel();
     }
 
     private void OnBusyChanged(object? sender, PropertyChangedEventArgs e)
@@ -493,5 +504,6 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
         RestoreCommand.NotifyCanExecuteChanged();
         AddManuscriptCommand.NotifyCanExecuteChanged();
         ReadExports(busy);
+        ReadFillBlanks();
     }
 }
