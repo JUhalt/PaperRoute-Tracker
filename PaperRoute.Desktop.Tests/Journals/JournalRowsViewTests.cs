@@ -304,6 +304,77 @@ public sealed class JournalRowsViewTests : StorageCheckedTests
         Assert.AreEqual("A note typed before the metric.", read.Notes);
     }
 
+    // Esc after a kept metric (#587): the first Esc a person presses to be
+    // done with the row must not take the metric, and the journal's other
+    // edits, with it. It asks; Discard drops them, and the keyboard stays on
+    // the page.
+    [TestMethod]
+    public void EscAfterAKeptMetricAsksBeforeItDropsTheEdit()
+    {
+        using var clock = new FixedClock(Noon);
+        using DiskLibrarySession session = OpenExample();
+
+        Headless.Run(() =>
+        {
+            using BoardWindow window = BoardWindow.Show(session);
+            JournalsView view = ShowJournals(window);
+            var page = (JournalsViewModel)view.DataContext!;
+            Select(page, Letters);
+            page.Editor.Notes = "A note typed before the metric.";
+            ItemsControl yours = Find<ItemsControl>(view, "YourFactList");
+            int saved = yours.ItemCount;
+
+            ClickInView(window, Find<Button>(view, "AddMetric"));
+            Dispatcher.UIThread.RunJobs();
+            Named<TextBox>(yours, "MetricValueBox").Single(box => box.IsEffectivelyVisible).Focus(NavigationMethod.Tab);
+            Keyboard.Type(window.Window, "2.5");
+            window.Press(Key.Enter);
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsNull(page.Editor.Metrics.OpenRow, "Enter kept the metric.");
+            Assert.AreEqual(saved + 1, yours.ItemCount);
+            Control? before = window.Focused() as Control;
+            Assert.IsTrue(before is not null && view.IsVisualAncestorOf(before), "The keyboard is on the page.");
+
+            window.Press(Key.Escape);
+            Dispatcher.UIThread.RunJobs();
+            Assert.AreEqual(saved + 1, yours.ItemCount, "Esc keeps the metric.");
+            Assert.AreEqual("A note typed before the metric.", page.Editor.Notes, "And the journal's other edits.");
+            Assert.IsTrue(page.Editor.IsEdited);
+            Assert.AreSame(before, window.Focused(), "The keyboard stays where it was.");
+
+            JournalsViewTests.DiscardInNotice(window);
+            Assert.IsFalse(page.Editor.IsEdited, "Discard drops the edits.");
+            Assert.AreEqual(saved, yours.ItemCount);
+            Assert.IsTrue(window.Focused() is Control after && view.IsVisualAncestorOf(after), $"The keyboard is on the page after Discard (it is on {window.Focused()}).");
+            return true;
+        });
+    }
+
+    // Cancel drops the edits at once, as its name says, and the keyboard
+    // stays on it.
+    [TestMethod]
+    public void CancelDropsTheEditWithoutAsking()
+    {
+        using var clock = new FixedClock(Noon);
+        using DiskLibrarySession session = OpenExample();
+
+        Headless.Run(() =>
+        {
+            using BoardWindow window = BoardWindow.Show(session);
+            JournalsView view = ShowJournals(window);
+            var page = (JournalsViewModel)view.DataContext!;
+            Select(page, Letters);
+            page.Editor.Notes = "A note nobody wants.";
+            Button cancel = Find<Button>(view, "CancelJournal");
+            cancel.Focus(NavigationMethod.Tab);
+            window.Press(Key.Enter);
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsFalse(page.Editor.IsEdited, "Cancel dropped the edits.");
+            Assert.AreSame(cancel, window.Focused());
+            return true;
+        });
+    }
+
     // A metric that cannot be kept puts the keyboard in the box to correct:
     // the link refused, as today's metric window did; and at the journal's
     // Save the first box left empty.

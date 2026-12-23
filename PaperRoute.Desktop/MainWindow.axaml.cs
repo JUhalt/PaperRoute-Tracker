@@ -85,6 +85,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        AppMenu.GiveWindow(this, OperatingSystem.IsMacOS(), () => DataContext as ShellViewModel);
 
         // A window this one owns (a question, Delete) that refuses its close
         // never holds this one open: a shutdown must not be held up (design

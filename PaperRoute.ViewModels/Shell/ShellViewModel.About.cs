@@ -17,6 +17,9 @@ public sealed partial class ShellViewModel
     public const string AboutMenuText = "About " + ProductInfo.ProductName;
     public const string SettingsMenuText = "Settings...";
 
+    // The one item of a Mac's Help menu, in macOS's words for it.
+    public const string HelpMenuText = ProductInfo.ProductName + " Help";
+
     private AsyncRelayCommand? _openAbout;
     private AsyncRelayCommand? _openSettings;
 
