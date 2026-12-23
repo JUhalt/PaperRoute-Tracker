@@ -9,8 +9,8 @@
     The Manuscript card's Target journal field (build 9's design O1 and J1):
     the free text (EditManuscriptForm.vb:1197-1215), the Journal Library link
     of today's Journal, Preprint & Links window under it
-    (ManuscriptLinksForm.vb:204-302) with Clear link, Open homepage and Open
-    portal, and the shared chooser under the field while it is open. A
+    (ManuscriptLinksForm.vb:204-302) with Clear link, Open Homepage and Open
+    Portal, and the shared chooser under the field while it is open. A
     control that writes is off, never hidden, and its tooltip says why.
   -->
   <StackPanel x:Name="TargetJournalField" Classes="overview-field">

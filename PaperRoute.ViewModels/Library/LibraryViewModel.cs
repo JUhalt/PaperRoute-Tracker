@@ -40,6 +40,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
 
     public const string FilterPlaceholderText = "Filter by title, journal, stage, route, type, or tag";
 
+    // Over the Authors & Affiliations tab the filter still searches the
+    // manuscripts' table, as today's did; the box says so there (#587).
+    public const string AuthorsFilterPlaceholderText = "Filter the list on the Manuscripts tab";
+
     public const string FilterNameText = "Filter the Library";
 
     public const string TableNameText = "All manuscripts. Press Enter to open the selected manuscript.";
@@ -71,7 +75,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
     private string _filterText = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsManuscriptsView), nameof(IsAuthorsView))]
+    [NotifyPropertyChangedFor(nameof(IsManuscriptsView), nameof(IsAuthorsView), nameof(FilterPlaceholder))]
     private int _selectedViewIndex;
 
     [ObservableProperty]
@@ -129,7 +133,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
 
     public string Description => DescriptionText;
 
-    public string FilterPlaceholder => FilterPlaceholderText;
+    public string FilterPlaceholder => IsAuthorsView ? AuthorsFilterPlaceholderText : FilterPlaceholderText;
 
     public string FilterName => FilterNameText;
 

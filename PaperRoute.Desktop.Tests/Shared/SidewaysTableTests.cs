@@ -345,8 +345,8 @@ public sealed class SidewaysTableTests : StorageCheckedTests
     }
 
     // A filter that lists nothing, and is cleared again, leaves the Library's
-    // table where it is across, as far as there is one (columns fitted to no
-    // text are narrower), with the last heading within reach meanwhile.
+    // table where it is across and its columns as wide as they were, with the
+    // last heading within reach meanwhile.
     [TestMethod]
     public void AFilterKeepsThePlaceAcross()
     {
@@ -360,11 +360,13 @@ public sealed class SidewaysTableTests : StorageCheckedTests
                 double most = Math.Floor(table.Rows.Extent.Width - table.Rows.Viewport.Width);
                 table.Rows.Offset = new Vector(most, 0);
                 Settle();
+                double[] wide = [.. table.Headings.Select(heading => heading.Bounds.Width)];
                 foreach ((string filter, bool none) in new[] { ("no manuscript has this", true), (string.Empty, false) })
                 {
                     page.FilterText = filter;
                     Assert.IsTrue(BoardWindow.WaitFor(() => page.Rows.Count == 0 == none, TimeSpan.FromSeconds(10)), "The filter did not fill the table.");
                     Settle();
+                    CollectionAssert.AreEqual(wide, table.Headings.Select(heading => heading.Bounds.Width).ToArray(), $"\"{filter}\": the filter changed a column's width.");
                     Assert.IsTrue(SidewaysBar(table).IsVisible, $"\"{filter}\": no bar.");
                     Assert.AreEqual(table.Rows.Offset.X, table.HeadingRow.Offset.X, 0.5, $"\"{filter}\": the headings left their rows.");
                     most = Math.Min(most, table.Rows.Extent.Width - table.Rows.Viewport.Width);
@@ -416,9 +418,9 @@ public sealed class SidewaysTableTests : StorageCheckedTests
 
     // Larger text makes the columns wider and never breaks a word: at a size
     // half as large again the tables scroll in a window that held them, and
-    // the Library's shared columns still hold their heading's first word.
+    // the Library's shared columns still hold their whole heading.
     [TestMethod]
-    public void LargerTextScrollsAndCutsNoFirstWord()
+    public void LargerTextScrollsAndCutsNoHeading()
     {
         using DiskLibrarySession session = Open();
         Headless.Run(
@@ -434,7 +436,7 @@ public sealed class SidewaysTableTests : StorageCheckedTests
                     if (name == "ManuscriptTable")
                     {
                         LibraryView view = table.List.FindAncestorOfType<LibraryView>()!;
-                        foreach ((int column, string word) in new[] { (3, "Target"), (4, "Route"), (6, "Tags") })
+                        foreach ((int column, string word) in new[] { (3, "Target journal"), (4, "Route"), (6, "Tags") })
                         {
                             var probe = new TextBlock { Text = word, FontFamily = view.FontFamily, FontSize = 21, FontWeight = Avalonia.Media.FontWeight.Bold };
                             probe.Measure(Size.Infinity);

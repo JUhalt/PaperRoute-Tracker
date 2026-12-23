@@ -31,6 +31,14 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+  <!-- A page's scroller whose cards run to its right edge: its bar stands in the page's margin beside them, where Fluent lays it over their last 16 px (#587). The content keeps its width. A scroller clips to its bounds as every templated control does, which would cut the bar off there: this one does not (its content is clipped by its presenter all the same), and no control between it and the margin may (ShelfView). -->
+  <Style Selector="ScrollViewer.beside-cards">
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
+  <Style Selector="ScrollViewer.beside-cards /template/ ScrollBar#PART_VerticalScrollBar">
+    <Setter Property="Margin" Value="0,0,-18,0" />
+  </Style>
+
   <Style Selector="Border.banner">
     <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
     <Setter Property="Padding" Value="16,8" />
