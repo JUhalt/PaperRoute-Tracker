@@ -227,6 +227,57 @@ public sealed class HelpWindowTests : StorageCheckedTests
         });
     }
 
+    // With the keyboard in Help the window's keys act on the page: the save
+    // key saves its unsaved work once, and a page key goes to that page, Help
+    // staying open with the keyboard; closing it then leaves the keyboard on
+    // the page shown.
+    [TestMethod]
+    [DataRow(1280d)]
+    [DataRow(960d)]
+    public void TheWindowsKeysWorkFromHelp(double width)
+    {
+        string root = Path.Combine(Path.GetTempPath(), "PaperRoute-Help-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(root);
+            LargeLibraryFixture.WriteExample(root);
+            using var session = new DiskLibrarySession(Path.Combine(root, "data"), Path.Combine(root, "library"), root, LibraryKind.Example, LargeLibraryFixture.Today);
+            session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+            Guid id = session.Manuscripts[0].Id;
+            Headless.Run(() =>
+            {
+                using BoardWindow board = BoardWindow.Show(session, width: width);
+                Assert.IsTrue(board.Shell.Navigator.GoAsync(new PageRequest(PageKey.Manuscript, id)).GetAwaiter().GetResult());
+                Dispatcher.UIThread.RunJobs();
+                var page = (ManuscriptEditorViewModel)board.Shell.CurrentPage;
+                page.Sections.OfType<OverviewSection>().Single().TitleText.Text = "Saved from Help";
+                board.Press(Key.F1);
+                board.Press(Key.F, RawInputModifiers.Control);
+                Assert.AreEqual("Help.Find", Id(board.Focused()));
+                Assert.IsTrue(page.HasUnsavedWork);
+                board.Press(Key.S, RawInputModifiers.Control);
+                Assert.IsTrue(BoardWindow.WaitFor(() => !page.HasUnsavedWork && !session.IsWorking, s_limit), "The save key in Help did not save the page.");
+                Assert.AreEqual("Help.Find", Id(board.Focused()), "The save moved the keyboard.");
+                Assert.IsNotNull(board.Window.HelpView, "The save closed Help.");
+
+                board.Press(Key.D2, RawInputModifiers.Control);
+                Assert.AreEqual<PageKey?>(PageKey.Library, board.Shell.Navigator.Current?.Page);
+                Assert.IsNotNull(board.Window.HelpView, "Going to a page from Help closed it.");
+                board.Press(Key.Escape);
+                Assert.IsNull(board.Window.HelpView);
+                Assert.IsTrue(board.Focused() is Control { IsEffectivelyVisible: true }, "The keyboard is on nothing after Help closed over another page.");
+            });
+
+            using var again = new DiskLibrarySession(Path.Combine(root, "data"), Path.Combine(root, "library"), root, LibraryKind.Example, LargeLibraryFixture.Today);
+            again.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+            Assert.AreEqual("Saved from Help", again.Manuscripts.Single(manuscript => manuscript.Id == id).Title, "The save key in Help did not reach the disk.");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     // The search with the keyboard alone: the find key in Help goes to its
     // own box, not the Board's; Enter shows the match, marked and in view, and
     // stays in the box.
@@ -259,13 +310,16 @@ public sealed class HelpWindowTests : StorageCheckedTests
     }
 
     // From the topic Tab reaches its links, Enter follows one, the keyboard
-    // goes to the topic it opens with its ring shown, and Back returns.
+    // goes to the topic it opens with its ring shown, and Back returns: beside
+    // the page, and over it, where the keyboard on the page would close Help.
     [TestMethod]
-    public void TheKeyboardFollowsALinkAndGoesBack()
+    [DataRow(1280d, 800d)]
+    [DataRow(960d, 680d)]
+    public void TheKeyboardFollowsALinkAndGoesBack(double width, double height)
     {
         Headless.Run(() =>
         {
-            using BoardWindow board = Show();
+            using BoardWindow board = Show(width, height);
             ById<Button>(board.Window, "Rail.Help").Focus(NavigationMethod.Tab);
             board.Press(Key.F1);
             board.Press(Key.Tab);
@@ -401,6 +455,24 @@ public sealed class HelpWindowTests : StorageCheckedTests
             text.Copy();
             Dispatcher.UIThread.RunJobs();
             Assert.AreEqual(text.GuideText.Text.Substring(start - 3, link.Length + 3), Clipboard(board));
+
+            // The key in a paragraph clicked in, with nothing selected in it:
+            // the whole topic, as from anywhere else in the topic.
+            text.ClearSelection();
+            text.Focus();
+            board.Press(Key.C, RawInputModifiers.Control);
+            Assert.AreEqual(Guide.Shipped.Topic("quick-start.md")!.PlainText(), Clipboard(board), "The copy key in a paragraph copied nothing.");
+            text.Select(start, link.Length);
+            board.Press(Key.C, RawInputModifiers.Control);
+            Assert.AreEqual(link, Clipboard(board), "The copy key did not copy a link that is selected.");
+
+            // From the topic, the match Find marked.
+            board.Shell.Help.FindText = "MANUSCRIPT";
+            board.Shell.Help.FindNextCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Part<ScrollViewer>(board, "HelpReading").Focus();
+            board.Press(Key.C, RawInputModifiers.Control);
+            Assert.AreEqual("manuscript", Clipboard(board), ignoreCase: true, "The copy key did not copy the match.");
         });
     }
 

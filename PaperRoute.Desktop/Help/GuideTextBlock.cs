@@ -58,6 +58,8 @@ public sealed class GuideTextBlock : SelectableTextBlock
 
     public GuideText GuideText => _guideText;
 
+    public bool HasSelection => SelectionStart != SelectionEnd;
+
     // Selects a part of the guide's text, as Find Next shows its match.
     public void Select(int start, int length)
     {

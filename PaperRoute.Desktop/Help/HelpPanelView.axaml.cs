@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using PaperRoute.ViewModels.Help;
 using PaperRoute.ViewModels.Keys;
@@ -16,8 +17,8 @@ namespace PaperRoute.Desktop.Help;
 // topic there, marks the search's match, and takes the panel's keys: Esc
 // closes it, Enter in the search box is Find Next and Ctrl+F (Command-F on a
 // Mac) goes to that box, as in 1.0.x's window (HelpForm.ProcessCmdKey), the
-// arrows and Page keys scroll the topic, and the copy key on the topic with
-// nothing selected copies all of it.
+// arrows and Page keys scroll the topic, and the copy key in the topic
+// copies what is selected or, with nothing selected, all of it.
 public partial class HelpPanelView : UserControl
 {
     // A line of the topic, for the arrow keys.
@@ -44,6 +45,7 @@ public partial class HelpPanelView : UserControl
         AddHandler(SelectableTextBlock.CopyingToClipboardEvent, OnCopying);
         AddHandler(KeyDownEvent, OnPanelKeyDown, RoutingStrategies.Bubble, handledEventsToo: false);
         HelpFindBox.AddHandler(KeyDownEvent, OnFindKeyDown, RoutingStrategies.Bubble, handledEventsToo: false);
+        HelpReading.AddHandler(KeyDownEvent, OnReadingCopyKey, RoutingStrategies.Tunnel);
         HelpReading.AddHandler(KeyDownEvent, OnReadingKeyDown, RoutingStrategies.Bubble, handledEventsToo: false);
         HelpReading.ScrollChanged += (_, _) =>
         {
@@ -195,17 +197,35 @@ public partial class HelpPanelView : UserControl
         }
     }
 
-    // The topic is read, not edited: the keys scroll it, and the copy key,
-    // with no part of it selected, copies the whole topic.
-    private void OnReadingKeyDown(object? sender, KeyEventArgs e)
+    // The copy key anywhere in the topic, a link or a paragraph clicked in
+    // too: the part selected in that paragraph, else the match Find marked
+    // (as 1.0.x's guide selected it), else the whole topic. On its way down,
+    // as a paragraph with nothing selected takes the key and copies nothing.
+    private void OnReadingCopyKey(object? sender, KeyEventArgs e)
     {
-        if (ReferenceEquals(e.Source, HelpReading) && Copies(e) && _panel is { Topic: { } topic } panel)
+        if (!Copies(e) || _panel is not { Topic: { } topic } panel)
         {
-            e.Handled = true;
-            CopyAll(panel, topic);
             return;
         }
 
+        e.Handled = true;
+        if (e.Source is GuideTextBlock { HasSelection: true } selected)
+        {
+            CopyPart(selected);
+        }
+        else if (_marked is { HasSelection: true } marked && HelpTopic.IsVisualAncestorOf(marked))
+        {
+            CopyPart(marked);
+        }
+        else
+        {
+            CopyAll(panel, topic);
+        }
+    }
+
+    // The topic is read, not edited: the keys scroll it.
+    private void OnReadingKeyDown(object? sender, KeyEventArgs e)
+    {
         if (e.KeyModifiers != KeyModifiers.None)
         {
             return;
@@ -234,17 +254,23 @@ public partial class HelpPanelView : UserControl
 
     private async void CopyAll(HelpPanelViewModel panel, GuideTopic topic) => panel.SayCopied(await CopyAsync(topic.PlainText()));
 
-    // A selected part copied: the guide's words, the links' too, which the
-    // drawn text alone has no letters for (GuideTextBlock).
-    private async void OnCopying(object? sender, RoutedEventArgs e)
+    // Copy in a paragraph's own menu.
+    private void OnCopying(object? sender, RoutedEventArgs e)
     {
         if (e.Source is GuideTextBlock text)
         {
             e.Handled = true;
-            if (!await CopyAsync(text.SelectedGuideText()))
-            {
-                _panel?.SayCopied(false);
-            }
+            CopyPart(text);
+        }
+    }
+
+    // A selected part copied: the guide's words, the links' too, which the
+    // drawn text alone has no letters for (GuideTextBlock).
+    private async void CopyPart(GuideTextBlock text)
+    {
+        if (!await CopyAsync(text.SelectedGuideText()))
+        {
+            _panel?.SayCopied(false);
         }
     }
 
