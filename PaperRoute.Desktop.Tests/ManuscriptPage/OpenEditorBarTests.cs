@@ -3,6 +3,7 @@ using PaperRoute.Desktop.Tests.ManuscriptPage.Submissions;
 using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.ManuscriptPage.Authors;
 using PaperRoute.ViewModels.ManuscriptPage.Overview.TagsLinks;
+using PaperRoute.ViewModels.ManuscriptPage.Versions;
 
 namespace PaperRoute.Desktop.Tests.ManuscriptPage;
 
@@ -25,6 +26,7 @@ public sealed class OpenEditorBarTests
     [DataRow("revision deadline")]
     [DataRow("shortlisted journal")]
     [DataRow("related link")]
+    [DataRow("version with no label")]
     [DataRow("new journal")]
     [DataRow("new journal of Readiness")]
     [DataRow("new person")]
@@ -105,6 +107,34 @@ public sealed class OpenEditorBarTests
 
         Assert.IsTrue(await page.Frame.SaveAsync());
         Assert.Contains("half typed", page.Saved.Tags);
+    }
+
+    // The Versions editor: Save adds a version that has its label, and stops
+    // at one without, or at a file whose storage is not chosen; the words
+    // follow while the editor is open.
+    [TestMethod]
+    public async Task AVersionIsKeptBySaveOnceItIsComplete()
+    {
+        SubmissionsTestPage page = await SubmissionsTestPage.Open(OpenEditors.Paper());
+        VersionsSection versions = page.Frame.Sections.OfType<VersionsSection>().Single();
+        versions.AddVersionCommand.Execute(null);
+        VersionEditor editor = versions.Editor!;
+        editor.Notes = "Sent to the coauthors.";
+        Assert.AreEqual(ManuscriptEditorViewModel.UnkeptHint, page.Frame.SaveBarHint, "Save stops at a version with no label.");
+        editor.Label = "Draft 3";
+        Assert.AreEqual(ManuscriptEditorViewModel.EditedHint, page.Frame.SaveBarHint, "Save keeps a complete version.");
+        editor.FilePath = "draft-3.docx";
+        editor.Storage = VersionStorage.MetadataOnly;
+        Assert.AreEqual(ManuscriptEditorViewModel.UnkeptHint, page.Frame.SaveBarHint, "Save stops at a file whose storage is not chosen.");
+        editor.Storage = VersionStorage.LinkedFile;
+        Assert.IsFalse(await page.Frame.SaveAsync(), "A file that is not there was kept.");
+        Assert.AreEqual(ManuscriptEditorViewModel.UnkeptHint, page.Frame.SaveBarHint, "Save stopped at the file.");
+        editor.ClearCommand.Execute(null);
+        Assert.AreEqual(ManuscriptEditorViewModel.EditedHint, page.Frame.SaveBarHint);
+
+        Assert.IsTrue(await page.Frame.SaveAsync());
+        Assert.IsNull(versions.Editor);
+        Assert.AreEqual("Sent to the coauthors.", page.Saved.Versions.Single(version => version.Label == "Draft 3").Notes);
     }
 
     // The words begin and end with the text of the Authors section's row: a

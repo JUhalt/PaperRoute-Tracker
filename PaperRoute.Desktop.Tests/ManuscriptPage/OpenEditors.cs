@@ -6,6 +6,7 @@ using PaperRoute.ViewModels.ManuscriptPage.Overview;
 using PaperRoute.ViewModels.ManuscriptPage.Overview.TagsLinks;
 using PaperRoute.ViewModels.ManuscriptPage.Readiness;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions;
+using PaperRoute.ViewModels.ManuscriptPage.Versions;
 using PaperRoute.ViewModels.Shared;
 
 namespace PaperRoute.Desktop.Tests.ManuscriptPage;
@@ -88,6 +89,12 @@ internal static class OpenEditors
             case "related link":
                 OpenLink(frame).UrlText = "https://osf.example.org/";
                 return () => overview.Links.Editor!.CancelCommand.Execute(null);
+
+            case "version with no label":
+                VersionsSection versions = frame.Sections.OfType<VersionsSection>().Single();
+                versions.AddVersionCommand.Execute(null);
+                versions.Editor!.Notes = "Typed.";
+                return () => versions.Editor!.CancelCommand.Execute(null);
 
             case "new journal":
                 return Form(overview.Chooser);

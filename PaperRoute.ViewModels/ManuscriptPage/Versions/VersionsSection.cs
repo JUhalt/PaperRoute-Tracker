@@ -44,6 +44,7 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
     private Guid? _selectedId;
     private bool _refreshing;
     private bool _pendingSaid;
+    private bool _unkeptSaid;
 
     public VersionsSection(ManuscriptEditorViewModel frame)
     {
@@ -161,6 +162,9 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
 
     // An edit mode with something changed in it.
     public bool HasPendingInput() => Editor is { HasChanges: true };
+
+    // One Save stops at; a complete one is applied by it (ApplyPending).
+    public bool HasUnkeptInput() => Editor is { StopsSave: true };
 
     // Save (step 3): an edit mode whose values pass today's checks is applied
     // as Add Version or Save Changes would apply it, and closes; one with
@@ -455,9 +459,11 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
     internal void NoteEditorChanged()
     {
         bool now = HasPendingInput();
-        if (now != _pendingSaid)
+        bool unkept = HasUnkeptInput();
+        if (now != _pendingSaid || unkept != _unkeptSaid)
         {
             _pendingSaid = now;
+            _unkeptSaid = unkept;
             PendingChanged?.Invoke(this, EventArgs.Empty);
         }
     }

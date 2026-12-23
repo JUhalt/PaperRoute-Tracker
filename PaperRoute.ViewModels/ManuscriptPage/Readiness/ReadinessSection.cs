@@ -228,10 +228,10 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     }
 
     // Typed notes not kept yet, or text typed in the chooser's "Add a journal" form.
+    public bool HasPendingInput() => Editor is { HasChanges: true } || _chooser?.HasFormInput == true;
+
     // Only the new journal's form: Save keeps the notes as typed.
     public bool HasUnkeptInput() => _chooser?.HasFormInput == true;
-
-    public bool HasPendingInput() => Editor is { HasChanges: true } || _chooser?.HasFormInput == true;
 
     // Save (step 3): typed notes join the record as Save Notes keeps them,
     // and the editor closes; an editor with nothing typed closes. For a

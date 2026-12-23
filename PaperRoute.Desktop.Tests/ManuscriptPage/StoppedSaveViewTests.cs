@@ -13,6 +13,7 @@ using PaperRoute.ViewModels.ManuscriptPage.Authors;
 using PaperRoute.ViewModels.ManuscriptPage.Overview;
 using PaperRoute.ViewModels.ManuscriptPage.Readiness;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions;
+using PaperRoute.ViewModels.ManuscriptPage.Versions;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop.Tests.ManuscriptPage;
@@ -37,6 +38,7 @@ public sealed class StoppedSaveViewTests : StorageCheckedTests
         ("revision deadline", OverviewSection.SectionKey, null, "DecisionSave", "DecisionUnfinished"),
         ("shortlisted journal", OverviewSection.SectionKey, null, "CandidateOk", "CandidateUnfinished"),
         ("related link", OverviewSection.SectionKey, null, "LinkDone", "LinkUnfinished"),
+        ("version with no label", VersionsSection.SectionKey, null, "LabelBox", "LabelProblem"),
         ("new journal", OverviewSection.SectionKey, null, "NewName", "NameProblem"),
         ("new journal of Readiness", ReadinessSection.SectionKey, null, "NewName", "NameProblem"),
         ("new person", AuthorsSection.SectionKey, null, "GivenNameBox", "PersonUnfinished"),
