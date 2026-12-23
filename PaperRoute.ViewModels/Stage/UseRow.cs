@@ -74,7 +74,10 @@ public sealed class UseRow : ObservableObject
                 throw new InvalidOperationException("This row's text is read only.");
             }
 
-            SetProperty(ref _text, value);
+            if (SetProperty(ref _text, value))
+            {
+                OnPropertyChanged(nameof(AutomationName));
+            }
         }
     }
 
@@ -93,6 +96,31 @@ public sealed class UseRow : ObservableObject
 
     public IReadOnlyList<RowFact> Facts { get; }
 
+    // == What the row's view shows (StageUseList, ST5) ==
+    // The facts in words, on one line that wraps: "Field: Volume  ·  Now: empty".
+    public string FactsLine => string.Join("  ·  ", Facts.Select(fact => fact.Label + ": " + fact.Value));
+
+    public bool HasFacts => Facts.Count > 0;
+
+    // The row's name for a screen reader: its text and its facts, since rows
+    // of one record share their text.
+    public string AutomationName => string.Join(", ", Facts.Select(fact => fact.Label + ": " + fact.Value).Prepend(Text));
+
+    // The line under the facts, which is also the row's help text: why the
+    // row cannot be used, else its status.
+    public string Note => CanUse ? Status : Reason;
+
+    public bool HasNote => Note.Length > 0;
+
+    // The row brings something of its own under the list while it is the
+    // selected one: its text to edit, or its actions.
+    public bool HasPart => TextIsEditable || Actions.Count > 0;
+
+    // The group's name on the first row of the group; set by StageReview.
+    public string GroupHeading { get; internal set; } = string.Empty;
+
+    public bool HasGroupHeading => GroupHeading.Length > 0;
+
     // "In the letter", "Ignored. Later checks will not show this match again."
     public string Status
     {
@@ -100,7 +128,11 @@ public sealed class UseRow : ObservableObject
         set
         {
             ArgumentNullException.ThrowIfNull(value);
-            SetProperty(ref _status, value);
+            if (SetProperty(ref _status, value))
+            {
+                OnPropertyChanged(nameof(Note));
+                OnPropertyChanged(nameof(HasNote));
+            }
         }
     }
 

@@ -49,7 +49,7 @@ public sealed partial class ImportExportViewModel
 
     public bool IsExportPanelOpen => ExportPanel is not null;
 
-    public bool AreCommandsShown => ExportPanel is null;
+    public bool AreCommandsShown => ExportPanel is null && !Stage.IsOpen;
 
     public ImportExportRow TemplateRow { get; private set; } = null!;
 

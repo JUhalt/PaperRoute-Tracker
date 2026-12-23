@@ -66,7 +66,7 @@ public sealed class ExportPanelModelTests : StorageCheckedTests
         }
 
         CollectionAssert.AreEqual(
-            new[] { "Import Spreadsheet...", "Import BibTeX / RIS...", "ORCID Works...", "Check for Publications...", "Fill Blanks from Crossref..." },
+            new[] { "Import Spreadsheet...", "Import BibTeX / RIS...", "ORCID Works...", "Check for Publications..." },
             page.Sections.SelectMany(section => section.Rows).Where(row => !row.IsBuilt).Select(row => row.Text).ToArray());
     }
 

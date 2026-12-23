@@ -29,6 +29,8 @@ public abstract class StageAdapter<TSnapshot, TResult> : IStageAdapter
 
     public virtual object? InputPart => null;
 
+    public virtual string RunLabel => Texts.RunLabel;
+
     public event EventHandler? InputChanged;
 
     public virtual IReadOnlyList<FieldProblem> CheckInput() => [];

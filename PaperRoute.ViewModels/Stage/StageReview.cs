@@ -23,6 +23,14 @@ public sealed class StageReview
         ExtraPart = extraPart;
         _summary = summary;
         Actions = actions ?? [];
+
+        // The first row of each group carries the group's name as a heading.
+        string group = string.Empty;
+        foreach (UseRow row in rows)
+        {
+            row.GroupHeading = string.Equals(row.Group, group, StringComparison.Ordinal) ? string.Empty : row.Group;
+            group = row.Group;
+        }
     }
 
     public object Result { get; }
@@ -32,6 +40,15 @@ public sealed class StageReview
     public object? ExtraPart { get; }
 
     public IReadOnlyList<ReviewAction> Actions { get; }
+
+    // What the panel's line says as the review arrives, after the line of a
+    // run stopped early; null for the texts' NothingFound when no row was
+    // found, and for nothing otherwise.
+    public string? Line { get; init; }
+
+    // The run ended itself early (a rate limit, a refusal), so that Back is
+    // offered to try again even when it found no row.
+    public bool EndedEarly { get; init; }
 
     public IEnumerable<UseRow> CheckedRows => Rows.Where(row => row.IsChecked);
 

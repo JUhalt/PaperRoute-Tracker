@@ -75,6 +75,21 @@ public sealed class OnlineGate
         return saved;
     }
 
+    // == "Don't ask again" (#422, build 7, STAGEFILL) ==
+    // Keeps one "feature|address" an assistant feature no longer asks about
+    // before it sends (AssistantSettings.ConfirmedUses), then saves as above.
+    public Task<bool> KeepConfirmedUseAsync(string use)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(use);
+        List<string> kept = _session.Settings.OnlineServices.Assistant.ConfirmedUses;
+        if (!kept.Contains(use, StringComparer.Ordinal))
+        {
+            kept.Add(use);
+        }
+
+        return SaveSettingsAsync();
+    }
+
     // == Settings' refused save (#435, build 20, SETTINGSONLINE) ==
     // Configures the gate again from the session's settings as they are now,
     // and raises Changed. The Settings page calls it after a save that wrote

@@ -46,8 +46,13 @@ public interface IStageAdapter
     // Null, or the select-all and select-none labels and filter (rule 14).
     SelectAction? Select { get; }
 
-    // The adapter's input part, for its view; null for none.
+    // The adapter's input part, for its view (a StageListInput, or a part of
+    // its own with a data template); null for none.
     object? InputPart { get; }
+
+    // Run's label for the input as it is now ("Look Up 3 Manuscripts"); the
+    // texts' own unless the adapter counts. Read again on InputChanged.
+    string RunLabel { get; }
 
     // Raised on the interface thread when the input changed, so the machine
     // checks it again.

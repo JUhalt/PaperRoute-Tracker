@@ -1,0 +1,131 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- The rules of every Stage panel (#422, build 7; Stage/StagePanel) alone. The shared families come first; brushes only as DynamicResource tokens. -->
+
+  <!-- The panel: a card in its page. -->
+  <Style Selector="Border.stage">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="Margin" Value="0,14,0,0" />
+  </Style>
+  <Style Selector="StackPanel.stage-body">
+    <Setter Property="Spacing" Value="10" />
+  </Style>
+  <Style Selector="StackPanel.stage-part">
+    <Setter Property="Spacing" Value="8" />
+  </Style>
+  <Style Selector="ContentControl.stage-host">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <!-- 8 px between buttons, on one line or wrapped onto the next. -->
+  <Style Selector="WrapPanel.stage-buttons, WrapPanel.stage-inner-buttons">
+    <Setter Property="ItemSpacing" Value="8" />
+    <Setter Property="LineSpacing" Value="8" />
+  </Style>
+
+  <!-- Its words. -->
+  <Style Selector="TextBlock.stage-heading">
+    <Setter Property="FontSize" Value="{DynamicResource CardTitleFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.stage-text, TextBlock.stage-problem, TextBlock.stage-row-text">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.stage-status, TextBlock.stage-label">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.stage-meta">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <!-- What is read, not edited: it wraps, and scrolls when it is long. -->
+  <Style Selector="TextBox.stage-text-box">
+    <Setter Property="MaxHeight" Value="120" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+  </Style>
+
+  <!-- The rows, in a framed list that scrolls by itself, so only those in sight are made. -->
+  <Style Selector="ListBox.stage-list">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MaxHeight" Value="320" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+  </Style>
+  <Style Selector="ListBox.stage-list ListBoxItem">
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource AccentSecondaryBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ListBox.stage-list ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, ListBox.stage-list ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.stage-list ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="ListBox.stage-list ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.stage-list ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.stage-list ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, ListBox.stage-list ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <!-- Under a contrast theme the selected row keeps the window colours, with a frame in the text colour: the box keeps its own ink on them. -->
+  <Style Selector=":is(TopLevel).contrast ListBox.stage-list ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.stage-list ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.stage-list ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.stage-list ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast ListBox.stage-list ListBoxItem">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource PrimaryTextBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="TextBlock.stage-group">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,4,0,2" />
+  </Style>
+  <!-- Under the row's text, in line with it: the box is 20 px and its text begins 8 px after. -->
+  <Style Selector="TextBlock.stage-row-facts, TextBlock.stage-row-note">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="28,0,0,2" />
+  </Style>
+
+  <!-- The Use box: the window's text in every state; under a contrast theme its frame too (R9), as the other pages' check boxes. -->
+  <Style Selector="CheckBox.use">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="CheckBox.use:checked, CheckBox.use:unchecked">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast CheckBox.use /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.use:checked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.use:unchecked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.use:pointerover /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.use:checked:pointerover /template/ Border#NormalRectangle">
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+
+</Styles>

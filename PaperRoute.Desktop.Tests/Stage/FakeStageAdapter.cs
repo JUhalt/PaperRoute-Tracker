@@ -11,7 +11,7 @@ namespace PaperRoute.Desktop.Tests.Stage;
 internal sealed record FakeSnapshot(string Input, IReadOnlyList<string> Titles);
 
 // One review row a fake run finds.
-internal sealed record FakeRowSpec(string Text, bool CanUse = true, bool StartsChecked = false, bool IsDuplicate = false);
+internal sealed record FakeRowSpec(string Text, bool CanUse = true, bool StartsChecked = false, bool IsDuplicate = false, string Group = "", RowFact[]? Facts = null);
 
 internal sealed record FakeResult(IReadOnlyList<FakeRowSpec> Rows, IReadOnlyList<string> Titles)
 {
@@ -68,6 +68,16 @@ internal sealed class FakeStageAdapter : StageAdapter<FakeSnapshot, FakeResult>
 
     public SelectAction? SelectWith { get; set; }
 
+    // For the view's tests: an input part, a review's extra part and its own
+    // line, and whether Enter has a button to press.
+    public StageListInput? Part { get; set; }
+
+    public object? Extra { get; set; }
+
+    public string? Line { get; set; }
+
+    public bool EnterPresses { get; set; } = true;
+
     // A broken adapter, for the snapshot rule's teeth: it reads the session
     // inside RunAsync.
     public bool TouchesTheSessionInRun { get; set; }
@@ -107,6 +117,10 @@ internal sealed class FakeStageAdapter : StageAdapter<FakeSnapshot, FakeResult>
     public override bool RecordsOnArrival => Records;
 
     public override SelectAction? Select => SelectWith;
+
+    public override object? InputPart => Part;
+
+    public override bool HasDefaultButton => EnterPresses;
 
     public override IReadOnlyList<FieldProblem> CheckInput() =>
         string.IsNullOrWhiteSpace(_input) ? [new FieldProblem(InputField, InputProblem)] : [];
@@ -151,9 +165,11 @@ internal sealed class FakeStageAdapter : StageAdapter<FakeSnapshot, FakeResult>
             canUse: spec.CanUse,
             reason: spec.CanUse ? string.Empty : NotUsable,
             startsChecked: spec.StartsChecked,
+            facts: spec.Facts ?? [],
             status: spec.IsDuplicate ? "[Duplicate]" : string.Empty,
+            group: spec.Group,
             actions: RowActions()))];
-        return new StageReview(result, rows, actions: ReviewActions);
+        return new StageReview(result, rows, Extra, actions: ReviewActions) { Line = Line };
     }
 
     public override Task<StageOutcome> ApplyAsync(StageReview review)

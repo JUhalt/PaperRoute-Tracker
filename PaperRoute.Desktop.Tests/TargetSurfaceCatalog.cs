@@ -246,6 +246,9 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Page/Manuscript/Route", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), RouteMap.RouteSurfaces.Route) { State = "route" },
 
         // == Stage panels (#422): Stage/... ==
+        // (build 7, STAGEFILL) Fill Blanks from Crossref on Import & Export: before the start, and its review.
+        new TargetSurface("Stage/FillBlanks", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.FillBlanksSurfaces.Before) { State = "before", Height = 840 },
+        new TargetSurface("Stage/FillBlanks", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.FillBlanksSurfaces.Review) { State = "review", Height = 840 },
 
         // == Settings (#435): Page/Settings/... ==
         // The Settings page on each tab built: General, and Attention &

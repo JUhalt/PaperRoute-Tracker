@@ -29,6 +29,16 @@ public sealed partial class StageViewModel : ObservableObject
 
     public const string ApplyingText = "Applying...";
 
+    // Before the reason of a run the gate stopped (Work offline turned on, or
+    // the service turned off, while it ran) that keeps what it found.
+    public const string StoppedEarlyStart = "Stopped early: ";
+
+    // The review's list, as today's windows name it (FillBlanksForm.vb:254).
+    public const string ReviewListName = "Changes to make";
+
+    // The close button once a run has found nothing to use.
+    public const string CloseText = "Close";
+
     public static readonly TimeSpan ApplyingHintDelay = TimeSpan.FromMilliseconds(200);
 
     private readonly IStageAdapter _adapter;
@@ -53,10 +63,17 @@ public sealed partial class StageViewModel : ObservableObject
     // Keeping "Don't ask again" before the run starts.
     private bool _sending;
 
+    // Why the gate stopped the run that is stopping; empty when the person did.
+    private string _stoppedBecause = string.Empty;
+
     private DateTimeOffset _startStamp;
     private bool _hidden;
 
+    // The review shown came from a run that was stopped early.
+    private bool _reviewStoppedEarly;
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInput), nameof(IsConsent), nameof(IsRunning), nameof(IsReview))]
     private StageStep _step = StageStep.Input;
 
     [ObservableProperty]
@@ -82,6 +99,7 @@ public sealed partial class StageViewModel : ObservableObject
     private bool _isSideRunning;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRows))]
     private StageReview? _review;
 
     // "3 of 7 selected": the checked rows of the rows that can be used.
@@ -100,6 +118,7 @@ public sealed partial class StageViewModel : ObservableObject
     private bool _isInputBlocked;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ElapsedText))]
     private TimeSpan _elapsed;
 
     // Before Sending's "Don't ask again" box.
@@ -138,6 +157,43 @@ public sealed partial class StageViewModel : ObservableObject
     public IStageAdapter Adapter => _adapter;
 
     public StageTexts Texts => _adapter.Texts;
+
+    // == What the panel's view shows (StagePanel, ST5) ==
+    // Which part of the panel shows. An apply keeps the review in sight.
+    public bool IsInput => Step == StageStep.Input;
+
+    public bool IsConsent => Step == StageStep.Consent;
+
+    public bool IsRunning => Step == StageStep.Running;
+
+    public bool IsReview => Step is StageStep.Review or StageStep.Applying;
+
+    // The review has rows: without one there is nothing to select or apply.
+    public bool HasRows => Review is { Rows.Count: > 0 };
+
+    // Back from a review: always while it has rows; with none, only when it
+    // says why (its extra part, or a run stopped or ended early), so that the
+    // person can try again. With nothing to try again, Close is the one button, as today
+    // (FillBlanksForm.vb:263-274).
+    public bool CanGoBack => HasRows || Review is { ExtraPart: not null } or { EndedEarly: true } || _reviewStoppedEarly;
+
+    // What the panel does, above its input; the review's own line above its rows.
+    public string Lead => IsReview ? (HasRows ? Texts.ReviewLead : string.Empty) : Texts.Lead;
+
+    // Run's label now: some adapters count what is chosen.
+    public string RunLabel => _adapter.RunLabel;
+
+    // The close button's: the adapter's, or "Close" when nothing was found.
+    public string CloseLabel => IsReview && !HasRows ? CloseText : Texts.CloseLabel;
+
+    // What Run will send, and to whom, for the input as it is now; empty for
+    // a stage that sends nothing.
+    public string WhatIsSent => _adapter.WhatIsSent();
+
+    public string WhatIsSentName => "What " + Texts.RunLabel + " will send";
+
+    // "Elapsed: 0:05", or with hours "1:02:03".
+    public string ElapsedText => "Elapsed: " + Elapsed.ToString(Elapsed.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture);
 
     public bool CanRun =>
         IsOpen && Step == StageStep.Input && !IsSideRunning && BlockReason.Length == 0 && InputProblems.Count == 0;
@@ -230,6 +286,13 @@ public sealed partial class StageViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanStop))]
     private void Stop()
     {
+        StopRunning(string.Empty);
+    }
+
+    // Stop, pressed by the person (because is empty) or by the gate, whose
+    // reason because is.
+    private void StopRunning(string because)
+    {
         if (IsSideRunning)
         {
             _sideCancel?.Cancel();
@@ -245,6 +308,7 @@ public sealed partial class StageViewModel : ObservableObject
             return;
         }
 
+        _stoppedBecause = because;
         _cancel?.Cancel();
         if (_adapter.Stop == StopKind.KeepFound)
         {
@@ -463,6 +527,7 @@ public sealed partial class StageViewModel : ObservableObject
         var cancel = new CancellationTokenSource();
         _cancel = cancel;
         IsStopping = false;
+        _stoppedBecause = string.Empty;
         StatusLine = string.Empty;
         DropReview();
         Step = StageStep.Running;
@@ -665,9 +730,20 @@ public sealed partial class StageViewModel : ObservableObject
             row.PropertyChanged += OnRowChanged;
         }
 
+        _reviewStoppedEarly = stoppedEarly;
         Review = review;
         Step = StageStep.Review;
-        StatusLine = stoppedEarly ? Texts.StoppedEarly : review.Rows.Count == 0 ? Texts.NothingFound : string.Empty;
+        string line = review.Line ?? (review.Rows.Count == 0 && !stoppedEarly ? Texts.NothingFound : string.Empty);
+        string stopped = !stoppedEarly ? string.Empty : _stoppedBecause.Length > 0 ? StoppedEarlyStart + _stoppedBecause : Texts.StoppedEarly;
+
+        // A run refused by the gate just before the gate's own change arrived
+        // here has said the same reason in its line already.
+        if (_stoppedBecause.Length > 0 && line.Contains(_stoppedBecause, StringComparison.Ordinal))
+        {
+            stopped = string.Empty;
+        }
+
+        StatusLine = string.Join(" ", new[] { stopped, line }.Where(text => text.Length > 0));
         UpdateCounts();
         Refresh();
     }
@@ -747,10 +823,18 @@ public sealed partial class StageViewModel : ObservableObject
         }
     }
 
+    // A gate that no longer allows the service stops the run going on (or the
+    // side run), as the person's Stop does: the request on its way is given
+    // up, and what was found is kept or dropped by the adapter's rule, with
+    // the gate's reason in its place.
     private void OnServicesChanged(object? sender, EventArgs e)
     {
         ReadBlock();
         Refresh();
+        if (BlockReason.Length > 0)
+        {
+            StopRunning(BlockReason);
+        }
     }
 
     private void OnInputChanged(object? sender, EventArgs e)
@@ -762,11 +846,19 @@ public sealed partial class StageViewModel : ObservableObject
     private void ReadBlock() =>
         BlockReason = _adapter.ServiceId is { } serviceId ? _services.BlockReason(serviceId) ?? string.Empty : string.Empty;
 
-    private void ReadInput() => InputProblems = _adapter.CheckInput();
+    private void ReadInput()
+    {
+        InputProblems = _adapter.CheckInput();
+        OnPropertyChanged(nameof(RunLabel));
+        OnPropertyChanged(nameof(WhatIsSent));
+    }
 
     private void Refresh()
     {
         OnPropertyChanged(nameof(CanRun));
+        OnPropertyChanged(nameof(CanGoBack));
+        OnPropertyChanged(nameof(Lead));
+        OnPropertyChanged(nameof(CloseLabel));
         RunCommand.NotifyCanExecuteChanged();
         SendCommand.NotifyCanExecuteChanged();
         CancelBeforeSendingCommand.NotifyCanExecuteChanged();

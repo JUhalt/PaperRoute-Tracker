@@ -45,4 +45,15 @@ public sealed record StageTexts
 
     // Back's label: "Back", or "Draft Again", "Read Again", "Try Again".
     public string BackLabel { get; }
+
+    // What the panel does, above its input, as today's window said it; empty
+    // for none.
+    public string Lead { get; init; } = string.Empty;
+
+    // The line above a review that has rows ("Uncheck anything you do not
+    // want..."); empty for none.
+    public string ReviewLead { get; init; } = string.Empty;
+
+    // The close button's label, today's window's: "Close" or "Cancel".
+    public string CloseLabel { get; init; } = StageViewModel.CloseText;
 }

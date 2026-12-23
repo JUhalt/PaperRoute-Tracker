@@ -4,7 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shell;
 using PaperRoute.ViewModels.ImportExport;
+using PaperRoute.ViewModels.Stage;
 
 namespace PaperRoute.Desktop.ImportExport;
 
@@ -12,8 +14,11 @@ namespace PaperRoute.Desktop.ImportExport;
 // ImportExportViewModel. The view's own code is where the keyboard goes
 // around the Export panel (EXPORT): to the panel's first control when it
 // opens, and back to the command that opened it when it closes, as the
-// keyboard went back to today's page after its export window closed.
-public partial class ImportExportView : UserControl
+// keyboard went back to today's page after its export window closed. The
+// Stage panel (STAGEFILL) is served the same way, and stays open while
+// another page shows, so the view also says where the keyboard belongs when
+// the page comes back (IKeyboardReturn).
+public partial class ImportExportView : UserControl, IKeyboardReturn
 {
     private ImportExportViewModel? _page;
 
@@ -34,6 +39,8 @@ public partial class ImportExportView : UserControl
         {
             _page.PropertyChanged -= OnPageChanged;
             _page.ExportPanelClosed -= OnExportPanelClosed;
+            _page.Stage.PropertyChanged -= OnStageChanged;
+            _page.Stage.Closed -= OnStageClosed;
         }
 
         _page = page;
@@ -41,8 +48,26 @@ public partial class ImportExportView : UserControl
         {
             page.PropertyChanged += OnPageChanged;
             page.ExportPanelClosed += OnExportPanelClosed;
+            page.Stage.PropertyChanged += OnStageChanged;
+            page.Stage.Closed += OnStageClosed;
         }
     }
+
+    public Control? KeyboardPlace => _page is { Stage.IsOpen: true } ? StagePanel.KeyboardPlace : null;
+
+    private void OnStageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(StageSlot.Panel) && _page?.Stage.Panel is not null)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                ImportExportScroller.Offset = default;
+                StagePanel.TakeTheKeyboard();
+            });
+        }
+    }
+
+    private void OnStageClosed(object? sender, StageSlotClosedEventArgs e) => ReturnTheKeyboard(e.OpenedBy);
 
     private void OnPageChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -56,7 +81,9 @@ public partial class ImportExportView : UserControl
         }
     }
 
-    private void OnExportPanelClosed(object? sender, ImportExportRow row) =>
+    private void OnExportPanelClosed(object? sender, ImportExportRow row) => ReturnTheKeyboard(row.AutomationId);
+
+    private void ReturnTheKeyboard(string automationId) =>
         Dispatcher.UIThread.Post(() =>
         {
             // A panel closed because its page was left is out of sight: the
@@ -67,7 +94,7 @@ public partial class ImportExportView : UserControl
             }
 
             if (ImportExportSections.GetVisualDescendants().OfType<Button>()
-                .FirstOrDefault(button => AutomationProperties.GetAutomationId(button) == row.AutomationId) is { } button)
+                .FirstOrDefault(button => AutomationProperties.GetAutomationId(button) == automationId) is { } button)
             {
                 button.BringIntoView();
                 button.Focus(NavigationMethod.Tab);
