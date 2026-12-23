@@ -5,6 +5,7 @@ using PaperRoute.ViewModels.ManuscriptPage.Authors;
 using PaperRoute.ViewModels.ManuscriptPage.Overview;
 using PaperRoute.ViewModels.ManuscriptPage.Overview.TagsLinks;
 using PaperRoute.ViewModels.ManuscriptPage.Readiness;
+using PaperRoute.ViewModels.ManuscriptPage.Readiness.Packets;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions;
 using PaperRoute.ViewModels.ManuscriptPage.Versions;
 using PaperRoute.ViewModels.Shared;
@@ -18,7 +19,8 @@ internal static class OpenEditors
 {
     private const string Journal = "Journal of Careful Tests";
 
-    // In Revision, with a submission that has a decision and a reviewer comment.
+    // In Revision, with a submission that has a decision and a reviewer
+    // comment, and a version with a submission packet.
     public static Manuscript Paper()
     {
         Manuscript paper = Papers.Paper("A Study of Open Editors", PaperStage.Revision, journal: Journal);
@@ -33,6 +35,9 @@ internal static class OpenEditors
             CommentText = "Report the effect sizes.",
         });
         paper.Submissions.Add(submission);
+        var version = new ManuscriptVersion { Label = "Draft 1", CreatedDate = new DateTime(2026, 3, 1) };
+        paper.Versions.Add(version);
+        paper.SubmissionPackets.Add(new SubmissionPacket { JournalName = Journal, Label = "First round", ManuscriptVersionId = version.Id });
         return paper;
     }
 
@@ -95,6 +100,26 @@ internal static class OpenEditors
                 versions.AddVersionCommand.Execute(null);
                 versions.Editor!.Notes = "Typed.";
                 return () => versions.Editor!.CancelCommand.Execute(null);
+
+            case "version with a date that is none":
+                VersionsSection dated = frame.Sections.OfType<VersionsSection>().Single();
+                dated.AddVersionCommand.Execute(null);
+                dated.Editor!.Label = "Draft 2";
+                dated.Editor.DateTyped.Type("no date at all");
+                return () => dated.Editor!.CancelCommand.Execute(null);
+
+            case "packet":
+                PacketsList packets = frame.Sections.OfType<ReadinessSection>().Single().Packets;
+                packets.NewPacketCommand.Execute(null);
+                packets.Editor!.Notes = "Typed.";
+                return () => packets.Editor!.CancelCommand.Execute(null);
+
+            case "packet file":
+                PacketsList filed = frame.Sections.OfType<ReadinessSection>().Single().Packets;
+                filed.SelectedRow = filed.Rows[0];
+                filed.AddFileCommand.Execute(null);
+                filed.FileEditor!.Label = "Typed.";
+                return () => filed.FileEditor!.CancelCommand.Execute(null);
 
             case "new journal":
                 return Form(overview.Chooser);

@@ -197,11 +197,12 @@ public sealed partial class VersionEditor : ObservableObject
     // pending input.
     public bool HasChanges => DateTyped.IsRefused || Now() != _atOpen;
 
-    // Save would stop at it (Check): no label, or a file with no storage
-    // chosen. The disk is not read at every key: a file that is not there
-    // counts from the Save that found it so until another is chosen.
+    // Save would stop at it (Check): no label, a date that is none, or a file
+    // with no storage chosen. The disk is not read at every key: a file that
+    // is not there counts from the Save that found it so until another is
+    // chosen.
     internal bool StopsSave => HasChanges
-        && (string.IsNullOrWhiteSpace(Label) || (FilePathValue.Length > 0 && Storage == VersionStorage.MetadataOnly) || HasFileProblem);
+        && (string.IsNullOrWhiteSpace(Label) || DateTyped.IsRefused || (FilePathValue.Length > 0 && Storage == VersionStorage.MetadataOnly) || HasFileProblem);
 
     // The values Add Version and Save Changes give the core, as today's
     // window gave them (VersionLabel, VersionNotes, VersionFilePath,

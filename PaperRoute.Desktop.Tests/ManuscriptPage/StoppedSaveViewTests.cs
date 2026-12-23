@@ -39,6 +39,8 @@ public sealed class StoppedSaveViewTests : StorageCheckedTests
         ("shortlisted journal", OverviewSection.SectionKey, null, "CandidateOk", "CandidateUnfinished"),
         ("related link", OverviewSection.SectionKey, null, "LinkDone", "LinkUnfinished"),
         ("version with no label", VersionsSection.SectionKey, null, "LabelBox", "LabelProblem"),
+        ("packet", ReadinessSection.SectionKey, null, "PacketEditorSave", "PacketEditorUnfinished"),
+        ("packet file", ReadinessSection.SectionKey, null, "PacketFileEditorSave", "PacketFileEditorUnfinished"),
         ("new journal", OverviewSection.SectionKey, null, "NewName", "NameProblem"),
         ("new journal of Readiness", ReadinessSection.SectionKey, null, "NewName", "NameProblem"),
         ("new person", AuthorsSection.SectionKey, null, "GivenNameBox", "PersonUnfinished"),

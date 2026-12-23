@@ -251,8 +251,8 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     // form, or a packet or packet file typed and not kept yet.
     public bool HasPendingInput() => Editor is { HasChanges: true } || _chooser?.HasFormInput == true || Packets.HasPendingInput();
 
-    // Only the new journal's form: Save keeps the notes as typed.
-    public bool HasUnkeptInput() => _chooser?.HasFormInput == true;
+    // The new journal's form, and a packet or a file: Save keeps the notes as typed.
+    public bool HasUnkeptInput() => _chooser?.HasFormInput == true || Packets.HasPendingInput();
 
     // Save (step 3): typed notes join the record as Save Notes keeps them,
     // and the editor closes; an editor with nothing typed closes. For a
