@@ -20,6 +20,7 @@ public sealed partial class KeyRowViewModel : ObservableObject
 {
     private string? _pendingKey;
     private bool _hasKey;
+    private bool _unread;
     private bool _removeRequested;
     private bool _outdated;
     private bool _mayAdd = true;
@@ -95,6 +96,12 @@ public sealed partial class KeyRowViewModel : ObservableObject
     // A key is stored now.
     public bool HasKey => _hasKey;
 
+    // A key is kept that cannot be read now, and nothing asks to change it.
+    internal bool StaysUnread => _unread && !_removeRequested && _pendingKey is null;
+
+    // There is a key to remove, readable or not.
+    public bool HasKeyToRemove => WillHaveKey || StaysUnread;
+
     // The key to add on Save, or null. Never bound, never shown.
     internal string? PendingKey => _pendingKey;
 
@@ -114,16 +121,17 @@ public sealed partial class KeyRowViewModel : ObservableObject
 
     public bool WillHaveKey => _pendingKey is not null || (_hasKey && !_removeRequested && !_outdated);
 
-    public bool WillRemove => _pendingKey is null && _hasKey && (_removeRequested || _outdated);
+    public bool WillRemove => _pendingKey is null && ((_hasKey && (_removeRequested || _outdated)) || (_unread && _removeRequested));
 
     public string StatusText =>
         _pendingKey is not null ? KeyWords.WillBeAdded
-        : _hasKey && _removeRequested ? KeyWords.WillBeRemoved
+        : (_hasKey || _unread) && _removeRequested ? KeyWords.WillBeRemoved
         : _hasKey && _outdated ? KeyWords.WillBeRemovedOutdated
         : _hasKey ? KeyWords.Added
+        : _unread ? KeyWords.CannotBeRead
         : KeyWords.NotAdded;
 
-    public string AddText => WillHaveKey ? Words.ReplaceText : Words.AddText;
+    public string AddText => HasKeyToRemove ? Words.ReplaceText : Words.AddText;
 
     public string Hint => KeyWords.HintFor(EntryText, Words.Noun);
 
@@ -146,9 +154,10 @@ public sealed partial class KeyRowViewModel : ObservableObject
     }
 
     // What the store holds, as last read.
-    internal void ShowStored(bool hasKey)
+    internal void ShowStored(bool hasKey, bool unread)
     {
         _hasKey = hasKey;
+        _unread = unread && !hasKey;
         Refresh();
     }
 
@@ -258,7 +267,7 @@ public sealed partial class KeyRowViewModel : ObservableObject
     private void Remove()
     {
         _pendingKey = null;
-        _removeRequested = _hasKey;
+        _removeRequested = _hasKey || _unread;
         Edits++;
         CloseEntry(raise: false);
         Refresh();
@@ -266,7 +275,7 @@ public sealed partial class KeyRowViewModel : ObservableObject
     }
 
     // A stored key can always be removed, whichever service is chosen.
-    private bool CanRemove() => WillHaveKey && _mayChange;
+    private bool CanRemove() => HasKeyToRemove && _mayChange;
 
     // The key page in the browser (today's link, ApiKeyForm.vb). Never throws.
     [RelayCommand(CanExecute = nameof(CanOpenKeyPage))]
@@ -316,6 +325,7 @@ public sealed partial class KeyRowViewModel : ObservableObject
         OnPropertyChanged(nameof(Outdated));
         OnPropertyChanged(nameof(WillHaveKey));
         OnPropertyChanged(nameof(WillRemove));
+        OnPropertyChanged(nameof(HasKeyToRemove));
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(AddText));
         BeginEntryCommand.NotifyCanExecuteChanged();

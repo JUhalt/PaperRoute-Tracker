@@ -53,6 +53,14 @@ Namespace Services
         End Function
 
 
+        ' A key file is there, whether or not its key can be read now: a
+        ' locked keyring, or a folder copied from another account, leaves a
+        ' file that HasKey says holds no key. Reads nothing.
+        Public Function HasFile(name As String) As Boolean
+            Return IO.File.Exists(PathFor(name))
+        End Function
+
+
         ' The key, or Nothing when none is stored or it cannot be decrypted
         ' (for example, after copying the folder to another account).
         Public Function Load(name As String) As String

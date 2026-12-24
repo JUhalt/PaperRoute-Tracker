@@ -107,6 +107,12 @@ Public Class ProtectedKeyStoreProtectorTests
         Assert.IsNull(store.Load(ProtectedKeyStore.OpenAlex))
         Assert.IsFalse(store.HasKey(ProtectedKeyStore.OpenAlex))
 
+        ' The file is there all the same, until it is removed.
+        Assert.IsTrue(store.HasFile(ProtectedKeyStore.OpenAlex))
+        Assert.IsFalse(store.HasFile(ProtectedKeyStore.Anthropic))
+        store.Remove(ProtectedKeyStore.OpenAlex)
+        Assert.IsFalse(store.HasFile(ProtectedKeyStore.OpenAlex))
+
     End Sub
 
 End Class
