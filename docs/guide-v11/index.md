@@ -5,6 +5,7 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 <!-- == Help (#435, build 20, HELP): quick-start.md, manuscript-page.md, choosing-a-journal.md; the Help panel lists the topics in this file's order == -->
 - [Quick Start](quick-start.md)
 - [The Board](board.md)
+- [Adding a manuscript](new-manuscript.md)
 - [The manuscript page](manuscript-page.md)
 - [Choosing a journal](choosing-a-journal.md)
 

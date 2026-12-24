@@ -34,7 +34,7 @@ While something is filtered out, a shelf's tab says so, such as "3 of 10". **Cle
 
 ### Add a manuscript
 
-Choose **+ Add Manuscript**. It opens a new manuscript's page, and the card appears once you save.
+Choose **+ Add Manuscript**. It opens a new manuscript's page, and the card appears once you save. See [Adding a manuscript](new-manuscript.md).
 
 ### Set work aside, and bring it back
 
