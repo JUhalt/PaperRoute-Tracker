@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <!-- Master's number, which the new app's projects state too: 1.1.0-preview.1, v1.1's first Preview (1.1.0-alpha.0 before it). The core and Platform projects must state the same three nodes (VersionSourceTests), and the release workflow checks the new app's four projects against a tag. Master's release packs only the new app; this Windows Forms app ships only as 1.0.x patches from release/v1.0.x, which keeps its own number. -->
-    <Version>1.1.0-preview.1</Version>
+    <Version>1.1.0-preview.2</Version>
     <AssemblyVersion>1.1.0.0</AssemblyVersion>
     <FileVersion>1.1.0.0</FileVersion>
     <AssemblyName>PaperRouteTracker</AssemblyName>
