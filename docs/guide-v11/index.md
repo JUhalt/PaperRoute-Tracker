@@ -36,6 +36,10 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 
 - [Finding your way around](getting-around.md)
 
+<!-- == Keyboard shortcuts (#420, build 5): keyboard.md == -->
+
+- [Keyboard shortcuts](keyboard.md)
+
 <!-- == Library, Authors & Affiliations (#430, build 15, LIBAUTHORS): authors-affiliations.md == -->
 
 - [Authors & Affiliations](authors-affiliations.md)

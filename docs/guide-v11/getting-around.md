@@ -4,7 +4,7 @@ You can reach every page from the rail down the left of the window, make the rai
 
 ### The rail
 
-The rail lists the pages: **Board**, **Library**, **Journals**, **Deadlines**, **Insights**, and **Import & Export**, with **Online**, **Settings** and **Help** at the bottom. Press **Ctrl+1** to **Ctrl+6** (**Command-1** to **Command-6** on a Mac) to open the pages in that order, and **Alt+Left** and **Alt+Right** (**Command-[** and **Command-]** on a Mac) to go back and forward. Double-click the logo or the PaperRoute name for **About PaperRoute**. **Help**, or **F1**, opens this guide beside the page (see **Help**, below).
+The rail lists the pages: **Board**, **Library**, **Journals**, **Deadlines**, **Insights**, and **Import & Export**, with **Online**, **Settings** and **Help** at the bottom. Press **Ctrl+1** to **Ctrl+6** (**Command-1** to **Command-6** on a Mac) to open the pages in that order, and **Alt+Left** and **Alt+Right** (**Command-[** and **Command-]** on a Mac) to go back and forward. Double-click the logo or the PaperRoute name for **About PaperRoute**. **Help**, or **F1**, opens this guide beside the page (see **Help**, below). All the keys are in [Keyboard shortcuts](keyboard.md).
 
 The page you are on is marked in the rail. A number beside **Deadlines** is how many items are overdue or due today.
 
