@@ -1,0 +1,45 @@
+## When something goes wrong
+
+PaperRoute is built to stop before it harms your library. This topic says what its warnings mean and what to do.
+
+### The computer warns when you first open PaperRoute
+
+PaperRoute is not code-signed, so Windows and macOS warn the first time. [Installing](installing.md) says what each one shows and how to open PaperRoute anyway. It also says what to do when nothing happens on Linux.
+
+### PaperRoute could not start
+
+A window names the file it could not read. Your files are still there. It offers only what can help:
+
+- **Use the Previous Save** opens your library as it was one save earlier. What you changed in the last save is not in it.
+- **Restore From Backup...** opens a backup you choose.
+- **Copy Details** copies what a bug report needs, and **Open Data Folder** opens the folder with your library.
+
+If the window says that another program is using a library file, nothing is damaged. Close that program, then start PaperRoute again. A program that syncs or backs up your files can be the one.
+
+If the window says that the library was created by a newer storage schema, a newer PaperRoute wrote it: install that version. An older one does not change a library it does not understand.
+
+### PaperRoute ran into a problem
+
+A window says so and keeps what you were doing. **Keep Working** goes back, so that you can save. **Close PaperRoute** closes it, and asks about unsaved changes first. **Copy Details** copies the report, and **Open Log Folder** opens the folder it is kept in. The report stays on this computer; nothing is sent.
+
+### Your changes were not saved
+
+If an error or the computer's shutdown closed PaperRoute before you saved a manuscript, PaperRoute keeps your changes. The next time it starts, it says that it closed before they were saved. Open them from there, look them over and choose **Save**; or discard them. A new manuscript that was never saved is not offered.
+
+If a save does not finish, for example because the disk is full, your changes stay on the page. Put right what the message names, then choose **Save** again.
+
+### A link does not open
+
+PaperRoute opens only web addresses that start with `http://` or `https://`. Check that the whole address is there.
+
+### A reminder did not appear
+
+Look at the [Deadlines](deadlines.md) page first: if the reminder is there, it is kept. Notifications are off until you switch them on under **Settings > Attention & reminders**, and they show when PaperRoute starts. The system may also hold them back, for example in a focus or do-not-disturb mode.
+
+### An online lookup finds nothing
+
+Check that **Work Offline** is off and that the service is switched on under **Settings > Online services**. A lookup that cannot reach its service says so; your library works without any of them.
+
+### Report a problem
+
+Open an issue on [PaperRoute's GitHub page](https://github.com/JUhalt/PaperRoute-Tracker/issues). Say what you did, what you expected and what happened, and add the text from **Copy Details** or from **Settings > Diagnostics**. Issues are public, so leave out titles, names and reviewers' words that should stay private.

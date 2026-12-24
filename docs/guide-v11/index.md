@@ -69,3 +69,7 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 <!-- == Submission packets (#428, build 13, PACKETS): packets.md == -->
 
 - [Submission packets](packets.md)
+
+<!-- == What the warnings mean and what to do (#439, build 24): troubleshooting.md == -->
+
+- [When something goes wrong](troubleshooting.md)
