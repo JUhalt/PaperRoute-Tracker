@@ -18,7 +18,7 @@
     no notice that stays, the list is hidden and out of the tree.
   -->
   <StackPanel>
-    <ItemsControl x:Name="StandingNotices" ItemsSource="{Binding StandingNotices}"
+    <ItemsControl x:Name="StandingNotices" AutomationProperties.Name="Notices" ItemsSource="{Binding StandingNotices}"
                   IsVisible="{Binding !!StandingNotices.Count}">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="notices:StandingNotice">
@@ -32,7 +32,7 @@
                   AutomationProperties.AccessibilityView="Control"
                   AutomationProperties.LiveSetting="Polite">
             <DockPanel>
-              <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Actions}">
+              <ItemsControl AutomationProperties.AccessibilityView="Raw" DockPanel.Dock="Right" ItemsSource="{Binding Actions}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
                     <StackPanel Orientation="Horizontal" Spacing="8" />

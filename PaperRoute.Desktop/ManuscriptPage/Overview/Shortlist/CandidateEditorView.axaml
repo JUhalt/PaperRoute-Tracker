@@ -71,7 +71,7 @@
                 <DataTemplate x:DataType="shortlist:CheckChoice">
                   <StackPanel>
                     <CheckBox Classes="shortlist-check" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=TwoWay}" />
-                    <ItemsControl Classes="shortlist-hints" ItemsSource="{Binding Hints}" IsVisible="{Binding HasHints}">
+                    <ItemsControl Classes="shortlist-hints" AutomationProperties.AccessibilityView="Raw" ItemsSource="{Binding Hints}" IsVisible="{Binding HasHints}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="shortlist:HintLine">
                           <Panel>
@@ -109,7 +109,7 @@
                 <DataTemplate x:DataType="shortlist:CheckChoice">
                   <StackPanel>
                     <CheckBox Classes="shortlist-check" Content="{Binding Text}" IsChecked="{Binding IsChecked, Mode=TwoWay}" />
-                    <ItemsControl Classes="shortlist-hints" ItemsSource="{Binding Hints}" IsVisible="{Binding HasHints}">
+                    <ItemsControl Classes="shortlist-hints" AutomationProperties.AccessibilityView="Raw" ItemsSource="{Binding Hints}" IsVisible="{Binding HasHints}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="shortlist:HintLine">
                           <Panel>

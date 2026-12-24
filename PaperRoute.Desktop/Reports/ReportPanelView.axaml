@@ -74,7 +74,7 @@
                       VerticalScrollBarVisibility="Auto"
                       AutomationProperties.Name="{Binding PreviewName}"
                       AutomationProperties.AutomationId="Report.Preview">
-          <ItemsControl x:Name="ReportBlocks" Classes="report-page"
+          <ItemsControl x:Name="ReportBlocks" AutomationProperties.AccessibilityView="Raw" Classes="report-page"
                         ItemsSource="{Binding Document.Blocks}"
                         Focusable="False" IsTabStop="False">
             <ItemsControl.DataTemplates>
@@ -90,7 +90,7 @@
                 </TextBlock>
               </DataTemplate>
               <DataTemplate x:DataType="rep:ReportSummary">
-                <ItemsControl Classes="report-summary" ItemsSource="{Binding Figures}"
+                <ItemsControl AutomationProperties.AccessibilityView="Raw" Classes="report-summary" ItemsSource="{Binding Figures}"
                               Focusable="False" IsTabStop="False">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
