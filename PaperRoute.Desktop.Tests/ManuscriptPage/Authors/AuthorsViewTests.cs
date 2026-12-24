@@ -160,6 +160,37 @@ public sealed class AuthorsViewTests : StorageCheckedTests
         Assert.IsTrue(opened, "The context-menu key did not open the row's menu.");
     }
 
+    // Enter held down on a row's more button opens its menu and moves nobody:
+    // the order of the authors is not left to how long a key was pressed.
+    [TestMethod]
+    public void AHeldEnterOnTheMoreButtonMovesNoAuthor()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = ThreeAuthors(session);
+
+        (string[] before, List<string> after) = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper);
+            string[] first = [.. Lines(window)];
+            Button more = Shown<Button>(window, "MoreButton")[1];
+            more.Focus(NavigationMethod.Tab);
+            var seen = new List<string>();
+            for (int i = 0; i < 6; i++)
+            {
+                window.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+                Dispatcher.UIThread.RunJobs();
+                seen.Add(string.Join(" | ", Lines(window)));
+            }
+
+            window.Window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            Dispatcher.UIThread.RunJobs();
+            more.Flyout!.Hide();
+            return (first, seen);
+        });
+
+        Assert.AreEqual(string.Join(Environment.NewLine, Enumerable.Repeat(string.Join(" | ", before), 6)), string.Join(Environment.NewLine, after));
+    }
+
     // A double-click on a row's line opens its editor, as today's list did.
     [TestMethod]
     public void ADoubleClickOnARowOpensItsEditor()
