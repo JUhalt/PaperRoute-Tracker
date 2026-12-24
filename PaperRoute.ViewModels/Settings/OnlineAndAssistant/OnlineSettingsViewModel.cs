@@ -294,9 +294,9 @@ public sealed partial class OnlineSettingsViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(states);
         _storedKnown = true;
         _endpointKeyOrigin = states.ServerOrigin ?? string.Empty;
-        OpenAlexKey.ShowStored(states.OpenAlex);
-        ClaudeKey.ShowStored(states.Claude);
-        ServerKey.ShowStored(states.Server);
+        OpenAlexKey.ShowStored(states.OpenAlex, states.OpenAlexUnread);
+        ClaudeKey.ShowStored(states.Claude, states.ClaudeUnread);
+        ServerKey.ShowStored(states.Server, states.ServerUnread);
         Refresh();
     }
 
@@ -392,7 +392,7 @@ public sealed partial class OnlineSettingsViewModel : ObservableObject
         {
             assistant.EndpointKeyOrigin = OnlineAccess.OriginOf(OnlineAccess.ParseAssistantEndpoint(assistant.Endpoint));
         }
-        else if (_storedKnown && !ServerKey.WillHaveKey)
+        else if (_storedKnown && !ServerKey.HasKeyToRemove)
         {
             assistant.EndpointKeyOrigin = string.Empty;
         }

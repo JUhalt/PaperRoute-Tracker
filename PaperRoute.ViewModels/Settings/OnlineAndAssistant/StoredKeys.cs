@@ -31,7 +31,7 @@ public sealed class StoredKeys : IStoredKeys
     public Task<StoredKeyStates> ReadAsync()
     {
         ProtectedKeyStore store = OnlineAccess.KeyStore();
-        return Task.Run(() => new StoredKeyStates(Has(store, OpenAlex), Has(store, Claude), Has(store, Server), OriginOf(store, Server)));
+        return Task.Run(() => Read(store));
     }
 
     public Task KeepAsync(string name, string key)
@@ -52,7 +52,19 @@ public sealed class StoredKeys : IStoredKeys
         return Task.Run(() => store.Remove(name));
     }
 
-    // A key file that cannot be read is no key (SettingsForm.vb:1637-1647).
+    private static StoredKeyStates Read(ProtectedKeyStore store)
+    {
+        var states = new StoredKeyStates(Has(store, OpenAlex), Has(store, Claude), Has(store, Server), OriginOf(store, Server));
+        return states with
+        {
+            OpenAlexUnread = !states.OpenAlex && store.HasFile(OpenAlex),
+            ClaudeUnread = !states.Claude && store.HasFile(Claude),
+            ServerUnread = !states.Server && store.HasFile(Server),
+        };
+    }
+
+    // A key file that cannot be read holds no key to send
+    // (SettingsForm.vb:1637-1647); Read says that the file is there.
     private static bool Has(ProtectedKeyStore store, string name)
     {
         try

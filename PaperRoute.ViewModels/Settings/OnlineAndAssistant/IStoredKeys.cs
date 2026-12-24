@@ -7,6 +7,14 @@ namespace PaperRoute.ViewModels.Settings.OnlineAndAssistant;
 public sealed record StoredKeyStates(bool OpenAlex, bool Claude, bool Server, string ServerOrigin)
 {
     public static StoredKeyStates None { get; } = new(false, false, false, string.Empty);
+
+    // A key that is kept but cannot be read now: a locked keyring, or a key
+    // kept by another account. No lookup can send it.
+    public bool OpenAlexUnread { get; init; }
+
+    public bool ClaudeUnread { get; init; }
+
+    public bool ServerUnread { get; init; }
 }
 
 // The stored keys as the Settings page uses them: read which are stored,

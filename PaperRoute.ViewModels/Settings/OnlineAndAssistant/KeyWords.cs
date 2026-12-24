@@ -32,6 +32,10 @@ public sealed record KeyWords(
     public const string Added = "Added";
     public const string NotAdded = "Not added";
 
+    // A key is kept but cannot be read now. 1.0 says "Not added" there; on
+    // Linux and macOS a locked keyring makes it an everyday case.
+    public const string CannotBeRead = "Added, but PaperRoute can't read it now";
+
     // Today's hints (ApiKeyForm.HintFor, :191-200).
     public const string OneWordHint = "A key is one word, without spaces, line breaks, or accented letters.";
 

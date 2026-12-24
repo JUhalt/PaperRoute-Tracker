@@ -28,7 +28,7 @@
       <Button x:Name="RemoveKeyButton"
               Content="{Binding Words.RemoveText}"
               Command="{Binding RemoveCommand}"
-              IsVisible="{Binding WillHaveKey}"
+              IsVisible="{Binding HasKeyToRemove}"
               AutomationProperties.AutomationId="{Binding RemoveId}"
               AutomationProperties.HelpText="{Binding StatusText}" />
     </StackPanel>
