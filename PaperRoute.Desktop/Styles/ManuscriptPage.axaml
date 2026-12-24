@@ -488,7 +488,11 @@
   <Style Selector="ComboBox.versions-box">
     <Setter Property="Margin" Value="0,0,0,8" />
   </Style>
-  <!-- The storage choices: as Settings' radio buttons, the window text in every state. -->
+  <!-- The storage choices: as Settings' radio buttons, the window text in every state;
+       a long one wraps in a narrow window (#602). -->
+  <Style Selector="RadioButton.versions-choice /template/ ContentPresenter">
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
   <Style Selector="RadioButton.versions-choice, RadioButton.versions-choice:checked, RadioButton.versions-choice:unchecked">
     <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />

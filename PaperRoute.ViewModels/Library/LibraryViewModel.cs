@@ -16,7 +16,9 @@ namespace PaperRoute.ViewModels.Library;
 // Each visit begins as a new page did (BeginLibraryVisit, :1392-1471): on
 // the Manuscripts view, the filter empty, every manuscript in the library's
 // order with no column sorted, no row selected, the table at its top (the
-// view scrolls it on VisitStarted). While the page shows, a change of the
+// view scrolls it on VisitStarted). Only the visit after a manuscript was
+// opened from the table selects that manuscript's row, so that a person who
+// goes back is where they were (#602). While the page shows, a change of the
 // library fills the table again (RefreshOpenPage, :1917-1929), keeping the
 // filter, the sort and the selected manuscript's row. The filter waits 200 ms
 // after the last change (libraryFilterDebounceTimer, :67, 1514-1518) on a
@@ -222,14 +224,18 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
         SelectedRow = selected;
     }
 
+    // The manuscript last opened from the table, until the next fill has
+    // selected its row.
+    private Guid? _opened;
+
     // Opens a row's manuscript (OpenLibraryRow, :1906-1914): Enter on the
     // selected row, or a double-click on any row.
     [RelayCommand]
     private async Task OpenAsync(LibraryRowViewModel? row)
     {
-        if (row is not null)
+        if (row is not null && await _navigator.GoAsync(new PageRequest(PageKey.Manuscript, row.Id)))
         {
-            await _navigator.GoAsync(new PageRequest(PageKey.Manuscript, row.Id));
+            _opened = row.Id;
         }
     }
 
@@ -346,7 +352,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
 
         IReadOnlyList<LibraryRowViewModel> rows = Sorted(listed);
         Rows = rows;
-        SelectedRow = selected is null ? null : rows.FirstOrDefault(row => ReferenceEquals(row.Manuscript, selected));
+        SelectedRow = _opened is { } opened
+            ? rows.FirstOrDefault(row => row.Id == opened)
+            : selected is null ? null : rows.FirstOrDefault(row => ReferenceEquals(row.Manuscript, selected));
+        _opened = null;
         ManuscriptsTab.TabCount = Count(library.Count);
         EmptyMessage = rows.Count > 0
             ? string.Empty

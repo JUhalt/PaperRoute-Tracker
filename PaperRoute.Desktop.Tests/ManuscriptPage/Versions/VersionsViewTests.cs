@@ -322,6 +322,40 @@ public sealed class VersionsViewTests : StorageCheckedTests
         Assert.IsGreaterThanOrEqualTo(1, wrapped, "The long label did not take a second line.");
     }
 
+    // The storage choices keep every word in a narrow window, on a second line
+    // where they need one (#602: the first one lost its end at 1000 and at 1141).
+    [TestMethod]
+    [DataRow(960)]
+    [DataRow(1141)]
+    public void EachStorageChoiceShowsEveryWord(int width)
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = VersionsSurfaces.Paper(session);
+        string[] problems = Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper, ThemeVariant.Light, width, 717);
+            window.Click(window.Part<Button>("EditDetails"));
+            var found = new List<string>();
+            foreach (string name in new[] { "ManagedChoice", "LinkedChoice", "MetadataChoice" })
+            {
+                RadioButton choice = window.Part<RadioButton>(name);
+                TextBlock text = choice.GetVisualDescendants().OfType<TextBlock>().Single();
+                var field = (Control)choice.Parent!;
+                double end = text.TranslatePoint(new Point(text.TextLayout.WidthIncludingTrailingWhitespace, 0), field)?.X ?? double.PositiveInfinity;
+                if (end > field.Bounds.Width + 0.5)
+                {
+                    found.Add($"\"{text.Text}\" ends at {end:0} in {field.Bounds.Width:0}.");
+                }
+            }
+
+            Easing.WaitUntilSteady(window.Window);
+            Pictures.Save(window.Window, $"page-manuscript-versions-storage-{width}", TestContext);
+            return found.ToArray();
+        });
+
+        Assert.IsEmpty(problems, string.Join(" ", problems));
+    }
+
     // The edit mode's fields, in today's order, and its two buttons.
     private static readonly string[] EditorParts =
     [

@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -203,6 +204,65 @@ public sealed class LibraryViewTests : StorageCheckedTests
             Assert.IsInstanceOfType<ManuscriptEditorViewModel>(window.Shell.CurrentPage);
             return true;
         });
+    }
+
+    // Back from a manuscript opened with Enter, by history or by the rail: its
+    // row is selected and shown and has the keyboard with its focus ring, so
+    // the arrows go on from it (#602: the keyboard was on another row, and none
+    // was selected). A later visit that no opening came before selects the
+    // first row for a keyboard in the table.
+    [TestMethod]
+    [DataRow(0, true)]
+    [DataRow(2, true)]
+    [DataRow(2, false)]
+    [DataRow(40, true)]
+    public void ComingBackFromAManuscriptIsOnItsRow(int place, bool byHistory)
+    {
+        using var session = new MemorySession([.. Enumerable.Range(1, 60).Select(number => Papers.Paper($"Paper {number:00}"))], Papers.Today);
+        Headless.Run(() =>
+        {
+            using BoardWindow window = BoardWindow.Show(session);
+            LibraryView view = ShowLibrary(window);
+            var page = (LibraryViewModel)view.DataContext!;
+            ListBox table = Find<ListBox>(view, "ManuscriptTable");
+            table.ScrollIntoView(place);
+            page.SelectedRow = page.Rows[place];
+            Dispatcher.UIThread.RunJobs();
+            ((ListBoxItem)table.ContainerFromIndex(place)!).Focus(NavigationMethod.Tab);
+            Guid opened = page.Rows[place].Id;
+            window.Press(Key.Enter);
+            Dispatcher.UIThread.RunJobs();
+            Assert.AreEqual(new PageRequest(PageKey.Manuscript, opened), window.Shell.Navigator.Current, "Enter opened the manuscript.");
+
+            Task<bool> back = byHistory ? window.Shell.Navigator.GoBackAsync() : window.Shell.Navigator.GoAsync(new PageRequest(PageKey.Library));
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsTrue(back.IsCompletedSuccessfully && back.Result, "The Library shows again.");
+            AssertKeyboardOn(window, page, table, place);
+            Assert.IsTrue(((ListBoxItem)window.Focused()!).Classes.Contains(":focus-visible"), "With its focus ring, as before the opening.");
+            window.Press(Key.Down);
+            Assert.AreSame(page.Rows[place + 1], page.SelectedRow, "Down goes on from the manuscript that was opened.");
+
+            Assert.IsTrue(Done(window.Shell.Navigator.GoAsync(new PageRequest(PageKey.Board))));
+            Assert.IsTrue(Done(window.Shell.Navigator.GoAsync(new PageRequest(PageKey.Library))));
+            AssertKeyboardOn(window, page, table, 0);
+            return true;
+        });
+    }
+
+    private static bool Done(Task<bool> step)
+    {
+        Dispatcher.UIThread.RunJobs();
+        return step.IsCompletedSuccessfully && step.Result;
+    }
+
+    private static void AssertKeyboardOn(BoardWindow window, LibraryViewModel page, ListBox table, int place)
+    {
+        Assert.AreSame(page.Rows[place], page.SelectedRow, $"Row {place} is selected.");
+        var focused = window.Focused() as ListBoxItem;
+        Assert.IsNotNull(focused, "The keyboard is on a row.");
+        Assert.AreSame(page.SelectedRow, focused.DataContext, "The keyboard is on the selected row.");
+        double top = focused.TranslatePoint(default, table)?.Y ?? double.NaN;
+        Assert.IsTrue(top >= -0.5 && top + focused.Bounds.Height <= table.Bounds.Height + 0.5, $"The row is in sight ({top:0} of {table.Bounds.Height:0}).");
     }
 
     // A double-click on a row opens its manuscript (:1724-1727).
