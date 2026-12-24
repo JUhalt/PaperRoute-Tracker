@@ -960,9 +960,10 @@ jobs:
   trial-macos:
     name: Avalonia Board trial (macOS, ${{ matrix.machine }})
     runs-on: ${{ matrix.runner }}
-    # More than the steps' limits added up (342 minutes), so that a step that
-    # runs out of time is recorded and the job goes on to its summary.
-    timeout-minutes: 347
+    # More than the steps' limits added up (357 minutes), so that a step that
+    # runs out of time is recorded and the job goes on to its summary. 360 is
+    # the most a GitHub-hosted runner allows.
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix:
@@ -1103,13 +1104,14 @@ jobs:
       # Manual, counted as the core's are. The view tests' pictures go into
       # the artifact. The time limit leaves room for a slow Intel runner and
       # for a suite that grows with every page: 2472 tests took 32 minutes on
-      # one, and a run of some more was cut off at 35 without a result. A test
-      # that hangs is stopped after 5 minutes by --blame-hang-timeout.
+      # one, and a run of some more was cut off at 35 without a result. 3122
+      # tests take 50 minutes there and took 81 on a slow one. A test that
+      # hangs is stopped after 5 minutes by --blame-hang-timeout.
       - name: Run trial tests
         id: trial_tests
         if: steps.build.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 75
+        timeout-minutes: 90
         shell: pwsh
         env:
           PAPERROUTE_TRIAL_PICTURES: ${{ github.workspace }}/TestResults/macos/pictures

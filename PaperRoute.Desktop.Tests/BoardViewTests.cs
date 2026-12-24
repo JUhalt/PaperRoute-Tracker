@@ -681,14 +681,16 @@ public sealed class BoardViewTests : StorageCheckedTests
     // The search box (r1 2.4) through the real TextBox: typing reaches the
     // view model at once, each key restarts the app's 200 ms wait
     // (Form1.vb BoardSearchTextChanged), and the Board renders once, the
-    // wait after the last key.
+    // wait after the last key. A run in which the machine stalled for longer
+    // than the wait shows nothing either way, so it is done again, twice at
+    // most: one such stall, of 201 ms, failed a run on GitHub.
     [TestMethod]
     public void TypingInTheSearchBoxRendersOnceAfterTheWait()
     {
         using DiskLibrarySession session = OpenExample();
         var gap = TimeSpan.FromMilliseconds(120);
 
-        (string text, int beforeLastKey, long lastKeyAt, int afterWait, long waited, string tab, string keys, long longest) = Headless.Run(() =>
+        (string Text, int BeforeLastKey, long LastKeyAt, int AfterWait, long Waited, string Tab, string Keys, long Longest) TypeThreeKeys() => Headless.Run(() =>
         {
             using BoardWindow board = BoardWindow.Show(session);
             board.Find<TextBox>("SearchBox").Focus(NavigationMethod.Tab);
@@ -753,6 +755,13 @@ public sealed class BoardViewTests : StorageCheckedTests
             return (board.Board.SearchText, beforeLastKey, lastKeyAt, board.Board.RenderCount - start, waited, board.Board.Shelves[0].TabText, keys, longest);
         });
 
+        (string text, int beforeLastKey, long lastKeyAt, int afterWait, long waited, string tab, string keys, long longest) = TypeThreeKeys();
+        for (int again = 1; again < 3 && longest >= (long)BoardViewModel.SearchDelay.TotalMilliseconds; again++)
+        {
+            TestContext.WriteLine($"The runner stalled for {longest} ms ({keys}): typed again.");
+            (text, beforeLastKey, lastKeyAt, afterWait, waited, tab, keys, longest) = TypeThreeKeys();
+        }
+
         TestContext.WriteLine($"{keys}. Longest from one key's start to the next key's end: {longest} ms.");
         TestContext.WriteLine($"Last key {lastKeyAt} ms after the first; the render came {waited} ms after the last key.");
         Assert.AreEqual("mem", text, "The typed text reached the view model.");
@@ -760,7 +769,7 @@ public sealed class BoardViewTests : StorageCheckedTests
         Assert.IsLessThan(
             (long)BoardViewModel.SearchDelay.TotalMilliseconds,
             longest,
-            $"The runner stalled: {longest} ms passed from one key's start to the next key's end, more than the app's wait, so this run cannot show that a key restarts it ({keys}).");
+            $"The runner stalled three times: {longest} ms passed from one key's start to the next key's end, more than the app's wait, so this run cannot show that a key restarts it ({keys}).");
         Assert.AreEqual(0, beforeLastKey, $"No render {lastKeyAt} ms after the first key: each key restarts the wait.");
         Assert.AreEqual(1, afterWait, "One render after the wait, for three keys.");
 
