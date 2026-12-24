@@ -259,11 +259,14 @@ public sealed partial class OverviewSection
 
     partial void ProblemsOfNewManuscript(List<FieldProblem> found)
     {
-        if (HasTypedDeadlineDate && DeadlineDateTyped.IsRefused)
+        if (HasRefusedDate())
         {
             found.Add(new FieldProblem(DeadlineDateField, DeadlineDateTyped.ShowProblem()));
         }
     }
+
+    // A new manuscript's first deadline is the page's one date in no editor.
+    public bool HasRefusedDate() => HasTypedDeadlineDate && DeadlineDateTyped.IsRefused;
 
     private bool HasTypedDeadlineDate => _remindMe && _deadlineDateTyped?.DiffersFrom(_deadlineDate) == true;
 

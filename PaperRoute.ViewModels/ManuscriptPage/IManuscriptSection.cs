@@ -64,6 +64,10 @@ public interface IManuscriptSection
     // stops Save so keeps this default.
     bool HasUnkeptInput() => false;
 
+    // A date typed on the page itself, in no editor, that is no date. Save
+    // stops at it (Problems), and the bar asks for it.
+    bool HasRefusedDate() => false;
+
     // Pending input began or ended.
     event EventHandler? PendingChanged;
 

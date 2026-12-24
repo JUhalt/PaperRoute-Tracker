@@ -228,6 +228,39 @@ public sealed class NewManuscriptModelTests : StorageCheckedTests
         Assert.IsEmpty(session.Manuscripts.Single().Reminders);
     }
 
+    // A first deadline typed as something that is no date stops Save, so the
+    // bar asks for the date instead of promising to keep it; a date typed
+    // over it, or no reminder, gives the promise back, and Save keeps it.
+    [TestMethod]
+    public async Task TheBarAsksForADateItCannotRead()
+    {
+        var session = new NewPageSession(Papers.Paper("A Study Already Saved"));
+        NewPageShell shell = await NewPageShell.Start(session);
+        ManuscriptEditorViewModel page = await shell.Add();
+        OverviewSection overview = shell.Overview;
+        overview.TitleText.Text = "A Study With a Deadline";
+        overview.RemindMe = true;
+        Assert.AreEqual(ManuscriptEditorViewModel.EditedHint, page.SaveBarHint);
+
+        overview.DeadlineDateTyped.Type("after the holidays");
+
+        Assert.IsTrue(page.ShowsSaveBar);
+        Assert.AreEqual(ManuscriptEditorViewModel.RefusedDateHint, page.SaveBarHint, "The bar promises to keep a date Save stops at.");
+        Assert.IsFalse(await page.SaveAsync(), "Save kept a date that is none.");
+        Assert.AreEqual(0, session.Store.Writes);
+        Assert.AreEqual(ManuscriptEditorViewModel.RefusedDateHint, page.SaveBarHint);
+
+        overview.RemindMe = false;
+        Assert.AreEqual(ManuscriptEditorViewModel.EditedHint, page.SaveBarHint, "With no reminder there is no date to correct.");
+        overview.RemindMe = true;
+        Assert.AreEqual(ManuscriptEditorViewModel.RefusedDateHint, page.SaveBarHint);
+
+        overview.DeadlineDateTyped.Type("10/12/2026");
+        Assert.AreEqual(ManuscriptEditorViewModel.EditedHint, page.SaveBarHint, "The bar still asks for a date that is there.");
+        Assert.IsTrue(await page.SaveAsync());
+        Assert.AreEqual(1, session.Store.Writes);
+    }
+
     // Discard returns to an empty new page and writes nothing.
     [TestMethod]
     public async Task DiscardLeavesAnEmptyNewPageAndWritesNothing()
