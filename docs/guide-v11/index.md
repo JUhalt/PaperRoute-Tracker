@@ -15,6 +15,10 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 <!-- == Installing (#437, NOTES): installing.md == -->
 - [Installing](installing.md)
 
+<!-- == Where the library is, its copies, and moving it (#439, build 24): library-files.md == -->
+
+- [Your library and its files](library-files.md)
+
 <!-- == Journals (#431, build 16, JOURNALS): journals.md == -->
 
 - [Journals](journals.md)
