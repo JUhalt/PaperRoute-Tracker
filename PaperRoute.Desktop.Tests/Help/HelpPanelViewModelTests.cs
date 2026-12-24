@@ -1,10 +1,13 @@
 using CommunityToolkit.Mvvm.Input;
 using ManuscriptPipeline.Models;
 using PaperRoute.Desktop.Tests.Board;
+using PaperRoute.Desktop.Tests.ManuscriptPage.Authors;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Help;
 using PaperRoute.ViewModels.Library;
 using PaperRoute.ViewModels.ManuscriptPage;
+using PaperRoute.ViewModels.ManuscriptPage.Readiness;
+using PaperRoute.ViewModels.ManuscriptPage.Readiness.Packets;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions;
 using PaperRoute.ViewModels.Settings;
 using PaperRoute.ViewModels.Shell;
@@ -232,6 +235,38 @@ public sealed class HelpPanelViewModelTests
             "Manuscript, Route: manuscript-page.md#route, open at manuscript-page.md",
         ];
         Assert.AreEqual(string.Join(Environment.NewLine, expected), string.Join(Environment.NewLine, rows));
+    }
+
+    // Readiness and packets share one section of the manuscript page: help is
+    // about packets while one is open, or while one version's are shown.
+    [TestMethod]
+    public void HelpIsAboutPacketsWhileAPacketIsOpen()
+    {
+        Manuscript paper = Papers.Paper("Only paper");
+        paper.Versions.Add(new ManuscriptVersion { Label = "First draft" });
+        var session = new AuthorsTestSession([paper], new AuthorLibraryData());
+        string files = Headless.Run(() =>
+        {
+            ShellViewModel shell = App.CreateShell(session);
+            Assert.IsTrue(shell.Navigator.GoAsync(new PageRequest(PageKey.Manuscript, paper.Id, ReadinessSection.SectionKey)).GetAwaiter().GetResult());
+            var page = (ManuscriptEditorViewModel)shell.CurrentPage;
+            PacketsList packets = page.Sections.OfType<ReadinessSection>().Single().Packets;
+            var found = new List<string>();
+            void Ask() => found.Add(HelpPlaces.For(shell.CurrentPage, shell.Navigator.Current?.Page).File);
+
+            Ask();
+            packets.NewPacketCommand.Execute(null);
+            Assert.IsTrue(packets.IsEditingPacket, "No new packet was opened: " + packets.WhyNoWrite + packets.Message);
+            Ask();
+            packets.Editor!.CancelCommand.Execute(null);
+            Ask();
+            page.ShowPackets(new PacketScope(VersionId: paper.Versions[0].Id));
+            Ask();
+            packets.ShowAllCommand.Execute(null);
+            Ask();
+            return string.Join(" ", found);
+        });
+        Assert.AreEqual("readiness.md packets.md readiness.md packets.md readiness.md", files);
     }
 
     private HelpPanelViewModel Panel() => new(() => s_guide, address =>

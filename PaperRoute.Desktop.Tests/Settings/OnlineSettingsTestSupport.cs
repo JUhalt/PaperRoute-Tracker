@@ -44,6 +44,9 @@ internal sealed class MemoryStoredKeys : IStoredKeys
 
     public List<string> Calls { get; } = [];
 
+    // The names of keys that are held and cannot be read now.
+    public HashSet<string> Unread { get; } = new(StringComparer.Ordinal);
+
     public bool Has(string name) => _held.ContainsKey(name);
 
     public string KeyOf(string name) => _held.TryGetValue(name, out (string Origin, string Key) held) ? held.Key : string.Empty;
@@ -60,7 +63,12 @@ internal sealed class MemoryStoredKeys : IStoredKeys
     {
         Calls.Add("read");
         await Asked.ConfigureAwait(false);
-        return new StoredKeyStates(Has(StoredKeys.OpenAlex), Has(StoredKeys.Claude), Has(StoredKeys.Server), OriginOf(StoredKeys.Server));
+        return new StoredKeyStates(Reads(StoredKeys.OpenAlex), Reads(StoredKeys.Claude), Reads(StoredKeys.Server), Reads(StoredKeys.Server) ? OriginOf(StoredKeys.Server) : string.Empty)
+        {
+            OpenAlexUnread = Has(StoredKeys.OpenAlex) && !Reads(StoredKeys.OpenAlex),
+            ClaudeUnread = Has(StoredKeys.Claude) && !Reads(StoredKeys.Claude),
+            ServerUnread = Has(StoredKeys.Server) && !Reads(StoredKeys.Server),
+        };
     }
 
     public Task KeepAsync(string name, string key) => Add("save " + name, name, string.Empty, key);
@@ -79,6 +87,8 @@ internal sealed class MemoryStoredKeys : IStoredKeys
         return Task.CompletedTask;
     }
 
+    private bool Reads(string name) => Has(name) && !Unread.Contains(name);
+
     private Task Add(string call, string name, string origin, string key)
     {
         Calls.Add(call);
@@ -88,6 +98,7 @@ internal sealed class MemoryStoredKeys : IStoredKeys
         }
 
         _held[name] = (origin, key);
+        Unread.Remove(name);
         return Task.CompletedTask;
     }
 }

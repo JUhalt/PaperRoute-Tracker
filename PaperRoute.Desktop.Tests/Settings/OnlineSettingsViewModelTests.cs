@@ -1080,6 +1080,53 @@ public sealed class OnlineSettingsViewModelTests : KeyStoreDoubleTests
         Assert.AreEqual("Added", online.ServerKey.StatusText);
     }
 
+    // A key that is kept but cannot be read now (a locked keyring) is not
+    // "Not added": the row says so, and offers Replace and Remove. A save of
+    // something else leaves it, and the address it was added for, alone.
+    [TestMethod]
+    public void AKeyThatCannotBeReadSaysSoAndIsLeftAlone()
+    {
+        var settings = new AppSettings();
+        settings.OnlineServices.Assistant.Enabled = true;
+        settings.OnlineServices.Assistant.Provider = AssistantProvider.Compatible;
+        settings.OnlineServices.Assistant.Endpoint = Here;
+        settings.OnlineServices.Assistant.EndpointModel = "llama3.1";
+        settings.OnlineServices.Assistant.EndpointKeyOrigin = HereOrigin;
+        var session = new SettingsSession(settings);
+        MemoryStoredKeys keys = new MemoryStoredKeys().Holding(StoredKeys.Server, MadeUpKeys.Server, HereOrigin).Holding(StoredKeys.OpenAlex, MadeUpKeys.OpenAlex);
+        keys.Unread.UnionWith([StoredKeys.Server, StoredKeys.OpenAlex]);
+        var harness = new OnlineSettingsHarness(session, keys);
+        OnlineSettingsViewModel online = harness.Online;
+        Assert.AreEqual("Added, but PaperRoute can't read it now: Replace Server Key...", online.ServerKey.StatusText + ": " + online.ServerKey.AddText);
+        Assert.AreEqual("Added, but PaperRoute can't read it now: Replace Key...", online.OpenAlexKey.StatusText + ": " + online.OpenAlexKey.AddText);
+        Assert.IsTrue(online.ServerKey.HasKeyToRemove && !online.ServerKey.WillHaveKey, "A key that cannot be read counts as one that can be sent.");
+        Assert.IsFalse(harness.Page.IsEdited);
+
+        // Something else is saved: both keys and the address stay.
+        online.Services[1].IsOn = false;
+        harness.Save();
+        Assert.HasCount(1, session.Saves);
+        Assert.IsTrue(keys.Has(StoredKeys.Server) && keys.Has(StoredKeys.OpenAlex), "A save of something else removed a key.");
+        Assert.AreEqual(HereOrigin, session.Settings.OnlineServices.Assistant.EndpointKeyOrigin, "A save of something else forgot the key's address.");
+
+        // Remove, then Discard, then Remove and Save.
+        online.ServerKey.RemoveCommand.Execute(null);
+        Assert.AreEqual("Will be removed when you save: Add Server Key...", online.ServerKey.StatusText + ": " + online.ServerKey.AddText);
+        harness.Page.DiscardCommand.Execute(null);
+        Assert.AreEqual(KeyWords.CannotBeRead, online.ServerKey.StatusText);
+        online.ServerKey.RemoveCommand.Execute(null);
+        harness.Save();
+        Assert.IsFalse(keys.Has(StoredKeys.Server), "The key was not removed.");
+        Assert.AreEqual("Not added", online.ServerKey.StatusText);
+        Assert.AreEqual(string.Empty, session.Settings.OnlineServices.Assistant.EndpointKeyOrigin);
+
+        // Replace: the new key can be read.
+        OnlineSettingsHarness.Add(online.OpenAlexKey, MadeUpKeys.OpenAlexAgain);
+        harness.Save();
+        Assert.AreEqual(MadeUpKeys.OpenAlexAgain, keys.KeyOf(StoredKeys.OpenAlex));
+        Assert.AreEqual("Added", online.OpenAlexKey.StatusText);
+    }
+
     // A library that cannot save its settings changes no key and says why on
     // both tabs: a snapshot's fields can be edited, and Save says it saved
     // nothing; a person's own library that is read-only cannot be saved at all.
