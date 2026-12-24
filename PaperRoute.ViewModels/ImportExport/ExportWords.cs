@@ -101,6 +101,9 @@ public static class ExportWords
         formatName + " export complete. " + count.ToString(CultureInfo.CurrentCulture) +
         (count == 1 ? " manuscript exported." : " manuscripts exported.");
 
+    // While the workbook is written.
+    public const string ExportingLibrary = "Exporting the library to Excel...";
+
     // "Your PaperRoute library was exported successfully. 3 manuscripts. <path>. Note: ..." (Form1.vb:4074-4090).
     public static string LibraryExported(int count, string path) =>
         ExcelExported + " " + count.ToString(CultureInfo.CurrentCulture) + (count == 1 ? " manuscript. " : " manuscripts. ") +

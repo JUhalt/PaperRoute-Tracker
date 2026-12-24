@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using ManuscriptPipeline.Models;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.TestFixtures;
+using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.ManuscriptPage.Versions;
 using PaperRoute.ViewModels.Session;
@@ -354,6 +355,34 @@ public sealed class VersionsViewTests : StorageCheckedTests
         });
 
         Assert.IsEmpty(problems, string.Join(" ", problems));
+    }
+
+    // The bar's longest sentence shows every word in a
+    // narrow window, on a second line where it needs one (#602: it lost its end
+    // at 1141 wide).
+    [TestMethod]
+    [DataRow(960)]
+    [DataRow(1141)]
+    public void TheUnsavedChangesBarShowsItsWholeSentence(int width)
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = VersionsSurfaces.Paper(session);
+        Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, paper, ThemeVariant.Light, width, 717);
+            window.Click(window.Part<Button>("EditDetails"));
+            window.Part<TextBox>("LabelBox").Text = "Another label";
+            Easing.WaitUntilSteady(window.Window);
+            TextBlock hint = window.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "SaveHint");
+            Assert.IsTrue(hint.IsEffectivelyVisible, "The bar shows.");
+            Assert.AreEqual(ManuscriptEditorViewModel.EditedHint, hint.Text);
+            hint.SetCurrentValue(TextBlock.TextProperty, ManuscriptEditorViewModel.UnkeptHint);
+            Easing.WaitUntilSteady(window.Window);
+            Assert.IsFalse(hint.TextLayout.TextLines.Any(line => line.HasCollapsed), "No word is cut.");
+            Assert.IsLessThanOrEqualTo(hint.Bounds.Width + 0.5, hint.TextLayout.WidthIncludingTrailingWhitespace, "The sentence stays inside its place.");
+            Assert.IsLessThanOrEqualTo(hint.Bounds.Height + 0.5, hint.TextLayout.Height, "Every line is in sight.");
+            Pictures.Save(window.Window, $"page-manuscript-save-bar-editor-{width}", TestContext);
+        });
     }
 
     // The edit mode's fields, in today's order, and its two buttons.

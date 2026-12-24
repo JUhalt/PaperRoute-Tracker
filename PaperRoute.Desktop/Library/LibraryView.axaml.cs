@@ -207,11 +207,24 @@ public partial class LibraryView : UserControl
         }
     }
 
-    // Enter opens the selected row's manuscript, before the list box takes
-    // the key.
+    // Enter opens the manuscript of the row that has the keyboard, else of the
+    // selected one, before the list box takes the key. The arrows select as
+    // they move; a screen reader can put the keyboard on a row that is not
+    // selected (#602).
     private void OnTableKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && _page is { } page && page.SelectedRow is not null)
+        if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None || _page is not { } page)
+        {
+            return;
+        }
+
+        var focused = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext as LibraryRowViewModel;
+        if (focused is not null && !ReferenceEquals(focused, page.SelectedRow))
+        {
+            page.SelectedRow = focused;
+        }
+
+        if (page.SelectedRow is not null)
         {
             e.Handled = true;
             page.OpenSelectedCommand.Execute(null);
