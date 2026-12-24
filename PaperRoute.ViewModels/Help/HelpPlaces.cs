@@ -48,7 +48,7 @@ public static class HelpPlaces
 
     public static readonly HelpPlace ManuscriptVersions = new("manuscript-page.md", "versions");
 
-    public static readonly HelpPlace ManuscriptSubmissions = new("manuscript-page.md", "submissions");
+    public static readonly HelpPlace ManuscriptSubmissions = new("submissions.md");
 
     public static readonly HelpPlace ReviewerResponses = new("reviewer-responses.md");
 

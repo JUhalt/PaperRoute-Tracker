@@ -34,6 +34,10 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 
 <!-- == Settings, About and Diagnostics (#435, build 20, ABOUTDIAG): in settings.md == -->
 
+<!-- == Submissions and decisions (#427, build 12): submissions.md == -->
+
+- [Submissions and decisions](submissions.md)
+
 <!-- == Reviewer Responses (#427, build 12, REVIEWS): reviewer-responses.md == -->
 
 - [Reviewer Responses](reviewer-responses.md)

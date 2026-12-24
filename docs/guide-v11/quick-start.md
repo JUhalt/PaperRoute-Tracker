@@ -6,7 +6,7 @@ If you only read one topic, read this one. It takes a manuscript from your first
 2. Give the manuscript a title and the stage that best matches reality, **Idea** or **Draft**, and choose **Save**.
 3. Open the manuscript from its card to add a target journal, its authors, links and tags. [The manuscript page](manuscript-page.md) says what is where.
 4. Before you submit, record the exact file in **Versions**, work through the journal's checklist in [Readiness](readiness.md), and put the files you intend to send in a [submission packet](packets.md).
-5. When you submit the paper, choose **Record Submission...** in the manuscript's **Submissions** section and enter the journal and the date. Add the journal's manuscript ID, its portal and a follow-up date if you have them.
+5. When you submit the paper, choose **Record Submission...** in the manuscript's **Submissions** section and enter the journal and the date. Add the journal's manuscript ID, its portal and a follow-up date if you have them. [Submissions and decisions](submissions.md) has the steps.
 6. Choose **Save** in the **Unsaved changes** bar, or press **Ctrl+S** (**Command-S** on a Mac). Nothing you do on the manuscript page is kept until you do.
 7. When the journal responds, open that submission and record the decision under **Editorial History**. A decision that asks for a revision can carry a deadline.
 8. Track the reviewers' comments, what you will do about each and your replies under [Reviewer Responses](reviewer-responses.md). Keep the letters and the revised files under [Correspondence & Files](correspondence.md).

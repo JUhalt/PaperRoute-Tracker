@@ -54,7 +54,7 @@ Submissions lists each time the manuscript went to a journal. Choose **Record Su
 
 Select a submission to see its details under three tabs:
 
-- **Editorial History**: the journal's decisions. **+ Add Decision** records one; the manuscript's stage follows it. A decision that asks for a revision can carry a deadline.
+- **Editorial History**: the journal's decisions. **+ Add Decision** records one; the manuscript's stage follows it. A decision that asks for a revision can carry a deadline. See [Submissions and decisions](submissions.md).
 - **Reviewer Responses**: the reviewers' comments and your replies. See [Reviewer Responses](reviewer-responses.md).
 - **Correspondence & Files**: the letters and files of that submission. See [Correspondence and Files](correspondence.md).
 
