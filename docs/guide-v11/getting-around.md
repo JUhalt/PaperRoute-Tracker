@@ -24,7 +24,7 @@ To turn Work offline on or off, click **Online** (or move to it with **Tab** and
 
 For a short explanation, hover over a field, its label, or a button. A screen reader reads the same words when you move to the field. Not every field has one.
 
-You can read this guide beside the page you are working on. Press **F1**, or choose **Help** at the foot of the rail (on a Mac, **Shift-Command-?** works too). Help opens at the topic of the page you are on; on the Board, it opens at the list of topics. The page stays as it is: anything you have not saved is still there, and its keys, such as **Ctrl+S**, still work.
+You can read this guide beside the page you are working on. Press **F1**, or choose **Help** at the foot of the rail (on a Mac, **Shift-Command-?** works too). Help opens at the topic of the page you are on. The page stays as it is: anything you have not saved is still there, and its keys, such as **Ctrl+S**, still work.
 
 - To close Help, choose its **Close**, press **F1** again, or press **Esc** while the keyboard is in it. The keyboard goes back to where it was.
 - **Topics** lists every topic. Choose one to open it, choose a link to go where it leads, and choose **Back** to return.

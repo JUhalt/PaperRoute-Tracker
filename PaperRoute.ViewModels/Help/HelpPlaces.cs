@@ -18,6 +18,8 @@ public static class HelpPlaces
     // "How to choose a journal" (EditManuscriptForm.vb:1893, JournalCandidateForm.vb:206).
     public static readonly HelpPlace ChoosingAJournal = new("choosing-a-journal.md");
 
+    public static readonly HelpPlace Board = new("board.md");
+
     public static readonly HelpPlace Library = new("library.md");
 
     public static readonly HelpPlace AuthorsAffiliations = new("authors-affiliations.md");
@@ -59,15 +61,13 @@ public static class HelpPlaces
     // Every place above, for the test that opens each.
     public static IReadOnlyList<HelpPlace> All { get; } =
     [
-        Contents, QuickStart, ChoosingAJournal, Library, AuthorsAffiliations, Journals, Deadlines, Insights, ImportExport,
+        Contents, QuickStart, ChoosingAJournal, Board, Library, AuthorsAffiliations, Journals, Deadlines, Insights, ImportExport,
         SettingsGeneral, SettingsAttention, SettingsOnline, SettingsAssistant,
         ManuscriptOverview, ManuscriptAuthors, ManuscriptVersions, ManuscriptSubmissions, ReviewerResponses, Correspondence, Readiness, ManuscriptRoute,
     ];
 
     // The place for the page shown: the part of it a person is on, where the
-    // page has parts, else the page's own topic. The Board has no topic of
-    // its own, so it opens the list of topics, as 1.0.x's F1 opened the guide
-    // at its start on every page.
+    // page has parts, else the page's own topic.
     public static HelpPlace For(IPage page, PageKey? shown)
     {
         ArgumentNullException.ThrowIfNull(page);
@@ -103,6 +103,7 @@ public static class HelpPlaces
 
     private static HelpPlace ForPage(PageKey? shown) => shown switch
     {
+        { } page when page == PageKey.Board => Board,
         { } page when page == PageKey.Library => Library,
         { } page when page == PageKey.Journals => Journals,
         { } page when page == PageKey.Deadlines => Deadlines,
