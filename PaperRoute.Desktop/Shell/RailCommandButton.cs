@@ -5,7 +5,6 @@ using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PaperRoute.ViewModels.Shell;
@@ -25,11 +24,6 @@ public sealed class RailCommandButton : Button
         AvaloniaProperty.Register<RailCommandButton, IReadOnlyList<RailMenuItemViewModel>?>(nameof(Menu));
 
     private bool _giveKeyboardBack;
-
-    // Enter opened the menu and is still down. Enter acts as it goes down, and
-    // a held key repeats: the next signal reached the menu's first item and
-    // switched Work Offline.
-    private bool _enterIsHeld;
 
     public RailCommandButton()
     {
@@ -63,11 +57,6 @@ public sealed class RailCommandButton : Button
                 menu.Opened += (_, _) => OnMenuOpened(menu);
                 menu.Closing += (_, _) => _giveKeyboardBack = KeyboardIsInOrNowhere(menu);
                 menu.Closed += (_, _) => OnMenuClosed(menu);
-                foreach (MenuItem item in menu.Items.OfType<MenuItem>())
-                {
-                    item.AddHandler(KeyDownEvent, OnItemKeyDown, RoutingStrategies.Tunnel);
-                    item.AddHandler(KeyUpEvent, (_, e) => LetGo(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
-                }
             }
         }
     }
@@ -84,30 +73,8 @@ public sealed class RailCommandButton : Button
             return;
         }
 
-        if (Flyout is not null && e.Key == Key.Enter)
-        {
-            if (_enterIsHeld)
-            {
-                e.Handled = true;
-                return;
-            }
-
-            _enterIsHeld = true;
-        }
-
         base.OnKeyDown(e);
     }
-
-    protected override void OnKeyUp(KeyEventArgs e)
-    {
-        ArgumentNullException.ThrowIfNull(e);
-        LetGo(e.Key);
-        base.OnKeyUp(e);
-    }
-
-    private void OnItemKeyDown(object? sender, KeyEventArgs e) => e.Handled |= e.Key == Key.Enter && _enterIsHeld;
-
-    private void LetGo(Key key) => _enterIsHeld &= key != Key.Enter;
 
     // A right-click or the menu key. The menu is not given to the toolkit as
     // the button's context flyout as well: that closes it again where the
@@ -143,7 +110,6 @@ public sealed class RailCommandButton : Button
     private void OnMenuClosed(MenuFlyout menu)
     {
         SayMenu(opened: false);
-        _enterIsHeld = false;
         bool giveBack = _giveKeyboardBack;
         _giveKeyboardBack = false;
         if (!giveBack)

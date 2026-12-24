@@ -152,6 +152,7 @@ public partial class App : Application
         AppTheme.Of(this);
         InputTemplates.Register();
         Shared.SpinnerNames.Register();
+        Shared.HeldEnter.Register();
     }
 
     public override void OnFrameworkInitializationCompleted()
