@@ -46,6 +46,7 @@ All notable changes to PaperRoute Tracker will be documented here.
 - **A held Enter key** ([PR #611](https://github.com/JUhalt/PaperRoute-Tracker/pull/611)) only opens a menu. Held on the navigation bar's Online button, it also switched Work Offline on; held on an author's ... button, it moved the author.
 - **Fill Blanks from Crossref** ([PR #610](https://github.com/JUhalt/PaperRoute-Tracker/pull/610)) says that adding a DOI is still being built, and no longer points to a button that is not there yet.
 - **A stored key that cannot be read** ([#435](https://github.com/JUhalt/PaperRoute-Tracker/issues/435), [PR #613](https://github.com/JUhalt/PaperRoute-Tracker/pull/613)), for example while the system's keyring is locked, is no longer shown as "Not added": the row says that PaperRoute can't read it now, and offers Replace and Remove.
+- **Help on a packet** ([#435](https://github.com/JUhalt/PaperRoute-Tracker/issues/435), [PR #614](https://github.com/JUhalt/PaperRoute-Tracker/pull/614)): with a submission packet open, **F1** now opens the guide's topic on packets instead of the one on readiness.
 
 ### Build and release
 
