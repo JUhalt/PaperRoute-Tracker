@@ -37,6 +37,13 @@ namespace PaperRoute.Desktop.Tests;
 // around the 500 library's run, and a failure's message says what the
 // interface thread did and how busy the PC was, measured in that run.
 //
+// GitHub's machines are shared and now and then stop for a while, which one
+// reading cannot tell from a slower Board. So where a row misses its limit
+// there, everything is measured once more, on new libraries, and the test
+// fails for the rows that miss both times (#601: one row at 1012 ms against
+// 750 stopped a release build). On a person's computer the first reading
+// counts, and its message says to try again on a quiet PC.
+//
 // Then both sides of SyncInto's reset threshold (64): a change of 64 cards
 // against one of 65, reported only. And the manual writer of the 500 library
 // that "--measure" opens (TestCategory Manual; CI leaves it out).
@@ -143,9 +150,29 @@ public sealed class BoardBudgetTests : StorageCheckedTests
     [TestMethod]
     public void EveryRowIsMeasuredOnTheExampleAndTheFiveHundredLibrary()
     {
+        (IReadOnlyList<MeasuredRow> missed, string message) = MeasureBothLibraries(string.Empty);
+        if (missed.Count > 0 && Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true")
+        {
+            TestContext.WriteLine("A limit was missed, so everything is measured once more. The first reading: " + message);
+            (IReadOnlyList<MeasuredRow> again, string second) = MeasureBothLibraries("-again");
+            missed = MissedBothTimes(missed, again);
+            message = "Missed twice. First: " + message + Environment.NewLine + "Then: " + second;
+        }
+
+        Assert.IsEmpty(missed, message);
+    }
+
+    // The rows of the second reading that the first one missed too.
+    internal static IReadOnlyList<MeasuredRow> MissedBothTimes(IReadOnlyList<MeasuredRow> first, IReadOnlyList<MeasuredRow> second) =>
+        [.. second.Where(row => first.Any(before => before.Library == row.Library && before.Id == row.Id))];
+
+    // One reading of both libraries, each written anew: every check on what was
+    // measured, and the rows that missed their limits with the message for them.
+    private (IReadOnlyList<MeasuredRow> Missed, string Message) MeasureBothLibraries(string reading)
+    {
         DateTime today = DateTime.Today;
-        using DiskLibrarySession example = Unloaded("example", today, root => LargeLibraryFixture.WriteExample(root));
-        using DiskLibrarySession large = Unloaded("five-hundred", today, root => LargeLibraryFixture.Create(root, 500));
+        using DiskLibrarySession example = Unloaded("example" + reading, today, root => LargeLibraryFixture.WriteExample(root));
+        using DiskLibrarySession large = Unloaded("five-hundred" + reading, today, root => LargeLibraryFixture.Create(root, 500));
 
         // A run told an idle side measures the idle rows on both libraries in
         // place of the first switch and its paint (BoardMeasurement.IdleRows).
@@ -172,7 +199,7 @@ public sealed class BoardBudgetTests : StorageCheckedTests
             "The 500 library's shelves.");
 
         BoardMeasurementReport report = Report(rows, today, "the computer's date", "500", conditions, idle);
-        Save(report, "budget-headless");
+        Save(report, "budget-headless" + reading);
         CheckNewFieldsInJson(report);
 
         // In a run told a side, today's first switch and its paint give way
@@ -201,8 +228,7 @@ public sealed class BoardBudgetTests : StorageCheckedTests
 
         // Today's rule, unchanged; the message adds what was measured in this
         // run (busy-PC design, section 8).
-        IReadOnlyList<MeasuredRow> failures = report.Failures();
-        Assert.IsEmpty(failures, report.FailureMessage());
+        return (report.Failures(), report.FailureMessage());
     }
 
     // The JSON holds every busy-PC figure on every row, as a number or as

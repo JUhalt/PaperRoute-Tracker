@@ -138,6 +138,21 @@ public sealed class MeasurementReportTests
         Assert.IsFalse(quiet.RootElement.GetProperty("conditions").GetProperty("disturbed").GetBoolean(), "The flag is written as given.");
     }
 
+    // On GitHub's machines a row fails only when both readings miss it (#601):
+    // one that recovers does not, nor does one missed for the first time in the
+    // second reading, nor the same action on the other library.
+    [TestMethod]
+    public void OnlyARowMissedInBothReadingsFails()
+    {
+        MeasuredRow slow = new("500", "stage-back-to-all", "Stage filter back to All stages", 1012, 1012, 250, "UI thread");
+        MeasuredRow other = slow with { Id = "another-action" };
+        MeasuredRow slower = slow with { UiMs = 990, WallMs = 990 };
+        CollectionAssert.AreEqual(new[] { slower }, BoardBudgetTests.MissedBothTimes([slow, other], [slower]).ToArray(), "Missed twice.");
+        Assert.IsEmpty(BoardBudgetTests.MissedBothTimes([slow], []), "It recovered.");
+        Assert.IsEmpty(BoardBudgetTests.MissedBothTimes([slow], [other]), "Another row missed once.");
+        Assert.IsEmpty(BoardBudgetTests.MissedBothTimes([slow], [slow with { Library = "example" }]), "The other library.");
+    }
+
     // The message of the method's section 8, word for word, from the failed
     // row and the run's conditions.
     [TestMethod]
