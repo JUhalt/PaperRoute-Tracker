@@ -104,6 +104,9 @@ public sealed partial class ImportExportViewModel
         _services.Interactions.Notice(ExportWords.TemplateCreated + " " + path);
     }
 
+    // Long enough for a frame or two.
+    private static readonly TimeSpan DrawPause = TimeSpan.FromMilliseconds(50);
+
     // Export Library to Excel... (Form1.vb:4019-4109): every manuscript of
     // the library in the core's workbook, at the place chosen.
     [RelayCommand(CanExecute = nameof(CanExportWorkbook))]
@@ -125,6 +128,12 @@ public sealed partial class ImportExportViewModel
         {
             return;
         }
+
+        // The workbook is written on the window's own thread, which reads the
+        // records it shows, and a large library takes seconds: the line says so
+        // first, and the pause lets the window draw it (#602).
+        _services.Interactions.Notice(ExportWords.ExportingLibrary);
+        await Task.Delay(DrawPause);
 
         // A save begun while the picker showed ends before the records are read.
         await WhenNoLibraryWorkRunsAsync(_services.Session);

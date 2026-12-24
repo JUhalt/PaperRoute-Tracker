@@ -307,6 +307,7 @@ public sealed class ExportPanelModelTests : StorageCheckedTests
         File.WriteAllText(workbook, earlier);
         harness.Dialogs.Chosen = workbook;
         await harness.Page.ExcelCommand.ExecuteAsync(null);
+        Assert.AreEqual("Exporting the library to Excel...", harness.Log.Notices[^2], "The line said that the export was working.");
         StringAssert.StartsWith(harness.Log.Last, "Your PaperRoute library was exported successfully. 6 manuscripts. ");
         StringAssert.Contains(Workbooks.Read(workbook), "Alpha Results");
         CollectionAssert.AreEquivalent(new[] { path, workbook }, Directory.GetFileSystemEntries(_root));
