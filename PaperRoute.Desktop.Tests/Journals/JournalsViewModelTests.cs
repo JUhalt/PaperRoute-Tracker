@@ -1,4 +1,5 @@
 using ManuscriptPipeline.Models;
+using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Journals;
@@ -389,6 +390,52 @@ public sealed class JournalsViewModelTests : StorageCheckedTests
 
         harness.Select("Delta Letters");
         Assert.AreEqual(JournalsViewModel.NoHomepage, harness.Page.HomepageReason);
+    }
+
+    // The facts card's other links: only those the journal has and that may
+    // be opened, in the card's order; the sharing policy a search by ISSN
+    // when DOAJ gave no record of its own; each opens the saved address
+    // through the launcher, and one the system refuses says so. A refresh
+    // keeps the same links, so the one with the keyboard stays.
+    [TestMethod]
+    public void TheJournalsOtherLinksShowOnlyWhenItHasThem()
+    {
+        MemorySession session = JournalBooks.Library(out AuthorLibraryData library).Writable();
+        JournalRecord beta = library.Journals[3];
+        beta.AimsScopeUrl = " https://beta.example/aims ";
+        beta.AuthorInstructionsUrl = "file:///c:/authors.html";
+        beta.EditorialBoardUrl = "https://beta.example/board";
+        session.SaveAnswer = SaveOutcome.Saved(null);
+        var harness = new JournalsHarness(session);
+        Assert.IsFalse(harness.Page.HasMoreLinks, "No journal is selected.");
+
+        harness.Select("Beta Journal");
+        Assert.IsTrue(harness.Page.HasMoreLinks);
+        CollectionAssert.AreEqual(
+            new[] { "Open aims and scope", "Open editorial board", "Open sharing policy (Open Policy Finder)" },
+            harness.Page.MoreLinks.Select(link => link.Text).ToArray());
+        Assert.AreEqual(JournalFactCatalog.SharingSearchBase + "1932-6203", harness.Page.MoreLinks[2].Address);
+        harness.Page.MoreLinks[0].OpenCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        CollectionAssert.AreEqual(new[] { new Uri("https://beta.example/aims") }, harness.Launcher.Opened);
+        Assert.AreEqual(string.Empty, harness.Page.LinkMessage);
+
+        IReadOnlyList<JournalLink> shown = harness.Page.MoreLinks;
+        harness.Page.Editor.Notes = "Typed.";
+        Assert.AreSame(shown, harness.Page.MoreLinks, "Typing in the panel built the links anew.");
+        harness.Launcher.Answer = false;
+        harness.Page.MoreLinks[1].OpenCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        Assert.AreEqual(JournalsViewModel.CouldNotOpenLink, harness.Page.LinkMessage);
+
+        harness.Page.Editor.AimsScopeUrl = "https://beta.example/scope";
+        harness.Page.Editor.AuthorInstructionsUrl = string.Empty;
+        harness.Save();
+        Assert.AreEqual("https://beta.example/scope", harness.Page.MoreLinks[0].Address, "A saved address is the one that opens.");
+
+        harness.Select("Delta Letters");
+        Assert.IsFalse(harness.Page.HasMoreLinks, "This journal has none.");
+        harness.Select("Beta Journal");
+        harness.Page.AddCommand.Execute(null);
+        Assert.IsFalse(harness.Page.HasMoreLinks, "A journal being added has none yet.");
     }
 
     // A library that cannot be saved: every field read-only, Add, Save and
