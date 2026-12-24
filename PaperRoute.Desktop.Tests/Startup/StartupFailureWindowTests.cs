@@ -18,6 +18,7 @@ using PaperRoute.Desktop.Startup;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.Desktop.Tests.Legibility;
+using PaperRoute.ViewModels.Help;
 using PaperRoute.ViewModels.Startup;
 
 namespace PaperRoute.Desktop.Tests.Startup;
@@ -693,10 +694,10 @@ public sealed partial class StartupFailureWindowTests : StorageCheckedTests
 
         Assert.IsEmpty(core.Calls, "The core's launcher was never asked: " + string.Join(", ", core.Calls));
 
-        // The guide's address: master's guide (a copy Setup did not install), at its "Recovering your library" heading.
+        // The guide's address: the topic that tells of this window, on master, at its heading.
         Uri address = StartupFailureViewModel.GuideAddress;
-        Assert.AreEqual(UserGuideService.GitHubGuideUrlFor(string.Empty, developmentBuild: true) + "#recovering-your-library", address.AbsoluteUri);
-        string guide = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Input", "USER_GUIDE.md"));
+        Assert.AreEqual("https://github.com/JUhalt/PaperRoute-Tracker/blob/master/docs/guide-v11/troubleshooting.md#paperroute-could-not-start", address.AbsoluteUri);
+        string guide = Guide.ShippedPages()[address.Segments[^1]];
         Assert.IsTrue(
             guide.Split('\n').Any(line => line.TrimEnd('\r').TrimStart('#').Trim() is { } heading && line.StartsWith('#') && Slug(heading) == address.Fragment.TrimStart('#')),
             $"The User Guide has a heading whose anchor is {address.Fragment}.");

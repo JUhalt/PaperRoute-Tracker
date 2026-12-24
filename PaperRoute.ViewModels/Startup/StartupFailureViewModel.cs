@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
+using PaperRoute.ViewModels.Help;
 using PaperRoute.ViewModels.Platform;
 
 namespace PaperRoute.ViewModels.Startup;
@@ -72,9 +73,11 @@ public sealed class StartupFailureViewModel : ObservableObject
     internal const string CouldNotOpenTheGuideLink = "PaperRoute could not open the guide link.";
     internal const string ChoosingABackup = "Choosing a backup...";
 
-    // The section of the guide the link opens (UpdateService.RecoveringYourLibraryUrl
-    // today): the heading "Recovering your library" of docs/USER_GUIDE.md.
-    internal const string RecoveringYourLibraryFragment = "#recovering-your-library";
+    // The section of the guide the link opens: the heading "PaperRoute could
+    // not start" of docs/guide-v11/troubleshooting.md, which tells of this
+    // window (today: "Recovering your library" of the 1.0 guide).
+    internal const string GuideFile = "troubleshooting.md";
+    internal const string GuideFragment = "#paperroute-could-not-start";
 
     // The System section of Copy Details (new: no counterpart today).
     internal const string SystemHeading = "System:";
@@ -115,14 +118,12 @@ public sealed class StartupFailureViewModel : ObservableObject
 
     public string Title => TitleText;
 
-    // The guide link's words and address. The address is today's rule for a
-    // copy that Setup did not install, master's guide (UpdateService.GitHubGuideUrl),
-    // read from the core rather than copied: the new app is never installed by
-    // Setup yet (#437 brings its packages), so it has no version's guide to open.
+    // The guide link's words and address: the newest version's page on
+    // GitHub, as Help's Open Guide on GitHub.
     public string GuideLink => GuideLinkText;
 
     public static Uri GuideAddress { get; } =
-        new(UserGuideService.GitHubGuideUrlFor(string.Empty, developmentBuild: true) + RecoveringYourLibraryFragment);
+        new(HelpPanelViewModel.GitHubAddress(GuideFile) + GuideFragment);
 
     public StartupFailure Failure { get; }
 
