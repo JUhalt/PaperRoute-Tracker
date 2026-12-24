@@ -1,5 +1,6 @@
 using PaperRoute.ViewModels.Library;
 using PaperRoute.ViewModels.ManuscriptPage;
+using PaperRoute.ViewModels.ManuscriptPage.Readiness;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions;
 using PaperRoute.ViewModels.Settings;
 using PaperRoute.ViewModels.Shell;
@@ -54,6 +55,8 @@ public static class HelpPlaces
 
     public static readonly HelpPlace Readiness = new("readiness.md");
 
+    public static readonly HelpPlace Packets = new("packets.md");
+
     public static readonly HelpPlace ManuscriptRoute = new("manuscript-page.md", "route");
 
     // Every place above, for the test that opens each.
@@ -61,7 +64,7 @@ public static class HelpPlaces
     [
         Contents, QuickStart, ChoosingAJournal, Library, AuthorsAffiliations, Journals, Deadlines, Insights, ImportExport,
         SettingsGeneral, SettingsAttention, SettingsOnline, SettingsAssistant,
-        ManuscriptOverview, ManuscriptAuthors, ManuscriptVersions, ManuscriptSubmissions, ReviewerResponses, Correspondence, Readiness, ManuscriptRoute,
+        ManuscriptOverview, ManuscriptAuthors, ManuscriptVersions, ManuscriptSubmissions, ReviewerResponses, Correspondence, Readiness, Packets, ManuscriptRoute,
     ];
 
     // The place for the page shown: the part of it a person is on, where the
@@ -90,6 +93,10 @@ public static class HelpPlaces
     {
         SubmissionsSection { ShowsResponses: true } => ReviewerResponses,
         SubmissionsSection { ShowsCorrespondence: true } => Correspondence,
+
+        // Readiness and packets share one section: a packet being worked on,
+        // or the packets of one version or submission, asks for packets.
+        ReadinessSection { Packets: { IsEditing: true } or { IsScoped: true } } => Packets,
         _ => section?.Key switch
         {
             ManuscriptSectionKeys.Authors => ManuscriptAuthors,
