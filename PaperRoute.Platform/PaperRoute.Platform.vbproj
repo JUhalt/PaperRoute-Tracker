@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <!-- The same three version nodes as PaperRoute.Core.vbproj; keep them equal to ManuscriptPipeline.vbproj. The release workflow passes only -p:Version, so AssemblyVersion and FileVersion come from here; VersionSourceTests checks them. -->
-    <Version>1.1.0-preview.1</Version>
+    <Version>1.1.0-preview.2</Version>
     <AssemblyVersion>1.1.0.0</AssemblyVersion>
     <FileVersion>1.1.0.0</FileVersion>
     <AssemblyName>PaperRoute.Platform</AssemblyName>
