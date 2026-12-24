@@ -44,7 +44,7 @@ internal static class Headless
         int full = GC.CollectionCount(2);
         try
         {
-            Task<T> work = AssemblySetup.Session.Dispatch(body, CancellationToken.None);
+            Task<T> work = AssemblySetup.Session.Dispatch(() => SharedFonts.During(body), CancellationToken.None);
             return work.WaitAsync(timeout).GetAwaiter().GetResult();
         }
         finally
