@@ -37,7 +37,7 @@
         <stage:StagePanel x:Name="StagePanel" DataContext="{Binding Stage.Panel}" />
       </Panel>
 
-      <ItemsControl x:Name="ImportExportSections" ItemsSource="{Binding Sections}" IsVisible="{Binding AreCommandsShown}">
+      <ItemsControl x:Name="ImportExportSections" AutomationProperties.AccessibilityView="Raw" ItemsSource="{Binding Sections}" IsVisible="{Binding AreCommandsShown}">
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="ie:ImportExportSection">
             <StackPanel Classes="importexport-section">
@@ -45,7 +45,7 @@
                          Text="{Binding Heading}"
                          AutomationProperties.Name="{Binding Name}"
                          AutomationProperties.HeadingLevel="2" />
-              <ItemsControl ItemsSource="{Binding Rows}">
+              <ItemsControl ItemsSource="{Binding Rows}" AutomationProperties.AccessibilityView="Raw">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="ie:ImportExportRow">
                     <Grid Classes="importexport-row" ColumnDefinitions="Auto,*">

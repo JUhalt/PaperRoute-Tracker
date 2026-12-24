@@ -64,7 +64,7 @@ With the keyboard, **Tab** reaches a list once: **Up**, **Down**, **Home** and *
 
 ### Backup Library
 
-A backup is a ZIP of the complete library, including the files PaperRoute manages. It is the only format that keeps everything.
+A backup is a ZIP of the complete library, including the files PaperRoute manages. It is the only format that keeps everything. To move to another computer with one, see [Your library and its files](library-files.md#move-to-another-computer).
 
 1. Choose **Backup Library...**. If the manuscript page shows changes you have not saved, PaperRoute asks whether to save them first; choose **No** to back up the last saved version.
 2. Choose where to save the backup. PaperRoute suggests a name such as `PaperRoute_Backup_2026-10-16_140509.zip`.

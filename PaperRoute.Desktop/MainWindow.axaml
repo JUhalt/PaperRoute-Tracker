@@ -102,7 +102,7 @@
              A press on Online opens its menu: Work Offline, and Online Services... (Shell\RailCommandButton.cs). -->
         <StackPanel Grid.Row="2">
           <Border Classes="rail-rule" />
-          <ItemsControl x:Name="RailCommands" ItemsSource="{Binding RailCommands}">
+          <ItemsControl x:Name="RailCommands" AutomationProperties.Name="Settings and help" ItemsSource="{Binding RailCommands}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:RailItemViewModel">
                 <shell:RailCommandButton Classes="rail" Classes.current="{Binding IsCurrent}" Classes.success="{Binding IsSuccessTone}" Classes.info="{Binding IsInfoTone}"

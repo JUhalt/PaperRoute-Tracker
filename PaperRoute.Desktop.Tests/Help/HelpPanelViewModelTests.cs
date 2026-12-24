@@ -216,7 +216,7 @@ public sealed class HelpPanelViewModelTests
 
         string[] expected =
         [
-            "Board: index.md, open at index.md",
+            "Board: board.md, open at board.md",
             "Library: library.md, open at library.md",
             "Library, Authors & Affiliations: authors-affiliations.md, open at authors-affiliations.md",
             "Journals: journals.md, open at journals.md",
@@ -230,7 +230,7 @@ public sealed class HelpPanelViewModelTests
             "Manuscript, Overview: manuscript-page.md#overview, open at manuscript-page.md",
             "Manuscript, Authors: manuscript-page.md#authors, open at manuscript-page.md",
             "Manuscript, Versions: manuscript-page.md#versions, open at manuscript-page.md",
-            "Manuscript, Submissions: manuscript-page.md#submissions, open at manuscript-page.md",
+            "Manuscript, Submissions: submissions.md, open at submissions.md",
             "Manuscript, Readiness: readiness.md, open at readiness.md",
             "Manuscript, Route: manuscript-page.md#route, open at manuscript-page.md",
         ];

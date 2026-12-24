@@ -109,7 +109,7 @@ public sealed class HelpWindowTests : StorageCheckedTests
             Assert.IsNotNull(board.Window.HelpView, "A click on the page beside Help closed it.");
             board.Press(Key.D2, RawInputModifiers.Control);
             Assert.AreEqual<PageKey?>(PageKey.Library, board.Shell.Navigator.Current?.Page);
-            Assert.AreEqual(Guide.IndexFile, board.Shell.Help.Topic?.File, "Moving to another page moved Help.");
+            Assert.AreEqual(HelpPlaces.Board.File, board.Shell.Help.Topic?.File, "Moving to another page moved Help.");
             board.Press(Key.D1, RawInputModifiers.Control);
             search.Focus();
             board.Press(Key.F1);

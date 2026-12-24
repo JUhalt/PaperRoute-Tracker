@@ -70,7 +70,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                               Text | name="Import & Export" | help="" | id="" | tabstop=no | tab=-
               None | name="" | help="" | id="" | tabstop=no | tab=-
                 None | name="" | help="" | id="" | tabstop=no | tab=-
-                List | name="" | help="" | id="RailCommands" | tabstop=no | tab=-
+                List | name="Settings and help" | help="" | id="RailCommands" | tabstop=no | tab=-
                   None | name="" | help="" | id="" | tabstop=no | tab=-
                     None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
                       None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -124,7 +124,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                             None | name="" | help="" | id="" | tabstop=no | tab=-
                     None | name="" | help="" | id="AttentionBar" | tabstop=no | tab=-
                       Text | name="NEEDS ATTENTION" | help="" | id="" | tabstop=no | tab=-
-                      List | name="" | help="" | id="Chips" | tabstop=no | tab=-
+                      List | name="Needs attention" | help="" | id="Chips" | tabstop=no | tab=-
                         None | name="" | help="" | id="" | tabstop=no | tab=-
                           None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
                             None | name="" | help="" | id="" | tabstop=no | tab=-

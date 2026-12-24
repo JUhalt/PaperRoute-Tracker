@@ -37,7 +37,7 @@
         <TextBlock x:Name="WorkOfflineHelp" Classes="settings-help settings-under-choice"
                    Text="{x:Static online:OnlineSettingsViewModel.WorkOfflineHelp}" />
 
-        <ItemsControl x:Name="ServiceList" Classes="online-services" ItemsSource="{Binding Services}">
+        <ItemsControl x:Name="ServiceList" AutomationProperties.Name="Online services" Classes="online-services" ItemsSource="{Binding Services}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="online:OnlineServiceRow">
               <StackPanel Classes="online-service">

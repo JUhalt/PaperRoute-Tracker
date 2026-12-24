@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using ManuscriptPipeline.Services;
+using PaperRoute.Desktop.Shell;
 using PaperRoute.Desktop.Tests.Release;
 using PaperRoute.ViewModels.Help;
 
@@ -134,6 +135,21 @@ public sealed partial class GuideTests
     }
 
     // The blocks and the words in them, on a page that uses each once.
+    // The guide's table of shortcuts is the window's key map (#420): the same
+    // rows in the same order, each with its name on Windows and Linux and its
+    // name on a Mac, and what it does.
+    [TestMethod]
+    public void TheShortcutsOfTheGuideAreTheKeyMap()
+    {
+        GuideTable table = Guide.Shipped.Topic("keyboard.md")!.Blocks.OfType<GuideTable>().Single();
+        Assert.HasCount(13, table.Rows);
+        CollectionAssert.AreEqual(
+            ShellKeys.Table.Select(row => row.GuideName + " / " + row.MacName).ToArray(),
+            table.Rows.Select(row => row[0].Text + " / " + row[1].Text).ToArray(),
+            "The guide's shortcuts and the window's keys differ.");
+        Assert.IsTrue(table.Rows.All(row => row[2].Text.Length > 0), "A shortcut does not say what it does.");
+    }
+
     [TestMethod]
     public void TheReaderReadsEachKindOfBlock()
     {

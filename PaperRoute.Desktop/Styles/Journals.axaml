@@ -179,10 +179,6 @@
     <Setter Property="Spacing" Value="4" />
     <Setter Property="Margin" Value="0,0,0,4" />
   </Style>
-  <!-- A metric's Year: the keyboard is in the number box's own text box, which is named as the box is, as the Settings page's numbers are. -->
-  <Style Selector="StackPanel.journals-row-editor NumericUpDown /template/ TextBox">
-    <Setter Property="AutomationProperties.Name" Value="{Binding $parent[NumericUpDown].(AutomationProperties.Name)}" />
-  </Style>
   <Style Selector="TextBlock.journals-group">
     <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
     <Setter Property="FontWeight" Value="SemiBold" />
