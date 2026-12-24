@@ -213,6 +213,55 @@ public sealed class OnlineMenuTests : StorageCheckedTests
         Assert.AreEqual(string.Join(Environment.NewLine, expected), string.Join(Environment.NewLine, rows));
     }
 
+    // A key held down on the button repeats, as a keyboard sends it: it opens
+    // the menu and chooses nothing in it. Let go and pressed again, Enter does,
+    // and held there it switches once.
+    [TestMethod]
+    [DataRow(Key.Enter, PhysicalKey.Enter)]
+    [DataRow(Key.Space, PhysicalKey.Space)]
+    public void AHeldKeyDoesNotSwitchWorkOffline(Key key, PhysicalKey physical)
+    {
+        using DiskLibrarySession session = OpenSession();
+        Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            Button online = Online(board);
+            MenuFlyout menu = Menu(online);
+            online.Focus(NavigationMethod.Tab);
+            if (key == Key.Space)
+            {
+                board.Press(key);
+                Assert.IsTrue(menu.IsOpen, "Space did not open the menu.");
+                menu.Hide();
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            for (int i = 0; i < 6; i++)
+            {
+                board.Window.KeyPress(key, RawInputModifiers.None, physical, null);
+                Dispatcher.UIThread.RunJobs();
+                Assert.IsFalse(OnlineAccess.IsWorkingOffline, $"Signal {i + 1} of the held key switched Work Offline on.");
+            }
+
+            board.Window.KeyRelease(key, RawInputModifiers.None, physical, null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsTrue(menu.IsOpen, "The menu is not open after the key was let go.");
+            Assert.IsFalse(OnlineAccess.IsWorkingOffline);
+
+            for (int i = 0; i < 6; i++)
+            {
+                board.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+                Assert.IsTrue(BoardWindow.WaitFor(() => OnlineAccess.IsWorkingOffline, s_limit), $"Signal {i + 1} of a new press left Work Offline off.");
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            board.Window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsTrue(OnlineAccess.IsWorkingOffline, "Work Offline did not stay on.");
+            return true;
+        });
+    }
+
     // Down and Enter choose Online Services..., which opens Settings at that
     // tab, online and working offline.
     [TestMethod]
