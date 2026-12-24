@@ -162,12 +162,48 @@ public partial class LibraryView : UserControl
         }
     }
 
-    // A visit begins at the table's top, and at its left.
+    // A visit begins at the table's top, and at its left; after a manuscript
+    // was opened from the table, at that manuscript's row. The page host then
+    // gives the keyboard back to the control that had it, a row's container
+    // that by now shows another manuscript, so the keyboard goes on to the
+    // selected row, or to the first one where none is selected (#602).
     private void OnVisitStarted(object? sender, EventArgs e)
     {
         if (ManuscriptTable.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault() is { } scroller)
         {
             scroller.Offset = default;
+        }
+
+        Avalonia.Threading.Dispatcher.UIThread.Post(PlaceTheVisit, Avalonia.Threading.DispatcherPriority.Loaded);
+    }
+
+    private void PlaceTheVisit()
+    {
+        if (_page is not { } page || !ManuscriptTable.IsEffectivelyVisible)
+        {
+            return;
+        }
+
+        // Read first: the selection and the scrolling below can reuse the
+        // container that has the keyboard.
+        bool keyboard = ManuscriptTable.IsKeyboardFocusWithin;
+        bool ring = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is StyledElement focused
+            && focused.Classes.Contains(":focus-visible");
+        if (keyboard && page.SelectedRow is null && page.Rows.Count > 0)
+        {
+            page.SelectedRow = page.Rows[0];
+        }
+
+        if (page.SelectedRow is not { } row)
+        {
+            return;
+        }
+
+        ManuscriptTable.ScrollIntoView(row);
+        ManuscriptTable.UpdateLayout();
+        if (keyboard && ManuscriptTable.ContainerFromItem(row) is { } container)
+        {
+            container.Focus(ring ? NavigationMethod.Directional : NavigationMethod.Unspecified);
         }
     }
 
