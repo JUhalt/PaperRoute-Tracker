@@ -33,7 +33,7 @@ public sealed class FillBlanksStageTests
             "The list is not the manuscripts with a valid DOI, by title, in today's words.");
         Assert.AreEqual("Manuscripts with a DOI", flow.Adapter.Input.Name);
         Assert.AreEqual(
-            "1 manuscript is not listed because it has no DOI. Add one on a manuscript's Overview tab, or use Check for Publications. "
+            "1 manuscript is not listed because it has no DOI. Adding a DOI and Check for Publications are being built in issue #422. "
             + "Not listed because the DOI is not a valid one: \"Mistyped Study\". Correct it first.",
             flow.Adapter.Input.Note);
     }
@@ -48,10 +48,10 @@ public sealed class FillBlanksStageTests
     }
 
     [TestMethod]
-    public void NoDoiSaysWhereToAddOne()
+    public void NoDoiSaysThatAddingOneIsBeingBuilt()
     {
         var flow = new Flow([Papers.Paper("No DOI")]);
-        Assert.AreEqual("No manuscript has a DOI yet. Add one on a manuscript's Overview tab, or use Check for Publications.",
+        Assert.AreEqual("No manuscript has a DOI yet. Adding a DOI and Check for Publications are being built in issue #422.",
             flow.Machine.InputProblems.Single().Message);
         Assert.IsFalse(flow.Machine.RunCommand.CanExecute(null));
         Assert.AreEqual(string.Empty, flow.Adapter.Input.Note, "The same is said twice.");
