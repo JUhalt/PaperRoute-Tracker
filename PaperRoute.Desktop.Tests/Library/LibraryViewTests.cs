@@ -265,6 +265,33 @@ public sealed class LibraryViewTests : StorageCheckedTests
         Assert.IsTrue(top >= -0.5 && top + focused.Bounds.Height <= table.Bounds.Height + 0.5, $"The row is in sight ({top:0} of {table.Bounds.Height:0}).");
     }
 
+    // Enter on a row that has the keyboard and is not selected, as a screen
+    // reader can leave it, opens that row's manuscript (#602: it only selected
+    // the row).
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void EnterOpensTheRowThatHasTheKeyboard(bool anotherIsSelected)
+    {
+        using var session = new MemorySession([Papers.Paper("Alpha"), Papers.Paper("Beta"), Papers.Paper("Gamma")], Papers.Today);
+        Headless.Run(() =>
+        {
+            using BoardWindow window = BoardWindow.Show(session);
+            LibraryView view = ShowLibrary(window);
+            var page = (LibraryViewModel)view.DataContext!;
+            ListBox table = Find<ListBox>(view, "ManuscriptTable");
+            page.SelectedRow = anotherIsSelected ? page.Rows[0] : null;
+            Dispatcher.UIThread.RunJobs();
+            ((ListBoxItem)table.ContainerFromIndex(2)!).Focus();
+            Assert.AreSame(anotherIsSelected ? page.Rows[0] : null, page.SelectedRow, "The focus alone selects nothing.");
+            Guid expected = page.Rows[2].Id;
+            window.Press(Key.Enter);
+            Dispatcher.UIThread.RunJobs();
+            Assert.AreEqual(new PageRequest(PageKey.Manuscript, expected), window.Shell.Navigator.Current, "Enter opened the row that has the keyboard.");
+            return true;
+        });
+    }
+
     // A double-click on a row opens its manuscript (:1724-1727).
     [TestMethod]
     public void ADoubleClickOpensTheRowsManuscript()

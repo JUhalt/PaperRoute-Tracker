@@ -48,9 +48,10 @@
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     <Setter Property="Margin" Value="0,0,12,0" />
   </Style>
+  <!-- The hint takes a second line where the bar is too narrow for it (#602). -->
   <Style Selector="Border.manuscript-save-bar TextBlock.save-hint">
     <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
   <!-- == New manuscript (#425) == -->
