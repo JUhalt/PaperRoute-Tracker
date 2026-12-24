@@ -162,6 +162,15 @@
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="0,0,8,0" />
   </Style>
+  <!-- A journal's links under its name, and a fact's value that opens its page: the link's own 4 px of padding taken from the gaps, as Board.axaml's link says. -->
+  <Style Selector="Button.link.journals-link">
+    <Setter Property="Margin" Value="-4,-2,12,-2" />
+  </Style>
+  <Style Selector="Button.link.journals-fact-link">
+    <Setter Property="Margin" Value="-4,-4,4,-4" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
   <Style Selector="Border.journals-row TextBlock.journals-row-name">
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     <Setter Property="TextTrimming" Value="None" />

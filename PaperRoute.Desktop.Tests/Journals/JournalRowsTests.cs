@@ -227,6 +227,33 @@ public sealed class JournalRowsTests : StorageCheckedTests
         });
     }
 
+    // A fact and a metric with a web address open it, as on the facts card;
+    // one without, or with an address that may not be opened, is text only.
+    [TestMethod]
+    public void AFactWithAnAddressOpensItsPage()
+    {
+        var harness = new JournalsHarness(JournalRowBooks.Library(out JournalRecord delta));
+        delta.Facts.Single(fact => fact.Key == JournalFactCatalog.Review).Url = "https://delta.example/review";
+        delta.Facts.Single(fact => fact.Year == 2025).Url = " https://scores.example/delta ";
+        delta.Facts.Single(fact => fact.Year == 2024).Url = "file:///c:/scores.html";
+        harness.Select("Delta Letters");
+        MetricsEditor facts = harness.Page.Editor.Metrics;
+
+        CollectionAssert.AreEqual(new[] { true, false }, facts.OpenRows.Select(row => row.HasLink).ToArray());
+        CollectionAssert.AreEqual(new[] { true, false }, facts.YourRows.Select(row => row.HasLink).ToArray());
+        Assert.AreEqual("Open CiteScore, 3.1, Scopus (Elsevier), 2025", facts.YourRows[0].LinkName);
+        facts.OpenRows[0].OpenLinkCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        facts.YourRows[0].OpenLinkCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        facts.YourRows[1].OpenLinkCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        CollectionAssert.AreEqual(new[] { new Uri("https://delta.example/review"), new Uri("https://scores.example/delta") }, harness.Launcher.Opened);
+        Assert.IsFalse(facts.HasMessage);
+
+        harness.Launcher.Answer = false;
+        facts.YourRows[0].OpenLinkCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        Assert.AreEqual(JournalsViewModel.CouldNotOpenLink, facts.Message);
+        Assert.IsFalse(harness.Page.Editor.IsEdited, "Opening a page changes nothing.");
+    }
+
     // Facts checked over a year ago, by the core's clock, are marked as
     // possibly out of date (FreshDays, 365); a year or less is not.
     [TestMethod]

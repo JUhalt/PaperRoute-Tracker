@@ -65,6 +65,15 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
     public const string UnsafeLink = "Only valid http:// and https:// links can be opened.";
     public const string CouldNotOpenLink = "PaperRoute could not open the link.";
 
+    // The journal's other links (JournalFactsCard.vb:157-164), each shown
+    // only when the journal has it, in the words the core's hints use
+    // (JournalFactsService.HintFor).
+    public const string LinksName = "The journal's links";
+    public const string AimsScopeLink = "Open aims and scope";
+    public const string InstructionsLink = "Open author instructions";
+    public const string BoardLink = "Open editorial board";
+    public const string SharingLink = "Open sharing policy (Open Policy Finder)";
+
     // An author library the load could not read is never written over.
     public const string UnreadableLine = "PaperRoute could not read the journal library, so journals cannot be changed here.";
 
@@ -136,6 +145,13 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
     public ObservableCollection<JournalRow> Rows { get; } = [];
 
     public JournalEditor Editor { get; } = new();
+
+    // The selected journal's saved links beside its homepage and its portal.
+    // The same list stays while they are the same, so a link that has the
+    // keyboard keeps it.
+    public IReadOnlyList<JournalLink> MoreLinks { get; private set; } = [];
+
+    public bool HasMoreLinks => MoreLinks.Count > 0;
 
     public string SaveToolTip { get; }
 
@@ -641,6 +657,7 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
             OnPropertyChanged(name);
         }
 
+        RefreshLinks();
         AddCommand.NotifyCanExecuteChanged();
         SaveJournalCommand.NotifyCanExecuteChanged();
         CancelCommand.NotifyCanExecuteChanged();
@@ -654,6 +671,40 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
             OnPropertyChanged(nameof(CanSave));
             CanSaveChanged?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    // Aims and scope, author instructions, the editorial board, and the
+    // sharing policy's page (DOAJ's link to Open Policy Finder, or a search
+    // there by ISSN): only an address that may be opened. Nothing is looked
+    // up; a link opens in the browser.
+    private void RefreshLinks()
+    {
+        List<JournalLink> links = [];
+        if (!IsAdding && Selected() is { } journal)
+        {
+            foreach ((string text, string? address) in new[]
+            {
+                (AimsScopeLink, journal.AimsScopeUrl),
+                (InstructionsLink, journal.AuthorInstructionsUrl),
+                (BoardLink, journal.EditorialBoardUrl),
+                (SharingLink, JournalFactCatalog.SharingPolicyUrl(journal)),
+            })
+            {
+                if (address?.Trim() is { Length: > 0 } trimmed && UrlSafetyService.IsSafeHttpUrl(trimmed))
+                {
+                    links.Add(new JournalLink(text, trimmed, OpenAsync));
+                }
+            }
+        }
+
+        if (links.Select(link => (link.Text, link.Address)).SequenceEqual(MoreLinks.Select(link => (link.Text, link.Address))))
+        {
+            return;
+        }
+
+        MoreLinks = links;
+        OnPropertyChanged(nameof(MoreLinks));
+        OnPropertyChanged(nameof(HasMoreLinks));
     }
 
     private void WithdrawUnsaved()
