@@ -1197,5 +1197,16 @@ internal sealed class BoardWindow : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
-    public void Dispose() => Window.Close();
+    // A window that holds unsaved edits asks about them and stays open, as it
+    // should for a person. The test is over, so it goes without its shell, which
+    // is what asks; left open, it stays in memory for the rest of the run (#600).
+    public void Dispose()
+    {
+        Window.Close();
+        if (Window.IsVisible)
+        {
+            Window.DataContext = null;
+            Window.Close();
+        }
+    }
 }
