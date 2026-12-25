@@ -119,6 +119,9 @@ public partial class MainWindow : Window
 
         // == The Help panel (#435, build 20, HELP): Help/MainWindow.Help.cs ==
         WatchForHelp();
+
+        // == The recovery panel (#421, build 6, LOADFAIL): Startup/MidSession/MainWindow.Recovery.cs ==
+        WatchForRecovery();
     }
 
     // The start size and the minimum for a working area of a screen, in its
@@ -196,6 +199,14 @@ public partial class MainWindow : Window
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
+
+        // == The recovery panel (#421, build 6, LOADFAIL): a close while it shows is its Close ==
+        if (!_closeAllowed && RecoveryTakesTheClose(e))
+        {
+            base.OnClosing(e);
+            return;
+        }
+
         if (!_closeAllowed && DataContext is ShellViewModel shell)
         {
             CloseKind kind = KindOf(e.CloseReason, e.IsProgrammatic, OperatingSystem.IsWindows());
@@ -350,6 +361,7 @@ public partial class MainWindow : Window
 
         foreach (KeyBinding binding in ShellKeys.BindingsFor(shell))
         {
+            // == The recovery panel (#421, build 6, LOADFAIL): the window's keys do nothing while it shows (RecoveryShows) ==
             binding.Command = Held(binding.Command ?? throw new InvalidOperationException("The key map made a binding with no command."));
             KeyBindings.Add(binding);
         }

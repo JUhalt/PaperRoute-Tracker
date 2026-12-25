@@ -149,6 +149,9 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
 
         // == The rail's collapse and Online button (#420, build 5, RAILLOOK): this line ==
         PrepareRail();
+
+        // == A library that could not be read (#421, build 6, LOADFAIL): this line ==
+        WatchForFailedReads();
     }
 
     // The window's own dialogs (IWindowDialogs): the owned question window and
@@ -491,6 +494,9 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
         }
 
         NoticeStrip.Notice(_session.StartupNotice);
+
+        // == A library that could not be read (#421, build 6, LOADFAIL): the recovery panel, in Startup/MidSession/ShellViewModel.Recovery.cs ==
+        ShowTheLoadsFailure();
         if (_session.Kind == LibraryKind.Snapshot)
         {
             OnPropertyChanged(nameof(BannerText));

@@ -45,11 +45,11 @@ public partial class MainWindow
     public bool IsHeld => LibraryIsBusy;
 
     // A command inside the window's hold, as each window key's is: it cannot
-    // run while a menu of the window is open or while the window is held
-    // (library work, an update installing).
+    // run while a menu of the window is open, while the window is held (library
+    // work, an update installing) or while the recovery panel shows.
     public ICommand Held(ICommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
-        return new HeldWhileAMenuIsOpen(command, _openMenus, () => LibraryIsBusy);
+        return new HeldWhileAMenuIsOpen(command, _openMenus, () => LibraryIsBusy || RecoveryShows);
     }
 }

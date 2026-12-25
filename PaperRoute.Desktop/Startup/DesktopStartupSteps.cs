@@ -153,6 +153,12 @@ public sealed class DesktopStartupSteps : IStartupSteps
             return Refuse(updateRefusal);
         }
 
+        // == The recovery check (#421, build 6, LOADFAIL) ==
+        if (RecoveryCheck.RecordFileOf(options) is { } recoveryFile && RecoveryCheck.RefusalFor(recoveryFile) is { } recoveryRefusal)
+        {
+            return Refuse(recoveryRefusal);
+        }
+
         _args = [.. args];
         _options = options;
         return ModeOf(options);
@@ -167,7 +173,8 @@ public sealed class DesktopStartupSteps : IStartupSteps
     {
         ArgumentNullException.ThrowIfNull(options);
         return options.SelfCheck || options.MeasureFile is not null || options.PlatformCheckFile is not null || options.StartCheckFile is not null ||
-            options.WindowCheckFile is not null || options.UpdateCheck || options.UpdateCheckAfter || options.WhereCheck
+            options.WindowCheckFile is not null || options.UpdateCheck || options.UpdateCheckAfter || options.WhereCheck ||
+            options.RecoveryCheckFile is not null
             ? StartupMode.Check
             : StartupMode.Person;
     }
@@ -279,6 +286,18 @@ public sealed class DesktopStartupSteps : IStartupSteps
         if (options.UpdateCheck || options.UpdateCheckAfter)
         {
             return UpdateCheckRun.Run(options, VelopackUpdates.FromFolder(options.Feed!, options.Track!.Value), Console.Out);
+        }
+
+        // == The recovery check (#421, build 6, LOADFAIL) ==
+        // "--recovery-check" with "--test-root": like the start check it
+        // began no library session at step 3. Its first copy makes a library
+        // in the test root, damages it and opens the real window on it, where
+        // the recovery panel restores a backup and restarts; the restarted
+        // copy reads the restored library with no window (RecoveryCheckRun).
+        if (options.RecoveryCheckFile is { } recoveryRecord)
+        {
+            IInstanceHold recoveryHold = _hold ?? throw new InvalidOperationException("The recovery check holds no library.");
+            return MidSession.RecoveryCheckRun.Run(options, recoveryRecord, recoveryHold, _instances, _args);
         }
 
         // == The update offer's source for a person's start (#435, build 20, UPDATENOTICE) ==

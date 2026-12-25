@@ -8,15 +8,19 @@ PaperRoute is not code-signed, so Windows and macOS warn the first time. [Instal
 
 ### PaperRoute could not start
 
-A window names the file it could not read. Your files are still there. It offers only what can help:
+A window names the file it could not read. Your files are still there, and PaperRoute changes none of them until you choose. It offers only what can help:
 
 - **Use the Previous Save** opens your library as it was one save earlier. What you changed in the last save is not in it.
-- **Restore From Backup...** opens a backup you choose.
+- **Restore From Backup...** opens a backup you choose, after showing when the backup was made and what it holds.
 - **Copy Details** copies what a bug report needs, and **Open Data Folder** opens the folder with your library.
+
+After either of the first two, the window says what it did and **Close** reads **Open PaperRoute**: choose it to go on with the library that is now in place. The file that could not be read is kept. The previous save keeps it in the `recovery` folder of the `data` folder, with `corrupt` in its name. A restore keeps the files it replaced as a ZIP in the `backups` folder there, with a name that starts with `PaperRoute_PreRestore`. If a backup cannot be used, the window says so and your files stay as they were.
 
 If the window says that another program is using a library file, nothing is damaged. Close that program, then start PaperRoute again. A program that syncs or backs up your files can be the one.
 
 If the window says that the library was created by a newer storage schema, a newer PaperRoute wrote it: install that version. An older one does not change a library it does not understand.
+
+The same message can come while you work. It then covers the main window until you answer it, and **Close** gives the window back. This happens when PaperRoute cannot read your people, affiliations and journals as a page opens. Nothing is offered then: close PaperRoute and start it again, and the window at start offers what can help. In a read-only snapshot nothing is offered either, and the message says that PaperRoute puts no previous save or backup in place there.
 
 ### PaperRoute ran into a problem
 
