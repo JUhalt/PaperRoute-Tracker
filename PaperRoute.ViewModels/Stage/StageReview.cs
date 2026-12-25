@@ -46,6 +46,12 @@ public sealed class StageReview
     // found, and for nothing otherwise.
     public string? Line { get; init; }
 
+    // Why the run was stopped, as the panel's line says it before Line: the
+    // person's Stop or the gate's reason; empty when it was not. Set by the
+    // machine as the review arrives, for an adapter whose recording on
+    // arrival replaces that line (Check for Publications).
+    public string StoppedLine { get; internal set; } = string.Empty;
+
     // The run ended itself early (a rate limit, a refusal), so that Back is
     // offered to try again even when it found no row.
     public bool EndedEarly { get; init; }

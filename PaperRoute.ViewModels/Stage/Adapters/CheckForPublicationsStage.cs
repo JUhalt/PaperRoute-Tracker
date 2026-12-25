@@ -61,6 +61,7 @@ public sealed class CheckForPublicationsStage : StageAdapter<PublicationCheckSna
 
     // The results (:404, 420, 472-517).
     public const string MayHaveAppeared = "A publication matching each of these manuscripts may have appeared. Check the ones to mark as published; the others stay as they are.";
+    public const string PossiblePublications = "Possible publications";
     public const string NotChecked = "Not checked";
     public const string FoundLabel = "May have appeared as";
     public const string WhyLabel = "Why";
@@ -88,6 +89,7 @@ public sealed class CheckForPublicationsStage : StageAdapter<PublicationCheckSna
     {
         Lead = Introduction,
         ReviewLead = MayHaveAppeared,
+        ReviewListName = PossiblePublications,
         CloseLabel = PublicationWords.Cancel,
     };
 
@@ -307,8 +309,9 @@ public sealed class CheckForPublicationsStage : StageAdapter<PublicationCheckSna
     }
 
     // Exactly what a check sends (PublicationCheckService.CheckOneAsync): to
-    // Crossref each DOI in an address and, where no DOI answers, the title in
-    // a search; to ORCID the iD in two addresses; and with each the gate's one
+    // Crossref each DOI in an address, then the DOI of each published version
+    // its answer names, and, where no DOI answers, the title in a search; to
+    // ORCID the iD in two addresses; and with each the gate's one
     // user agent, which is the program's name, its version and the address of
     // its page. Today's sentence comes first.
     public override string WhatIsSent()
@@ -325,7 +328,7 @@ public sealed class CheckForPublicationsStage : StageAdapter<PublicationCheckSna
             + " To Crossref (api.crossref.org), one question at a time, for "
             + (chosen.Count == 1 ? "the checked manuscript: " : "each of the " + chosen.Count.ToString(CultureInfo.CurrentCulture) + " checked manuscripts: ")
             + (dois.Count == 0 ? "its title, unless the title is too short to search for."
-                : "its DOI and preprint DOI where it has one (" + string.Join(", ", dois) + "), then its title, unless a DOI gave the answer or the title is too short to search for.")
+                : "its DOI and preprint DOI where it has one (" + string.Join(", ", dois) + ") and the DOI of any published version Crossref names for it, then its title, unless a DOI gave the answer or the title is too short to search for.")
             + (orcid.Length == 0 ? " ORCID is not asked."
                 : " To ORCID (orcid.org and pub.orcid.org): the iD " + OrcidIdentifierService.Normalize(orcid) + ", to read that record's public works.")
             + " With each question goes PaperRoute's name, version, and web address.";
@@ -391,8 +394,7 @@ public sealed class CheckForPublicationsStage : StageAdapter<PublicationCheckSna
             [.. result.Failures.Select(failure => (failure.Item1 is null ? string.Empty : PublicationWords.TitleOf(failure.Item1) + ": ") + failure.Item2)],
 
             // The person's Stop, or the gate's, is said by the machine.
-            stopped == Cancelled ? string.Empty : stopped,
-            stopped == Cancelled);
+            stopped == Cancelled ? string.Empty : stopped);
     }
 
     // ShowResults (:386-432): a row for each match, unchecked, with what it
@@ -530,7 +532,7 @@ public sealed class CheckForPublicationsStage : StageAdapter<PublicationCheckSna
         }
 
         _recorded = true;
-        string stoppedEarly = found.Cancelled ? s_texts.StoppedEarly + " " : string.Empty;
+        string stoppedEarly = review.StoppedLine.Length > 0 ? review.StoppedLine + " " : string.Empty;
         if (saved)
         {
             // The review's own line stands, with why the run ended early; a
@@ -658,9 +660,9 @@ public sealed record PublicationCheckSnapshot(IReadOnlyList<Manuscript> Copies, 
 public sealed record PublicationCheckMatch(Guid ManuscriptId, string Title, PublicationMatch Match, string WillChange);
 
 // What a run found: the matches, how many manuscripts were checked, what
-// could not be checked and why, why it ended itself early (empty when it did
-// not, or when the person or the gate stopped it), and whether it was stopped.
-public sealed record PublicationCheckFound(IReadOnlyList<PublicationCheckMatch> Matches, int Checked, IReadOnlyList<string> Failures, string StoppedReason, bool Cancelled = false);
+// could not be checked and why, and why it ended itself early (empty when it
+// did not, or when the person or the gate stopped it).
+public sealed record PublicationCheckFound(IReadOnlyList<PublicationCheckMatch> Matches, int Checked, IReadOnlyList<string> Failures, string StoppedReason);
 
 // One row of the review: a match of a manuscript.
 public sealed record PublicationCheckRowId(Guid ManuscriptId, Guid MatchId);

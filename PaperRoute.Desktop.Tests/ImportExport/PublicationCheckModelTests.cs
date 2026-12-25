@@ -190,6 +190,33 @@ public sealed class PublicationCheckModelTests
         Assert.AreEqual(PageKey.ImportExport, harness.Navigator.Current?.Page);
     }
 
+    // Left while the check runs, the person is told where the results are:
+    // the last line, after the one of the save of what was found.
+    [TestMethod]
+    public void ACheckThatEndsOutOfSightSaysWhereItsResultsAreAfterItsSave()
+    {
+        using MemorySession session = Library();
+        session.SaveAnswer = SaveOutcome.Saved(null);
+        var harness = new ExportHarness(session);
+        var ui = new InterfaceThread();
+        var answer = new TaskCompletionSource<CrossrefMetadataSuggestion?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var source = new FakePublications();
+        source.Dois[SentDoi] = _ => answer.Task;
+        harness.Page.PublicationSource = () => source;
+        harness.Page.LookupPause = TimeSpan.Zero;
+        ui.Do(() =>
+        {
+            harness.Page.OpenPublicationCheckCommand.Execute(null);
+            harness.Page.Stage.Panel!.RunCommand.Execute(null);
+        });
+        StageViewModel panel = harness.Page.Stage.Panel!;
+        Assert.IsTrue(harness.Navigator.GoAsync(new PageRequest(PageKey.Board)).GetAwaiter().GetResult());
+        answer.SetResult(FakePublications.Article(Sent, SentDoi, Papers.Today.AddDays(-5)));
+        Assert.IsTrue(ui.RunUntil(() => panel.Step == StageStep.Review && !panel.IsInputBlocked && session.SavesAsked == 1, StageMachineTests.Limit), panel.StatusLine);
+        Assert.IsTrue(harness.Log.Notices.Any(line => line.StartsWith("Saved locally - ", StringComparison.Ordinal)), "What was found was not saved with its line.");
+        Assert.AreEqual("Check for Publications has finished. Its results are on Import & Export.", harness.Log.Last);
+    }
+
     [TestMethod]
     public void APanelAtWorkDoesNotGiveWayToTheManuscriptPagesCheck()
     {
