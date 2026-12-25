@@ -596,3 +596,8 @@ T:ManuscriptPipeline.Models.OrcidApplyOptions;in memory only: four switches and 
 T:ManuscriptPipeline.Models.OrcidApplyResult;in memory only: one switch and three counts of what an apply did; no methods, no I/O (Models\OrcidApplyResult.vb)
 T:ManuscriptPipeline.Models.OrcidProfileSuggestion;in memory only: the public record's iD, names, biography, keywords, links, employments and works as auto-properties, and PublicName, which joins two strings; no I/O (Models\OrcidProfileSuggestion.vb)
 T:ManuscriptPipeline.Models.OrcidWorkSuggestion;in memory only: one public work's number, title, type, DOI, journal and date, and DisplayName and ToString, which join strings; no I/O (Models\OrcidWorkSuggestion.vb)
+# == A library that could not be read (#421, build 6, LOADFAIL) ==
+M:ManuscriptPipeline.Services.AuthorLibraryRepository.get_LastLoadRecoveredFromBackup;returns a flag set by the last load, for the notice that the previous save was opened; no I/O
+M:ManuscriptPipeline.Services.AuthorLibraryRepository.get_LastRecoveryPreservedFilePath;returns the path, set by the last load, of the damaged authors.json it kept, for that notice; no I/O
+M:ManuscriptPipeline.Services.ManuscriptRepository.get_LastRecoveryKeptStagingNotice;returns a text set by the last load on staged folders it kept, for that notice; no I/O
+M:ManuscriptPipeline.Services.ManuscriptRepository.get_LastRecoveryPreservedFilePath;returns the path, set by the last load, of the damaged manuscripts.json it kept, for that notice; no I/O

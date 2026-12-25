@@ -114,6 +114,7 @@ public partial class MainWindow
         // move to the explanation only once they have.
         _recoveryPanel.UpdateLayout();
         _recoveryPanel.FailureView.FocusFirst();
+        MenuBar?.Refresh();
     }
 
     // The parts come back first, then the keyboard moves, then the panel
@@ -143,6 +144,10 @@ public partial class MainWindow
         _beforeRecovery = null;
         panel.IsVisible = false;
         panel.DataContext = null;
+
+        // The Mac's menu bar asked its items as the keyboard moved, with the
+        // panel still there: they ask again now that it is gone.
+        MenuBar?.Refresh();
     }
 
     // The panel's Close, Enter or Esc. Async void as an event handler is.

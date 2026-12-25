@@ -229,6 +229,10 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     // == A library that could not be read (#421, build 6, LOADFAIL): ReadFailed ==
     public event EventHandler<StartupFailure>? ReadFailed;
 
+    public IReadOnlyList<LibraryWarning> LoadWarnings { get; private set; } = [];
+
+    public event EventHandler<LibraryWarning>? ReadWarned;
+
     public bool IsWorking
     {
         get
@@ -305,6 +309,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             _settingsService = result.SettingsService;
             StartupNotice = result.Notice;
             LoadFailure = result.Failure;
+            LoadWarnings = result.Warnings ?? [];
             LibraryChanged?.Invoke(this, EventArgs.Empty);
             return true;
         }
@@ -468,7 +473,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         ObjectDisposedException.ThrowIf(_disposed, this);
         try
         {
-            return new AuthorLibraryRepository(_dataDirectory).Load();
+            return ReadAuthors(new AuthorLibraryRepository(_dataDirectory));
         }
         catch (Exception ex) when (IsReadFailure(ex))
         {
@@ -480,9 +485,38 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             ReadFailed?.Invoke(this, StartupFailure.IsInUse(ex)
                 ? StartupFailure.ForLibraryInUse(ex, file)
                 : StartupFailure.ForAuthorLibrary(ex, file, offersRestore: false));
-            throw;
+            if (ex is InvalidDataException)
+            {
+                throw;
+            }
+
+            // The one exception IManuscriptStore names, which the page
+            // catches: a file another program holds, or one that may not be
+            // read, reaches the page as a file that cannot be read, never as
+            // an unexpected error.
+            throw new InvalidDataException(ex.Message, ex);
         }
     }
+
+    // A read of the author file after the load, which says so when the core
+    // opened its previous save instead (Form1.vb:1470-1500).
+    private AuthorLibraryData ReadAuthors(AuthorLibraryRepository authors)
+    {
+        AuthorLibraryData read = authors.Load();
+        if (authors.LastLoadRecoveredFromBackup)
+        {
+            ReadWarned?.Invoke(this, AuthorsWarning(authors));
+        }
+
+        return read;
+    }
+
+    private LibraryWarning AuthorsWarning(AuthorLibraryRepository authors) =>
+        LibraryWarning.ForAuthors(KeptHere(authors.LastRecoveryPreservedFilePath));
+
+    // Where a file that could not be read was kept; empty for a snapshot,
+    // whose copy is deleted when PaperRoute closes.
+    private string KeptHere(string path) => Kind == LibraryKind.Snapshot ? string.Empty : path;
 
     // The page's save (2.5, session steps 1 to 6): refused, writing nothing,
     // while a load or another write runs, for a kind that cannot save, and
@@ -824,7 +858,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         BeforeLibraryWrite();
 
         var authors = new AuthorLibraryRepository(_dataDirectory);
-        AuthorLibraryData onDisk = authors.Load();
+        AuthorLibraryData onDisk = ReadAuthors(authors);
         added.ApplyTo(onDisk);
 
         // The author file's one write (build 9's design 2.5 step 3): only for
@@ -1491,6 +1525,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         LibraryChanged = null;
         StateChanged = null;
         ReadFailed = null;
+        ReadWarned = null;
     }
 
     // == A library that could not be read (#421, build 6, LOADFAIL): what is offered ==
@@ -1551,6 +1586,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 
         cancel.ThrowIfCancellationRequested();
         (IReadOnlyList<Manuscript> manuscripts, ManuscriptRepository? repository, string notice, StartupFailure? failure) = ReadManuscripts();
+        List<LibraryWarning> warnings = repository is null ? [] : WarningsOf(repository, manuscripts.Count);
 
         cancel.ThrowIfCancellationRequested();
         AuthorLibraryData? authors = null;
@@ -1558,7 +1594,12 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         {
             try
             {
-                authors = new AuthorLibraryRepository(_dataDirectory).Load();
+                var authorFile = new AuthorLibraryRepository(_dataDirectory);
+                authors = authorFile.Load();
+                if (authorFile.LastLoadRecoveredFromBackup)
+                {
+                    warnings.Add(AuthorsWarning(authorFile));
+                }
             }
             catch (Exception ex) when (IsReadFailure(ex))
             {
@@ -1572,6 +1613,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
                         : StartupFailure.ForAuthorLibrary(ex, Path.Combine(_dataDirectory, AuthorsFileName));
                     manuscripts = [];
                     repository = null;
+                    warnings = [];
                 }
             }
         }
@@ -1583,7 +1625,26 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             notice = SkippedNotice(notice, skipped, manuscripts.Count);
         }
 
-        return new LoadResult(manuscripts, repository, authors, settings, settingsService, notice, failure);
+        return new LoadResult(manuscripts, repository, authors, settings, settingsService, notice, failure, warnings);
+    }
+
+    // What the manuscripts' load must tell the person (Form1.vb:1319-1402):
+    // the previous save opened in place of a damaged file, and stored files
+    // whose recovery did not end.
+    private List<LibraryWarning> WarningsOf(ManuscriptRepository repository, int count)
+    {
+        var warnings = new List<LibraryWarning>();
+        if (repository.LastLoadRecoveredFromBackup)
+        {
+            warnings.Add(LibraryWarning.ForManuscripts(count, KeptHere(repository.LastRecoveryPreservedFilePath), KeptHere(repository.LastRecoveryKeptStagingNotice)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(repository.LastManagedLibraryRecoveryWarning))
+        {
+            warnings.Add(LibraryWarning.ForStoredFiles(repository.LastManagedLibraryRecoveryWarning));
+        }
+
+        return warnings;
     }
 
     // The library's two files in the data folder, as the core names them
@@ -1629,7 +1690,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     }
 
     // The status texts of today's load (Form1.vb:1309-1453). The dialogs that
-    // go with some of them are not part of the trial; a failure leaves the
+    // go with some of them are notices (WarningsOf); a failure leaves the
     // Board empty with its notice, in place of today's startup-failure window.
     // The repository comes back only from a load that read the library: a
     // save goes through it, and a library that could not be read is never
@@ -1706,5 +1767,6 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         AppSettings Settings,
         AppSettingsService? SettingsService,
         string Notice,
-        StartupFailure? Failure = null);
+        StartupFailure? Failure = null,
+        IReadOnlyList<LibraryWarning>? Warnings = null);
 }

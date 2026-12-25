@@ -129,7 +129,9 @@ public sealed class RecoveryPanelDiskTests : StorageCheckedTests
     // damaged-with-good-previous-save: the repository opens the previous
     // save itself, so no panel shows; the library has its manuscripts, and
     // the damaged file is kept, byte for byte, under the name 1.0.x gives it,
-    // data\recovery\manuscripts_corrupt_<date>.json.
+    // data\recovery\manuscripts_corrupt_<date>.json. A notice that stays says
+    // so, as 1.0.x's box "Previous Save Opened" (Form1.vb:1319-1370): the last
+    // save's changes are missing. Its Dismiss takes it away.
     [TestMethod]
     public void ADamagedFileWithAGoodPreviousSaveOpensWithNoPanelAndIsKeptAside()
     {
@@ -139,14 +141,18 @@ public sealed class RecoveryPanelDiskTests : StorageCheckedTests
         DiskLibrarySession opened = folder.Open(folder.Ready());
         try
         {
-            (bool panel, string[] titles) = Headless.Run(() =>
+            (bool panel, string[] titles, string[] notices, string[] afterAResult, string[] dismissed) = Headless.Run(() =>
             {
                 DiskLibrarySession session = opened;
                 (MainWindow window, ShellViewModel shell) = Show(session);
                 Task load = shell.LoadCommand.ExecuteAsync(null);
                 Assert.IsTrue(BoardWindow.WaitFor(() => load.IsCompleted, Limit), "The load did not end.");
                 Dispatcher.UIThread.RunJobs();
-                var result = (window.RecoveryPanel is not null || shell.RecoveryPanel is not null, session.Manuscripts.Select(manuscript => manuscript.Title).ToArray());
+                string[] said = NoticesOf(shell);
+                shell.NoticeStrip.Notice("The result of something done next.");
+                string[] stays = NoticesOf(shell);
+                shell.NoticeStrip.StandingNotices.SingleOrDefault()?.Actions.Single().Command.Execute(null);
+                var result = (window.RecoveryPanel is not null || shell.RecoveryPanel is not null, session.Manuscripts.Select(manuscript => manuscript.Title).ToArray(), said, stays, NoticesOf(shell));
                 window.Close();
                 Dispatcher.UIThread.RunJobs();
                 return result;
@@ -155,11 +161,71 @@ public sealed class RecoveryPanelDiskTests : StorageCheckedTests
             Assert.IsFalse(panel, "A library whose previous save opened showed the panel.");
             CollectionAssert.AreEquivalent(OwnLibraryFolder.Titles, titles);
             string kept = Directory.GetFiles(Path.Combine(folder.DataFolder, "recovery"), "manuscripts_corrupt_*.json").Single();
+            Assert.HasCount(1, notices, "Nothing that stays says that the previous save was opened.");
+            StringAssert.StartsWith(notices[0], "PaperRoute could not read the manuscript data file, so it opened the previous save instead");
+            StringAssert.Contains(notices[0], "Changes made in that last save are not in it. 2 manuscripts were loaded from the previous save.");
+            StringAssert.Contains(notices[0], kept, "The notice does not say where the damaged file was kept.");
+            CollectionAssert.AreEqual(notices, afterAResult, "The next result took the notice away.");
+            Assert.IsEmpty(dismissed, "Dismiss did not take the notice away.");
             CollectionAssert.AreEqual(damaged, File.ReadAllBytes(kept), "The damaged file was not kept byte for byte.");
             CollectionAssert.AreEqual(
                 File.ReadAllBytes(Path.Combine(folder.DataFolder, "manuscripts.bak")),
                 File.ReadAllBytes(folder.LibraryFile),
                 "The library file is not the previous save.");
+        }
+        finally
+        {
+            opened.Dispose();
+        }
+    }
+
+    // The same for the people, affiliations and journals (Form1.vb:1470-1500),
+    // read at the start and again as a page opens: a damaged authors.json
+    // whose previous save opened is said in a notice, with the kept file.
+    [TestMethod]
+    [DataRow(true, DisplayName = "at the start")]
+    [DataRow(false, DisplayName = "as a page opens")]
+    public void ADamagedAuthorFileWithAGoodPreviousSaveIsSaidInANotice(bool atTheStart)
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.WithLibrary();
+        var authors = new AuthorLibraryRepository(folder.DataFolder);
+        authors.Save(new AuthorLibraryData());
+        authors.Save(new AuthorLibraryData());
+        if (atTheStart)
+        {
+            CutInHalf(folder.AuthorsFile);
+        }
+
+        // Opened here, off the interface thread: the storage step's wait would hold the thread its end comes back on.
+        DiskLibrarySession opened = folder.Open(folder.Ready());
+        try
+        {
+            (bool panel, string[] before, string[] notices) = Headless.Run(() =>
+            {
+                (MainWindow window, ShellViewModel shell) = Show(opened);
+                Task load = shell.LoadCommand.ExecuteAsync(null);
+                Assert.IsTrue(BoardWindow.WaitFor(() => load.IsCompleted, Limit), "The load did not end.");
+                Dispatcher.UIThread.RunJobs();
+                string[] loaded = NoticesOf(shell);
+                if (!atTheStart)
+                {
+                    CutInHalf(folder.AuthorsFile);
+                    _ = opened.ReadAuthorLibrary();
+                    Assert.IsTrue(BoardWindow.WaitFor(() => NoticesOf(shell).Length > 0, Limit), "The read said nothing.");
+                }
+
+                var result = (window.RecoveryPanel is not null, loaded, NoticesOf(shell));
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+                return result;
+            });
+
+            Assert.IsFalse(panel, "An author file whose previous save opened showed the panel.");
+            Assert.HasCount(atTheStart ? 1 : 0, before, "What the load said.");
+            string kept = Directory.GetFiles(Path.Combine(folder.DataFolder, "recovery")).Single();
+            Assert.HasCount(1, notices, "Nothing that stays says that the previous save was opened.");
+            StringAssert.StartsWith(notices[0], "PaperRoute could not read the author library, so it opened the previous save instead");
+            StringAssert.Contains(notices[0], kept, "The notice does not say where the damaged file was kept.");
         }
         finally
         {
@@ -310,6 +376,8 @@ public sealed class RecoveryPanelDiskTests : StorageCheckedTests
             }
         }
     }
+
+    private static string[] NoticesOf(ShellViewModel shell) => [.. shell.NoticeStrip.StandingNotices.Select(notice => notice.Text)];
 
     // The panel's recovery over the folder's own library: the core's
     // service, as the app's StartupRecovery wraps it, on named folders.

@@ -243,6 +243,28 @@ public interface ILibrarySession : IDisposable
         }
     }
 
+    // What the last load must tell the person about a library that opened: a
+    // damaged file whose previous save it opened instead, as today's boxes
+    // "Previous Save Opened" say (Form1.vb:1319-1402, 1470-1500). The shell
+    // shows each as a notice that stays (ShellViewModel.ShowTheLoadsFailure).
+    IReadOnlyList<Startup.LibraryWarning> LoadWarnings => [];
+
+    // Raised when a read of the author file after the load opened its
+    // previous save instead, before the read returns: on the thread that
+    // read, which is the worker for a page's save.
+    event EventHandler<Startup.LibraryWarning>? ReadWarned
+    {
+        add
+        {
+            // A session in memory reads no file.
+        }
+
+        remove
+        {
+            // A session in memory reads no file.
+        }
+    }
+
     // == ORCID works brought in as manuscripts (#430, build 15, LIBORCID): AddManuscriptsAsync ==
     // Adds new records after the library's own and writes the library, as
     // library work (IsWorking, StateChanged, then LibraryChanged). First, on
