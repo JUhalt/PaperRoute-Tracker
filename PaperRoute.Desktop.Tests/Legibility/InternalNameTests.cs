@@ -19,7 +19,7 @@ namespace PaperRoute.Desktop.Tests.Legibility;
 [TestClass]
 public sealed partial class InternalNameTests : StorageCheckedTests
 {
-    // Names of products and formats that are written as code is.
+    // Names of products, formats and metrics that are written as code is.
     private static readonly HashSet<string> s_words = new(StringComparer.Ordinal)
     {
         "PaperRoute",
@@ -27,6 +27,7 @@ public sealed partial class InternalNameTests : StorageCheckedTests
         "PubMed",
         "BibTeX",
         "GitHub",
+        "CiteScore",
     };
 
     public TestContext TestContext { get; set; } = null!;
