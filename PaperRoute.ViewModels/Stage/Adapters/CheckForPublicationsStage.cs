@@ -61,6 +61,7 @@ public sealed class CheckForPublicationsStage : StageAdapter<PublicationCheckSna
 
     // The results (:404, 420, 472-517).
     public const string MayHaveAppeared = "A publication matching each of these manuscripts may have appeared. Check the ones to mark as published; the others stay as they are.";
+    public const string PossiblePublications = "Possible publications";
     public const string NotChecked = "Not checked";
     public const string FoundLabel = "May have appeared as";
     public const string WhyLabel = "Why";
@@ -88,6 +89,7 @@ public sealed class CheckForPublicationsStage : StageAdapter<PublicationCheckSna
     {
         Lead = Introduction,
         ReviewLead = MayHaveAppeared,
+        ReviewListName = PossiblePublications,
         CloseLabel = PublicationWords.Cancel,
     };
 

@@ -369,6 +369,55 @@ public sealed class PublicationCheckViewTests : StorageCheckedTests
         return true;
     });
 
+    // Marked published from its own page's check, the manuscript's page shows
+    // the record as it is now, not the copy it had: an edit saved on it then
+    // leaves the manuscript on the Published shelf, on the disk too.
+    [TestMethod]
+    public void MarkedFromItsPagesCheckTheManuscriptsPageShowsItPublished()
+    {
+        Guid marked = Guid.Empty;
+        Headless.Run(() =>
+        {
+            using DiskLibrarySession session = OpenSession();
+            Manuscript retrieval = session.Manuscripts.Single(item => item.Title == Retrieval);
+            marked = retrieval.Id;
+            using PageWindow window = PageWindow.Show(session, marked, ThemeVariant.Light, 1280, 840);
+            Navigator navigator = window.Board.Shell.Navigator;
+            Assert.AreEqual(PaperStage.Revision, window.Page.Copy.Working.CurrentStage);
+            var checks = (ImportExportViewModel)navigator.KeptPage(PageKey.ImportExport)!;
+            FakePublications source = PublicationCheckSurfaces.Source(session);
+            checks.PublicationSource = () => source;
+            checks.LookupPause = TimeSpan.Zero;
+            window.Page.CheckForPublicationCommand.Execute(null);
+            Assert.IsTrue(BoardWindow.WaitFor(() => checks.Stage.IsOpen, StageMachineTests.Limit), "The panel did not open: " + window.Board.Shell.Notice);
+            StageViewModel panel = checks.Stage.Panel!;
+            panel.RunCommand.Execute(null);
+            Assert.IsTrue(BoardWindow.WaitFor(() => panel is { Step: StageStep.Review, HasRows: true, IsInputBlocked: false }, StageMachineTests.Limit), panel.StatusLine);
+            CollectionAssert.AreEqual(new[] { "title " + Retrieval }, source.Asked.ToArray(), "More than that manuscript was asked about.");
+            panel.Review!.Rows.Single().IsChecked = true;
+            panel.ApplyCommand.Execute(null);
+            Assert.IsTrue(BoardWindow.WaitFor(() => navigator.Current == PageRequest.ManuscriptAt(marked), StageMachineTests.Limit), "The manuscript's page did not come back: " + panel.StatusLine);
+            Settle();
+            Assert.AreEqual($"Marked \"{Retrieval}\" published.", window.Board.Shell.Notice);
+            Assert.AreEqual(
+                (PaperStage.Published, ManuscriptLocation.Published, "Journal of Examples"),
+                (window.Page.Copy.Working.CurrentStage, window.Page.Copy.Working.Location, window.Page.Copy.Working.TargetJournal),
+                "The page shows the manuscript as it was before the check.");
+            Assert.IsFalse(window.Page.HasUnsavedWork);
+
+            window.TypeInTitle(" (edited)");
+            Task<bool> saved = window.Page.SaveAsync();
+            Assert.IsTrue(BoardWindow.WaitFor(() => saved.IsCompleted, StageMachineTests.Limit) && saved.Result, "The edit was not saved.");
+            Settle();
+            return true;
+        });
+
+        using DiskLibrarySession again = OpenSession();
+        Manuscript record = again.Manuscripts.Single(item => item.Id == marked);
+        Assert.AreEqual((Retrieval + " (edited)", PaperStage.Published, ManuscriptLocation.Published), (record.Title, record.CurrentStage, record.Location));
+        Assert.AreEqual(PublicationMatchStatus.Confirmed, record.PublicationMatches.Single().Status, "The page's save dropped the match's answer.");
+    }
+
     private static void Settle()
     {
         Dispatcher.UIThread.RunJobs();

@@ -213,6 +213,7 @@ public sealed class CheckForPublicationsStageTests
 
         Assert.AreEqual("Checked 4 manuscripts. 4 possible publications to review." + Kept, flow.Machine.StatusLine);
         Assert.AreEqual(CheckForPublicationsStage.MayHaveAppeared, flow.Machine.Lead);
+        Assert.AreEqual("Possible publications", flow.Machine.Texts.ReviewListName, "The list is not named as in today's window.");
         Assert.IsFalse(flow.Machine.ApplyCommand.CanExecute(null), "Mark Published is on with nothing accepted.");
         rows[0].IsChecked = true;
         Assert.AreEqual("Mark 1 Published and Save the Library", flow.Machine.ApplyLabel);
