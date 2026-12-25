@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -123,6 +124,8 @@ public partial class MainWindow : Window
         // == The recovery panel (#421, build 6, LOADFAIL): Startup/MidSession/MainWindow.Recovery.cs ==
         WatchForRecovery();
     }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new AppWindowAutomationPeer(this);
 
     // The start size and the minimum for a working area of a screen, in its
     // pixels at its scaling, as today's Form1.StartSizes (Form1.vb:249-280):

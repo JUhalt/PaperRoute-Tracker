@@ -1,3 +1,4 @@
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using PaperRoute.ViewModels.Shell;
 using PaperRoute.ViewModels.Startup;
@@ -41,6 +42,8 @@ public partial class StartupFailureWindow : Window
         Width = model.OffersPreviousSave || model.OffersRestore ? WidthWithOffers : WidthWithoutOffers;
         View.OpenActions = openActions ?? new LauncherOpenActions(this);
     }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new AppWindowAutomationPeer(this);
 
     // Done once the window has closed: true when the person put the previous
     // save or a backup in place, so the storage step runs again; false when

@@ -34,6 +34,10 @@ Press **Tab** until a card's title is marked. Then:
 
 The shelf scrolls along. **Enter** or **Space** opens the manuscript. **Tab** goes on through the card, to its **···** button and **View route**, and then to the next card. To change shelf, press **Tab** until the shelf's tab is marked, and use **Left** and **Right**.
 
+### Screen readers
+
+Each shelf is read as a list of all its cards, also the ones you have not scrolled to. A card is read by its title, then its stage, its status, its target journal and its route, and its place, such as "3 of 10". Moving the keyboard to a card brings it into view. After you choose a prompt under **Needs attention**, each shelf's tab gives how many cards it then shows, such as "3 of 10".
+
 ### Search, filter and sort
 
 - **Search** (**Ctrl+F**, or **Command-F** on a Mac) looks in titles, target journals, authors, affiliations, tags and types of work.

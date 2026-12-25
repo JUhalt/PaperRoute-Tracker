@@ -25,6 +25,11 @@ namespace PaperRoute.Desktop.Tests;
 // The fixtures' manuscript ids are new on each write, so a card's id in an
 // automation id is written as its title and occurrence.
 //
+// An element that knows its place among its fellows (a card, a shelf tab) has
+// it at the end of its line: Windows says it in the help text and the other
+// systems count for themselves (ScreenReaderPosition), so the help text is
+// written without it, and one file holds every system.
+//
 // When the text differs, the test writes what it found beside the pictures
 // (<name>.actual.txt) and names the first line that differs. A change that
 // means to alter the tree replaces the expected file with that text, and says
@@ -198,13 +203,21 @@ public sealed class AccessibilityTreeTests : StorageCheckedTests
                     }
                 }
 
+                // macOS alone is told a card is a group (CardItemAutomationPeer).
+                if (peer is CardItemAutomationPeer && MacScreenReader.Applies && type == AutomationControlType.Group)
+                {
+                    type = AutomationControlType.ListItem;
+                }
+
+                var placed = peer as IPositionInSet;
                 text.Append(new string(' ', depth * 2))
                     .Append(type)
                     .Append(" | name=\"").Append(Clean(peer.GetName())).Append('"')
-                    .Append(" | help=\"").Append(Clean(peer.GetHelpText())).Append('"')
+                    .Append(" | help=\"").Append(Clean(placed?.Description ?? peer.GetHelpText())).Append('"')
                     .Append(" | id=\"").Append(Clean(peer.GetAutomationId())).Append('"')
                     .Append(" | tabstop=").Append(tabStop ? "yes" : "no")
                     .Append(" | tab=").Append(place)
+                    .Append(placed is null ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" | position={placed.PositionInSet} of {placed.SizeOfSet}"))
                     .Append('\n');
             }
 

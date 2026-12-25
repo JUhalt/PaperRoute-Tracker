@@ -21,7 +21,8 @@
     the filters hide everything (Form1.vb:2806-2878, 3552-3566).
     For a screen reader (#478) the shelf is a group that is not an element of
     its own, never a custom control ("unknown" on macOS), and the list of cards
-    is named as its tab is, with the count: "Pipeline (5)".
+    is named as its tab is, with the count: "Pipeline (5)". The list's items
+    are the shelf's cards, every one, drawn or not (CardListPeers.cs).
     The scroll bar stands beside the shelf, in the page's margin, so the shelf
     does not clip to its bounds (Shell.axaml, beside-cards; #587).
   -->

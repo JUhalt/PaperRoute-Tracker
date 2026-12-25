@@ -222,6 +222,69 @@ public sealed class BoardRuleTests : StorageCheckedTests
         Assert.AreEqual(AttentionFilter.OverdueRevision, harness.Board.ActiveFilter, "Today's AttentionLabelHasItems ignores it; Clear clears it.");
     }
 
+    // #442: a chip press says what it did, once, with each shelf's count as
+    // its tab shows it; any other render says nothing, so the next press is a
+    // change again. A press held while the library works is said by the render
+    // that shows it.
+    [TestMethod]
+    public void AChipPressSaysWhatItDidAndNothingElseDoes()
+    {
+        var harness = new BoardHarness([Revision("overdue", -2), Waiting("long wait", 120)]);
+        ChipViewModel overdue = harness.Chip(AttentionFilter.OverdueRevision);
+        ChipViewModel wait = harness.Chip(AttentionFilter.LongReview);
+        var said = new List<string>();
+        harness.Board.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(BoardViewModel.FilterAnnouncement))
+            {
+                said.Add(harness.Board.FilterAnnouncement);
+            }
+        };
+
+        Assert.AreEqual(string.Empty, harness.Board.FilterAnnouncement);
+        harness.Board.ToggleChipCommand.Execute(overdue);
+        harness.Board.ToggleChipCommand.Execute(wait);
+        harness.Board.ToggleChipCommand.Execute(wait);
+        harness.Board.ToggleChipCommand.Execute(harness.Chip(AttentionFilter.MissingTargetJournal));
+        harness.Session.RaiseChanged();
+        harness.Board.ToggleChipCommand.Execute(overdue);
+        harness.Board.ClearCommand.Execute(null);
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                $"Filter applied: {overdue.Text}. Pipeline 1 of 2, Published 0, File Drawer 0.",
+                $"Filter applied: {wait.Text}. Pipeline 1 of 2, Published 0, File Drawer 0.",
+                "Filter cleared. Pipeline 2, Published 0, File Drawer 0.",
+                string.Empty,
+                $"Filter applied: {overdue.Text}. Pipeline 1 of 2, Published 0, File Drawer 0.",
+                string.Empty,
+            },
+            said,
+            string.Join(Environment.NewLine, said));
+    }
+
+    // #442: a press while the library works is held with its render, so
+    // nothing is said of counts not shown yet; the render after the work says
+    // it, once.
+    [TestMethod]
+    public void AChipPressedWhileTheLibraryWorksIsSaidWhenItShows()
+    {
+        var harness = new BoardHarness([Revision("overdue", -2), Waiting("long wait", 120)]);
+        ChipViewModel overdue = harness.Chip(AttentionFilter.OverdueRevision);
+
+        harness.Session.IsWorking = true;
+        harness.Board.ToggleChipCommand.Execute(overdue);
+        Assert.AreEqual(string.Empty, harness.Board.FilterAnnouncement, "Nothing is said while the press is not shown.");
+
+        harness.Session.IsWorking = false;
+        harness.Board.Render();
+        Assert.AreEqual($"Filter applied: {overdue.Text}. Pipeline 1 of 2, Published 0, File Drawer 0.", harness.Board.FilterAnnouncement);
+
+        harness.Board.Render();
+        Assert.AreEqual(string.Empty, harness.Board.FilterAnnouncement, "The next render says nothing of it.");
+    }
+
     // V5. Pins Form1.vb ManuscriptMatchesBoardFilters (:2124-2150) with
     // ContainsSearchText (:2083-2097) and GetVisibleManuscripts (:2221-2222):
     // the title, the journal, the author text (PaperRoute.Core

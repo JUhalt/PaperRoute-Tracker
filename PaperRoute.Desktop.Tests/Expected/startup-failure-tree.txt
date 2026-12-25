@@ -1,6 +1,5 @@
 # tree
 Window | name="PaperRoute could not start" | help="" | id="" | tabstop=no | tab=-
-  Group | name="WindowChrome" | help="" | id="AvaloniaWindowChrome" | tabstop=no | tab=-
   Custom | name="" | help="" | id="View" | tabstop=no | tab=-
     Text | name="PaperRoute could not prepare its local storage." | help="" | id="Heading" | tabstop=no | tab=-
     Text | name="The storage format could not be verified, so PaperRoute closed rather than open or rewrite data in an unknown format. Existing files were left in place wherever possible." | help="" | id="Explanation" | tabstop=yes | tab=8

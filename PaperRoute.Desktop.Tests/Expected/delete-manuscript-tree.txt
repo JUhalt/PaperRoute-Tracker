@@ -1,6 +1,5 @@
 # tree
 Window | name="Delete Manuscript" | help="Permanently remove this manuscript?\n'Example: sleep and memory consolidation in older adults' will be removed from PaperRoute, including its submission history, editorial decisions, notes, and file references." | id="" | tabstop=no | tab=-
-  Group | name="WindowChrome" | help="" | id="AvaloniaWindowChrome" | tabstop=no | tab=-
   Custom | name="" | help="" | id="View" | tabstop=no | tab=-
     Text | name="Permanently remove this manuscript?" | help="" | id="Heading" | tabstop=no | tab=-
     Text | name="'Example: sleep and memory consolidation in older adults' will be removed from PaperRoute, including its submission history, editorial decisions, notes, and file references." | help="" | id="Warning" | tabstop=no | tab=-
