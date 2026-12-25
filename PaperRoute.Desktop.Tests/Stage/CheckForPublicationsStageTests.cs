@@ -136,7 +136,7 @@ public sealed class CheckForPublicationsStageTests
         Assert.AreEqual(
             "Crossref receives the titles and DOIs of the checked manuscripts; ORCID is only read. Nothing else leaves this computer."
             + " To Crossref (api.crossref.org), one question at a time, for each of the 4 checked manuscripts:"
-            + $" its DOI and preprint DOI where it has one ({AlphaDoi}, {BetaPreprint}), then its title, unless a DOI gave the answer or the title is too short to search for."
+            + $" its DOI and preprint DOI where it has one ({AlphaDoi}, {BetaPreprint}) and the DOI of any published version Crossref names for it, then its title, unless a DOI gave the answer or the title is too short to search for."
             + " ORCID is not asked. With each question goes PaperRoute's name, version, and web address.",
             flow.Machine.WhatIsSent);
 
@@ -516,6 +516,21 @@ public sealed class CheckForPublicationsStageTests
         flow.WaitFor(() => flow.Machine.Step == StageStep.Review && !flow.Machine.IsInputBlocked, "Work offline did not stop the check.");
         Assert.AreEqual("Stopped early: " + why + " Checked 3 manuscripts. 2 possible publications to review." + Kept, flow.Machine.StatusLine);
         Assert.HasCount(2, flow.Machine.Review!.Rows);
+
+        // With a save that fails, or warns, as what was found is recorded, the
+        // reason is still Work offline, not that the person stopped the check.
+        foreach (SaveOutcome save in new[] { SaveOutcome.Failed("The disk is full."), SaveOutcome.Saved("A file was in use.") })
+        {
+            var other = new Flow();
+            other.Session.SaveAnswer = save;
+            other.Source.TitleWaits(Gamma);
+            other.Press(other.Machine.RunCommand);
+            other.WaitFor(() => other.Source.Asked.Contains("title " + Gamma), "The last question was not asked.");
+            other.Ui.Do(() => other.Services.Change(services => services.Blocked[OnlineServiceCatalog.PublicationCheck] = why));
+            other.WaitFor(() => other.Machine.Step == StageStep.Review && !other.Machine.IsInputBlocked, "Work offline did not stop the check.");
+            Assert.StartsWith("Stopped early: " + why + " Checked 3 manuscripts. 2 possible publications ", other.Machine.StatusLine);
+            Assert.EndsWith(save.Message.Length > 0 ? save.Message : save.Warning, other.Machine.StatusLine);
+        }
     }
 
     // No network, a slow answer, an answer that is not Crossref's and a

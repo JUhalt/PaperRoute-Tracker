@@ -757,6 +757,7 @@ public sealed partial class StageViewModel : ObservableObject
             stopped = string.Empty;
         }
 
+        review.StoppedLine = stopped;
         StatusLine = string.Join(" ", new[] { stopped, line }.Where(text => text.Length > 0));
         UpdateCounts();
         Refresh();
