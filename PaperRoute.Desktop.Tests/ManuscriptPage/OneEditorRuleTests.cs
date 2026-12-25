@@ -543,6 +543,35 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
         Assert.AreEqual(linked, readiness.SelectedProfile?.Id);
     }
 
+    // On a library that cannot be saved Export Markdown... stays on, so its
+    // text can be changed there: Save and the leave question's Yes write
+    // nothing, keep the text and say what to do with it.
+    [TestMethod]
+    public async Task AnExportsTextChangedInAReadOnlyLibraryIsNamedBySave()
+    {
+        SubmissionsTestPage page = await SubmissionsTestPage.Open(Paper(), People(), canSave: false);
+        ReviewerResponsesList responses = page.Section.Responses;
+        responses.OpenExportCommand.Execute(null);
+        ResponseExport export = responses.Export!;
+        export.Markdown += "Typed.";
+        Assert.IsTrue(page.Frame.HasUnsavedWork);
+        var asked = new List<string>();
+        page.Frame.ProblemFocusRequested += (_, problem) => asked.Add(problem.Field);
+
+        Assert.IsFalse(await page.Frame.SaveAsync());
+        Assert.AreEqual(ResponseTexts.ExportUnfinished, export.Message, "Save did nothing and said nothing.");
+        page.Questions.SaveAnswers.Enqueue(SaveChoice.Yes);
+        Assert.IsFalse(await page.Frame.ConfirmLeaveAsync(LeaveKind.Leave));
+        CollectionAssert.AreEqual(new[] { ReviewerResponsesList.ExportField, ReviewerResponsesList.ExportField }, asked);
+        Assert.AreSame(export, responses.Export);
+        Assert.EndsWith("Typed.", export.Markdown);
+        Assert.AreEqual(0, page.Store.Writes);
+
+        export.CloseCommand.Execute(null);
+        Assert.IsFalse(page.Frame.HasUnsavedWork);
+        Assert.IsTrue(await page.Frame.ConfirmLeaveAsync(LeaveKind.Leave));
+    }
+
     // Export Markdown...: its text changed and not saved to a file stops
     // Save with a line; unchanged, it stays open through a Save as before.
     [TestMethod]

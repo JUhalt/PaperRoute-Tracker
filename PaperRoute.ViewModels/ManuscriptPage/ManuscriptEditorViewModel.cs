@@ -571,8 +571,14 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
 
         // 2. Refused silently while library work runs, and for a snapshot
         // (Form1.ManuscriptPage.vb:1150-1155): the edits stay.
-        if (_store.IsBusy || IsLibraryBusy || !_store.CanSave)
+        if (_store.IsBusy || IsLibraryBusy)
         {
+            return false;
+        }
+
+        if (!_store.CanSave)
+        {
+            SayWhatASnapshotHolds();
             return false;
         }
 
@@ -641,6 +647,19 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         }
 
         return await WriteAsync(() => _store.SaveManuscriptAsync(candidate, Copy.Delta, CancellationToken.None), candidate);
+    }
+
+    // Save on a library that cannot be saved, with typed text still open:
+    // Export Markdown... stays on there, whose text goes to a file of its
+    // own, so the page says what to do with it instead of doing nothing.
+    private void SayWhatASnapshotHolds()
+    {
+        List<FieldProblem> open = [.. Sections.SelectMany(section => section.Problems())];
+        if (open.Count > 0)
+        {
+            Problems = open;
+            ProblemFocusRequested?.Invoke(this, open[0]);
+        }
     }
 
     // Back to the saved record and a fresh read of the author file, with no
