@@ -98,6 +98,20 @@ public sealed class AuthorImportDoorTests
         Assert.AreEqual("ORCID changes applied. Affiliations added: 0. Works imported as Idea manuscripts: 0. A folder could not be removed.", outcome.Message);
     }
 
+    // A failed import is said in the window's line as well as in the panel,
+    // whose own line can be scrolled out of sight above the buttons (today a
+    // box over the window, :775-783).
+    [TestMethod]
+    public async Task AFailedImportIsSaidInTheWindowToo()
+    {
+        MemorySession session = Books(out _, out AuthorRecord jordan);
+        session.ImportAnswer = SaveOutcome.Failed("The disk is full.");
+        StageOutcome outcome = await Door(session, out DialogLog log).ApplyAsync(jordan.Id, FakeOrcid.Record(), new OrcidApplyOptions { SelectedWorkPutCodes = [11] });
+
+        Assert.AreEqual("PaperRoute could not save the selected ORCID changes. The disk is full.", outcome.Message);
+        CollectionAssert.AreEqual(new[] { outcome.Message }, log.Notices);
+    }
+
     // The works' own save can warn too, and its warning is said whether the
     // author library's save after it went through or not.
     [TestMethod]
@@ -108,8 +122,9 @@ public sealed class AuthorImportDoorTests
         MemorySession session = Books(out _, out AuthorRecord jordan);
         session.ImportAnswer = SaveOutcome.Saved("A folder could not be removed.");
         session.SaveAnswer = saved ? SaveOutcome.Saved(null) : SaveOutcome.Failed("The disk is full.");
-        StageOutcome outcome = await Door(session, out _).ApplyAsync(jordan.Id, FakeOrcid.Record(), new OrcidApplyOptions { SelectedWorkPutCodes = [11] });
+        StageOutcome outcome = await Door(session, out DialogLog log).ApplyAsync(jordan.Id, FakeOrcid.Record(), new OrcidApplyOptions { SelectedWorkPutCodes = [11] });
 
+        Assert.AreEqual(!saved, log.Last == outcome.Message, "The window's last line does not say that the works were imported and the rest was not saved.");
         Assert.AreEqual(saved, outcome.Succeeded, outcome.Message);
         Assert.StartsWith(saved ? AuthorImportDoor.Applied : AuthorImportDoor.ImportedButNotTheRest, outcome.Message);
         Assert.EndsWith(" A folder could not be removed.", outcome.Message);

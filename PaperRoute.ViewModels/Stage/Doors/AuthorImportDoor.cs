@@ -51,11 +51,24 @@ public sealed class AuthorImportDoor
     }
 
     // On the interface thread. Done carries today's "ORCID changes applied."
-    // line; Refused and Failed say why, with everything put back.
+    // line; Refused and Failed say why, with everything put back, and say it
+    // in the window's line too: the panel's own line is above the review, out
+    // of sight for a person at the buttons under it.
     public async Task<StageOutcome> ApplyAsync(Guid authorId, OrcidProfileSuggestion suggestion, OrcidApplyOptions options)
     {
         ArgumentNullException.ThrowIfNull(suggestion);
         ArgumentNullException.ThrowIfNull(options);
+        StageOutcome outcome = await WriteAsync(authorId, suggestion, options);
+        if (!outcome.Succeeded)
+        {
+            _interactions.Notice(outcome.Message);
+        }
+
+        return outcome;
+    }
+
+    private async Task<StageOutcome> WriteAsync(Guid authorId, OrcidProfileSuggestion suggestion, OrcidApplyOptions options)
+    {
         string whyNot = LibraryWrites.WhyNotNow(_session);
         if (whyNot.Length > 0)
         {

@@ -71,11 +71,24 @@ public sealed partial class AuthorsAffiliationsViewModel
             _services.Session,
             new AuthorImportDoor(_services.Session, _services.Interactions),
             author,
-            _services.Interactions.Dialogs.OpenLinkAsync,
+            OpenProfileAsync,
             OrcidLookup);
         adapter.ApplyEnded += (_, _) => Fill();
         CloseAuthor();
         Stage.Open(adapter, OrcidOpener);
+    }
+
+    // Open Profile's link; a browser that did not open is said in the
+    // window's line too, beside the button under a long review.
+    private async Task<bool> OpenProfileAsync(Uri address)
+    {
+        bool opened = await _services.Interactions.Dialogs.OpenLinkAsync(address);
+        if (!opened)
+        {
+            _services.Interactions.Notice(OrcidImportStage.CouldNotOpenProfile);
+        }
+
+        return opened;
     }
 
     private bool CanOpenOrcid() =>
