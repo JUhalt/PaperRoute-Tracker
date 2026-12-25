@@ -9,7 +9,7 @@
     page (Form1.ManuscriptPage.vb:650-1011) in its order: the breadcrumb back
     to the page it was opened from with the manuscript's shelf; the header
     (the saved title, the stage pill, the target journal and route line, Copy
-    Citation and the more menu); the section strip; the section shown; and,
+    Citation, View Route and the more menu); the section strip; the section shown; and,
     under the page, the Unsaved changes bar with Discard and Save.
 
     A manuscript the library no longer holds shows today's one line
@@ -77,6 +77,14 @@
                   AutomationProperties.Name="{x:Static vm:ManuscriptEditorViewModel.CopyCitationText}"
                   AutomationProperties.HelpText="{x:Static vm:ManuscriptEditorViewModel.CopyCitationHelp}"
                   AutomationProperties.AutomationId="Manuscript.CopyCitation" />
+          <!-- == The header's View Route (#435, build 20, SMALLGAPS): today's second button, which reads Close Route while the Route shows because of it == -->
+          <Button x:Name="ViewRoute" Margin="0,0,8,0"
+                  Content="{Binding RouteButtonText}"
+                  Command="{Binding ViewRouteCommand}"
+                  ToolTip.Tip="{Binding RouteButtonHelp}"
+                  AutomationProperties.Name="{Binding RouteButtonText}"
+                  AutomationProperties.HelpText="{Binding RouteButtonHelp}"
+                  AutomationProperties.AutomationId="Manuscript.ViewRoute" />
           <Button x:Name="More" Classes="quiet icon" Content="&#xB7;&#xB7;&#xB7;"
                   IsVisible="{Binding ShowsMoreActions}"
                   ToolTip.Tip="{x:Static vm:ManuscriptEditorViewModel.MoreActionsName}"
