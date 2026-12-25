@@ -119,6 +119,8 @@ public sealed class FindJournalsStage : StageAdapter<JournalSuggestionRequest, F
 
     public override object? InputPart => Input;
 
+    public override bool AppliesDuringSideRun => true;
+
     // Search waits after a busy answer (IsWaiting, :454-456).
     public bool IsWaiting => SecondsLeft > 0;
 
@@ -360,8 +362,22 @@ public sealed class FindJournalsStage : StageAdapter<JournalSuggestionRequest, F
                     result => answer = result);
                 if (!ran || answer is null)
                 {
-                    // Stopped, or the gate no longer allows the service.
-                    part.Say(panel.BlockReason.Length > 0 ? ExamplesNotLoaded + panel.BlockReason : string.Empty);
+                    // Stopped, or the gate no longer allows the service: neither
+                    // this journal nor the one the keyboard went to meanwhile
+                    // is being read any more. After Back and another search the
+                    // journal selected now is of the new review, and is read.
+                    string why = panel.BlockReason.Length > 0 ? ExamplesNotLoaded + panel.BlockReason : string.Empty;
+                    part.Say(why);
+                    if (panel.Review is { } review && !ReferenceEquals(review.Result, found))
+                    {
+                        continue;
+                    }
+
+                    if (panel.SelectedRow is { Id: JournalSuggestion { ExamplesLoaded: false }, Detail: JournalExamples waiting })
+                    {
+                        waiting.Say(why);
+                    }
+
                     return;
                 }
 

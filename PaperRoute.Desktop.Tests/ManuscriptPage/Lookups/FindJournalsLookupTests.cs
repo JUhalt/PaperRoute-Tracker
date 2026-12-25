@@ -472,12 +472,16 @@ public sealed class FindJournalsLookupTests : KeyStoreDoubleTests
             await Task.Delay(Timeout.Infinite, cancel).ConfigureAwait(false);
             return [];
         };
+        page.Journals.Gives(request => FakeJournals.Found(request, FakeJournals.Journal("Journal of Recall", 12, "S2"), FakeJournals.Journal("Annals of Memory", 9, "S4")));
         page.OpenFindJournals();
         page.RunToReview();
         UseRow recall = page.Row("Journal of Recall");
+        var next = (JournalExamples)page.Row("Annals of Memory").Detail!;
         page.Do(() => page.Panel.SelectedRow = recall);
         page.WaitFor(() => page.Journals.ExamplesAsked.Count == 1, "The examples were not asked for.");
         Assert.IsTrue(page.Panel.IsSideRunning);
+        page.Do(() => page.Panel.SelectedRow = page.Row("Annals of Memory"));
+        Assert.AreEqual("Loading recent matching articles...", next.Message);
         page.Press(page.Panel.StopCommand);
         page.WaitFor(() => !page.Panel.IsSideRunning, "Stop did not end the reading.");
 
@@ -486,9 +490,59 @@ public sealed class FindJournalsLookupTests : KeyStoreDoubleTests
 
         // The reading ends on its worker; then its line goes.
         page.WaitFor(() => ((JournalExamples)recall.Detail!).Message.Length == 0, "A stopped reading still says it is loading.");
+        page.WaitFor(() => next.Message.Length == 0, "The journal the keyboard went to says for good that it is loading.");
+        Assert.HasCount(1, page.Journals.ExamplesAsked, "More was asked for after Stop.");
         page.Do(() => recall.IsChecked = true);
         page.Apply();
         Assert.AreEqual("Journal of Recall", page.Working.JournalShortlist.Single().JournalName);
+    }
+
+    // RefreshAddButton (:563-569): Add to Shortlist waits for no examples.
+    [TestMethod]
+    public void AJournalIsAddedWhileExamplesAreRead()
+    {
+        LookupsTestPage page = LookupsTestPage.Open(Paper());
+        page.Journals.Examples["S2"] = async cancel =>
+        {
+            await Task.Delay(Timeout.Infinite, cancel).ConfigureAwait(false);
+            return [];
+        };
+        page.OpenFindJournals();
+        page.RunToReview();
+        page.Do(() =>
+        {
+            page.Row("Memory Letters").IsChecked = true;
+            page.Panel.SelectedRow = page.Row("Journal of Recall");
+        });
+        Assert.IsTrue(page.Panel.IsSideRunning);
+        page.Apply();
+        Assert.IsNull(page.Lookups.Slot!.Panel, "The panel stayed open.");
+        Assert.AreEqual("Memory Letters", page.Working.JournalShortlist.Single().JournalName);
+    }
+
+    // Back and another search while the first search's examples are still
+    // being given up: the journal selected in the new list gets its own.
+    [TestMethod]
+    public void AnotherSearchReadsItsExamplesOnceTheFirstReadingHasEnded()
+    {
+        LookupsTestPage page = LookupsTestPage.Open(Paper());
+        var slow = new TaskCompletionSource<List<EvidenceExample>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int asked = 0;
+        page.Journals.Examples["S2"] = _ => Interlocked.Increment(ref asked) == 1
+            ? slow.Task
+            : Task.FromResult(new List<EvidenceExample> { FakeJournals.Example("Recall, again", 2025, "10.1000/again") });
+        page.OpenFindJournals();
+        page.RunToReview();
+        page.Do(() => page.Panel.SelectedRow = page.Row("Journal of Recall"));
+        page.WaitFor(() => page.Journals.ExamplesAsked.Count == 1, "The examples were not asked for.");
+        page.Press(page.Panel.BackCommand);
+        page.RunToReview();
+        UseRow recall = page.Row("Journal of Recall");
+        page.Do(() => page.Panel.SelectedRow = recall);
+        slow.SetResult([]);
+        var examples = (JournalExamples)recall.Detail!;
+        page.WaitFor(() => examples.Links.Count == 1, "The new list's journal has no examples: " + examples.Message);
+        Assert.AreEqual("Recall, again (2025)", examples.Links.Single().Text);
     }
 
     // One panel at a time: a lookup that runs or holds what it found keeps the
@@ -520,6 +574,7 @@ public sealed class FindJournalsLookupTests : KeyStoreDoubleTests
         page.Press(page.Panel.CloseCommand);
         Assert.IsNull(page.Lookups.Slot!.Panel);
         Assert.AreEqual(OverviewLookups.FindJournalsOpener, page.ClosedBy[^1]);
+        Assert.IsTrue(page.KeyboardGivenBack[^1], "A panel closed by the person keeps the keyboard from its button.");
         Assert.IsTrue(page.Lookups.OpenCrossrefCommand.CanExecute(null));
         Assert.IsEmpty(page.Notices.Notices, "Closing without adding said something.");
         Assert.IsFalse(page.Frame.HasUnsavedWork);
