@@ -27,7 +27,7 @@ On [Journals](journals.md), open a journal, or start a new one, and choose **Rea
 2. Type the **Article type** if you like, such as "Research article", so that requirements only for other types are left out.
 3. Copy the part of the page that lists what to prepare, and paste it into **Paste the author instructions**. One reading takes up to 20,000 characters, so paste one section at a time.
 4. Choose **Read Instructions**, and answer **Before Sending** if it asks.
-5. Check the requirements in the list. **Space** checks or clears the selected one, and the arrow keys move. Under the list you can change the selected requirement's wording, its category, and whether it is **Required**. **From the text** shows the sentence it came from, and **The instructions** shows the whole text you sent with that sentence selected.
+5. Check the requirements in the list. **Space** checks or clears the selected one, and the arrow keys move. Under the list you can change the selected requirement's wording, its category, and whether it is **Required**. In those boxes, **Enter** keeps the change and goes back to the list, and **Esc** takes back what you just typed. **From the text** shows the sentence it came from, and **The instructions** shows the whole text you sent with that sentence selected.
 6. Choose **Add Requirements**; the button says how many. Only the checked ones join the end of the checklist, with their sentence as their instructions, and marked as AI suggestions.
 7. Choose the journal's **Save** to keep them. The journal's **Cancel** drops them, like anything else you changed there.
 

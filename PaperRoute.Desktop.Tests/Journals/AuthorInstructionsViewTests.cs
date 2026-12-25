@@ -226,6 +226,63 @@ public sealed class AuthorInstructionsViewTests : KeyStoreDoubleTests
         });
     }
 
+    // Enter and Esc in the boxes under the list are the edit's, as in the
+    // grid's cells: a review half done is neither added nor closed by them.
+    [TestMethod]
+    public void EnterAndEscInARequirementsBoxesAreTheEdits()
+    {
+        Store().Save(ProtectedKeyStore.Anthropic, MadeUpKeys.Claude);
+        using DiskLibrarySession session = OpenWith(out _, on: true);
+        Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light, 1000, 700);
+            (JournalsView view, JournalsViewModel page) = Show(board);
+            page.AssistantSource = () => new FakeAssistant();
+            Find<Button>(view, "ReadAuthorInstructions").Focus(NavigationMethod.Tab);
+            board.Press(Key.Enter);
+            Settle();
+            StageViewModel model = page.Stage.Panel!;
+            StagePanel panel = Find<StagePanel>(view, "StagePanel");
+            Shown<TextBox>(panel, "PasteBox").Text = FakeAssistant.Texts.Instructions;
+            model.RunCommand.Execute(null);
+            Assert.IsTrue(BoardWindow.WaitFor(() => model.Step == StageStep.Consent, StageMachineTests.Limit), model.StatusLine);
+            model.SendCommand.Execute(null);
+            Assert.IsTrue(BoardWindow.WaitFor(() => model.Step == StageStep.Review, StageMachineTests.Limit), model.StatusLine);
+            Settle();
+
+            foreach ((string name, Func<ProposedRequirement, string> kept) in new (string, Func<ProposedRequirement, string>)[]
+            {
+                ("RequirementBox", requirement => requirement.Title),
+                ("CategoryBox", requirement => requirement.Category),
+            })
+            {
+                var requirement = (ProposedRequirement)model.Review!.Rows[0].Detail!;
+                TextBox box = Shown<TextBox>(panel, name);
+                box.Focus(NavigationMethod.Tab);
+                box.Text = "Kept 8,000";
+                board.Press(Key.Enter);
+                Settle();
+                Assert.AreEqual((StageStep.Review, 0), (model.Step, page.Editor.Requirements.Rows.Count), $"Enter in {name} added the requirements.");
+                Assert.AreSame(model.Review.Rows[0], (board.Focused() as StageUseItem)?.DataContext, $"Enter in {name} left the keyboard on {board.Focused()}.");
+                Assert.AreEqual("Kept 8,000", kept(requirement));
+
+                box.Focus(NavigationMethod.Tab);
+                box.Text = "Typed by mistake";
+                board.Press(Key.Escape);
+                Settle();
+                Assert.IsTrue(page.Stage.IsOpen, $"Esc in {name} closed the panel over an edit.");
+                Assert.AreEqual(("Kept 8,000", "Kept 8,000"), (box.Text, kept(requirement)), $"Esc in {name} kept what was typed.");
+                Assert.AreSame(box, board.Focused());
+            }
+
+            // With nothing to take back, Esc closes, and nothing is added.
+            board.Press(Key.Escape);
+            Settle();
+            Assert.IsFalse(page.Stage.IsOpen || page.Editor.IsEdited);
+            return true;
+        });
+    }
+
     [TestMethod]
     public void WithTheAssistantOffThePageShowsNothingOfIt()
     {
