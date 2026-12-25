@@ -5,6 +5,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ManuscriptPipeline.Models;
+using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.Desktop.Tests.Legibility;
@@ -13,6 +15,7 @@ using PaperRoute.Desktop.Tests.Startup.OwnLibrary;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.ImportExport;
+using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
@@ -396,6 +399,53 @@ public sealed class RecoveryPanelWindowTests : StorageCheckedTests
         {
             opened.Dispose();
         }
+    }
+
+    // An author file another program holds as a manuscript's page opens: the
+    // panel says so with nothing offered, the page says why it cannot be
+    // edited, the move itself does not fail, and the file is not touched.
+    [TestMethod]
+    public void AnAuthorFileInUseShowsThePanelAndThePageSaysWhy()
+    {
+        using OwnLibraryFolder folder = OwnLibraryFolder.WithLibrary();
+        new AuthorLibraryRepository(folder.DataFolder).Save(new AuthorLibraryData());
+        byte[] whole = File.ReadAllBytes(folder.AuthorsFile);
+
+        // Opened here, off the interface thread: the storage step's wait would hold the thread its end comes back on.
+        DiskLibrarySession opened = folder.Open(folder.Ready());
+        try
+        {
+            Assert.IsTrue(opened.LoadAsync(CancellationToken.None).GetAwaiter().GetResult());
+            (StartupFailureKind kind, bool offers, Exception? fault, string problem) = Headless.Run(() =>
+            {
+                (MainWindow window, ShellViewModel shell) = Show(opened);
+                Task move;
+                using (new FileStream(folder.AuthorsFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    move = shell.Navigator.GoAsync(new PageRequest(PageKey.Manuscript, opened.Manuscripts[0].Id));
+                    Assert.IsTrue(BoardWindow.WaitFor(() => move.IsCompleted && window.RecoveryPanel is not null, Limit), "The file in use showed no panel.");
+                }
+
+                StartupFailureViewModel model = shell.RecoveryPanel!;
+                var shown = (model.Failure.Kind, model.OffersPreviousSave || model.OffersRestore);
+                Click(Part<Button>(window, "CloseButton"));
+                string said = (shell.CurrentPage as ManuscriptEditorViewModel)?.LoadProblem ?? "(no manuscript page)";
+                window.Close();
+                Dispatcher.UIThread.RunJobs();
+                return (shown.Kind, shown.Item2, (Exception?)move.Exception, said);
+            });
+
+            Assert.IsNull(fault, "The move to the page failed: " + fault);
+            Assert.AreEqual(StartupFailureKind.LibraryInUse, kind);
+            Assert.IsFalse(offers, "A recovery was offered for a file that is only in use.");
+            StringAssert.StartsWith(problem, ManuscriptEditorViewModel.UnreadableAuthorLibrary, "The page does not say why it cannot be edited.");
+        }
+        finally
+        {
+            opened.Dispose();
+        }
+
+        CollectionAssert.AreEqual(whole, File.ReadAllBytes(folder.AuthorsFile), "The file in use changed.");
     }
 
     // The panel in Light and in Dark, with both offers, as it shows.

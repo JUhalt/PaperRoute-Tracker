@@ -1,3 +1,5 @@
+using CommunityToolkit.Mvvm.Input;
+using PaperRoute.ViewModels.Notices;
 using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Shell;
 using PaperRoute.ViewModels.Startup;
@@ -79,13 +81,29 @@ public sealed partial class ShellViewModel
         // Posted: the read that failed is a page's, part of a move the
         // navigator has not finished.
         _session.ReadFailed += (_, failure) => _navigator.Services.Dispatcher.Post(() => ShowFailure(failure, endsTheWindow: false));
+        _session.ReadWarned += (_, warning) => _navigator.Services.Dispatcher.Post(() => ShowWarning(warning));
         _session.StateChanged += (_, _) => _recoveryPanel?.WritesChanged();
     }
 
-    // After each load: its failure in the panel, or a panel of an earlier
-    // load's failure taken away once the library has been read.
+    // A library that opened with its previous save, or whose stored files
+    // were not put right (LibraryWarning): 1.0.x says so in a message box, and
+    // here a notice stays until it is dismissed. The status line alone would
+    // be gone with the next result, and the person would go on without the
+    // last save's changes unaware.
+    private void ShowWarning(LibraryWarning warning) =>
+        NoticeStrip.Show(new StandingNotice(warning.Key, warning.Text, NoticeKind.Warning,
+            [new NoticeAction(LibraryWarning.DismissLabel, new RelayCommand(() => NoticeStrip.Withdraw(warning.Key)))]));
+
+    // After each load: its warnings as notices, the first of them on top,
+    // and its failure in the panel, or a panel of an earlier load's failure
+    // taken away once the library has been read.
     private void ShowTheLoadsFailure()
     {
+        foreach (LibraryWarning warning in _session.LoadWarnings.Reverse())
+        {
+            ShowWarning(warning);
+        }
+
         if (_session.LoadFailure is { } failure)
         {
             ShowFailure(failure, endsTheWindow: true);
