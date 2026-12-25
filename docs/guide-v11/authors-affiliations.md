@@ -59,6 +59,6 @@ The changes are saved at once, and PaperRoute says what it did: "ORCID changes a
 
 If the lookup fails, the panel says why and keeps the iD you typed, so you can choose **Look Up** again: for example "ORCID did not find a public record for that iD.", "PaperRoute couldn't reach ORCID. Check your internet connection, then try again.", or "ORCID didn't answer in time. Try again later." If the changes could not be saved, the panel says so, the person is as they were, and you can choose **Apply Selected** again.
 
-**ORCID...** waits until a person is selected, while the panel holds changes to a person you have not saved, in a library you can only look at, and while PaperRoute is saving. It is also off, and the view says why, while **Work offline** is on or **ORCID import** is turned off in **Settings > Preferences > Online services**. Turning **Work offline** on during a lookup stops it. The public record needs no key and no sign-in.
+**ORCID...** waits until a person is selected, while the panel holds changes to a person you have not saved, in a library you can only look at, and while PaperRoute is saving. It is also off, and the view says why, while **Work offline** is on or **ORCID import** is turned off in **Settings > Online services**. Turning **Work offline** on during a lookup stops it. The public record needs no key and no sign-in.
 
 **ORCID Works...** on the [Import & Export](import-export.md) page, and **ORCID works** on the welcome of an empty library, open this view: select the person, then choose **ORCID...**.
