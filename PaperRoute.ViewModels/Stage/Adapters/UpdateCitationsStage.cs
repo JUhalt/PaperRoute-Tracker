@@ -108,6 +108,10 @@ public sealed class UpdateCitationsStage : StageAdapter<CitationsRequest, Citati
 
     public CitationsInput Input { get; }
 
+    // The iD this update reads and saves for: the one marked as the person's
+    // when the panel opened. The page closes the panel once it is another.
+    public string Orcid => _orcid;
+
     public override StageTexts Texts => s_texts;
 
     public override string? ServiceId => OnlineServiceCatalog.Citations;
