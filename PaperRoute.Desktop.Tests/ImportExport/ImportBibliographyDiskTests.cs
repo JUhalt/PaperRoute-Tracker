@@ -205,6 +205,27 @@ public sealed class ImportBibliographyDiskTests : StorageCheckedTests
         Assert.IsTrue(again.Manuscripts.SelectMany(record => record.Authors).All(link => again.AuthorLibrary!.Authors.Any(person => person.Id == link.AuthorId)), "A manuscript names a person the author library lacks.");
     }
 
+    // The copy comes first: when it cannot be made, nothing is written, the
+    // author file, which an import writes before the library, included.
+    [TestMethod]
+    public void ACopyThatCannotBeMadeImportsNothing()
+    {
+        using DiskLibrarySession session = Open(LibraryKind.Example);
+        int count = session.Manuscripts.Count;
+        string file = Write("refs.bib", ImportSamples.Bib);
+        File.WriteAllText(DataFile("backups"), "A file where the copies' folder would be.");
+        Dictionary<string, string> before = Hashes();
+        var flow = new Flow(session, file);
+        flow.RunToReview();
+        flow.Press(flow.Machine.ApplyCommand);
+        flow.WaitFor(() => flow.Machine.Step == StageStep.Review && !flow.Machine.IsInputBlocked && flow.Machine.StatusLine.Length > 0, "The failed import said nothing.");
+
+        Assert.EndsWith(" Nothing was imported.", flow.Machine.StatusLine);
+        Assert.IsNull(flow.Closed, "An import with no copy closed its panel.");
+        Assert.HasCount(count, session.Manuscripts);
+        CollectionAssert.AreEquivalent(before.ToList(), Hashes().ToList(), "Something was written without the copy.");
+    }
+
     // A file with nothing in it, and one that is no bibliography: the panel
     // says so, offers no import, and nothing in the test's folder but the
     // file itself is added or changed.
