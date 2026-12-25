@@ -410,6 +410,7 @@ public sealed class AssistantPanelsViewTests : KeyStoreDoubleTests
     [
         ("letter-before", AssistantSurfaces.LetterBefore),
         ("letter-review", AssistantSurfaces.LetterReview),
+        ("letter-none", AssistantSurfaces.LetterWithoutComments),
         ("letter-decision", AssistantSurfaces.LetterDecision),
         ("letter-recorded", AssistantSurfaces.LetterRecorded),
         ("startingpoint-asks", AssistantSurfaces.StartingPointAsks),

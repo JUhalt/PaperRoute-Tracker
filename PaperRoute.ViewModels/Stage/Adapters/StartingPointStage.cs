@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.Online;
 using PaperRoute.ViewModels.Stage.Doors;
@@ -39,8 +40,15 @@ public sealed class StartingPointStage(IOnlineServices services, IStartingPointD
     // 1.0.x turned its buttons off while the box was blank (:275-280).
     public const string TextNeeded = "The suggestion is empty. Write the text to use first.";
 
+    private StageViewModel? _machine;
     private bool _hasAsked;
     private bool _replaces;
+
+    // Whether the review holds words of the person's own may have changed.
+    public event EventHandler? DraftChanged;
+
+    // The suggestion shown was changed by the person and is not used yet.
+    public bool HasEditedDraft => _machine is { IsOpen: true, Review.ExtraPart: StartingPointDraft { IsEdited: true } };
 
     public override bool RunsOnOpen => true;
 
@@ -61,6 +69,14 @@ public sealed class StartingPointStage(IOnlineServices services, IStartingPointD
     // The line beside the button (ReviewerResponseItemForm.vb:191).
     public static string NoteFor(string recipient) =>
         "Sends only the reviewer, comment, and planned action to " + recipient + ", never your notes or draft.";
+
+    // The machine of the panel, given by the place that opens it.
+    public void Attach(StageViewModel machine)
+    {
+        ArgumentNullException.ThrowIfNull(machine);
+        _machine = machine;
+        machine.PropertyChanged += OnMachineChanged;
+    }
 
     // The comment changed in its editor: what would be sent follows it.
     public void FollowTheComment() => OnInputChanged();
@@ -87,13 +103,14 @@ public sealed class StartingPointStage(IOnlineServices services, IStartingPointD
     public override StageReview ReviewOf(StartingPointFound result)
     {
         ArgumentNullException.ThrowIfNull(result);
-        _hasAsked = true;
         _replaces = door.HasDraft;
         string model = (result.Reply.Model ?? string.Empty).Trim();
         string origin = "AI suggestion from " + (string.IsNullOrEmpty(result.Reply.ProviderName) ? AssistantWords.NoRecipient : result.Reply.ProviderName)
             + (model.Length > 0 ? " (" + model + ")" : string.Empty) + ": a draft for you to rewrite.";
         ReviewAction[] actions = _replaces ? [new ReviewAction(BelowText, review => Use(review, replaces: false), closesWhenDone: true)] : [];
-        return new StageReview(result, [], new StartingPointDraft(origin, LetterWords.OwnLines(result.Text), result.Sent), actions: actions)
+        var draft = new StartingPointDraft(origin, LetterWords.OwnLines(result.Text), result.Sent);
+        draft.PropertyChanged += (_, _) => DraftChanged?.Invoke(this, EventArgs.Empty);
+        return new StageReview(result, [], draft, actions: actions)
         {
             Line = result.Reply.Truncated ? CutShort : string.Empty,
             AppliesWithNothingChecked = true,
@@ -101,6 +118,20 @@ public sealed class StartingPointStage(IOnlineServices services, IStartingPointD
     }
 
     public override Task<StageOutcome> ApplyAsync(StageReview review) => Use(review, _replaces);
+
+    private void OnMachineChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(StageViewModel.Step) && _machine is { Step: StageStep.Running } && !_hasAsked)
+        {
+            // From the first send on, after a failure and a stop too.
+            _hasAsked = true;
+            OnInputChanged();
+        }
+        else if (e.PropertyName is nameof(StageViewModel.Review) or nameof(StageViewModel.IsOpen))
+        {
+            DraftChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     private Task<StageOutcome> Use(StageReview review, bool replaces)
     {

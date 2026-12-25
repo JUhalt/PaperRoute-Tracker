@@ -14,10 +14,13 @@ namespace PaperRoute.ViewModels.ManuscriptPage.Submissions.Responses;
 // it changes the response being typed here and nothing else. It opens its
 // panel under the button and asks at once; what the person accepts goes into
 // the field, and Save Comment and then the page's Save keep it. The panel
-// goes with the editor.
+// goes with the editor, so a suggestion the person has rewritten and not used
+// yet counts as typed in the editor: the page's Save and leaving stop on it,
+// and Save Comment asks for it to be used or closed first.
 public sealed partial class ResponseEditor
 {
     public const string SuggestText = "Suggest a Starting Point...";
+    public const string SuggestionWaits = "You changed the AI suggestion above. Use it or close it first, then choose Save Comment.";
 
     private AssistantSuggestion? _pendingSuggestion;
 
@@ -40,6 +43,13 @@ public sealed partial class ResponseEditor
 
     public bool HasResponseOrigin => ResponseOrigin.Length > 0;
 
+    // The open panel holds a suggestion the person rewrote.
+    private bool HasEditedSuggestion => _host.StartingPointIfMade?.Panel?.Adapter is StartingPointStage { HasEditedDraft: true };
+
+    // A suggestion was used here, so where the response began is to be kept,
+    // also where its text is the one the editor opened with.
+    private bool HasNewOrigin => _pendingSuggestion is not null && !string.IsNullOrWhiteSpace(ResponseText);
+
     // Where the caret goes as the response takes the keyboard: the beginning
     // of a starting point used.
     public int ResponseCaret { get; private set; }
@@ -51,6 +61,25 @@ public sealed partial class ResponseEditor
         OnPropertyChanged(nameof(WhyNoSuggestion));
         OnPropertyChanged(nameof(HasWhyNoSuggestion));
         SuggestStartingPointCommand.NotifyCanExecuteChanged();
+        if (CheckText == SuggestionWaits && !StartingPoint.IsOpen)
+        {
+            CheckText = string.Empty;
+        }
+    }
+
+    // Save Comment closes this editor and the panel with it: it stops on a
+    // suggestion the person rewrote, and the keyboard goes there.
+    internal bool StopsOnTheSuggestion()
+    {
+        if (!HasEditedSuggestion)
+        {
+            return false;
+        }
+
+        ClearChecks();
+        CheckText = SuggestionWaits;
+        StartingPoint.FocusThePanel();
+        return true;
     }
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
@@ -93,7 +122,15 @@ public sealed partial class ResponseEditor
 
         // It asks as it opens (AssistantDraftForm.OnShown); Before Sending
         // still shows what would go first, wherever it is asked for.
-        if (StartingPoint.Open(new StartingPointStage(StartingPoint.Online!, door, StartingPoint.Source)) is { } panel && panel.RunCommand.CanExecute(null))
+        var adapter = new StartingPointStage(StartingPoint.Online!, door, StartingPoint.Source);
+        if (StartingPoint.Open(adapter) is not { } panel)
+        {
+            return;
+        }
+
+        adapter.Attach(panel);
+        adapter.DraftChanged += (_, _) => OnPropertyChanged(nameof(HasInput));
+        if (panel.RunCommand.CanExecute(null))
         {
             panel.RunCommand.Execute(null);
         }
@@ -113,6 +150,7 @@ public sealed partial class ResponseEditor
         ResponseText = kept + accepted.Text;
         OnPropertyChanged(nameof(ResponseOrigin));
         OnPropertyChanged(nameof(HasResponseOrigin));
+        OnPropertyChanged(nameof(HasInput));
         StartingPoint.GivesTheKeyboardBack = false;
         RequestFocus(ResponseEditorFocus.Response);
         return StageOutcome.Done(null);

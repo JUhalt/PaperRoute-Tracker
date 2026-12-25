@@ -71,7 +71,7 @@ public sealed class SuggestStartingPointTests
 
         Assert.IsEmpty(page.Assistant.Asked, "Something was sent before Send.");
         page.Press(panel.CancelBeforeSendingCommand);
-        Assert.AreEqual((StageStep.Input, "Nothing was sent."), (panel.Step, panel.StatusLine));
+        Assert.AreEqual((StageStep.Input, "Nothing was sent.", "Suggest"), (panel.Step, panel.StatusLine, panel.RunLabel));
         Assert.IsEmpty(page.Assistant.Asked);
 
         // The comment changed meanwhile: what would be sent follows it.
@@ -188,7 +188,7 @@ public sealed class SuggestStartingPointTests
         page.Assistant.Answer = _ => throw new AssistantException("Claude is busy.");
         StageViewModel panel = Open(page, StageStep.Running);
         page.WaitFor(() => panel.Step == StageStep.Input, "The failure did not end the run.");
-        Assert.AreEqual(FakeOnlineServices.WordsPrefix + "Claude is busy.", panel.StatusLine);
+        Assert.AreEqual((FakeOnlineServices.WordsPrefix + "Claude is busy.", "Try Again"), (panel.StatusLine, panel.RunLabel));
         page.Answers("  ");
         page.Press(panel.RunCommand);
         page.WaitFor(() => panel.Step == StageStep.Input && panel.StatusLine.Contains("empty", StringComparison.Ordinal), "An empty answer was not refused: " + panel.StatusLine);
@@ -216,6 +216,72 @@ public sealed class SuggestStartingPointTests
         Assert.AreEqual("Try Again", panel.RunLabel);
         Assert.AreEqual(Started, editor.ResponseText);
         Assert.IsFalse(page.Frame.HasUnsavedWork);
+    }
+
+    // The panel goes with the comment's editor, so words the person wrote in
+    // the suggestion are the editor's typed values until they are used or
+    // the panel is closed: nothing that closes the editor drops them unasked.
+    [TestMethod]
+    public void ASuggestionRewrittenIsNotLostWithItsEditor()
+    {
+        using AssistantTestPage page = Editing(Comment());
+        page.Answers(Draft);
+        ResponseEditor editor = page.Responses.Editor!;
+        StageViewModel panel = Open(page, StageStep.Review);
+        var draft = (StartingPointDraft)panel.Review!.ExtraPart!;
+        Assert.IsFalse(page.Frame.HasUnsavedWork);
+        page.Do(() => draft.Text = "My own words.");
+        Assert.IsTrue(page.Frame.HasUnsavedWork, "Leaving the page would not ask.");
+
+        Assert.IsFalse(page.Save(), "The page's Save went past the suggestion.");
+        Assert.AreEqual((true, "My own words.", true), (panel.IsOpen, draft.Text, editor.HasUnfinishedProblem));
+
+        int asked = 0;
+        page.Responses.StartingPoint.PanelFocusRequested += (_, _) => asked++;
+        page.Press(editor.SaveCommand);
+        Assert.AreSame(editor, page.Responses.Editor, "Save Comment closed the editor over the suggestion.");
+        Assert.AreEqual((true, ResponseEditor.SuggestionWaits, 1), (panel.IsOpen, editor.CheckText, asked));
+
+        // Closed by the person, it holds nothing up any more.
+        page.Press(panel.CloseCommand);
+        Assert.AreEqual((false, string.Empty, false), (editor.HasInput, editor.CheckText, page.Frame.HasUnsavedWork));
+        page.Press(editor.SaveCommand);
+        Assert.IsNull(page.Responses.Editor);
+        Assert.AreEqual(Started, page.Submission.ReviewerResponses[0].ResponseText);
+    }
+
+    // Text put back as it came is no change, and another try drops the edit.
+    [TestMethod]
+    public void ASuggestionAsItCameHoldsNothingUp()
+    {
+        using AssistantTestPage page = Editing(Comment());
+        page.Answers(Draft);
+        StageViewModel panel = Open(page, StageStep.Review);
+        var draft = (StartingPointDraft)panel.Review!.ExtraPart!;
+        page.Do(() => draft.Text = "Changed.");
+        page.Do(() => draft.Text = Draft);
+        Assert.IsFalse(page.Frame.HasUnsavedWork);
+        page.Do(() => draft.Text = "Changed.");
+        page.Press(panel.BackCommand);
+        Assert.IsFalse(page.Frame.HasUnsavedWork);
+    }
+
+    // A suggestion used whose words are the response already: where the reply
+    // began is new all the same, and is not dropped with the untouched text.
+    [TestMethod]
+    public void AUsedSuggestionLikeTheResponseKeepsItsOrigin()
+    {
+        ReviewerResponseItem item = Comment();
+        item.ResponseText = Own(Draft);
+        using AssistantTestPage page = Editing(item);
+        page.Answers(Draft);
+        ResponseEditor editor = page.Responses.Editor!;
+        page.Apply(Open(page, StageStep.Review));
+        Assert.AreEqual((Own(Draft), true), (editor.ResponseText, editor.HasInput));
+        Assert.IsFalse(page.Save(), "The page's Save dropped where the reply began.");
+        page.Press(editor.SaveCommand);
+        Assert.IsTrue(page.Save());
+        Assert.AreEqual(Feature, page.Saved.Submissions[0].ReviewerResponses[0].ResponseSuggestion.Feature);
     }
 
     // It belongs to the open editor: it goes with it, and never opens in

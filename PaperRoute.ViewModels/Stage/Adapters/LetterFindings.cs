@@ -28,9 +28,11 @@ public sealed partial class LetterFindings : ObservableObject
     private decimal? _round = FirstRound;
 
     // decisions are those the comments may belong to; null for a new decision.
-    internal LetterFindings(DecisionLetterProposal proposal, string origin, IReadOnlyList<ResponseDecisionChoice>? decisions)
+    // letter is the letter as sent where no comment shows it, else empty.
+    internal LetterFindings(DecisionLetterProposal proposal, string origin, IReadOnlyList<ResponseDecisionChoice>? decisions, string letter)
     {
         Origin = origin;
+        Letter = letter;
         IsCutShort = proposal.Truncated;
         ChoosesDecision = decisions is not null;
         Decision = proposal.Decision is EditorialDecision decision
@@ -45,6 +47,12 @@ public sealed partial class LetterFindings : ObservableObject
     public string Origin { get; }
 
     public bool HasOrigin => Origin.Length > 0;
+
+    // The letter as sent, over a review with no comments, whose rows show it
+    // else: 1.0.x had it beside every review (:391-405).
+    public string Letter { get; }
+
+    public bool HasLetter => Letter.Length > 0;
 
     public string Decision { get; }
 

@@ -11,12 +11,15 @@ public sealed partial class StartingPointDraft : ObservableObject
     public const string SuggestionName = "AI suggestion to edit";
     public const string SentLabel = "What was sent";
 
+    private readonly string _arrived;
+
     [ObservableProperty]
     private string _text;
 
     internal StartingPointDraft(string origin, string text, string sent)
     {
         Origin = origin;
+        _arrived = text;
         _text = text;
         Sent = sent;
     }
@@ -25,4 +28,7 @@ public sealed partial class StartingPointDraft : ObservableObject
     public string Origin { get; }
 
     public string Sent { get; }
+
+    // The person changed the suggestion: their own words are in it now.
+    public bool IsEdited => !string.Equals(LetterWords.OwnLines(Text), _arrived, StringComparison.Ordinal);
 }

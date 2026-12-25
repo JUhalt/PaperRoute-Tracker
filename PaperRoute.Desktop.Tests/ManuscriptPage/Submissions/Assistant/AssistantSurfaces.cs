@@ -43,6 +43,9 @@ internal static class AssistantSurfaces
 
     public static ManuscriptPageView LetterReview(ILibrarySession? session) => View(Reviewed(session).Page);
 
+    // A letter with no comments: the decision, over the letter itself.
+    public static ManuscriptPageView LetterWithoutComments(ILibrarySession? session) => View(Reviewed(session, LetterText.NothingFound).Page);
+
     public static ManuscriptPageView LetterDecision(ILibrarySession? session)
     {
         (ManuscriptEditorViewModel page, SubmissionsSection section) = Reviewed(session);
@@ -97,17 +100,17 @@ internal static class AssistantSurfaces
         return (page, section);
     }
 
-    private static (ManuscriptEditorViewModel Page, SubmissionsSection Section) Reviewed(ILibrarySession? session)
+    private static (ManuscriptEditorViewModel Page, SubmissionsSection Section) Reviewed(ILibrarySession? session, string answer = LetterText.Answer)
     {
         (ManuscriptEditorViewModel page, SubmissionsSection section) = Open(session);
-        OpenLetter(section);
+        OpenLetter(section, answer);
         Run(section.Decisions.Letter, "Stage/DecisionLetter");
         return (page, section);
     }
 
-    private static void OpenLetter(SubmissionsSection section)
+    private static void OpenLetter(SubmissionsSection section, string answer = LetterText.Answer)
     {
-        section.Decisions.Letter.Source = () => Answering(LetterText.Answer);
+        section.Decisions.Letter.Source = () => Answering(answer);
         section.Decisions.ReadLetterCommand.Execute(null);
         if (section.Decisions.Letter.Panel is not { Adapter: DecisionLetterStage stage })
         {

@@ -155,7 +155,9 @@ public sealed partial class ResponseEditor : ObservableObject
         !Same(ActionText, _opened.Action) ||
         !Same(ResponseText, _opened.Response) ||
         !Same(ManuscriptLocation, _opened.Location) ||
-        !Same(Notes, _opened.Notes);
+        !Same(Notes, _opened.Notes) ||
+        HasNewOrigin ||
+        HasEditedSuggestion;
 
     // The comment as an edit found it; null for a new one.
     internal ReviewerResponseItem? Existing { get; }

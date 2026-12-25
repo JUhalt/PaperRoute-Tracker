@@ -507,6 +507,11 @@ public sealed partial class ReviewerResponsesList : ObservableObject
             return Task.CompletedTask;
         }
 
+        if (editor.StopsOnTheSuggestion())
+        {
+            return Task.CompletedTask;
+        }
+
         ReviewerResponseItem draft = editor.Build();
         try
         {

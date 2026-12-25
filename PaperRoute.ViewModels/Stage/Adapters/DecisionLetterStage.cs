@@ -117,7 +117,8 @@ public sealed class DecisionLetterStage : AssistantStage<DecisionLetterText, Dec
         _proposal = result.Proposal;
         HashSet<string> matrix = MatrixKeys();
         List<UseRow> rows = [.. result.Proposal.Comments.Select(candidate => new ProposedComment(candidate, result.Letter, matrix.Contains(KeyOf(candidate.ReviewerLabel, candidate.Text))).Row)];
-        var findings = new LetterFindings(result.Proposal, rows.Count == 0 ? Origin(result.Proposal) : string.Empty, _door.Decisions);
+        (string origin, string letter) = rows.Count == 0 ? (Origin(result.Proposal), result.Letter) : (string.Empty, string.Empty);
+        var findings = new LetterFindings(result.Proposal, origin, _door.Decisions, letter);
         return new StageReview(result, rows, findings, review => SummaryOf(review.CheckedRows.Count()))
         {
             // A letter with no comments still gives its decision (:895-899).

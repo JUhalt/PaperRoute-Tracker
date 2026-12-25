@@ -46,5 +46,13 @@
                    AutomationProperties.AutomationId="DecisionLetter.Round" />
     <TextBlock x:Name="LetterCutShort" Classes="stage-problem" Text="{x:Static ad:LetterFindings.CutShort}" IsVisible="{Binding IsCutShort}"
                AutomationProperties.LiveSetting="Polite" />
+    <!-- With no comments: the letter, which the selected comment shows else. -->
+    <StackPanel Classes="stage-part" IsVisible="{Binding HasLetter}">
+      <TextBlock Classes="stage-label" Text="{x:Static ad:ProposedComment.LetterLabel}" />
+      <TextBox x:Name="LetterWholeBox" Classes="stage-text-box stage-sent" IsReadOnly="True" TextWrapping="Wrap"
+               Text="{Binding Letter, Mode=OneWay}"
+               AutomationProperties.Name="{x:Static ad:ProposedComment.LetterName}"
+               AutomationProperties.AutomationId="DecisionLetter.WholeLetter" />
+    </StackPanel>
   </StackPanel>
 </UserControl>

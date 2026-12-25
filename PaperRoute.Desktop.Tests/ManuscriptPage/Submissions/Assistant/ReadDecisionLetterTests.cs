@@ -89,6 +89,7 @@ public sealed class ReadDecisionLetterTests
             rows);
         var findings = (LetterFindings)panel.Review.ExtraPart!;
         Assert.AreEqual(("Decision: Major revision", true, false), (findings.Decision, findings.ShowsDecision, findings.ChoosesDecision));
+        Assert.IsFalse(findings.HasLetter, "The letter stands twice beside a comment.");
         Assert.AreEqual(
             string.Join(Environment.NewLine,
                 "\u201c" + LetterText.DecisionQuote + "\u201d",
@@ -261,7 +262,7 @@ public sealed class ReadDecisionLetterTests
         page.RunToReview(page.Decisions.Letter);
         Assert.AreEqual(("No reviewer comments were found in the letter.", "Add Decision..."), (panel.StatusLine, panel.ApplyLabel));
         var findings = (LetterFindings)panel.Review!.ExtraPart!;
-        Assert.AreEqual(("Decision: not stated plainly; choose it in the next step", true), (findings.Decision, findings.HasOrigin));
+        Assert.AreEqual(("Decision: not stated plainly; choose it in the next step", true, LetterText.Letter), (findings.Decision, findings.HasOrigin, findings.Letter));
 
         page.Press(panel.ApplyCommand);
         DecisionEditor editor = page.Decisions.Editor!;

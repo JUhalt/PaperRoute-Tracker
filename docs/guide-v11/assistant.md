@@ -80,7 +80,7 @@ The assistant can draft a first reply to one reviewer comment, for you to rewrit
 4. The keyboard goes to the response, at the beginning of the suggestion, and a line under it says that the reply began as an AI suggestion. Edit it as you like.
 5. Choose **Save Comment**, and then the page's **Save**. **Cancel** in the comment's editor, or **Discard**, drops it.
 
-**Try Again** asks for another suggestion, with the comment as it is now. **Cancel**, or **Esc**, closes the panel and leaves the response as it was; so does closing the comment's editor.
+**Try Again** asks for another suggestion, with the comment as it is now. **Cancel**, or **Esc**, closes the panel and leaves the response as it was; so does closing the comment's editor. If you changed the suggestion and have not used it, **Save Comment** and the page's **Save** stop first, so that your words are not lost: use the suggestion, or close it.
 
 Only the **Reviewer**, the comment and the planned action are sent. Your draft response, the location and your working notes are not.
 
