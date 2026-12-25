@@ -2,6 +2,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shortlist="using:PaperRoute.ViewModels.ManuscriptPage.Overview.Shortlist"
              xmlns:views="using:PaperRoute.Desktop.ManuscriptPage.Overview.Shortlist"
+             xmlns:lookupsvm="using:PaperRoute.ViewModels.ManuscriptPage.Overview.Lookups"
+             xmlns:lookups="using:PaperRoute.Desktop.ManuscriptPage.Overview.Lookups"
+             xmlns:adapters="using:PaperRoute.ViewModels.Stage.Adapters"
              x:Class="PaperRoute.Desktop.ManuscriptPage.Overview.Shortlist.JournalShortlistCard"
              x:DataType="shortlist:JournalShortlist">
   <!--
@@ -14,8 +17,10 @@
     and, while the library cannot be written now, why. A row's editor opens
     under the row. The keys (Esc, Enter, the menu key, a double-click) are
     the view's code (JournalShortlistCard.axaml.cs).
-    Find Journals... comes with #422's Stage panel. "How to choose a
-    journal" opens the Help panel at that topic.
+    Find Journals... (#422, build 7, FINDDOI) stands between Add Journal...
+    and the link, as today, with why it is off under the buttons and its
+    Stage panel under them. "How to choose a journal" opens the Help panel
+    at that topic.
   -->
   <Border x:Name="ShortlistCard" Classes="card titled">
     <StackPanel>
@@ -120,7 +125,7 @@
         </ContentControl.ContentTemplate>
       </ContentControl>
 
-      <!-- == Find Journals... comes here with the Stage panel (#422) == -->
+      <!-- == Find Journals... and its panel (#422, build 7, FINDDOI; EditManuscriptForm.vb:1887-1910) == -->
       <WrapPanel x:Name="ShortlistActions" Classes="overview-actions" Margin="0,10,0,0">
         <Button x:Name="AddJournalButton"
                 Content="{x:Static shortlist:ShortlistTexts.AddText}"
@@ -130,6 +135,14 @@
                 ToolTip.ShowOnDisabled="True"
                 AutomationProperties.HelpText="{Binding WhyOff}"
                 AutomationProperties.AutomationId="Manuscript.Shortlist.Add" />
+        <Button x:Name="FindJournalsButton"
+                Content="{x:Static adapters:FindJournalsStage.OpenText}"
+                Command="{Binding Lookups.OpenFindJournalsCommand}"
+                IsVisible="{Binding Lookups.ShowsFindJournals}"
+                ToolTip.Tip="{x:Static adapters:FindJournalsStage.OpenTip}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.HelpText="{Binding Lookups.FindJournalsWhyOff}"
+                AutomationProperties.AutomationId="{x:Static lookupsvm:OverviewLookups.FindJournalsOpener}" />
         <Button x:Name="ShortlistGuideLink" Classes="link guide-link"
                 Content="{x:Static shortlist:ShortlistTexts.GuideText}"
                 Command="{Binding ShowGuideCommand}"
@@ -139,6 +152,13 @@
       <TextBlock x:Name="ShortlistWhyOff" Classes="overview-link-line"
                  Text="{Binding WhyOff}"
                  IsVisible="{Binding HasWhyOff}" />
+      <!-- A disabled button shows no reason of its own, so the reason is a line (EditManuscriptForm.vb:1903-1908). -->
+      <TextBlock x:Name="FindJournalsWhyOff" Classes="overview-link-line"
+                 Text="{Binding Lookups.FindJournalsLine}"
+                 IsVisible="{Binding Lookups.HasFindJournalsLine}" />
+      <Panel x:Name="FindJournalsPanelHost" IsVisible="{Binding Lookups.IsFindJournalsOpen}">
+        <lookups:LookupPanel x:Name="FindJournalsPanel" DataContext="{Binding Lookups.FindJournalsPanel}" />
+      </Panel>
     </StackPanel>
   </Border>
 </UserControl>

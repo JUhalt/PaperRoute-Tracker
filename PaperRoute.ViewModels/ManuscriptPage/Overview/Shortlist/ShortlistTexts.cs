@@ -11,16 +11,17 @@ namespace PaperRoute.ViewModels.ManuscriptPage.Overview.Shortlist;
 // JournalChoiceGuide, JournalFactsService).
 public static partial class ShortlistTexts
 {
-    // The card (BuildShortlistGroup, :1808, 1871-1873, 1885). Today's empty
-    // text ends with a sentence on Find Journals..., which the Stage panel of
-    // #422 brings; it joins this text with that button.
+    // The card (BuildShortlistGroup, :1808, 1871-1873, 1885). The empty text
+    // ends with today's sentence on Find Journals..., which #422's Stage panel
+    // brought (FINDDOI).
     public const string CardTitle = "Journal shortlist";
 
     public const string ListName = "Shortlisted journals";
 
     public const string EmptyText =
         "Add the journals you are considering for this manuscript, in your order of preference, with your reasons. " +
-        "If a submission is rejected, PaperRoute offers the next one.";
+        "If a submission is rejected, PaperRoute offers the next one. " +
+        "Not sure where to start? Find Journals... looks for journals that recently published work like this, using keywords you review first.";
 
     public const string AddText = "Add Journal...";
 

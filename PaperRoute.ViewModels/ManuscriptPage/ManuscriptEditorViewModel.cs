@@ -391,6 +391,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         Listen();
         _requestedSection = request.Section;
         NoteNewRequest(request); // NEWMS (#425): a new manuscript's request
+        ShowLookups(); // FINDDOI (#422, build 7): a lookup's panel is told its page shows
         UpdateInputBlocked();
         OnPropertyChanged(nameof(BackText));
         OnPropertyChanged(nameof(BackName));
@@ -423,6 +424,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         _listening = false;
         CloseRouteReport(); // REPORT (#433, build 18): no report of this visit stays open
         StopPacket(); // PACKETCHECK (#428, build 13): no packet's file is read for a page left
+        HideLookups(); // FINDDOI (#422, build 7): a lookup's panel is told its page is away
         _store.SaveStateChanged -= OnSaveStateChanged;
         _store.LibraryChanged -= OnLibraryChanged;
         if (_busy is not null)
