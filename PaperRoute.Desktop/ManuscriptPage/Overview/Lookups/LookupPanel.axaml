@@ -1,0 +1,145 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:st="using:PaperRoute.ViewModels.Stage"
+             xmlns:adapters="using:PaperRoute.ViewModels.Stage.Adapters"
+             xmlns:stage="using:PaperRoute.Desktop.Stage"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Overview.Lookups.LookupPanel"
+             x:DataType="st:StageViewModel">
+  <!--
+    The place of one of the Overview's lookups (#422, build 7, FINDDOI): the
+    one Stage panel, in the card where the lookup's result lands, with the
+    data templates of the two lookups' own parts. DOI & Crossref Metadata
+    (CrossrefLookupForm.vb) brings its DOI box and its preview; Find Journals
+    (JournalSuggestionsForm.vb) its keywords, choices and web address, what
+    OpenAlex could not give, and the example articles of the journal the
+    keyboard is on. Enter in the keyword box adds the keyword, as today
+    (LookupPanel.axaml.cs).
+  -->
+  <UserControl.DataTemplates>
+
+    <!-- DOI & Crossref Metadata: the DOI box (CrossrefLookupForm.vb:160-170). -->
+    <DataTemplate DataType="adapters:CrossrefDoiInput">
+      <StackPanel Classes="stage-part">
+        <TextBlock x:Name="DoiLabel" Classes="stage-label" Text="{x:Static adapters:CrossrefMetadataStage.DoiName}" />
+        <TextBox x:Name="DoiBox"
+                 Text="{Binding Doi, Mode=TwoWay}"
+                 PlaceholderText="{x:Static adapters:CrossrefMetadataStage.DoiPlaceholder}"
+                 AutomationProperties.Name="{x:Static adapters:CrossrefMetadataStage.DoiName}"
+                 AutomationProperties.AutomationId="Lookup.Crossref.Doi" />
+      </StackPanel>
+    </DataTemplate>
+
+    <!-- Its preview, read and not edited (:214-229). -->
+    <DataTemplate DataType="adapters:CrossrefPreview">
+      <StackPanel Classes="stage-part">
+        <TextBlock Classes="stage-label" Text="{x:Static adapters:CrossrefMetadataStage.PreviewName}" />
+        <TextBox x:Name="PreviewBox" Classes="stage-text-box lookup-preview" IsReadOnly="True" TextWrapping="Wrap"
+                 Text="{Binding Text, Mode=OneWay}"
+                 AutomationProperties.Name="{x:Static adapters:CrossrefMetadataStage.PreviewName}"
+                 AutomationProperties.AutomationId="Lookup.Crossref.Preview" />
+      </StackPanel>
+    </DataTemplate>
+
+    <!-- Find Journals: the keywords, one more, the two choices and the web address (JournalSuggestionsForm.vb:205-300). -->
+    <DataTemplate DataType="adapters:FindJournalsInput">
+      <StackPanel Classes="stage-part">
+        <TextBlock x:Name="KeywordsHint" Classes="stage-meta" Text="{Binding Hint}" />
+        <TextBlock Classes="stage-label" Text="{x:Static adapters:FindJournalsInput.KeywordsName}" IsVisible="{Binding HasKeywords}" />
+        <stage:StageUseList x:Name="KeywordList" Classes="stage-list"
+                            ItemsSource="{Binding Keywords}"
+                            IsVisible="{Binding HasKeywords}"
+                            AutomationProperties.Name="{x:Static adapters:FindJournalsInput.KeywordsName}"
+                            AutomationProperties.AutomationId="Lookup.FindJournals.Keywords">
+          <stage:StageUseList.ItemTemplate>
+            <DataTemplate DataType="st:UseRow">
+              <CheckBox Classes="use" Focusable="False"
+                        IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                        AutomationProperties.AccessibilityView="Raw">
+                <TextBlock Classes="stage-row-text" Text="{Binding Text}" />
+              </CheckBox>
+            </DataTemplate>
+          </stage:StageUseList.ItemTemplate>
+        </stage:StageUseList>
+        <WrapPanel Classes="lookup-row">
+          <TextBlock Classes="stage-text" Text="{x:Static adapters:FindJournalsInput.AddName}" />
+          <TextBox x:Name="AddKeywordBox" Classes="lookup-keyword"
+                   Text="{Binding NewKeyword, Mode=TwoWay}"
+                   MaxLength="{x:Static adapters:FindJournalsInput.MostLetters}"
+                   KeyDown="OnAddKeywordKeyDown"
+                   AutomationProperties.Name="{x:Static adapters:FindJournalsInput.AddName}"
+                   AutomationProperties.AutomationId="Lookup.FindJournals.AddBox" />
+          <Button x:Name="AddKeywordButton"
+                  Content="{x:Static adapters:FindJournalsInput.AddText}"
+                  Command="{Binding AddKeywordCommand}"
+                  AutomationProperties.Name="{x:Static adapters:FindJournalsInput.AddName}"
+                  AutomationProperties.AutomationId="Lookup.FindJournals.Add" />
+        </WrapPanel>
+        <WrapPanel Classes="lookup-row">
+          <TextBlock Classes="stage-text" Text="{x:Static adapters:FindJournalsInput.MatchName}" />
+          <RadioButton x:Name="MatchAllChoice" Classes="lookup-choice" GroupName="LookupFindJournalsMatch"
+                       Content="{x:Static adapters:FindJournalsInput.MatchAllText}"
+                       IsChecked="{Binding MatchAll, Mode=TwoWay}"
+                       AutomationProperties.AutomationId="Lookup.FindJournals.MatchAll" />
+          <RadioButton x:Name="MatchAnyChoice" Classes="lookup-choice" GroupName="LookupFindJournalsMatch"
+                       Content="{x:Static adapters:FindJournalsInput.MatchAnyText}"
+                       IsChecked="{Binding MatchAny, Mode=TwoWay}"
+                       AutomationProperties.AutomationId="Lookup.FindJournals.MatchAny" />
+        </WrapPanel>
+        <WrapPanel Classes="lookup-row">
+          <TextBlock Classes="stage-text" Text="{x:Static adapters:FindJournalsInput.YearsName}" />
+          <ComboBox x:Name="YearsBox"
+                    ItemsSource="{Binding YearChoices}"
+                    SelectedIndex="{Binding SelectedYears, Mode=TwoWay}"
+                    AutomationProperties.Name="{x:Static adapters:FindJournalsInput.YearsName}"
+                    AutomationProperties.AutomationId="Lookup.FindJournals.Years" />
+        </WrapPanel>
+        <Button x:Name="AddressToggle" Classes="link lookup-link"
+                Content="{Binding AddressToggleText}"
+                Command="{Binding ToggleAddressCommand}"
+                AutomationProperties.AutomationId="Lookup.FindJournals.AddressToggle" />
+        <TextBox x:Name="AddressBox" Classes="stage-text-box" IsReadOnly="True" TextWrapping="Wrap"
+                 Text="{Binding Address, Mode=OneWay}"
+                 IsVisible="{Binding ShowsAddress}"
+                 AutomationProperties.Name="{x:Static adapters:FindJournalsInput.AddressName}"
+                 AutomationProperties.AutomationId="Lookup.FindJournals.Address" />
+      </StackPanel>
+    </DataTemplate>
+
+    <!-- What OpenAlex could not give with the search (:515-520). -->
+    <DataTemplate DataType="adapters:FindJournalsNotes">
+      <TextBlock x:Name="SearchNotes" Classes="stage-meta" Text="{Binding Text}"
+                 AutomationProperties.AutomationId="Lookup.FindJournals.Notes" />
+    </DataTemplate>
+
+    <!-- The journal's example articles: a link each where the article has a safe address (:657-699). -->
+    <DataTemplate DataType="adapters:JournalExamples">
+      <StackPanel Classes="stage-part">
+        <TextBlock x:Name="ExamplesHeading" Classes="stage-meta" Text="{Binding Heading}" />
+        <TextBlock x:Name="ExamplesMessage" Classes="stage-meta" Text="{Binding Message}" IsVisible="{Binding HasMessage}"
+                   AutomationProperties.LiveSetting="Polite"
+                   AutomationProperties.AutomationId="Lookup.FindJournals.ExamplesMessage" />
+        <ItemsControl x:Name="ExampleLinks" ItemsSource="{Binding Links}"
+                      AutomationProperties.AccessibilityView="Raw">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="adapters:ExampleLink">
+              <Panel>
+                <Button Classes="link lookup-link"
+                        Command="{Binding OpenCommand}"
+                        IsVisible="{Binding CanOpen}"
+                        ToolTip.Tip="{Binding Tip}"
+                        AutomationProperties.Name="{Binding Text}"
+                        AutomationProperties.ControlTypeOverride="Hyperlink">
+                  <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                </Button>
+                <TextBlock Classes="stage-text" Text="{Binding Text}" IsVisible="{Binding IsPlain}" />
+              </Panel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+
+  </UserControl.DataTemplates>
+
+  <stage:StagePanel x:Name="Panel" />
+</UserControl>

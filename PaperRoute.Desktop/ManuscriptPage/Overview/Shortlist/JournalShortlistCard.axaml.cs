@@ -4,7 +4,9 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.ManuscriptPage.Overview.Lookups;
 using PaperRoute.Desktop.Shared;
+using PaperRoute.ViewModels.ManuscriptPage.Overview.Lookups;
 using PaperRoute.ViewModels.ManuscriptPage.Overview.Shortlist;
 
 namespace PaperRoute.Desktop.ManuscriptPage.Overview.Shortlist;
@@ -16,13 +18,17 @@ namespace PaperRoute.Desktop.ManuscriptPage.Overview.Shortlist;
 // row opens its editor, as Edit... does. And it puts the keyboard where the
 // card asks, once the rows are laid out: on a row's Edit... or more button,
 // on Add Journal..., or on the open editor's journal box or its Add or OK.
+// Find Journals...'s panel takes the keyboard as it opens and gives it back
+// to its button as it closes (#422, build 7, FINDDOI).
 public partial class JournalShortlistCard : UserControl
 {
     private JournalShortlist? _shortlist;
+    private readonly LookupKeyboard _findJournalsKeyboard;
 
     public JournalShortlistCard()
     {
         InitializeComponent();
+        _findJournalsKeyboard = new LookupKeyboard(this, FindJournalsPanel, FindJournalsButton, OverviewLookups.FindJournalsOpener, lookups => lookups.FindJournalsPanel);
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble, handledEventsToo: false);
         AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Bubble, handledEventsToo: false);
     }
@@ -40,6 +46,8 @@ public partial class JournalShortlistCard : UserControl
         {
             _shortlist.FocusRequested += OnFocusRequested;
         }
+
+        _findJournalsKeyboard.Follow(_shortlist?.Lookups);
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)

@@ -14,11 +14,12 @@ PaperRoute keeps your library on this computer, in the same form on Windows, Lin
 
 ### The copies PaperRoute makes
 
-- **The previous save.** Each save keeps the one before it, as `manuscripts.bak` and `authors.bak`. If PaperRoute cannot read a file when it starts, it opens this copy instead and says so.
+- **The previous save.** Each save keeps the one before it, as `manuscripts.bak` and `authors.bak`. If PaperRoute cannot read a file when it starts, it opens this copy instead and says so. The file it could not read is kept in the `recovery` folder of the `data` folder, with `corrupt` in its name.
 - **Before a new version's first save.** Each 1.1 version makes one backup of your library before it saves to it for the first time. Its name starts with "Before PaperRoute".
-- **Before a restore.** **Restore Backup...** first makes a backup of the library it replaces.
+- **Before a restore.** **Restore Backup...** first makes a backup of the library it replaces, and so does **Restore From Backup...** in the window that says PaperRoute could not start (see [When something goes wrong](troubleshooting.md)). Its name starts with `PaperRoute_PreRestore`.
+- **Before an import.** An import of a BibTeX or RIS file, or of works from ORCID, first copies both files; the copies' names start with `manuscripts_pre-import_` and `authors_pre-import_`, followed by the date and time. To undo an import, close PaperRoute, put the two copies in the `data` folder in place of `manuscripts.json` and `authors.json`, under those names, and start PaperRoute again. Whatever you saved after the import is undone with it.
 
-The last two are in the `backups` folder of the `data` folder. They are on the same disk as your library, so they do not help if the disk fails: choose **Backup Library...** now and then, and keep that ZIP somewhere else.
+The last three are in the `backups` folder of the `data` folder. They are on the same disk as your library, so they do not help if the disk fails: choose **Backup Library...** now and then, and keep that ZIP somewhere else.
 
 ### Files you removed
 

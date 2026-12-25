@@ -53,7 +53,7 @@ public sealed class InsightsViewTests : StorageCheckedTests
     }
 
     // The page on the example: the title (a level-1 heading), its line, the
-    // four figures, three views and no Your Citations tab until its item,
+    // four figures, four views, Your Citations (CITATIONS, #433 build 18) last,
     // the Pipeline Report... button at the header's right (REPORT, #433 build
     // 18), Your Journals' headings and rows each named as the page names
     // them, and the note under it; in Light and in Dark.
@@ -82,7 +82,8 @@ public sealed class InsightsViewTests : StorageCheckedTests
                 CollectionAssert.AreEqual(
                     page.Views.Select(tab => tab.TabText).ToArray(),
                     Find<ShelfTabStrip>(view, "ViewTabs").GetVisualDescendants().OfType<TabStripItem>().Select(AutomationProperties.GetName).ToArray());
-                Assert.HasCount(3, page.Views, "Your Citations waits for its own item.");
+                Assert.HasCount(4, page.Views);
+                Assert.AreEqual("Your Citations", page.Views[^1].TabText);
                 Button report = Find<Button>(view, "PipelineReport");
                 Assert.AreEqual("Pipeline Report...", report.Content as string);
                 Assert.AreEqual("Pipeline Report...", AutomationProperties.GetName(report));

@@ -61,12 +61,16 @@ public static class HelpPlaces
 
     public static readonly HelpPlace ManuscriptRoute = new("manuscript-page.md", "route");
 
+    // == The Mac's menu bar (#439, build 24, MACMENU): Help > Keyboard Shortcuts ==
+    public static readonly HelpPlace Keyboard = new("keyboard.md");
+
     // Every place above, for the test that opens each.
     public static IReadOnlyList<HelpPlace> All { get; } =
     [
         Contents, QuickStart, ChoosingAJournal, Board, Library, AuthorsAffiliations, Journals, Deadlines, Insights, ImportExport,
         SettingsGeneral, SettingsAttention, SettingsOnline, SettingsAssistant,
         ManuscriptOverview, ManuscriptAuthors, ManuscriptVersions, ManuscriptSubmissions, ReviewerResponses, Correspondence, Readiness, Packets, ManuscriptRoute,
+        Keyboard,
     ];
 
     // The place for the page shown: the part of it a person is on, where the

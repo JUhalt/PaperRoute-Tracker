@@ -204,7 +204,11 @@ public sealed class PageLookTests : StorageCheckedTests
 
             Assert.IsGreaterThan(2, rows, "The example's facts have buttons.");
             Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
-            Assert.DoesNotContain("Look Up Facts", Find<TextBlock>(view, "FactsIntro").Text ?? string.Empty, "The page has no Look Up Facts... button yet (#422).");
+
+            // The intro names the button under the list, which is there (#431, JOURNALFACTS).
+            Button lookUp = Find<Button>(view, "LookUpFacts");
+            Assert.IsTrue(lookUp.IsEffectivelyVisible, "The intro names a button the page does not show.");
+            Assert.Contains((string)lookUp.Content!, Find<TextBlock>(view, "FactsIntro").Text ?? string.Empty, "The intro names the button by another name.");
             return true;
         });
     }

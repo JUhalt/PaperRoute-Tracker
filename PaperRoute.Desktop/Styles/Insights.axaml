@@ -255,4 +255,33 @@
     <Setter Property="Margin" Value="0,10,0,0" />
   </Style>
 
+  <!-- == Your Citations (#433, build 18, CITATIONS; CreateCitationsView, Form1.Citations.vb) == -->
+  <!-- The card is the Route Map's (16 by 12 inside), 10 px above what follows (:56-57); its lines 4 px above and below (:77), a note's SecondaryText, a notice's Info; its buttons 8 px under the lines (:105); the table's heading Bold, 4 above and 6 below (:186). -->
+  <Style Selector="Border.card.insights-citations">
+    <Setter Property="Margin" Value="0,0,0,10" />
+  </Style>
+  <Style Selector="TextBlock.insights-citations-line">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,4" />
+  </Style>
+  <Style Selector="TextBlock.insights-citations-line.note">
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.insights-citations-line.notice">
+    <Setter Property="Foreground" Value="{DynamicResource InfoBrush}" />
+  </Style>
+  <Style Selector="Button.insights-citations-action">
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
+  <Style Selector="TextBlock.insights-citations-heading">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,4,0,6" />
+  </Style>
+  <Style Selector="CheckBox.insights-citations-option">
+    <Setter Property="Margin" Value="0,0,0,4" />
+  </Style>
+
 </Styles>

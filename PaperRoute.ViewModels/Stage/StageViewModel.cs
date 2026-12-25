@@ -99,7 +99,7 @@ public sealed partial class StageViewModel : ObservableObject
     private bool _isSideRunning;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasRows))]
+    [NotifyPropertyChangedFor(nameof(HasRows), nameof(IsApplyShown))]
     private StageReview? _review;
 
     // "3 of 7 selected": the checked rows of the rows that can be used.
@@ -128,6 +128,11 @@ public sealed partial class StageViewModel : ObservableObject
     // The row a row action came from: the keyboard goes back to it.
     [ObservableProperty]
     private UseRow? _returnRow;
+
+    // The review row the keyboard is on, set by the panel's list: an adapter
+    // that shows a row's own part (UseRow.Detail) reads it (#422, FINDDOI).
+    [ObservableProperty]
+    private UseRow? _selectedRow;
 
     public StageViewModel(IStageAdapter adapter, IOnlineServices services, ITicker ticker, IDebouncer applyingHint)
     {
@@ -171,6 +176,10 @@ public sealed partial class StageViewModel : ObservableObject
     // The review has rows: without one there is nothing to select or apply.
     public bool HasRows => Review is { Rows.Count: > 0 };
 
+    // Apply shows: the review has rows, or its apply does something without
+    // one (StageReview.AppliesWithNothingChecked).
+    public bool IsApplyShown => HasRows || Review is { AppliesWithNothingChecked: true };
+
     // Back from a review: always while it has rows; with none, only when it
     // says why (its extra part, or a run stopped or ended early), so that the
     // person can try again. With nothing to try again, Close is the one button, as today
@@ -183,8 +192,8 @@ public sealed partial class StageViewModel : ObservableObject
     // Run's label now: some adapters count what is chosen.
     public string RunLabel => _adapter.RunLabel;
 
-    // The close button's: the adapter's, or "Close" when nothing was found.
-    public string CloseLabel => IsReview && !HasRows ? CloseText : Texts.CloseLabel;
+    // The close button's: the adapter's, or "Close" when there is nothing to apply.
+    public string CloseLabel => IsReview && !IsApplyShown ? CloseText : Texts.CloseLabel;
 
     // What Run will send, and to whom, for the input as it is now; empty for
     // a stage that sends nothing.
@@ -211,7 +220,8 @@ public sealed partial class StageViewModel : ObservableObject
 
     private bool ReviewShown => IsOpen && Step is StageStep.Review or StageStep.Applying && Review is not null;
 
-    private bool CanApply => ReviewShown && !IsSideRunning && CheckedCount > 0;
+    private bool CanApply => ReviewShown && (!IsSideRunning || _adapter.AppliesDuringSideRun)
+        && (CheckedCount > 0 || Review is { AppliesWithNothingChecked: true });
 
     private bool CanSelect => ReviewShown && _adapter.Select is not null;
 
@@ -334,6 +344,7 @@ public sealed partial class StageViewModel : ObservableObject
             return;
         }
 
+        CancelSideRun(); // only an adapter that AppliesDuringSideRun has one here
         StageReview review = Review!;
         _ = WaitForChangeAsync(() => _adapter.ApplyAsync(review), closesWhenDone: true, row: null);
     }
@@ -379,11 +390,15 @@ public sealed partial class StageViewModel : ObservableObject
         }
 
         Func<UseRow, bool>? filter = _adapter.Select?.Filter;
-        foreach (UseRow row in Review!.Rows)
+        foreach (UseRow row in InScope(Review!.Rows))
         {
             row.IsChecked = row.CanUse && (filter is null || filter(row));
         }
     }
+
+    // The rows Select all and Select none act on: the adapter's scope, else all (LIBORCID).
+    private IEnumerable<UseRow> InScope(IReadOnlyList<UseRow> rows) =>
+        _adapter.Select?.Scope is { } scope ? rows.Where(scope) : rows;
 
     [RelayCommand(CanExecute = nameof(CanSelect))]
     private void SelectNone()
@@ -393,7 +408,7 @@ public sealed partial class StageViewModel : ObservableObject
             return;
         }
 
-        foreach (UseRow row in Review!.Rows)
+        foreach (UseRow row in InScope(Review!.Rows))
         {
             row.IsChecked = false;
         }
@@ -743,6 +758,7 @@ public sealed partial class StageViewModel : ObservableObject
             stopped = string.Empty;
         }
 
+        review.StoppedLine = stopped;
         StatusLine = string.Join(" ", new[] { stopped, line }.Where(text => text.Length > 0));
         UpdateCounts();
         Refresh();
@@ -762,6 +778,7 @@ public sealed partial class StageViewModel : ObservableObject
 
         Review = null;
         ReturnRow = null;
+        SelectedRow = null;
         SelectionLine = string.Empty;
         ApplyLabel = string.Empty;
         SummaryLine = string.Empty;

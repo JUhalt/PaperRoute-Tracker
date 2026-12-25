@@ -218,10 +218,20 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 
     // Why the last load could not open the library, as today's load says it
     // in the startup-failure window (Form1.vb:1412-1453, 1506-1541), or null.
-    // Only an own library sets it (build 6 W1a): start-up then shows that
-    // window in place of an empty Board. The example and a snapshot keep the
-    // trial's rule, an empty Board with the status line (W2 brings the panel).
+    // A person's start shows that window in place of an empty Board (build 6
+    // W1a); over a window already open (a snapshot's) the shell shows the
+    // recovery panel (#421, build 6, LOADFAIL). A manuscripts file that
+    // cannot be read is a failure for every kind; an author library that
+    // cannot be read only for a person's own, and the example and a snapshot
+    // go on without one, as before.
     public StartupFailure? LoadFailure { get; private set; }
+
+    // == A library that could not be read (#421, build 6, LOADFAIL): ReadFailed ==
+    public event EventHandler<StartupFailure>? ReadFailed;
+
+    public IReadOnlyList<LibraryWarning> LoadWarnings { get; private set; } = [];
+
+    public event EventHandler<LibraryWarning>? ReadWarned;
 
     public bool IsWorking
     {
@@ -299,6 +309,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             _settingsService = result.SettingsService;
             StartupNotice = result.Notice;
             LoadFailure = result.Failure;
+            LoadWarnings = result.Warnings ?? [];
             LibraryChanged?.Invoke(this, EventArgs.Empty);
             return true;
         }
@@ -460,8 +471,52 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     public AuthorLibraryData ReadAuthorLibrary()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return new AuthorLibraryRepository(_dataDirectory).Load();
+        try
+        {
+            return ReadAuthors(new AuthorLibraryRepository(_dataDirectory));
+        }
+        catch (Exception ex) when (IsReadFailure(ex))
+        {
+            // == A library that could not be read (#421, build 6, LOADFAIL) ==
+            // Today's window over the main one, with nothing offered once
+            // start-up is over (Form1.vb:1506-1541): the shell shows the
+            // recovery panel, and the page that asked goes on as it did.
+            string file = Path.Combine(_dataDirectory, AuthorsFileName);
+            ReadFailed?.Invoke(this, StartupFailure.IsInUse(ex)
+                ? StartupFailure.ForLibraryInUse(ex, file)
+                : StartupFailure.ForAuthorLibrary(ex, file, offersRestore: false));
+            if (ex is InvalidDataException)
+            {
+                throw;
+            }
+
+            // The one exception IManuscriptStore names, which the page
+            // catches: a file another program holds, or one that may not be
+            // read, reaches the page as a file that cannot be read, never as
+            // an unexpected error.
+            throw new InvalidDataException(ex.Message, ex);
+        }
     }
+
+    // A read of the author file after the load, which says so when the core
+    // opened its previous save instead (Form1.vb:1470-1500).
+    private AuthorLibraryData ReadAuthors(AuthorLibraryRepository authors)
+    {
+        AuthorLibraryData read = authors.Load();
+        if (authors.LastLoadRecoveredFromBackup)
+        {
+            ReadWarned?.Invoke(this, AuthorsWarning(authors));
+        }
+
+        return read;
+    }
+
+    private LibraryWarning AuthorsWarning(AuthorLibraryRepository authors) =>
+        LibraryWarning.ForAuthors(KeptHere(authors.LastRecoveryPreservedFilePath));
+
+    // Where a file that could not be read was kept; empty for a snapshot,
+    // whose copy is deleted when PaperRoute closes.
+    private string KeptHere(string path) => Kind == LibraryKind.Snapshot ? string.Empty : path;
 
     // The page's save (2.5, session steps 1 to 6): refused, writing nothing,
     // while a load or another write runs, for a kind that cannot save, and
@@ -803,7 +858,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         BeforeLibraryWrite();
 
         var authors = new AuthorLibraryRepository(_dataDirectory);
-        AuthorLibraryData onDisk = authors.Load();
+        AuthorLibraryData onDisk = ReadAuthors(authors);
         added.ApplyTo(onDisk);
 
         // The author file's one write (build 9's design 2.5 step 3): only for
@@ -1312,12 +1367,174 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         return library;
     }
 
+    // == An import's copy of the library and its one write (#434, build 19, IMPORTBIB): ImportAsync ==
+    // The import's write (ILibrarySession), library work like a page save,
+    // and written as one (WritePage): refused, writing nothing and raising
+    // nothing, for a kind that cannot save, before a load has read the
+    // library, while other library work runs, and with no manuscript to add.
+    // The list written and the people's copies are made on the caller's
+    // thread; the manuscripts themselves are the import's own new records,
+    // which nothing else holds until they are published here.
+    public async Task<ImportExport.ImportOutcome> ImportAsync(IReadOnlyList<Manuscript> manuscripts, LibraryChanges people, CancellationToken cancel)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(manuscripts);
+        ArgumentNullException.ThrowIfNull(people);
+        cancel.ThrowIfCancellationRequested();
+
+        List<Manuscript> library = [];
+        Task<ImportWrite>? worker = StartWrite<ImportWrite>(repository =>
+        {
+            List<Manuscript> made = [.. manuscripts.Where(manuscript => manuscript is not null)];
+            if (made.Count == 0)
+            {
+                return null;
+            }
+
+            library = [.. _manuscripts, .. made];
+            LibraryChanges? added = people.IsEmpty ? null : Copied(people);
+            return () => WriteImport(repository, library, added);
+        });
+        if (worker is null)
+        {
+            return ImportExport.ImportOutcome.Refused;
+        }
+
+        return await FinishWrite(worker, ImportExport.ImportOutcome.Refused, written =>
+        {
+            KeepAuthors(written.Page);
+            if (!written.Page.Saved)
+            {
+                return new ImportExport.ImportOutcome(SaveOutcome.Failed(written.Page.Message), written.CopiesFolder);
+            }
+
+            _manuscripts = library;
+            SaveFailed = false;
+            return new ImportExport.ImportOutcome(SaveOutcome.Saved(written.Page.Warning), written.CopiesFolder);
+        });
+    }
+
+    // The import's write, on the worker: the copy of the library's two files
+    // first (after this version's one backup of a person's own library,
+    // BeforeLibraryWrite), so that it exists before the first record is
+    // written; a copy that cannot be made writes nothing, as 1.0.x's import
+    // stopped there (Form1.Bibliography.vb:85-86, 244-253). The copy reads
+    // manuscripts.json and authors.json and writes only its two files in the
+    // data folder's backups folder. Then the author file and the library, in
+    // the page save's order and with its answers (WritePage).
+    private ImportWrite WriteImport(ManuscriptRepository repository, List<Manuscript> library, LibraryChanges? added)
+    {
+        string copies;
+        try
+        {
+            BeforeLibraryWrite();
+
+            // The import's own write beside lock 3's (d1 1.3): two copies,
+            // only for a kind that may save, into the backups folder of the
+            // data folder this session was given: inside the temporary
+            // folder, or the person's own (OpenOwn).
+#pragma warning disable RS0030
+            copies = repository.CreatePreImportBackup();
+#pragma warning restore RS0030
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return new ImportWrite(new PageWrite(false, MessageOf(ex.Message), null, string.Empty), string.Empty);
+        }
+
+        return new ImportWrite(WritePage(repository, library, added), copies);
+    }
+
+    private sealed record ImportWrite(PageWrite Page, string CopiesFolder);
+
+    // == Your Citations (#433, build 18, CITATIONS): ReadCitations, SaveCitationsAsync ==
+    // The saved figures, from the data folder this session was given, as
+    // today's page reads them (Form1.Citations.vb:83-89): the core's store
+    // falls back to its previous save and throws only when neither can be
+    // read. Not read before a load has read the library, nor while library
+    // work runs (a restore replaces the file): the page reads again when the
+    // work ends.
+    public SavedCitations ReadCitations()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        lock (_work)
+        {
+            if (_repository is null || _loading || _saving)
+            {
+                return SavedCitations.None;
+            }
+        }
+
+        try
+        {
+            return new CitationStore(_dataDirectory).Load() is { } snapshot ? new SavedCitations(snapshot, Unreadable: false) : SavedCitations.None;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return SavedCitations.CouldNotBeRead;
+        }
+    }
+
+    // The figures the person confirmed, written to citations.json as library
+    // work like the journal library's save: refused, writing nothing and
+    // raising nothing, for a kind that cannot save, before a load has read
+    // the library and while other library work runs. The copy written is
+    // taken on the caller's thread, because the core's store tidies the
+    // snapshot it is given in place. A failure leaves the file as it was
+    // (the store writes beside it and swaps) and SaveFailed as it was.
+    public async Task<SaveOutcome> SaveCitationsAsync(CitationSnapshot snapshot, CancellationToken cancel)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        cancel.ThrowIfCancellationRequested();
+
+        Task<bool>? worker = StartWrite<bool>(_ =>
+        {
+            CitationSnapshot copy = JsonSerializer.Deserialize<CitationSnapshot>(JsonSerializer.Serialize(snapshot)) ?? new CitationSnapshot();
+            return () => WriteCitations(copy);
+        });
+        if (worker is null)
+        {
+            return SaveOutcome.Refused;
+        }
+
+        return await FinishWrite(
+            worker,
+            SaveOutcome.Refused,
+            _ => SaveOutcome.Saved(string.Empty),
+            ex => SaveOutcome.Failed(ex.Message));
+    }
+
+    // The citations file's write, on the worker: only for a kind that may
+    // save, into the data folder this session was given: inside the temporary
+    // folder, or the person's own (OpenOwn).
+    private bool WriteCitations(CitationSnapshot snapshot)
+    {
+        BeforeLibraryWrite();
+
+        // Your Citations (#433): the figures the person confirmed in Update from OpenAlex, as today's page saves them (Form1.Citations.vb:369).
+#pragma warning disable RS0030
+        new CitationStore(_dataDirectory).Save(snapshot);
+#pragma warning restore RS0030
+        return true;
+    }
+
     public void Dispose()
     {
         _disposed = true;
         LibraryChanged = null;
         StateChanged = null;
+        ReadFailed = null;
+        ReadWarned = null;
     }
+
+    // == A library that could not be read (#421, build 6, LOADFAIL): what is offered ==
+    // Only a person's own library keeps the failure's offers: the recovery
+    // works on the core's default roots (StartupRecovery), which are never
+    // the example's or a snapshot's folders, so neither is offered the
+    // previous save or a backup, in the failure window or in the panel.
+    private StartupFailure OfferedHere(StartupFailure failure) =>
+        Kind == LibraryKind.Own ? failure : failure.WithoutOffers();
 
     private LoadResult Read(CancellationToken cancel)
     {
@@ -1369,6 +1586,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 
         cancel.ThrowIfCancellationRequested();
         (IReadOnlyList<Manuscript> manuscripts, ManuscriptRepository? repository, string notice, StartupFailure? failure) = ReadManuscripts();
+        List<LibraryWarning> warnings = repository is null ? [] : WarningsOf(repository, manuscripts.Count);
 
         cancel.ThrowIfCancellationRequested();
         AuthorLibraryData? authors = null;
@@ -1376,7 +1594,12 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         {
             try
             {
-                authors = new AuthorLibraryRepository(_dataDirectory).Load();
+                var authorFile = new AuthorLibraryRepository(_dataDirectory);
+                authors = authorFile.Load();
+                if (authorFile.LastLoadRecoveredFromBackup)
+                {
+                    warnings.Add(AuthorsWarning(authorFile));
+                }
             }
             catch (Exception ex) when (IsReadFailure(ex))
             {
@@ -1390,6 +1613,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
                         : StartupFailure.ForAuthorLibrary(ex, Path.Combine(_dataDirectory, AuthorsFileName));
                     manuscripts = [];
                     repository = null;
+                    warnings = [];
                 }
             }
         }
@@ -1401,7 +1625,26 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             notice = SkippedNotice(notice, skipped, manuscripts.Count);
         }
 
-        return new LoadResult(manuscripts, repository, authors, settings, settingsService, notice, failure);
+        return new LoadResult(manuscripts, repository, authors, settings, settingsService, notice, failure, warnings);
+    }
+
+    // What the manuscripts' load must tell the person (Form1.vb:1319-1402):
+    // the previous save opened in place of a damaged file, and stored files
+    // whose recovery did not end.
+    private List<LibraryWarning> WarningsOf(ManuscriptRepository repository, int count)
+    {
+        var warnings = new List<LibraryWarning>();
+        if (repository.LastLoadRecoveredFromBackup)
+        {
+            warnings.Add(LibraryWarning.ForManuscripts(count, KeptHere(repository.LastRecoveryPreservedFilePath), KeptHere(repository.LastRecoveryKeptStagingNotice)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(repository.LastManagedLibraryRecoveryWarning))
+        {
+            warnings.Add(LibraryWarning.ForStoredFiles(repository.LastManagedLibraryRecoveryWarning));
+        }
+
+        return warnings;
     }
 
     // The library's two files in the data folder, as the core names them
@@ -1447,7 +1690,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     }
 
     // The status texts of today's load (Form1.vb:1309-1453). The dialogs that
-    // go with some of them are not part of the trial; a failure leaves the
+    // go with some of them are notices (WarningsOf); a failure leaves the
     // Board empty with its notice, in place of today's startup-failure window.
     // The repository comes back only from a load that read the library: a
     // save goes through it, and a library that could not be read is never
@@ -1473,15 +1716,13 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         }
         catch (StorageFileInUseException ex)
         {
-            return ([], null, "The library file is in use by another program.",
-                Kind == LibraryKind.Own ? StartupFailure.ForLibraryInUse(ex, libraryFile) : null);
+            return ([], null, "The library file is in use by another program.", StartupFailure.ForLibraryInUse(ex, libraryFile));
         }
         catch (Exception ex) when (IsReadFailure(ex))
         {
             // Today's status line exactly (Form1.vb:1448-1449): the exception's
             // message goes to Form1's startup-failure window, not to the line.
-            return ([], null, "Library could not be loaded safely.",
-                Kind == LibraryKind.Own ? StartupFailure.ForManuscriptLibrary(ex, libraryFile) : null);
+            return ([], null, "Library could not be loaded safely.", OfferedHere(StartupFailure.ForManuscriptLibrary(ex, libraryFile)));
         }
     }
 
@@ -1526,5 +1767,6 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         AppSettings Settings,
         AppSettingsService? SettingsService,
         string Notice,
-        StartupFailure? Failure = null);
+        StartupFailure? Failure = null,
+        IReadOnlyList<LibraryWarning>? Warnings = null);
 }

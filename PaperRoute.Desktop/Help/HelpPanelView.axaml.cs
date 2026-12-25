@@ -203,13 +203,27 @@ public partial class HelpPanelView : UserControl
     // as a paragraph with nothing selected takes the key and copies nothing.
     private void OnReadingCopyKey(object? sender, KeyEventArgs e)
     {
-        if (!Copies(e) || _panel is not { Topic: { } topic } panel)
+        if (Copies(e) && CopiesFrom(e.Source))
+        {
+            e.Handled = true;
+            CopyFrom(e.Source);
+        }
+    }
+
+    // Whether the copy key copies from a control: anywhere in the topic.
+    public bool CopiesFrom(object? focused) =>
+        _panel is { Topic: not null } && focused is Visual at && (ReferenceEquals(at, HelpReading) || HelpReading.IsVisualAncestorOf(at));
+
+    // What the copy key does with the keyboard on that control; a Mac's
+    // Edit > Copy asks for the same (TextEditing).
+    public void CopyFrom(object? focused)
+    {
+        if (_panel is not { Topic: { } topic } panel)
         {
             return;
         }
 
-        e.Handled = true;
-        if (e.Source is GuideTextBlock { HasSelection: true } selected)
+        if (focused is GuideTextBlock { HasSelection: true } selected)
         {
             CopyPart(selected);
         }

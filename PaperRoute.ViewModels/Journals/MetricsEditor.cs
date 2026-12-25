@@ -20,18 +20,18 @@ namespace PaperRoute.ViewModels.Journals;
 // working copy until the journal's Save writes them.
 //
 // Look Up Facts... and Refresh Facts... (DOAJ and OpenAlex, today's card and
-// JournalFactsForm) are the online look-up of #422 (Stage/LookUpFacts), which
-// puts what it found into this journal; until that build they are not shown.
+// JournalFactsForm) are the page's online look-up (JOURNALFACTS,
+// Stage/LookUpFacts, JournalsViewModel.LookUpFacts.cs), which saves what it
+// found into the journal; the rows here then show it.
 public sealed partial class MetricsEditor : ObservableObject
 {
     // Today's words: the tab (:1196), its intro (:1209), the list's name and
     // groups (:1218, 1233-1234), the buttons (:1239-1245), the DORA link
     // (:1253-1260), and the card's lines (JournalFactsCard.vb:213).
     public const string Heading = "Facts and Metrics";
-    // The intro's first sentence, "Facts from DOAJ and OpenAlex come from
-    // Look Up Facts... on the Journals page.", comes back in front of this
-    // one with the button it names (#422, Stage/LookUpFacts).
-    public const string Intro = "Add metrics such as the Journal Impact Factor or CiteScore here, exactly as their publishers report them, with the year.";
+    // Today's intro; its first sentence ended "on the Journals page", which
+    // this is, so it says where on it the button is.
+    public const string Intro = "Facts from DOAJ and OpenAlex come from Look Up Facts... under the list. Add metrics such as the Journal Impact Factor or CiteScore here, exactly as their publishers report them, with the year.";
     public const string ListName = "Facts and metrics";
     public const string OpenGroup = "From open indexes";
     public const string YoursGroup = "Entered by you";
@@ -46,10 +46,8 @@ public sealed partial class MetricsEditor : ObservableObject
     public const string RemoveText = "Remove";
     public const string DoraLinkText = "About journal metrics (DORA)";
 
-    // Today's card ends this line "Refresh Facts... checks again."; that
-    // sentence sends a person to a button the page does not have yet, and
-    // comes back with the button in #422's look-up.
-    public const string StaleLine = "Checked over a year ago; it may be out of date.";
+    // Today's card's line (JournalFactsCard.vb:213).
+    public const string StaleLine = "Checked over a year ago; it may be out of date. Refresh Facts... checks again.";
 
     // The metric's fields (JournalMetricForm.vb:84-150): its intro, labels
     // and placeholders.

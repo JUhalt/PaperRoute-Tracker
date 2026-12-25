@@ -3,6 +3,7 @@
              xmlns:ie="using:PaperRoute.ViewModels.ImportExport"
              xmlns:local="using:PaperRoute.Desktop.ImportExport"
              xmlns:stage="using:PaperRoute.Desktop.Stage"
+             xmlns:adapters="using:PaperRoute.ViewModels.Stage.Adapters"
              x:Class="PaperRoute.Desktop.ImportExport.ImportExportView"
              x:DataType="ie:ImportExportViewModel"
              AutomationProperties.ControlTypeOverride="Group"
@@ -16,6 +17,29 @@
     build's names its issue; Backup and Restore say what holds them. The page
     scrolls when the window is made small.
   -->
+  <UserControl.DataTemplates>
+    <!-- == An import's review, the part above its records (#434, build 19, IMPORTBIB): the review's one check box, then what the file as a whole had to say == -->
+    <DataTemplate DataType="adapters:ImportReviewPart">
+      <StackPanel Classes="stage-part">
+        <CheckBox Classes="use"
+                  Content="{Binding OptionLabel}"
+                  IsChecked="{Binding IsOptionChecked, Mode=TwoWay}"
+                  IsVisible="{Binding HasOption}"
+                  AutomationProperties.AutomationId="Stage.ImportOption" />
+        <StackPanel Classes="stage-part" IsVisible="{Binding HasWarnings}">
+          <TextBlock Classes="stage-label" Text="{Binding WarningsHeading}" />
+          <TextBox Classes="stage-text-box" IsReadOnly="True" TextWrapping="Wrap"
+                   Text="{Binding WarningsText, Mode=OneWay}"
+                   AutomationProperties.Name="{Binding WarningsHeading}"
+                   AutomationProperties.AutomationId="Stage.ImportFileWarnings" />
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
+    <!-- Check for Publications' input part in the page's Stage panel (#422, build 7, PUBCHECK). -->
+    <DataTemplate DataType="adapters:PublicationCheckInput">
+      <stage:PublicationCheckInputView />
+    </DataTemplate>
+  </UserControl.DataTemplates>
   <ScrollViewer x:Name="ImportExportScroller" Classes="importexport-scroller">
     <StackPanel x:Name="ImportExportBody" Classes="importexport-body">
 
@@ -32,7 +56,7 @@
         <local:ExportPanelView x:Name="ExportPanel" DataContext="{Binding ExportPanel}" />
       </Panel>
 
-      <!-- The page's one Stage panel (#422, STAGEFILL: Fill Blanks from Crossref), in place of the sections while it is open. -->
+      <!-- The page's one Stage panel (#422, STAGEFILL: Fill Blanks from Crossref; PUBCHECK: Check for Publications), in place of the sections while it is open. -->
       <Panel x:Name="StagePanelHost" IsVisible="{Binding Stage.IsOpen}">
         <stage:StagePanel x:Name="StagePanel" DataContext="{Binding Stage.Panel}" />
       </Panel>

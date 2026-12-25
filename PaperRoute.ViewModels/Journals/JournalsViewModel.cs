@@ -27,7 +27,7 @@ namespace PaperRoute.ViewModels.Journals;
 // their reason when there is no address. The journal's Readiness Checklist
 // and Facts and Metrics (JOURNALROWS) are rows under the fields, a working
 // copy saved by the same Save (RequirementsEditor, MetricsEditor); Look Up
-// Facts is #422's.
+// Facts is the page's Stage panel (JournalsViewModel.LookUpFacts.cs).
 public sealed partial class JournalsViewModel : ObservableObject, IPage, ISavingPage
 {
     // The page's title (its catalog row), its line (Form1.Shell.vb:1088-
@@ -124,6 +124,7 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
         Editor.Requirements.Ask = question => services.Interactions.Dialogs.AskAsync(question);
         Editor.Metrics.Open = LaunchAsync;
         SaveToolTip = "Save the journal (" + services.ShortcutNames.Save + ")";
+        CreateLookUpFacts();
     }
 
     // Raised when Save stopped on a field (JournalRules' field names): the
@@ -181,8 +182,9 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
     public bool MayChange => IsReadable && LibraryWrites.MayWriteNow(_services) && !IsSaving;
 
     // The list, the search and Add Journal take input: not while the panel
-    // holds unsaved edits, or while a save runs.
-    public bool IsListEnabled => !Editor.IsEdited && !IsSaving;
+    // holds unsaved edits, while a save runs, or while Look Up Facts is open
+    // (JOURNALFACTS: today's dialog held the window).
+    public bool IsListEnabled => !Editor.IsEdited && !IsSaving && !Stage.IsOpen;
 
     // The panel shows fields: a new journal, or the one selected.
     public bool IsDetailOpen => IsAdding || Selected() is not null;
@@ -232,12 +234,15 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
         {
             _services.Session.LibraryChanged += OnLibraryChanged;
             _services.Busy.PropertyChanged += OnBusyChanged;
+            _services.Online.Changed += OnOnlineChanged;
             _listening = true;
         }
 
         // Each visit begins as today's window opened: every journal, nothing
-        // selected, unless the panel still holds edits the leave guard kept.
-        if (!Editor.IsEdited)
+        // selected, unless the panel still holds edits the leave guard kept,
+        // or Look Up Facts is open on a journal (JOURNALFACTS).
+        Stage.Shown();
+        if (!Editor.IsEdited && !Stage.IsOpen)
         {
             SearchText = string.Empty;
             IsAdding = false;
@@ -251,7 +256,9 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
     {
         _services.Session.LibraryChanged -= OnLibraryChanged;
         _services.Busy.PropertyChanged -= OnBusyChanged;
+        _services.Online.Changed -= OnOnlineChanged;
         _listening = false;
+        Stage.Hidden();
         WithdrawUnsaved();
     }
 
@@ -394,7 +401,7 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
         Fill();
     }
 
-    private bool CanSaveJournal() => MayChange && IsDetailOpen;
+    private bool CanSaveJournal() => MayChange && IsDetailOpen && !Stage.IsOpen;
 
     // Cancel, and the leave notice's Discard: the panel shows the saved
     // journal again, or closes when it held a new one. Not while a save of
@@ -540,6 +547,11 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
         _fillWhenFree = false;
         _found.Clear();
         _found.AddRange(JournalRules.Ordered((_services.Session.AuthorLibrary?.Journals ?? []).Where(journal => journal is not null)));
+        if (Stage.IsOpen)
+        {
+            KeepSelectedListed();
+        }
+
         ApplySearch();
     }
 
@@ -658,6 +670,7 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
         }
 
         RefreshLinks();
+        ReadLookUpFacts();
         AddCommand.NotifyCanExecuteChanged();
         SaveJournalCommand.NotifyCanExecuteChanged();
         CancelCommand.NotifyCanExecuteChanged();

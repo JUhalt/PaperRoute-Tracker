@@ -171,6 +171,15 @@ public interface IWindowDialogs
         ArgumentNullException.ThrowIfNull(address);
         return Task.FromResult(false);
     }
+
+    // == Import BibTeX / RIS: its open picker (#434, build 19, IMPORTBIB) ==
+
+    // The system's open picker of Import BibTeX / RIS..., as 1.0.x's
+    // (Form1.Bibliography.vb:14-23): "Import BibTeX or RIS", Bibliography
+    // files, BibTeX, RIS and All files, one file
+    // (ImportExport.BibliographyImportSource). The local path, or null for
+    // none chosen.
+    Task<string?> ChooseBibliographyFileAsync() => Task.FromResult<string?>(null);
 }
 
 // The dialogs of no window: every member's body, so every answer is Cancel.

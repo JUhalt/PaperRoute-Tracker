@@ -79,12 +79,12 @@ public sealed class AuthorsAffiliationsViewTests : StorageCheckedTests
                 List<ListBoxItem> rows = [.. people.GetVisualDescendants().OfType<ListBoxItem>()];
                 Assert.HasCount(3, rows);
                 StringAssert.StartsWith(AutomationProperties.GetName(rows[0]), "Avery Example  •  Me, ");
-                foreach (string id in new[] { "AddAuthor", "EditAuthor", "DeleteAuthor" })
+                foreach (string id in new[] { "AddAuthor", "EditAuthor", "OrcidAuthor", "DeleteAuthor" })
                 {
                     Assert.IsTrue(Find<Button>(view, id).IsEffectivelyVisible, id + " is shown.");
                 }
 
-                Assert.IsFalse(view.GetVisualDescendants().OfType<Button>().Any(button => (button.Content as string)?.StartsWith("ORCID", StringComparison.Ordinal) == true), "No ORCID... button that cannot work.");
+                Assert.AreEqual("ORCID...", Find<Button>(view, "OrcidAuthor").Content, "Today's button between Edit and Delete (AuthorLibraryForm.vb:277).");
                 Assert.AreEqual(AuthorsAffiliationsViewModel.AuthorNothing, Find<TextBlock>(view, "AuthorNothing").Text);
 
                 model.SelectedAuthor = model.Authors[1];

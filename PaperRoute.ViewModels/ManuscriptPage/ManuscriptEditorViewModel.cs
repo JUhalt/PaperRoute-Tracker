@@ -90,8 +90,9 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     // The More menu's three items (Form1.ManuscriptPage.vb:815-828), each off
     // until its build: Route Report (#433, build 18, REPORT: CanRouteReport and
     // the item's command are in Reports\ManuscriptEditorViewModel.RouteReport.cs),
-    // Check for Publication (#422) and Delete Manuscript (#423, X1).
-    public bool CanCheckForPublication => false;
+    // Check for Publication (#422, build 7, PUBCHECK: CanCheckForPublication and
+    // the item's command are in ManuscriptEditorViewModel.CheckForPublication.cs)
+    // and Delete Manuscript (#423, X1).
 
     // == Delete Manuscript in the More menu (#423, build 8, CARDMENU): this line and the item's command ==
     // A saved record shows and the library may be written now; the command
@@ -391,6 +392,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         Listen();
         _requestedSection = request.Section;
         NoteNewRequest(request); // NEWMS (#425): a new manuscript's request
+        ShowLookups(); // FINDDOI (#422, build 7): a lookup's panel is told its page shows
         UpdateInputBlocked();
         OnPropertyChanged(nameof(BackText));
         OnPropertyChanged(nameof(BackName));
@@ -423,6 +425,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         _listening = false;
         CloseRouteReport(); // REPORT (#433, build 18): no report of this visit stays open
         StopPacket(); // PACKETCHECK (#428, build 13): no packet's file is read for a page left
+        HideLookups(); // FINDDOI (#422, build 7): a lookup's panel is told its page is away
         _store.SaveStateChanged -= OnSaveStateChanged;
         _store.LibraryChanged -= OnLibraryChanged;
         if (_busy is not null)
@@ -995,6 +998,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
             DiscardCommand.NotifyCanExecuteChanged();
         }
 
+        RefreshCheckForPublication(); // PUBCHECK (#422, build 7): Check for Publication... in the More menu
         RefreshRouteReport(); // REPORT (#433, build 18): Route Report... in the More menu
         RefreshDeleteManuscript();
     }

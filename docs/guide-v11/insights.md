@@ -2,7 +2,7 @@
 
 Insights shows how your work has moved through journals: how long journals took to decide, how often they asked you to revise, and how long each manuscript took from first submission to acceptance and publication. Open it from **Insights** on the rail, or press **Ctrl+5** (**Command-5** on a Mac).
 
-Everything is worked out on this computer from your own PaperRoute records, each time you open the page. Nothing is sent anywhere, and nothing is changed. If PaperRoute is saving or restoring when you open the page, it says "Calculating from your records..." and shows the figures as soon as that work ends.
+Everything but **Your Citations** is worked out on this computer from your own PaperRoute records, each time you open the page. Opening the page sends nothing anywhere and changes nothing; only **Update from OpenAlex...** on **Your Citations** uses the internet, when you choose it. If PaperRoute is saving or restoring when you open the page, it says "Calculating from your records..." and shows the figures as soon as that work ends.
 
 Each visit begins on **Your Journals**, with no journal chosen.
 
@@ -62,6 +62,39 @@ Choose **Save Report...**, or press **Enter**, and say where to keep the file. P
 
 A report changes nothing in your library. It never includes notes, correspondence, reviewer comments or responses, file paths or contact details, and a reminder appears only as "Reminder", never by its title. While PaperRoute is saving or restoring your library, the reports wait until that work ends. With no manuscripts in your library, **Pipeline Report...** says "Add a manuscript before making a pipeline report."
 
-### Coming in later 1.1 builds
+### Your Citations
 
-**Your Citations**, with figures from OpenAlex, is not on this page yet.
+**Your Citations** shows how your published work has been cited, from OpenAlex, an open index of scholarly works. Opening it sends nothing: it shows the figures you saved last time and the date they are from.
+
+It needs your ORCID iD. Until you have marked yourself, the view says so and offers **Open Authors & Affiliations**: there, select yourself, choose **Edit**, check **This is me**, and add your ORCID iD. Then come back to **Insights** and **Your Citations**.
+
+Each figure is shown on its own, with its definition, and never combined into a score:
+
+- **Citations**: the sum of your confirmed works' citations in OpenAlex.
+- **h-index**: you have h works cited at least h times each.
+- **i10-index**: the number of your works cited at least 10 times.
+- **g-index**: your most-cited g works together have at least g² citations.
+- **m-quotient**: your h-index divided by the years since your first publication, counting the first year.
+- **Citations by year**: the last ten years, with the year of the update marked "so far". OpenAlex counts citations by year from 2012.
+
+Under the figures, **Your manuscripts in PaperRoute** lists each of your manuscripts whose DOI was found among your confirmed works: its journal, when it was published, its citations, its field-weighted citation impact (FWCI; 1.0 is average for work of the same type, year, and field, and it is provisional for recent work), its citation percentile, and how many journals it went to. Sort by any column as on **Your Journals**; a value that is not available stays last. Press **Enter**, or double-click a manuscript, to open it. In a narrow window the table scrolls sideways as the others do. A line below counts the confirmed works that are not manuscripts in PaperRoute.
+
+Citation counts differ between databases: OpenAlex, Scopus, Web of Science, and Google Scholar will not agree. They count citations; they do not measure the quality of the work.
+
+#### Update from OpenAlex
+
+**Update from OpenAlex...** opens in the page, in place of the figures, and sends nothing until you choose **Look Up**. It first says exactly what will be sent:
+
+- your ORCID iD goes to ORCID, to read the works on your public record;
+- the DOIs of those works, and of your published manuscripts that have a DOI, go to OpenAlex; and
+- only if you check **Also ask OpenAlex which other works it links to my ORCID iD**, your iD goes to OpenAlex too. That can find works missing from your ORCID record, but some may be someone else's.
+
+Unpublished titles and abstracts are never sent. With each request goes PaperRoute's name, version, and web address. If you added an OpenAlex key in Settings, it goes to OpenAlex only.
+
+Choose **Look Up**, or press **Enter**. While PaperRoute is looking, **Stop** (or **Esc**) ends the lookup, and nothing is changed. Then check the works that are yours, under **On your ORCID record**, **Your published manuscripts in PaperRoute** and, if you asked for them, the works linked to your iD by OpenAlex only. Click a work, or move to it with the arrow keys and press **Space**, to check or clear it. Only checked works count toward your figures, the line of figures above the buttons follows your checks, and versions of one work on your ORCID record count once.
+
+Nothing is saved until you choose **Save**. The saved figures replace the ones from last time, and a work you left unchecked is remembered, so it starts unchecked next time. **Back** returns to the start, and **Cancel** (or **Esc**) closes the panel; neither changes anything. You can go to another page meanwhile: the lookup goes on, and the works wait on **Your Citations**. If the ORCID iD marked as yours is another when you come back, the panel closes and nothing is saved; choose **Update from OpenAlex...** again.
+
+If the lookup cannot be done, the panel says why and what to do, and nothing is changed: no connection, ORCID or OpenAlex not answering or too busy, an answer PaperRoute could not read, or no public ORCID record for your iD. Updating is off, and the view says why, while **Work offline** is on, while **Your citations** is turned off in Settings under Online services, in a read-only library, and while PaperRoute is saving or restoring your library. Turning **Work offline** on during a lookup stops it. The example library shows fictional figures and cannot be updated.
+
+Your saved citations are kept with your library, in a file named citations.json in its data folder, and are included in backups.

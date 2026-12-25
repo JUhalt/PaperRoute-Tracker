@@ -8,7 +8,10 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PaperRoute.Desktop.Platform;
 using PaperRoute.Desktop.Shared;
+using PaperRoute.Desktop.Shell;
 using PaperRoute.ViewModels.Journals;
+using PaperRoute.ViewModels.Stage;
+using PaperRoute.ViewModels.Stage.Adapters;
 
 namespace PaperRoute.Desktop.Journals;
 
@@ -25,7 +28,14 @@ namespace PaperRoute.Desktop.Journals;
 // keyboard goes to the row's first box when it opens, and back to the row (or
 // to Add Requirement or Add Metric) when it closes. After a save it is where
 // it was, though the rows are built anew.
-public partial class JournalsView : UserControl
+//
+// Look Up Facts (JOURNALFACTS): the keyboard goes into the Stage panel when it
+// opens and back to the button that opened it when it closes, as it went back
+// to today's window after its dialog; Enter in the name box finds, and a
+// double-click on a journal found looks it up (JournalFactsForm.vb:126-129,
+// 159). The panel stays open while another page shows, so the view also says
+// where the keyboard belongs when the page comes back (IKeyboardReturn).
+public partial class JournalsView : UserControl, IKeyboardReturn
 {
     private JournalsViewModel? _page;
 
@@ -42,7 +52,10 @@ public partial class JournalsView : UserControl
         DataContextChanged += (_, _) => Follow(DataContext as JournalsViewModel);
         JournalList.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
         DetailPanel.AddHandler(KeyDownEvent, OnPanelKeyDown, RoutingStrategies.Tunnel);
+        StageScroller.AddHandler(PointerPressedEvent, OnStagePressed, RoutingStrategies.Tunnel);
     }
+
+    public Control? KeyboardPlace => _page is { Stage.IsOpen: true } ? StagePanel.KeyboardPlace : null;
 
     // The boxes, by the field names of JournalRules.
     private Control? BoxFor(string field) => field switch
@@ -80,6 +93,8 @@ public partial class JournalsView : UserControl
             _page.PropertyChanged -= OnPageChanged;
             _page.Editor.Requirements.FocusRequested -= OnRequirementFocus;
             _page.Editor.Metrics.FocusRequested -= OnMetricFocus;
+            _page.Stage.PropertyChanged -= OnStageChanged;
+            _page.Stage.Closed -= OnStageClosed;
         }
 
         _page = page;
@@ -91,6 +106,8 @@ public partial class JournalsView : UserControl
             page.PropertyChanged += OnPageChanged;
             page.Editor.Requirements.FocusRequested += OnRequirementFocus;
             page.Editor.Metrics.FocusRequested += OnMetricFocus;
+            page.Stage.PropertyChanged += OnStageChanged;
+            page.Stage.Closed += OnStageClosed;
             GiveLauncher();
         }
     }
@@ -231,6 +248,19 @@ public partial class JournalsView : UserControl
             return;
         }
 
+        // Look Up Facts is open: Enter in its name box finds, as today's;
+        // every other key is the Stage panel's own.
+        if (_page.Stage.IsOpen)
+        {
+            if (e.Key == Key.Enter && e.Source is TextBox { Name: "FactsNameBox", DataContext: LookUpFactsSearch search })
+            {
+                e.Handled = true;
+                Run(search.FindCommand);
+            }
+
+            return;
+        }
+
         // A popup of the panel keeps its own keys: in the metric list
         // dropped down, or in a box's own menu, Esc closes it and Enter
         // chooses in it, as in today's windows. Neither is the row's key or
@@ -255,6 +285,76 @@ public partial class JournalsView : UserControl
         {
             e.Handled = true;
             _ = _page.SaveJournalCommand.ExecuteAsync(null);
+        }
+    }
+
+    // == Look Up Facts (#431, build 16, JOURNALFACTS) ==
+    // The panel opened: it shows from its top, and takes the keyboard.
+    private void OnStageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(StageSlot.Panel) && _page?.Stage.Panel is not null)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                StageScroller.Offset = default;
+                StagePanel.TakeTheKeyboard();
+            });
+        }
+    }
+
+    // The panel closed: the keyboard goes back to the button that opened it,
+    // else to the journal in the list. A panel closed because its page was
+    // left is out of sight: the keyboard stays in the page shown.
+    private void OnStageClosed(object? sender, StageSlotClosedEventArgs e) =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!IsEffectivelyVisible)
+            {
+                return;
+            }
+
+            UpdateLayout();
+            Control next = LookUpFacts is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } ? LookUpFacts
+                : JournalList.SelectedItem is { } journal && JournalList.ContainerFromItem(journal) is { } row ? row
+                : AddJournal;
+            next.BringIntoView();
+            next.Focus(NavigationMethod.Tab);
+        });
+
+    // The name search's Stop goes away once the search has ended, pressed or
+    // not: the keyboard that was on it goes to Find beside it, instead of
+    // being nowhere.
+    private void OnStopSearchLostFocus(object? sender, FocusChangedEventArgs e)
+    {
+        if (sender is not Button { Parent: Panel row } stop)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!(stop.IsEffectivelyEnabled && stop.IsEffectivelyVisible)
+                && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is null
+                && row.Children.OfType<Button>().FirstOrDefault(button => button.Name == "FactsFind") is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } find)
+            {
+                find.Focus(NavigationMethod.Tab);
+            }
+        });
+    }
+
+    // The second press of the left button on a journal found: it is picked
+    // and looked up, as today's double-click.
+    private void OnStagePressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.ClickCount % 2 == 0
+            && e.GetCurrentPoint(StageScroller).Properties.IsLeftButtonPressed
+            && (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { DataContext: LookUpFactsMatch match } item
+            && item.FindAncestorOfType<ListBox>() is { DataContext: LookUpFactsSearch search }
+            && _page?.Stage.Panel is { } panel)
+        {
+            e.Handled = true;
+            search.Picked = match;
+            Run(panel.RunCommand);
         }
     }
 

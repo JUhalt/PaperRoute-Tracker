@@ -85,7 +85,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        AppMenu.GiveWindow(this, OperatingSystem.IsMacOS(), () => DataContext as ShellViewModel);
+
+        // == The Mac's menu bar (#439, build 24, MACMENU): Shell/MainWindow.MenuBar.cs ==
+        GiveMenuBar(OperatingSystem.IsMacOS());
 
         // A window this one owns (a question, Delete) that refuses its close
         // never holds this one open: a shutdown must not be held up (design
@@ -112,10 +114,14 @@ public partial class MainWindow : Window
             BindKeys(shell);
             GiveDialogs(shell);
             FollowHelp(shell);
+            MenuBar?.Fill(shell);
         };
 
         // == The Help panel (#435, build 20, HELP): Help/MainWindow.Help.cs ==
         WatchForHelp();
+
+        // == The recovery panel (#421, build 6, LOADFAIL): Startup/MidSession/MainWindow.Recovery.cs ==
+        WatchForRecovery();
     }
 
     // The start size and the minimum for a working area of a screen, in its
@@ -193,6 +199,14 @@ public partial class MainWindow : Window
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
+
+        // == The recovery panel (#421, build 6, LOADFAIL): a close while it shows is its Close ==
+        if (!_closeAllowed && RecoveryTakesTheClose(e))
+        {
+            base.OnClosing(e);
+            return;
+        }
+
         if (!_closeAllowed && DataContext is ShellViewModel shell)
         {
             CloseKind kind = KindOf(e.CloseReason, e.IsProgrammatic, OperatingSystem.IsWindows());
@@ -227,6 +241,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _closed = true;
+        MenuBar?.Dispose();
         _menuWatch.Dispose();
         _openMenus.Clear();
         _openPopups.Clear();
@@ -346,7 +361,8 @@ public partial class MainWindow : Window
 
         foreach (KeyBinding binding in ShellKeys.BindingsFor(shell))
         {
-            binding.Command = new HeldWhileAMenuIsOpen(binding.Command ?? throw new InvalidOperationException("The key map made a binding with no command."), _openMenus, () => LibraryIsBusy);
+            // == The recovery panel (#421, build 6, LOADFAIL): the window's keys do nothing while it shows (RecoveryShows) ==
+            binding.Command = Held(binding.Command ?? throw new InvalidOperationException("The key map made a binding with no command."));
             KeyBindings.Add(binding);
         }
     }
@@ -428,6 +444,9 @@ public partial class MainWindow : Window
             _openPopups.Remove(popup);
             _openMenus.Remove(popup);
         }
+
+        // A Mac's menu bar greys what the window's keys would not do now.
+        MenuBar?.Refresh();
     }
 
     // A window key's command, which cannot run while a menu of the window is

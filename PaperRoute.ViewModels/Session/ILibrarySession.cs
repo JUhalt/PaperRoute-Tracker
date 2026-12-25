@@ -197,14 +197,98 @@ public interface ILibrarySession : IDisposable
     // (SaveAgainTests.EveryLibrarySaveGoesThroughTheReport).
     Task<SaveOutcome> SaveAuthorLibraryAsync(CancellationToken cancel) => Task.FromResult(SaveOutcome.Refused);
 
+    // == Your Citations (#433, build 18, CITATIONS): ReadCitations, SaveCitationsAsync ==
+    // The citation figures saved in the library's data folder (citations.json,
+    // the core's CitationStore), read on the caller's thread as today's page
+    // reads them each time it shows the tab (Form1.Citations.vb:83-89). It
+    // reads one file, sends nothing and changes nothing. None before a load
+    // has read the library, and in a session with no folder.
+    SavedCitations ReadCitations() => SavedCitations.None;
+
+    // Writes the figures the person confirmed in Update from OpenAlex, as
+    // library work (IsWorking, StateChanged, then LibraryChanged). Refused,
+    // writing nothing, where the read-only rule refuses (IsReadOnly), before
+    // a load has read the library and while other library work runs. Failed
+    // carries the exception's message and leaves the saved figures as they
+    // were; it never sets or clears SaveFailed, the manuscripts' flag. Called
+    // only by the citations door (Stage\Doors\CitationsDoor.cs).
+    Task<SaveOutcome> SaveCitationsAsync(CitationSnapshot snapshot, CancellationToken cancel) => Task.FromResult(SaveOutcome.Refused);
+
     // == Settings that could not be read (#435, build 20, SETTINGSONLINE) ==
     // settings.json could not be read, so the core works offline until the
     // settings are written again (AppSettingsService.LoadFailed); the Settings
     // page says so on its Online services tab. It writes nothing.
     bool SettingsWereUnreadable => false;
 
+    // == A library that could not be read (#421, build 6, LOADFAIL) ==
+    // Why the last load could not open the library, in the words of
+    // "PaperRoute could not start", or null. The shell shows the recovery
+    // panel over the main window for it (ShellViewModel.RecoveryPanel).
+    Startup.StartupFailure? LoadFailure => null;
+
+    // Raised on the caller's thread when a read of a library file after the
+    // load fails (the author file, read again as a page opens), with the
+    // failure in the same words, before the read's own exception goes on to
+    // its caller. This body, for a session that reads no file, raises nothing.
+    event EventHandler<Startup.StartupFailure>? ReadFailed
+    {
+        add
+        {
+            // A session in memory reads no file.
+        }
+
+        remove
+        {
+            // A session in memory reads no file.
+        }
+    }
+
+    // What the last load must tell the person about a library that opened: a
+    // damaged file whose previous save it opened instead, as today's boxes
+    // "Previous Save Opened" say (Form1.vb:1319-1402, 1470-1500). The shell
+    // shows each as a notice that stays (ShellViewModel.ShowTheLoadsFailure).
+    IReadOnlyList<Startup.LibraryWarning> LoadWarnings => [];
+
+    // Raised when a read of the author file after the load opened its
+    // previous save instead, before the read returns: on the thread that
+    // read, which is the worker for a page's save.
+    event EventHandler<Startup.LibraryWarning>? ReadWarned
+    {
+        add
+        {
+            // A session in memory reads no file.
+        }
+
+        remove
+        {
+            // A session in memory reads no file.
+        }
+    }
+
     // Moving a card to the File Drawer and back (#423, build 8, FILING) and
     // Postpone and Mark Done (#432, build 17, DEADLINES) add no member here:
     // each changes its record in place and saves the library through
     // LibrarySaveReport.ChangeAndSaveAsync.
+
+    // == An import's copy of the library and its one write (#434, build 19, IMPORTBIB): ImportAsync ==
+    // Adds the manuscripts an import made, and the people it made for them,
+    // as one piece of library work (IsWorking, StateChanged, then
+    // LibraryChanged), in 1.0.x's order (Form1.Bibliography.vb:85-190). On
+    // the worker: first the core's copy of the library's two files as they
+    // are on disk (ManuscriptRepository.CreatePreImportBackup: its names and
+    // its folder), before anything is written; then the author file, the
+    // people added onto a fresh read of it; then the library, the new
+    // manuscripts after those it holds. Memory changes only once the library
+    // is written: the manuscripts join Manuscripts and SaveFailed clears.
+    // Failed carries the message, leaves Manuscripts and SaveFailed as they
+    // were, and, if the author file was written by then, keeps the author
+    // library as written (the worst case 1.0.x names: a person no manuscript
+    // uses). Refused, writing nothing, with no manuscript to add, where the
+    // read-only rule refuses (IsReadOnly), before a load has read the
+    // library, and while other library work runs. Called only by the import
+    // door (Stage/Doors/LibraryImportDoor) and the ORCID import's
+    // (Stage/Doors/AuthorImportDoor, #430: works checked, nobody to add),
+    // which show its line.
+    Task<ImportExport.ImportOutcome> ImportAsync(IReadOnlyList<Manuscript> manuscripts, ManuscriptPage.LibraryChanges people, CancellationToken cancel) =>
+        Task.FromResult(ImportExport.ImportOutcome.Refused);
 }

@@ -2,7 +2,7 @@
 
 The Journals page keeps the journals you submit to, once, for every manuscript: their names, publishers, ISSNs, links and notes, the readiness checklist each journal asks for, and the facts and metrics you keep about it. PaperRoute stores links only, never publisher passwords or credentials. Open it from **Journals** on the rail.
 
-Each visit begins the same way: every journal, an empty search, and none selected.
+Each visit begins the same way: every journal, an empty search, and none selected. A look-up of a journal's facts that is still open waits as you left it.
 
 ### The list
 
@@ -54,7 +54,29 @@ Each row gives the **Fact**, its **Value**, its **Source**, and its **Year or ch
 - **Edit** opens a metric you entered; looked-up facts are not edited.
 - **Remove** takes any fact off. A looked-up fact comes back with the next look-up.
 
-Like the checklist, the facts are saved with the journal's **Save**. PaperRoute never combines metrics into one score; **About journal metrics (DORA)** explains why. Looking a journal up in DOAJ and OpenAlex (**Look Up Facts...**) comes with the online features in a later Preview.
+Like the checklist, the facts are saved with the journal's **Save**. PaperRoute never combines metrics into one score; **About journal metrics (DORA)** explains why.
+
+### Look up a journal's facts
+
+**Look Up Facts...**, beside **Add Metric**, looks the selected journal up in DOAJ and OpenAlex, two open indexes, and shows you what it found before anything is saved. Once the journal has looked-up facts, the button reads **Refresh Facts...**. The look-up opens in the panel, in place of the journal's fields. While it is open, the list, the search, **Add Journal** and **Delete** wait.
+
+Nothing is sent until you choose **Look Up**. The panel says first what will go: the journal's ISSN (the first two, when it has more), and any other ISSN OpenAlex lists for it, to OpenAlex and DOAJ, with PaperRoute's name, version and web address. Your OpenAlex key, if you added one in Settings, goes to OpenAlex only. Nothing else about you, and nothing else from your library, is sent.
+
+A journal with no ISSN is found by name first. Type its name under **Journal name** and choose **Find**, or press **Enter**: only the name goes to OpenAlex. Pick the journal under **Journals found in OpenAlex**, where journals with the same name are told apart by publisher and ISSN, and choose **Look Up**; a double-click on the journal does both. If OpenAlex finds no journal by that name, the panel says so: check the spelling, or add the journal's ISSN in its **ISSNs** box and look it up by ISSN.
+
+What was found is listed beside what the journal holds now. Each row names the field or fact, the value **Found**, the value **Now**, its **Source**, and **What happens**:
+
+- **Fill**: an empty field is filled.
+- **Update**: a value an earlier look-up filled in has changed at its source.
+- **Add**: a new fact, or ISSNs the journal lacks.
+- **Yours is kept**: you entered a different value yourself. It is shown beside the one found, its box cannot be checked, and it is never replaced. To use the value found, change it in the journal's fields.
+- **Remove: no longer in DOAJ** (or OpenAlex): the index no longer gives a fact it gave before. This row starts unchecked.
+
+Uncheck the rows you do not want and choose **Save**. PaperRoute saves the journal at once, with each fact's source and the date it was checked; a row you unchecked changes nothing. When everything found matches what is saved, **Save** marks the facts as checked today. **Cancel**, or **Esc**, closes the panel and changes nothing.
+
+The panel says when an index does not have the journal: "OpenAlex has no record for this journal's ISSN.", or that the journal is not listed in DOAJ, which lists fully open-access journals only. If one index could not be asked, the other's facts are still shown, and a line says which was not checked and why. If the look-up could not be done at all, the panel says why and nothing is changed; choose **Look Up** to try again. You can open another page while a look-up runs: PaperRoute tells you when it has finished, and what it found waits on Journals until you save or cancel.
+
+**Look Up Facts...** is dimmed, with the reason under it, while **Work offline** is on, while **Journal facts (DOAJ and OpenAlex)** is turned off in Settings, and while the journal has changes you have not saved: save or cancel them first, because the look-up saves the journal as the library holds it. **Stop**, or **Esc**, ends a look-up that is running, and so does turning **Work offline** on; nothing is changed. The example library's own journals are fictional and are in no index: PaperRoute says so, and you can add a real journal to try a look-up there.
 
 ### Add a journal
 

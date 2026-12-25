@@ -34,7 +34,13 @@ public sealed partial class InsightsColumn : ObservableObject
 
     public string AutomationId { get; }
 
-    public string HelpText => "Sorts the table by " + Header + ".";
+    // What the heading's tip says of the column, where today's has one
+    // (Your Citations' FWCI and Percentile); empty for none.
+    public string Note { get; init; } = string.Empty;
+
+    public bool HasNote => Note.Length > 0;
+
+    public string HelpText => "Sorts the table by " + Header + "." + (Note.Length > 0 ? " " + Note : string.Empty);
 
     public bool IsAscending => Sort == LibrarySort.Ascending;
 
@@ -67,6 +73,15 @@ public abstract class InsightsRow
     public abstract string AccessibleName { get; }
 
     public abstract string HelpText { get; }
+
+    // This row against another by one column, going up or down. A row whose
+    // column has an order of its own says it here (Your Citations' FWCI and
+    // Percentile keep "Not available" last either way).
+    public virtual int CompareAt(InsightsRow other, int index, bool descending)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return Compare(Values[index], other.Values[index]);
+    }
 
     // A cell's text: a number as the grid writes a Double, a date in "d",
     // nothing for a value left out.
@@ -197,7 +212,7 @@ public sealed class InsightsTable : ObservableObject
 
         OnPropertyChanged(nameof(SortColumn));
         InsightsRow? selected = SelectedRow;
-        var comparer = Comparer<InsightsRow>.Create((x, y) => InsightsRow.Compare(x.Values[column.Index], y.Values[column.Index]));
+        var comparer = Comparer<InsightsRow>.Create((x, y) => x.CompareAt(y, column.Index, next == LibrarySort.Descending));
         Rows = next == LibrarySort.Descending
             ? [.. Rows.OrderByDescending(row => row, comparer)]
             : [.. Rows.OrderBy(row => row, comparer)];

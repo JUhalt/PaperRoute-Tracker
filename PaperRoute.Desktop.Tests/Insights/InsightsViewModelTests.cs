@@ -154,7 +154,7 @@ public sealed class InsightsViewModelTests : StorageCheckedTests
         }
 
         CollectionAssert.AreEqual(
-            new[] { "Your Journals (" + Count(expected.Journals.Count) + ")", "Your Routes (" + Count(expected.Manuscripts.Count(item => item.Submissions.Count > 0)) + ")", "Route Map" },
+            new[] { "Your Journals (" + Count(expected.Journals.Count) + ")", "Your Routes (" + Count(expected.Manuscripts.Count(item => item.Submissions.Count > 0)) + ")", "Route Map", "Your Citations" },
             harness.Page.Views.Select(view => view.TabText).ToArray());
         CollectionAssert.AreEqual(InsightsTables.JournalHeaders.ToArray(), harness.Page.Journals.Columns.Select(column => column.Header).ToArray());
         Assert.AreSame(harness.Page.Journals.Rows[0], harness.Page.Journals.SelectedRow, "The first row is current, as a new grid makes it.");
@@ -334,7 +334,7 @@ public sealed class InsightsViewModelTests : StorageCheckedTests
             harness.Tiles);
         Assert.IsEmpty(harness.Page.Journals.Rows);
         Assert.AreEqual(InsightsWords.JournalsEmpty, harness.Page.Journals.EmptyMessage);
-        CollectionAssert.AreEqual(new[] { "Your Journals (0)", "Your Routes (0)", "Route Map" }, harness.Page.Views.Select(view => view.TabText).ToArray());
+        CollectionAssert.AreEqual(new[] { "Your Journals (0)", "Your Routes (0)", "Route Map", "Your Citations" }, harness.Page.Views.Select(view => view.TabText).ToArray());
 
         harness.Page.SelectedViewIndex = InsightsViewModel.RoutesIndex;
         Assert.AreEqual(InsightsWords.RoutesEmpty, harness.Page.Routes.EmptyMessage);

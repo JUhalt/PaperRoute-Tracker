@@ -1,6 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:jr="using:PaperRoute.ViewModels.Journals"
+             xmlns:stage="using:PaperRoute.Desktop.Stage"
+             xmlns:st="using:PaperRoute.ViewModels.Stage"
+             xmlns:sta="using:PaperRoute.ViewModels.Stage.Adapters"
              x:Class="PaperRoute.Desktop.Journals.JournalsView"
              x:DataType="jr:JournalsViewModel"
              AutomationProperties.ControlTypeOverride="Group"
@@ -17,6 +20,58 @@
     an element of its own, as the Library is; the title is a level-1
     heading, the panel's heading level 2.
   -->
+  <!--
+    == Look Up Facts (#431, build 16, JOURNALFACTS): the name search of a journal without an ISSN ==
+    The Stage panel's input part for LookUpFactsSearch (today's search row and
+    list, JournalFactsForm.vb:106-159): the name, Find, Stop while a search
+    runs (the panel's own Stop command), and the journals found, one to pick.
+  -->
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="sta:LookUpFactsSearch">
+      <StackPanel Classes="stage-part">
+        <TextBlock Classes="stage-label" Text="{x:Static sta:LookUpFactsSearch.NameLabel}" />
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <TextBox x:Name="FactsNameBox"
+                   Text="{Binding Name, Mode=TwoWay}"
+                   MaxLength="{x:Static sta:LookUpFactsSearch.LongestName}"
+                   AutomationProperties.Name="{x:Static sta:LookUpFactsSearch.NameLabel}"
+                   AutomationProperties.AutomationId="LookUpFacts.Name" />
+          <Button x:Name="FactsFind" Grid.Column="1" Margin="8,0,0,0"
+                  Content="{x:Static sta:LookUpFactsSearch.FindText}"
+                  Command="{Binding FindCommand}"
+                  AutomationProperties.AutomationId="LookUpFacts.Find" />
+          <Button x:Name="FactsStopSearch" Grid.Column="2" Margin="8,0,0,0"
+                  Content="Stop"
+                  IsVisible="{Binding IsSearching}"
+                  Command="{Binding $parent[stage:StagePanel].((st:StageViewModel)DataContext).StopCommand}"
+                  LostFocus="OnStopSearchLostFocus"
+                  AutomationProperties.AutomationId="LookUpFacts.StopSearch" />
+        </Grid>
+        <TextBlock Classes="stage-label" Text="{x:Static sta:LookUpFactsSearch.ListName}" IsVisible="{Binding HasMatches}" />
+        <ListBox x:Name="FactsMatches" Classes="stage-list"
+                 ItemsSource="{Binding Matches}"
+                 SelectedItem="{Binding Picked, Mode=TwoWay}"
+                 SelectionMode="Single"
+                 IsVisible="{Binding HasMatches}"
+                 AutomationProperties.Name="{x:Static sta:LookUpFactsSearch.ListName}"
+                 AutomationProperties.AutomationId="LookUpFacts.Matches">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem" x:DataType="sta:LookUpFactsMatch">
+              <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="sta:LookUpFactsMatch">
+              <StackPanel>
+                <TextBlock Classes="stage-row-text" Text="{Binding Name}" />
+                <TextBlock Classes="stage-row-facts" Text="{Binding Details}" IsVisible="{Binding HasDetails}" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
   <Grid x:Name="JournalsBody" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" Margin="22,14,22,8">
 
     <!-- Row 0: the title and the search. -->
@@ -125,7 +180,7 @@
                      Text="{Binding NothingLine}"
                      IsVisible="{Binding !IsDetailOpen}" />
           <!-- The fields scroll; Save, Cancel and the line that says something is unsaved stay in view under them. -->
-          <Grid x:Name="DetailOpen" RowDefinitions="*,Auto" IsVisible="{Binding IsDetailOpen}">
+          <Grid x:Name="DetailOpen" RowDefinitions="*,Auto" IsVisible="{Binding AreFieldsShown}">
           <ScrollViewer x:Name="DetailScroller"
                         HorizontalScrollBarVisibility="Disabled">
             <StackPanel x:Name="DetailFields" Spacing="4" Margin="0,0,16,0" Grid.IsSharedSizeScope="True">
@@ -357,7 +412,8 @@
                 its screen-reader description), Edit for a metric you entered,
                 Remove for any, Add Metric, where the facts came from, the mark
                 of facts checked over a year ago, and the DORA note. Look Up
-                Facts is #422's online look-up and is not shown here.
+                Facts... (JOURNALFACTS) is beside Add Metric, with why it is
+                off under it, as today's card's blocked line.
               -->
               <TextBlock x:Name="FactsHeading" Classes="journals-heading journals-section"
                          Text="{x:Static jr:MetricsEditor.Heading}"
@@ -535,7 +591,27 @@
                         ToolTip.ShowOnDisabled="True"
                         AutomationProperties.HelpText="{Binding WhyNotLine}"
                         AutomationProperties.AutomationId="AddMetric" />
+                <!-- == Look Up Facts (#431, build 16, JOURNALFACTS): today's card's button (JournalFactsCard.vb:113-134) == -->
+                <Button x:Name="LookUpFacts"
+                        Content="{Binding LookUpFactsLabel}"
+                        Command="{Binding LookUpFactsCommand}"
+                        IsVisible="{Binding IsLookUpFactsShown}"
+                        ToolTip.Tip="{Binding LookUpFactsHelp}"
+                        ToolTip.ShowOnDisabled="True"
+                        AutomationProperties.HelpText="{Binding LookUpFactsHelp}"
+                        AutomationProperties.AutomationId="LookUpFacts" />
               </StackPanel>
+              <TextBlock x:Name="LookUpFactsLine" Classes="journals-line" Text="{Binding LookUpFactsLine}"
+                         IsVisible="{Binding HasLookUpFactsLine}"
+                         AutomationProperties.LiveSetting="Polite" />
+              <TextBlock x:Name="NothingLookedUp" Classes="journals-line" Text="{x:Static jr:JournalsViewModel.NothingLookedUp}">
+                <TextBlock.IsVisible>
+                  <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="IsLookUpFactsShown" />
+                    <Binding Path="!Editor.Metrics.HasOpenRows" />
+                  </MultiBinding>
+                </TextBlock.IsVisible>
+              </TextBlock>
               <TextBlock x:Name="FactsMessage" Classes="journals-problem" Text="{Binding Editor.Metrics.Message}"
                          IsVisible="{Binding Editor.Metrics.HasMessage}"
                          AutomationProperties.LiveSetting="Assertive" />
@@ -572,6 +648,11 @@
               </StackPanel>
             </Grid>
           </Grid>
+          <!-- == Look Up Facts (#431, build 16, JOURNALFACTS): the page's one Stage panel (Stage/LookUpFacts), in place of the journal's fields while it is open == -->
+          <ScrollViewer x:Name="StageScroller" IsVisible="{Binding Stage.IsOpen}"
+                        HorizontalScrollBarVisibility="Disabled">
+            <stage:StagePanel x:Name="StagePanel" Margin="0,0,16,0" DataContext="{Binding Stage.Panel}" />
+          </ScrollViewer>
         </Panel>
       </Border>
     </Grid>

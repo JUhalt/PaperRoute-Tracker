@@ -66,4 +66,20 @@ While the library is read-only, while a save is being written, or while other li
 
 **How to choose a journal**, on the card and in the editor, opens [Choosing a journal](choosing-a-journal.md) beside the page. The editor stays open with what you typed.
 
-**Find Journals...** is not on the card yet. It comes with the Find Journals panel.
+### Find Journals
+
+**Find Journals...**, beside **Add Journal...**, looks in OpenAlex, an open index of published research, for journals that recently published articles mentioning keywords you choose. The panel opens in the card, under the buttons.
+
+1. Check the keywords that describe the work. The first six of the manuscript's own keywords start checked, and phrases from its title start unchecked. To add one, type it in **Add a keyword** and choose **Add**, or press **Enter**. Only the first six keywords checked are searched.
+2. Choose whether articles must match **every keyword** or **any keyword**, and how far back to look: 3, 5 or 10 years.
+3. **What Search will send** shows the keywords and the date as OpenAlex will receive them, and **Show the exact web address** shows the request itself. Only the keywords you check are sent, with PaperRoute's name, version, and web address, and your OpenAlex key if you added one in Settings. The abstract, notes, and files are never sent, and nothing is sent before you choose **Search**.
+4. Choose **Search**. **Stop**, or **Esc**, ends the search, and nothing is changed.
+5. The journals are listed with the most matching articles first. Each shows its publisher, how many articles matched, what share of all its articles that is, and whether it is open access, with its listed fee. A journal you submitted to before says how often and when, and one that your library holds says **In your Journal Library**. A journal that is already listed says **On your shortlist** and cannot be checked.
+6. Move to a journal to see up to three recent matching articles under the list. An article with a DOI is a link that opens in your browser.
+7. Check the journals you want and choose **Add 2 to Shortlist** (the button counts what you checked). They join the shortlist as **Considering**, each with what Find Journals found. Choose the page's **Save** to keep them. **Back** returns to the keywords. **Cancel**, or **Esc**, adds nothing.
+
+The counts come from OpenAlex and favor large journals. They are evidence to read, not a ranking of quality or of your chances.
+
+**Find Journals...** is off, with the reason under the buttons, while **Work offline** is on and when Find journals (OpenAlex) is turned off in Settings. It is also off while the card's other buttons are off, and while **DOI & Crossref Metadata** is looking up or shows what it found: finish or close that panel first. When OpenAlex is busy, PaperRoute says so, and **Search** counts down the seconds until you can search again. When part of the answer could not be read (the totals, the journals' details, or the example articles), the panel says which, and shows the rest.
+
+A panel left open is not an unsaved change. You can leave the page, and what was found waits there until you add or cancel it, or open another manuscript.

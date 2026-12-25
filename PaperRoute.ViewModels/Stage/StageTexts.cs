@@ -56,4 +56,9 @@ public sealed record StageTexts
 
     // The close button's label, today's window's: "Close" or "Cancel".
     public string CloseLabel { get; init; } = StageViewModel.CloseText;
+
+    // The review list's label and its name for a screen reader, today's
+    // window's (design 6.3): "Changes to make" unless the adapter names
+    // another, as Update from OpenAlex names "Works found" (#433, CITATIONS).
+    public string ReviewListName { get; init; } = StageViewModel.ReviewListName;
 }

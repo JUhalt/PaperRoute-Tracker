@@ -27,6 +27,10 @@ public sealed partial class StageSlot : ObservableObject
     private bool _shown;
     private StageStep _step;
 
+    // A run ended while its page was hidden, and what it found may still be
+    // recorded (IStageAdapter.RecordsOnArrival).
+    private bool _endedUnseen;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsOpen))]
     private StageViewModel? _panel;
@@ -93,6 +97,7 @@ public sealed partial class StageSlot : ObservableObject
     public void Shown()
     {
         _shown = true;
+        _endedUnseen = false;
         Panel?.Shown();
     }
 
@@ -119,7 +124,18 @@ public sealed partial class StageSlot : ObservableObject
 
         StageStep before = _step;
         _step = panel.Step;
-        if (before == StageStep.Running && !_shown && panel.IsOpen)
+        bool ended = before == StageStep.Running;
+
+        // The save of what the run found says its own line in the window's
+        // ("Saved locally"), so where the results are is said again after it;
+        // not after a save that failed, whose line stands (PUBCHECK).
+        bool recorded = _endedUnseen && before == StageStep.Applying && !_services.Session.SaveFailed;
+        if (before != StageStep.Review)
+        {
+            _endedUnseen = ended;
+        }
+
+        if ((ended || recorded) && !_shown && panel.IsOpen)
         {
             _services.Interactions.Notice(_step == StageStep.Input
                 ? DidNotFinishLine(panel.Texts.Title, _pageTitle)

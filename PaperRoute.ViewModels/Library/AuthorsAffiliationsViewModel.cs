@@ -36,14 +36,13 @@ namespace PaperRoute.ViewModels.Library;
 // manuscript authors. Each showing of the view begins as today's new window
 // did: the Authors tab, nothing selected, no panel open.
 //
-// ORCID... (the public-profile import, LIBORCID) is not here: it is part of
-// #422's Stage panels, which add its button beside Edit when it is built, so
-// no button is shown that cannot work.
+// ORCID... (the public-profile import, LIBORCID) is this class's other part
+// (AuthorsAffiliationsViewModel.Orcid.cs): a Stage panel in the Authors
+// panel's place, opened by its button beside Edit.
 public sealed partial class AuthorsAffiliationsViewModel : ObservableObject
 {
-    // Today's intro (AuthorLibraryForm.vb:149-158) without its last
-    // sentence, which names ORCID... (#422).
-    public const string Intro = "Create reusable people and affiliations here. Manuscripts reference these records without changing the original legacy co-author text.";
+    // Today's intro (AuthorLibraryForm.vb:149-158).
+    public const string Intro = "Create reusable people and affiliations here. Manuscripts reference these records without changing the original legacy co-author text. ORCID can optionally read public profile metadata after you select an author.";
 
     // The tabs (:224, 319) and the lists' names (:251-253, 346-348).
     public const string AuthorsTabName = "Authors";
@@ -51,8 +50,8 @@ public sealed partial class AuthorsAffiliationsViewModel : ObservableObject
     public const string AuthorsListName = "Authors";
     public const string AffiliationsListName = "Affiliations";
 
-    // Today's empty hints (:64-65); the Authors one without its ORCID clause (#422).
-    public const string AuthorsEmpty = "No reusable authors yet. Add Author creates a person you can add to any manuscript.";
+    // Today's empty hints (:64-65).
+    public const string AuthorsEmpty = "No reusable authors yet. Add Author creates a person you can add to any manuscript; ORCID... can then read their public profile.";
     public const string AffiliationsEmpty = "No affiliations yet. Add Affiliation records an institution once, for every author who shares it.";
 
     // The buttons (:266-288, 361-377).
@@ -138,6 +137,7 @@ public sealed partial class AuthorsAffiliationsViewModel : ObservableObject
         AuthorEditor.PropertyChanged += OnEditorChanged;
         AffiliationEditor.PropertyChanged += OnEditorChanged;
         SaveToolTip = "Save (" + services.ShortcutNames.Save + ")";
+        CreateOrcid();
     }
 
     // Raised when Save stopped on a field (AuthorsRules' field names): the
@@ -179,13 +179,13 @@ public sealed partial class AuthorsAffiliationsViewModel : ObservableObject
 
     // Each list takes input unless its panel holds edits or a save runs; each
     // tab may be chosen unless the other's panel holds edits.
-    public bool IsAuthorListEnabled => !AuthorEditor.IsEdited && !IsSaving;
+    public bool IsAuthorListEnabled => !AuthorEditor.IsEdited && !IsSaving && !Stage.IsOpen;
 
     public bool IsAffiliationListEnabled => !AffiliationEditor.IsEdited && !IsSaving;
 
     public bool IsAuthorsTabEnabled => !AffiliationEditor.IsEdited && !IsSaving;
 
-    public bool IsAffiliationsTabEnabled => !AuthorEditor.IsEdited && !IsSaving;
+    public bool IsAffiliationsTabEnabled => !AuthorEditor.IsEdited && !IsSaving && !Stage.IsOpen;
 
     public string AuthorListLine => Authors.Count == 0 && IsReadable ? AuthorsEmpty : string.Empty;
 
@@ -212,10 +212,11 @@ public sealed partial class AuthorsAffiliationsViewModel : ObservableObject
         {
             _services.Session.LibraryChanged += OnLibraryChanged;
             _services.Busy.PropertyChanged += OnBusyChanged;
+            _services.Online.Changed += OnOnlineChanged;
             _listening = true;
         }
 
-        if (!HoldsEdits)
+        if (!HoldsEdits && !Stage.IsOpen)
         {
             SelectedTabIndex = AuthorsTab;
             CloseAuthor();
@@ -224,6 +225,7 @@ public sealed partial class AuthorsAffiliationsViewModel : ObservableObject
             _affiliationId = null;
         }
 
+        Stage.Shown();
         Fill();
     }
 
@@ -231,8 +233,10 @@ public sealed partial class AuthorsAffiliationsViewModel : ObservableObject
     {
         _services.Session.LibraryChanged -= OnLibraryChanged;
         _services.Busy.PropertyChanged -= OnBusyChanged;
+        _services.Online.Changed -= OnOnlineChanged;
         _listening = false;
         WithdrawUnsaved();
+        Stage.Hidden();
     }
 
     // The leave guard: unsaved edits keep the page, and the notice offers
@@ -779,6 +783,7 @@ public sealed partial class AuthorsAffiliationsViewModel : ObservableObject
         EditAffiliationCommand.NotifyCanExecuteChanged();
         SaveAffiliationCommand.NotifyCanExecuteChanged();
         DeleteAffiliationCommand.NotifyCanExecuteChanged();
+        RefreshOrcid();
         bool canSave = SelectedTabIndex == AffiliationsTab ? CanSaveAffiliation() : CanSaveAuthor();
         if (canSave != _canSave)
         {

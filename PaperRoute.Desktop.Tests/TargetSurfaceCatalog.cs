@@ -162,6 +162,15 @@ internal static class TargetSurfaceCatalog
             State = "empty",
         },
 
+        // (build 18, CITATIONS) Your Citations, the fourth view: on the example with its fictional figures, with nothing saved and no ORCID iD, and with saved figures in a person's own library.
+        new TargetSurface("Page/Insights", ExampleLibrary, typeof(PaperRoute.Desktop.Insights.InsightsView), session =>
+            Insights.CitationsSurfaces.Example(session ?? throw new InvalidOperationException("Page/Insights needs a library.")))
+        {
+            State = "citations",
+        },
+        new TargetSurface("Page/Insights", null, typeof(PaperRoute.Desktop.Insights.InsightsView), _ => Insights.CitationsSurfaces.Empty()) { State = "citations-empty" },
+        new TargetSurface("Page/Insights", null, typeof(PaperRoute.Desktop.Insights.InsightsView), _ => Insights.CitationsSurfaces.Saved()) { State = "citations-saved" },
+
         // == Part/Report, the Pipeline Report and the Route Report (#433, build 18, REPORT) ==
         // The report panel open in its two pages over the example: the Pipeline
         // Report on the Insights page, and the Route Report in the Route section
@@ -249,6 +258,30 @@ internal static class TargetSurfaceCatalog
         // (build 7, STAGEFILL) Fill Blanks from Crossref on Import & Export: before the start, and its review.
         new TargetSurface("Stage/FillBlanks", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.FillBlanksSurfaces.Before) { State = "before", Height = 840 },
         new TargetSurface("Stage/FillBlanks", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.FillBlanksSurfaces.Review) { State = "review", Height = 840 },
+        // (build 7, PUBCHECK) Check for Publications on Import & Export: before the start, and its review with one match ignored.
+        new TargetSurface("Stage/CheckForPublications", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.PublicationCheckSurfaces.Before) { State = "before", Height = 840 },
+        new TargetSurface("Stage/CheckForPublications", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.PublicationCheckSurfaces.Review) { State = "review", Height = 840 },
+
+        // (build 19, IMPORTBIB) Import BibTeX / RIS on Import & Export: the review of a file's records, a likely duplicate among them.
+        new TargetSurface("Stage/ImportReview", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.ImportBibliographySurfaces.Review) { State = "review", Height = 840 },
+        // (build 7, FINDDOI) The Overview's two lookups, each before its start and in its review; tall, so the panel in its card is in sight.
+        new TargetSurface("Stage/CrossrefMetadata", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Lookups.LookupSurfaces.CrossrefBefore) { State = "before", Height = 900 },
+        new TargetSurface("Stage/CrossrefMetadata", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Lookups.LookupSurfaces.CrossrefReview) { State = "review", Height = 1100 },
+        new TargetSurface("Stage/FindJournals", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Lookups.LookupSurfaces.FindJournalsBefore) { State = "before", Height = 900 },
+        new TargetSurface("Stage/FindJournals", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Lookups.LookupSurfaces.FindJournalsReview) { State = "review", Height = 1100 },
+
+        // (build 18, CITATIONS) Update from OpenAlex on Insights, Your Citations: before the start, and its review.
+        new TargetSurface("Stage/UpdateFromOpenAlex", null, typeof(PaperRoute.Desktop.Insights.InsightsView), _ => Insights.CitationsSurfaces.Before()) { State = "before", Height = 840 },
+        new TargetSurface("Stage/UpdateFromOpenAlex", null, typeof(PaperRoute.Desktop.Insights.InsightsView), _ => Insights.CitationsSurfaces.Review()) { State = "review", Height = 840 },
+
+        // (build 16, JOURNALFACTS) Look Up Facts in the Journals page's detail panel: before the start, the name search of a journal without an ISSN, and its review.
+        new TargetSurface("Stage/LookUpFacts", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.LookUpFactsSurfaces.Before) { State = "before", Height = 840 },
+        new TargetSurface("Stage/LookUpFacts", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.LookUpFactsSurfaces.Search) { State = "search", Height = 840 },
+        new TargetSurface("Stage/LookUpFacts", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.LookUpFactsSurfaces.Review) { State = "review", Height = Journals.LookUpFactsSurfaces.ReviewHeight },
+
+        // (build 15, LIBORCID) The ORCID public-profile import beside the selected author in the Library's Authors & Affiliations: before the start, and its review.
+        new TargetSurface("Stage/OrcidImport", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), Library.OrcidSurfaces.Before) { State = "before", Height = 840 },
+        new TargetSurface("Stage/OrcidImport", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), Library.OrcidSurfaces.Review) { State = "review", Height = 840 },
 
         // == Settings (#435): Page/Settings/... ==
         // The Settings page on each tab built: General, and Attention &
@@ -323,7 +356,7 @@ internal static class TargetSurfaceCatalog
         // today's frame (StartupFailureWindow): the storage step's failure
         // with both offers, the same for a library a newer PaperRoute wrote
         // (nothing offered), and while a backup is read (every button off).
-        // W2 adds the mid-session states.
+        // The mid-session states, the main window's panel, follow them.
         new TargetSurface("Modal/StartupFailure", null, typeof(StartupFailureView), _ => StartupFailureSurfaces.BothOffers())
         {
             State = "storage-both-offers",
@@ -341,6 +374,20 @@ internal static class TargetSurfaceCatalog
             State = "working",
             Width = StartupFailureWindow.WidthWithOffers,
             Height = StartupFailureSurfaces.Height,
+        },
+
+        // == The recovery panel over the main window (#421, build 6, LOADFAIL) ==
+        // The same failure once the main window shows, as that window's
+        // panel at the window's own size: a library that could not be read,
+        // with both offers; and the same over a library that may not be
+        // written to, with the reason where the offers were.
+        new TargetSurface("Modal/StartupFailure", null, typeof(Desktop.Startup.MidSession.RecoveryPanelView), _ => StartupFailureSurfaces.PanelWithOffers())
+        {
+            State = "panel-library-offers",
+        },
+        new TargetSurface("Modal/StartupFailure", null, typeof(Desktop.Startup.MidSession.RecoveryPanelView), _ => StartupFailureSurfaces.PanelReadOnly())
+        {
+            State = "panel-read-only",
         },
 
         // The one Restore confirmation (build 6 F2), as the failure window
@@ -497,6 +544,31 @@ internal static class StartupFailureSurfaces
 
     public static RestoreConfirmationView RestoreConfirmation() =>
         new() { DataContext = new RestoreConfirmationViewModel(ExampleBackup()) };
+
+    // == The recovery panel over the main window (#421, build 6, LOADFAIL) ==
+    // The panel as the main window shows it, over a manuscripts file that
+    // could not be read: with both offers, and with none and the read-only
+    // rule's reason (ShellViewModel.ShowFailure writes the same line).
+    public static Desktop.Startup.MidSession.RecoveryPanelView PanelWithOffers() =>
+        Panel(new StartupFailureViewModel(UnreadLibrary(), () => new FakeStartupRecovery(), new RecordingStartupQuestions()));
+
+    public static Desktop.Startup.MidSession.RecoveryPanelView PanelReadOnly() =>
+        Panel(new StartupFailureViewModel(UnreadLibrary().WithoutOffers(), () => new FakeStartupRecovery(), new RecordingStartupQuestions())
+        {
+            WhyNotNow = () => ShellViewModel.NothingRestoredHere + " " + ViewModels.Shell.LibraryWrites.ReadOnlyLine,
+        });
+
+    // The file's path as text only: never made or opened.
+    private static StartupFailure UnreadLibrary() => StartupFailure.ForManuscriptLibrary(
+        new InvalidDataException("The manuscript library could not be read."),
+        Path.Combine("PaperRoute", "data", "manuscripts.json"));
+
+    private static Desktop.Startup.MidSession.RecoveryPanelView Panel(StartupFailureViewModel model)
+    {
+        var panel = new Desktop.Startup.MidSession.RecoveryPanelView { DataContext = model };
+        panel.FailureView.OpenActions = new RecordingOpenActions();
+        return panel;
+    }
 
     // A backup as the core reads one: made by 1.0.1 on November 14, 2026.
     public static BackupInspection ExampleBackup() => new()

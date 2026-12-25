@@ -47,8 +47,8 @@ public sealed class AuthorsAffiliationsViewModelTests : StorageCheckedTests
         Assert.AreEqual(string.Empty, view.AuthorListLine);
     }
 
-    // Today's words, word for word: the intro without its ORCID sentence
-    // (#422), the tabs, the empty hints (:64-65), the panels' headings
+    // Today's words, word for word: the intro (AuthorLibraryForm.vb:149-158),
+    // the tabs, the empty hints (:64-65), the panels' headings
     // (AuthorEditForm.vb:41-46, AffiliationEditForm.vb:48-52) and labels.
     [TestMethod]
     public void TheViewKeepsTodaysWords()
@@ -56,8 +56,8 @@ public sealed class AuthorsAffiliationsViewModelTests : StorageCheckedTests
         var harness = new AuthorsHarness(new MemorySession([], Papers.Today, authorLibrary: new AuthorLibraryData()).Writable());
         AuthorsAffiliationsViewModel view = harness.View;
 
-        Assert.AreEqual("Create reusable people and affiliations here. Manuscripts reference these records without changing the original legacy co-author text.", AuthorsAffiliationsViewModel.Intro);
-        Assert.AreEqual("No reusable authors yet. Add Author creates a person you can add to any manuscript.", view.AuthorListLine);
+        Assert.AreEqual("Create reusable people and affiliations here. Manuscripts reference these records without changing the original legacy co-author text. ORCID can optionally read public profile metadata after you select an author.", AuthorsAffiliationsViewModel.Intro);
+        Assert.AreEqual("No reusable authors yet. Add Author creates a person you can add to any manuscript; ORCID... can then read their public profile.", view.AuthorListLine);
         Assert.AreEqual("No affiliations yet. Add Affiliation records an institution once, for every author who shares it.", view.AffiliationListLine);
         view.AddAuthorCommand.Execute(null);
         Assert.AreEqual("Add Author", view.AuthorHeading);

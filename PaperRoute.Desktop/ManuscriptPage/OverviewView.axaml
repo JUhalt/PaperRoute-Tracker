@@ -9,6 +9,9 @@
              xmlns:titlepage="using:PaperRoute.Desktop.ManuscriptPage.NewManuscript.TitlePage"
              xmlns:shortlistcards="using:PaperRoute.Desktop.ManuscriptPage.Overview.Shortlist"
              xmlns:tagslinkscards="using:PaperRoute.Desktop.ManuscriptPage.Overview.TagsLinks"
+             xmlns:lookupsvm="using:PaperRoute.ViewModels.ManuscriptPage.Overview.Lookups"
+             xmlns:lookups="using:PaperRoute.Desktop.ManuscriptPage.Overview.Lookups"
+             xmlns:adapters="using:PaperRoute.ViewModels.Stage.Adapters"
              x:Class="PaperRoute.Desktop.ManuscriptPage.OverviewView"
              x:DataType="overview:OverviewSection">
   <!--
@@ -202,6 +205,35 @@
               </TextBlock.IsVisible>
             </TextBlock>
           </WrapPanel>
+
+          <!-- == Manuscript card: Metadata, DOI &amp; Crossref Metadata... and its panel (#422, build 7, FINDDOI) == -->
+          <!--
+            Today's fifth row (EditManuscriptForm.vb:1275-1290), on a saved
+            manuscript's page: the button, why it is off while the library
+            cannot be written or the other lookup is busy, and the lookup's
+            panel under it, where today's window opened over the form.
+          -->
+          <TextBlock x:Name="MetadataLabel" Grid.Row="4" Grid.Column="0" Classes="overview-label"
+                     Text="{x:Static lookupsvm:OverviewLookups.MetadataLabel}"
+                     IsVisible="{Binding Lookups.ShowsMetadata}" />
+          <StackPanel x:Name="MetadataRow" Grid.Row="4" Grid.Column="1" Classes="overview-field" IsVisible="{Binding Lookups.ShowsMetadata}">
+            <WrapPanel x:Name="MetadataActions" Classes="overview-actions">
+              <Button x:Name="CrossrefButton"
+                      Content="{x:Static adapters:CrossrefMetadataStage.OpenText}"
+                      Command="{Binding Lookups.OpenCrossrefCommand}"
+                      ToolTip.Tip="{Binding Lookups.CrossrefWhyOff}"
+                      ToolTip.ServiceEnabled="{Binding Lookups.HasCrossrefWhyOff}"
+                      ToolTip.ShowOnDisabled="True"
+                      AutomationProperties.HelpText="{Binding Lookups.CrossrefWhyOff}"
+                      AutomationProperties.AutomationId="{x:Static lookupsvm:OverviewLookups.CrossrefOpener}" />
+            </WrapPanel>
+            <TextBlock x:Name="CrossrefWhyOff" Classes="overview-link-line"
+                       Text="{Binding Lookups.CrossrefWhyOff}"
+                       IsVisible="{Binding Lookups.HasCrossrefWhyOff}" />
+            <Panel x:Name="CrossrefPanelHost" IsVisible="{Binding Lookups.IsCrossrefOpen}">
+              <lookups:LookupPanel x:Name="CrossrefPanel" DataContext="{Binding Lookups.CrossrefPanel}" />
+            </Panel>
+          </StackPanel>
 
         </Grid>
       </StackPanel>

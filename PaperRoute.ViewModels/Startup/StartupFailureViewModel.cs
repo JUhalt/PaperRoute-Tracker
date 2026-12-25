@@ -182,7 +182,85 @@ public sealed class StartupFailureViewModel : ObservableObject
     // confirmation included. The window stays usable while the picker waits
     // (start-up design 3.2 row 28: on one runner such a picker never
     // returned, #451), so Close works then, but the offers are turned off.
-    public bool CanRecover => !_restoring && !Recovered && !_closed;
+    public bool CanRecover => !_restoring && !Recovered && !_closed && WhyNot.Length == 0;
+
+    // == The recovery panel over the main window (#421, build 6, LOADFAIL) ==
+
+    // Why nothing may be put right now, for the panel over the main window
+    // (ShellViewModel.RecoveryPanel): on a library that may not be written to
+    // nothing is offered at all, and this says so with the read-only rule's
+    // line (LibraryWrites.WhyReadOnly); while library work runs the offers
+    // are off with the busy line (LibraryWrites.WhyNotNow). Empty when a
+    // recovery may begin, and always in the window before start-up, which
+    // gives none. Read again when the session's state changes (WritesChanged).
+    public Func<string>? WhyNotNow { get; init; }
+
+    public string WhyNot => WhyNotNow?.Invoke() ?? string.Empty;
+
+    public void WritesChanged()
+    {
+        OnPropertyChanged(nameof(WhyNot));
+        OnPropertyChanged(nameof(CanRecover));
+    }
+
+    // New words. Today the owned window kept the main window from closing
+    // while it showed (StartupFailureForm.vb:750-773); the panel is part of
+    // the main window, so a close refused while its work runs says why
+    // (start-up design 3.2 row 25). And while the copy that opens the
+    // recovered library starts, which today's Application.Restart did without
+    // a word.
+    internal const string StillWorking = "PaperRoute is still working on your library.";
+    internal const string Restarting = "Restarting PaperRoute...";
+
+    // A person's close of the main window while the panel's work runs: the
+    // status line says why it did not close.
+    public void RefuseClose()
+    {
+        if (IsWorking)
+        {
+            Status = StillWorking;
+        }
+    }
+
+    // The restart after a recovery over the main window (today's
+    // RestartOnTheLibraryOnDisk, Form1.vb:1574-1584): while the copy that
+    // opens the recovered library starts, the panel works, so its buttons are
+    // off and a close is refused. restart answers null once that copy waits
+    // for the library, and this copy then ends; else why it could not start,
+    // which the status line then says, and the panel stays. True when it
+    // handed over.
+    public async Task<bool> RestartAsync(Func<Task<string?>> restart)
+    {
+        ArgumentNullException.ThrowIfNull(restart);
+        if (!Recovered || IsWorking)
+        {
+            return false;
+        }
+
+        IsWorking = true;
+        Status = Restarting;
+        string? whyNot;
+        try
+        {
+            whyNot = await restart();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            whyNot = ex.Message;
+        }
+        finally
+        {
+            IsWorking = false;
+        }
+
+        if (whyNot is null)
+        {
+            return true;
+        }
+
+        Status = whyNot;
+        return false;
+    }
 
     // The status line: the work in hand, or what the last recovery did or why it failed.
     public string Status

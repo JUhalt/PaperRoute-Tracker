@@ -19,6 +19,7 @@ public sealed class UseRow : ObservableObject
     private bool _isChecked;
     private string _text;
     private string _status;
+    private object? _detail;
 
     public UseRow(
         object id,
@@ -83,10 +84,10 @@ public sealed class UseRow : ObservableObject
 
     public bool TextIsEditable { get; }
 
-    public bool CanUse { get; }
+    public bool CanUse { get; private set; }
 
     // Why the row cannot be used: its help text. Empty for a usable row.
-    public string Reason { get; }
+    public string Reason { get; private set; }
 
     public bool IsChecked
     {
@@ -94,7 +95,7 @@ public sealed class UseRow : ObservableObject
         set => SetProperty(ref _isChecked, value && CanUse);
     }
 
-    public IReadOnlyList<RowFact> Facts { get; }
+    public IReadOnlyList<RowFact> Facts { get; private set; }
 
     // == What the row's view shows (StageUseList, ST5) ==
     // The facts in words, on one line that wraps: "Field: Volume  ·  Now: empty".
@@ -114,7 +115,22 @@ public sealed class UseRow : ObservableObject
 
     // The row brings something of its own under the list while it is the
     // selected one: its text to edit, or its actions.
-    public bool HasPart => TextIsEditable || Actions.Count > 0;
+    public bool HasPart => TextIsEditable || Actions.Count > 0 || Detail is not null;
+
+    // The row's own part under the list while it is the selected one (a
+    // journal's example articles, #422, FINDDOI), shown through a data
+    // template of its host's; null for none. Set on the interface thread.
+    public object? Detail
+    {
+        get => _detail;
+        set
+        {
+            if (SetProperty(ref _detail, value))
+            {
+                OnPropertyChanged(nameof(HasPart));
+            }
+        }
+    }
 
     // The group's name on the first row of the group; set by StageReview.
     public string GroupHeading { get; internal set; } = string.Empty;
@@ -139,5 +155,46 @@ public sealed class UseRow : ObservableObject
     // A headed section or a tab (ORCID's Profile and Works); empty for none.
     public string Group { get; }
 
-    public IReadOnlyList<RowAction> Actions { get; }
+    public IReadOnlyList<RowAction> Actions { get; private set; }
+
+    // The row is settled (PUBCHECK: Check for Publications' Ignore, and a
+    // match whose recording did not hold): its box goes off for good and is
+    // cleared, reason says why in the place of its status, and only the
+    // actions given stay. The row itself stays, reached and read as before.
+    public void Settle(string reason, IReadOnlyList<RowAction>? actions = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        IsChecked = false;
+        CanUse = false;
+        Reason = reason;
+        Actions = actions ?? [];
+        OnPropertyChanged(nameof(CanUse));
+        OnPropertyChanged(nameof(Reason));
+        OnPropertyChanged(nameof(Note));
+        OnPropertyChanged(nameof(HasNote));
+        OnPropertyChanged(nameof(Actions));
+        OnPropertyChanged(nameof(HasPart));
+    }
+
+    // The row's facts read anew (FINDDOI: what the manuscript has now, edited
+    // while the review is open). The box and the text stay.
+    public void ShowFacts(IReadOnlyList<RowFact> facts)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        if (facts.Count > MostFacts)
+        {
+            throw new ArgumentException($"A review row shows at most {MostFacts} facts.", nameof(facts));
+        }
+
+        if (facts.SequenceEqual(Facts))
+        {
+            return;
+        }
+
+        Facts = facts;
+        OnPropertyChanged(nameof(Facts));
+        OnPropertyChanged(nameof(FactsLine));
+        OnPropertyChanged(nameof(HasFacts));
+        OnPropertyChanged(nameof(AutomationName));
+    }
 }

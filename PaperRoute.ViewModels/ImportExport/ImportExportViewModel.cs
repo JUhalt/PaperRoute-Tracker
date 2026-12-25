@@ -120,6 +120,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
         AddManuscriptRow = new ImportExportRow(AddManuscriptText, AddManuscriptDescription, "ImportExport.AddManuscript", AddManuscriptCommand);
         CreateExportRows();
         CreateFillBlanks();
+        CreatePublicationCheck(); // PUBCHECK (#422, build 7)
 
         List<ImportExportSection> sections =
         [
@@ -128,11 +129,11 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
                 // == Import Spreadsheet (#434, the spreadsheet import) ==
                 ImportExportRow.Later("Import Spreadsheet...", "A PaperRoute template, a legacy tracker, or any workbook through column mapping. You see a preview, including likely duplicates, before anything is added.", "ImportExport.ImportSpreadsheet", "#434"),
 
-                // == Import BibTeX / RIS, a Stage opener (#422) ==
-                ImportExportRow.Later("Import BibTeX / RIS...", "Records from a reference manager. You review each record first; likely duplicates start unchecked.", "ImportExport.ImportBibliography", "#422"),
+                // == Import BibTeX / RIS, a Stage opener (#434, build 19, IMPORTBIB) ==
+                ImportBibliographyRow,
 
-                // == ORCID Works, a Stage opener (#422) ==
-                ImportExportRow.Later("ORCID Works...", "Public works from an author's ORCID record, reviewed before anything is added. Opens Library > Authors & Affiliations: select the author, then choose ORCID...", "ImportExport.OrcidWorks", "#422"),
+                // == ORCID Works (#430, build 15, LIBORCID) ==
+                OrcidWorksRow = new ImportExportRow(OrcidWorksText, OrcidWorksDescription, "ImportExport.OrcidWorks", OpenOrcidWorksCommand),
 
                 // == Add Manuscript (#425, NEWMS) ==
                 AddManuscriptRow,
@@ -153,7 +154,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
             new(KeepRecordsCurrent,
             [
                 // == Check for Publications and Fill Blanks from Crossref, Stage openers (#422) ==
-                ImportExportRow.Later("Check for Publications...", "Asks Crossref, and your ORCID record if you like, whether manuscripts you are tracking have been published. Only when you ask; nothing changes until you choose Mark Published.", "ImportExport.CheckForPublications", "#422"),
+                PublicationCheckRow, // PUBCHECK (#422, build 7)
                 FillBlanksRow,
             ]),
         ];
@@ -201,10 +202,12 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
             _services.Session.LibraryChanged += OnLibraryChanged;
             _services.Busy.PropertyChanged += OnBusyChanged;
             _services.Online.Changed += OnOnlineChanged;
+            _services.Online.Changed += OnOnlineChangedForPublicationCheck; // PUBCHECK (#422, build 7)
         }
 
         ReadLibrary();
         ReadFillBlanksPanel();
+        ShowPublicationCheckPanel(); // PUBCHECK (#422, build 7)
         Stage.Shown();
     }
 
@@ -216,6 +219,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
             _services.Session.LibraryChanged -= OnLibraryChanged;
             _services.Busy.PropertyChanged -= OnBusyChanged;
             _services.Online.Changed -= OnOnlineChanged;
+            _services.Online.Changed -= OnOnlineChangedForPublicationCheck; // PUBCHECK (#422, build 7)
         }
 
         // A Stage panel stays as it is: its run goes on (StageSlot).
@@ -474,6 +478,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
         ReadLibrary();
         ExportPanel?.LibraryChanged();
         ReadFillBlanksPanel();
+        ReadPublicationCheckPanel(); // PUBCHECK (#422, build 7)
     }
 
     private void OnBusyChanged(object? sender, PropertyChangedEventArgs e)
@@ -505,5 +510,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
         AddManuscriptCommand.NotifyCanExecuteChanged();
         ReadExports(busy);
         ReadFillBlanks();
+        ReadImportBibliography();
+        ReadPublicationCheck(); // PUBCHECK (#422, build 7)
     }
 }

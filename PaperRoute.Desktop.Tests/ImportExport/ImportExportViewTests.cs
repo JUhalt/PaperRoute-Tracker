@@ -91,7 +91,7 @@ public sealed class ImportExportViewTests : StorageCheckedTests
                 }
 
                 found.AddRange(Shows(view, ImportExportViewModel.PageDescription, "BRING WORK IN", "TAKE WORK OUT", "KEEP RECORDS CURRENT", "KEEP IT SAFE",
-                    ImportExportViewModel.BackupDescription, ImportExportViewModel.RestoreDescription, "This is being built in issue #422."));
+                    ImportExportViewModel.BackupDescription, ImportExportViewModel.RestoreDescription, "This is being built in issue #434."));
                 if (Drawn(view).Contains("LEARN AND TEACH"))
                 {
                     found.Add("The example's own window offers the example.");
@@ -105,9 +105,9 @@ public sealed class ImportExportViewTests : StorageCheckedTests
                     found.Add("Backup or Restore is off in the example.");
                 }
 
-                if (orcid.IsEffectivelyEnabled)
+                if (!orcid.IsEffectivelyEnabled)
                 {
-                    found.Add("ORCID Works runs before its build.");
+                    found.Add("ORCID Works... is off, though it only opens the Library (LIBORCID).");
                 }
 
                 if (AutomationProperties.GetName(backup) != "Backup Library..." || AutomationProperties.GetHelpText(backup) != ImportExportViewModel.BackupDescription)

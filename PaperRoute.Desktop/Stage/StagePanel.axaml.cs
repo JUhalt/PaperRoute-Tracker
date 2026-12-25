@@ -201,7 +201,7 @@ public partial class StagePanel : UserControl
             (Key.Enter, _) when !panel.Adapter.HasDefaultButton => null,
             (Key.Enter, StageStep.Input) => panel.RunCommand,
             (Key.Enter, StageStep.Consent) => panel.SendCommand,
-            (Key.Enter, StageStep.Review) => panel.HasRows ? panel.ApplyCommand : panel.CloseCommand,
+            (Key.Enter, StageStep.Review) => panel.IsApplyShown ? panel.ApplyCommand : panel.CloseCommand,
             _ => null,
         };
         if (command is null)

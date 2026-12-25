@@ -3,6 +3,7 @@ using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Threading;
 using PaperRoute.ViewModels;
 
 namespace PaperRoute.Desktop.Shell;
@@ -39,14 +40,21 @@ namespace PaperRoute.Desktop.Shell;
 // Avalonia ships the fix, no item matches and this does nothing; remove it
 // then.
 //
-// The main window adds a Help menu with one item, "PaperRoute Tracker Help"
-// (#587). macOS keeps Shift-Command-? for an app's Help menu ("Show Help
-// menu" among its keyboard shortcuts), and without one the key never opened
-// Help on a real Mac, although the window binds it: 7 tries of 7. The item
-// carries the key, as in other Mac apps.
+// The main window adds its own menus after this one: File, Edit, View, Go,
+// Window and Help (MacMenuBar). Help's first item is "PaperRoute Tracker
+// Help" (#587). macOS keeps Shift-Command-? for an app's Help menu ("Show
+// Help menu" among its keyboard shortcuts), and without one the key never
+// opened Help on a real Mac, although the window binds it: 7 tries of 7. The
+// item carries the key, as in other Mac apps.
 //
-// Windows and Linux get none: there no menu bar appears. File, Edit and
-// Window menus are a later item's.
+// An item that cannot run now is greyed: with no main window showing a shell
+// (a start-up window, the failure window), while a window the main window
+// owns is open over it (a question, Delete), while the window is held, and
+// while the recovery panel covers its pages.
+// The items ask again whenever a window opens or closes and whenever macOS
+// is about to show the menu or to match a key against it.
+//
+// Windows and Linux get none: there no menu bar appears.
 public static class AppMenu
 {
     // Command-Comma (Avalonia's Meta is the Command key on a Mac).
@@ -59,14 +67,12 @@ public static class AppMenu
     // Shift-Command-/.
     public static KeyGesture HelpGesture { get; } = new(Key.OemQuestion, KeyModifiers.Meta | KeyModifiers.Shift);
 
-    // The Help menu's name in the menu bar, by which macOS knows it.
-    public const string HelpMenuHeader = "Help";
-
     // The header Avalonia 12.1.6 gives its Hide Others item.
     public const string HideOthersHeader = "Hide Others";
 
-    // The menu for this system, or none off a Mac. shell is read when an item
-    // is chosen: the main window's shell then, or nothing to do.
+    // The menu for this system, or none off a Mac. shell is read whenever an
+    // item is asked or chosen: the main window's shell then, or none, and
+    // the item is greyed.
     public static NativeMenu? For(bool onMac, Func<ShellViewModel?> shell)
     {
         ArgumentNullException.ThrowIfNull(shell);
@@ -80,25 +86,34 @@ public static class AppMenu
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(new NativeMenuItem(ShellViewModel.SettingsMenuText) { Command = new ShellCommand(shell, found => found.OpenSettingsCommand), Gesture = SettingsGesture });
         ((INotifyCollectionChanged)menu.Items).CollectionChanged += CorrectToolkitKeys;
+        menu.NeedsUpdate += (_, _) => Refresh(menu);
+        menu.Opening += (_, _) => Refresh(menu);
         return menu;
     }
 
-    // The main window's own part of the menu bar on a Mac, after the
-    // application menu: Help. None off a Mac.
-    public static NativeMenu? ForWindow(bool onMac, Func<ShellViewModel?> shell)
+    // The menu's own items ask their shell again: greyed with none, plain
+    // with one.
+    public static void Refresh(NativeMenu? menu)
     {
-        ArgumentNullException.ThrowIfNull(shell);
-        if (!onMac)
+        if (menu is null)
         {
-            return null;
+            return;
         }
 
-        var help = new NativeMenu();
-        help.Items.Add(new NativeMenuItem(ShellViewModel.HelpMenuText) { Command = new ShellCommand(shell, found => found.ShowHelpCommand), Gesture = HelpGesture });
-        var bar = new NativeMenu();
-        bar.Items.Add(new NativeMenuItem(HelpMenuHeader) { Menu = help });
-        return bar;
+        foreach (ShellCommand command in menu.Items.OfType<NativeMenuItem>().Select(item => item.Command).OfType<ShellCommand>())
+        {
+            command.Raise();
+        }
     }
+
+    // The shell the application menu's items act on: the main window's, while
+    // that window can take a command. None before the main window (a start-up
+    // window), while a window it owns is open over it, while it is held
+    // (library work, an update installing), and while the recovery panel
+    // covers its pages (#421), as the window's keys then do nothing: a move
+    // there would change the page behind the panel.
+    public static ShellViewModel? ShellOf(Window? mainWindow) =>
+        mainWindow is { DataContext: ShellViewModel { IsWindowHeld: false, ShowsRecoveryPanel: false } shell } && mainWindow.OwnedWindows.Count == 0 ? shell : null;
 
     // An item added to the menu after its own three, as the toolkit adds its
     // items: its Hide Others with Option-Command-Q is given Option-Command-H.
@@ -119,38 +134,55 @@ public static class AppMenu
         }
     }
 
-    // Gives the application its menu on a Mac; elsewhere nothing.
+    // What follows the windows for the menu given last. A class handler, and all
+    // it reaches, stays until it is disposed: a process that makes one
+    // application after another, as the tests do, would keep every one.
+    private static IDisposable? s_following;
+
+    // Gives the application its menu on a Mac; elsewhere nothing, and no
+    // handler is added. The menu's items ask their shell again each time a
+    // window opens or closes: the main window, and a window it owns.
     public static void Give(Application application, bool onMac, Func<ShellViewModel?> shell)
     {
         ArgumentNullException.ThrowIfNull(application);
         if (For(onMac, shell) is { } menu)
         {
             NativeMenu.SetMenu(application, menu);
+            s_following?.Dispose();
+            s_following = FollowWindows(menu);
         }
     }
 
-    // Gives the main window its menus on a Mac; elsewhere nothing.
-    public static void GiveWindow(Window window, bool onMac, Func<ShellViewModel?> shell)
+    // The menu's items ask again once a window has opened or closed. Avalonia
+    // says so before the window joins or leaves its owner's windows
+    // (Window.ShowCore, HandleClosed), so the asking is posted behind that.
+    // Dispose the result to stop.
+    public static IDisposable FollowWindows(NativeMenu menu)
     {
-        ArgumentNullException.ThrowIfNull(window);
-        if (ForWindow(onMac, shell) is { } menu)
+        ArgumentNullException.ThrowIfNull(menu);
+        void Ask() => Dispatcher.UIThread.Post(() => Refresh(menu));
+        IDisposable opened = Window.WindowOpenedEvent.AddClassHandler<Window>((_, _) => Ask());
+        IDisposable closed = Window.WindowClosedEvent.AddClassHandler<Window>((_, _) => Ask());
+        return new Both(opened, closed);
+    }
+
+    private sealed class Both(IDisposable first, IDisposable second) : IDisposable
+    {
+        public void Dispose()
         {
-            NativeMenu.SetMenu(window, menu);
+            first.Dispose();
+            second.Dispose();
         }
     }
 
-    // An item's command: the shell's, found when the item is chosen. Always
-    // enabled, as the shell's own command decides; with no shell (a start-up
-    // window, no window yet) it does nothing.
+    // An item's command: the shell's, found when the item is asked or
+    // chosen. With no shell (a start-up window, no window yet, a window open
+    // over the main window) it cannot run, and the item is greyed.
     private sealed class ShellCommand(Func<ShellViewModel?> shell, Func<ShellViewModel, ICommand> pick) : ICommand
     {
-        public event EventHandler? CanExecuteChanged
-        {
-            add { }
-            remove { }
-        }
+        public event EventHandler? CanExecuteChanged;
 
-        public bool CanExecute(object? parameter) => true;
+        public bool CanExecute(object? parameter) => shell() is { } found && pick(found).CanExecute(null);
 
         public void Execute(object? parameter)
         {
@@ -159,5 +191,7 @@ public static class AppMenu
                 command.Execute(null);
             }
         }
+
+        public void Raise() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
     }
 }

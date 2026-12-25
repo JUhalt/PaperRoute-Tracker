@@ -122,6 +122,116 @@ public sealed class InsightsRouteRow : InsightsRow
     }
 }
 
+// A row of Your Citations' table (CreateCitationsGrid, Form1.Citations.vb:
+// 249-299): a manuscript whose DOI is one of a confirmed work's, with the
+// work's journal (the record's own when OpenAlex names none), when it was
+// published, its citations, its FWCI and percentile in the core's words, and
+// how many journals it was sent to.
+public sealed class InsightsCitationRow : InsightsRow
+{
+    private const int FwciIndex = 4;
+    private const int PercentileIndex = 5;
+
+    internal InsightsCitationRow(Manuscript manuscript, CitedWork work, int retrievalYear, DateTime today)
+        : base(ValuesOf(manuscript, work, today))
+    {
+        ManuscriptId = manuscript.Id;
+        Name = ReminderService.SafeManuscriptTitle(manuscript);
+        Fwci = CitationsService.FwciText(work, retrievalYear);
+        Percentile = CitationsService.PercentileText(work);
+    }
+
+    // The title a screen reader hears: the record's, or "(Untitled manuscript)".
+    public string Name { get; }
+
+    public Guid ManuscriptId { get; }
+
+    public string Title => Texts[0];
+
+    public string Journal => Texts[1];
+
+    public string Published => Texts[2];
+
+    public string Citations => Texts[3];
+
+    // "1.47", "0.00 (provisional)" or "Not available"; "89th (top 10%)".
+    public string Fwci { get; }
+
+    public string Percentile { get; }
+
+    public string JournalsTried => Texts[6];
+
+    public override string AccessibleName =>
+        Name + ". " + string.Join(", ", InsightsTables.CitationHeaders.Skip(1).Select((header, index) =>
+        {
+            string text = index + 1 == FwciIndex ? Fwci : index + 1 == PercentileIndex ? Percentile : Texts[index + 1];
+            return header + " " + (text.Length == 0 ? "not recorded" : text);
+        }));
+
+    public override string HelpText => InsightsWords.CitedHelp;
+
+    // FWCI and Percentile sort by their numbers, and a work without one
+    // stays last going up and going down (the grid's SortCompare, :270-286).
+    public override int CompareAt(InsightsRow other, int index, bool descending)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        if (index is not (FwciIndex or PercentileIndex))
+        {
+            return base.CompareAt(other, index, descending);
+        }
+
+        double? mine = Values[index] as double?;
+        double? theirs = other.Values[index] as double?;
+        if (!mine.HasValue || !theirs.HasValue)
+        {
+            return mine.HasValue == theirs.HasValue ? 0 : (mine.HasValue ? -1 : 1) * (descending ? -1 : 1);
+        }
+
+        return mine.Value.CompareTo(theirs.Value);
+    }
+
+    private static object?[] ValuesOf(Manuscript manuscript, CitedWork work, DateTime today)
+    {
+        ArgumentNullException.ThrowIfNull(manuscript);
+        ArgumentNullException.ThrowIfNull(work);
+        return
+        [
+            manuscript.Title ?? string.Empty,
+            string.IsNullOrWhiteSpace(work.Journal) ? manuscript.Metadata?.PublicationJournal ?? string.Empty : work.Journal,
+            RouteAnalyticsService.PublishedDateOf(manuscript),
+            (double)work.CitedByCount,
+            work.Fwci,
+            work.Percentile,
+            (double)RouteAnalyticsService.DescribeManuscript(manuscript, today).JournalCount,
+        ];
+    }
+}
+
+// One figure of Your Citations (:131-147): a number over its name, with its
+// definition as the tile's tip and help text.
+public sealed record CitationTile(string Value, string Caption, string Definition, string Key)
+{
+    public string Text => Value + " " + Caption;
+
+    public string AutomationId => "Insights.Citations.Tile." + Key;
+}
+
+// One line of Your Citations' card, in today's three colors: the text's
+// own, the quieter one of a note, and the one of a notice.
+public sealed record CitationsLine(string Text, CitationsTone Tone = CitationsTone.Plain)
+{
+    public bool IsNote => Tone == CitationsTone.Note;
+
+    public bool IsNotice => Tone == CitationsTone.Notice;
+}
+
+public enum CitationsTone
+{
+    Plain,
+    Note,
+    Notice,
+}
+
 // The two tables' headings, word for word (:463-470, 516-523).
 public static class InsightsTables
 {
@@ -142,6 +252,13 @@ public static class InsightsTables
     public static IReadOnlyList<string> RouteKeys { get; } =
         ["Title", "Stage", "Route", "Journals", "Rounds", "Acceptance", "Publication", "First"];
 
+    // Your Citations' table (Form1.Citations.vb:255-263).
+    public static IReadOnlyList<string> CitationHeaders { get; } =
+        ["Manuscript", "Journal", "Published", "Citations", "FWCI", "Percentile", "Journals tried"];
+
+    public static IReadOnlyList<string> CitationKeys { get; } =
+        ["Title", "Journal", "Published", "Citations", "Fwci", "Percentile", "Journals"];
+
     // Every text Your Routes' Stage column can show, for the view to fit
     // the column to (the grid's AllCells column, :517).
     public static IReadOnlyList<string> StageNames { get; } = [.. Enum.GetValues<PaperStage>().Select(BoardRules.FormatStage)];
@@ -149,6 +266,13 @@ public static class InsightsTables
     internal static InsightsTable Journals() =>
         new(InsightsWords.JournalsTableName, InsightsWords.JournalsEmpty,
             JournalHeaders.Select((header, index) => new InsightsColumn("Journals", JournalKeys[index], header, index, index is > 0 and < 8)));
+
+    internal static InsightsTable Citations() =>
+        new(InsightsWords.CitedTableName, string.Empty,
+            CitationHeaders.Select((header, index) => new InsightsColumn("Citations", CitationKeys[index], header, index, index is 3 or 6)
+            {
+                Note = index == 4 ? CitationMetricsService.FwciDefinition : index == 5 ? InsightsWords.PercentileNote : string.Empty,
+            }));
 
     internal static InsightsTable Routes() =>
         new(InsightsWords.RoutesTableName, InsightsWords.RoutesEmpty,

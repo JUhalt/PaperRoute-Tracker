@@ -170,6 +170,40 @@ internal sealed class MemorySession : ILibrarySession
         return SaveAnswer;
     }
 
+    // == Your Citations (#433, build 18, CITATIONS) ==
+    // The saved figures, held in memory: what a read answers, and what a
+    // save answers when the rule lets it run (SaveAnswer; Saved keeps the
+    // snapshot and raises LibraryChanged, as the real save's end does), with
+    // every snapshot asked for, refused ones included.
+    public SavedCitations Citations { get; set; } = SavedCitations.None;
+
+    public List<CitationSnapshot> CitationSavesAsked { get; } = [];
+
+    public int CitationReads { get; private set; }
+
+    public SavedCitations ReadCitations()
+    {
+        CitationReads++;
+        return Citations;
+    }
+
+    public Task<SaveOutcome> SaveCitationsAsync(CitationSnapshot snapshot, CancellationToken cancel)
+    {
+        CitationSavesAsked.Add(snapshot);
+        if (IsReadOnly || IsWorking)
+        {
+            return Task.FromResult(SaveOutcome.Refused);
+        }
+
+        if (SaveAnswer.Kind == SaveOutcomeKind.Saved)
+        {
+            Citations = new SavedCitations(snapshot, Unreadable: false);
+            RaiseChanged();
+        }
+
+        return Task.FromResult(SaveAnswer);
+    }
+
     // == Postpone and Mark Done (#432, build 17, DEADLINES) ==
 
     // == Backup and Restore (#434, build 19, IEBACKUP) ==
@@ -177,6 +211,47 @@ internal sealed class MemorySession : ILibrarySession
     // As DiskLibrarySession says it: a person's own library and the example
     // may be replaced by a backup; nothing is ever written here.
     public bool CanRestore => Kind is LibraryKind.Own or LibraryKind.Example;
+
+    // == An import's one write (#434, build 19, IMPORTBIB) ==
+    // Answers as SaveAsync does (SaveAnswer when the rule lets it run, else
+    // Refused) and keeps what each ask brought; Saved adds the manuscripts to
+    // the list and the people to the author library, as the real session
+    // publishes them, and names ImportCopiesFolder. Nothing is written.
+    public List<(IReadOnlyList<Manuscript> Manuscripts, IReadOnlyList<AuthorRecord> People)> ImportsAsked { get; } = [];
+
+    public string ImportCopiesFolder { get; set; } = "data/backups";
+
+    // What an import alone answers, for a test whose two saves end
+    // differently (LIBORCID: the works, then the author library); null for
+    // SaveAnswer.
+    public SaveOutcome? ImportAnswer { get; set; }
+
+    public Task<PaperRoute.ViewModels.ImportExport.ImportOutcome> ImportAsync(
+        IReadOnlyList<Manuscript> manuscripts,
+        PaperRoute.ViewModels.ManuscriptPage.LibraryChanges people,
+        CancellationToken cancel)
+    {
+        ImportsAsked.Add(([.. manuscripts], [.. people.Authors]));
+        if (IsReadOnly || IsWorking || manuscripts.Count == 0)
+        {
+            return Task.FromResult(PaperRoute.ViewModels.ImportExport.ImportOutcome.Refused);
+        }
+
+        SaveOutcome answer = ImportAnswer ?? SaveAnswer;
+        if (answer.Kind == SaveOutcomeKind.Saved)
+        {
+            Library.AddRange(manuscripts);
+            if (AuthorLibrary is { } authors)
+            {
+                people.ApplyTo(authors);
+                AuthorLibrary = authors;
+            }
+
+            RaiseChanged();
+        }
+
+        return Task.FromResult(new PaperRoute.ViewModels.ImportExport.ImportOutcome(answer, answer.Kind == SaveOutcomeKind.Refused ? string.Empty : ImportCopiesFolder));
+    }
 
     public void Dispose()
     {

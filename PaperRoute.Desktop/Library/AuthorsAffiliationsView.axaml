@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:lib="using:PaperRoute.ViewModels.Library"
+             xmlns:stage="using:PaperRoute.Desktop.Stage"
+             xmlns:orcid="using:PaperRoute.ViewModels.Stage.Adapters"
              x:Class="PaperRoute.Desktop.Library.AuthorsAffiliationsView"
              x:DataType="lib:AuthorsAffiliationsViewModel">
   <!--
@@ -11,8 +13,38 @@
     399). Beside each list, the panel that holds today's Add / Edit Author or
     Add / Edit Affiliation window (AuthorEditForm.vb, AffiliationEditForm.vb),
     its fields in today's order, Save and Cancel under them. The panel's
-    heading is a level-2 heading. ORCID... (#422) is not here.
+    heading is a level-2 heading. ORCID... (LIBORCID) is between Edit and
+    Delete, as today (:276-280), and opens the ORCID public-profile import as
+    a Stage panel in the Authors panel's place (OrcidLookupForm.vb); the two
+    parts of that panel that are its own, the iD's box and the record's
+    details with the works' option, are the templates below.
   -->
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="orcid:OrcidLookupInput">
+      <StackPanel Classes="stage-part">
+        <TextBlock Classes="stage-label" Text="{Binding Label}" />
+        <TextBox Text="{Binding Orcid, Mode=TwoWay}"
+                 AutomationProperties.Name="{Binding Label}"
+                 AutomationProperties.HelpText="{Binding Problem}"
+                 AutomationProperties.AutomationId="Orcid.Id" />
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="orcid:OrcidReviewPart">
+      <StackPanel Classes="stage-part">
+        <TextBlock Classes="stage-label" Text="{Binding DetailsName}" />
+        <TextBox Classes="stage-text-box" IsReadOnly="True" TextWrapping="Wrap"
+                 Text="{Binding Details, Mode=OneWay}"
+                 AutomationProperties.Name="{Binding DetailsName}"
+                 AutomationProperties.AutomationId="Orcid.Details" />
+        <TextBlock Classes="stage-text" Text="{Binding WorksNote}" IsVisible="{Binding HasWorks}" />
+        <CheckBox Classes="use"
+                  Content="{Binding ImportAsPublishedText}"
+                  IsChecked="{Binding ImportDatedAsPublished, Mode=TwoWay}"
+                  IsVisible="{Binding HasWorks}"
+                  AutomationProperties.AutomationId="Orcid.ImportAsPublished" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
   <Grid x:Name="AuthorsBody" RowDefinitions="Auto,Auto,*">
 
     <!-- Row 0: today's intro; row 1: why nothing can be changed now. -->
@@ -35,7 +67,7 @@
                AutomationProperties.Name="{x:Static lib:AuthorsAffiliationsViewModel.AuthorsTabName}"
                AutomationProperties.AutomationId="AuthorsTab">
         <Grid x:Name="AuthorsSide" ColumnDefinitions="380,16,*" Classes="authors-body">
-          <Grid Grid.Column="0" RowDefinitions="*,Auto">
+          <Grid Grid.Column="0" RowDefinitions="*,Auto,Auto">
             <ListBox x:Name="AuthorList" Grid.Row="0" Classes="authors-list"
                      ItemsSource="{Binding Authors}"
                      SelectedItem="{Binding SelectedAuthor, Mode=TwoWay}"
@@ -75,7 +107,15 @@
                       Content="{x:Static lib:AuthorsAffiliationsViewModel.EditText}"
                       Command="{Binding EditAuthorCommand}"
                       AutomationProperties.AutomationId="EditAuthor" />
-              <!-- ORCID... (OpenSelectedAuthorOrcid, :624) comes with #422's Stage panels (LIBORCID). -->
+              <!-- ORCID... (OpenSelectedAuthorOrcid, :622-665; LIBORCID). -->
+              <Button x:Name="OrcidAuthor"
+                      Content="{x:Static lib:AuthorsAffiliationsViewModel.OrcidText}"
+                      Command="{Binding OpenOrcidCommand}"
+                      ToolTip.Tip="{Binding OrcidWhyOff}"
+                      ToolTip.ServiceEnabled="{Binding HasOrcidWhyOff}"
+                      ToolTip.ShowOnDisabled="True"
+                      AutomationProperties.HelpText="{Binding OrcidWhyOff}"
+                      AutomationProperties.AutomationId="{x:Static lib:AuthorsAffiliationsViewModel.OrcidOpener}" />
               <Button x:Name="DeleteAuthor"
                       Content="{x:Static lib:AuthorsAffiliationsViewModel.DeleteText}"
                       Command="{Binding DeleteAuthorCommand}"
@@ -85,10 +125,16 @@
                       AutomationProperties.HelpText="{Binding WhyNotLine}"
                       AutomationProperties.AutomationId="DeleteAuthor" />
             </StackPanel>
+            <!-- Why ORCID... may not go online now (Work offline, or turned off in Settings). -->
+            <TextBlock x:Name="OrcidWhyOff" Grid.Row="2" Classes="authors-why-not" TextWrapping="Wrap"
+                       Text="{Binding OrcidWhyOff}"
+                       IsVisible="{Binding HasOrcidWhyOff}"
+                       AutomationProperties.LiveSetting="Polite" />
           </Grid>
 
           <!-- The panel: nothing open, or the person's fields (AuthorEditForm.vb:148-170). -->
           <Border x:Name="AuthorPanel" Grid.Column="2" Classes="authors-panel"
+                  IsVisible="{Binding !Stage.IsOpen}"
                   AutomationProperties.Name="{Binding AuthorHeading}"
                   AutomationProperties.AutomationId="AuthorPanel">
             <Grid RowDefinitions="*,Auto">
@@ -183,6 +229,13 @@
               </StackPanel>
             </Grid>
           </Border>
+
+          <!-- The view's one Stage panel (LIBORCID: the ORCID public-profile import), in the Authors panel's place while it is open. -->
+          <ScrollViewer x:Name="OrcidHost" Grid.Column="2"
+                        IsVisible="{Binding Stage.IsOpen}"
+                        HorizontalScrollBarVisibility="Disabled">
+            <stage:StagePanel x:Name="OrcidPanel" DataContext="{Binding Stage.Panel}" />
+          </ScrollViewer>
         </Grid>
       </TabItem>
 
