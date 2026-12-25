@@ -57,8 +57,10 @@ public sealed class LookUpFactsStage : StageAdapter<LookUpFactsRequest, LookUpFa
     // The record left the library while the panel was open.
     public const string Gone = "This journal is no longer in the journal library.";
 
-    // The longest value a row shows whole.
-    private const int LongestValue = 160;
+    // The longest value a row shows whole: as long as a fact the library keeps
+    // (JournalFactsService.Normalize). Today's list showed the whole value in
+    // the row's tooltip (:388), and a person sees what Save would keep.
+    private const int LongestValue = 500;
 
     private readonly ILibrarySession _session;
     private readonly JournalSaveDoor _door;
@@ -257,8 +259,10 @@ public sealed class LookUpFactsStage : StageAdapter<LookUpFactsRequest, LookUpFa
     }
 
     // FindAsync (:271-316), as a side run of the machine: the name is taken
-    // here, the search runs on a worker and its failure is put into words
-    // there, and what it found is shown here. The panel's one line says how
+    // here and the journals of the search before are dropped (:286-287), so
+    // that a search that fails or is stopped leaves none of them to pick; the
+    // search runs on a worker and its failure is put into words there, and
+    // what it found is shown here. The panel's one line says how
     // it went, as today's status line did.
     private async Task FindAsync()
     {
@@ -277,6 +281,8 @@ public sealed class LookUpFactsStage : StageAdapter<LookUpFactsRequest, LookUpFa
         Func<IJournalFactsSource> source = _source;
         _searching = true;
         search.IsSearching = true;
+        search.Picked = null;
+        search.Matches = [];
         try
         {
             await machine.SideRunAsync<IReadOnlyList<LookUpFactsMatch>>(

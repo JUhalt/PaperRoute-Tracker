@@ -110,6 +110,22 @@ public sealed class LookUpFactsStageTests : KeyStoreDoubleTests
         Assert.IsTrue(flow.Machine.IsApplyShown && flow.Machine.ApplyCommand.CanExecute(null));
     }
 
+    // A long value is shown whole, as today's tooltip did: what Save would
+    // keep is seen before it is kept.
+    [TestMethod]
+    public void ALongValueIsShownWhole()
+    {
+        string name = string.Join(" ", Enumerable.Repeat("Society of Letters", 20));
+        DoajJournal doaj = FakeJournalFacts.Doaj();
+        doaj.Publisher = name;
+        JournalFactsLookup lookup = FakeJournalFacts.Both();
+        lookup.Doaj = doaj;
+        var flow = new Flow();
+        flow.Facts.LookupGives(lookup);
+        flow.RunToReview();
+        Assert.AreEqual("Found: " + name + "  ·  Now: empty  ·  Source: DOAJ  ·  What happens: Fill", flow.Machine.Review!.Rows.Single(row => row.Text == "Publisher").FactsLine);
+    }
+
     // Today's Keep row: the person's own value is shown beside the one found,
     // its box cannot be checked, and Save leaves it.
     [TestMethod]
@@ -532,6 +548,22 @@ public sealed class LookUpFactsStageTests : KeyStoreDoubleTests
         flow.FindToEnd();
         Assert.IsNull(flow.Search.Picked);
         Assert.IsFalse(flow.Machine.RunCommand.CanExecute(null));
+    }
+
+    // Nor does a search that fails leave the journals of the one before it, to
+    // be picked for another name (JournalFactsForm.vb:286-287).
+    [TestMethod]
+    public void ASecondSearchThatFailsLeavesNoJournalToPick()
+    {
+        var flow = new Flow(journal => journal.Issns.Clear());
+        flow.FindToEnd();
+        flow.Ui.Do(() => flow.Search.Picked = flow.Search.Matches[0]);
+        flow.Search.Name = "Another Name";
+        flow.Facts.SearchFails(Failure("network"));
+        flow.FindToEnd();
+        Assert.IsFalse(flow.Search.HasMatches, "The journals of the first search are still listed.");
+        Assert.IsNull(flow.Search.Picked);
+        Assert.IsFalse(flow.Machine.RunCommand.CanExecute(null), "A journal of the first search would be looked up.");
     }
 
     [TestMethod]
