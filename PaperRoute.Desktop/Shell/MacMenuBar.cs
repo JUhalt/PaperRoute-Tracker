@@ -3,6 +3,7 @@ using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Keys;
@@ -348,8 +349,10 @@ public sealed class MacMenuBar : IDisposable
     }
 
     // The shell's own changes that an item shows: the rail collapsed or
-    // expanded, Work offline on or off, and the library's work, which holds
-    // the window.
+    // expanded, Work offline on or off, the library's work, which holds the
+    // window, and the recovery panel, under which the window's keys do nothing.
+    // The window shows or hides that panel on the same news, so the asking is
+    // posted behind it.
     private void Listen(ShellViewModel shell)
     {
         PropertyChangedEventHandler changed = (_, e) =>
@@ -357,6 +360,10 @@ public sealed class MacMenuBar : IDisposable
             if (e.PropertyName is nameof(ShellViewModel.IsRailCollapsed) or nameof(ShellViewModel.RailToggleName) or nameof(ShellViewModel.IsWorkingOffline) or nameof(LibraryBusy.IsLibraryBusy))
             {
                 Refresh();
+            }
+            else if (e.PropertyName == nameof(ShellViewModel.RecoveryPanel))
+            {
+                Dispatcher.UIThread.Post(Refresh);
             }
         };
         shell.PropertyChanged += changed;

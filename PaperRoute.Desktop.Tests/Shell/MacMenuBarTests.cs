@@ -429,6 +429,63 @@ public sealed class MacMenuBarTests : StorageCheckedTests
         Assert.AreEqual(before, after, "The items once the work ended.");
     }
 
+    // While the recovery panel covers the window (#421) its keys do nothing:
+    // the bar's items for the window's commands are greyed, and so are About
+    // and Settings... of the application menu, which would change the page
+    // behind the panel. The panel's own explanation can still be selected.
+    // When the panel goes, every item is as it was, with nothing else done.
+    [TestMethod]
+    public void TheItemsAreGreyedWhileTheRecoveryPanelShows()
+    {
+        var session = new MemorySession([Papers.Paper("Only paper")], Papers.Today);
+        (string[] before, string[] under, string[] after, bool stayed) = Headless.Run(() =>
+        {
+            MainWindow window = ShowMac(App.CreateShell(session, PageCatalog.Standard, KeyStyle.Mac));
+            try
+            {
+                var shell = (ShellViewModel)window.DataContext!;
+                MacMenuBar bar = window.MenuBar!;
+                NativeMenu application = AppMenu.For(onMac: true, () => AppMenu.ShellOf(window))!;
+                string[] State()
+                {
+                    RaiseNeedsUpdate(application);
+                    return [Plain(bar), string.Join(", ", application.Items.OfType<NativeMenuItem>().Where(item => item.Command is not null && item.IsEnabled).Select(item => item.Header))];
+                }
+
+                _ = OnTheCheckedRailItem(window);
+                string[] free = State();
+                shell.ShowFailure(Startup.MidSession.RecoveryPanelHarness.UnreadLibrary(), endsTheWindow: false);
+                Dispatcher.UIThread.RunJobs();
+                Assert.IsNotNull(window.RecoveryPanel, "The recovery panel does not show.");
+                string[] covered = State();
+                foreach (NativeMenuItem item in application.Items.OfType<NativeMenuItem>())
+                {
+                    item.Command?.Execute(null);
+                }
+
+                Dispatcher.UIThread.RunJobs();
+                bool onTheBoard = shell.Navigator.Current?.Page == PageKey.Board;
+                Task<bool> closing = shell.CloseRecoveryPanelAsync();
+                Dispatcher.UIThread.RunJobs();
+                Assert.IsTrue(closing.IsCompletedSuccessfully && window.RecoveryPanel is null, "The recovery panel did not go.");
+                return (free, covered, State(), onTheBoard);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        CollectionAssert.AreEqual(
+            new[] { "Close Window, Select All, Minimize, Zoom, " + WindowItem, string.Empty },
+            under,
+            "The items that can be chosen under the panel: " + string.Join(" / ", under));
+        Assert.IsTrue(stayed, "About or Settings... changed the page behind the panel.");
+        Assert.AreEqual(ShellViewModel.AboutMenuText + ", " + ShellViewModel.SettingsMenuText, before[1], "The application menu before the panel.");
+        Assert.Contains("Search the board, Collapse navigation, Back, Forward, Board", before[0], "The bar before the panel.");
+        CollectionAssert.AreEqual(before, after, "The items once the panel had gone: " + string.Join(" / ", after));
+    }
+
     // A page's own key comes before the window's, in the menu as on the
     // keyboard: with the keyboard in Help, Edit's search item (Command-F)
     // goes to Help's own search box and the page stays; from the rail it goes
