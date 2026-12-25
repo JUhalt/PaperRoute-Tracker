@@ -714,6 +714,47 @@ public sealed class MacMenuBarTests : StorageCheckedTests
         Assert.AreEqual(2, application, "About and Settings of the application menu asked again that many times in all.");
     }
 
+    // The windows are followed for one application's menu at a time: a menu
+    // given later takes over, and nothing asks or keeps the one before. The
+    // tests make an application each, so on a Mac all of them stayed in
+    // memory until the run was stopped.
+    [TestMethod]
+    public void AMenuGivenLaterTakesOverFromTheOneBefore()
+    {
+        (int before, int after, int later) = Headless.Run(() =>
+        {
+            int first = 0;
+            int second = 0;
+            AppMenu.Give(Application.Current!, onMac: true, () =>
+            {
+                first++;
+                return null;
+            });
+            OpenAndCloseAWindow();
+            int asked = first;
+            AppMenu.Give(Application.Current!, onMac: true, () =>
+            {
+                second++;
+                return null;
+            });
+            OpenAndCloseAWindow();
+            return (asked, first - asked, second);
+        });
+
+        Assert.IsGreaterThan(0, before, "The menu did not follow the windows.");
+        Assert.AreEqual(0, after, "The menu given first is still asked after another took over.");
+        Assert.IsGreaterThan(0, later, "The menu given later does not follow the windows.");
+
+        static void OpenAndCloseAWindow()
+        {
+            var window = new Window { Width = 200, Height = 100 };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     // The application menu's About and Settings... act on the main window's
     // shell. They are greyed with no main window, while library work holds
     // it, and while a window it owns (a question, Delete) is open over it;

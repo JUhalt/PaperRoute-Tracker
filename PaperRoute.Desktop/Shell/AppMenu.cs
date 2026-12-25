@@ -134,6 +134,11 @@ public static class AppMenu
         }
     }
 
+    // What follows the windows for the menu given last. A class handler, and all
+    // it reaches, stays until it is disposed: a process that makes one
+    // application after another, as the tests do, would keep every one.
+    private static IDisposable? s_following;
+
     // Gives the application its menu on a Mac; elsewhere nothing, and no
     // handler is added. The menu's items ask their shell again each time a
     // window opens or closes: the main window, and a window it owns.
@@ -143,7 +148,8 @@ public static class AppMenu
         if (For(onMac, shell) is { } menu)
         {
             NativeMenu.SetMenu(application, menu);
-            FollowWindows(menu);
+            s_following?.Dispose();
+            s_following = FollowWindows(menu);
         }
     }
 
