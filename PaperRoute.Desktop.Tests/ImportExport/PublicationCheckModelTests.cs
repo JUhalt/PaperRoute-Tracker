@@ -190,6 +190,72 @@ public sealed class PublicationCheckModelTests
         Assert.AreEqual(PageKey.ImportExport, harness.Navigator.Current?.Page);
     }
 
+    // Marked published from its own page's check, the manuscript's page shows
+    // the record as it is now, not the copy it had: saving that copy would
+    // take the manuscript off the Published shelf again.
+    [TestMethod]
+    public void MarkedFromItsPagesCheckTheManuscriptsPageShowsItPublished()
+    {
+        using MemorySession session = Library();
+        session.SaveAnswer = SaveOutcome.Saved(null);
+        Manuscript sent = session.Library[0];
+        var harness = new ExportHarness(session);
+        Assert.IsTrue(harness.Navigator.GoAsync(PageRequest.ManuscriptAt(sent.Id)).GetAwaiter().GetResult());
+        var editor = (ManuscriptEditorViewModel)harness.Navigator.CurrentPage!;
+        Assert.AreEqual(PaperStage.Submitted, editor.Copy.Working.CurrentStage);
+
+        var ui = new InterfaceThread();
+        var source = new FakePublications().Gives(SentDoi, FakePublications.Article(Sent, SentDoi, Papers.Today.AddDays(-5)));
+        harness.Page.PublicationSource = () => source;
+        harness.Page.LookupPause = TimeSpan.Zero;
+        ui.Do(() => editor.CheckForPublicationCommand.Execute(null));
+        Assert.IsTrue(ui.RunUntil(() => harness.Page.Stage.IsOpen, StageMachineTests.Limit), "The panel did not open: " + harness.Log.Last);
+        StageViewModel panel = harness.Page.Stage.Panel!;
+        ui.Do(() => panel.RunCommand.Execute(null));
+        Assert.IsTrue(ui.RunUntil(() => panel.Step == StageStep.Review && !panel.IsInputBlocked, StageMachineTests.Limit), panel.StatusLine);
+        panel.Review!.Rows.Single().IsChecked = true;
+        ui.Do(() => panel.ApplyCommand.Execute(null));
+        Assert.IsTrue(ui.RunUntil(() => !harness.Page.Stage.IsOpen, StageMachineTests.Limit), panel.StatusLine);
+        ui.Do(() => harness.Dispatcher.RunAll());
+        Assert.IsTrue(ui.RunUntil(() => harness.Navigator.CurrentPage is ManuscriptEditorViewModel, StageMachineTests.Limit), "The manuscript's page did not show again.");
+
+        Assert.AreEqual(PageRequest.ManuscriptAt(sent.Id), harness.Navigator.Current, "The manuscript's page did not show again.");
+        var shown = (ManuscriptEditorViewModel)harness.Navigator.CurrentPage!;
+        Assert.AreEqual(
+            (PaperStage.Published, ManuscriptLocation.Published, "Journal of Examples", "12"),
+            (shown.Copy.Working.CurrentStage, shown.Copy.Working.Location, shown.Copy.Working.TargetJournal, shown.Copy.Working.Metadata.Volume),
+            "The page shows the manuscript as it was before the check.");
+        Assert.IsFalse(shown.HasUnsavedWork);
+        Assert.AreEqual($"Marked \"{Sent}\" published.", harness.Log.Last);
+    }
+
+    // Left while the check runs, the person is told where the results are:
+    // the last line, after the one of the save of what was found.
+    [TestMethod]
+    public void ACheckThatEndsOutOfSightSaysWhereItsResultsAreAfterItsSave()
+    {
+        using MemorySession session = Library();
+        session.SaveAnswer = SaveOutcome.Saved(null);
+        var harness = new ExportHarness(session);
+        var ui = new InterfaceThread();
+        var answer = new TaskCompletionSource<CrossrefMetadataSuggestion?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var source = new FakePublications();
+        source.Dois[SentDoi] = _ => answer.Task;
+        harness.Page.PublicationSource = () => source;
+        harness.Page.LookupPause = TimeSpan.Zero;
+        ui.Do(() =>
+        {
+            harness.Page.OpenPublicationCheckCommand.Execute(null);
+            harness.Page.Stage.Panel!.RunCommand.Execute(null);
+        });
+        StageViewModel panel = harness.Page.Stage.Panel!;
+        Assert.IsTrue(harness.Navigator.GoAsync(new PageRequest(PageKey.Board)).GetAwaiter().GetResult());
+        answer.SetResult(FakePublications.Article(Sent, SentDoi, Papers.Today.AddDays(-5)));
+        Assert.IsTrue(ui.RunUntil(() => panel.Step == StageStep.Review && !panel.IsInputBlocked && session.SavesAsked == 1, StageMachineTests.Limit), panel.StatusLine);
+        Assert.IsTrue(harness.Log.Notices.Any(line => line.StartsWith("Saved locally - ", StringComparison.Ordinal)), "What was found was not saved with its line.");
+        Assert.AreEqual("Check for Publications has finished. Its results are on Import & Export.", harness.Log.Last);
+    }
+
     [TestMethod]
     public void APanelAtWorkDoesNotGiveWayToTheManuscriptPagesCheck()
     {
