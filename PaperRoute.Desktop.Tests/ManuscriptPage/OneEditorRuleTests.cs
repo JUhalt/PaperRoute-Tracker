@@ -13,6 +13,7 @@ using PaperRoute.ViewModels.ManuscriptPage.Overview;
 using PaperRoute.ViewModels.ManuscriptPage.Overview.Shortlist;
 using PaperRoute.ViewModels.ManuscriptPage.Overview.TagsLinks;
 using PaperRoute.ViewModels.ManuscriptPage.Readiness;
+using PaperRoute.ViewModels.ManuscriptPage.Readiness.Letters;
 using PaperRoute.ViewModels.ManuscriptPage.Readiness.Packets;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions.Correspondence;
@@ -70,7 +71,10 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
 
     // The lookups' panels over the page: they stay beside an editor, and
     // apply nothing while one is open (ManuscriptCopyDoor; tested below).
-    private static readonly string[] s_lookups = ["OverviewLookups.CrossrefPanel", "OverviewLookups.FindJournalsPanel"];
+    // Draft Cover Letter's applies nothing at all: its letter goes to the
+    // clipboard or a file, and one changed and not kept stops Save, as the
+    // export's text does (CoverLetterDraftingTests).
+    private static readonly string[] s_lookups = ["OverviewLookups.CrossrefPanel", "OverviewLookups.FindJournalsPanel", "CoverLetterDrafting.Panel"];
 
     // A panel with nothing to type, which reads the saved record alone.
     private static readonly string[] s_reads = ["RouteSection.Report"];
@@ -118,6 +122,9 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
         [typeof(ReviewerResponsesList)] = ["OpenExport"],
         [typeof(CorrespondenceList)] = ["OpenFile", "OpenSource"],
         [typeof(ReadinessSection)] = ["OpenPortal", "ViewPackets"],
+
+        // Draft Cover Letter... only reads the page, beside whatever is open.
+        [typeof(CoverLetterDrafting)] = ["Open"],
         [typeof(PacketsList)] = ["GoToReadiness", "GoToSubmission", "GoToVersion", "OpenFile", "ShowAll", "StopChecking"],
     };
 
@@ -703,7 +710,7 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
 
         if (frame.Sections.OfType<ReadinessSection>().SingleOrDefault() is { } readiness)
         {
-            parts.AddRange([readiness.Packets, readiness.Chooser]);
+            parts.AddRange([readiness.Packets, readiness.Chooser, readiness.CoverLetter]);
         }
 
         return parts;

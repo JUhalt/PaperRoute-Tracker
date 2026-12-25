@@ -3,14 +3,15 @@
              xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Readiness"
              xmlns:packets="using:PaperRoute.ViewModels.ManuscriptPage.Readiness.Packets"
              xmlns:views="using:PaperRoute.Desktop.ManuscriptPage.Readiness.Packets"
+             xmlns:letters="using:PaperRoute.Desktop.ManuscriptPage.Readiness.Letters"
              xmlns:shared="using:PaperRoute.Desktop.Shared"
              x:Class="PaperRoute.Desktop.ManuscriptPage.Readiness.ReadinessView"
              x:DataType="vm:ReadinessSection">
   <!--
     The Readiness & Packets section (#428, build 13; target map rows 23, 79
     and 80). The first card is today's Readiness & Packets tab
-    (EditManuscriptForm.Readiness.vb): its description and its summary. The
-    third is the packets half (PacketsView, rows 81 to 83). The second is
+    (EditManuscriptForm.Readiness.vb): its description, its summary and Draft
+    Cover Letter... (CoverLetterView, row 89). The third is the packets half (PacketsView, rows 81 to 83). The second is
     today's Submission Readiness window (ManuscriptReadinessForm.vb)
     in its own order: the intro, the journal profile list and its buttons,
     the summary, the requirements, the selected requirement's details, and
@@ -30,6 +31,8 @@
         <TextBlock x:Name="TabSummary" Classes="readiness-text"
                    Text="{Binding TabSummary}"
                    AutomationProperties.LiveSetting="Polite" />
+        <!-- == Draft Cover Letter (#422, build 7, ASSISTCOVER): only while the AI assistant is on == -->
+        <letters:CoverLetterView x:Name="CoverLetter" DataContext="{Binding CoverLetter}" />
       </StackPanel>
     </Border>
 

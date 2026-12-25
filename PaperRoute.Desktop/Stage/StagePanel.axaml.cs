@@ -157,7 +157,7 @@ public partial class StagePanel : UserControl
 
         // The input an adapter's part names as where a person begins, when it
         // is not the first one (ASSISTBASE: the box to paste in).
-        if (InputHost.GetVisualDescendants().OfType<Control>().FirstOrDefault(input => input.Classes.Contains("stage-first") && input is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true }) is { } first)
+        if (NamedFirst(InputHost) is { } first)
         {
             return first;
         }
@@ -171,12 +171,17 @@ public partial class StagePanel : UserControl
         return FocusManager.FindFirstFocusableElement(InputHost) as Control;
     }
 
+    // The input a part of the adapter's names as where a person begins.
+    private static Control? NamedFirst(ContentControl host) =>
+        host.GetVisualDescendants().OfType<Control>().FirstOrDefault(input => input.Classes.Contains("stage-first") && input is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true });
+
     // The row a row action came from, else the first row that can be used,
-    // else the first; Close when a run found none.
+    // else the first; with no row, the input the extra part names (ASSISTCOVER:
+    // the letter to edit), and Close when a run found none.
     private Control? ReviewPlace()
     {
         UpdateLayout();
-        return RowOf(ReviewList, _panel?.ReturnRow) ?? Usable(ApplyButton) ?? CloseReviewButton;
+        return RowOf(ReviewList, _panel?.ReturnRow) ?? NamedFirst(ExtraHost) ?? Usable(ApplyButton) ?? CloseReviewButton;
     }
 
     private static Control? RowOf(StageUseList list, UseRow? wanted)

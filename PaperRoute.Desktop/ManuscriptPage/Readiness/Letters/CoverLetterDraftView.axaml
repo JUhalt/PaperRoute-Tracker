@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ad="using:PaperRoute.ViewModels.Stage.Adapters"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Readiness.Letters.CoverLetterDraftView"
+             x:DataType="ad:CoverLetterDraft"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
+  <!--
+    The letter of Draft Cover Letter (#422, build 7, ASSISTCOVER): 1.0.x's
+    second step (Forms\CoverLetterForm.vb): who drafted it, the letter to
+    edit, and Copy and Save As.... Draft Again and Close are the panel's.
+  -->
+  <StackPanel Classes="stage-part">
+    <TextBlock x:Name="LetterIntro" Classes="stage-label" Text="{Binding Intro}" />
+    <TextBox x:Name="LetterBox" Classes="stage-letter stage-first"
+             Text="{Binding Text, Mode=TwoWay}"
+             AcceptsReturn="True" AcceptsTab="False" TextWrapping="Wrap"
+             AutomationProperties.Name="{x:Static ad:CoverLetterDraft.BoxName}"
+             AutomationProperties.HelpText="{Binding Intro}"
+             AutomationProperties.AutomationId="CoverLetter.Letter" />
+    <WrapPanel Classes="stage-buttons">
+      <Button x:Name="CopyLetter" Classes="primary"
+              Content="{x:Static ad:CoverLetterDraft.CopyLabel}"
+              Command="{Binding CopyCommand}"
+              AutomationProperties.Name="{x:Static ad:CoverLetterDraft.CopyName}"
+              AutomationProperties.AutomationId="CoverLetter.Copy" />
+      <Button x:Name="SaveLetter"
+              Content="{x:Static ad:CoverLetterDraft.SaveLabel}"
+              Command="{Binding SaveCommand}"
+              AutomationProperties.Name="{x:Static ad:CoverLetterDraft.SaveName}"
+              AutomationProperties.AutomationId="CoverLetter.Save" />
+    </WrapPanel>
+  </StackPanel>
+</UserControl>

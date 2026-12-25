@@ -399,6 +399,42 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
     public Task<string?> ChooseSpreadsheetFileAsync() =>
         ChooseFileToImportAsync(ViewModels.ImportExport.SpreadsheetImportSource.PickerTitle, ViewModels.ImportExport.SpreadsheetImportSource.PickerTypes);
 
+    // == Draft Cover Letter: Save As...'s save picker (#422, build 7, ASSISTCOVER) ==
+
+    // The system's save picker, which asks before it replaces a file, with
+    // 1.0.x's title, two types and name (CoverLetterForm.vb, SaveLetter).
+    public async Task<string?> ChooseCoverLetterFileAsync(string suggestedName)
+    {
+        if (!Owner.IsVisible)
+        {
+            return null;
+        }
+
+        Avalonia.Platform.Storage.IStorageFile? file = await KeyboardReturn.Of(Owner).SaveFileAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+        {
+            Title = ViewModels.Stage.Adapters.CoverLetterDraft.PickerTitle,
+            SuggestedFileName = suggestedName,
+            DefaultExtension = "txt",
+            FileTypeChoices =
+            [
+                new Avalonia.Platform.Storage.FilePickerFileType(ViewModels.Stage.Adapters.CoverLetterDraft.TextType)
+                {
+                    Patterns = ["*.txt"],
+                    AppleUniformTypeIdentifiers = ["public.plain-text"],
+                    MimeTypes = ["text/plain"],
+                },
+                new Avalonia.Platform.Storage.FilePickerFileType(ViewModels.Stage.Adapters.CoverLetterDraft.MarkdownType)
+                {
+                    Patterns = ["*.md"],
+                    AppleUniformTypeIdentifiers = ["net.daringfireball.markdown"],
+                    MimeTypes = ["text/markdown"],
+                },
+            ],
+            ShowOverwritePrompt = true,
+        });
+        return file is null ? null : Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(file);
+    }
+
     private async Task<string?> ChooseFileToImportAsync(string title, IReadOnlyList<(string Name, IReadOnlyList<string> Patterns)> types)
     {
         if (!Owner.IsVisible)
