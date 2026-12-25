@@ -12,6 +12,7 @@ public partial class RestoreConfirmationWindow : Window
     public RestoreConfirmationWindow()
     {
         InitializeComponent();
+        Shell.AccessKeyLetters.Follow(this);
         View.Answered += (_, yes) => Close(yes);
     }
 

@@ -28,9 +28,10 @@ using PaperRoute.ViewModels.Startup;
 namespace PaperRoute.Desktop.Tests.Dialogs;
 
 // The keys of every window and question that is still a window of its own
-// (#435, build 20, SMALLGAPS; row 56 of the target map), as the old dialogs
+// (#435, build 20, SMALLGAPS; item 56 of the migration plan), as the old dialogs
 // had them: every button has an access key, unique in its window and pressed
-// by Alt with its letter, and is named without the mark; one button is
+// by Alt with its letter (on a Mac too, where Option with a letter types
+// another character), and is named without the mark; one button is
 // Enter's, never one that deletes, discards or restores; one is Esc's.
 //
 // A window where a word is typed first (DELETE, RESTORE) has no button for
@@ -197,7 +198,9 @@ public sealed partial class DialogKeysTests : StorageCheckedTests
             return (found, keys);
         });
 
-        foreach ((string name, char letter) in press)
+        // The character comes with the key as a PC's keyboard sends it, and
+        // as a Mac's does, where Option with a letter types another one.
+        foreach (((string name, char letter), string symbol) in press.SelectMany(key => new[] { (key, char.ToLowerInvariant(key.Letter).ToString()), (key, "\u2202") }))
         {
             string? pressed = Headless.Run(() =>
             {
@@ -212,7 +215,7 @@ public sealed partial class DialogKeysTests : StorageCheckedTests
                 string? clicked = null;
                 window.AddHandler(Button.ClickEvent, (_, e) => clicked ??= (e.Source as Button)?.Name ?? NameOf(e.Source as Button), RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
                 window.KeyPress(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
-                window.KeyPress(Enum.Parse<Key>(letter.ToString()), RawInputModifiers.Alt, Enum.Parse<PhysicalKey>(letter.ToString()), char.ToLowerInvariant(letter).ToString());
+                window.KeyPress(Enum.Parse<Key>(letter.ToString()), RawInputModifiers.Alt, Enum.Parse<PhysicalKey>(letter.ToString()), symbol);
                 Dispatcher.UIThread.RunJobs();
                 if (buttons.Count > 0 && answer is { IsCompletedSuccessfully: true, Result: int chosen })
                 {
@@ -226,7 +229,7 @@ public sealed partial class DialogKeysTests : StorageCheckedTests
             });
             if (pressed != name)
             {
-                problems.Add($"{where}: Alt+{letter} pressed {pressed ?? "nothing"}, not {name}.");
+                problems.Add($"{where}: Alt+{letter}, typing {symbol}, pressed {pressed ?? "nothing"}, not {name}.");
             }
         }
 

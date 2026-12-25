@@ -106,6 +106,30 @@ public sealed class ViewRouteTests : StorageCheckedTests
             string.Join(Environment.NewLine, steps));
     }
 
+    // The section comes back scrolled as far as it was, not at its top.
+    [TestMethod]
+    public void TheSectionComesBackScrolledAsItWas()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = Submitted(session);
+        (double before, double route, double after) = Headless.Run(() =>
+        {
+            using PageWindow window = PageWindow.Show(session, paper.Id);
+            ScrollViewer scroll = window.Part<ScrollViewer>("SectionScroll");
+            scroll.Offset = new Avalonia.Vector(0, 200);
+            Dispatcher.UIThread.RunJobs();
+            double from = scroll.Offset.Y;
+            window.Click(window.Part<Button>("ViewRoute"));
+            double shown = scroll.Offset.Y;
+            window.Press(Key.Escape);
+            return (from, shown, scroll.Offset.Y);
+        });
+
+        Assert.IsGreaterThan(0, before, "The Overview is long enough to scroll.");
+        Assert.AreEqual(0, route, "The Route shows from its top.");
+        Assert.AreEqual(before, after);
+    }
+
     // By the keyboard alone, and from another section: Enter on the button
     // opens, Esc comes back to the button; Close Route does as Esc.
     [TestMethod]
