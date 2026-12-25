@@ -914,7 +914,7 @@ Public Class PersistenceTests
     ' manuscripts.json held open by another program for the whole load, on
     ' every system (core stage 2, design d2 5.3): the load stops with
     ' StorageFileInUseException and changes nothing, the rule
-    ' PersistenceSharingTests holds in PaperRoute.Tests on Windows. On Linux
+    ' PersistenceSharingTests holds on Windows. On Linux
     ' and macOS .NET's FileShare.None is an advisory flock, and the loader's
     ' open fails with an IOException whose HResult is the errno EWOULDBLOCK;
     ' StorageFile.IsSharingViolation counts it as in use there too (the wave

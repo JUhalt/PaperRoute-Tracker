@@ -7,7 +7,7 @@ Imports ManuscriptPipeline.Services
 
 ' The key store asks the registered key protector, or the one it is handed,
 ' and keeps its file layout and its answers (core stage 2, step 8). The
-' DPAPI side is DpapiCompatibilityTests, in PaperRoute.Tests.
+' DPAPI side is DpapiCompatibilityTests.
 <TestClass>
 Public Class ProtectedKeyStoreProtectorTests
 

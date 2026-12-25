@@ -20,8 +20,8 @@ Namespace Services
 
         Private ReadOnly _directory As String
 
-        ' The app's version text for the "Version:" line, from the app
-        ' (UpdateService.CurrentVersionText), read when a report is written.
+        ' The app's version text for the "Version:" line, from the app, read
+        ' when a report is written.
         Private ReadOnly _versionText As Func(Of String)
 
 

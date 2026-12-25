@@ -1229,7 +1229,7 @@ Public Class BackupRestoreTests
     ' through, or, given intoFolder, only the move into that folder. The
     ' moves that went through, the waits between tries and the waits with
     ' the library not in its place are recorded; no wait is slept. (The
-    ' copy in PaperRoute.Tests can also hold a file of the library once it
+    ' copy in BackupRestoreSharingTests can also hold a file of the library once it
     ' is set aside, which only Windows refuses to move.)
     Private NotInheritable Class BusyFolderRestoreService
         Inherits PortableRestoreService
