@@ -268,6 +268,33 @@ public sealed class LookupsViewTests : KeyStoreDoubleTests
         Assert.AreEqual(before, System.Text.Json.JsonSerializer.Serialize(ReadBack(record.Id)), "A lookup that was only looked at changed the record.");
     }
 
+    // Another manuscript opened while a panel is open: the panel goes, and
+    // the keyboard is not taken to its button on the page now shown.
+    [TestMethod]
+    public void AnotherManuscriptKeepsTheKeyboardFromTheLookupsButton()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript record = session.Manuscripts.Single(item => item.Metadata.Doi == Doi);
+        Manuscript other = session.Manuscripts.First(item => item.Id != record.Id);
+        Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, record, ThemeVariant.Light);
+            Button opener = window.Part<Button>("CrossrefButton");
+            opener.BringIntoView();
+            Settle();
+            window.Click(opener);
+            Settle();
+            Assert.IsTrue(Lookups(window).IsCrossrefOpen);
+            window.TitleBox.Focus(NavigationMethod.Tab);
+            Settle();
+            window.Go(new PageRequest(PageKey.Manuscript, other.Id, OverviewSection.SectionKey));
+            Settle();
+            Assert.IsFalse(Lookups(window).IsCrossrefOpen);
+            Assert.AreNotSame(window.Part<Button>("CrossrefButton"), window.Focused, "The keyboard went to the lookup's button.");
+            return true;
+        });
+    }
+
     // The item's four surfaces of the catalog, as the sweeps show them: each
     // opens with its panel in view, its Run button before the lookup and the
     // list of what was found after it.

@@ -11,7 +11,8 @@ namespace PaperRoute.Desktop.ManuscriptPage.Overview.Lookups;
 // build 7's design, 6.7): into the panel when its button opens it, or is
 // pressed again while it is open; and back to that button when the panel
 // closes, whether it was applied, cancelled or left with Esc. A panel closed
-// because its page was left is out of sight, and the keyboard stays where it is.
+// because another manuscript is shown, or because the other lookup opened,
+// leaves the keyboard where it is.
 internal sealed class LookupKeyboard
 {
     private readonly Control _host;
@@ -93,14 +94,15 @@ internal sealed class LookupKeyboard
 
     private void OnClosed(object? sender, StageSlotClosedEventArgs e)
     {
-        if (e.OpenedBy != _openerName)
+        if (e.OpenedBy != _openerName || _lookups is not { GivesTheKeyboardBack: true } lookups)
         {
             return;
         }
 
         Dispatcher.UIThread.Post(() =>
         {
-            if (_host.IsEffectivelyVisible && _opener.IsEffectivelyVisible && _opener.IsEffectivelyEnabled)
+            // The other lookup's panel took its place, and the keyboard.
+            if (lookups.Slot is { IsOpen: false } && _host.IsEffectivelyVisible && _opener.IsEffectivelyVisible && _opener.IsEffectivelyEnabled)
             {
                 _opener.BringIntoView();
                 _opener.Focus(NavigationMethod.Tab);

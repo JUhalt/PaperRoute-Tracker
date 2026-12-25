@@ -42,7 +42,11 @@ internal sealed class LookupsTestPage
         Lookups.JournalsSource = () => Journals;
         Lookups.WaitTicker = Wait;
         Lookups.Slot!.Ticker = new ManualTicker();
-        Lookups.Slot.Closed += (_, e) => ClosedBy.Add(e.OpenedBy);
+        Lookups.Slot.Closed += (_, e) =>
+        {
+            ClosedBy.Add(e.OpenedBy);
+            KeyboardGivenBack.Add(Lookups.GivesTheKeyboardBack);
+        };
         Lookups.PanelFocusRequested += (_, _) => PanelFocusAsked++;
     }
 
@@ -61,6 +65,9 @@ internal sealed class LookupsTestPage
     public ShortlistInteractions Questions { get; } = new();
 
     public List<string> ClosedBy { get; } = [];
+
+    // For each panel closed, whether its button gets the keyboard.
+    public List<bool> KeyboardGivenBack { get; } = [];
 
     public int PanelFocusAsked { get; private set; }
 
