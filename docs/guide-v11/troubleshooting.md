@@ -14,6 +14,8 @@ A window names the file it could not read. Your files are still there, and Paper
 - **Restore From Backup...** opens a backup you choose, after showing when the backup was made and what it holds.
 - **Copy Details** copies what a bug report needs, and **Open Data Folder** opens the folder with your library.
 
+**Enter** and **Esc** choose **Close**, which changes nothing. You can also hold **Alt** (**Option** on a Mac) and press a button's underlined letter: **U**, **R**, **D** and **F** for the four above, **G** for the link to this guide, and **C** for **Close** (**O** once it reads **Open PaperRoute**).
+
 After either of the first two, the window says what it did and **Close** reads **Open PaperRoute**: choose it to go on with the library that is now in place. The file that could not be read is kept. The previous save keeps it in the `recovery` folder of the `data` folder, with `corrupt` in its name. A restore keeps the files it replaced as a ZIP in the `backups` folder there, with a name that starts with `PaperRoute_PreRestore`. If a backup cannot be used, the window says so and your files stay as they were.
 
 If the previous save can be read, PaperRoute often opens it by itself, with no window. A notice at the bottom of the main window then says so, and says where the file it could not read was kept. It stays until you choose **Dismiss**. Check your most recent changes before you go on: what you changed in the last save is not there.
@@ -26,7 +28,7 @@ The same message can come while you work. It then covers the main window until y
 
 ### PaperRoute ran into a problem
 
-A window says so and keeps what you were doing. **Keep Working** goes back, so that you can save. **Close PaperRoute** closes it, and asks about unsaved changes first. **Copy Details** copies the report, and **Open Log Folder** opens the folder it is kept in. The report stays on this computer; nothing is sent.
+A window says so and keeps what you were doing. **Keep Working** goes back, so that you can save. **Close PaperRoute** closes it, and asks about unsaved changes first. **Copy Details** copies the report, and **Open Log Folder** opens the folder it is kept in. The report stays on this computer; nothing is sent. **Enter** and **Esc** choose **Keep Working**. With **Alt** (**Option** on a Mac) held, the letters are **K**, **C**, **D** and **F**, in the order above.
 
 ### Your changes were not saved
 

@@ -29,10 +29,20 @@ The numbers on the number pad work too. While the keyboard is in Help, **Ctrl+F*
 - The menu key, or **Shift+F10**, opens the menu of the card, author, deadline, shortlisted journal or tag you are on.
 - On the Board, **Enter** or **Space** on a card's title opens the manuscript.
 - In the tables of the Library and Insights, **Up** and **Down** choose a row, and **Enter** opens it.
+- In the Library's table, **Ctrl+C** (**Command-C** on a Mac) copies the row you are on.
+- On a manuscript's page, **Esc** closes the Route that **View Route** opened, and goes back to where you were.
 - In a manuscript's **Authors**, **Alt+Up** and **Alt+Down** (**Option** on a Mac) move the author you are on.
 - In a manuscript's tag box, **Enter**, a comma or a semicolon adds the tag, and **Backspace** in the empty box removes the last one. On a tag, **Delete** removes it.
 - In Settings, **Ctrl+Tab** and **Ctrl+Shift+Tab** go to the next tab and the one before.
 - The list on the Deadlines page has keys of its own: see [Deadlines](deadlines.md#keyboard).
+
+### In a window that asks something
+
+Some questions and messages open in a window of their own, such as the question about unsaved changes and **PaperRoute ran into a problem**.
+
+- **Enter** chooses the button that is safe to choose, unless you moved to another button. It never deletes anything or drops changes. Where you type a word first, as to delete a manuscript, **Enter** does nothing in the box.
+- **Esc** chooses the button that changes nothing.
+- Each button has a letter of its own: hold **Alt** (**Option** on a Mac), and the letter is underlined; press it to choose the button.
 
 ### On a Mac: the menu bar
 
@@ -40,7 +50,7 @@ On a Mac, the menu bar at the top of the screen has the window's commands, with 
 
 - **PaperRoute Tracker** has **About PaperRoute Tracker** and **Settings...** (**Command-Comma**), and after them macOS's own items, **Quit** among them.
 - **File** has **Save** (**Command-S**), **Work Offline**, **Online Services...** and **Close Window** (**Command-W**). Closing the window closes PaperRoute, as the window's red button does.
-- **Edit** has **Undo** (**Command-Z**), **Redo** (**Shift-Command-Z**), **Cut** (**Command-X**), **Copy** (**Command-C**), **Paste** (**Command-V**) and **Select All** (**Command-A**) for the box you are typing in, and **Search the board** (**Command-F**). While the keyboard is in Help's topic, **Copy** copies what is selected there, or the whole topic.
+- **Edit** has **Undo** (**Command-Z**), **Redo** (**Shift-Command-Z**), **Cut** (**Command-X**), **Copy** (**Command-C**), **Paste** (**Command-V**) and **Select All** (**Command-A**) for the box you are typing in, and **Search the board** (**Command-F**). While the keyboard is in Help's topic, **Copy** copies what is selected there, or the whole topic. While it is on a row of the Library's table, **Copy** copies that row.
 - **View** has **Collapse navigation**, which reads **Expand navigation** while the rail is collapsed.
 - **Go** has **Back** (**Command-[**), **Forward** (**Command-]**) and the six pages with their keys.
 - **Window** has **Minimize** (**Command-M**), **Zoom** and the window itself.

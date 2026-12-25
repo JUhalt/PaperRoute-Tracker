@@ -19,6 +19,10 @@ public sealed partial class DeleteManuscriptViewModel : ObservableObject
     public const string DeleteText = "Delete Manuscript";
     public const string CancelText = "Cancel";
 
+    // The buttons' labels, their access keys marked.
+    public const string DeleteLabel = "_" + DeleteText;
+    public const string CancelLabel = "_" + CancelText;
+
     // The one word that turns Delete Manuscript on.
     public const string Word = "DELETE";
 
