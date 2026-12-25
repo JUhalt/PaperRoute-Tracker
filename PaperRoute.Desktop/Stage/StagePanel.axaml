@@ -207,7 +207,7 @@
           <Button x:Name="ApplyButton" Classes="primary"
                   Content="{Binding ApplyLabel}"
                   Command="{Binding ApplyCommand}"
-                  IsVisible="{Binding HasRows}"
+                  IsVisible="{Binding IsApplyShown}"
                   AutomationProperties.AutomationId="Stage.Apply" />
           <ItemsControl x:Name="ReviewActions" ItemsSource="{Binding Review.Actions}"
                         IsVisible="{Binding !!Review.Actions.Count, FallbackValue=False}"

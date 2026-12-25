@@ -50,6 +50,13 @@ public sealed class StageReview
     // offered to try again even when it found no row.
     public bool EndedEarly { get; init; }
 
+    // The adapter's apply does something with no row checked, and with no
+    // row at all, so Apply shows and can be pressed whatever is checked
+    // (Look Up Facts, #431: Save marks the facts found again as checked
+    // today, JournalFactsForm.vb:395-400, 429-441). False for every other
+    // surface, whose apply needs a checked row.
+    public bool AppliesWithNothingChecked { get; init; }
+
     public IEnumerable<UseRow> CheckedRows => Rows.Where(row => row.IsChecked);
 
     // The live summary line for the rows as they are checked now
