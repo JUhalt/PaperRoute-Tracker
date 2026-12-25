@@ -287,6 +287,11 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Stage/AuthorInstructions", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.AuthorInstructionsSurfaces.Review) { State = "review", Height = Journals.AuthorInstructionsSurfaces.ReviewHeight },
         new TargetSurface("Stage/BeforeSending", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.AuthorInstructionsSurfaces.Asking) { State = "asking", Height = 840 },
 
+        // (build 7, ASSISTLETTERS) Read Decision Letter in the Editorial History: before the start, its review, and its decision step; tall, so the panel in its tab is in sight.
+        new TargetSurface("Stage/DecisionLetter", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Assistant.AssistantSurfaces.LetterBefore) { State = "before", Height = 900 },
+        new TargetSurface("Stage/DecisionLetter", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Assistant.AssistantSurfaces.LetterReview) { State = "review", Height = ManuscriptPage.Submissions.Assistant.AssistantSurfaces.ReviewHeight },
+        new TargetSurface("Stage/DecisionLetter", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Assistant.AssistantSurfaces.LetterDecision) { State = "decision", Height = 1100 },
+
         // (build 15, LIBORCID) The ORCID public-profile import beside the selected author in the Library's Authors & Affiliations: before the start, and its review.
         new TargetSurface("Stage/OrcidImport", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), Library.OrcidSurfaces.Before) { State = "before", Height = 840 },
         new TargetSurface("Stage/OrcidImport", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), Library.OrcidSurfaces.Review) { State = "review", Height = 840 },

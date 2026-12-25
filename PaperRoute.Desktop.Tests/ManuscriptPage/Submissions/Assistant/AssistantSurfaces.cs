@@ -1,0 +1,125 @@
+using Avalonia.Controls;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using ManuscriptPipeline.Models;
+using ManuscriptPipeline.Services;
+using PaperRoute.Desktop.ManuscriptPage;
+using PaperRoute.Desktop.ManuscriptPage.Submissions.Assistant;
+using PaperRoute.Desktop.Tests.Board;
+using PaperRoute.Desktop.Tests.Journals;
+using PaperRoute.Desktop.Tests.ManuscriptPage.Submissions.Responses;
+using PaperRoute.Desktop.Tests.Stage;
+using PaperRoute.ViewModels;
+using PaperRoute.ViewModels.ManuscriptPage;
+using PaperRoute.ViewModels.ManuscriptPage.Submissions;
+using PaperRoute.ViewModels.ManuscriptPage.Submissions.Assistant;
+using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Shell;
+using PaperRoute.ViewModels.Stage;
+using PaperRoute.ViewModels.Stage.Adapters;
+
+namespace PaperRoute.Desktop.Tests.ManuscriptPage.Submissions.Assistant;
+
+// The Submissions section's assistant panels as the surface catalog makes
+// them (#422, build 7, ASSISTLETTERS), at the example's first Pipeline
+// manuscript whose latest submission has reviewer comments: Read Decision
+// Letter before Read Letter, with the letter's proposals, and in its decision
+// step. The assistant is a server at an address of the documentation's own
+// that needs no key, and the test's own assistant answers for it: no key
+// store is read, nothing is sent and nothing is saved.
+internal static class AssistantSurfaces
+{
+    // The whole of a review: what was read, the rows, the row edited.
+    public const double ReviewHeight = 1500;
+
+    public static ManuscriptPageView LetterBefore(ILibrarySession? session)
+    {
+        (ManuscriptEditorViewModel page, SubmissionsSection section) = Open(session);
+        OpenLetter(section);
+        return View(page);
+    }
+
+    public static ManuscriptPageView LetterReview(ILibrarySession? session) => View(Reviewed(session).Page);
+
+    public static ManuscriptPageView LetterDecision(ILibrarySession? session)
+    {
+        (ManuscriptEditorViewModel page, SubmissionsSection section) = Reviewed(session);
+        section.Decisions.Letter.Panel!.ApplyCommand.Execute(null);
+        return section.Decisions.Editor is { HasBanner: true }
+            ? View(page)
+            : throw new InvalidOperationException("Stage/DecisionLetter: the decision step did not open.");
+    }
+
+    private static (ManuscriptEditorViewModel Page, SubmissionsSection Section) Reviewed(ILibrarySession? session)
+    {
+        (ManuscriptEditorViewModel page, SubmissionsSection section) = Open(session);
+        OpenLetter(section);
+        Run(section.Decisions.Letter, "Stage/DecisionLetter");
+        return (page, section);
+    }
+
+    private static void OpenLetter(SubmissionsSection section)
+    {
+        section.Decisions.Letter.Source = () => Answering(LetterText.Answer);
+        section.Decisions.ReadLetterCommand.Execute(null);
+        if (section.Decisions.Letter.Panel is not { Adapter: DecisionLetterStage stage })
+        {
+            throw new InvalidOperationException("Stage/DecisionLetter: the panel did not open: " + section.Decisions.WhyNoReadLetter);
+        }
+
+        stage.Input.Text = LetterText.Letter;
+    }
+
+    // Run to the review, answering Before Sending with Send.
+    private static void Run(AssistantPlace place, string surface)
+    {
+        StageViewModel panel = place.Panel!;
+        panel.RunCommand.Execute(null);
+        if (!BoardWindow.WaitFor(() => panel.Step == StageStep.Consent, StageMachineTests.Limit))
+        {
+            throw new InvalidOperationException(surface + ": the panel does not ask before it sends: " + panel.StatusLine);
+        }
+
+        panel.SendCommand.Execute(null);
+        if (!BoardWindow.WaitFor(() => panel.Step == StageStep.Review, StageMachineTests.Limit))
+        {
+            throw new InvalidOperationException(surface + ": the run did not reach its review: " + panel.StatusLine);
+        }
+    }
+
+    internal static FakeAssistant Answering(string text) => new()
+    {
+        ProviderName = "OpenAI-compatible server",
+        Model = "example-model",
+        Answer = _ => Task.FromResult(new AssistantReply { Text = text, ProviderName = "OpenAI-compatible server", Model = "example-model" }),
+    };
+
+    // The page, once loaded, with its open panel or editor scrolled into view.
+    private static ManuscriptPageView View(ManuscriptEditorViewModel page)
+    {
+        var view = new ManuscriptPageView { DataContext = page };
+        view.Loaded += (_, _) =>
+        {
+            Dispatcher.UIThread.Post(Scroll, DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(Scroll, DispatcherPriority.ContextIdle);
+        };
+        return view;
+
+        void Scroll()
+        {
+            view.UpdateLayout();
+            view.GetVisualDescendants().OfType<AssistantPanel>().FirstOrDefault(panel => panel.IsEffectivelyVisible)?.BringIntoView();
+        }
+    }
+
+    private static (ManuscriptEditorViewModel Page, SubmissionsSection Section) Open(ILibrarySession? session)
+    {
+        AuthorInstructionsSurfaces.TurnOn((session ?? throw new InvalidOperationException("The manuscript page needs a library.")).Settings);
+        ShellViewModel shell = App.CreateShell(session);
+        Manuscript paper = ResponsesSurfaces.WithComments(session);
+        ManuscriptEditorViewModel page = ManuscriptEditorViewModel.ForShell(
+            (shell.Navigator as Navigator ?? throw new InvalidOperationException("The shell's navigator is not the app's.")).Services);
+        page.Shown(new PageRequest(PageKey.Manuscript, paper.Id, SubmissionsSection.SectionKey));
+        return (page, page.Sections.OfType<SubmissionsSection>().Single());
+    }
+}

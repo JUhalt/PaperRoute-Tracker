@@ -535,7 +535,23 @@ public sealed partial class ReviewerResponsesList : ObservableObject
         }
 
         CloseEditor();
-        if (!editor.IsEdit && _filter.Status is not null)
+        if (editor.IsEdit)
+        {
+            Select(keptId);
+        }
+        else
+        {
+            ShowAdded(keptId);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    // A comment added: under All statuses, selected, with the keyboard on it;
+    // the first of those added from a decision letter too (#422).
+    internal void ShowAdded(Guid id)
+    {
+        if (_filter.Status is not null)
         {
             _filter = ResponseTexts.Filters[0];
             OnPropertyChanged(nameof(SelectedFilter));
@@ -543,13 +559,17 @@ public sealed partial class ReviewerResponsesList : ObservableObject
             Refresh();
         }
 
-        if (_rows.TryGetValue(keptId, out ResponseRow? row))
+        Select(id);
+    }
+
+    private void Select(Guid id)
+    {
+        if (_rows.TryGetValue(id, out ResponseRow? row))
         {
             SelectedRow = row;
         }
 
         RequestFocus(ResponsesFocus.List);
-        return Task.CompletedTask;
     }
 
     // The editor's Cancel: nothing is kept; the keyboard goes back.

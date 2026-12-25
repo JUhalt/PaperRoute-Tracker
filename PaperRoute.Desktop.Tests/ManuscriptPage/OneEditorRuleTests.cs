@@ -70,7 +70,7 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
 
     // The lookups' panels over the page: they stay beside an editor, and
     // apply nothing while one is open (ManuscriptCopyDoor; tested below).
-    private static readonly string[] s_lookups = ["OverviewLookups.CrossrefPanel", "OverviewLookups.FindJournalsPanel"];
+    private static readonly string[] s_lookups = ["OverviewLookups.CrossrefPanel", "OverviewLookups.FindJournalsPanel", "AssistantPlace.Panel"];
 
     // A panel with nothing to type, which reads the saved record alone.
     private static readonly string[] s_reads = ["RouteSection.Report"];
@@ -88,7 +88,7 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
         [typeof(AuthorRow)] = new() { ["Edit"] = "EditHint", ["MoveUp"] = "WhyOff", ["MoveDown"] = "WhyOff", ["Remove"] = "WhyOff" },
         [typeof(VersionsSection)] = new() { ["AddVersion"] = "WhyOff", ["EditDetails"] = "WhyOff", ["SetCurrent"] = "WhyOff", ["DeleteVersion"] = "WhyOff" },
         [typeof(SubmissionsSection)] = new() { ["Record"] = "WhyOff", ["Edit"] = "WhyOff", ["Delete"] = "WhyOff", ["EditDeadline"] = "DeadlineHint" },
-        [typeof(DecisionsList)] = new() { ["Add"] = "WhyOff", ["Edit"] = "WhyOff", ["Delete"] = "WhyOff" },
+        [typeof(DecisionsList)] = new() { ["Add"] = "WhyOff", ["Edit"] = "WhyOff", ["Delete"] = "WhyOff", ["ReadLetter"] = "WhyNoReadLetter" },
         [typeof(ReviewerResponsesList)] = new() { ["Add"] = "WhyOff", ["Edit"] = "WhyOff", ["Remove"] = "WhyOff", ["MoveUp"] = "WhyOff", ["MoveDown"] = "WhyOff" },
         [typeof(CorrespondenceList)] = new() { ["Add"] = "WhyOff", ["Edit"] = "WhyOff", ["Remove"] = "WhyOff", ["LinkFiles"] = "WhyOff", ["CopyFiles"] = "WhyOff" },
         [typeof(ReadinessSection)] = new()

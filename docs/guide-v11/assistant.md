@@ -40,8 +40,32 @@ Each requirement says what PaperRoute found when it checked it against your text
 
 Only those in the text start checked. **Read Again** goes back to your text, and **Cancel**, or **Esc**, closes the panel and adds nothing. The assistant can be wrong and can miss requirements, including ones on other pages, so read the journal's instructions too.
 
+<!-- == Read Decision Letter and Suggest a Starting Point (#422, build 7, ASSISTLETTERS) == -->
+
+### Read a decision letter
+
+When a journal's decision arrives, the assistant can read the letter you paste and fill in the decision, its dates and the reviewers' comments for you to check. Open the manuscript, choose **Submissions**, select the submission, and choose **Read Decision Letter...** under **+ Add Decision** on **Editorial History**.
+
+1. Paste the letter into **Paste the decision letter**. One reading takes up to 60,000 characters, so paste a very long letter in parts, such as one reviewer at a time.
+2. Choose **Read Letter**, and answer **Before Sending** if it asks.
+3. Look at what the assistant read: the decision and the sentence it comes from, the letter's date, and the revision deadline. The dates are worked out on your computer from what the letter says. Set the **Revision round** these comments belong to.
+4. Check the comments in the list. **Space** checks or clears the selected one, and the arrow keys move. Under the list you can correct the **Reviewer** and the comment itself, over the letter with the comment's words selected. **Enter** in the **Reviewer** box goes back to the list, and **Esc** takes back what you just typed in a box.
+5. Choose **Add Decision...**; the button says how many comments go with it. The decision's form opens, filled in from the letter, with **What the decision letter says** over it. Nothing is added yet. If the letter does not state its decision plainly, you choose it. A deadline the letter gives as a period, such as 60 days, moves with the decision date when you correct it, until you set a deadline yourself. The letter itself is in the notes.
+6. Choose **Add Decision** in the form. The decision and the checked comments are added together, or neither is, and **Reviewer Responses** opens at the first comment. **Cancel** goes back to the comments, with every change you made there.
+7. Choose the page's **Save** to keep them; **Discard** drops them.
+
+Each comment says what PaperRoute found when it looked for it in your letter:
+
+- **In the letter**: its words are there.
+- **Not found in the letter: check it**: it may be invented or reworded. Compare it with the letter before you check it.
+- **Already in the matrix**: the submission has this comment from this reviewer.
+
+Only those in the letter and not yet recorded start checked. **Read Again** goes back to your letter, and **Cancel**, or **Esc**, closes the panel and adds nothing. The panel stays with its submission: it is not shown under another one, and saving or discarding the page's changes leaves it open. PaperRoute does not ask about it when you leave the page, as nothing in it is in your library yet.
+
+<!-- == end of ASSISTLETTERS == -->
+
 ### What is never sent
 
-Only the text you see in **What will be sent** goes, and it goes only to the service you chose. Your notes, your files, author names, and the rest of your library are never sent. For author instructions, that includes the journal's own record: not its name, not its notes, and not the requirements you already have.
+Only the text you see in **What will be sent** goes, and it goes only to the service you chose. PaperRoute adds nothing from your library to it: not your notes, your files, author names, or anything else you did not put there. The text itself can name people: a decision letter often names you, the editor and your manuscript, and it goes as you paste it. Take out anything you do not want to send first. For author instructions, that includes the journal's own record: not its name, not its notes, and not the requirements you already have.
 
 Your key goes only to its own service, with the request. PaperRoute never shows it, and it is not in the text that is sent, in backups, in exports, or in Diagnostics.

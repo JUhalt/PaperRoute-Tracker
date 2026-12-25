@@ -23,6 +23,8 @@ If you prepared a [submission packet](packets.md), record the submission from th
 4. If the journal asks for a revision by a certain day, check **Set deadline** and choose it. The deadline is then on the Deadlines page.
 5. Add notes if you want, choose **Add Decision**, then **Save** in the bar.
 
+With the optional AI assistant on, **Read Decision Letter...** under **+ Add Decision** fills in the decision, its dates and the reviewers' comments from the letter you paste, for you to check; [AI assistant](assistant.md) says how, and what is sent.
+
 What the decision does to the manuscript:
 
 | Decision | The manuscript's stage |

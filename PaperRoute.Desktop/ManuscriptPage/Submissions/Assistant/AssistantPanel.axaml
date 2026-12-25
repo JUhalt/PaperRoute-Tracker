@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:st="using:PaperRoute.ViewModels.Stage"
+             xmlns:adapters="using:PaperRoute.ViewModels.Stage.Adapters"
+             xmlns:stage="using:PaperRoute.Desktop.Stage"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Submissions.Assistant.AssistantPanel"
+             x:DataType="st:StageViewModel">
+  <!--
+    The place of one of the Submissions section's assistant panels (#422,
+    build 7, ASSISTLETTERS): the one Stage panel, with the data templates of
+    those panels' own parts. Read Decision Letter (DecisionLetterForm.vb)
+    brings its box to paste in, what it read above the comments, and the
+    selected comment over the letter.
+  -->
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="adapters:DecisionLetterInput">
+      <stage:DecisionLetterInputView />
+    </DataTemplate>
+    <DataTemplate DataType="adapters:LetterFindings">
+      <stage:LetterFindingsView />
+    </DataTemplate>
+    <DataTemplate DataType="adapters:ProposedComment">
+      <stage:ProposedCommentView />
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <stage:StagePanel x:Name="Panel" />
+</UserControl>
