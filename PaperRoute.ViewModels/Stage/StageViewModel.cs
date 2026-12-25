@@ -220,7 +220,7 @@ public sealed partial class StageViewModel : ObservableObject
 
     private bool ReviewShown => IsOpen && Step is StageStep.Review or StageStep.Applying && Review is not null;
 
-    private bool CanApply => ReviewShown && !IsSideRunning
+    private bool CanApply => ReviewShown && (!IsSideRunning || _adapter.AppliesDuringSideRun)
         && (CheckedCount > 0 || (HasRows && Texts.AppliesWithNoneChecked) || Review is { AppliesWithNothingChecked: true } || _adapter.AppliesWithNothingChecked);
 
     private bool CanSelect => ReviewShown && _adapter.Select is not null;
@@ -344,6 +344,7 @@ public sealed partial class StageViewModel : ObservableObject
             return;
         }
 
+        CancelSideRun(); // only an adapter that AppliesDuringSideRun has one here
         StageReview review = Review!;
         _ = WaitForChangeAsync(() => _adapter.ApplyAsync(review), closesWhenDone: true, row: null);
     }

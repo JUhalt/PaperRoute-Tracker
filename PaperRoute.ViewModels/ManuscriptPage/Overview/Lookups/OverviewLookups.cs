@@ -71,6 +71,10 @@ public sealed partial class OverviewLookups : ObservableObject
     // The view puts the keyboard into the open panel.
     public event EventHandler? PanelFocusRequested;
 
+    // A panel that closes gives the keyboard back to its button; not one that
+    // went because another manuscript is shown, whose own page has it.
+    public bool GivesTheKeyboardBack { get; private set; } = true;
+
     // The page's one place for a lookup's panel; null for a frame with no shell.
     public StageSlot? Slot { get; }
 
@@ -281,11 +285,23 @@ public sealed partial class OverviewLookups : ObservableObject
     }
 
     // Another manuscript, or none: the panel was opened for the one before.
+    // The same one changed: Crossref's review shows it as it is now.
     private void FollowTheCopy()
     {
-        if (Slot is { IsOpen: true } slot && (!_frame.IsLoaded || _frame.Copy.Working.Id != _openedFor))
+        if (Slot is not { Panel: { } panel } slot)
         {
+            return;
+        }
+
+        if (!_frame.IsLoaded || _frame.Copy.Working.Id != _openedFor)
+        {
+            GivesTheKeyboardBack = false;
             slot.Abandon();
+            GivesTheKeyboardBack = true;
+        }
+        else if (panel is { Step: StageStep.Review, Review: { } review, Adapter: CrossrefMetadataStage crossref })
+        {
+            crossref.FollowTheManuscript(review);
         }
     }
 

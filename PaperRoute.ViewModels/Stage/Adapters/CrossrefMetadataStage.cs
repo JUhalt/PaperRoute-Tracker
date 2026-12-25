@@ -82,6 +82,9 @@ public sealed class CrossrefMetadataStage : StageAdapter<string, CrossrefFound>
     private readonly ManuscriptCopyDoor _door;
     private readonly Func<IPublicationSource> _source;
 
+    // Which choices today's rule would check, for the manuscript as last read.
+    private bool[] _startedChecked = [];
+
     // source gives where the lookup asks: Crossref through the core's guarded
     // client under the DOI lookup's own switch, as today's window
     // (CrossrefLookupForm.vb:35); tests give a source of their own.
@@ -145,14 +148,47 @@ public sealed class CrossrefMetadataStage : StageAdapter<string, CrossrefFound>
     public override StageReview ReviewOf(CrossrefFound result)
     {
         ArgumentNullException.ThrowIfNull(result);
-        CrossrefMetadataSuggestion work = result.Work;
+        List<UseRow> rows = RowsOf(result.Work);
+        _startedChecked = [.. rows.Select(row => row.IsChecked)];
+        return new StageReview(result, rows, new CrossrefPreview(PreviewOf(result.Work))) { Line = MatchFound };
+    }
+
+    // The manuscript was edited, discarded or saved while the review is open;
+    // today's window held the page still. Each choice shows what the
+    // manuscript has now, and one that started checked because the
+    // manuscript had nothing there is unchecked once it has something, so a
+    // title typed meanwhile is not replaced unasked. A box is never checked here.
+    public void FollowTheManuscript(StageReview review)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+        if (review.Result is not CrossrefFound found || _door.Working.Id != _door.ManuscriptId)
+        {
+            return;
+        }
+
+        List<UseRow> now = RowsOf(found.Work);
+        for (int index = 0; index < now.Count; index++)
+        {
+            UseRow shown = review.Rows[index];
+            shown.ShowFacts(now[index].Facts);
+            if (_startedChecked[index] && !now[index].IsChecked)
+            {
+                shown.IsChecked = false;
+            }
+
+            _startedChecked[index] = now[index].IsChecked;
+        }
+    }
+
+    private List<UseRow> RowsOf(CrossrefMetadataSuggestion work)
+    {
         Manuscript now = _door.Working;
         ManuscriptMetadata metadata = now.Metadata ?? new ManuscriptMetadata();
         List<CrossrefAuthorSuggestion> authors = [.. (work.Authors ?? []).Where(author => author is not null)];
         int held = (now.Authors ?? []).Count(link => link is not null);
         int unknown = authors.Count(author => MatchOf(author) is null);
 
-        List<UseRow> rows =
+        return
         [
             Choice(CrossrefChoice.Doi, DoiChoice, true, DoiNormalizer.Normalize(work.Doi), metadata.Doi),
             Choice(CrossrefChoice.Title, TitleChoice,
@@ -168,7 +204,6 @@ public sealed class CrossrefMetadataStage : StageAdapter<string, CrossrefFound>
                 authors.Count == 0 ? string.Empty : Count(authors.Count, "author") + ", " + unknown.ToString(CultureInfo.CurrentCulture) + " new to your library",
                 held == 0 ? string.Empty : Count(held, "author")),
         ];
-        return new StageReview(result, rows, new CrossrefPreview(PreviewOf(work))) { Line = MatchFound };
     }
 
     private static UseRow Choice(CrossrefChoice choice, string label, bool startsChecked, string? found, string? now) =>

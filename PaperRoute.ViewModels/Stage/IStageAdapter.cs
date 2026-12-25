@@ -49,6 +49,12 @@ public interface IStageAdapter
     // when (OrcidLookupForm.vb:420-421, OrcidApplyService.vb:49-56).
     bool AppliesWithNothingChecked => false;
 
+    // == Find Journals (#422, build 7, FINDDOI) ==
+    // True for Find Journals alone: Add to Shortlist stays on while a
+    // journal's examples are read, as today (RefreshAddButton,
+    // JournalSuggestionsForm.vb:563-569), and pressing it gives them up.
+    bool AppliesDuringSideRun => false;
+
     // Null, or the select-all and select-none labels and filter (rule 14).
     SelectAction? Select { get; }
 

@@ -95,7 +95,7 @@ public sealed class UseRow : ObservableObject
         set => SetProperty(ref _isChecked, value && CanUse);
     }
 
-    public IReadOnlyList<RowFact> Facts { get; }
+    public IReadOnlyList<RowFact> Facts { get; private set; }
 
     // == What the row's view shows (StageUseList, ST5) ==
     // The facts in words, on one line that wraps: "Field: Volume  ·  Now: empty".
@@ -174,5 +174,27 @@ public sealed class UseRow : ObservableObject
         OnPropertyChanged(nameof(HasNote));
         OnPropertyChanged(nameof(Actions));
         OnPropertyChanged(nameof(HasPart));
+    }
+
+    // The row's facts read anew (FINDDOI: what the manuscript has now, edited
+    // while the review is open). The box and the text stay.
+    public void ShowFacts(IReadOnlyList<RowFact> facts)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        if (facts.Count > MostFacts)
+        {
+            throw new ArgumentException($"A review row shows at most {MostFacts} facts.", nameof(facts));
+        }
+
+        if (facts.SequenceEqual(Facts))
+        {
+            return;
+        }
+
+        Facts = facts;
+        OnPropertyChanged(nameof(Facts));
+        OnPropertyChanged(nameof(FactsLine));
+        OnPropertyChanged(nameof(HasFacts));
+        OnPropertyChanged(nameof(AutomationName));
     }
 }

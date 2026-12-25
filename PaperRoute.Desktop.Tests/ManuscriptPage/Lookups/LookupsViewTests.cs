@@ -221,19 +221,24 @@ public sealed class LookupsViewTests : KeyStoreDoubleTests
             lookups.JournalsSource = () => new FakeJournals();
 
             Button findJournals = window.Part<Button>("FindJournalsButton");
-            findJournals.BringIntoView();
-            Settle();
+            BringToTheMouse(window, findJournals);
             window.Click(findJournals);
             Settle();
             Assert.IsTrue(lookups.IsFindJournalsOpen);
+
+            // The whole panel is brought into view, down to its Search.
+            LookupPanel shown = window.Part<LookupPanel>("FindJournalsPanel");
+            Control search = shown.GetVisualDescendants().OfType<Control>().First(control => control.Name == "RunButton");
+            ScrollViewer scroller = shown.FindAncestorOfType<ScrollViewer>()!;
+            Avalonia.Point end = search.TranslatePoint(new Avalonia.Point(0, search.Bounds.Height), scroller)!.Value;
+            Assert.IsTrue(end.Y <= scroller.Bounds.Height + 1, $"Search ends at {end.Y} of {scroller.Bounds.Height}; the panel is {shown.Bounds.Height} tall.");
             window.Press(Key.Escape);
             Settle();
             Assert.IsFalse(lookups.Slot!.IsOpen, "Esc did not close the panel.");
             Assert.AreSame(findJournals, window.Focused, $"The keyboard is on {window.FocusedId}.");
 
             Button crossref = window.Part<Button>("CrossrefButton");
-            crossref.BringIntoView();
-            Settle();
+            BringToTheMouse(window, crossref);
             window.Click(crossref);
             Settle();
             StageViewModel model = lookups.Slot.Panel!;
@@ -266,6 +271,32 @@ public sealed class LookupsViewTests : KeyStoreDoubleTests
         });
 
         Assert.AreEqual(before, System.Text.Json.JsonSerializer.Serialize(ReadBack(record.Id)), "A lookup that was only looked at changed the record.");
+    }
+
+    // Another manuscript opened while a panel is open: the panel goes, and
+    // the keyboard is not taken to its button on the page now shown.
+    [TestMethod]
+    public void AnotherManuscriptKeepsTheKeyboardFromTheLookupsButton()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript record = session.Manuscripts.Single(item => item.Metadata.Doi == Doi);
+        Manuscript other = session.Manuscripts.First(item => item.Id != record.Id);
+        Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, record, ThemeVariant.Light);
+            Button opener = window.Part<Button>("CrossrefButton");
+            BringToTheMouse(window, opener);
+            window.Click(opener);
+            Settle();
+            Assert.IsTrue(Lookups(window).IsCrossrefOpen);
+            window.TitleBox.Focus(NavigationMethod.Tab);
+            Settle();
+            window.Go(new PageRequest(PageKey.Manuscript, other.Id, OverviewSection.SectionKey));
+            Settle();
+            Assert.IsFalse(Lookups(window).IsCrossrefOpen);
+            Assert.AreNotSame(window.Part<Button>("CrossrefButton"), window.Focused, "The keyboard went to the lookup's button.");
+            return true;
+        });
     }
 
     // The item's four surfaces of the catalog, as the sweeps show them: each
@@ -318,6 +349,16 @@ public sealed class LookupsViewTests : KeyStoreDoubleTests
     {
         Dispatcher.UIThread.RunJobs();
         Dispatcher.UIThread.RunJobs();
+    }
+
+    // In view and at rest, so that a click at its place meets it: a page just
+    // shown may still move under it.
+    private static void BringToTheMouse(PageWindow window, Control control)
+    {
+        Easing.WaitUntilSteady(window.Window);
+        control.BringIntoView();
+        Settle();
+        Easing.WaitUntilSteady(window.Window);
     }
 
     private static OverviewLookups Lookups(PageWindow window) => window.Page.Sections.OfType<OverviewSection>().Single().Lookups;

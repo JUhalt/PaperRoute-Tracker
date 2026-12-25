@@ -27,6 +27,8 @@ public abstract class StageAdapter<TSnapshot, TResult> : IStageAdapter
 
     public virtual bool AppliesWithNothingChecked => false;
 
+    public virtual bool AppliesDuringSideRun => false;
+
     public virtual SelectAction? Select => null;
 
     public virtual object? InputPart => null;

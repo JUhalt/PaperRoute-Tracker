@@ -3,6 +3,7 @@ using System.Text.Json;
 using ManuscriptPipeline.Models;
 using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Tests.Board;
+using PaperRoute.Desktop.Tests.Settings;
 using PaperRoute.Desktop.Tests.Stage;
 using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.ManuscriptPage.Overview.Lookups;
@@ -19,17 +20,12 @@ namespace PaperRoute.Desktop.Tests.ManuscriptPage.Lookups;
 // what is sent and when, each way the lookup can end and its words, the
 // preview and the choices, and the apply into the page's working copy, which
 // the page's Save keeps and its Discard drops. Crossref is FakeCrossref; the
-// page, its panel and the gate are the app's, on the test's interface thread.
+// page, its panel and the gate are the app's, on the test's interface thread;
+// the gate's key store is the test's own, never this computer's.
 [TestClass]
-public sealed class CrossrefLookupTests
+public sealed class CrossrefLookupTests : KeyStoreDoubleTests
 {
     private const string Doi = "10.1000/alpha";
-
-    [TestInitialize]
-    public void Start() => OnlineAccess.ResetForTests();
-
-    [TestCleanup]
-    public void End() => OnlineAccess.ResetForTests();
 
     [TestMethod]
     public void ThePanelOpensWithTheManuscriptsDoiAndAsksNothingYet()
@@ -329,6 +325,40 @@ public sealed class CrossrefLookupTests
         Assert.AreEqual("Alpha Study", page.Saved.Title);
     }
 
+    // The page is not held still behind the panel as behind today's window: a
+    // title typed while the review waits is shown, and is not replaced by a
+    // box that was checked because there was none.
+    [TestMethod]
+    public void TheReviewFollowsWhatIsTypedMeanwhile()
+    {
+        LookupsTestPage page = LookupsTestPage.Open(Paper());
+        page.Crossref.Gives(Doi, FakeCrossref.Work(Doi));
+        page.Do(() => page.Overview.TitleText.Text = string.Empty);
+        page.OpenCrossref();
+        page.RunToReview();
+        UseRow title = page.Row("Title");
+        Assert.IsTrue(title.IsChecked, "A manuscript with no title does not start with Crossref's checked.");
+        Assert.AreEqual("Crossref: The published work  ·  Now: empty", title.FactsLine);
+
+        page.Do(() => page.Overview.TitleText.Text = "Typed meanwhile");
+        Assert.AreEqual("Crossref: The published work  ·  Now: Typed meanwhile", title.FactsLine, "The review shows a title the manuscript no longer has.");
+        Assert.AreEqual("Title, Crossref: The published work, Now: Typed meanwhile", title.AutomationName);
+        Assert.IsFalse(title.IsChecked, "The title typed meanwhile would be replaced unasked.");
+        Assert.IsTrue(page.Row("Journal and publication details").IsChecked, "Another choice changed.");
+
+        // Checked by the person, it stays checked while more is typed.
+        page.Do(() =>
+        {
+            title.IsChecked = true;
+            page.Overview.TitleText.Text = "Typed meanwhile, twice";
+        });
+        Assert.IsTrue(title.IsChecked, "The person's own choice was cleared.");
+        page.Do(() => title.IsChecked = false);
+        page.Apply();
+        Assert.AreEqual("Typed meanwhile, twice", page.Working.Title);
+        Assert.AreEqual("Journal of Examples", page.Working.Metadata.PublicationJournal);
+    }
+
     // The new people wait in the page's own library records for its Save, as
     // every author the page adds.
     [TestMethod]
@@ -399,6 +429,7 @@ public sealed class CrossrefLookupTests
 
         page.Do(() => page.Frame.Open(other.Id));
         Assert.IsNull(page.Lookups.Slot!.Panel, "The first manuscript's panel shows on the second.");
+        CollectionAssert.AreEqual(new[] { false }, page.KeyboardGivenBack, "The keyboard is taken to the lookup's button on the second manuscript.");
         Assert.IsEmpty(page.Notices.Notices);
         Assert.AreEqual("This manuscript is no longer the one shown. Nothing was changed.", door.WhyNot());
         Assert.AreEqual(ManuscriptCopyDoor.AnotherManuscript, door.Apply(working => working.Title = "Changed"));

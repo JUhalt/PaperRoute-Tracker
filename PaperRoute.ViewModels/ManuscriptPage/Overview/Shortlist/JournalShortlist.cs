@@ -44,7 +44,7 @@ public sealed record ShortlistFocusRequest(Guid? RowId, ShortlistFocus Part);
 // section's WhyNoWrite).
 //
 // Find Journals... (inventory row 71) is the online lookup of #422's Stage
-// panel and is not shown here until that panel brings it. The "How to choose
+// panel (OverviewLookups, build 7, FINDDOI). The "How to choose
 // a journal" link, here and in the editor, opens the Help panel at that topic.
 public sealed partial class JournalShortlist : ObservableObject
 {
