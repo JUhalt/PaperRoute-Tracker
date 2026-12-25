@@ -143,6 +143,24 @@ public partial class StagePanel : UserControl
             _ => KeyboardPlace,
         };
         place?.Focus(NavigationMethod.Tab);
+
+        // Not after a row's action, whose row the person is on.
+        if (panel.ReturnRow is null)
+        {
+            Dispatcher.UIThread.Post(() => ShowTheLine(panel), DispatcherPriority.Background);
+        }
+    }
+
+    // The line of the step it landed in is brought into view, with who is sent
+    // to in Before Sending: the keyboard brings only its own control, and in a
+    // low window a tall step would hide why a run failed (ASSISTCOVER).
+    private void ShowTheLine(StageViewModel panel)
+    {
+        if (ReferenceEquals(panel, _panel) && panel.IsOpen && IsEffectivelyVisible && HasTheKeyboard())
+        {
+            UpdateLayout();
+            (ConsentHeading.IsEffectivelyVisible ? ConsentHeading : StageStatus).BringIntoView();
+        }
     }
 
     private bool HasTheKeyboard()
