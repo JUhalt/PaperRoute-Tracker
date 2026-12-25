@@ -1,9 +1,11 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using PaperRoute.ViewModels.Library;
+using PaperRoute.ViewModels.Stage;
 
 namespace PaperRoute.Desktop.Library;
 
@@ -14,7 +16,10 @@ namespace PaperRoute.Desktop.Library;
 // in the panel's first box when it opens, in the box Save stopped on, and
 // back on the list when the panel closes; and today's editor keys: Enter in
 // a one-line box saves (the windows' AcceptButton) and Esc cancels (their
-// CancelButton).
+// CancelButton). The ORCID panel (LIBORCID) is served as the Import & Export
+// page serves its Stage panel: the keyboard goes to its first control when it
+// opens and back to ORCID... when it closes, and KeyboardPlace says where the
+// keyboard belongs when the page comes back to a panel whose step changed.
 public partial class AuthorsAffiliationsView : UserControl
 {
     private AuthorsAffiliationsViewModel? _view;
@@ -41,6 +46,8 @@ public partial class AuthorsAffiliationsView : UserControl
             _view.ProblemShown -= OnProblemShown;
             _view.EditorOpened -= OnEditorOpened;
             _view.EditorClosed -= OnEditorClosed;
+            _view.Stage.PropertyChanged -= OnStageChanged;
+            _view.Stage.Closed -= OnStageClosed;
         }
 
         _view = view;
@@ -49,8 +56,46 @@ public partial class AuthorsAffiliationsView : UserControl
             view.ProblemShown += OnProblemShown;
             view.EditorOpened += OnEditorOpened;
             view.EditorClosed += OnEditorClosed;
+            view.Stage.PropertyChanged += OnStageChanged;
+            view.Stage.Closed += OnStageClosed;
         }
     }
+
+    // Where the keyboard belongs while the ORCID panel is open (IKeyboardReturn, through the Library's view).
+    public Control? KeyboardPlace => _view is { Stage.IsOpen: true } && OrcidHost.IsEffectivelyVisible ? OrcidPanel.KeyboardPlace : null;
+
+    private void OnStageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(StageSlot.Panel) && _view?.Stage.Panel is not null)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                OrcidHost.Offset = default;
+                OrcidPanel.TakeTheKeyboard();
+            });
+        }
+    }
+
+    // The panel closed: the keyboard goes back to ORCID..., or to the list
+    // where that button is off. A panel closed out of sight leaves the
+    // keyboard in the page shown.
+    private void OnStageClosed(object? sender, StageSlotClosedEventArgs e) =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (!IsEffectivelyVisible)
+            {
+                return;
+            }
+
+            if (OrcidAuthor.IsEffectivelyEnabled && OrcidAuthor.IsEffectivelyVisible)
+            {
+                OrcidAuthor.Focus(NavigationMethod.Tab);
+            }
+            else
+            {
+                OnEditorClosed(this, AuthorsAffiliationsViewModel.AuthorsTab);
+            }
+        });
 
     // The boxes, by the field names of AuthorsRules.
     private Control? BoxFor(string field) => field switch

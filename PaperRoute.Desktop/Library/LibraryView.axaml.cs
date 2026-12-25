@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using PaperRoute.Desktop.Shared;
+using PaperRoute.Desktop.Shell;
 using PaperRoute.ViewModels.Library;
 
 namespace PaperRoute.Desktop.Library;
@@ -25,8 +26,14 @@ namespace PaperRoute.Desktop.Library;
 // Where the window is too narrow for every column, the table scrolls
 // sideways as today's grid does, its headings with it (SidewaysTable,
 // LibraryColumnWidths.LeastTotal).
-public partial class LibraryView : UserControl
+//
+// The Authors & Affiliations view's ORCID panel (LIBORCID) stays open while
+// another page shows, so the view also says where the keyboard belongs when
+// the page comes back (IKeyboardReturn).
+public partial class LibraryView : UserControl, IKeyboardReturn
 {
+    public Control? KeyboardPlace => AuthorsAffiliations.KeyboardPlace;
+
     // The filter box is at least this wide, or as wide as its placeholder
     // and 16 px more (:1512).
     public const double FilterLeastWidth = 260;

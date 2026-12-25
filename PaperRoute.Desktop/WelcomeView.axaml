@@ -53,7 +53,7 @@
                 ToolTip.ShowOnDisabled="True"
                 AutomationProperties.HelpText="Start by importing: Paste a title page" />
         <Button Classes="quiet compact" Margin="0,0,8,6" Content="ORCID works"
-                Command="{Binding OpenPageCommand}" CommandParameter="{x:Static shell:PageKey.Library}"
+                Command="{Binding OpenOrcidWorksCommand}"
                 AutomationProperties.HelpText="Start by importing: ORCID works" />
         <Button x:Name="WelcomeBibliography" Classes="quiet compact" Margin="0,0,8,6" Content="BibTeX or RIS"
                 Command="{Binding ImportBibliographyCommand}"

@@ -132,8 +132,8 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
                 // == Import BibTeX / RIS, a Stage opener (#434, build 19, IMPORTBIB) ==
                 ImportBibliographyRow,
 
-                // == ORCID Works, a Stage opener (#422) ==
-                ImportExportRow.Later("ORCID Works...", "Public works from an author's ORCID record, reviewed before anything is added. Opens Library > Authors & Affiliations: select the author, then choose ORCID...", "ImportExport.OrcidWorks", "#422"),
+                // == ORCID Works (#430, build 15, LIBORCID) ==
+                OrcidWorksRow = new ImportExportRow(OrcidWorksText, OrcidWorksDescription, "ImportExport.OrcidWorks", OpenOrcidWorksCommand),
 
                 // == Add Manuscript (#425, NEWMS) ==
                 AddManuscriptRow,

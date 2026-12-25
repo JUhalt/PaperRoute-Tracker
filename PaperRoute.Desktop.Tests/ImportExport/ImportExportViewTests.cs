@@ -105,9 +105,9 @@ public sealed class ImportExportViewTests : StorageCheckedTests
                     found.Add("Backup or Restore is off in the example.");
                 }
 
-                if (orcid.IsEffectivelyEnabled)
+                if (!orcid.IsEffectivelyEnabled)
                 {
-                    found.Add("ORCID Works runs before its build.");
+                    found.Add("ORCID Works... is off, though it only opens the Library (LIBORCID).");
                 }
 
                 if (AutomationProperties.GetName(backup) != "Backup Library..." || AutomationProperties.GetHelpText(backup) != ImportExportViewModel.BackupDescription)

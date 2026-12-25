@@ -66,7 +66,7 @@ public sealed class ExportPanelModelTests : StorageCheckedTests
         }
 
         CollectionAssert.AreEqual(
-            new[] { "Import Spreadsheet...", "ORCID Works..." },
+            new[] { "Import Spreadsheet..." },
             page.Sections.SelectMany(section => section.Rows).Where(row => !row.IsBuilt).Select(row => row.Text).ToArray());
     }
 

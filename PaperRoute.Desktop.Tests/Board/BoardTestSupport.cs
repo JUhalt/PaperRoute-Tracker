@@ -247,6 +247,37 @@ internal sealed class MemorySession : ILibrarySession
         return Task.FromResult(new PaperRoute.ViewModels.ImportExport.ImportOutcome(SaveAnswer, SaveAnswer.Kind == SaveOutcomeKind.Refused ? string.Empty : ImportCopiesFolder));
     }
 
+    // == ORCID works brought in as manuscripts (#430, build 15, LIBORCID) ==
+    // What adding manuscripts answers when the rule lets it run: AddAnswer
+    // where a test names one for it alone, else SaveAnswer. Saved puts the
+    // records after the library's own, raises LibraryChanged and names
+    // AddCopiesFolder; nothing is written. The records asked for, refused
+    // ones included.
+    public SaveOutcome? AddAnswer { get; set; }
+
+    public string AddCopiesFolder { get; set; } = string.Empty;
+
+    public List<IReadOnlyList<Manuscript>> AddsAsked { get; } = [];
+
+    public Task<AddedManuscripts> AddManuscriptsAsync(IReadOnlyList<Manuscript> records, CancellationToken cancel)
+    {
+        AddsAsked.Add(records);
+        if (IsReadOnly || IsWorking || records.Count == 0)
+        {
+            return Task.FromResult(AddedManuscripts.Refused);
+        }
+
+        SaveOutcome answer = AddAnswer ?? SaveAnswer;
+        if (answer.Kind != SaveOutcomeKind.Saved)
+        {
+            return Task.FromResult(new AddedManuscripts(answer, string.Empty));
+        }
+
+        Library.AddRange(records);
+        RaiseChanged();
+        return Task.FromResult(new AddedManuscripts(answer, AddCopiesFolder));
+    }
+
     public void Dispose()
     {
         LibraryChanged = null;

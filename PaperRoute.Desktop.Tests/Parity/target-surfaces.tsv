@@ -28,7 +28,7 @@ Page/Board	3,12	#423	built	5a: Board (3), welcome (12) become the Board page, th
 Page/Board/MoveToFileDrawer	39	#423	built	5b: Move to File Drawer (39) becomes a small panel on the board card
 Page/Library/Manuscripts	4	#430	built	5a: Library: Manuscripts (4) becomes the Library page
 # == Library, Authors & Affiliations (#430, build 15, LIBAUTHORS) ==
-Page/Library/AuthorsAffiliations	5,13	#430	built	5a: Library: Authors & Affiliations (5), Affiliations (13) become the Library page's Authors & Affiliations view	Built without ORCID... (68), which comes with #422's Stage panels.
+Page/Library/AuthorsAffiliations	5,13	#430	built	5a: Library: Authors & Affiliations (5), Affiliations (13) become the Library page's Authors & Affiliations view	ORCID... (68) is its Stage panel, Stage/OrcidImport (LIBORCID).
 Page/Library/AuthorsAffiliations/Detail	66,67	#430	built	5b: Add / Edit Author, reusable (66), Add / Edit Affiliation (67) become a detail panel beside each list
 # == Journals (#431, build 16, JOURNALS) ==
 Page/Journals	6	#431	built	5a: Journals (6) becomes the Journals page: list and selected-journal detail panel
@@ -96,7 +96,7 @@ Stage/FindJournals	71	#422	built	5c Stage panel: Find Journals (71), beside the 
 Stage/UpdateFromOpenAlex	48	#422	built	5c Stage panel: Update from OpenAlex (48), in Insights, Your Citations	Built with CITATIONS (#433, build 18): the works to check under today's three groups, saved through the session only on Save.
 Stage/CheckForPublications	44	#422	built	5c Stage panel: Check for Publications (44), in Import & Export and on the manuscript page
 Stage/FillBlanks	45	#422	built	5c Stage panel: Fill Blanks from Crossref (45), in Import & Export
-Stage/OrcidImport	68	#422	planned	5c Stage panel: ORCID Public-Profile Import (68), beside the selected author in Authors & Affiliations
+Stage/OrcidImport	68	#422	built	5c Stage panel: ORCID Public-Profile Import (68), beside the selected author in Authors & Affiliations
 Stage/CrossrefMetadata	69	#422	built	5c Stage panel: DOI & Crossref Metadata (69), in the Overview's metadata section
 Stage/ImportReview	40,42	#422	built	5c Stage panel: Import BibTeX / RIS (40), Map Spreadsheet Columns (42), one import review panel in Import & Export
 # == Delete Manuscript (#423, build 8, CARDMENU) ==

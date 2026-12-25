@@ -59,9 +59,9 @@ public sealed class ImportExportModelTests : StorageCheckedTests
 
     // A command a later build brings is in its place, off, and names its
     // issue: the Stage openers #422, the spreadsheet import #434's next part.
-    // Add Manuscript (#425), the exports (EXPORT), Fill Blanks from
-    // Crossref (STAGEFILL), Import BibTeX / RIS (IMPORTBIB) and Check for
-    // Publications (PUBCHECK) are built.
+    // Add Manuscript (#425), the exports (EXPORT), Fill Blanks from Crossref
+    // (STAGEFILL), Import BibTeX / RIS (IMPORTBIB), Check for Publications
+    // (PUBCHECK) and ORCID Works... (LIBORCID) are built.
     [TestMethod]
     public void TheCommandsOfLaterBuildsAreOffAndNameTheirIssue()
     {
@@ -69,17 +69,17 @@ public sealed class ImportExportModelTests : StorageCheckedTests
         ImportExportViewModel page = new ImportExportHarness(session).Page;
 
         ImportExportRow[] later = [.. page.Sections.SelectMany(section => section.Rows).Where(row => !row.IsBuilt)];
-        Assert.HasCount(2, later);
+        Assert.HasCount(1, later);
         foreach (ImportExportRow row in later)
         {
             Assert.IsFalse(row.Command.CanExecute(null), $"{row.Text} runs before its build.");
             Assert.AreEqual(ImportExportRow.BeingBuiltStart + row.BuiltBy + ".", row.WhyOff);
         }
 
-        CollectionAssert.AreEqual(new[] { "#422" },
-            later.Where(row => row.Text is "ORCID Works...").Select(row => row.BuiltBy).ToArray());
+        CollectionAssert.AreEqual(new[] { "Import Spreadsheet..." }, later.Select(row => row.Text).ToArray());
         Assert.IsTrue(page.PublicationCheckRow.IsBuilt, "Check for Publications... is still waiting for its build."); // PUBCHECK
         Assert.IsTrue(page.AddManuscriptRow.IsBuilt, "Add Manuscript... is still waiting for its build.");
+        Assert.IsTrue(page.OrcidWorksRow.IsBuilt && page.OrcidWorksRow.Command.CanExecute(null), "ORCID Works... is still waiting for its build.");
     }
 
     // Add Manuscript... (Form1.Shell.vb:1982) opens the manuscript page in its

@@ -221,7 +221,7 @@ public sealed partial class StageViewModel : ObservableObject
     private bool ReviewShown => IsOpen && Step is StageStep.Review or StageStep.Applying && Review is not null;
 
     private bool CanApply => ReviewShown && !IsSideRunning
-        && (CheckedCount > 0 || (HasRows && Texts.AppliesWithNoneChecked) || Review is { AppliesWithNothingChecked: true });
+        && (CheckedCount > 0 || (HasRows && Texts.AppliesWithNoneChecked) || Review is { AppliesWithNothingChecked: true } || _adapter.AppliesWithNothingChecked);
 
     private bool CanSelect => ReviewShown && _adapter.Select is not null;
 
@@ -389,11 +389,15 @@ public sealed partial class StageViewModel : ObservableObject
         }
 
         Func<UseRow, bool>? filter = _adapter.Select?.Filter;
-        foreach (UseRow row in Review!.Rows)
+        foreach (UseRow row in InScope(Review!.Rows))
         {
             row.IsChecked = row.CanUse && (filter is null || filter(row));
         }
     }
+
+    // The rows Select all and Select none act on: the adapter's scope, else all (LIBORCID).
+    private IEnumerable<UseRow> InScope(IReadOnlyList<UseRow> rows) =>
+        _adapter.Select?.Scope is { } scope ? rows.Where(scope) : rows;
 
     [RelayCommand(CanExecute = nameof(CanSelect))]
     private void SelectNone()
@@ -403,7 +407,7 @@ public sealed partial class StageViewModel : ObservableObject
             return;
         }
 
-        foreach (UseRow row in Review!.Rows)
+        foreach (UseRow row in InScope(Review!.Rows))
         {
             row.IsChecked = false;
         }

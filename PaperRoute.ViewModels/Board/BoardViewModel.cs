@@ -378,6 +378,18 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
         }
     }
 
+    // == The welcome's ORCID works (#430, build 15, LIBORCID) ==
+    // Today's OpenOrcidWorks (Form1.Welcome.vb:241-250): the Library on its
+    // Authors & Affiliations view, with the line that says what to do there.
+    [RelayCommand]
+    private async Task OpenOrcidWorksAsync()
+    {
+        if (Navigator is { } navigator)
+        {
+            await navigator.GoAsync(Library.LibraryViewModel.OrcidWorksRequest);
+        }
+    }
+
     // A card opened: OpenRequested, then its manuscript's page (today's
     // OpenManuscript, Form1.ManuscriptPage.vb:96-127; shell design B10),
     // through the navigator as every page is.
