@@ -31,7 +31,7 @@ public sealed class CitationsDoor
     // Saves the figures of the works the person confirmed. Refused, with the
     // read-only rule's line, in a library that cannot be saved and while
     // library work runs.
-    public async Task<StageOutcome> SaveAsync(CitationSnapshot snapshot)
+    public async Task<StageOutcome> KeepAsync(CitationSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         string whyNot = LibraryWrites.WhyNotNow(_session);

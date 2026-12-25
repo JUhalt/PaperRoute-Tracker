@@ -304,7 +304,7 @@ public sealed class UpdateCitationsStage : StageAdapter<CitationsRequest, Citati
             ((CitationCandidate)row.Id).Selected = row.IsChecked;
         }
 
-        return _door.SaveAsync(CitationsService.BuildSnapshot(lookup, _previous?.Excluded ?? []));
+        return _door.KeepAsync(CitationsService.BuildSnapshot(lookup, _previous?.Excluded ?? []));
     }
 
     // The core's progress sentences, said as they come (:205).
