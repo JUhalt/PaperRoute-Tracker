@@ -110,6 +110,9 @@ public partial class MainWindow
             }
         }
 
+        // The view's parts join the tree at a layout pass: the keyboard can
+        // move to the explanation only once they have.
+        _recoveryPanel.UpdateLayout();
         _recoveryPanel.FailureView.FocusFirst();
     }
 

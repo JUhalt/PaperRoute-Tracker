@@ -113,7 +113,14 @@ public sealed class StartupFailure
     // written to (LibraryWrites), over which neither the previous save nor a
     // backup is ever put.
     public StartupFailure WithoutOffers() =>
-        new(Kind, Heading, Explanation, FilePath, Cause, offersPreviousSave: false, offersRestore: false);
+        new(Kind, Heading, Explanation, FilePath, Cause, offersPreviousSave: false, offersRestore: false)
+        {
+            OffersWithheld = OffersWithheld || OffersPreviousSave || OffersRestore,
+        };
+
+    // Whether WithoutOffers took an offer away: the recovery panel then says
+    // that nothing is put in place here.
+    public bool OffersWithheld { get; private init; }
 
     // The in-use test of today's load (Form1.vb:1412, 1506): the core raises
     // its own in-use exception, before reading the file or turning to its

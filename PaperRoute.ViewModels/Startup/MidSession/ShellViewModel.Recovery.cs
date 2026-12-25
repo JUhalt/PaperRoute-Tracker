@@ -24,7 +24,11 @@ namespace PaperRoute.ViewModels;
 // What may be put right follows the session's write rule (LibraryWrites): a
 // library that may not be written to (a snapshot) is offered neither the
 // previous save nor a backup, and the panel says why; while library work
-// runs, the offers are off with the busy line. A library that failed to load
+// runs, the offers are off with the busy line. Only a person's own library
+// is offered anything: the recovery works on the core's default roots, never
+// on the example's folders, so the session withholds the example's and a
+// snapshot's offers (StartupFailure.OffersWithheld) and the panel says that
+// nothing is put in place there. A library that failed to load
 // is never written over without the person's choice: the session holds no
 // repository to save through, and the recovery is the core's own service.
 public sealed partial class ShellViewModel
@@ -110,7 +114,7 @@ public sealed partial class ShellViewModel
         }
 
         bool mayWrite = LibraryWrites.MayWrite(_session);
-        bool wouldOffer = failure.OffersPreviousSave || failure.OffersRestore;
+        bool wouldOffer = failure.OffersPreviousSave || failure.OffersRestore || failure.OffersWithheld;
         StartupFailureViewModel? made = null;
         made = new StartupFailureViewModel(
             mayWrite ? failure : failure.WithoutOffers(),
@@ -119,6 +123,7 @@ public sealed partial class ShellViewModel
         {
             WhyNotNow = () =>
                 !mayWrite ? (wouldOffer ? NothingRestoredHere + " " + LibraryWrites.WhyReadOnly(_session) : string.Empty)
+                : failure.OffersWithheld ? NothingRestoredHere
                 : made is { } panel && (panel.OffersPreviousSave || panel.OffersRestore) ? LibraryWrites.WhyNotNow(_navigator.Services)
                 : string.Empty,
         };

@@ -1341,6 +1341,14 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         ReadFailed = null;
     }
 
+    // == A library that could not be read (#421, build 6, LOADFAIL): what is offered ==
+    // Only a person's own library keeps the failure's offers: the recovery
+    // works on the core's default roots (StartupRecovery), which are never
+    // the example's or a snapshot's folders, so neither is offered the
+    // previous save or a backup, in the failure window or in the panel.
+    private StartupFailure OfferedHere(StartupFailure failure) =>
+        Kind == LibraryKind.Own ? failure : failure.WithoutOffers();
+
     private LoadResult Read(CancellationToken cancel)
     {
         WorkerStarting?.Invoke();
@@ -1501,7 +1509,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         {
             // Today's status line exactly (Form1.vb:1448-1449): the exception's
             // message goes to Form1's startup-failure window, not to the line.
-            return ([], null, "Library could not be loaded safely.", StartupFailure.ForManuscriptLibrary(ex, libraryFile));
+            return ([], null, "Library could not be loaded safely.", OfferedHere(StartupFailure.ForManuscriptLibrary(ex, libraryFile)));
         }
     }
 
