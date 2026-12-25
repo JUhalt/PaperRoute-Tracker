@@ -9,7 +9,8 @@ namespace PaperRoute.ViewModels.Settings.OnlineAndAssistant;
 // AssistantRunner.Describe it ends in (AssistantConsentForm.vb:205-285),
 // which live in the Windows Forms app and not in the core. The words are
 // today's, but for the page's name: today's "Settings > Preferences > AI
-// assistant" is "Settings > AI assistant" here (SettingsWords.Here).
+// assistant" is "Settings > AI assistant" here, as in the core's sentences
+// (PlatformServices.SettingsPath).
 internal static class AssistantTestWords
 {
     public const string WorkOfflineUntilSaved = "Work offline is on until you save, so PaperRoute didn't go online. Save with Work offline turned off, then test again.";
@@ -137,13 +138,12 @@ internal static class AssistantTestWords
         "It said: " + reason + (".!?".Contains(reason[^1], StringComparison.Ordinal) ? string.Empty : ".");
 }
 
-// The core's and today's sentences as this page says them: Preferences is
-// the Settings page here, and has no Settings menu above it (the page's
-// SavedNotice does the same for "preferences").
+// The online services' descriptions as this page says them: the core's name
+// Preferences alone ("Test Connection in Preferences"), which is the Settings
+// page here (the page's SavedNotice does the same for "preferences"). A path
+// to a tab comes right from the core (PlatformServices.SettingsPath).
 internal static class SettingsWords
 {
     public static string Here(string? text) =>
-        (text ?? string.Empty)
-            .Replace("Settings > Preferences > ", "Settings > ", StringComparison.Ordinal)
-            .Replace("Preferences", "Settings", StringComparison.Ordinal);
+        (text ?? string.Empty).Replace("Preferences", "Settings", StringComparison.Ordinal);
 }

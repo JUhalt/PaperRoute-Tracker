@@ -774,7 +774,7 @@ public sealed class OnlineSettingsViewModelTests : KeyStoreDoubleTests
         Assert.AreEqual("Stopped.", AssistantTestWords.DescribeTest(new OperationCanceledException(), here));
         Assert.AreEqual("Add your Claude key first. Nothing was sent.",
             AssistantTestWords.DescribeTest(new AssistantException("Add your Claude key first. Nothing was sent."), claude));
-        Assert.AreEqual("Check it in Settings > AI assistant, or in Settings.", SettingsWords.Here("Check it in Settings > Preferences > AI assistant, or in Preferences."));
+        Assert.AreEqual("Check it in Settings > AI assistant, or in Settings.", SettingsWords.Here("Check it in Settings > AI assistant, or in Preferences."));
     }
 
     // A failed settings save changes nothing PaperRoute uses: the settings

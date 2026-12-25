@@ -49,8 +49,7 @@ public sealed partial class SettingsPathTests
     }
 
     // The same for sentences no test above says: no text of the core or of
-    // this app writes the path out. The core's one is the default 1.0.x
-    // keeps; the app's one is the text SettingsWords looks for.
+    // this app writes the path out but the default 1.0.x keeps.
     [TestMethod]
     public void NoTextInTheSourcesWritesThePathOut()
     {
@@ -78,7 +77,6 @@ public sealed partial class SettingsPathTests
             new[]
             {
                 "PaperRoute.Core/Seams/PlatformServices.vb: Private Const DefaultSettingsPath As String = \"Settings > Preferences\"",
-                "PaperRoute.ViewModels/Settings/OnlineAndAssistant/AssistantTestWords.cs: .Replace(\"Settings > Preferences > \", \"Settings > \", StringComparison.Ordinal)",
             },
             found,
             "A text writes 1.0.x's path to a setting; use PlatformServices.SettingsPath: " + string.Join(Environment.NewLine, found));
