@@ -919,16 +919,30 @@ function Get-JobOption([string[]] $Arguments, [string] $Name) {
     if ($at.Count -gt 1) { throw "--$Name is given $($at.Count) times: $($Arguments -join ' ')" }
     return $Arguments[$at[0] + 1]
 }
-Run-Case 'job-download-takes-the-rows-own-channel' {
+Run-Case 'job-delta-base-is-the-newest-of-the-rows-own-channel' {
     param($c)
+    # Every row's packages in three releases and a draft, listed as GitHub
+    # lists them: 10 is newer than 9, and the draft is newer than both.
+    $published = @(foreach ($release in @(@{ Tag = 'v1.2.0'; Version = '1.2.0'; Draft = $true }, @{ Tag = 'v1.1.9'; Version = '1.1.9'; Draft = $false },
+                @{ Tag = 'v1.1.10'; Version = '1.1.10'; Draft = $false }, @{ Tag = 'v1.0.3'; Version = '1.0.3'; Draft = $false })) {
+            [pscustomobject] @{ tag_name = $release.Tag; draft = $release.Draft; assets = @(foreach ($row in $jobMatrix.rows) {
+                        foreach ($track in 'stable', 'preview') {
+                            $id = (Get-ReleaseIdentity -Matrix $jobMatrix -Identity release -Rid $row.rid -Track $track).packId
+                            [pscustomobject] @{ name = "$id-$($release.Version)-$($row.$track)-full.nupkg"; digest = 'sha256:' + ('a' * 64) }
+                            [pscustomobject] @{ name = "$id-$($release.Version)-$($row.$track)-delta.nupkg" }
+                        } }) } })
     foreach ($row in $jobMatrix.rows) {
         foreach ($track in 'stable', 'preview') {
-            $got = @(Get-VpkDownloadArguments -Matrix $jobMatrix -Rid $row.rid -Track $track -Repository 'Synthetic/PaperRoute' -OutputDirectory 'OUT')
-            $wanted = @('--repoUrl', 'https://github.com/Synthetic/PaperRoute', '--channel', [string] $row.$track) +
-                $(if ($track -ceq 'preview') { @('--pre', 'true') } else { @() }) + @('--outputDir', 'OUT')
-            if (($got -join ' ') -cne ($wanted -join ' ')) { throw "Row $($row.rid) on $track downloads with '$($got -join ' ')', not '$($wanted -join ' ')'." }
+            $version = if ($track -ceq 'stable') { '1.2.1' } else { '1.2.1-preview.1' }
+            $id = (Get-ReleaseIdentity -Matrix $jobMatrix -Identity release -Rid $row.rid -Track $track).packId
+            $base = Get-PublishedDeltaBase -Matrix $jobMatrix -Rid $row.rid -Track $track -Version $version -Release $published
+            $wanted = "v1.1.10 $id-1.1.10-$($row.$track)-full.nupkg $('a' * 64)"
+            if ("$($base.Tag) $($base.Name) $($base.Sha256)" -cne $wanted) { throw "Row $($row.rid) on $track starts from '$($base.Tag) $($base.Name) $($base.Sha256)', not '$wanted'." }
+            $first = Get-PublishedDeltaBase -Matrix $jobMatrix -Rid $row.rid -Track $track -Version $(if ($track -ceq 'stable') { '1.1.0' } else { '1.1.0-preview.1' }) -Release $published
+            if ($null -ne $first) { throw "The first release of row $($row.rid) on $track starts from '$($first.Name)', not from nothing." }
         }
     }
+    if ($null -ne (Get-PublishedDeltaBase -Matrix $jobMatrix -Rid 'linux-x64' -Track 'preview' -Version '1.2.1-preview.1' -Release @())) { throw 'No release at all gave a base.' }
 }
 Run-Case 'job-upload-never-publishes-and-merges-after-the-first' {
     param($c)
@@ -958,30 +972,29 @@ Run-Case 'job-upload-refuses-another-release-name' {
     [void] (Get-VpkUploadArguments -Matrix $jobMatrix -Rid 'linux-x64' -Track 'preview' -Repository 'Synthetic/PaperRoute' -OutputDirectory 'OUT' `
         -Tag 'rehearsal-12' -ReleaseName 'PaperRoute Tracker' -Commit ('a' * 40))
 } "*Rule 'release name': The release name 'PaperRoute Tracker' is not 'PaperRoute Tracker rehearsal-12'*"
-$downloadedFiles = @(
+$releaseFiles = @(
     'JUhalt.PaperRouteTracker-1.1.0-preview.2-linux-x64-preview-full.nupkg', 'JUhalt.PaperRouteTracker-1.1.0-preview.1-linux-x64-preview-full.nupkg',
     'JUhalt.PaperRouteTracker-1.0.1-linux-x64-preview-full.nupkg', 'JUhalt.PaperRouteTracker-1.1.0-preview.3-linux-x64-preview-full.nupkg',
     'JUhalt.PaperRouteTracker-1.1.0-preview.2-linux-x64-preview-delta.nupkg', 'JUhalt.PaperRouteTracker-1.1.0-preview.2-linux-x64-stable-full.nupkg',
     'JUhalt.PaperRouteTracker.Rehearsal-1.1.0-preview.2-linux-x64-preview-full.nupkg', 'JUhalt.PaperRouteTracker-x-linux-x64-preview-full.nupkg',
     'releases.linux-x64-preview.json', 'JUhalt.PaperRouteTracker-1.1.0-preview.1-win-x64-preview-full.nupkg',
     'JUhalt.PaperRouteTracker.Preview-1.1.0-preview.1-win-x64-preview-full.nupkg')
-Run-Case 'job-delta-bases-kept-from-a-download' {
+Run-Case 'job-delta-bases-kept-from-a-list' {
     param($c)
-    $linux = @(Select-DownloadedDeltaBase -Matrix $jobMatrix -Rid 'linux-x64' -Identity 'release' -Track 'preview' -Version '1.1.0-preview.3' -FileName $downloadedFiles)
+    $linux = @(Select-DeltaBaseName -Matrix $jobMatrix -Rid 'linux-x64' -Identity 'release' -Track 'preview' -Version '1.1.0-preview.3' -FileName $releaseFiles)
     $wanted = 'JUhalt.PaperRouteTracker-1.1.0-preview.1-linux-x64-preview-full.nupkg, JUhalt.PaperRouteTracker-1.1.0-preview.2-linux-x64-preview-full.nupkg'
     if (($linux -join ', ') -cne $wanted) { throw "Linux kept '$($linux -join ', ')', not '$wanted'." }
     # The Windows Preview's own id, not the release id.
-    $windows = @(Select-DownloadedDeltaBase -Matrix $jobMatrix -Rid 'win-x64' -Identity 'release' -Track 'preview' -Version '1.1.0-preview.3' -FileName $downloadedFiles)
+    $windows = @(Select-DeltaBaseName -Matrix $jobMatrix -Rid 'win-x64' -Identity 'release' -Track 'preview' -Version '1.1.0-preview.3' -FileName $releaseFiles)
     if (($windows -join ', ') -cne 'JUhalt.PaperRouteTracker.Preview-1.1.0-preview.1-win-x64-preview-full.nupkg') { throw "Windows kept '$($windows -join ', ')'." }
 }
-Run-Case 'job-rehearsal-identity-keeps-no-release-id-base' {
+Run-Case 'job-another-identity-keeps-no-release-id-base' {
     param($c)
-    # Only the rehearsal id's own package; release.yml gives a
-    # rehearsal-identity pack none at all.
-    $kept = @(Select-DownloadedDeltaBase -Matrix $jobMatrix -Rid 'linux-x64' -Identity 'rehearsal' -Track 'preview' -Version '1.1.0-rehearsal.12' -FileName $downloadedFiles)
-    if (($kept -join ', ') -cne 'JUhalt.PaperRouteTracker.Rehearsal-1.1.0-preview.2-linux-x64-preview-full.nupkg') { throw "A rehearsal-identity pack kept '$($kept -join ', ')' as bases." }
-    $none = @(Select-DownloadedDeltaBase -Matrix $jobMatrix -Rid 'linux-x64' -Identity 'release' -Track 'preview' -Version '1.1.0-preview.3' -FileName @())
-    if ($none.Count -ne 0) { throw 'An empty download kept a base.' }
+    # Only the asked identity's own package.
+    $kept = @(Select-DeltaBaseName -Matrix $jobMatrix -Rid 'linux-x64' -Identity 'rehearsal' -Track 'preview' -Version '1.1.0-rehearsal.12' -FileName $releaseFiles)
+    if (($kept -join ', ') -cne 'JUhalt.PaperRouteTracker.Rehearsal-1.1.0-preview.2-linux-x64-preview-full.nupkg') { throw "The rehearsal identity kept '$($kept -join ', ')' as bases." }
+    $none = @(Select-DeltaBaseName -Matrix $jobMatrix -Rid 'linux-x64' -Identity 'release' -Track 'preview' -Version '1.1.0-preview.3' -FileName @())
+    if ($none.Count -ne 0) { throw 'An empty list kept a base.' }
 }
 $someReleases = @(
     [pscustomobject] @{ id = 5; tag_name = 'v1.0.1'; draft = $false; name = 'PaperRoute Tracker v1.0.1' },
