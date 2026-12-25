@@ -189,7 +189,7 @@ public sealed partial class InsightsViewModel
             _hearsOnline = true;
         }
 
-        _update?.ReadLibrary();
+        CitationsFollowLibrary();
         CitationsViewChanged();
     }
 
@@ -220,7 +220,27 @@ public sealed partial class InsightsViewModel
         }
     }
 
-    private void CitationsFollowLibrary() => _update?.ReadLibrary();
+    // The open panel reads the library again. It was opened for the iD then
+    // marked as the person's; today's window held the app, so that iD could
+    // not change under it. Here it can (Authors & Affiliations is a page
+    // away), and a panel for another iD would ask about, and save, the works
+    // of an iD the person no longer calls theirs: it closes, and says so.
+    private void CitationsFollowLibrary()
+    {
+        if (_update is not { } update || _services.Busy.IsLibraryBusy)
+        {
+            return;
+        }
+
+        if (update.Orcid != OwnOrcid())
+        {
+            Stage.Abandon();
+            _services.Interactions.Notice(InsightsWords.UpdateClosedForAnotherOrcid);
+            return;
+        }
+
+        update.ReadLibrary();
+    }
 
     private void CitationsFollowBusy() => ReadUpdate();
 

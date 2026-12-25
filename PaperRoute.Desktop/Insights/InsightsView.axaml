@@ -38,7 +38,7 @@
     <!-- The input of Update from OpenAlex (CITATIONS, #433 build 18): today's one option, and which figures an update replaces (CitationsUpdateForm.vb:99, 188). -->
     <DataTemplate DataType="adapters:CitationsInput">
       <StackPanel Classes="stage-part">
-        <CheckBox x:Name="IncludeLinked" Classes="insights-citations-option"
+        <CheckBox x:Name="IncludeLinked" Classes="use insights-citations-option"
                   IsChecked="{Binding IncludeLinked, Mode=TwoWay}"
                   AutomationProperties.Name="{Binding LinkedText}"
                   AutomationProperties.AutomationId="Insights.Citations.IncludeLinked">

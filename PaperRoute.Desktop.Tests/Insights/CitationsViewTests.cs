@@ -97,6 +97,9 @@ public sealed class CitationsViewTests : KeyStoreDoubleTests
         StageViewModel model = page.Stage.Panel ?? throw new AssertFailedException("The panel did not open.");
         Assert.IsTrue(panel.IsEffectivelyVisible && !Find<Border>(view, "CitationsCard").IsEffectivelyVisible, "The panel is not in place of the card.");
         Assert.IsTrue(board.Focused() is CheckBox box && AutomationProperties.GetAutomationId(box) == "Insights.Citations.IncludeLinked", "The keyboard is not on the panel's first input: " + board.Focused());
+        var option = (CheckBox)board.Focused()!;
+        TextBlock words = option.GetVisualDescendants().OfType<TextBlock>().Single();
+        Assert.IsTrue(words.TranslatePoint(default, option)!.Value.X + words.TextLayout.WidthIncludingTrailingWhitespace + 2 <= option.Bounds.Width, "The keyboard's ring covers the end of the option's words.");
         Assert.IsTrue(handler.Requests.IsEmpty, "ORCID or OpenAlex was asked before the lookup was started.");
         Easing.WaitUntilSteady(board.Window);
         Pictures.Save(board.Window, "citations-update-before", TestContext);

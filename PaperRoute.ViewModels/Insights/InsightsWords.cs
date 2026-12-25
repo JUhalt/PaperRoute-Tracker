@@ -83,6 +83,11 @@ public static class InsightsWords
     // With figures, and no iD to update them with (:167).
     public const string NeedOrcidToUpdate = "To update, mark yourself in Authors & Affiliations (Edit, then This is me) and add your ORCID iD.";
 
+    // The window's line once an open update has closed because the iD marked
+    // as the person's is no longer the one it was opened for (new: today's
+    // window could not be left open).
+    public const string UpdateClosedForAnotherOrcid = "The ORCID iD marked as yours changed, so Update Your Citations was closed. Nothing was saved.";
+
     // The table (:171-191, 253, 262-268).
     public const string CitedHeading = "Your manuscripts in PaperRoute";
     public const string CitedTableName = "Your manuscripts in PaperRoute with their citations. Press Enter to open the selected manuscript.";

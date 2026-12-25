@@ -166,6 +166,24 @@ public sealed class UpdateCitationsStageTests : KeyStoreDoubleTests
         Assert.IsTrue(flow.Machine.Review.Rows[1].IsChecked, "A work only OpenAlex links, confirmed last time, starts unchecked.");
     }
 
+    // A work OpenAlex gives neither a title nor a DOI is named by its id, so
+    // that its box has a name.
+    [TestMethod]
+    public void AWorkWithNoTitleAndNoDoiIsNamedByItsId()
+    {
+        var flow = new Flow();
+        CitedWork bare = CitationAnswers.Work(string.Empty, string.Empty, 2020, string.Empty, 1, id: "W104");
+        CitedWork untitled = CitationAnswers.Work(CitationAnswers.LinkedDoi, string.Empty, 2020, string.Empty, 1, id: "W105");
+        flow.Source.Answer = asked => CitationAnswers.Lookup(
+            asked.Orcid,
+            includeLinked: true,
+            CitationAnswers.Candidate(bare, CitationSection.OpenAlexOnly, selected: false),
+            CitationAnswers.Candidate(untitled, CitationSection.OpenAlexOnly, selected: false));
+        flow.RunToReview();
+        CollectionAssert.AreEqual(new[] { "W104", CitationAnswers.LinkedDoi }, flow.Machine.Review!.Rows.Select(row => row.Text).ToArray());
+        Assert.StartsWith("W104, ", flow.Machine.Review.Rows[0].AutomationName);
+    }
+
     // The done-when: the confirmed works' figures are saved, and a work the
     // person says is not theirs is not, and stays unchecked next time.
     [TestMethod]

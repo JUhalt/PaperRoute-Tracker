@@ -108,6 +108,10 @@ public sealed class UpdateCitationsStage : StageAdapter<CitationsRequest, Citati
 
     public CitationsInput Input { get; }
 
+    // The iD this update reads and saves for: the one marked as the person's
+    // when the panel opened. The page closes the panel once it is another.
+    public string Orcid => _orcid;
+
     public override StageTexts Texts => s_texts;
 
     public override string? ServiceId => OnlineServiceCatalog.Citations;
@@ -206,7 +210,8 @@ public sealed class UpdateCitationsStage : StageAdapter<CitationsRequest, Citati
         };
     }
 
-    // One work to check (:243-262): its title, or its DOI when it has none;
+    // One work to check (:243-262): its title, or its DOI when it has none
+    // (or its OpenAlex id with neither, so that its box has a name);
     // its year, journal and citations; under them its DOI or OpenAlex id,
     // and that it was left out last time.
     private static UseRow RowOf(CitationCandidate candidate)
@@ -226,7 +231,7 @@ public sealed class UpdateCitationsStage : StageAdapter<CitationsRequest, Citati
         facts.Add(new RowFact("Citations", work.CitedByCount.ToString("N0", CultureInfo.CurrentCulture)));
         return new UseRow(
             candidate,
-            work.Title.Length > 0 ? work.Title : work.Doi,
+            work.Title.Length > 0 ? work.Title : work.Doi.Length > 0 ? work.Doi : work.OpenAlexId,
             startsChecked: candidate.Selected,
             facts: facts,
             status: (candidate.ExcludedBefore ? LeftOutBefore : string.Empty) + (work.Doi.Length > 0 ? "DOI " + work.Doi : work.OpenAlexId),

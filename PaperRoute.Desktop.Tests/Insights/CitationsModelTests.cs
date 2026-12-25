@@ -297,6 +297,36 @@ public sealed class CitationsModelTests
         Assert.IsTrue(harness.Page.IsJournalsView, "With no panel open a visit does not begin on Your Journals.");
     }
 
+    // An open panel belongs to the iD it was opened for. With another iD
+    // marked as the person's meanwhile, coming back closes it, its review
+    // unsaved, and the next update asks for the iD marked now.
+    [TestMethod]
+    public async Task AnOpenPanelClosesWhenAnotherIdIsMarked()
+    {
+        const string Another = "0000-0001-5109-3700";
+        var harness = new Harness(Library());
+        harness.Citations();
+        var ui = new InterfaceThread();
+        ui.Do(() => harness.Page.UpdateCitationsCommand.Execute(null));
+        StageViewModel panel = harness.Page.Stage.Panel!;
+        ui.Do(() => panel.RunCommand.Execute(null));
+        Assert.IsTrue(ui.RunUntil(() => panel.Step == StageStep.Review, StageMachineTests.Limit), panel.StatusLine);
+
+        Assert.IsTrue(await harness.Navigator.GoAsync(new PageRequest(PageKey.Board)));
+        harness.Session.AuthorLibrary = Me(Another);
+        harness.Session.RaiseChanged();
+        Assert.IsTrue(await harness.Navigator.GoAsync(new PageRequest(PageKey.Insights)));
+        Assert.IsFalse(panel.IsOpen || harness.Page.Stage.IsOpen, "The works of the iD marked before can still be saved.");
+        Assert.IsTrue(harness.Page.IsCitationsCardShown, "The visit did not come back to Your Citations.");
+        Assert.AreEqual("The ORCID iD marked as yours changed, so Update Your Citations was closed. Nothing was saved.", harness.Log.Last);
+        Assert.IsEmpty(harness.Session.CitationSavesAsked);
+        Assert.Contains("(" + Another + ")", harness.Lines[0]);
+
+        ui.Do(() => harness.Page.UpdateCitationsCommand.Execute(null));
+        Assert.Contains("sends your iD, " + Another + ", to ORCID", harness.Page.Stage.Panel!.WhatIsSent);
+        Assert.HasCount(1, harness.Source.Asked, "Something was asked before Look Up.");
+    }
+
     [TestMethod]
     public async Task EnterOnARowOpensItsManuscript()
     {
