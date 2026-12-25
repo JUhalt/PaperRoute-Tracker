@@ -1,6 +1,5 @@
 # tree
 Window | name="PaperRoute" | help="PaperRoute ran into a problem\nThe probe broke." | id="" | tabstop=no | tab=-
-  Group | name="WindowChrome" | help="" | id="AvaloniaWindowChrome" | tabstop=no | tab=-
   Custom | name="" | help="" | id="View" | tabstop=no | tab=-
     Text | name="The probe broke." | help="" | id="Message" | tabstop=no | tab=-
     Text | name="There are unsaved changes. Keep Working returns to the window so you can save them." | help="" | id="Unsaved" | tabstop=no | tab=-

@@ -1,6 +1,5 @@
 # tree
 Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop=no | tab=-
-  Group | name="WindowChrome" | help="" | id="AvaloniaWindowChrome" | tabstop=no | tab=-
   None | name="" | help="" | id="" | tabstop=no | tab=-
     None | name="" | help="" | id="PART_TransparencyFallback" | tabstop=no | tab=-
     None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -148,13 +147,14 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                       Hyperlink | name="View in Deadlines" | help="Opens the Deadlines page (Ctrl+4)." | id="ViewInDeadlines" | tabstop=yes | tab=12
                         None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                           None | name="" | help="" | id="" | tabstop=no | tab=-
+                    None | name="" | help="" | id="FilterAnnouncement" | tabstop=no | tab=-
                     None | name="" | help="" | id="ShelfBar" | tabstop=no | tab=-
                       None | name="" | help="" | id="" | tabstop=no | tab=-
                       Tab | name="Shelves" | help="" | id="ShelfTabs" | tabstop=no | tab=-
                         None | name="" | help="" | id="" | tabstop=no | tab=-
                           None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
                             None | name="" | help="" | id="" | tabstop=no | tab=-
-                              TabItem | name="Pipeline (5)" | help="" | id="Shelf.Pipeline" | tabstop=yes | tab=13
+                              TabItem | name="Pipeline (5)" | help="" | id="Shelf.Pipeline" | tabstop=yes | tab=13 | position=1 of 3
                                 None | name="" | help="" | id="PART_LayoutRoot" | tabstop=no | tab=-
                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                     None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -162,14 +162,14 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                         Text | name="Pipeline" | help="" | id="" | tabstop=no | tab=-
                                         Text | name="5" | help="" | id="" | tabstop=no | tab=-
                                     None | name="" | help="" | id="PART_SelectedPipe" | tabstop=no | tab=-
-                              TabItem | name="Published (1)" | help="" | id="Shelf.Published" | tabstop=yes | tab=-
+                              TabItem | name="Published (1)" | help="" | id="Shelf.Published" | tabstop=yes | tab=- | position=2 of 3
                                 None | name="" | help="" | id="PART_LayoutRoot" | tabstop=no | tab=-
                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                     None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                       None | name="" | help="" | id="" | tabstop=no | tab=-
                                         Text | name="Published" | help="" | id="" | tabstop=no | tab=-
                                         Text | name="1" | help="" | id="" | tabstop=no | tab=-
-                              TabItem | name="File Drawer (1)" | help="" | id="Shelf.FileDrawer" | tabstop=yes | tab=-
+                              TabItem | name="File Drawer (1)" | help="" | id="Shelf.FileDrawer" | tabstop=yes | tab=- | position=3 of 3
                                 None | name="" | help="" | id="PART_LayoutRoot" | tabstop=no | tab=-
                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                     None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -219,149 +219,149 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                 None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                   None | name="" | help="" | id="ShelfPanel" | tabstop=no | tab=-
                                     List | name="Pipeline (5)" | help="" | id="Rows" | tabstop=no | tab=-
-                                      None | name="" | help="" | id="" | tabstop=no | tab=-
-                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                              Group | name="" | help="" | id="" | tabstop=no | tab=-
-                                                None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                                                  None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
-                                                    Group | name="Example: retrieval practice in an introductory statistics course" | help="" | id="Card[Example: retrieval practice in an introductory statistics course#0]" | tabstop=no | tab=-
+                                      ListItem | name="Example: retrieval practice in an introductory statistics course" | help="Revision, Revision due in 10 days, Fictional Journal of Research Methods, 1st journal · major revision" | id="Card[Example: retrieval practice in an introductory statistics course#0]" | tabstop=no | tab=- | position=1 of 5
+                                        Group | name="" | help="" | id="" | tabstop=no | tab=-
+                                          None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
+                                            None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
+                                              None | name="" | help="" | id="Card" | tabstop=no | tab=-
+                                                None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                  Hyperlink | name="Example: retrieval practice in an introductory statistics course" | help="Revision, Revision due in 10 days, Fictional Journal of Research Methods, 1st journal · major revision" | id="Card[Example: retrieval practice in an introductory statistics course#0].Title" | tabstop=yes | tab=16
+                                                    None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
+                                                      Text | name="Example: retrieval practice in an introductory statistics course" | help="" | id="TitleText" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                    None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
+                                                      Text | name="REVISION" | help="" | id="StageText" | tabstop=no | tab=-
+                                                    Text | name="Revision due in 10 days" | help="Revision due in 10 days" | id="Status" | tabstop=no | tab=-
+                                                    Button | name="More actions for Example: retrieval practice in an introductory statistics course" | help="" | id="Card[Example: retrieval practice in an introductory statistics course#0].More" | tabstop=yes | tab=17
+                                                      None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
+                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                    Text | name="Fictional Journal of Research Methods" | help="Fictional Journal of Research Methods" | id="Journal" | tabstop=no | tab=-
+                                                    Text | name="Tags: teaching" | help="teaching (click to search the board)" | id="TagStrip" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                    None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        Hyperlink | name="Example: retrieval practice in an introductory statistics course" | help="Revision, Revision due in 10 days, Fictional Journal of Research Methods, 1st journal · major revision" | id="Card[Example: retrieval practice in an introductory statistics course#0].Title" | tabstop=yes | tab=16
-                                                          None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                                                            Text | name="Example: retrieval practice in an introductory statistics course" | help="" | id="TitleText" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
-                                                            Text | name="REVISION" | help="" | id="StageText" | tabstop=no | tab=-
-                                                          Text | name="Revision due in 10 days" | help="Revision due in 10 days" | id="Status" | tabstop=no | tab=-
-                                                          Button | name="More actions for Example: retrieval practice in an introductory statistics course" | help="" | id="Card[Example: retrieval practice in an introductory statistics course#0].More" | tabstop=yes | tab=17
-                                                            None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          Text | name="Fictional Journal of Research Methods" | help="Fictional Journal of Research Methods" | id="Journal" | tabstop=no | tab=-
-                                                          Text | name="Tags: teaching" | help="teaching (click to search the board)" | id="TagStrip" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
+                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
+                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
                                                             None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                                None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                                    None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          Text | name="1st journal · major revision" | help="" | id="RouteText" | tabstop=no | tab=-
-                                                          Hyperlink | name="View route for Example: retrieval practice in an introductory statistics course" | help="" | id="Card[Example: retrieval practice in an introductory statistics course#0].Route" | tabstop=yes | tab=18
-                                                            None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
-                                              Group | name="" | help="" | id="" | tabstop=no | tab=-
-                                                None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                                                  None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
-                                                    Group | name="Example: sleep and memory consolidation in older adults" | help="" | id="Card[Example: sleep and memory consolidation in older adults#0]" | tabstop=no | tab=-
+                                                    Text | name="1st journal · major revision" | help="" | id="RouteText" | tabstop=no | tab=-
+                                                    Hyperlink | name="View route for Example: retrieval practice in an introductory statistics course" | help="" | id="Card[Example: retrieval practice in an introductory statistics course#0].Route" | tabstop=yes | tab=18
+                                                      None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
+                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
+                                      ListItem | name="Example: sleep and memory consolidation in older adults" | help="Under Review, Waiting 104 days, Fictional Assessment Quarterly, 1st journal" | id="Card[Example: sleep and memory consolidation in older adults#0]" | tabstop=no | tab=- | position=2 of 5
+                                        Group | name="" | help="" | id="" | tabstop=no | tab=-
+                                          None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
+                                            None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
+                                              None | name="" | help="" | id="Card" | tabstop=no | tab=-
+                                                None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                  Hyperlink | name="Example: sleep and memory consolidation in older adults" | help="Under Review, Waiting 104 days, Fictional Assessment Quarterly, 1st journal" | id="Card[Example: sleep and memory consolidation in older adults#0].Title" | tabstop=yes | tab=19
+                                                    None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
+                                                      Text | name="Example: sleep and memory consolidation in older adults" | help="" | id="TitleText" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                    None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
+                                                      Text | name="UNDER REVIEW" | help="" | id="StageText" | tabstop=no | tab=-
+                                                    Text | name="Waiting 104 days" | help="Waiting 104 days" | id="Status" | tabstop=no | tab=-
+                                                    Button | name="More actions for Example: sleep and memory consolidation in older adults" | help="" | id="Card[Example: sleep and memory consolidation in older adults#0].More" | tabstop=yes | tab=20
+                                                      None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
+                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                    Text | name="Fictional Assessment Quarterly" | help="Fictional Assessment Quarterly" | id="Journal" | tabstop=no | tab=-
+                                                    None | name="" | help="" | id="TagStrip" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                    None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        Hyperlink | name="Example: sleep and memory consolidation in older adults" | help="Under Review, Waiting 104 days, Fictional Assessment Quarterly, 1st journal" | id="Card[Example: sleep and memory consolidation in older adults#0].Title" | tabstop=yes | tab=19
-                                                          None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                                                            Text | name="Example: sleep and memory consolidation in older adults" | help="" | id="TitleText" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
-                                                            Text | name="UNDER REVIEW" | help="" | id="StageText" | tabstop=no | tab=-
-                                                          Text | name="Waiting 104 days" | help="Waiting 104 days" | id="Status" | tabstop=no | tab=-
-                                                          Button | name="More actions for Example: sleep and memory consolidation in older adults" | help="" | id="Card[Example: sleep and memory consolidation in older adults#0].More" | tabstop=yes | tab=20
-                                                            None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          Text | name="Fictional Assessment Quarterly" | help="Fictional Assessment Quarterly" | id="Journal" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="TagStrip" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
+                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
+                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
                                                             None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                                None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                                    None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          Text | name="1st journal" | help="" | id="RouteText" | tabstop=no | tab=-
-                                                          Hyperlink | name="View route for Example: sleep and memory consolidation in older adults" | help="" | id="Card[Example: sleep and memory consolidation in older adults#0].Route" | tabstop=yes | tab=21
-                                                            None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
-                                              Group | name="" | help="" | id="" | tabstop=no | tab=-
-                                                None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                                                  None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
-                                                    Group | name="Example: measurement invariance of a short grit scale across four countries" | help="" | id="Card[Example: measurement invariance of a short grit scale across four countries#0]" | tabstop=no | tab=-
+                                                    Text | name="1st journal" | help="" | id="RouteText" | tabstop=no | tab=-
+                                                    Hyperlink | name="View route for Example: sleep and memory consolidation in older adults" | help="" | id="Card[Example: sleep and memory consolidation in older adults#0].Route" | tabstop=yes | tab=21
+                                                      None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
+                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
+                                      ListItem | name="Example: measurement invariance of a short grit scale across four countries" | help="Draft, Rejected 6 days ago, Fictional Journal of Research Methods, 1 journal · 1 rejection" | id="Card[Example: measurement invariance of a short grit scale across four countries#0]" | tabstop=no | tab=- | position=3 of 5
+                                        Group | name="" | help="" | id="" | tabstop=no | tab=-
+                                          None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
+                                            None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
+                                              None | name="" | help="" | id="Card" | tabstop=no | tab=-
+                                                None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                  Hyperlink | name="Example: measurement invariance of a short grit scale across four countries" | help="Draft, Rejected 6 days ago, Fictional Journal of Research Methods, 1 journal · 1 rejection" | id="Card[Example: measurement invariance of a short grit scale across four countries#0].Title" | tabstop=yes | tab=22
+                                                    None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
+                                                      Text | name="Example: measurement invariance of a short grit scale across four countries" | help="" | id="TitleText" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                    None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
+                                                      Text | name="DRAFT" | help="" | id="StageText" | tabstop=no | tab=-
+                                                    Text | name="Rejected 6 days ago" | help="Rejected 6 days ago" | id="Status" | tabstop=no | tab=-
+                                                    Button | name="More actions for Example: measurement invariance of a short grit scale across four countries" | help="" | id="Card[Example: measurement invariance of a short grit scale across four countries#0].More" | tabstop=yes | tab=23
+                                                      None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
+                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                    Text | name="Fictional Journal of Research Methods" | help="Fictional Journal of Research Methods" | id="Journal" | tabstop=no | tab=-
+                                                    None | name="" | help="" | id="TagStrip" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                    None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        Hyperlink | name="Example: measurement invariance of a short grit scale across four countries" | help="Draft, Rejected 6 days ago, Fictional Journal of Research Methods, 1 journal · 1 rejection" | id="Card[Example: measurement invariance of a short grit scale across four countries#0].Title" | tabstop=yes | tab=22
-                                                          None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                                                            Text | name="Example: measurement invariance of a short grit scale across four countries" | help="" | id="TitleText" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
-                                                            Text | name="DRAFT" | help="" | id="StageText" | tabstop=no | tab=-
-                                                          Text | name="Rejected 6 days ago" | help="Rejected 6 days ago" | id="Status" | tabstop=no | tab=-
-                                                          Button | name="More actions for Example: measurement invariance of a short grit scale across four countries" | help="" | id="Card[Example: measurement invariance of a short grit scale across four countries#0].More" | tabstop=yes | tab=23
-                                                            None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          Text | name="Fictional Journal of Research Methods" | help="Fictional Journal of Research Methods" | id="Journal" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="TagStrip" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
+                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
+                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
                                                             None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                                None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                                    None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          Text | name="1 journal · 1 rejection" | help="" | id="RouteText" | tabstop=no | tab=-
-                                                          Hyperlink | name="View route for Example: measurement invariance of a short grit scale across four countries" | help="" | id="Card[Example: measurement invariance of a short grit scale across four countries#0].Route" | tabstop=yes | tab=24
-                                                            None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                               None | name="" | help="" | id="" | tabstop=no | tab=-
-                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                              Group | name="" | help="" | id="" | tabstop=no | tab=-
-                                                None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                                                  None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
-                                                    Group | name="Example: open materials in developmental science, a survey" | help="" | id="Card[Example: open materials in developmental science, a survey#0]" | tabstop=no | tab=-
-                                                      None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        Hyperlink | name="Example: open materials in developmental science, a survey" | help="Draft, 12 days, Fictional Open Psychology, Not yet submitted" | id="Card[Example: open materials in developmental science, a survey#0].Title" | tabstop=yes | tab=25
-                                                          None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                                                            Text | name="Example: open materials in developmental science, a survey" | help="" | id="TitleText" | tabstop=no | tab=-
+                                                    Text | name="1 journal · 1 rejection" | help="" | id="RouteText" | tabstop=no | tab=-
+                                                    Hyperlink | name="View route for Example: measurement invariance of a short grit scale across four countries" | help="" | id="Card[Example: measurement invariance of a short grit scale across four countries#0].Route" | tabstop=yes | tab=24
+                                                      None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
-                                                            Text | name="DRAFT" | help="" | id="StageText" | tabstop=no | tab=-
-                                                          Text | name="12 days" | help="12 days" | id="Status" | tabstop=no | tab=-
-                                                          Button | name="More actions for Example: open materials in developmental science, a survey" | help="" | id="Card[Example: open materials in developmental science, a survey#0].More" | tabstop=yes | tab=26
-                                                            None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
+                                      ListItem | name="Example: open materials in developmental science, a survey" | help="Draft, 12 days, Fictional Open Psychology, Not yet submitted" | id="Card[Example: open materials in developmental science, a survey#0]" | tabstop=no | tab=- | position=4 of 5
+                                        Group | name="" | help="" | id="" | tabstop=no | tab=-
+                                          None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
+                                            None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
+                                              None | name="" | help="" | id="Card" | tabstop=no | tab=-
+                                                None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                  Hyperlink | name="Example: open materials in developmental science, a survey" | help="Draft, 12 days, Fictional Open Psychology, Not yet submitted" | id="Card[Example: open materials in developmental science, a survey#0].Title" | tabstop=yes | tab=25
+                                                    None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
+                                                      Text | name="Example: open materials in developmental science, a survey" | help="" | id="TitleText" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                    None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
+                                                      Text | name="DRAFT" | help="" | id="StageText" | tabstop=no | tab=-
+                                                    Text | name="12 days" | help="12 days" | id="Status" | tabstop=no | tab=-
+                                                    Button | name="More actions for Example: open materials in developmental science, a survey" | help="" | id="Card[Example: open materials in developmental science, a survey#0].More" | tabstop=yes | tab=26
+                                                      None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          Text | name="Fictional Open Psychology" | help="Fictional Open Psychology" | id="Journal" | tabstop=no | tab=-
-                                                          Text | name="Tags: open science" | help="open science (click to search the board)" | id="TagStrip" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                    Text | name="Fictional Open Psychology" | help="Fictional Open Psychology" | id="Journal" | tabstop=no | tab=-
+                                                    Text | name="Tags: open science" | help="open science (click to search the board)" | id="TagStrip" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                    Text | name="Not yet submitted" | help="" | id="RouteText" | tabstop=no | tab=-
+                                                    Hyperlink | name="View route for Example: open materials in developmental science, a survey" | help="" | id="Card[Example: open materials in developmental science, a survey#0].Route" | tabstop=yes | tab=27
+                                                      None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
+                                      ListItem | name="Example: pilot notes on reading fluency" | help="Idea, added 3 days ago, no target journal, Not yet submitted" | id="Card[Example: pilot notes on reading fluency#0]" | tabstop=no | tab=- | position=5 of 5
+                                        Group | name="" | help="" | id="" | tabstop=no | tab=-
+                                          None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
+                                            None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
+                                              None | name="" | help="" | id="Card" | tabstop=no | tab=-
+                                                None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                  Hyperlink | name="Example: pilot notes on reading fluency" | help="Idea, added 3 days ago, no target journal, Not yet submitted" | id="Card[Example: pilot notes on reading fluency#0].Title" | tabstop=yes | tab=28
+                                                    None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
+                                                      Text | name="Example: pilot notes on reading fluency" | help="" | id="TitleText" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                    None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
+                                                      Text | name="IDEA" | help="" | id="StageText" | tabstop=no | tab=-
+                                                    Text | name="added 3 days ago" | help="added 3 days ago" | id="Status" | tabstop=no | tab=-
+                                                    Button | name="More actions for Example: pilot notes on reading fluency" | help="" | id="Card[Example: pilot notes on reading fluency#0].More" | tabstop=yes | tab=29
+                                                      None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          Text | name="Not yet submitted" | help="" | id="RouteText" | tabstop=no | tab=-
-                                                          Hyperlink | name="View route for Example: open materials in developmental science, a survey" | help="" | id="Card[Example: open materials in developmental science, a survey#0].Route" | tabstop=yes | tab=27
-                                                            None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
-                                              Group | name="" | help="" | id="" | tabstop=no | tab=-
-                                                None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                                                  None | name="" | help="" | id="CardHost" | tabstop=no | tab=-
-                                                    Group | name="Example: pilot notes on reading fluency" | help="" | id="Card[Example: pilot notes on reading fluency#0]" | tabstop=no | tab=-
-                                                      None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        Hyperlink | name="Example: pilot notes on reading fluency" | help="Idea, added 3 days ago, no target journal, Not yet submitted" | id="Card[Example: pilot notes on reading fluency#0].Title" | tabstop=yes | tab=28
-                                                          None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                                                            Text | name="Example: pilot notes on reading fluency" | help="" | id="TitleText" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                    Text | name="No target journal yet" | help="" | id="Journal" | tabstop=no | tab=-
+                                                    None | name="" | help="" | id="TagStrip" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                  None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                    Text | name="Not yet submitted" | help="" | id="RouteText" | tabstop=no | tab=-
+                                                    Hyperlink | name="View route for Example: pilot notes on reading fluency" | help="" | id="Card[Example: pilot notes on reading fluency#0].Route" | tabstop=yes | tab=30
+                                                      None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                                                         None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="StagePill" | tabstop=no | tab=-
-                                                            Text | name="IDEA" | help="" | id="StageText" | tabstop=no | tab=-
-                                                          Text | name="added 3 days ago" | help="added 3 days ago" | id="Status" | tabstop=no | tab=-
-                                                          Button | name="More actions for Example: pilot notes on reading fluency" | help="" | id="Card[Example: pilot notes on reading fluency#0].More" | tabstop=yes | tab=29
-                                                            None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          Text | name="No target journal yet" | help="" | id="Journal" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="TagStrip" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                          Text | name="Not yet submitted" | help="" | id="RouteText" | tabstop=no | tab=-
-                                                          Hyperlink | name="View route for Example: pilot notes on reading fluency" | help="" | id="Card[Example: pilot notes on reading fluency#0].Route" | tabstop=yes | tab=30
-                                                            None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
                                 None | name="" | help="" | id="PART_ScrollBarsSeparator" | tabstop=no | tab=-
           None | name="Notices" | help="" | id="NoticeStrip" | tabstop=no | tab=-
             None | name="" | help="" | id="" | tabstop=no | tab=-

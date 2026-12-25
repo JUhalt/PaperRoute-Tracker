@@ -1,4 +1,5 @@
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -73,6 +74,8 @@ public partial class QuestionWindow : Window
             Choices.Children.Add(button);
         }
     }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new AppWindowAutomationPeer(this);
 
     // The question, shown as a dialog of its owner; the index of the choice
     // made, or the cancel choice for a close with no answer.

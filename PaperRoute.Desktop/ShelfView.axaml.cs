@@ -198,6 +198,41 @@ public partial class ShelfView : UserControl
     public bool FocusFirstCard() =>
         BringCardIntoView(0)?.FindControl<Button>("Title")?.Focus(NavigationMethod.Tab) ?? false;
 
+    // The keyboard on the title of the card at index: what an arrow key does,
+    // and a screen reader's "move the keyboard here" on a card. The row is
+    // scrolled into view, and made if it was not; should the list not have
+    // made it yet, once laid out (d1 4.5).
+    internal void FocusCardAt(int index)
+    {
+        if (BringCardIntoView(index) is CardView view)
+        {
+            FocusCard(view, "Title");
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(() => FocusCard(BringCardIntoView(index), "Title"), DispatcherPriority.Loaded);
+        }
+    }
+
+    // Where the card at index is drawn, or would be, from the top left of the
+    // rows; null while no row is made to take the height from (every row is
+    // as tall as the next).
+    internal Rect? PlaceInRows(int index)
+    {
+        double height = RowViews().Select(row => row.Bounds.Height).FirstOrDefault(made => made > 0);
+        if (DataContext is not ShelfViewModel shelf || index < 0 || height <= 0)
+        {
+            return null;
+        }
+
+        int columns = Math.Max(1, shelf.Columns);
+        return new Rect(
+            (index % columns) * (shelf.ItemWidth + ShelfViewModel.CardGap),
+            (index / columns) * (height + ShelfViewModel.CardGap),
+            shelf.ItemWidth,
+            height);
+    }
+
     // A render took the card view holding the keyboard out of its row
     // (CardRowView): once laid out, the keyboard goes back to the same part
     // of that card, if the card is still on the shelf (its panel's box if its
@@ -368,16 +403,7 @@ public partial class ShelfView : UserControl
             return;
         }
 
-        // The row is scrolled into view, and made if it was not; should the
-        // list not have made it yet, once laid out (d1 4.5).
-        if (BringCardIntoView(target) is CardView view)
-        {
-            FocusCard(view, "Title");
-        }
-        else
-        {
-            Dispatcher.UIThread.Post(() => FocusCard(BringCardIntoView(target), "Title"), DispatcherPriority.Loaded);
-        }
+        FocusCardAt(target);
     }
 
     // Tab and Shift+Tab across a card's edge (see the class notes).

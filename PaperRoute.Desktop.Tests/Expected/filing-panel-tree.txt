@@ -1,9 +1,8 @@
 # tree
-Group | name="Example: retrieval practice in an introductory statistics course" | help="" | id="Card.(id)" | tabstop=no | tab=-
-  Group | name="Move 'Example: retrieval practice in an introductory statistics course' to the File Drawer?" | help="" | id="Card.(id).Filing" | tabstop=no | tab=-
-    Edit | name="File Drawer reason" | help="Optional. Its history, submissions, decisions, and correspondence will be preserved." | id="Card.(id).FilingReason" | tabstop=yes | tab=1
-    Button | name="Move to File Drawer" | help="Its history, submissions, decisions, and correspondence will be preserved." | id="Card.(id).FilingMove" | tabstop=yes | tab=2
-    Button | name="Cancel" | help="" | id="Card.(id).FilingCancel" | tabstop=yes | tab=3
+Group | name="Move 'Example: retrieval practice in an introductory statistics course' to the File Drawer?" | help="" | id="Card.(id).Filing" | tabstop=no | tab=-
+  Edit | name="File Drawer reason" | help="Optional. Its history, submissions, decisions, and correspondence will be preserved." | id="Card.(id).FilingReason" | tabstop=yes | tab=1
+  Button | name="Move to File Drawer" | help="Its history, submissions, decisions, and correspondence will be preserved." | id="Card.(id).FilingMove" | tabstop=yes | tab=2
+  Button | name="Cancel" | help="" | id="Card.(id).FilingCancel" | tabstop=yes | tab=3
 # tab order (3 stops)
 1 | TextBox | Edit | name="File Drawer reason" | id="Card.(id).FilingReason"
 2 | Button | Button | name="Move to File Drawer" | id="Card.(id).FilingMove"

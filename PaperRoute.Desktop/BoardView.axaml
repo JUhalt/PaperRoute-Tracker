@@ -3,6 +3,7 @@
              xmlns:vm="using:PaperRoute.ViewModels"
              xmlns:board="using:PaperRoute.ViewModels.Board"
              xmlns:local="using:PaperRoute.Desktop"
+             xmlns:shared="using:PaperRoute.Desktop.Shared"
              x:Class="PaperRoute.Desktop.BoardView"
              x:DataType="board:BoardViewModel"
              AutomationProperties.ControlTypeOverride="Group"
@@ -93,6 +94,12 @@
                 AutomationProperties.ControlTypeOverride="Hyperlink"
                 AutomationProperties.AutomationId="ViewInDeadlines" />
       </WrapPanel>
+
+      <!-- What a chip press did, for a screen reader alone (#442): a sighted person reads it off the chip and the tabs. -->
+      <shared:SpokenText x:Name="FilterAnnouncement" Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Top"
+                         Text="{Binding FilterAnnouncement}"
+                         AutomationProperties.LiveSetting="Polite"
+                         AutomationProperties.AutomationId="FilterAnnouncement" />
 
       <!-- Row 2, the shelf bar (Form1.vb:513-621): the tabs at the left, the boxes and Clear at the right, over one hairline. -->
       <Grid x:Name="ShelfBar" Grid.Row="2" Margin="0,0,0,10" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
