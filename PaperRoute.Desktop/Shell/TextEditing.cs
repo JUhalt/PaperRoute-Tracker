@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.VisualTree;
+using PaperRoute.Desktop.Help;
 
 namespace PaperRoute.Desktop.Shell;
 
@@ -19,11 +21,16 @@ public enum EditAction
 // box, through the methods its own keys call (TextBox.OnKeyDown: Undo, Redo,
 // Cut, Copy, Paste, SelectAll) and by what it says it can do (CanUndo,
 // CanRedo, CanCut, CanCopy, CanPaste); text that can be selected but not
-// changed (SelectableTextBlock) has Copy and Select All. Anywhere else no
-// item can run, and its key is left to the control.
+// changed (SelectableTextBlock) has Copy and Select All. In the Help panel's
+// topic Copy is the panel's own copy key, which with nothing selected copies
+// the whole topic (HelpPanelView.CopyFrom). Anywhere else no item can run,
+// and its key is left to the control.
 public static class TextEditing
 {
-    public static bool Can(IInputElement? focused, EditAction action) => focused switch
+    public static bool Can(IInputElement? focused, EditAction action) =>
+        (action == EditAction.Copy && TopicWith(focused) is not null) || CanItself(focused, action);
+
+    private static bool CanItself(IInputElement? focused, EditAction action) => focused switch
     {
         TextBox { IsEffectivelyEnabled: true } box => action switch
         {
@@ -48,6 +55,12 @@ public static class TextEditing
     {
         if (!Can(focused, action))
         {
+            return;
+        }
+
+        if (action == EditAction.Copy && TopicWith(focused) is { } help)
+        {
+            help.CopyFrom(focused);
             return;
         }
 
@@ -87,6 +100,10 @@ public static class TextEditing
                 break;
         }
     }
+
+    // The Help panel whose topic has the keyboard, or none.
+    private static HelpPanelView? TopicWith(IInputElement? focused) =>
+        (focused as Visual)?.FindAncestorOfType<HelpPanelView>() is { } help && help.CopiesFrom(focused) ? help : null;
 
     // Whether a change of this property of a text control changes what the
     // Edit items can do.

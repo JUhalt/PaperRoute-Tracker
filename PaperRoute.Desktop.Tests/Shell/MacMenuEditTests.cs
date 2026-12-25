@@ -100,7 +100,8 @@ public sealed class MacMenuEditTests : StorageCheckedTests
 
     // The items follow the keyboard to another box (Help's search), and in
     // the guide's text, which can be read and not changed, Select All and
-    // Copy work: Copy there is Help's own, the guide's words.
+    // Copy work: Copy there is Help's own copy key, the guide's words, and
+    // with nothing selected the whole topic.
     [TestMethod]
     public void TheEditItemsFollowTheKeyboardIntoHelp()
     {
@@ -129,6 +130,16 @@ public sealed class MacMenuEditTests : StorageCheckedTests
                 Choose(bar, MenuWords.SelectAll);
                 said.Add($"Select All in Help's search box: \"{find.SelectedText}\" there, \"{search.SelectedText}\" in the Board's");
 
+                ScrollViewer reading = help.FindControl<ScrollViewer>("HelpReading") ?? throw new AssertFailedException("Help has no topic to read.");
+                reading.Focus(NavigationMethod.Tab);
+                Dispatcher.UIThread.RunJobs();
+                Assert.AreSame(reading, window.FocusManager?.GetFocusedElement(), "The topic did not take the keyboard.");
+                said.Add("In the topic: " + Edit(bar));
+                SetClipboard(window, "other");
+                Choose(bar, MenuWords.Copy);
+                BoardWindow.WaitFor(() => Clipboard(window) != "other", s_limit);
+                said.Add($"Copy there: the whole topic {Clipboard(window) == shell.Help.Topic!.PlainText()}");
+
                 GuideTextBlock text = help.GetVisualDescendants().OfType<GuideTextBlock>().First(block => block.GuideText.Text.Length > 20);
                 text.Focus();
                 Dispatcher.UIThread.RunJobs();
@@ -153,7 +164,9 @@ public sealed class MacMenuEditTests : StorageCheckedTests
             new[]
             {
                 "Select All in Help's search box: \"key\" there, \"\" in the Board's",
-                "In the guide's text: Select All",
+                "In the topic: Copy",
+                "Copy there: the whole topic True",
+                "In the guide's text: Copy, Select All",
                 "Select All there: the whole paragraph True, then Copy, Select All",
                 "Copy there: the paragraph's words True",
             },
