@@ -282,6 +282,11 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Stage/LookUpFacts", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.LookUpFactsSurfaces.Search) { State = "search", Height = 840 },
         new TargetSurface("Stage/LookUpFacts", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.LookUpFactsSurfaces.Review) { State = "review", Height = Journals.LookUpFactsSurfaces.ReviewHeight },
 
+        // (build 7, ASSISTBASE) Read Author Instructions in the Journals page's detail panel: before the start and its review; and Before Sending, the step every panel of the AI assistant has, as this one shows it.
+        new TargetSurface("Stage/AuthorInstructions", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.AuthorInstructionsSurfaces.Before) { State = "before", Height = 840 },
+        new TargetSurface("Stage/AuthorInstructions", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.AuthorInstructionsSurfaces.Review) { State = "review", Height = Journals.AuthorInstructionsSurfaces.ReviewHeight },
+        new TargetSurface("Stage/BeforeSending", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.AuthorInstructionsSurfaces.Asking) { State = "asking", Height = 840 },
+
         // (build 15, LIBORCID) The ORCID public-profile import beside the selected author in the Library's Authors & Affiliations: before the start, and its review.
         new TargetSurface("Stage/OrcidImport", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), Library.OrcidSurfaces.Before) { State = "before", Height = 840 },
         new TargetSurface("Stage/OrcidImport", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), Library.OrcidSurfaces.Review) { State = "review", Height = 840 },

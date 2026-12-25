@@ -19,8 +19,8 @@ namespace PaperRoute.ViewModels.Journals;
 // saved); the journal's Cancel drops them.
 //
 // Read Author Instructions... (today's button while the AI assistant is on,
-// :496-511) opens the Stage panel of #422 (Stage/AuthorInstructions), which
-// adds its accepted requirements here; until that build it is not shown.
+// :496-511) opens the page's Stage panel (JournalsViewModel.AuthorInstructions,
+// ASSISTBASE), which adds its accepted requirements here through Append.
 public sealed partial class RequirementsEditor : ObservableObject
 {
     // Today's words: the tab (:349), its intro (:374-376), the list's name
@@ -170,6 +170,26 @@ public sealed partial class RequirementsEditor : ObservableObject
     }
 
     internal bool CanOpen() => CanChange && _open is null;
+
+    // The requirements accepted in Read Author Instructions (ASSISTBASE), at
+    // the end in the order given, as if typed and kept: False, and nothing
+    // added, while a row is open or the checklist cannot be changed.
+    internal bool Append(IReadOnlyList<JournalChecklistTemplateItem> items)
+    {
+        if (!CanOpen())
+        {
+            return false;
+        }
+
+        foreach (JournalChecklistTemplateItem item in items)
+        {
+            JournalChecklistTemplateItem added = Copy(item);
+            added.SortOrder = (Rows.Count + 1) * 10;
+            Rows.Add(new RequirementRow(this, added));
+        }
+
+        return true;
+    }
 
     internal void Edit(RequirementRow row)
     {

@@ -176,6 +176,17 @@ public sealed class UseRow : ObservableObject
         OnPropertyChanged(nameof(HasPart));
     }
 
+    // The row's text read anew from its own part, where it is edited beside
+    // more than the text (ASSISTBASE: a proposed requirement).
+    public void ShowText(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (SetProperty(ref _text, text, nameof(Text)))
+        {
+            OnPropertyChanged(nameof(AutomationName));
+        }
+    }
+
     // The row's facts read anew (FINDDOI: what the manuscript has now, edited
     // while the review is open). The box and the text stay.
     public void ShowFacts(IReadOnlyList<RowFact> facts)
