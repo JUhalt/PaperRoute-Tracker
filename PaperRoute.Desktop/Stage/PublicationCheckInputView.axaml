@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ad="using:PaperRoute.ViewModels.Stage.Adapters"
+             x:Class="PaperRoute.Desktop.Stage.PublicationCheckInputView"
+             x:DataType="ad:PublicationCheckInput"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
+  <!--
+    The input part of Check for Publications (#422, build 7, PUBCHECK):
+    today's first step (Forms\PublicationCheckForm.vb:150-207) in its order.
+    The manuscripts to check, drawn by the panel's own list; "Select all" and
+    "Select none" with how many are selected; then "Also look in the ORCID
+    record" beside the iD's box.
+  -->
+  <StackPanel Classes="stage-part">
+    <ContentControl x:Name="ListHost" Classes="stage-host" Content="{Binding List}"
+                    AutomationProperties.ControlTypeOverride="Group"
+                    AutomationProperties.AccessibilityView="Raw" />
+    <WrapPanel x:Name="SelectRow" Classes="stage-buttons" IsVisible="{Binding List.HasRows}">
+      <Button x:Name="SelectAllRows"
+              Content="{x:Static ad:PublicationCheckInput.SelectAllText}"
+              Command="{Binding SelectAllCommand}"
+              AutomationProperties.AutomationId="PublicationCheck.SelectAll" />
+      <Button x:Name="SelectNoRows"
+              Content="{x:Static ad:PublicationCheckInput.SelectNoneText}"
+              Command="{Binding SelectNoneCommand}"
+              AutomationProperties.AutomationId="PublicationCheck.SelectNone" />
+      <TextBlock x:Name="SelectedLine" Classes="stage-meta" VerticalAlignment="Center"
+                 Text="{Binding SelectedLine}"
+                 AutomationProperties.LiveSetting="Polite"
+                 AutomationProperties.AutomationId="PublicationCheck.Selected" />
+    </WrapPanel>
+    <WrapPanel x:Name="OrcidRow" Classes="stage-buttons">
+      <CheckBox x:Name="OrcidCheck" Classes="use" VerticalAlignment="Center"
+                Content="{x:Static ad:PublicationCheckInput.OrcidCheckText}"
+                IsChecked="{Binding IncludeOrcid, Mode=TwoWay}"
+                AutomationProperties.AutomationId="PublicationCheck.IncludeOrcid" />
+      <TextBox x:Name="OrcidBox" Classes="stage-id-box"
+               Text="{Binding Orcid, Mode=TwoWay}"
+               PlaceholderText="{x:Static ad:PublicationCheckInput.OrcidPlaceholder}"
+               AutomationProperties.Name="{x:Static ad:PublicationCheckInput.OrcidName}"
+               AutomationProperties.AutomationId="PublicationCheck.Orcid" />
+    </WrapPanel>
+  </StackPanel>
+</UserControl>

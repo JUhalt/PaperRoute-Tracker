@@ -68,6 +68,27 @@ Choose **Get Import Template...** and where to save `PaperRoute_Import_Template.
 
 ### Keep records current
 
+#### Check for Publications
+
+PaperRoute can ask Crossref, the public register of DOIs, whether manuscripts you are tracking have been published, and read an ORCID record too if you like. It looks only when you ask, and nothing about a manuscript changes until you choose Mark Published.
+
+1. Choose **Check for Publications...**. The panel opens on the page, in place of the list of commands. **Manuscripts to check** lists every manuscript that is not published yet, and checks those in the Pipeline that have gone to a journal. A manuscript left unchecked says why (it has not gone to a journal yet, or it is in the File Drawer), and you can check it all the same. **Select all** and **Select none** set every box, and a line says how many are selected.
+2. To look in an ORCID record as well, check **Also look in the ORCID record** and type the iD. If the author marked "This is me" has an ORCID iD, it is filled in and checked for you.
+3. **What Check will send** shows exactly what leaves your computer: to Crossref, each checked manuscript's DOI and preprint DOI, and its title when no DOI gave the answer; to ORCID, the iD, to read that record's public works; and with each question PaperRoute's name, version, and web address. Nothing is sent before you start.
+4. Choose **Check 3 Manuscripts** (the button counts what you checked). The panel says which manuscript it is checking. **Stop**, or **Esc**, ends the check at any moment and keeps what was found so far.
+5. Go through the possible publications. Each line names the manuscript, the work that was found (its title, journal, date and DOI) and why PaperRoute thinks it is the same work: the manuscript's DOI now resolves to the article, its preprint links to a published version, or Crossref or the ORCID record lists a work with the same title. Under that, the line says exactly what Mark Published will change. With a line selected, **Review Match** opens the article's page in your browser, when the match has a DOI or a web address, and **Ignore** hides the match, saves at once, and later checks leave it out. A manuscript that could not be checked is listed under **Not checked** with the reason.
+6. Check the matches you accept and choose **Mark 1 Published and Save the Library** (the button counts them). Each accepted manuscript moves to the Published shelf with the stage Published, gets a line in its history, takes the article's journal, and has its empty publication fields filled. A field that has a value keeps it, and recorded submissions and decisions are left as they are. PaperRoute saves your library once and says what it marked.
+
+Every possible publication is saved with its manuscript when the check ends, before you choose anything. Those you leave unanswered wait on the [Deadlines](deadlines.md) page, under No date, where you can review, mark or ignore them later, and **Close** keeps them. A later check does not show a work it has found before.
+
+If a manuscript changed while the results waited (it was published another way or deleted, or its match was answered on the Deadlines page), it is left as it is, and PaperRoute says how many were left. A value you typed in the meantime stays. If the library cannot be saved, nothing is changed, PaperRoute says why, and you can try again.
+
+You can go to another page while a check runs. PaperRoute tells you when it has finished, and its results wait on Import & Export.
+
+The command is dimmed, with the reason beside it, while **Work offline** is on, when Publication check is turned off in Settings, while PaperRoute is saving, and in a library you can only look at. Turning on Work offline during a check stops it and keeps what was found.
+
+To check one manuscript, open its page and choose **Check for Publication...** in the More menu, the three dots at the top right. Import & Export opens with that manuscript listed first and alone checked, and when you close the panel its page comes back. If the page shows changes you have not saved, PaperRoute asks you to save or discard them first.
+
 #### Fill Blanks from Crossref
 
 For manuscripts that have a DOI, PaperRoute can look the published work up in Crossref, the public register of DOIs, and fill in what you left empty: the journal, publisher, publication date, volume, issue, pages, publication URL, abstract, and keywords. You see every change first, and a field that has a value is never changed.

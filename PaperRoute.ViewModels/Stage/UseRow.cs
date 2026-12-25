@@ -83,10 +83,10 @@ public sealed class UseRow : ObservableObject
 
     public bool TextIsEditable { get; }
 
-    public bool CanUse { get; }
+    public bool CanUse { get; private set; }
 
     // Why the row cannot be used: its help text. Empty for a usable row.
-    public string Reason { get; }
+    public string Reason { get; private set; }
 
     public bool IsChecked
     {
@@ -139,5 +139,24 @@ public sealed class UseRow : ObservableObject
     // A headed section or a tab (ORCID's Profile and Works); empty for none.
     public string Group { get; }
 
-    public IReadOnlyList<RowAction> Actions { get; }
+    public IReadOnlyList<RowAction> Actions { get; private set; }
+
+    // The row is settled (PUBCHECK: Check for Publications' Ignore, and a
+    // match whose recording did not hold): its box goes off for good and is
+    // cleared, reason says why in the place of its status, and only the
+    // actions given stay. The row itself stays, reached and read as before.
+    public void Settle(string reason, IReadOnlyList<RowAction>? actions = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        IsChecked = false;
+        CanUse = false;
+        Reason = reason;
+        Actions = actions ?? [];
+        OnPropertyChanged(nameof(CanUse));
+        OnPropertyChanged(nameof(Reason));
+        OnPropertyChanged(nameof(Note));
+        OnPropertyChanged(nameof(HasNote));
+        OnPropertyChanged(nameof(Actions));
+        OnPropertyChanged(nameof(HasPart));
+    }
 }
