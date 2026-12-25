@@ -1413,6 +1413,78 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 
     private sealed record ImportWrite(PageWrite Page, string CopiesFolder);
 
+    // == Your Citations (#433, build 18, CITATIONS): ReadCitations, SaveCitationsAsync ==
+    // The saved figures, from the data folder this session was given, as
+    // today's page reads them (Form1.Citations.vb:83-89): the core's store
+    // falls back to its previous save and throws only when neither can be
+    // read. Not read before a load has read the library, nor while library
+    // work runs (a restore replaces the file): the page reads again when the
+    // work ends.
+    public SavedCitations ReadCitations()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        lock (_work)
+        {
+            if (_repository is null || _loading || _saving)
+            {
+                return SavedCitations.None;
+            }
+        }
+
+        try
+        {
+            return new CitationStore(_dataDirectory).Load() is { } snapshot ? new SavedCitations(snapshot, Unreadable: false) : SavedCitations.None;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return SavedCitations.CouldNotBeRead;
+        }
+    }
+
+    // The figures the person confirmed, written to citations.json as library
+    // work like the journal library's save: refused, writing nothing and
+    // raising nothing, for a kind that cannot save, before a load has read
+    // the library and while other library work runs. The copy written is
+    // taken on the caller's thread, because the core's store tidies the
+    // snapshot it is given in place. A failure leaves the file as it was
+    // (the store writes beside it and swaps) and SaveFailed as it was.
+    public async Task<SaveOutcome> SaveCitationsAsync(CitationSnapshot snapshot, CancellationToken cancel)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        cancel.ThrowIfCancellationRequested();
+
+        Task<bool>? worker = StartWrite<bool>(_ =>
+        {
+            CitationSnapshot copy = JsonSerializer.Deserialize<CitationSnapshot>(JsonSerializer.Serialize(snapshot)) ?? new CitationSnapshot();
+            return () => WriteCitations(copy);
+        });
+        if (worker is null)
+        {
+            return SaveOutcome.Refused;
+        }
+
+        return await FinishWrite(
+            worker,
+            SaveOutcome.Refused,
+            _ => SaveOutcome.Saved(string.Empty),
+            ex => SaveOutcome.Failed(ex.Message));
+    }
+
+    // The citations file's write, on the worker: only for a kind that may
+    // save, into the data folder this session was given: inside the temporary
+    // folder, or the person's own (OpenOwn).
+    private bool WriteCitations(CitationSnapshot snapshot)
+    {
+        BeforeLibraryWrite();
+
+        // Your Citations (#433): the figures the person confirmed in Update from OpenAlex, as today's page saves them (Form1.Citations.vb:369).
+#pragma warning disable RS0030
+        new CitationStore(_dataDirectory).Save(snapshot);
+#pragma warning restore RS0030
+        return true;
+    }
+
     public void Dispose()
     {
         _disposed = true;

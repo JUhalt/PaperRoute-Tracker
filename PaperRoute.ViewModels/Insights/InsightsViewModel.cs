@@ -29,9 +29,9 @@ namespace PaperRoute.ViewModels.Insights;
 // worked out as the page shows, and while library work runs the page waits
 // with today's "Calculating from your records..." and fills once it ends.
 //
-// Left for its own item, with no tab until then: Your Citations
-// (CITATIONS, part of #422, target map row 14). The Pipeline Report...
-// button and its panel (REPORT, target map row 47, Part/Report) are in
+// Your Citations, the fourth view (CITATIONS, target map rows 14 and 48), is
+// in InsightsViewModel.Citations.cs. The Pipeline Report... button and its
+// panel (REPORT, target map row 47, Part/Report) are in
 // Reports\InsightsViewModel.Report.cs.
 public sealed partial class InsightsViewModel : ObservableObject, IPage
 {
@@ -39,6 +39,7 @@ public sealed partial class InsightsViewModel : ObservableObject, IPage
     public const int JournalsIndex = 0;
     public const int RoutesIndex = 1;
     public const int MapIndex = 2;
+    public const int CitationsIndex = 3; // CITATIONS (#433 build 18)
 
     private readonly ShellServices _services;
 
@@ -55,6 +56,7 @@ public sealed partial class InsightsViewModel : ObservableObject, IPage
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsJournalsView), nameof(IsRoutesView), nameof(IsMapView))]
+    [NotifyPropertyChangedFor(nameof(IsCitationsView), nameof(HasFootnote), nameof(IsCitationsCardShown), nameof(IsCitationsStageShown))] // CITATIONS (#433 build 18)
     private int _selectedViewIndex;
 
     // The figures are in: the tiles and the view show.
@@ -99,7 +101,8 @@ public sealed partial class InsightsViewModel : ObservableObject, IPage
     {
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
-        Views = [new("Journals", InsightsWords.JournalsTab), new("Routes", InsightsWords.RoutesTab), new("Map", InsightsWords.MapTab)];
+        Views = [new("Journals", InsightsWords.JournalsTab), new("Routes", InsightsWords.RoutesTab), new("Map", InsightsWords.MapTab), new("Citations", InsightsWords.CitationsTab)];
+        CreateCitations(); // CITATIONS (#433 build 18)
     }
 
     // Raised as each visit begins, so the view returns to its top.
@@ -174,7 +177,7 @@ public sealed partial class InsightsViewModel : ObservableObject, IPage
         _switching = true;
         try
         {
-            SelectedViewIndex = JournalsIndex;
+            SelectedViewIndex = CitationsVisitIndex(); // CITATIONS (#433 build 18): Your Journals, unless an update waits on Your Citations
         }
         finally
         {
@@ -188,6 +191,7 @@ public sealed partial class InsightsViewModel : ObservableObject, IPage
 
         VisitStarted?.Invoke(this, EventArgs.Empty);
         Fill();
+        CitationsShown(); // CITATIONS (#433 build 18)
     }
 
     public void Hidden()
@@ -201,6 +205,7 @@ public sealed partial class InsightsViewModel : ObservableObject, IPage
 
         _fillWhenFree = false;
         DismissReport(); // REPORT (#433)
+        CitationsHidden(); // CITATIONS (#433 build 18)
     }
 
     // Enter or a double-click on Your Journals: the journal's manuscripts on
@@ -281,6 +286,7 @@ public sealed partial class InsightsViewModel : ObservableObject, IPage
         if (!_switching)
         {
             Fill();
+            CitationsViewChanged(); // CITATIONS (#433 build 18)
         }
     }
 
@@ -317,7 +323,7 @@ public sealed partial class InsightsViewModel : ObservableObject, IPage
         Views[JournalsIndex].TabCount = InsightsWords.Count(statistics.Journals.Count);
         Views[RoutesIndex].TabCount = InsightsWords.Count(statistics.Manuscripts.Count(item => item.Submissions.Count > 0));
 
-        HasScope = ChosenJournal is not null && !IsJournalsView;
+        HasScope = ChosenJournal is not null && !IsJournalsView && !IsCitationsView; // not on Your Citations (:357)
         ScopeText = HasScope ? InsightsWords.ScopeStart + ChosenJournal!.JournalName + "  ·  " : string.Empty;
 
         switch (SelectedViewIndex)
@@ -327,6 +333,9 @@ public sealed partial class InsightsViewModel : ObservableObject, IPage
                 break;
             case MapIndex:
                 FillMap(manuscripts);
+                break;
+            case CitationsIndex: // CITATIONS (#433 build 18)
+                FillCitations(manuscripts);
                 break;
             default:
                 Journals.Fill(statistics.Journals.Select(history => new InsightsJournalRow(history)));
@@ -405,6 +414,7 @@ public sealed partial class InsightsViewModel : ObservableObject, IPage
     {
         Fill();
         ReportFollowsLibrary(); // REPORT (#433)
+        CitationsFollowLibrary(); // CITATIONS (#433 build 18)
     }
 
     private void OnBusyChanged(object? sender, PropertyChangedEventArgs e)
@@ -412,6 +422,7 @@ public sealed partial class InsightsViewModel : ObservableObject, IPage
         if (e.PropertyName == nameof(LibraryBusy.IsLibraryBusy))
         {
             OpenPipelineReportCommand.NotifyCanExecuteChanged(); // REPORT (#433): off while library work runs
+            CitationsFollowBusy(); // CITATIONS (#433 build 18): Update is off while library work runs
             ReportFollowsLibrary(); // and once it has ended an open report's list follows what changed meanwhile
         }
 

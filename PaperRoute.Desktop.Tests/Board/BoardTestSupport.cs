@@ -170,6 +170,40 @@ internal sealed class MemorySession : ILibrarySession
         return SaveAnswer;
     }
 
+    // == Your Citations (#433, build 18, CITATIONS) ==
+    // The saved figures, held in memory: what a read answers, and what a
+    // save answers when the rule lets it run (SaveAnswer; Saved keeps the
+    // snapshot and raises LibraryChanged, as the real save's end does), with
+    // every snapshot asked for, refused ones included.
+    public SavedCitations Citations { get; set; } = SavedCitations.None;
+
+    public List<CitationSnapshot> CitationSavesAsked { get; } = [];
+
+    public int CitationReads { get; private set; }
+
+    public SavedCitations ReadCitations()
+    {
+        CitationReads++;
+        return Citations;
+    }
+
+    public Task<SaveOutcome> SaveCitationsAsync(CitationSnapshot snapshot, CancellationToken cancel)
+    {
+        CitationSavesAsked.Add(snapshot);
+        if (IsReadOnly || IsWorking)
+        {
+            return Task.FromResult(SaveOutcome.Refused);
+        }
+
+        if (SaveAnswer.Kind == SaveOutcomeKind.Saved)
+        {
+            Citations = new SavedCitations(snapshot, Unreadable: false);
+            RaiseChanged();
+        }
+
+        return Task.FromResult(SaveAnswer);
+    }
+
     // == Postpone and Mark Done (#432, build 17, DEADLINES) ==
 
     // == Backup and Restore (#434, build 19, IEBACKUP) ==

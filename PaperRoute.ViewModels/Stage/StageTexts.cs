@@ -57,9 +57,15 @@ public sealed record StageTexts
     // The close button's label, today's window's: "Close" or "Cancel".
     public string CloseLabel { get; init; } = StageViewModel.CloseText;
 
-    // == The review list's own name (#434, build 19, IMPORTBIB) ==
     // The review list's label and its name for a screen reader, today's
-    // window's ("Records to import", BibliographyImportForm.vb:116); the
-    // machine's own ("Changes to make") for an adapter that names none.
+    // window's (design 6.3): "Changes to make" unless the adapter names
+    // another, as Update from OpenAlex names "Works found" (#433, CITATIONS).
     public string ReviewListName { get; init; } = StageViewModel.ReviewListName;
+
+    // Whether Apply may be pressed while the review lists rows and none is
+    // checked. False for every adapter but Update from OpenAlex (#433,
+    // CITATIONS), whose Save with no work checked is a choice of its own, as
+    // in today's window: the figures become those of no work, and each work
+    // left out stays unchecked next time.
+    public bool AppliesWithNoneChecked { get; init; }
 }
