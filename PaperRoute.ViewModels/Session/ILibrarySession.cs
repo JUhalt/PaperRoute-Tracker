@@ -243,25 +243,6 @@ public interface ILibrarySession : IDisposable
         }
     }
 
-    // == ORCID works brought in as manuscripts (#430, build 15, LIBORCID): AddManuscriptsAsync ==
-    // Adds new records after the library's own and writes the library, as
-    // library work (IsWorking, StateChanged, then LibraryChanged). First, on
-    // the same worker, the copy of the library's files that today's import
-    // makes before it changes anything (AuthorLibraryForm.vb:713-718):
-    // manuscripts.json and authors.json into the data folder's backups
-    // folder under one time stamp; CopiesFolder names that folder, and is
-    // empty when there was no library file to copy yet. The records join
-    // Manuscripts only once the write went through. A failure leaves
-    // Manuscripts and SaveFailed as they were: memory then still is what the
-    // disk holds. Refused, writing nothing, where the read-only rule refuses
-    // (IsReadOnly), while other library work runs, and for no record.
-    // The import's one write does it (ImportAsync), with nobody to add.
-    async Task<AddedManuscripts> AddManuscriptsAsync(IReadOnlyList<Manuscript> records, CancellationToken cancel)
-    {
-        ImportExport.ImportOutcome outcome = await ImportAsync(records, new ManuscriptPage.LibraryChanges(), cancel);
-        return new AddedManuscripts(outcome.Write, outcome.Write.Kind == SaveOutcomeKind.Saved ? outcome.CopiesFolder : string.Empty);
-    }
-
     // Moving a card to the File Drawer and back (#423, build 8, FILING) and
     // Postpone and Mark Done (#432, build 17, DEADLINES) add no member here:
     // each changes its record in place and saves the library through
@@ -283,7 +264,9 @@ public interface ILibrarySession : IDisposable
     // uses). Refused, writing nothing, with no manuscript to add, where the
     // read-only rule refuses (IsReadOnly), before a load has read the
     // library, and while other library work runs. Called only by the import
-    // door (Stage/Doors/LibraryImportDoor), which shows its line.
+    // door (Stage/Doors/LibraryImportDoor) and the ORCID import's
+    // (Stage/Doors/AuthorImportDoor, #430: works checked, nobody to add),
+    // which show its line.
     Task<ImportExport.ImportOutcome> ImportAsync(IReadOnlyList<Manuscript> manuscripts, ManuscriptPage.LibraryChanges people, CancellationToken cancel) =>
         Task.FromResult(ImportExport.ImportOutcome.Refused);
 }

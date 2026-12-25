@@ -27,6 +27,7 @@ public sealed class AuthorImportDoorTests
     {
         MemorySession session = AuthorBooks.Library(out library).Writable();
         session.SaveAnswer = SaveOutcome.Saved(null);
+        session.ImportCopiesFolder = string.Empty;
         jordan = library.Authors.Single(person => person.GivenName == "Jordan");
         return session;
     }
@@ -41,7 +42,7 @@ public sealed class AuthorImportDoorTests
 
         Assert.AreEqual(StageOutcomeKind.Refused, outcome.Kind);
         Assert.AreEqual(AuthorImportDoor.Unreadable, outcome.Message);
-        Assert.AreEqual(0, session.AuthorLibrarySavesAsked + session.AddsAsked.Count);
+        Assert.AreEqual(0, session.AuthorLibrarySavesAsked + session.ImportsAsked.Count);
     }
 
     // A record whose iD the core refuses changes nothing, and says so with
@@ -57,7 +58,7 @@ public sealed class AuthorImportDoorTests
         Assert.AreEqual(StageOutcomeKind.Failed, outcome.Kind);
         Assert.StartsWith("PaperRoute could not save the selected ORCID changes. ", outcome.Message);
         Assert.AreEqual(before, JsonSerializer.Serialize(library));
-        Assert.AreEqual(0, session.AuthorLibrarySavesAsked + session.AddsAsked.Count);
+        Assert.AreEqual(0, session.AuthorLibrarySavesAsked + session.ImportsAsked.Count);
     }
 
     // The works are saved before the author library (:713-737), and only the
@@ -80,8 +81,9 @@ public sealed class AuthorImportDoorTests
         Assert.AreEqual(1, session.AuthorLibrarySavesAsked);
         CollectionAssert.AreEquivalent(
             new[] { "An Older Article", "A Newer Article" },
-            session.AddsAsked.Single().Select(paper => paper.Title).ToArray(),
+            session.ImportsAsked.Single().Manuscripts.Select(paper => paper.Title).ToArray(),
             "More than the new records went to the session.");
+        Assert.IsEmpty(session.ImportsAsked.Single().People, "A person went with the works: the author is in the library already.");
         Assert.AreEqual(papers + 2, session.Library.Count);
         Assert.IsTrue(log.Notices.Count > 0 && log.Notices.All(line => line.StartsWith("Saved locally - ", StringComparison.Ordinal)), "The author library's save did not say its line.");
     }
@@ -94,5 +96,22 @@ public sealed class AuthorImportDoorTests
         session.SaveAnswer = SaveOutcome.Saved("A folder could not be removed.");
         StageOutcome outcome = await Door(session, out _).ApplyAsync(jordan.Id, FakeOrcid.Record(), new OrcidApplyOptions());
         Assert.AreEqual("ORCID changes applied. Affiliations added: 0. Works imported as Idea manuscripts: 0. A folder could not be removed.", outcome.Message);
+    }
+
+    // The works' own save can warn too, and its warning is said whether the
+    // author library's save after it went through or not.
+    [TestMethod]
+    [DataRow(true, DisplayName = "Both saves went through")]
+    [DataRow(false, DisplayName = "The author library's did not")]
+    public async Task TheWorksSavesWarningIsSaid(bool saved)
+    {
+        MemorySession session = Books(out _, out AuthorRecord jordan);
+        session.ImportAnswer = SaveOutcome.Saved("A folder could not be removed.");
+        session.SaveAnswer = saved ? SaveOutcome.Saved(null) : SaveOutcome.Failed("The disk is full.");
+        StageOutcome outcome = await Door(session, out _).ApplyAsync(jordan.Id, FakeOrcid.Record(), new OrcidApplyOptions { SelectedWorkPutCodes = [11] });
+
+        Assert.AreEqual(saved, outcome.Succeeded, outcome.Message);
+        Assert.StartsWith(saved ? AuthorImportDoor.Applied : AuthorImportDoor.ImportedButNotTheRest, outcome.Message);
+        Assert.EndsWith(" A folder could not be removed.", outcome.Message);
     }
 }

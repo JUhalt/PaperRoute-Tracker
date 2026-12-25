@@ -1,4 +1,6 @@
 using System.Globalization;
+using PaperRoute.ViewModels.ImportExport;
+using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
 
@@ -17,7 +19,8 @@ namespace PaperRoute.ViewModels.Stage.Doors;
 // leave it.
 //
 // The author library's save is LibrarySaveReport's, with its line in the
-// window; the works go through the session's AddManuscriptsAsync.
+// window; the works go through the session's one import write (ImportAsync),
+// with nobody to add beside them.
 public sealed class AuthorImportDoor
 {
     // Today's boxes, each as one line (:775-783, 757-773, 827-857).
@@ -98,13 +101,14 @@ public sealed class AuthorImportDoor
         }
 
         string copies = string.Empty;
+        string? warning = null;
         int worksSaved = 0;
         if (result.ManuscriptsImported > 0)
         {
-            AddedManuscripts added;
+            ImportOutcome imported;
             try
             {
-                added = await _session.AddManuscriptsAsync(target.GetRange(manuscriptsBefore, target.Count - manuscriptsBefore), CancellationToken.None);
+                imported = await _session.ImportAsync(target.GetRange(manuscriptsBefore, target.Count - manuscriptsBefore), new LibraryChanges(), CancellationToken.None);
             }
             catch
             {
@@ -112,13 +116,14 @@ public sealed class AuthorImportDoor
                 throw;
             }
 
-            if (added.Outcome.Kind != SaveOutcomeKind.Saved)
+            if (imported.Write.Kind != SaveOutcomeKind.Saved)
             {
                 PutBack();
-                return NotSaved(added.Outcome, 0, string.Empty);
+                return NotSaved(imported.Write, 0, string.Empty, warning: null);
             }
 
-            copies = added.CopiesFolder;
+            copies = imported.CopiesFolder;
+            warning = imported.Write.Warning;
             worksSaved = result.ManuscriptsImported;
         }
 
@@ -136,10 +141,10 @@ public sealed class AuthorImportDoor
         if (outcome.Kind != SaveOutcomeKind.Saved)
         {
             PutBack();
-            return NotSaved(outcome, worksSaved, copies);
+            return NotSaved(outcome, worksSaved, copies, warning);
         }
 
-        return StageOutcome.Done(LibrarySaveReport.WithWarning(AppliedLine(result, copies), outcome.Warning));
+        return StageOutcome.Done(LibrarySaveReport.WithWarning(LibrarySaveReport.WithWarning(AppliedLine(result, copies), warning), outcome.Warning));
     }
 
     // Today's "ORCID Import Complete" box (:827-857).
@@ -159,15 +164,16 @@ public sealed class AuthorImportDoor
     public static string WorksImported(int count) => "Works imported as Idea manuscripts: " + Number(count) + ".";
 
     // A save that was refused or failed: today's "ORCID Import Error" box, or
-    // its "ORCID Import Incomplete" box once the works are on disk.
-    private StageOutcome NotSaved(SaveOutcome outcome, int worksSaved, string copies)
+    // its "ORCID Import Incomplete" box once the works are on disk, with the
+    // warning their save gave.
+    private StageOutcome NotSaved(SaveOutcome outcome, int worksSaved, string copies, string? warning)
     {
         string why = outcome.Kind == SaveOutcomeKind.Failed
             ? outcome.Message
             : LibraryWrites.WhyNotNow(_session);
         string reason = why.Length > 0 ? " " + why : string.Empty;
         string line = worksSaved > 0
-            ? ImportedButNotTheRest + " " + WorksImported(worksSaved) + reason + " " + ApplyAgain + CopyLine(copies)
+            ? LibrarySaveReport.WithWarning(ImportedButNotTheRest + " " + WorksImported(worksSaved) + reason + " " + ApplyAgain + CopyLine(copies), warning)
             : CouldNotSaveChanges + reason;
         return outcome.Kind == SaveOutcomeKind.Failed ? StageOutcome.Failed(line) : StageOutcome.Refused(line);
     }
