@@ -67,7 +67,7 @@ public sealed class ImportExportViewTests : StorageCheckedTests
     // The page from the rail (its sixth item) over the example: its title
     // as a heading, its line, the sections the example has, each command
     // named for a screen reader with what it does as its help, Backup and
-    // Restore on, a later build's command off with its issue, and pictures in
+    // Restore on, the spreadsheet import with its command, and pictures in
     // Light and in Dark.
     [TestMethod]
     public void ThePageOpensOnTheExampleWithItsParts()
@@ -91,7 +91,7 @@ public sealed class ImportExportViewTests : StorageCheckedTests
                 }
 
                 found.AddRange(Shows(view, ImportExportViewModel.PageDescription, "BRING WORK IN", "TAKE WORK OUT", "KEEP RECORDS CURRENT", "KEEP IT SAFE",
-                    ImportExportViewModel.BackupDescription, ImportExportViewModel.RestoreDescription, "This is being built in issue #434."));
+                    ImportExportViewModel.BackupDescription, ImportExportViewModel.RestoreDescription, SpreadsheetImportSource.Title + "..."));
                 if (Drawn(view).Contains("LEARN AND TEACH"))
                 {
                     found.Add("The example's own window offers the example.");

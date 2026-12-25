@@ -1,6 +1,6 @@
 ## The manuscript page
 
-Everything about one manuscript is on one page: what it is, who wrote it, its files, its submissions and where it has been. Click a card on the Board, or open a row in the Library, to open it. The link at the top left goes back to the page you came from. The header shows the title, the stage and the target journal, with **Copy Citation** beside them.
+Everything about one manuscript is on one page: what it is, who wrote it, its files, its submissions and where it has been. Click a card on the Board, or open a row in the Library, to open it. The link at the top left goes back to the page you came from. The header shows the title, the stage and the target journal, with **Copy Citation** and **View Route** beside them.
 
 The page has six sections: **Overview**, **Authors**, **Versions**, **Submissions**, **Readiness & Packets** and **Route**.
 
@@ -11,11 +11,38 @@ Your changes in every section are kept together until you save. As soon as anyth
 
 If you go to another page, open another manuscript or close PaperRoute with changes not saved, PaperRoute asks what to do with them. Opening and closing this guide never touches them.
 
+### The More menu
+
+The **···** button at the top right opens a menu with three commands:
+
+- **Route Report...** opens a report of the manuscript's route in the **Route** section, to read, save and share. It shows the manuscript as last saved. See [Insights](insights.md#reports).
+- **Check for Publication...** asks Crossref whether this manuscript has been published. It opens on the **Import & Export** page with this manuscript checked, and brings you back here when you close it. Save or discard your changes first. See [Import & Export](import-export.md#check-for-publications).
+- **Delete Manuscript...** removes the manuscript with its submissions, decisions, notes and file references. Type **DELETE** and choose **Delete Manuscript** to confirm. It is done at once, with no Undo. If you only want the paper out of the way, move it to the File Drawer from its card on [the Board](board.md) instead.
+
+While PaperRoute is saving, or in a library you can only look at, a command that would change the library is off, and pointing at it shows why.
+
 ### Overview
 
-The Overview holds the manuscript's title, target journal, stage and revision deadline, and its reason and date when it is in the File Drawer. The revision deadline can be set while the stage is **Revision**. When the target journal is on the Journals page, its notes are shown here, and **Open homepage** and **Open portal** open its web pages in your browser.
+The Overview holds the manuscript's title, target journal, stage and revision deadline, and its reason and date when it is in the File Drawer. The revision deadline can be set while the stage is **Revision**. Some stages need a submission or a decision first: see [Submissions and decisions](submissions.md#when-a-stage-needs-a-record-first).
 
 Two topics cover the Overview's other cards: [Journal shortlist](shortlist.md), and [Type, tags and links](type-tags-links.md).
+
+#### The target journal
+
+You can type any name in **Target journal**. If the journal is on the [Journals](journals.md) page, link to it: its notes then show on the Overview, and its web pages are a click away.
+
+1. Under the box, choose **Choose from the Journal Library**. The list opens below it, with your favorite journals first, then your watch list, then the rest by name.
+2. To shorten the list, type part of the journal's name, its publisher or its ISSN in the search box.
+3. Select the journal and choose **Choose**, press **Enter**, or double-click it. **Cancel**, or **Esc**, changes nothing.
+
+If the journal is not in the list, choose **Add a journal**. Give its **Journal name**, and its **ISSNs** and **Submission portal** if you have them, then choose **Add**. The new journal is chosen at once, and joins your Journals page when you save the manuscript. If you have no journals yet, the form is open from the start. **Go to Journals** opens the Journals page itself.
+
+The line under the box says whether the manuscript is linked to a journal. While it is:
+
+- **Open Homepage** and **Open Portal** open the journal's web pages in your browser. A button is off when the journal has no such address.
+- **Clear link** takes the link away and keeps the name you see. Typing another name in the box takes the link away too.
+
+All of this waits for the page's **Save**.
 
 #### DOI & Crossref Metadata
 
@@ -60,7 +87,26 @@ The other fields are optional, but they keep your history clear:
 
 **Set Current** marks the version you are working on now, and the Route shows it as **CURRENT VERSION**. That is a different thing from the manuscript's stage, which says where it is in its life.
 
-**Delete Version** takes the record away once you save. A snapshot in the PaperRoute Library goes with it; a linked file is never deleted.
+#### Change a version
+
+Select the version and choose **Edit Details**, press **Enter**, or double-click it. You can change its label, date and notes, and the submission, decision and revision round it belongs to. You can also make it the current version. Choose **Save Changes**, then the page's **Save**.
+
+A snapshot's file cannot be replaced. Once the manuscript is saved, the copy in the PaperRoute Library is the record of what the file was, so **Browse...**, **Clear** and **Storage** are off for it. For a newer file, choose **Add Version**. A linked file, or a version with no file, can still be given another file.
+
+#### Open a version's file
+
+**Open File** opens the file in the program your system uses for it. If the file is no longer where it was, PaperRoute says so and keeps the version's record.
+
+If the file is a program or script and not a document, PaperRoute asks before it opens it, and **No** is the answer already chosen. Choose **Yes** only if you know the file. PaperRoute recognizes the kinds Windows runs, such as `.exe`, `.bat` and `.js`. It does not ask about a Linux or Mac program or shell script, so look at the file's name before you open one you do not know.
+
+#### Delete a version
+
+**Delete Version** asks first, and takes the record away once you save. What happens to the file depends on how it was kept:
+
+- A snapshot is not deleted. It moves to the `removed` folder in `PaperRoute Library`, where you can find it again: see [Your library and its files](library-files.md#files-you-removed).
+- A linked file stays where it is.
+
+If you delete the current version, the newest one left becomes the current version. A version that a submission packet uses cannot be deleted.
 
 ### Submissions
 
@@ -80,4 +126,31 @@ This section holds the journal's checklist and the files you will send. See [Rea
 
 The Route shows where the manuscript has been, in order: its submissions, the journals' decisions and its versions. **CURRENT STATE** marks the point that says where the manuscript is now, such as Submitted, Revision or Accepted. Nothing is changed here. To change something, choose **Open in Manuscript** on it, or double-click it, and the page opens the section that holds it.
 
-The route map draws the same history to scale, from the first submission: how long each journal had the manuscript, and how long you did.
+**View Route** at the top of the page shows this section from any other. The button then reads **Close Route**: choose it, or press **Esc**, to go back to the section you were in, with the keyboard where it was. What you have not saved stays as it is, and the Route shows the manuscript as it was last saved.
+
+#### The route map
+
+From the day after the first submission, the route map draws the same history to scale. Its title is the total: the days from first submission to publication, to the last decision, or, for a paper still under way, to today.
+
+The line under the title adds up the days of each kind. Each kind has its own pattern as well as its color:
+
+| On the map | What it means |
+| --- | --- |
+| **with the journal**, plain | From a submission, or a recorded return to the journal, to the decision, or to today. |
+| **with you**, lines across | Revising, or getting the paper ready for the next journal after a rejection or withdrawal. |
+| **in production**, lines down | From acceptance to publication, or to today. |
+| **not recorded**, hatched | Time your records do not assign to anyone. |
+
+The numbers on the bar are the events: each decision, each later submission, each recorded return of a revised paper, and the publication. The list under the bar says what each number is, its date and how long it took, such as "7 days after submission". The first submission is where the map begins, so it has no number.
+
+#### When time is "not recorded"
+
+PaperRoute never guesses. It draws a stretch as not recorded when a date is missing:
+
+- **The paper is published, but no acceptance is recorded.** Record it: in **Submissions**, select the submission, choose **+ Add Decision**, choose **Accepted** and its date. The map then shows the time in production and, if no revision came before it, the time with the journal. Check the stage before you save, and set it back to **Published** if it changed.
+- **The journal asked for a revision, and the manuscript was moved to another stage, such as Draft.** If you are still revising, set the stage back to **Revision**. The time since the request then counts as time with you.
+- **A revision was requested, and a later decision or submission followed.** The record does not say on which day the revised paper went back, so the time between cannot be split. This version of PaperRoute has no box for that day, and the stretch stays hatched. The total is still right.
+
+#### Along the route with the keyboard
+
+Press **Tab** to reach the map, which a screen reader reads as one line with its totals and events. Each further **Tab** goes to the next waypoint's **Open in Manuscript**, in the order of the route. **Enter** opens the one you are on: the page shows the section that holds it, with the submission or version selected, and the keyboard is on that section's tab.

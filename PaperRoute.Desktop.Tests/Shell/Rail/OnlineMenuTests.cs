@@ -346,12 +346,14 @@ public sealed class OnlineMenuTests : StorageCheckedTests
             return found;
         });
 
+        // On Linux no control has a class name to be read by (LinuxScreenReader).
+        string classed = OperatingSystem.IsLinux() ? " " : "Button";
         CollectionAssert.AreEqual(
             new[]
             {
-                "Online: Button, Button, menu True Collapsed",
-                "Settings: Button, Button, menu none ",
-                "Help: Button, Button, menu none ",
+                $"Online: Button, {classed}, menu True Collapsed",
+                $"Settings: Button, {classed}, menu none ",
+                $"Help: Button, {classed}, menu none ",
                 "help: Online: PaperRoute goes online for the features listed in Online services. Opens a menu to work offline or review Online services.",
                 "open: Expanded",
                 "Work Offline: CheckBox, \"Stop every online service, update checks included, until you turn this off.\", Rail.Online.WorkOffline",

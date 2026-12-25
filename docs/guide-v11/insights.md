@@ -21,7 +21,7 @@ Each median says how many records it is based on, such as "(of 12)", or "(not re
 
 Every journal you have submitted to, with your submissions there, how many were accepted, how many were asked to revise, how many were rejected after review, how many were desk rejected, the median days to a first decision, the median days in review (leaving out desk rejections), and when you last submitted there. Most-used journals come first.
 
-Choose a column's heading to sort by it, and choose it again to sort the other way. Press **Enter**, or double-click a journal, to see the manuscripts you sent there on **Your Routes**. A line above the list then says "Showing manuscripts sent to ..."; choose **Show all** to see every manuscript again.
+Choose a column's heading to sort by it, and choose it again to sort the other way. Press **Enter**, or double-click a journal, to see the manuscripts you sent there on **Your Routes**. A line above the list then says "Showing manuscripts sent to ..."; choose **Show all** to see every manuscript again. With the keyboard on a row of this table, of **Your Routes**, or of the table on **Your Citations**, press **Ctrl+C** (**Command-C** on a Mac) to copy that row as text, with a tab between the columns, as in the [Library](library.md#copy-a-row).
 
 In a window too narrow for every column, scroll the table sideways, and **Your Routes** the same way: drag the bar at its foot, hold Shift and turn the mouse wheel, move two fingers sideways on a trackpad, or press Left or Right on a row. The headings move with their columns.
 
@@ -46,7 +46,7 @@ A screen reader reads the map as a list: each route is read as its title, its jo
 - Days are calendar days between dates recorded in PaperRoute. A first decision is the earliest decision recorded for a submission.
 - A missing or inconsistent date (a decision dated before its submission, for example) leaves that value out. Nothing is estimated.
 - A date PaperRoute had to fill in during a spreadsheet import is noted on the record and counts here as written, so figures that include imported records are approximate to that extent. A publication date imported as only a year, or a year and month, counts as the first day of that year or month.
-- On the route maps, time with you after a revision request ends at the next recorded Submitted or Under Review entry. Without one, that stretch is drawn as not recorded.
+- On the route maps, time with you after a revision request ends at the next recorded Submitted or Under Review entry. Without one, that stretch is drawn as not recorded: see [The manuscript page](manuscript-page.md#when-time-is-not-recorded).
 - Submissions count under a Journal Library record when they are linked to it or use exactly its name (ignoring capitals and spacing). A different spelling is shown on its own line rather than merged by guess.
 
 ### Reports

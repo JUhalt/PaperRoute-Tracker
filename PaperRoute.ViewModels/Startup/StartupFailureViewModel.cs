@@ -62,6 +62,7 @@ public sealed class StartupFailureViewModel : ObservableObject
     // DiagnosticsForm.vb:411), now said in the status line (start-up design
     // 3.2 row 26; StartupFailureWindowTests compares them).
     internal const string GuideLinkText = "Recovering your library (User Guide)";
+    internal const string GuideLinkMarked = "Recovering your library (User _Guide)";
     internal const string DetailsCopied = "The details were copied to the clipboard.";
     internal const string CouldNotCopy = "PaperRoute could not copy the details.";
     internal const string CouldNotOpenTheDataFolder = "PaperRoute could not open the data folder.";
@@ -121,6 +122,9 @@ public sealed class StartupFailureViewModel : ObservableObject
     // The guide link's words and address: the newest version's page on
     // GitHub, as Help's Open Guide on GitHub.
     public string GuideLink => GuideLinkText;
+
+    // The link with its access key marked.
+    public string GuideLinkLabel => GuideLinkMarked;
 
     public static Uri GuideAddress { get; } =
         new(HelpPanelViewModel.GitHubAddress(GuideFile) + GuideFragment);

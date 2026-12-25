@@ -105,10 +105,18 @@ public partial class LibraryView : UserControl, IKeyboardReturn
             _page.PropertyChanging += OnPagePropertyChanging;
             _page.PropertyChanged += OnPagePropertyChanged;
             _page.VisitStarted += OnVisitStarted;
+            _page.CopyText = text => WindowClipboard.CopyAsync(this, text);
         }
 
+        BindCopy(WindowClipboard.CopyKeys);
         FitColumns();
     }
+
+    // The system's copy keys copy the selected row while the keyboard is in
+    // the table, and the filter box keeps its own copy. The tests give a
+    // Mac's key on any system.
+    public void BindCopy(IEnumerable<KeyGesture> gestures) =>
+        WindowClipboard.BindCopy(ManuscriptTable, gestures, _page?.CopySelectedCommand);
 
     private void OnPagePropertyChanging(object? sender, PropertyChangingEventArgs e)
     {

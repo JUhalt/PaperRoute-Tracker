@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -11,6 +12,7 @@ using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Insights;
 using PaperRoute.Desktop.Stage;
 using PaperRoute.Desktop.Tests.Board;
+using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.Desktop.Tests.Settings;
 using PaperRoute.Desktop.Tests.Stage;
 using PaperRoute.Desktop.Tests.Startup.OwnLibrary;
@@ -184,6 +186,79 @@ public sealed class CitationsViewTests : KeyStoreDoubleTests
         Assert.IsEmpty(session.CitationSavesAsked);
         return true;
     });
+
+    // Ctrl+C with the keyboard on a row of any of the page's three tables
+    // copies that row, by the table's own key alone (INSIGHTSCOPY): on a
+    // heading it copies nothing, and the text box in the update's panel
+    // copies its own text. The clipboard is the headless window's, never this
+    // computer's.
+    [TestMethod]
+    public void CopyOnARowCopiesItAndLeavesThePanelsTextItsOwn() => Headless.Run(() =>
+    {
+        using MemorySession session = CitationsSurfaces.Own(withOrcid: true, saved: true);
+        session.Library[0].With(Papers.Submission(700, (EditorialDecision.Accepted, 600, null)));
+        session.Library[1].With(Papers.Submission(20));
+        using BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light, 1280, 840);
+        InsightsView view = Citations(board);
+        InsightsViewModel page = Page(board);
+        foreach ((int index, string name, string headings, InsightsTable table) in new[]
+        {
+            (InsightsViewModel.JournalsIndex, "JournalTable", "JournalHeadings", page.Journals),
+            (InsightsViewModel.RoutesIndex, "RouteTable", "RouteHeadings", page.Routes),
+            (InsightsViewModel.CitationsIndex, "CitedTable", "CitedHeadings", page.Cited),
+        })
+        {
+            page.SelectedViewIndex = index;
+            Settle();
+            SetClipboard(board, "before");
+            Assert.IsTrue(Find<ItemsControl>(view, headings).GetVisualDescendants().OfType<Button>().First().Focus(NavigationMethod.Tab));
+            Keyboard.Chord(board.Window, "Ctrl+C");
+            Assert.AreEqual("before", Clipboard(board), "On a heading the key copies nothing: " + name);
+
+            ListBox list = Find<ListBox>(view, name);
+            Assert.IsTrue(list.ContainerFromIndex(0)!.Focus(NavigationMethod.Tab));
+            Keyboard.Chord(board.Window, "Ctrl+C");
+            Assert.AreEqual(table.Rows[0].CopyText, Clipboard(board), name);
+            Assert.AreEqual(table.Columns.Count - 1, Clipboard(board)!.Count(character => character == '\t'), "A tab between the columns: " + name);
+        }
+
+        // The row the arrows moved to.
+        page.SelectedViewIndex = InsightsViewModel.RoutesIndex;
+        Settle();
+        Assert.IsTrue(Find<ListBox>(view, "RouteTable").ContainerFromIndex(0)!.Focus(NavigationMethod.Tab));
+        board.Press(Key.Down);
+        Keyboard.Chord(board.Window, "Ctrl+C");
+        Assert.AreNotEqual(page.Routes.Rows[0].CopyText, page.Routes.Rows[1].CopyText);
+        Assert.AreEqual(page.Routes.Rows[1].CopyText, Clipboard(board));
+
+        // The one text box of the page: what the update will send.
+        page.SelectedViewIndex = InsightsViewModel.CitationsIndex;
+        page.UpdateCitationsCommand.Execute(null);
+        Settle();
+        TextBox sent = Find<TextBox>(Find<StagePanel>(view, "StagePanel"), "SentBox");
+        Assert.IsTrue(sent.Focus(NavigationMethod.Pointer), "The panel's text did not take the keyboard.");
+        sent.SelectAll();
+        Keyboard.Chord(board.Window, "Ctrl+C");
+        Assert.AreEqual(page.Stage.Panel!.WhatIsSent, Clipboard(board), "The text box copies its own text.");
+        sent.ClearSelection();
+        SetClipboard(board, "before");
+        Keyboard.Chord(board.Window, "Ctrl+C");
+        Assert.AreEqual("before", Clipboard(board), "With nothing selected in it the box copies nothing, and no table steps in.");
+        return true;
+    });
+
+    private static string? Clipboard(BoardWindow board)
+    {
+        Task<string?> text = board.Window.Clipboard!.TryGetTextAsync();
+        Assert.IsTrue(BoardWindow.WaitFor(() => text.IsCompleted, StageMachineTests.Limit), "The clipboard did not answer.");
+        return text.Result;
+    }
+
+    private static void SetClipboard(BoardWindow board, string text)
+    {
+        Task set = board.Window.Clipboard!.SetTextAsync(text);
+        Assert.IsTrue(BoardWindow.WaitFor(() => set.IsCompleted, StageMachineTests.Limit), "The clipboard did not take the text.");
+    }
 
     // The view's parts, each named for a screen reader, in Light and in Dark.
     [TestMethod]

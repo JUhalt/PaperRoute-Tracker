@@ -50,6 +50,10 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 
 - [Keyboard shortcuts](keyboard.md)
 
+<!-- == Accessibility (#436): accessibility.md == -->
+
+- [Accessibility](accessibility.md)
+
 <!-- == Library, Authors & Affiliations (#430, build 15, LIBAUTHORS): authors-affiliations.md == -->
 
 - [Authors & Affiliations](authors-affiliations.md)
@@ -73,6 +77,10 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 <!-- == Submission packets (#428, build 13, PACKETS): packets.md == -->
 
 - [Submission packets](packets.md)
+
+<!-- == Teaching with PaperRoute (#436): teaching.md == -->
+
+- [Teaching with PaperRoute](teaching.md)
 
 <!-- == What the warnings mean and what to do (#439, build 24): troubleshooting.md == -->
 

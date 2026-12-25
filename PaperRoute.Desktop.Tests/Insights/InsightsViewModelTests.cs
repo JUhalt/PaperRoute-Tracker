@@ -427,6 +427,61 @@ public sealed class InsightsViewModelTests : StorageCheckedTests
         Assert.AreEqual(PageRequest.ManuscriptAt(route.ManuscriptId, ManuscriptSectionKeys.Route), harness.Pages.Navigator.Current);
     }
 
+    // Ctrl+C (#433, build 18, INSIGHTSCOPY): a table's selected row as
+    // today's grid copied it by itself, its cells in column order with a tab
+    // between them, no headings, a value left out empty and a tab inside a
+    // cell a space. The shape was read from DataGridView.GetClipboardContent
+    // on grids of these columns never shown. Nothing is copied with no row
+    // selected or while library work runs; a clipboard another program holds
+    // is said, a copy that went well is not.
+    [TestMethod]
+    public async Task CopyPutsTheSelectedRowOnTheClipboardAsTodaysGridDid()
+    {
+        Manuscript[] papers = Gaps();
+        papers[2].Title = "Slipped\tpaper";
+        Harness harness = new Harness(papers).Show();
+        List<string> copied = [];
+        bool taken = true;
+        harness.Page.CopyText = text =>
+        {
+            copied.Add(text);
+            return Task.FromResult(taken);
+        };
+        InsightsTable journals = harness.Page.Journals;
+        InsightsTable routes = harness.Page.Routes;
+        var copy = harness.Page.CopyRowCommand;
+        var notices = (NoticeLog)harness.Pages.Navigator.Services.Interactions;
+        string Day(int daysAgo) => Today.AddDays(-daysAgo).ToString("d", CultureInfo.CurrentCulture);
+
+        await copy.ExecuteAsync(journals);
+        journals.SelectedRow = journals.Rows[1];
+        await copy.ExecuteAsync(journals);
+        Assert.IsFalse(copy.CanExecute(routes), "Your Routes has no row yet.");
+        harness.Page.SelectedViewIndex = InsightsViewModel.RoutesIndex;
+        await copy.ExecuteAsync(routes);
+        routes.SelectedRow = routes.Rows[2];
+        await copy.ExecuteAsync(routes);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                string.Join('\t', "Journal A", "2", "1", "2", "0", "0", Half, Half, Day(60)),
+                string.Join('\t', "Journal B", "2", "0", "0", "0", "1", string.Empty, string.Empty, Day(12)),
+                string.Join('\t', "Accepted paper", "Published", RouteSummaryService.Describe(papers[0]).Text, "1", "1", "120", "200", Day(300)),
+                string.Join('\t', "Slipped paper", "Draft", RouteSummaryService.Describe(papers[2]).Text, "1", "0", string.Empty, string.Empty, Day(30)),
+            },
+            copied);
+        Assert.IsEmpty(notices.Notices, "A copy that went well says nothing, as today.");
+
+        harness.Session.IsWorking = true;
+        Assert.IsFalse(copy.CanExecute(routes), "Library work runs.");
+        harness.Session.IsWorking = false;
+        taken = false;
+        await copy.ExecuteAsync(routes);
+        CollectionAssert.AreEqual(new[] { "The clipboard is busy; try again." }, notices.Notices);
+        routes.SelectedRow = null;
+        Assert.IsFalse(copy.CanExecute(routes), "No row is selected.");
+    }
+
     // While library work runs nothing is read and the page says it waits;
     // once the work ends the figures are worked out (#132's line, :216).
     [TestMethod]

@@ -12,12 +12,14 @@
     start-up stops with (no home folder, no usable OpenSSL) is shown here as
     well as on standard error, with the system box's frame and caption
     (NoWindowMessages.Title) and one button, OK, which is Enter and Esc and
-    has the keyboard. Its name is the caption and its help text the sentence.
+    has the keyboard; its access key is O. Its name is the caption and its help
+    text the sentence.
   -->
   <StackPanel Margin="20">
     <SelectableTextBlock x:Name="Sentence" TextWrapping="Wrap"
                          FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource PrimaryTextBrush}" />
     <Button x:Name="OkButton" Margin="0,18,0,0" HorizontalAlignment="Right" MinWidth="88"
-            Content="OK" IsDefault="True" IsCancel="True" Click="OnOk" />
+            Content="_OK" IsDefault="True" IsCancel="True" Click="OnOk"
+            AutomationProperties.Name="OK" />
   </StackPanel>
 </Window>

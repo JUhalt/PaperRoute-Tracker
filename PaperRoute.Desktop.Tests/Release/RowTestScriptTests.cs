@@ -47,13 +47,13 @@ public sealed class RowTestScriptTests
         """;
 
     private const string LinuxTrialLine = """
-        dotnet test PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj --configuration Release --no-build --blame-hang-timeout 5m `
+        dotnet test PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj --configuration Release --no-build --blame-hang-timeout 5m --blame-hang-dump-type mini `
             --filter 'TestCategory!=Manual' `
             --logger 'trx;LogFileName=PaperRoute.Desktop.Tests.trx' --results-directory "$env:GITHUB_WORKSPACE/TestResults"
         """;
 
     private const string LinuxCoreLine = """
-        dotnet test PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj --configuration Release --no-build --blame-hang-timeout 5m `
+        dotnet test PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj --configuration Release --no-build --blame-hang-timeout 5m --blame-hang-dump-type mini `
             --logger 'trx;LogFileName=PaperRoute.Core.Tests.trx' --results-directory "$env:GITHUB_WORKSPACE/TestResults"
         """;
 
@@ -109,7 +109,7 @@ public sealed class RowTestScriptTests
         [
             ("the Manual filter", "if ($desktop) { $arguments += @('--filter', 'TestCategory!=Manual') }", "",
                 ["trial-windows", "trial-linux", "macos-arm64-trial", "macos-x64-trial"]),
-            ("the hang timeout", "if ($unix) { $arguments += @('--blame-hang-timeout', '5m') }", "", UnixJobs()),
+            ("the hang timeout", "if ($unix) { $arguments += @('--blame-hang-timeout', '5m', '--blame-hang-dump-type', 'mini') }", "", UnixJobs()),
             ("TZ", "    $environment['TZ'] = 'Etc/UTC'", "", UnixJobs()),
             ("LANG", "    $environment['LANG'] = 'en_US.UTF-8'", "", UnixJobs()),
             ("the pictures folder", "if ($desktop) { $environment['PAPERROUTE_TRIAL_PICTURES'] = \"$ResultsDirectory/pictures\" }", "",

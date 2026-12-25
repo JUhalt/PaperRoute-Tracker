@@ -1,4 +1,7 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using ManuscriptPipeline;
+using PaperRoute.ViewModels.ManuscriptPage.Route;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.ViewModels.ManuscriptPage;
@@ -56,6 +59,97 @@ public sealed partial class ManuscriptEditorViewModel
         ShowSection(section.Key);
         section.TryShow(waypoint);
         return true;
+    }
+
+    // == The header's View Route (#435, build 20, SMALLGAPS; the target map's row 37) ==
+    // Today's button beside Copy Citation (Form1.ManuscriptPage.vb:802-814)
+    // opened the Route window over the page, and closing it, by its Close
+    // button, Enter or Esc, came back to the page as it was. Now the button
+    // shows the Route section, as the card's View route does, and reads
+    // Close Route while the Route shows because of it; Close Route, or Esc,
+    // goes back to the section shown before, and the view puts the keyboard
+    // back. It only changes the section shown: nothing is read again, saved
+    // or asked, so what is unsaved, half typed too, stays as it is.
+    public const string ViewRouteText = "View Route";
+
+    public const string CloseRouteText = "Close Route";
+
+    public const string ViewRouteHelp = "Shows where the saved manuscript has been. Esc comes back to where you were.";
+
+    public const string CloseRouteHelp = "Goes back to where you were on this page.";
+
+    // The section shown before View Route, while IsRouteOpenedHere.
+    private string _routeOpenedFrom = string.Empty;
+
+    // The Route shows because of the header's button.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RouteButtonText))]
+    [NotifyPropertyChangedFor(nameof(RouteButtonHelp))]
+    private bool _isRouteOpenedHere;
+
+    // Raised once the button has shown the Route, and once the Route it
+    // opened is closed again: the view moves the keyboard.
+    public event EventHandler? RouteOpened;
+
+    public event EventHandler? RouteClosed;
+
+    public string RouteButtonText => IsRouteOpenedHere ? CloseRouteText : ViewRouteText;
+
+    public string RouteButtonHelp => IsRouteOpenedHere ? CloseRouteHelp : ViewRouteHelp;
+
+    // As Copy Citation: a saved record shows and no library work runs.
+    private bool CanViewRoute() => IsLoaded && Header is not null && !IsLibraryBusy && SectionWithKey(ManuscriptSectionKeys.Route) is not null;
+
+    [RelayCommand(CanExecute = nameof(CanViewRoute))]
+    private void ViewRoute()
+    {
+        if (IsRouteOpenedHere)
+        {
+            CloseRoute();
+            return;
+        }
+
+        // The route, not a report left open over it: what the card opens.
+        CloseRouteReport();
+        string from = SelectedSection?.Key ?? string.Empty;
+        ShowSection(ManuscriptSectionKeys.Route);
+        if (from.Length > 0 && from != ManuscriptSectionKeys.Route)
+        {
+            _routeOpenedFrom = from;
+            IsRouteOpenedHere = true;
+        }
+
+        RouteOpened?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Esc on the page: closes the Route the header's button opened. False,
+    // with nothing changed, for a Route shown another way, and while a Route
+    // Report covers it, which Esc and its own buttons close first.
+    public bool CloseRouteOnEsc()
+    {
+        if (!IsRouteOpenedHere || Sections.OfType<RouteSection>().Any(section => section.HasReport))
+        {
+            return false;
+        }
+
+        CloseRoute();
+        return true;
+    }
+
+    private void CloseRoute()
+    {
+        ShowSection(_routeOpenedFrom);
+        RouteClosed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Another section shown, by a tab, a waypoint or anything else: there is
+    // no Route of the button's to close.
+    partial void OnSelectedSectionChanged(IManuscriptSection? value)
+    {
+        if (value is not RouteSection)
+        {
+            IsRouteOpenedHere = false;
+        }
     }
 
     private IManuscriptSection? SectionWithKey(string key) =>

@@ -264,6 +264,9 @@ internal static class TargetSurfaceCatalog
 
         // (build 19, IMPORTBIB) Import BibTeX / RIS on Import & Export: the review of a file's records, a likely duplicate among them.
         new TargetSurface("Stage/ImportReview", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.ImportBibliographySurfaces.Review) { State = "review", Height = 840 },
+        // (build 19, IMPORTSHEET) Import Spreadsheet on Import & Export: the mapping of a workbook's columns, and the review of a template's manuscripts with a warning and a title already held.
+        new TargetSurface("Stage/ImportReview", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.ImportSpreadsheetSurfaces.Mapping) { State = "mapping", Height = 840 },
+        new TargetSurface("Stage/ImportReview", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.ImportSpreadsheetSurfaces.Review) { State = "spreadsheet", Height = 960 },
         // (build 7, FINDDOI) The Overview's two lookups, each before its start and in its review; tall, so the panel in its card is in sight.
         new TargetSurface("Stage/CrossrefMetadata", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Lookups.LookupSurfaces.CrossrefBefore) { State = "before", Height = 900 },
         new TargetSurface("Stage/CrossrefMetadata", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Lookups.LookupSurfaces.CrossrefReview) { State = "review", Height = 1100 },

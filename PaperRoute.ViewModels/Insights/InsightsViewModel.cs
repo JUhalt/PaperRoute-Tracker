@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PaperRoute.ViewModels.Library;
 using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.RouteMap;
 using PaperRoute.ViewModels.Shell;
@@ -151,6 +152,10 @@ public sealed partial class InsightsViewModel : ObservableObject, IPage
 
     public bool HasMapRoutes => MapRows.Count > 0;
 
+    // Puts a text on the clipboard: the view gives its window's. True when
+    // the clipboard took it.
+    public Func<string, Task<bool>>? CopyText { get; set; }
+
     // The figures the page shows now; null before the first are in.
     public LibraryStatistics? Statistics { get; private set; }
 
@@ -269,6 +274,21 @@ public sealed partial class InsightsViewModel : ObservableObject, IPage
 
     [RelayCommand]
     private Task OpenSelectedRouteAsync() => OpenRouteAsync(SelectedMapRow);
+
+    // == Ctrl+C on the three tables (#433, build 18, INSIGHTSCOPY) ==
+    // Puts a table's selected row on the clipboard, as its grid did by itself
+    // (CreatePageGrid) and as the Library's table does: nothing said when it
+    // went well, and off with no row selected and while library work runs.
+    [RelayCommand(CanExecute = nameof(CanCopyRow))]
+    private async Task CopyRowAsync(InsightsTable? table)
+    {
+        if (table?.SelectedRow is { } row && CopyText is { } copy && !await copy(row.CopyText))
+        {
+            _services.Interactions.Notice(LibraryViewModel.ClipboardBusyText);
+        }
+    }
+
+    private bool CanCopyRow(InsightsTable? table) => table is { HasSelectedRow: true } && !_services.Busy.IsLibraryBusy;
 
     // "Include work not yet published" and "Show published routes only" (:642-646).
     [RelayCommand]

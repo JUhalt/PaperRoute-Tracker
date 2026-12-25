@@ -25,6 +25,8 @@ public abstract class StageAdapter<TSnapshot, TResult> : IStageAdapter
 
     public virtual bool HasDefaultButton => true;
 
+    public virtual bool InputHasDefaultButton => HasDefaultButton;
+
     public virtual bool AppliesDuringSideRun => false;
 
     public virtual SelectAction? Select => null;
@@ -45,6 +47,8 @@ public abstract class StageAdapter<TSnapshot, TResult> : IStageAdapter
 
     public abstract StageReview ReviewOf(TResult result);
 
+    public virtual string? InputNeeded(TResult result) => null;
+
     public abstract Task<StageOutcome> ApplyAsync(StageReview review);
 
     public virtual Task<StageOutcome> RecordOnArrivalAsync(StageReview review) =>
@@ -59,6 +63,8 @@ public abstract class StageAdapter<TSnapshot, TResult> : IStageAdapter
     }
 
     StageReview IStageAdapter.ReviewOf(object result) => ReviewOf((TResult)result);
+
+    string? IStageAdapter.InputNeeded(object result) => InputNeeded((TResult)result);
 
     // For the input part: the input changed, so the machine checks it again.
     protected void OnInputChanged() => InputChanged?.Invoke(this, EventArgs.Empty);

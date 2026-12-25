@@ -4,6 +4,24 @@ All notable changes to PaperRoute Tracker will be documented here.
 
 ## [Unreleased] — v1.1 macOS and Linux
 
+### Added since Preview 2
+
+- **DOI & Crossref Metadata** ([#422](https://github.com/JUhalt/PaperRoute-Tracker/issues/422), [#424](https://github.com/JUhalt/PaperRoute-Tracker/issues/424), [PR #617](https://github.com/JUhalt/PaperRoute-Tracker/pull/617)) on a manuscript's Overview: look a DOI up, compare what Crossref has with the manuscript, and apply only what is checked.
+- **Check for Publications** ([#422](https://github.com/JUhalt/PaperRoute-Tracker/issues/422), [PR #617](https://github.com/JUhalt/PaperRoute-Tracker/pull/617)) on Import & Export, for the library or for one manuscript from its page.
+- **Find Journals**, **Look Up Facts** and **Update from OpenAlex** ([#424](https://github.com/JUhalt/PaperRoute-Tracker/issues/424), [#431](https://github.com/JUhalt/PaperRoute-Tracker/issues/431), [#433](https://github.com/JUhalt/PaperRoute-Tracker/issues/433), [PR #617](https://github.com/JUhalt/PaperRoute-Tracker/pull/617)): journals for the shortlist, a journal's facts, and your citations. Each says what it will send first.
+- **Imports from BibTeX, RIS and ORCID** ([#434](https://github.com/JUhalt/PaperRoute-Tracker/issues/434), [#430](https://github.com/JUhalt/PaperRoute-Tracker/issues/430), [PR #617](https://github.com/JUhalt/PaperRoute-Tracker/pull/617)), each with a review before anything is written.
+- **When a library cannot be opened** ([#421](https://github.com/JUhalt/PaperRoute-Tracker/issues/421), [PR #617](https://github.com/JUhalt/PaperRoute-Tracker/pull/617)): a panel says what is wrong and offers the previous save, a backup or another folder. When PaperRoute opens the previous save by itself, a notice says so.
+- **A full menu bar on a Mac** ([#439](https://github.com/JUhalt/PaperRoute-Tracker/issues/439), [PR #617](https://github.com/JUhalt/PaperRoute-Tracker/pull/617)): File, Edit, View, Window and Help.
+- **More of the User Guide inside PaperRoute** ([PR #616](https://github.com/JUhalt/PaperRoute-Tracker/pull/616)): keyboard shortcuts, the Board, adding a manuscript, your library and its files, submissions and decisions, and when something goes wrong.
+- **A journal's other links** ([#431](https://github.com/JUhalt/PaperRoute-Tracker/issues/431), [PR #616](https://github.com/JUhalt/PaperRoute-Tracker/pull/616)): aims and scope, author instructions, editorial board and sharing policy open in the browser, and a fact opens the page it came from.
+- **Names for screen readers** ([#442](https://github.com/JUhalt/PaperRoute-Tracker/issues/442), [PR #616](https://github.com/JUhalt/PaperRoute-Tracker/pull/616)): the field inside a date, number or suggestion box has its box's name, and the lists on each page are named.
+- **Import Spreadsheet** ([#434](https://github.com/JUhalt/PaperRoute-Tracker/issues/434), [PR #620](https://github.com/JUhalt/PaperRoute-Tracker/pull/620)) on Import & Export and on the welcome: PaperRoute's template, the legacy tracker, or any other workbook once you have said which column is which. What you check is added in one save, or nothing is.
+- **View Route on the manuscript page** ([#429](https://github.com/JUhalt/PaperRoute-Tracker/issues/429), [PR #621](https://github.com/JUhalt/PaperRoute-Tracker/pull/621)): shows the route from any section, and Esc goes back to where you were.
+- **Copy a row of the Library's table** ([#430](https://github.com/JUhalt/PaperRoute-Tracker/issues/430), [PR #621](https://github.com/JUhalt/PaperRoute-Tracker/pull/621)) or of the Insights tables ([#433](https://github.com/JUhalt/PaperRoute-Tracker/issues/433)) with Ctrl+C, or Command-C on a Mac.
+- **A letter for every button** ([#435](https://github.com/JUhalt/PaperRoute-Tracker/issues/435), [PR #621](https://github.com/JUhalt/PaperRoute-Tracker/pull/621)) in the windows that report a problem or ask a question.
+- **The Board for screen readers** ([#442](https://github.com/JUhalt/PaperRoute-Tracker/issues/442), [#478](https://github.com/JUhalt/PaperRoute-Tracker/issues/478), [PR #622](https://github.com/JUhalt/PaperRoute-Tracker/pull/622)): every card of a shelf can be reached, and no internal names are read out. Not yet checked by ear.
+- **The User Guide's missing topics:** accessibility, teaching with the example library, the manuscript page's More menu and target journal, versions, the route map, what each online service is sent, contrast themes and text size, and the start-up reminder.
+
 ### Added since Preview 1
 
 - **Editorial decisions on the manuscript page** ([#427](https://github.com/JUhalt/PaperRoute-Tracker/issues/427), [PR #564](https://github.com/JUhalt/PaperRoute-Tracker/pull/564)): a submission's Editorial History with **+ Add Decision**, **Edit Decision** and **Delete Decision**. Saving a manuscript moved to Revision, Accepted, In Press or Published opens a decision with **Record and Save** instead of stopping, and the Overview's **Revision deadline** has **Set / Edit...**.
@@ -47,6 +65,7 @@ All notable changes to PaperRoute Tracker will be documented here.
 - **Fill Blanks from Crossref** ([PR #610](https://github.com/JUhalt/PaperRoute-Tracker/pull/610)) says that adding a DOI is still being built, and no longer points to a button that is not there yet.
 - **A stored key that cannot be read** ([#435](https://github.com/JUhalt/PaperRoute-Tracker/issues/435), [PR #613](https://github.com/JUhalt/PaperRoute-Tracker/pull/613)), for example while the system's keyring is locked, is no longer shown as "Not added": the row says that PaperRoute can't read it now, and offers Replace and Remove. This fix came after Preview 2.
 - **Help on a packet** ([#435](https://github.com/JUhalt/PaperRoute-Tracker/issues/435), [PR #614](https://github.com/JUhalt/PaperRoute-Tracker/pull/614)): with a submission packet open, **F1** now opens the guide's topic on packets instead of the one on readiness. This fix came after Preview 2.
+- **A new manuscript's first deadline** ([#425](https://github.com/JUhalt/PaperRoute-Tracker/issues/425), [PR #616](https://github.com/JUhalt/PaperRoute-Tracker/pull/616)): while the text typed is not a date, the Unsaved changes bar asks for the date and no longer says that Save keeps the changes. The window that says PaperRoute could not start now opens the 1.1 guide, not 1.0's. These fixes came after Preview 2.
 
 ### Build and release
 

@@ -33,10 +33,8 @@ public sealed class FillBlanksStage : StageAdapter<IReadOnlyList<FillBlanksLooku
     public const string ListName = "Manuscripts with a DOI";
     public const string NoDoi = "No manuscript has a DOI yet." + HowToAddOne;
 
-    // 1.0.x says "Add one on a manuscript's Overview tab, or use Check for
-    // Publications." (:121). Neither is in 1.1 yet: those words come back with
-    // them (#422).
-    private const string HowToAddOne = " Adding a DOI and Check for Publications are being built in issue #422.";
+    // Where to go instead, in 1.0.x's words (:121).
+    private const string HowToAddOne = " Add one on a manuscript's Overview tab, or use Check for Publications.";
     public const string NoneChecked = "Check at least one manuscript to look up.";
 
     // Beside a manuscript that starts unchecked (HasBlanks, :141-147).
