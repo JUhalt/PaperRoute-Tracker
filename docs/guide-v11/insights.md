@@ -46,7 +46,7 @@ A screen reader reads the map as a list: each route is read as its title, its jo
 - Days are calendar days between dates recorded in PaperRoute. A first decision is the earliest decision recorded for a submission.
 - A missing or inconsistent date (a decision dated before its submission, for example) leaves that value out. Nothing is estimated.
 - A date PaperRoute had to fill in during a spreadsheet import is noted on the record and counts here as written, so figures that include imported records are approximate to that extent. A publication date imported as only a year, or a year and month, counts as the first day of that year or month.
-- On the route maps, time with you after a revision request ends at the next recorded Submitted or Under Review entry. Without one, that stretch is drawn as not recorded.
+- On the route maps, time with you after a revision request ends at the next recorded Submitted or Under Review entry. Without one, that stretch is drawn as not recorded: see [The manuscript page](manuscript-page.md#when-time-is-not-recorded).
 - Submissions count under a Journal Library record when they are linked to it or use exactly its name (ignoring capitals and spacing). A different spelling is shown on its own line rather than merged by guess.
 
 ### Reports

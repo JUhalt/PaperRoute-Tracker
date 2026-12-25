@@ -71,7 +71,7 @@ When something is overdue, due today or due within those days, a notice opens at
 
 The notice comes at most once a day, the first time you start PaperRoute with something due. With nothing due, nothing shows. PaperRoute does not remind you while it is closed, or while it stays open: put your dates in a calendar for that (see below).
 
-On Windows, a Windows notification says the same beside the window. On Linux and macOS there is no system notification, only the notice in PaperRoute's window.
+On Windows, a Windows notification says the same. On Linux and macOS there is no system notification, only the notice in PaperRoute's window.
 
 ### Put your dates in a calendar
 

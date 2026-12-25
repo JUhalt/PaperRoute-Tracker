@@ -89,7 +89,7 @@ The other fields are optional, but they keep your history clear:
 
 #### Change a version
 
-Select the version and choose **Edit Details**, or double-click it. You can change its label, date, notes, and the submission, decision and revision round it belongs to. Choose **Save Changes**, then the page's **Save**.
+Select the version and choose **Edit Details**, press **Enter**, or double-click it. You can change its label, date and notes, and the submission, decision and revision round it belongs to. You can also make it the current version. Choose **Save Changes**, then the page's **Save**.
 
 A snapshot's file cannot be replaced. Once the manuscript is saved, the copy in the PaperRoute Library is the record of what the file was, so **Browse...**, **Clear** and **Storage** are off for it. For a newer file, choose **Add Version**. A linked file, or a version with no file, can still be given another file.
 
@@ -130,24 +130,24 @@ The Route shows the manuscript as last saved. Changes you have not saved yet are
 
 #### The route map
 
-Once a submission is recorded, the route map draws the same history to scale, from the first submission. Its title is the total: the days from first submission to publication, to the last decision, or, for a paper still under way, to today.
+From the day after the first submission, the route map draws the same history to scale. Its title is the total: the days from first submission to publication, to the last decision, or, for a paper still under way, to today.
 
 The line under the title adds up the days of each kind. Each kind has its own pattern as well as its color:
 
 | On the map | What it means |
 | --- | --- |
-| **with the journal**, plain | From a submission, or a return to the journal, to its decision. |
+| **with the journal**, plain | From a submission, or a recorded return to the journal, to the decision, or to today. |
 | **with you**, lines across | Revising, or getting the paper ready for the next journal after a rejection or withdrawal. |
-| **in production**, lines down | From acceptance to publication. |
+| **in production**, lines down | From acceptance to publication, or to today. |
 | **not recorded**, hatched | Time your records do not assign to anyone. |
 
-The numbers on the bar are the events: each decision, each later submission, and the publication. The list under the bar says what each number is, its date and how long it took, such as "7 days after submission". The first submission is where the map begins, so it has no number.
+The numbers on the bar are the events: each decision, each later submission, each recorded return of a revised paper, and the publication. The list under the bar says what each number is, its date and how long it took, such as "7 days after submission". The first submission is where the map begins, so it has no number.
 
 #### When time is "not recorded"
 
 PaperRoute never guesses. It draws a stretch as not recorded when a date is missing:
 
-- **The paper is published, but no acceptance is recorded.** Record it: in **Submissions**, select the submission, choose **+ Add Decision**, choose **Accepted** and its date. The map then shows the time with the journal and the time in production. Check the stage before you save, and set it back to **Published** if it changed.
+- **The paper is published, but no acceptance is recorded.** Record it: in **Submissions**, select the submission, choose **+ Add Decision**, choose **Accepted** and its date. The map then shows the time in production and, if no revision came before it, the time with the journal. Check the stage before you save, and set it back to **Published** if it changed.
 - **The journal asked for a revision, and the manuscript was moved to another stage, such as Draft.** If you are still revising, set the stage back to **Revision**. The time since the request then counts as time with you.
 - **A revision was requested, and a later decision or submission followed.** The record does not say on which day the revised paper went back, so the time between cannot be split. This version of PaperRoute has no box for that day, and the stretch stays hatched. The total is still right.
 

@@ -1,6 +1,6 @@
 ## Teaching with PaperRoute
 
-PaperRoute comes with an example library: the manuscripts of a research group that does not exist. Use it to show students the way of a paper from idea to print, or to try PaperRoute before you enter anything of your own.
+PaperRoute comes with an example library: the manuscripts of a research group that does not exist. Use it to show students the path of a paper from idea to print, or to try PaperRoute before you enter anything of your own.
 
 ### Open the example library
 
