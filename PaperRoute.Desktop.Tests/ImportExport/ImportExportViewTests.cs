@@ -91,7 +91,7 @@ public sealed class ImportExportViewTests : StorageCheckedTests
                 }
 
                 found.AddRange(Shows(view, ImportExportViewModel.PageDescription, "BRING WORK IN", "TAKE WORK OUT", "KEEP RECORDS CURRENT", "KEEP IT SAFE",
-                    ImportExportViewModel.BackupDescription, ImportExportViewModel.RestoreDescription, "This is being built in issue #422."));
+                    ImportExportViewModel.BackupDescription, ImportExportViewModel.RestoreDescription, "This is being built in issue #434."));
                 if (Drawn(view).Contains("LEARN AND TEACH"))
                 {
                     found.Add("The example's own window offers the example.");
