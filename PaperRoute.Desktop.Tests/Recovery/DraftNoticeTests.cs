@@ -365,6 +365,10 @@ public sealed class DraftNoticeTests : StorageCheckedTests
         Assert.AreEqual(("Ada", "Lovelace", string.Empty), (typed.GivenName, typed.FamilyName, typed.Orcid));
         Assert.AreEqual((" Ada ", true), (person.GivenName, ReferenceEquals(person, editor.NewPerson)), "The page's form changed.");
 
+        // The affiliation's form waits for the person typed, whom opening it would drop.
+        editor.StartNewAffiliationCommand.Execute(null);
+        Assert.AreEqual((NewPersonForm.Unfinished, true, true), (editor.NewAffiliationHint, editor.NewAffiliation is null, ReferenceEquals(person, editor.NewPerson)), "New affiliation opened over a typed person.");
+        person.CancelCommand.Execute(null);
         editor.StartNewAffiliationCommand.Execute(null);
         NewAffiliationForm affiliation = editor.NewAffiliation ?? throw new AssertFailedException("New affiliation did not open.");
         affiliation.Department = "Physics";
