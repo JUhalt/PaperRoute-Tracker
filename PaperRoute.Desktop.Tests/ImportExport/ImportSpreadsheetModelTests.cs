@@ -68,6 +68,7 @@ public sealed class ImportSpreadsheetModelTests : StorageCheckedTests
         Assert.Contains("unrecognized CurrentStage 'Someday'", harness.Part.WarningsText);
         Assert.IsFalse(harness.Part.HasOption);
         Assert.Contains("Author names are not imported", panel.Lead);
+        Assert.Contains("Rows without a title, and dates PaperRoute cannot read, are left out.", panel.Lead);
         Assert.HasCount(2, session.Library, "Reading the workbook changed the library.");
 
         string line = harness.Apply();
@@ -238,6 +239,33 @@ public sealed class ImportSpreadsheetModelTests : StorageCheckedTests
         harness.WaitFor(() => !mapping.IsReading, "The stopped read did not end.");
         Assert.AreEqual(mapping.Shown, mapping.Wanted);
         Assert.AreEqual("The columns were not read again.", panel.StatusLine);
+    }
+
+    // A read stopped before it ended: until it has, the boxes name one place
+    // and the columns are another's, so nothing is imported from either.
+    [TestMethod]
+    public void AStoppedReadHoldsTheImportUntilTheBoxesAndColumnsAgree()
+    {
+        using MemorySession session = ImportBibliographyHarness.Library();
+        var harness = new ImportSpreadsheetHarness(session, _folder.Own());
+        StageViewModel panel = harness.OpenToPapers();
+        SpreadsheetMapping mapping = harness.Mapping;
+
+        // All in one turn of the interface thread, so the read's end cannot arrive between.
+        harness.Ui.Do(() =>
+        {
+            mapping.HeaderRow = 1;
+            panel.StopCommand.Execute(null);
+            Assert.AreEqual(3, mapping.Shown.HeaderRow);
+            panel.RunCommand.Execute(null);
+            Assert.AreEqual(StageStep.Input, panel.Step, "Row 3's columns are imported while the box says row 1.");
+            Assert.AreEqual("Reading the columns...", panel.InputProblems.Single().Message);
+        });
+        harness.WaitFor(() => !mapping.IsReading, "The stopped read did not end.");
+        Assert.AreEqual(3m, mapping.HeaderRow);
+        Assert.IsEmpty(panel.InputProblems);
+        harness.RunToReview();
+        Assert.StartsWith("Detected format: Mapped spreadsheet. Manuscripts to add: 2.", panel.SummaryLine);
     }
 
     // The workbook gone while it is mapped: the panel says so, the import is

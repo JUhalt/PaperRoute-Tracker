@@ -68,6 +68,7 @@ public sealed class SpreadsheetImportSource : IImportSource
     public const string ColumnsNotRead = "The columns were not read again.";
     public const string ReviewWords = "Review the manuscripts before importing. Those whose title is already in PaperRoute are left unchecked.";
     public const string LeftOut = " Author names are not imported: add the authors in PaperRoute.";
+    public const string RowsLeftOut = " Rows without a title, and dates PaperRoute cannot read, are left out.";
     public const string OnlyKnownSheets = " Sheets and columns PaperRoute does not know are left out.";
     public const string OnlyWithADecision = " A decision date or revision deadline is read only in a row that has an editorial decision.";
 
@@ -145,8 +146,20 @@ public sealed class SpreadsheetImportSource : IImportSource
         _machine = machine;
     }
 
-    public IReadOnlyList<FieldProblem> CheckInput() =>
-        _mapping.IsShown ? [.. _mapping.Problems().Select(problem => new FieldProblem(SpreadsheetMapping.ColumnsName, problem))] : [];
+    // After a Stop, the boxes name the place that was asked for until the
+    // stopped read ends, while the columns are still the last place's: nothing
+    // is imported until the two agree again.
+    public IReadOnlyList<FieldProblem> CheckInput()
+    {
+        if (!_mapping.IsShown)
+        {
+            return [];
+        }
+
+        bool settling = _readingColumns && _machine is { IsSideRunning: false } && _mapping.Wanted != _mapping.Shown;
+        IReadOnlyList<string> problems = settling ? [SpreadsheetMapping.ReadingColumns] : _mapping.Problems();
+        return [.. problems.Select(problem => new FieldProblem(SpreadsheetMapping.ColumnsName, problem))];
+    }
 
     public object? TakeInput() => _mapping.IsShown ? new Mapped(_mapping.Shown, _mapping.Mappings()) : null;
 
@@ -206,7 +219,7 @@ public sealed class SpreadsheetImportSource : IImportSource
 
         _format = read.Format;
         FileWarningsHeading = "Import warnings: " + Number(read.FileWarnings.Count);
-        _reviewLead = ReviewWords + LeftOut + (_mapping.IsShown ? Unmapped() : OnlyKnownSheets);
+        _reviewLead = ReviewWords + LeftOut + RowsLeftOut + (_mapping.IsShown ? Unmapped() : OnlyKnownSheets);
         return null;
     }
 
