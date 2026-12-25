@@ -909,8 +909,8 @@ public sealed class BoardViewTests : StorageCheckedTests
         Expect("ImportNotice", "True");
 
         // The BibTeX or RIS and Spreadsheet chips start today's imports
-        // (Form1.Welcome.vb:126-127); here they open Import & Export, where
-        // those imports live.
+        // (Form1.Welcome.vb:126-127) on Import & Export; a library that cannot
+        // be saved, as this one, shows the page alone.
         Expect("WelcomeBibliography", "ImportExport");
         Expect("WelcomeSpreadsheet", "ImportExport");
         Expect("WelcomeAfter", "False");

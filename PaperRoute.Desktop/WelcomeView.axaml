@@ -11,8 +11,7 @@
     while the library has no manuscripts. Its texts are today's. Import
     Existing Work opens Import & Export and ORCID works the Library, as today
     (shell design B6b); the BibTeX or RIS and Spreadsheet chips, which start
-    today's imports (:126-127), open Import & Export, where those imports
-    live; Add Manuscript, and the Paste a title page chip as
+    today's imports (:126-127), open Import & Export and start them there; Add Manuscript, and the Paste a title page chip as
     today's (:124), open the new-manuscript page (#425), and are off, saying
     why, on a library that cannot be saved now; Read the Quick Start opens
     the Help panel at that topic (#435);
@@ -59,7 +58,7 @@
                 Command="{Binding ImportBibliographyCommand}"
                 AutomationProperties.HelpText="Start by importing: BibTeX or RIS" />
         <Button x:Name="WelcomeSpreadsheet" Classes="quiet compact" Margin="0,0,8,6" Content="Spreadsheet"
-                Command="{Binding OpenPageCommand}" CommandParameter="{x:Static shell:PageKey.ImportExport}"
+                Command="{Binding ImportSpreadsheetCommand}"
                 AutomationProperties.HelpText="Start by importing: Spreadsheet" />
       </WrapPanel>
 

@@ -39,9 +39,14 @@ public interface IStageAdapter
     // OnlyCheckForPublicationsRecordsOnArrival fails for any other adapter.
     bool RecordsOnArrival { get; }
 
-    // False for ORCID's review and the spreadsheet mapping, which have no
-    // default button today (read by the panel, ST5).
+    // False for ORCID's review, which has no default button today (read by
+    // the panel, ST5).
     bool HasDefaultButton { get; }
+
+    // == Import Spreadsheet (#434, build 19, IMPORTSHEET) ==
+    // Whether Enter in the Input step runs. The spreadsheet's column mapping
+    // has no default button (ExcelMappingForm.vb), and the review after it has one.
+    bool InputHasDefaultButton => HasDefaultButton;
 
     // == Find Journals (#422, build 7, FINDDOI) ==
     // True for Find Journals alone: Add to Shortlist stays on while a
@@ -80,6 +85,13 @@ public interface IStageAdapter
 
     // On the interface thread, with the result RunAsync returned.
     StageReview ReviewOf(object result);
+
+    // == Import Spreadsheet (#434, build 19, IMPORTSHEET) ==
+    // On the interface thread, before ReviewOf: the panel's line when the run
+    // found that it needs something from the person first, which the adapter's
+    // input part now asks for (a workbook whose columns must be mapped); the
+    // panel then goes to Input, not to a review. Null for every other run.
+    string? InputNeeded(object result) => null;
 
     // On the interface thread, through its door only; only when the person
     // presses Apply (rule 5).

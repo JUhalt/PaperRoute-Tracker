@@ -55,7 +55,7 @@ public sealed class ImportReviewStageTests
             thread = Environment.CurrentManagedThreadId;
             context = SynchronizationContext.Current;
         });
-        IReadOnlyList<Manuscript> copies = flow.Ui.Enter(flow.Adapter.TakeSnapshot);
+        IReadOnlyList<Manuscript> copies = flow.Ui.Enter(flow.Adapter.TakeSnapshot).Library;
         Assert.HasCount(flow.Session.Library.Count, copies);
         Assert.IsFalse(copies.Any(copy => flow.Session.Library.Any(record => ReferenceEquals(copy, record))), "The worker is given the library's own records.");
 

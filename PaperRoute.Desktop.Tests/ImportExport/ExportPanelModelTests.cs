@@ -47,8 +47,8 @@ public sealed class ExportPanelModelTests : StorageCheckedTests
         }
     }
 
-    // The five commands are built, on, with today's words; the page's other
-    // later commands are the imports and the Stage openers.
+    // The five commands are built, on, with today's words, as every other
+    // command of the page is.
     [TestMethod]
     public void TheExportCommandsAreBuiltAndOn()
     {
@@ -65,9 +65,7 @@ public sealed class ExportPanelModelTests : StorageCheckedTests
             Assert.IsTrue(page.Sections.SelectMany(section => section.Rows).Contains(row), $"{row.Text} is not on the page.");
         }
 
-        CollectionAssert.AreEqual(
-            new[] { "Import Spreadsheet..." },
-            page.Sections.SelectMany(section => section.Rows).Where(row => !row.IsBuilt).Select(row => row.Text).ToArray());
+        Assert.IsTrue(page.Sections.SelectMany(section => section.Rows).All(row => row.IsBuilt), "A command still waits for its build.");
     }
 
     // Publication & CV Export opens on the page in place of its commands,

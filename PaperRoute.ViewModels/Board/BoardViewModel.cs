@@ -368,7 +368,7 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
     // The welcome's links to a page (Form1.Welcome.vb:104-107, 241-243):
     // Import Existing Work opens Import & Export, ORCID works the Library.
     // The BibTeX or RIS and Spreadsheet chips start today's imports
-    // (:126-127); here they open Import & Export, where those imports live.
+    // (:126-127) on Import & Export (ImportBibliography, ImportSpreadsheet).
     [RelayCommand]
     private async Task OpenPageAsync(PageKey? page)
     {
