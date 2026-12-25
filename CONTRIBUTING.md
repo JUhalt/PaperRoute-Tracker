@@ -13,14 +13,16 @@ Thanks for helping improve PaperRoute Tracker.
 
 ## Development setup
 
-PaperRoute currently targets .NET 10 Windows Forms and is written in Visual Basic .NET.
+PaperRoute is two apps over one core. PaperRoute 1.1, for Windows, Linux and macOS, is `PaperRoute.Desktop.slnx`: C# on Avalonia, and where new interface work goes. PaperRoute 1.0.x, for Windows, is `ManuscriptPipeline.slnx`: Visual Basic .NET on Windows Forms. The core they share, `PaperRoute.Core`, is Visual Basic .NET. All of it is on .NET 10.
 
 The solution, `ManuscriptPipeline.slnx`, has six projects: the app in `ManuscriptPipeline` (the windows, and the few services that belong to the interface, such as the theme, the dialog scaling and the updater), its data model and other services in `PaperRoute.Core` (a .NET 10 library without Windows Forms), the Windows implementations the core asks for in `PaperRoute.Platform` (the DPAPI key protection, the launcher that opens links and files, and the file identity the packet export asks for, which the app registers at start-up, and single instance, which the app calls directly; the core never references this library), the tests in `PaperRoute.Tests` and, for the core's tests that need no Windows, `PaperRoute.Core.Tests`, and `PaperRoute.TestFixtures`, test data the tests share (the 500-manuscript library and the Board's checked-in sort orders), which nothing the app ships references. The app and the library share the root namespace `ManuscriptPipeline`, so a type keeps its name whichever of the two holds it.
 
 `global.json` pins the .NET SDK at 10.0.405, so local and GitHub Actions builds bundle the same .NET runtime, the one `THIRD-PARTY-NOTICES.txt` names. Moving the SDK is a deliberate change, made together with the notices. The release scripts check them against the runtime pack the publish restores: its version, the source commit on line 1 of its `Microsoft.NETCore.App.versions.txt`, and its own `THIRD-PARTY-NOTICES.TXT`, which the notices reproduce ([#269](https://github.com/JUhalt/PaperRoute-Tracker/issues/269)).
 
 ```powershell
-dotnet restore ManuscriptPipeline.slnx
+# On Windows, Linux or macOS
+dotnet build PaperRoute.Desktop.slnx --configuration Release
+# On Windows only
 dotnet build ManuscriptPipeline.slnx --configuration Release
 ```
 
@@ -29,6 +31,7 @@ Before opening a pull request, confirm the solution builds in Release configurat
 ```powershell
 dotnet test PaperRoute.Tests/PaperRoute.Tests.vbproj --configuration Release --no-build
 dotnet test PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj --configuration Release --no-build
+dotnet test PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj --configuration Release --no-build
 ```
 
 Five tests in `PaperRoute.Core.Tests` (category `SameDataEverywhere`) compare the bytes a session stores with values recorded on the CI runners, which are on UTC with the en-US culture. On a computer in another time zone or culture they report themselves inconclusive and say why. CI runs them on Windows and on Ubuntu, where a test that did not run counts as not passing, and the two macOS runners run them too, in a job that only reports.
@@ -57,7 +60,7 @@ Changes involving persistence, backup/restore, managed files, or import logic sh
 
 ## Style
 
-- Prefer clear, explicit VB.NET over clever compact syntax.
+- Prefer clear, explicit code over clever compact syntax, in Visual Basic .NET and in C#.
 - Keep UI changes DPI-aware.
 - Preserve Light/Dark/System theme compatibility.
 - Add user-facing validation before destructive actions.
