@@ -1,3 +1,4 @@
+using Avalonia.Automation.Peers;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -25,6 +26,8 @@ public partial class StartupMessageWindow : Window
         Sentence.Text = Text;
         AutomationProperties.SetHelpText(this, Text);
     }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new AppWindowAutomationPeer(this);
 
     public string Text { get; } = string.Empty;
 

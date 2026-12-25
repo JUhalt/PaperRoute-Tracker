@@ -1,3 +1,4 @@
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using PaperRoute.ViewModels.Startup;
 
@@ -21,6 +22,8 @@ public partial class RestoreConfirmationWindow : Window
         ArgumentNullException.ThrowIfNull(confirmation);
         DataContext = confirmation;
     }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new AppWindowAutomationPeer(this);
 
     protected override void OnOpened(EventArgs e)
     {
