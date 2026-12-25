@@ -8,7 +8,7 @@ namespace PaperRoute.ViewModels.ManuscriptPage.Submissions;
 public sealed partial class SubmissionsSection
 {
     private IEnumerable<AssistantPlace> PlacesMade =>
-        new[] { Decisions.LetterIfMade }.OfType<AssistantPlace>();
+        new[] { Decisions.LetterIfMade, Responses.LetterIfMade }.OfType<AssistantPlace>();
 
     internal void PageShown()
     {

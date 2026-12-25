@@ -161,6 +161,78 @@ public sealed class AssistantPanelsViewTests : KeyStoreDoubleTests
         Assert.IsTrue(saved.ReviewerResponses.Skip(comments).All(item => item.DecisionId == added.Id && item.CommentSuggestion?.Feature == "decision-letter"));
     }
 
+    // Add from Letter, by keyboard, for a decision already recorded; Send is
+    // not asked again after Don't ask again.
+    [TestMethod]
+    public void CommentsForARecordedDecisionByKeyboardToTheDisk()
+    {
+        Store().Save(ProtectedKeyStore.Anthropic, MadeUpKeys.Claude);
+        var web = new FakeAssistantServer { Answer = () => FakeAssistantServer.Claude(LetterText.Answer) };
+        OnlineAccess.InnerHandlerFactory = () => web;
+        Guid paper;
+        Guid submission;
+        Guid decision = Guid.Empty;
+        int comments;
+        using (DiskLibrarySession session = OpenWith(on: true))
+        {
+            Manuscript record = ResponsesSurfaces.WithComments(session);
+            JournalSubmission latest = ResponsesSurfaces.Latest(record);
+            (paper, submission, comments) = (record.Id, latest.Id, latest.ReviewerResponses.Count);
+            Headless.Run(() =>
+            {
+                using PageWindow window = Show(session, paper);
+                var section = (SubmissionsSection)window.Page.SelectedSection!;
+                section.DetailTab = SubmissionsSection.ResponsesTab;
+                Settle();
+                Button button = window.Part<Button>("AddFromLetterButton");
+                Assert.AreEqual(("Add from Letter...", "Add reviewer comments from a decision letter"), (button.Content, AutomationProperties.GetName(button)));
+                Press(window, button);
+                StageViewModel model = section.Responses.Letter.Panel!;
+                StagePanel panel = window.Part<AssistantPanel>("ResponsesLetterPanel").Stage;
+                Assert.AreSame(Shown<TextBox>(panel, "LetterBox"), window.Focused, $"The keyboard is on {window.Focused}, not in the box to paste in.");
+                Shown<TextBox>(panel, "LetterBox").Text = LetterText.Letter;
+                Press(window, Shown<Button>(panel, "RunButton"));
+                Wait(model, StageStep.Consent);
+                Shown<CheckBox>(panel, "DontAskBox").IsChecked = true;
+                Press(window, Shown<Button>(panel, "SendButton"));
+                Wait(model, StageStep.Review);
+
+                // Read Again goes back to the letter; the next run asks nothing.
+                Press(window, Shown<Button>(panel, "BackButton"));
+                Wait(model, StageStep.Input);
+                Assert.AreEqual(LetterText.Letter, Shown<TextBox>(panel, "LetterBox").Text);
+                Press(window, Shown<Button>(panel, "RunButton"));
+                Wait(model, StageStep.Review);
+                Assert.HasCount(2, web.Requests);
+
+                ComboBox choice = Shown<ComboBox>(panel, "LetterDecisionBox");
+                Assert.AreEqual("Editorial decision", AutomationProperties.GetName(choice));
+                choice.SelectedIndex = choice.ItemCount - 1;
+                decision = ((LetterFindings)model.Review!.ExtraPart!).SelectedDecision!.Id;
+                NumericUpDown round = Shown<NumericUpDown>(panel, "LetterRoundBox");
+                round.Focus(NavigationMethod.Tab);
+                round.Value = 2;
+                window.Press(Key.Enter);
+                Settle();
+                Assert.AreEqual(StageStep.Review, model.Step, "Enter in the round's box added the comments.");
+                Picture(window, "decisionletter-recorded");
+                Press(window, Shown<Button>(panel, "ApplyButton"));
+                Assert.IsTrue(BoardWindow.WaitFor(() => !model.IsOpen, StageMachineTests.Limit), model.StatusLine);
+                Settle();
+                Assert.AreEqual(section.Responses.SelectedRow, (window.Focused as ListBoxItem)?.DataContext, $"The keyboard is on {window.Focused}, not on the first comment added.");
+                window.Click(window.Part<Button>("Save"));
+                window.WaitForSave();
+                Settle();
+                return true;
+            });
+        }
+
+        JournalSubmission saved = ReadBack(paper, submission);
+        CollectionAssert.AreEqual(
+            new[] { (decision, 2, LetterText.FirstComment), (decision, 2, LetterText.SecondComment), (decision, 2, LetterText.ThirdComment) },
+            saved.ReviewerResponses.Skip(comments).Select(item => (item.DecisionId, item.RevisionRoundNumber, item.CommentText)).ToArray());
+    }
+
     [TestMethod]
     public void EscGoesBackAStepAtATimeAndToTheButton()
     {
@@ -206,6 +278,10 @@ public sealed class AssistantPanelsViewTests : KeyStoreDoubleTests
             using PageWindow window = Show(session, ResponsesSurfaces.WithComments(session).Id);
             Assert.IsFalse(window.Part<StackPanel>("ReadLetterRow").IsEffectivelyVisible);
             Assert.IsTrue(window.Part<Button>("AddDecisionButton").IsEffectivelyVisible);
+            ((SubmissionsSection)window.Page.SelectedSection!).DetailTab = SubmissionsSection.ResponsesTab;
+            Settle();
+            Assert.IsTrue(window.Part<Button>("AddResponseButton").IsEffectivelyVisible);
+            Assert.IsFalse(window.Part<Button>("AddFromLetterButton").IsEffectivelyVisible);
             Assert.IsFalse(BoardWindow.ShownText(window.View).Contains("assistant", StringComparison.OrdinalIgnoreCase));
             return true;
         });
@@ -240,6 +316,7 @@ public sealed class AssistantPanelsViewTests : KeyStoreDoubleTests
         ("letter-before", AssistantSurfaces.LetterBefore),
         ("letter-review", AssistantSurfaces.LetterReview),
         ("letter-decision", AssistantSurfaces.LetterDecision),
+        ("letter-recorded", AssistantSurfaces.LetterRecorded),
     ];
 
     private static List<string> WrongIn(Control part, Window window, string state)

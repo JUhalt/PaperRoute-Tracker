@@ -28,6 +28,8 @@ Choose **Save Comment**, or press **Enter** in a one-line field. PaperRoute chec
 
 While the comment editor is open, the submission list, the tabs and the section's other editors wait, so nothing you typed is lost.
 
+With the optional AI assistant on, **Add from Letter...** beside **Add Comment...** proposes comments from a decision letter you paste, for a decision you recorded already; [AI assistant](assistant.md#read-a-decision-letter) says how, and what is sent.
+
 ### Remove and reorder
 
 Select a comment and choose **Remove**. PaperRoute asks "Remove this reviewer comment and its response draft?"; **No** is the default and changes nothing.

@@ -24,7 +24,7 @@ namespace PaperRoute.Desktop.Tests.ManuscriptPage.Submissions.Assistant;
 // them (#422, build 7, ASSISTLETTERS), at the example's first Pipeline
 // manuscript whose latest submission has reviewer comments: Read Decision
 // Letter before Read Letter, with the letter's proposals, and in its decision
-// step. The assistant is a server at an address of the documentation's own
+// step; and Add from Letter with its proposals. The assistant is a server at an address of the documentation's own
 // that needs no key, and the test's own assistant answers for it: no key
 // store is read, nothing is sent and nothing is saved.
 internal static class AssistantSurfaces
@@ -48,6 +48,23 @@ internal static class AssistantSurfaces
         return section.Decisions.Editor is { HasBanner: true }
             ? View(page)
             : throw new InvalidOperationException("Stage/DecisionLetter: the decision step did not open.");
+    }
+
+    // Add from Letter, for a decision already recorded, with its proposals.
+    public static ManuscriptPageView LetterRecorded(ILibrarySession? session)
+    {
+        (ManuscriptEditorViewModel page, SubmissionsSection section) = Open(session);
+        section.DetailTab = SubmissionsSection.ResponsesTab;
+        section.Responses.Letter.Source = () => Answering(LetterText.Answer);
+        section.Responses.AddFromLetterCommand.Execute(null);
+        if (section.Responses.Letter.Panel is not { Adapter: DecisionLetterStage stage })
+        {
+            throw new InvalidOperationException("Stage/DecisionLetter: Add from Letter did not open: " + section.Responses.WhyNoAddFromLetter);
+        }
+
+        stage.Input.Text = LetterText.Letter;
+        Run(section.Responses.Letter, "Stage/DecisionLetter");
+        return View(page);
     }
 
     private static (ManuscriptEditorViewModel Page, SubmissionsSection Section) Reviewed(ILibrarySession? session)

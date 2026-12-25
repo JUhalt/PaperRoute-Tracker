@@ -89,7 +89,7 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
         [typeof(VersionsSection)] = new() { ["AddVersion"] = "WhyOff", ["EditDetails"] = "WhyOff", ["SetCurrent"] = "WhyOff", ["DeleteVersion"] = "WhyOff" },
         [typeof(SubmissionsSection)] = new() { ["Record"] = "WhyOff", ["Edit"] = "WhyOff", ["Delete"] = "WhyOff", ["EditDeadline"] = "DeadlineHint" },
         [typeof(DecisionsList)] = new() { ["Add"] = "WhyOff", ["Edit"] = "WhyOff", ["Delete"] = "WhyOff", ["ReadLetter"] = "WhyNoReadLetter" },
-        [typeof(ReviewerResponsesList)] = new() { ["Add"] = "WhyOff", ["Edit"] = "WhyOff", ["Remove"] = "WhyOff", ["MoveUp"] = "WhyOff", ["MoveDown"] = "WhyOff" },
+        [typeof(ReviewerResponsesList)] = new() { ["Add"] = "WhyOff", ["Edit"] = "WhyOff", ["Remove"] = "WhyOff", ["MoveUp"] = "WhyOff", ["MoveDown"] = "WhyOff", ["AddFromLetter"] = "WhyNoAddFromLetter" },
         [typeof(CorrespondenceList)] = new() { ["Add"] = "WhyOff", ["Edit"] = "WhyOff", ["Remove"] = "WhyOff", ["LinkFiles"] = "WhyOff", ["CopyFiles"] = "WhyOff" },
         [typeof(ReadinessSection)] = new()
         {

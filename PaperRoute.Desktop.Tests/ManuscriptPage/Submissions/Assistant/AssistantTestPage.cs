@@ -35,6 +35,7 @@ internal sealed class AssistantTestPage : IDisposable
         Frame.PageInteractions = Questions;
         Online.CurrentAssistant = isOn ? FakeOnlineServices.Claude : null;
         Use(Decisions.Letter);
+        Use(Responses.Letter);
     }
 
     public InterfaceThread Ui { get; } = new();

@@ -300,7 +300,7 @@ public sealed partial class ResponseEditor : ObservableObject
     private static bool Same(string? typed, string opened) => string.Equals(typed ?? string.Empty, opened, StringComparison.Ordinal);
 
     // The submission's decisions, numbered from 1 in its order (:89-91).
-    private static List<ResponseDecisionChoice> Choices(JournalSubmission submission)
+    internal static List<ResponseDecisionChoice> Choices(JournalSubmission submission)
     {
         List<ResponseDecisionChoice> choices = [];
         foreach (EditorialDecisionEvent decision in (submission.Decisions ?? []).Where(item => item is not null))

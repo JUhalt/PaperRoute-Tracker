@@ -62,6 +62,14 @@ Each comment says what PaperRoute found when it looked for it in your letter:
 
 Only those in the letter and not yet recorded start checked. **Read Again** goes back to your letter, and **Cancel**, or **Esc**, closes the panel and adds nothing. The panel stays with its submission: it is not shown under another one, and saving or discarding the page's changes leaves it open. PaperRoute does not ask about it when you leave the page, as nothing in it is in your library yet.
 
+#### For a decision you recorded already
+
+On **Reviewer Responses**, choose **Add from Letter...** beside **Add Comment...**. It is off until the submission has a decision. The steps are the same, with these differences:
+
+- When the submission has one decision, the letter starts as that decision's notes, as the letter may be there already. Look at the text before you choose **Read Letter**: your own notes there would be sent too.
+- After reading, choose the **Editorial decision** the comments belong to; an only one is chosen for you. The decision itself is not changed.
+- **Add Comments** adds the checked comments to the list, all or none, and shows the first of them under **All statuses**. If PaperRoute cannot add them, it says why, and your changes stay.
+
 <!-- == end of ASSISTLETTERS == -->
 
 ### What is never sent

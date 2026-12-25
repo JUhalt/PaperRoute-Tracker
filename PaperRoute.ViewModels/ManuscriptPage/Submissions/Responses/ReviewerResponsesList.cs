@@ -45,7 +45,7 @@ public enum ResponsesFocus
 // every control that writes is off and says why (the section's WhyNoWrite),
 // and refuses when it runs anyway. Export writes no library: it is off only
 // while a save writes or library work runs. Add from Letter... (the
-// assistant's) comes with #422.
+// assistant's) is in ReviewerResponsesList.Letter.cs (#422).
 public sealed partial class ReviewerResponsesList : ObservableObject
 {
     // Save stopped on the editor's typed values, under this name.
@@ -233,6 +233,7 @@ public sealed partial class ReviewerResponsesList : ObservableObject
 
                 OnPropertyChanged(nameof(IsExporting));
                 OnPropertyChanged(nameof(ShowsList));
+                OnPropertyChanged(nameof(IsLetterShown));
             }
         }
     }
@@ -352,6 +353,7 @@ public sealed partial class ReviewerResponsesList : ObservableObject
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(HasRows));
         RaiseDetails();
+        FollowLetter();
         NotifyCommands();
     }
 
@@ -595,6 +597,7 @@ public sealed partial class ReviewerResponsesList : ObservableObject
         MoveUpCommand.NotifyCanExecuteChanged();
         MoveDownCommand.NotifyCanExecuteChanged();
         OpenExportCommand.NotifyCanExecuteChanged();
+        NotifyLetter();
         Editor?.NotifyCommands();
     }
 
@@ -716,6 +719,10 @@ public sealed partial class ReviewerResponsesList : ObservableObject
         switch (e.PropertyName)
         {
             case nameof(ManuscriptEditorViewModel.IsLoaded):
+                FollowLetter();
+                NotifyCommands();
+                break;
+
             case nameof(ManuscriptEditorViewModel.IsInputBlocked):
             case nameof(ManuscriptEditorViewModel.IsSaving):
             case nameof(ManuscriptEditorViewModel.IsLibraryBusy):
