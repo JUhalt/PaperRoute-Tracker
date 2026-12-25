@@ -176,7 +176,7 @@ public sealed class RecoveryPanelWindowTests : StorageCheckedTests
             recovery.ReleaseRestore();
             Assert.IsTrue(BoardWindow.WaitFor(() => model.Recovered, Limit), $"The backup was not put in place: {model.Status}");
             Dispatcher.UIThread.RunJobs();
-            var result = (stayed, said, model.Recovered, Part<Button>(window, "CloseButton").Content as string ?? string.Empty, NameOf(FocusWalk.Focused(window)));
+            var result = (stayed, said, model.Recovered, AutomationProperties.GetName(Part<Button>(window, "CloseButton")) ?? string.Empty, NameOf(FocusWalk.Focused(window)));
             shell.HandOver();
             window.Close();
             Dispatcher.UIThread.RunJobs();
@@ -374,7 +374,7 @@ public sealed class RecoveryPanelWindowTests : StorageCheckedTests
 
                 Assert.IsTrue(BoardWindow.WaitFor(() => window.RecoveryPanel is not null, Limit), "The failed read showed no panel.");
                 StartupFailureViewModel model = shell.RecoveryPanel!;
-                var shown = (model.Failure.Kind, model.OffersPreviousSave, model.OffersRestore, model.WhyNot, Part<Button>(window, "CloseButton").Content as string ?? string.Empty);
+                var shown = (model.Failure.Kind, model.OffersPreviousSave, model.OffersRestore, model.WhyNot, AutomationProperties.GetName(Part<Button>(window, "CloseButton")) ?? string.Empty);
                 Click(Part<Button>(window, "CloseButton"));
                 Dispatcher.UIThread.RunJobs();
                 string[] parts = [.. new[] { "Rail", "PageHost", "NoticeStrip" }.Where(name => Shows(window, name))];

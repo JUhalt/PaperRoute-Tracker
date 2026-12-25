@@ -3,7 +3,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ManuscriptPipeline;
 using PaperRoute.ViewModels.Board;
-using PaperRoute.ViewModels.ManuscriptPage.Submissions;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.ViewModels.ManuscriptPage.Overview.Shortlist;
@@ -36,9 +35,9 @@ public sealed record ShortlistFocusRequest(Guid? RowId, ShortlistFocus Part);
 // Shortlist. Every change goes into the frame's working copy through its edit
 // door and waits for the page's Save; Discard drops it.
 //
-// One editor is open at a time, as today's window was modal: while it is
-// open, and while the Overview's revision deadline editor or an editor of the
-// Submissions or Readiness & Packets section is open, the card's commands are off. While the library
+// One editor of the page is open at a time, as today's window was modal
+// (PageEditors): while any is, the card's commands are off and say which one
+// is finished first (WhyWaits). While the library
 // cannot be written now (read-only, a save writes, library work runs) every
 // command is off and the line under the buttons says why (LibraryWrites, the
 // section's WhyNoWrite).
@@ -58,8 +57,6 @@ public sealed partial class JournalShortlist : ObservableObject
     private LibraryStatistics? _statistics;
     private Guid? _offerId;
     private string _offerText = string.Empty;
-    private SubmissionsSection? _submissions;
-    private bool _listening;
 
     internal JournalShortlist(ManuscriptEditorViewModel frame, OverviewSection section)
     {
@@ -70,6 +67,8 @@ public sealed partial class JournalShortlist : ObservableObject
 
         // The library became read-only or writable again.
         frame.CanSaveChanged += (_, _) => NotifyCommands();
+        frame.Editors.Join(this, nameof(Editor), () => IsEditing, PageEditors.FinishOrCancel(section.Title));
+        frame.Editors.Changed += (_, _) => NotifyCommands();
         Refresh();
     }
 
@@ -99,7 +98,6 @@ public sealed partial class JournalShortlist : ObservableObject
                 OnPropertyChanged(nameof(NewEditor));
                 OnPropertyChanged(nameof(IsAdding));
                 OnPropertyChanged(nameof(IsEditing));
-                _frame.OverviewEditorChanged();
             }
         }
     }
@@ -125,6 +123,10 @@ public sealed partial class JournalShortlist : ObservableObject
 
     public bool HasOffer => OfferText.Length > 0;
 
+    // What a screen reader says with the offer's button: why it is off, or
+    // the offer.
+    public string OfferHelp => WhyWaits is { Length: > 0 } why ? why : OfferText;
+
     // The library may be written now: a record is loaded, the library can
     // be saved, no save writes and no library work runs.
     public bool CanWrite =>
@@ -132,19 +134,16 @@ public sealed partial class JournalShortlist : ObservableObject
 
     // The card's commands may run: the library may be written and no editor
     // is open here or elsewhere on the page.
-    public bool CanAct => CanWrite && Editor is null && !OtherEditorOpen;
+    public bool CanAct => CanWrite && !_frame.Editors.IsAnyOpen;
 
-    // Why the commands are off: the read-only line, or the saving line.
+    // Why the commands are off now, for their tooltips and help texts: the
+    // line under them, or the editor that is finished first.
+    public string WhyWaits => HasWhyOff ? WhyOff : _frame.Editors.WhyWaits;
+
+    // The line under the buttons: the read-only line, or the saving line.
     public string WhyOff => CanWrite ? string.Empty : _section.WhyNoWrite is { Length: > 0 } line ? line : LibrarySaveReport.SavingText;
 
     public bool HasWhyOff => WhyOff.Length > 0;
-
-    // Another editor of the page is open: the Overview's revision deadline
-    // editor or a related link's (TAGSLINKS), one of the Submissions
-    // section's (its list is off then), or one of the Readiness & Packets
-    // section's: a requirement's notes, a packet's or a packet file's (PACKETS).
-    private bool OtherEditorOpen =>
-        _section.IsEditingRevisionDeadline || _section.IsEditingLink || _submissions is { IsListEnabled: false } || _frame.IsReadinessEditing;
 
     private static DateTime Today => CoreClock.Now.Date;
 
@@ -175,7 +174,6 @@ public sealed partial class JournalShortlist : ObservableObject
     // the offer, and the open editor's history and hints.
     internal void Refresh()
     {
-        Listen();
         Manuscript working = _frame.Copy.Working;
         List<JournalCandidate> list = [.. (working.JournalShortlist ?? []).OfType<JournalCandidate>()];
         DateTime today = Today;
@@ -479,9 +477,6 @@ public sealed partial class JournalShortlist : ObservableObject
             .Order(StringComparer.CurrentCultureIgnoreCase)];
     }
 
-    // The Links card's editor opened or closed (OverviewSection, TAGSLINKS).
-    internal void LinkEditorChanged() => NotifyCommands();
-
     private void RequestFocus(Guid? rowId, ShortlistFocus part) => FocusRequested?.Invoke(this, new ShortlistFocusRequest(rowId, part));
 
     private void NotifyCommands()
@@ -490,6 +485,8 @@ public sealed partial class JournalShortlist : ObservableObject
         OnPropertyChanged(nameof(CanAct));
         OnPropertyChanged(nameof(WhyOff));
         OnPropertyChanged(nameof(HasWhyOff));
+        OnPropertyChanged(nameof(WhyWaits));
+        OnPropertyChanged(nameof(OfferHelp));
         AddCommand.NotifyCanExecuteChanged();
         TakeOfferCommand.NotifyCanExecuteChanged();
         foreach (ShortlistRow row in Rows)
@@ -498,32 +495,6 @@ public sealed partial class JournalShortlist : ObservableObject
         }
 
         Editor?.NotifyCommands();
-    }
-
-    // The other editors of the page, heard once the frame's sections exist.
-    private void Listen()
-    {
-        if (_listening || _frame.Sections is null)
-        {
-            return;
-        }
-
-        _listening = true;
-        _section.RevisionDeadline.PropertyChanged += OnOtherEditorChanged;
-        _submissions = _frame.Sections.OfType<SubmissionsSection>().FirstOrDefault();
-        if (_submissions is not null)
-        {
-            _submissions.PropertyChanged += OnOtherEditorChanged;
-        }
-    }
-
-    private void OnOtherEditorChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        // The deadline editor's IsEditing, the section's IsListEnabled.
-        if (e.PropertyName is nameof(SubmissionsSection.IsListEnabled) or nameof(IsEditing))
-        {
-            NotifyCommands();
-        }
     }
 
     private void OnFrameChanged(object? sender, PropertyChangedEventArgs e)

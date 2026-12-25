@@ -340,6 +340,37 @@ public sealed class CitationsModelTests
             (harness.Navigator.Current!.Page, harness.Navigator.Current.ManuscriptId));
     }
 
+    // Ctrl+C (INSIGHTSCOPY): the row as today's grid copied it, FWCI and
+    // Percentile in the words the table shows, not the numbers they sort by.
+    [TestMethod]
+    public async Task CopyPutsTheRowsWordsOnTheClipboard()
+    {
+        var harness = new Harness(
+        [
+            Published("A Made-Up Study of Mine", CitationAnswers.MineDoi, 400),
+            Published("A Newer Study", CitationAnswers.LinkedDoi, 30),
+        ]);
+        harness.Session.Citations = new SavedCitations(Saved(CitationAnswers.Mine, CitationAnswers.Linked), Unreadable: false);
+        harness.Citations();
+        List<string> copied = [];
+        harness.Page.CopyText = text =>
+        {
+            copied.Add(text);
+            return Task.FromResult(true);
+        };
+        InsightsTable cited = harness.Page.Cited;
+        await harness.Page.CopyRowCommand.ExecuteAsync(cited);
+        cited.SelectedRow = cited.Rows[1];
+        await harness.Page.CopyRowCommand.ExecuteAsync(cited);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                string.Join('\t', "A Newer Study", "Made-Up Quarterly", InsightsWords.Date(Papers.Today.AddDays(-30)), "3", "Not available", "Not available", "0"),
+                string.Join('\t', "A Made-Up Study of Mine", "Journal of Made-Up Results", InsightsWords.Date(Papers.Today.AddDays(-400)), "12", 1.47.ToString("N2", CultureInfo.CurrentCulture) + " (provisional)", "89th", "0"),
+            },
+            copied);
+    }
+
     // FWCI and Percentile sort by their numbers, and a work without one is
     // last going up and going down (:270-286); rows start newest first.
     [TestMethod]

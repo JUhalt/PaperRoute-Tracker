@@ -183,7 +183,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     [NotifyPropertyChangedFor(nameof(StageName))]
     [NotifyPropertyChangedFor(nameof(StageClass))]
     [NotifyPropertyChangedFor(nameof(MetaText))]
-    [NotifyCanExecuteChangedFor(nameof(CopyCitationCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CopyCitationCommand), nameof(ViewRouteCommand))]
     private ManuscriptHeader? _header;
 
     [ObservableProperty]
@@ -273,6 +273,9 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
 
     public WorkingCopy Copy { get; } = new();
 
+    // The page's inline editors, one open at a time (PageEditors).
+    public PageEditors Editors { get; } = new();
+
     // The tabs, in order. Only built sections are given (D13).
     public IReadOnlyList<IManuscriptSection> Sections { get; }
 
@@ -298,6 +301,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
             if (SetProperty(ref _isLoaded, value))
             {
                 CopyCitationCommand.NotifyCanExecuteChanged();
+                ViewRouteCommand.NotifyCanExecuteChanged();
             }
         }
     }
@@ -424,6 +428,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
 
         _listening = false;
         CloseRouteReport(); // REPORT (#433, build 18): no report of this visit stays open
+        IsRouteOpenedHere = false; // SMALLGAPS (#435, build 20): a page left has no Route to close
         StopPacket(); // PACKETCHECK (#428, build 13): no packet's file is read for a page left
         HideLookups(); // FINDDOI (#422, build 7): a lookup's panel is told its page is away
         _store.SaveStateChanged -= OnSaveStateChanged;
@@ -568,8 +573,14 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
 
         // 2. Refused silently while library work runs, and for a snapshot
         // (Form1.ManuscriptPage.vb:1150-1155): the edits stay.
-        if (_store.IsBusy || IsLibraryBusy || !_store.CanSave)
+        if (_store.IsBusy || IsLibraryBusy)
         {
+            return false;
+        }
+
+        if (!_store.CanSave)
+        {
+            SayWhatASnapshotHolds();
             return false;
         }
 
@@ -638,6 +649,19 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         }
 
         return await WriteAsync(() => _store.SaveManuscriptAsync(candidate, Copy.Delta, CancellationToken.None), candidate);
+    }
+
+    // Save on a library that cannot be saved, with typed text still open:
+    // Export Markdown... stays on there, whose text goes to a file of its
+    // own, so the page says what to do with it instead of doing nothing.
+    private void SayWhatASnapshotHolds()
+    {
+        List<FieldProblem> open = [.. Sections.SelectMany(section => section.Problems())];
+        if (open.Count > 0)
+        {
+            Problems = open;
+            ProblemFocusRequested?.Invoke(this, open[0]);
+        }
     }
 
     // Back to the saved record and a fresh read of the author file, with no
@@ -1083,6 +1107,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         UpdateInputBlocked();
         UpdateCanSave();
         CopyCitationCommand.NotifyCanExecuteChanged();
+        ViewRouteCommand.NotifyCanExecuteChanged();
         if (!IsLibraryBusy && !IsSaving && _waitingId is Guid waiting)
         {
             OpenWaiting(waiting);

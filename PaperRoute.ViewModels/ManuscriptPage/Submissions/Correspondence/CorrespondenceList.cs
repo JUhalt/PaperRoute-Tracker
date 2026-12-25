@@ -68,6 +68,7 @@ public sealed partial class CorrespondenceList : ObservableObject
         _section = section;
         frame.PropertyChanged += OnFrameChanged;
         frame.ProblemFocusRequested += OnProblemFocusRequested;
+        frame.Editors.Join(this, nameof(Editor), () => IsEditing, PageEditors.FinishOrCancel(SubmissionsSection.SectionKey));
     }
 
     // The view moves the keyboard as asked, once laid out.
@@ -144,7 +145,6 @@ public sealed partial class CorrespondenceList : ObservableObject
 
                 OnPropertyChanged(nameof(IsEditing));
                 OnPropertyChanged(nameof(ShowsList));
-                _section.CorrespondenceEditorChanged();
             }
         }
     }
@@ -171,6 +171,9 @@ public sealed partial class CorrespondenceList : ObservableObject
 
     // Why a control that writes is off now, as the section says it.
     public string WhyNoWrite => _section.WhyNoWrite;
+
+    // Why a button that opens the editor or changes the list is off now.
+    public string WhyOff => _section.WhyOff;
 
     // The editor's button may change the copy now.
     internal bool CanChange => _section.CanChange;
@@ -482,6 +485,7 @@ public sealed partial class CorrespondenceList : ObservableObject
     internal void NotifyCommands()
     {
         OnPropertyChanged(nameof(WhyNoWrite));
+        OnPropertyChanged(nameof(WhyOff));
         AddCommand.NotifyCanExecuteChanged();
         EditCommand.NotifyCanExecuteChanged();
         RemoveCommand.NotifyCanExecuteChanged();
@@ -492,14 +496,9 @@ public sealed partial class CorrespondenceList : ObservableObject
         Editor?.NotifyCommands();
     }
 
-    // Off while any editor of the section is open, the Overview's revision
-    // deadline editor, the Reviewer Responses' export panel and a
-    // requirement's notes (READINESS) included, so that opening one never
-    // drops what was typed into another.
-    private bool CanOpen() =>
-        CanChange && _submissionId is not null && Editor is null &&
-        !_section.IsEditing && !_section.IsEditingDeadline && !_section.Decisions.IsEditing &&
-        !_section.Responses.IsEditing && !_section.Responses.IsExporting && !_section.IsOverviewDeadlineEditing && !_section.IsReadinessEditing;
+    // Off while any editor of the page is open (PageEditors), so that opening
+    // one never drops what was typed into another.
+    private bool CanOpen() => CanChange && _submissionId is not null && !_frame.Editors.IsAnyOpen;
 
     private bool CanUseSelected() => CanOpen() && SelectedRow is not null;
 

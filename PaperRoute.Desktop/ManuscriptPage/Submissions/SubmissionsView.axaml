@@ -40,28 +40,28 @@
           <Button x:Name="RecordButton" Classes="primary"
                   Content="{x:Static vm:SubmissionsSection.RecordText}"
                   Command="{Binding RecordCommand}"
-                  ToolTip.Tip="{Binding WhyNoWrite}"
-                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.Tip="{Binding WhyOff}"
+                  ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                   ToolTip.ShowOnDisabled="True"
-                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.HelpText="{Binding WhyOff}"
                   AutomationProperties.AutomationId="Manuscript.Submissions.Record" />
           <Button x:Name="EditButton"
                   Content="{x:Static vm:SubmissionsSection.EditText}"
                   Command="{Binding EditCommand}"
-                  ToolTip.Tip="{Binding WhyNoWrite}"
-                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.Tip="{Binding WhyOff}"
+                  ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                   ToolTip.ShowOnDisabled="True"
                   AutomationProperties.Name="{x:Static vm:SubmissionsSection.EditName}"
-                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.HelpText="{Binding WhyOff}"
                   AutomationProperties.AutomationId="Manuscript.Submissions.Edit" />
           <Button x:Name="DeleteButton"
                   Content="{x:Static vm:SubmissionsSection.DeleteText}"
                   Command="{Binding DeleteCommand}"
-                  ToolTip.Tip="{Binding WhyNoWrite}"
-                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.Tip="{Binding WhyOff}"
+                  ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                   ToolTip.ShowOnDisabled="True"
                   AutomationProperties.Name="{x:Static vm:SubmissionsSection.DeleteName}"
-                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.HelpText="{Binding WhyOff}"
                   AutomationProperties.AutomationId="Manuscript.Submissions.Delete" />
         </WrapPanel>
         <TextBlock x:Name="DeleteMessage" Classes="submissions-message"
@@ -140,6 +140,10 @@
                         Content="{x:Static vm:SubmissionsSection.ViewPacketsText}"
                         Command="{Binding ViewPacketsCommand}"
                         AutomationProperties.Name="{x:Static vm:SubmissionsSection.ViewPacketsName}"
+                        ToolTip.Tip="{Binding ViewPacketsHint}"
+                        ToolTip.ServiceEnabled="{Binding ViewPacketsHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                        ToolTip.ShowOnDisabled="True"
+                        AutomationProperties.HelpText="{Binding ViewPacketsHint}"
                         AutomationProperties.AutomationId="Manuscript.Submissions.ViewPackets" />
 
                 <!-- The revision deadline (EditManuscriptForm.vb:2426-2620), beside the latest submission's dates. -->

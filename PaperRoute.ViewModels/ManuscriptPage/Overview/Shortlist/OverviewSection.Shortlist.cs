@@ -18,10 +18,6 @@ public sealed partial class OverviewSection
 
     public bool ShowsShortlist => !IsNewManuscript;
 
-    // Its editor is open, which keeps the Readiness & Packets section's
-    // editors closed (#428, build 13, PACKETS).
-    internal bool IsEditingShortlist => _shortlist?.IsEditing == true;
-
     partial void RefreshShortlist()
     {
         _shortlist?.Refresh();

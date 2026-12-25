@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using ManuscriptPipeline.Models;
@@ -82,7 +83,7 @@ public sealed class RecoveryPanelDiskTests : StorageCheckedTests
                 Assert.IsTrue(BoardWindow.WaitFor(() => model.Recovered || (!model.IsWorking && model.Status.Length > 0 && model.CanRecover), Limit), "The restore did not end.");
                 Assert.IsTrue(model.Recovered, $"The backup was not restored: {model.Status}");
                 string said = model.Status;
-                string button = Part<Button>(window, "CloseButton").Content as string ?? string.Empty;
+                string button = AutomationProperties.GetName(Part<Button>(window, "CloseButton")) ?? string.Empty;
 
                 Click(Part<Button>(window, "CloseButton"));
                 Assert.IsTrue(BoardWindow.WaitFor(() => shutdowns > 0, Limit), $"PaperRoute did not restart: {model.Status}");
@@ -278,7 +279,7 @@ public sealed class RecoveryPanelDiskTests : StorageCheckedTests
                 Click(Part<Button>(window, "RestoreFromBackup"));
                 Assert.IsTrue(BoardWindow.WaitFor(() => !model.IsWorking && model.CanRecover, Limit), "The restore did not end.");
                 Dispatcher.UIThread.RunJobs();
-                var result = (model.Status, model.Recovered, window.RecoveryPanel is not null, Part<Button>(window, "CloseButton").Content as string ?? string.Empty);
+                var result = (model.Status, model.Recovered, window.RecoveryPanel is not null, AutomationProperties.GetName(Part<Button>(window, "CloseButton")) ?? string.Empty);
                 Click(Part<Button>(window, "CloseButton"));
                 return (result.Status, result.Recovered, result.Item3, result.Item4, BoardWindow.WaitFor(() => !window.IsVisible, Limit));
             });

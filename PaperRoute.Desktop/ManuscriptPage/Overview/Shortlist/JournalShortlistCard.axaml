@@ -34,10 +34,10 @@
           <Button x:Name="ShortlistOfferButton" Grid.Column="1" VerticalAlignment="Center"
                   Content="{x:Static shortlist:ShortlistTexts.OfferButtonText}"
                   Command="{Binding TakeOfferCommand}"
-                  ToolTip.Tip="{Binding WhyOff}"
-                  ToolTip.ServiceEnabled="{Binding HasWhyOff}"
+                  ToolTip.Tip="{Binding WhyWaits}"
+                  ToolTip.ServiceEnabled="{Binding WhyWaits, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                   ToolTip.ShowOnDisabled="True"
-                  AutomationProperties.HelpText="{Binding OfferText}"
+                  AutomationProperties.HelpText="{Binding OfferHelp}"
                   AutomationProperties.AutomationId="Manuscript.Shortlist.Offer" />
         </Grid>
       </Border>
@@ -81,8 +81,10 @@
                   <Button x:Name="MoreButton" Grid.Column="3" Classes="quiet icon" Content="&#xB7;&#xB7;&#xB7;" Margin="4,0,0,0"
                           VerticalAlignment="Top"
                           IsEnabled="{Binding CanAct}"
-                          ToolTip.Tip="{Binding MoreName}"
+                          ToolTip.Tip="{Binding MoreTip}"
+                          ToolTip.ShowOnDisabled="True"
                           AutomationProperties.Name="{Binding MoreName}"
+                          AutomationProperties.HelpText="{Binding WhyOff}"
                           AutomationProperties.AutomationId="Manuscript.Shortlist.More">
                     <Button.Flyout>
                       <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -130,18 +132,18 @@
         <Button x:Name="AddJournalButton"
                 Content="{x:Static shortlist:ShortlistTexts.AddText}"
                 Command="{Binding AddCommand}"
-                ToolTip.Tip="{Binding WhyOff}"
-                ToolTip.ServiceEnabled="{Binding HasWhyOff}"
+                ToolTip.Tip="{Binding WhyWaits}"
+                ToolTip.ServiceEnabled="{Binding WhyWaits, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                 ToolTip.ShowOnDisabled="True"
-                AutomationProperties.HelpText="{Binding WhyOff}"
+                AutomationProperties.HelpText="{Binding WhyWaits}"
                 AutomationProperties.AutomationId="Manuscript.Shortlist.Add" />
         <Button x:Name="FindJournalsButton"
                 Content="{x:Static adapters:FindJournalsStage.OpenText}"
                 Command="{Binding Lookups.OpenFindJournalsCommand}"
                 IsVisible="{Binding Lookups.ShowsFindJournals}"
-                ToolTip.Tip="{x:Static adapters:FindJournalsStage.OpenTip}"
+                ToolTip.Tip="{Binding Lookups.FindJournalsTip}"
                 ToolTip.ShowOnDisabled="True"
-                AutomationProperties.HelpText="{Binding Lookups.FindJournalsWhyOff}"
+                AutomationProperties.HelpText="{Binding Lookups.FindJournalsHelp}"
                 AutomationProperties.AutomationId="{x:Static lookupsvm:OverviewLookups.FindJournalsOpener}" />
         <Button x:Name="ShortlistGuideLink" Classes="link guide-link"
                 Content="{x:Static shortlist:ShortlistTexts.GuideText}"

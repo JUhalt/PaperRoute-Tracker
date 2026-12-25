@@ -1,3 +1,4 @@
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -15,6 +16,7 @@ public partial class DeleteManuscriptWindow : Window
     public DeleteManuscriptWindow()
     {
         InitializeComponent();
+        Shell.AccessKeyLetters.Follow(this);
         View.Answered += (_, yes) => Close(yes);
         AddHandler(KeyDownEvent, OnKeyDownFirst, RoutingStrategies.Tunnel);
     }
@@ -25,6 +27,8 @@ public partial class DeleteManuscriptWindow : Window
         ArgumentNullException.ThrowIfNull(confirmation);
         DataContext = confirmation;
     }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new AppWindowAutomationPeer(this);
 
     // Asks about the manuscript with this title, as a dialog of the owner.
     public static async Task<bool> ConfirmAsync(Window owner, string title)

@@ -19,7 +19,7 @@ A number typed above or below a box's range is brought into the range. If a box 
 
 ### General
 
-**Appearance**: choose **Follow Windows** (**Follow the system** on macOS and Linux), **Light**, or **Dark**. The new appearance shows as soon as you choose **Save**; there is no need to restart PaperRoute.
+**Appearance**: choose **Follow Windows** (**Follow the system** on macOS and Linux), **Light**, or **Dark**. The new appearance shows as soon as you choose **Save**; there is no need to restart PaperRoute. For contrast themes and larger text, see **Contrast themes and text size**, below.
 
 **File Drawer**: **Suggest the File Drawer after** a number of rejections, from 1 to 20 (3 at first). Once a manuscript has been rejected that many times, PaperRoute suggests the File Drawer; it never moves a manuscript there by itself.
 
@@ -27,6 +27,7 @@ A number typed above or below a box's range is brought into the range. If a box 
 
 - **Update channel**: **Stable**, or **Preview** to receive preview releases. On a computer where PaperRoute has never saved its settings, a Preview starts on **Preview** and a release on **Stable**; a channel already saved, 1.0.x's included, is kept. See **Updates** on the Installing page.
 - **Automatic checks**: **Check for updates when PaperRoute starts**, on at first.
+- **Check for Updates** checks now, and the line under it says what it found. See **When an update is ready**, below.
 
 **About PaperRoute** and **Diagnostics** come next. Each is a line with a **Show** button that opens it (and **Hide** to close it again); neither is saved with **Save**.
 
@@ -36,6 +37,29 @@ A number typed above or below a box's range is brought into the range. If a box 
 A line by the buttons says what the last one did, or why it could not.
 
 **Keep it safe** closes the General tab, under About and Diagnostics; scroll down to it if the window does not show it. Its **Backup Library...** and **Restore Backup...** are the same commands as on the **Import & Export** page, with the same questions and the same confirmation (see **Backup Library** and **Restore Backup** there). Each is dimmed when it cannot run, and a line under the buttons says why. A restore restarts PaperRoute, so while changes on this page are not saved, **Restore Backup...** does not start: the notice under the page offers **Save** and **Discard**; choose one, then choose **Restore Backup...** again.
+
+### Contrast themes and text size
+
+**On Windows**, PaperRoute follows the contrast themes (**Settings > Accessibility > Contrast themes** in Windows). While one is on, PaperRoute uses the theme's colors in place of its own Light or Dark, and stages and tags are told apart by their words and outlines, not by color. Turn a theme on or off, or change to another, while PaperRoute is open: there is no need to restart it. Your choice under **Appearance** comes back when the theme goes off.
+
+**On a Mac and on Linux**, PaperRoute keeps its own colors in this version. On a Mac, **Increase contrast** changes only what macOS draws itself, such as the title bar. The high contrast setting of a Linux desktop changes nothing in PaperRoute. Choose **Light** or **Dark** under **Appearance**, whichever you read best.
+
+**Text size** differs too, and PaperRoute has no text size of its own:
+
+- On Windows and macOS, the system's text size changes nothing in PaperRoute. To make PaperRoute larger, make everything on the screen larger: on Windows, raise **Scale** in the display settings; on a Mac, choose a larger size in the **Displays** settings.
+- On Ubuntu, a larger text size makes everything in PaperRoute larger, the buttons as well as the words.
+
+### When an update is ready
+
+When a check finds a newer version on your channel, a notice opens at the bottom of the window: **A new PaperRoute update is ready**, with your version, the new one and the channel. It stays while you work, and nothing is downloaded until you choose:
+
+- **What's new** shows what changed. From there, **Download & Restart** goes on, and **Close** leaves the notice where it was.
+- **Download & Restart** first asks about changes you have not saved. Then it downloads the update, with the progress in the same notice, installs it and starts PaperRoute again. You cannot use the window while it downloads.
+- **Later** puts the notice away until the next check.
+
+If the update cannot be finished, the notice says why, and **Dismiss** closes it. You go on with the version you have.
+
+The check at the start is silent when there is nothing new or when it cannot reach GitHub. **Check for Updates** always gives an answer.
 
 ### Attention & reminders
 
@@ -50,7 +74,7 @@ A line by the buttons says what the last one did, or why it could not.
 - **Show a Windows reminder notification when PaperRoute starts** (on Linux and macOS, **Show a reminder notification when PaperRoute starts**), off at first; and
 - **Include upcoming reminders** a number of days ahead, from 0 to 30 (3 at first).
 
-Notifications are optional. The Deadlines page remains available even if Windows (on Linux and macOS, the system) suppresses notifications.
+With the first box checked, PaperRoute shows a notice in its own window when it starts and something is due, at most once a day. On Windows, a Windows notification says the same. On Linux and macOS there is no system notification, only the notice in the window. See **The reminder when PaperRoute starts** in [Deadlines](deadlines.md#the-reminder-when-paperroute-starts). The Deadlines page shows everything whether this is on or off.
 
 <!-- == Online services and AI assistant (#435, build 20, SETTINGSONLINE) == -->
 
@@ -64,6 +88,8 @@ You can work without the internet at all, choose which online services PaperRout
 
 A service added in a later version starts on and appears here, with what it sends. If PaperRoute can't read its settings file, it works offline and a line above the tabs says so, until you review your choices and choose **Save**.
 
+The table at the end of this part, **What PaperRoute sends, and when**, puts all the services side by side.
+
 **OpenAlex key** (optional): a free key raises OpenAlex's daily allowance.
 
 1. Choose **Add Key...**. A panel opens under the button; its link opens the page at openalex.org where you copy your key.
@@ -74,6 +100,26 @@ A service added in a later version starts on and appears here, with what it send
 **Replace Key...** and **Remove Key** work the same way and also wait for **Save**; **Cancel** at the foot of the page, or **Discard**, drops the change. Once added, a key is never shown again.
 
 PaperRoute keeps each key encrypted on this computer: for your Windows account on Windows, and with a key held in your login keychain on a Mac or in your desktop's keyring on Linux. If the key can't be kept, for instance because the keyring is locked, PaperRoute says so and saves the rest of your settings; the key still waits, so you can choose **Save** again once the keyring is unlocked. A key is never written to the settings file, your library, backups, exports, or Diagnostics. After moving to another computer, add your keys again.
+
+#### What PaperRoute sends, and when
+
+| Service | Contacts | Sends | When |
+| --- | --- | --- | --- |
+| Update check | api.github.com, github.com, objects.githubusercontent.com, release-assets.githubusercontent.com | Nothing about you or your library; it reads the list of PaperRoute releases. | At startup, if automatic checks are on, and Check for Updates. |
+| DOI lookup (Crossref) | api.crossref.org | A DOI. | DOI & Crossref Metadata on a manuscript page, and Fill Blanks from Crossref. |
+| Publication check | api.crossref.org, orcid.org, pub.orcid.org | The DOIs and titles of the manuscripts you check, and your ORCID iD if you include it. | Check for Publications. |
+| ORCID import | orcid.org, pub.orcid.org | An ORCID iD. | ORCID... in Library > Authors & Affiliations. |
+| Journal facts (DOAJ and OpenAlex) | doaj.org, api.openalex.org | A journal's ISSNs, or a name you type to find a journal and the id of the one you pick. | Look Up Facts... on the Journals page. |
+| Find journals (OpenAlex) | api.openalex.org | The keywords you review, a start date, and the ids of the journals found. | Find Journals... on a manuscript's journal shortlist. |
+| Your citations (ORCID and OpenAlex) | pub.orcid.org, api.openalex.org | Your ORCID iD to ORCID, and the DOIs of your works to OpenAlex; your iD to OpenAlex only if you choose. | Update from OpenAlex... on Insights > Your Citations. |
+| AI assistant: Claude (Anthropic) | api.anthropic.com | Only what an AI assistant window shows you before sending: a decision letter you paste; a journal's author instructions you paste, with the article type you enter; one reviewer comment with its reviewer label and your planned action; or a manuscript's title, abstract, keywords, type of work, and target journal with its Journal Library facts. Test Connection in Settings sends only the key, if you added one, to list the models and check the one you chose. | Read Decision Letter..., Add from Letter..., Read Author Instructions..., Suggest a Starting Point..., Draft Cover Letter..., and Test Connection, after you turn on the AI assistant in Settings. |
+| AI assistant: another server or a model on this computer | The address you set in Settings: http only on this computer, https elsewhere | Only what an AI assistant window shows you before sending: a decision letter you paste; a journal's author instructions you paste, with the article type you enter; one reviewer comment with its reviewer label and your planned action; or a manuscript's title, abstract, keywords, type of work, and target journal with its Journal Library facts. Test Connection in Settings sends only the key, if you added one, to list the models and check the one you chose. | Read Decision Letter..., Add from Letter..., Read Author Instructions..., Suggest a Starting Point..., Draft Cover Letter..., and Test Connection, after you turn on the AI assistant in Settings. |
+
+The two AI assistant rows apply only once you turn the assistant on. Each request also gives PaperRoute's name, version and web address. A key you added goes only to the service it belongs to. PaperRoute sends nothing beyond this: it never sends your files or your library as a whole. As with any visit to a web address, the service can see your internet address.
+
+A link you choose to open, such as a journal's homepage, opens in your web browser. That is your browser's visit and not a request of PaperRoute's, so **Work offline** does not stop it.
+
+The [privacy policy](https://github.com/JUhalt/PaperRoute-Tracker/blob/master/PRIVACY.md) says what PaperRoute keeps on your computer, and links to each service's own policy.
 
 ### AI assistant
 

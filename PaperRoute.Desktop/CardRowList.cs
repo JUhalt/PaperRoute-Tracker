@@ -1,3 +1,4 @@
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
 using PaperRoute.ViewModels.Board;
@@ -19,14 +20,20 @@ namespace PaperRoute.Desktop;
 // cannot land on (a row is not a tab stop; Ctrl+Down went to the last row,
 // the keyboard staying where it was). The shelf moves between cards itself
 // (ShelfView), and every other key goes on to the shelf's scroller.
+//
+// A screen reader is not told of the rows: to it the list holds the shelf's
+// cards, every one, drawn or not (CardListAutomationPeer).
 public sealed class CardRowList : ItemsControl
 {
+    // Null until a screen reader asks for the list.
+    private CardListAutomationPeer? _cards;
+
     protected override Type StyleKeyOverride => typeof(ItemsControl);
 
     protected override bool NeedsContainerOverride(object? item, int index, out object? recycleKey) =>
         NeedsContainer<CardRowView>(item, out recycleKey);
 
-    protected override Control CreateContainerForItemOverride(object? item, int index, object? recycleKey) => new CardRowView();
+    protected override Control CreateContainerForItemOverride(object? item, int index, object? recycleKey) => new CardRowView { Filled = OnRowFilled };
 
     protected override void PrepareContainerForItemOverride(Control container, object? item, int index)
     {
@@ -39,7 +46,12 @@ public sealed class CardRowList : ItemsControl
     {
         base.ClearContainerForItemOverride(container);
         (container as CardRowView)?.Release();
+        _cards?.RowsChanged();
     }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => _cards = new CardListAutomationPeer(this);
+
+    private void OnRowFilled() => _cards?.RowsChanged();
 
     protected override void OnKeyDown(KeyEventArgs e)
     {

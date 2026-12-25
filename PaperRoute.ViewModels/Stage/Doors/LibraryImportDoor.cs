@@ -21,6 +21,10 @@ public sealed class LibraryImportDoor
     // After the reason of a write that did not go through.
     public const string NothingWasImported = "Nothing was imported.";
 
+    // 1.0.x's "Backup Error" box (Form1.vb, ImportExcelHistory), before the
+    // reason; its last line, that the import was cancelled, is NothingWasImported.
+    public const string CouldNotCopy = "PaperRoute could not create the pre-import backup.";
+
     // 1.0.x read the author library before an import and imported nothing
     // when it could not be read (Form1.Bibliography.vb:64-76).
     public const string NoAuthorLibrary = "The author library could not be read, so nothing can be imported.";
@@ -38,8 +42,11 @@ public sealed class LibraryImportDoor
     // copy kept before the import. Done carries that line, with the write's
     // warning after it; when add made no manuscript nothing is written, and
     // the line says so with no folder. couldNotImport is said before the
-    // reason when add itself fails.
-    public async Task<StageOutcome> ImportAsync(Func<List<Manuscript>, AuthorLibraryData, Func<string, string>> add, string couldNotImport)
+    // reason when add itself fails. addsPeople is false for the spreadsheet
+    // import, which brings no person: 1.0.x's did not read the author library
+    // (Form1.vb, ImportExcelHistory), so one that cannot be read does not stop
+    // it, and add is given an empty one.
+    public async Task<StageOutcome> ImportAsync(Func<List<Manuscript>, AuthorLibraryData, Func<string, string>> add, string couldNotImport, bool addsPeople = true)
     {
         ArgumentNullException.ThrowIfNull(add);
         ArgumentException.ThrowIfNullOrWhiteSpace(couldNotImport);
@@ -49,13 +56,14 @@ public sealed class LibraryImportDoor
             return StageOutcome.Refused(whyNot);
         }
 
-        if (_session.AuthorLibrary is not { } held)
+        AuthorLibraryData? held = _session.AuthorLibrary;
+        if (addsPeople && held is null)
         {
             return StageOutcome.Refused(NoAuthorLibrary);
         }
 
         List<Manuscript> manuscripts = [.. _session.Manuscripts];
-        AuthorLibraryData authors = JsonSerializer.Deserialize<AuthorLibraryData>(JsonSerializer.Serialize(held)) ?? new AuthorLibraryData();
+        AuthorLibraryData authors = (addsPeople ? JsonSerializer.Deserialize<AuthorLibraryData>(JsonSerializer.Serialize(held)) : null) ?? new AuthorLibraryData();
         authors.Authors ??= [];
         HashSet<Manuscript> recordsHeld = new(manuscripts.Where(record => record is not null), ReferenceEqualityComparer.Instance);
         HashSet<Guid> peopleHeld = [.. authors.Authors.Where(person => person is not null).Select(person => person.Id)];
@@ -92,6 +100,8 @@ public sealed class LibraryImportDoor
         {
             case SaveOutcomeKind.Saved:
                 return StageOutcome.Done(LibrarySaveReport.WithWarning(done(outcome.CopiesFolder), outcome.Write.Warning));
+            case SaveOutcomeKind.Failed when outcome.CopyFailed:
+                return StageOutcome.Failed(CouldNotCopy + " " + outcome.Write.Message + " " + NothingWasImported);
             case SaveOutcomeKind.Failed:
                 return StageOutcome.Failed(LibrarySaveReport.CouldNotSave(outcome.Write.Message) + " " + NothingWasImported);
             default:

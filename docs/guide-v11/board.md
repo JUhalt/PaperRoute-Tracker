@@ -8,7 +8,7 @@ The Board shows every manuscript as a card on one of three shelves, and what nee
 - **Published**: manuscripts move here when their stage is **Published**.
 - **File Drawer**: work you have set aside. It waits here until you restore it.
 
-One shelf shows at a time, and its tab says how many manuscripts it holds. The File Drawer does not delete anything: a filed manuscript keeps its history, submissions, decisions and correspondence.
+One shelf shows at a time, and its tab says how many manuscripts it holds. In a large library, the first time you open **Published** after starting PaperRoute can take a moment while its cards are made. The File Drawer does not delete anything: a filed manuscript keeps its history, submissions, decisions and correspondence.
 
 ### Needs attention
 
@@ -23,6 +23,20 @@ A card shows the manuscript's stage, its title, its target journal and its tags.
 - Choose the title to open [the manuscript page](manuscript-page.md).
 - **View route** opens the same page at its **Route**.
 - The **···** button, a right-click, the menu key and **Shift+F10** open the card's menu.
+
+### Move between cards with the keyboard
+
+Press **Tab** until a card's title is marked. Then:
+
+- **Left** and **Right** go to the card before and the card after;
+- **Up** and **Down** go to the card above and the card below;
+- **Home** and **End** go to the shelf's first and last card.
+
+The shelf scrolls along. **Enter** or **Space** opens the manuscript. **Tab** goes on through the card, to its **···** button and **View route**, and then to the next card. To change shelf, press **Tab** until the shelf's tab is marked, and use **Left** and **Right**.
+
+### Screen readers
+
+Each shelf is read as a list of all its cards, also the ones you have not scrolled to. A card is read by its title, then its stage, its status, its target journal and its route, and its place, such as "3 of 10". Moving the keyboard to a card brings it into view. After you choose a prompt under **Needs attention**, each shelf's tab gives how many cards it then shows, such as "3 of 10".
 
 ### Search, filter and sort
 

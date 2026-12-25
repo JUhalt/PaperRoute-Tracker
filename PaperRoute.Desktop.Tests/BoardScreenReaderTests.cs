@@ -84,11 +84,12 @@ public sealed class BoardScreenReaderTests : StorageCheckedTests
 
         // The two elements nearest the title, as a reader that walks only the
         // elements (Narrator, NVDA, VoiceOver) meets them: the card, one named
-        // group, in the shelf's list.
+        // item (on macOS a group, CardItemAutomationPeer), in the shelf's list.
+        string item = MacScreenReader.Applies ? "Group" : "ListItem";
         Assert.AreEqual(
-            "custom: ; title Example: retrieval practice in an introductory statistics course in Group \"Example: retrieval practice in an introductory statistics course\" in List \"Pipeline (5)\"",
+            $"custom: ; title Example: retrieval practice in an introductory statistics course in {item} \"Example: retrieval practice in an introductory statistics course\" in List \"Pipeline (5)\"",
             found,
-            "A container of the control type Custom (macOS: the role \"unknown\", which VoiceOver does not go into) lies between the window and the first card's title, or the card is not one named group in its shelf's list.");
+            "A container of the control type Custom (macOS: the role \"unknown\", which VoiceOver does not go into) lies between the window and the first card's title, or the card is not one named item of its shelf's list.");
     }
 
     [TestMethod]
@@ -114,6 +115,11 @@ public sealed class BoardScreenReaderTests : StorageCheckedTests
                     : real.GetType().Name);
             }
 
+            // A tab's place, which only Windows needs in words.
+            IPositionInSet[] places = [.. board.Tabs().Select(tab => (IPositionInSet)ControlAutomationPeer.CreatePeerForElement(tab))];
+            lines.Add(string.Join(", ", places.Select(place => $"\"{ScreenReaderPosition.AddTo(place.Description, place, applies: true)}\" \"{ScreenReaderPosition.AddTo(place.Description, place, applies: false)}\"")));
+            string said = string.Join(", ", places.Cast<AutomationPeer>().Select(peer => peer.GetHelpText()));
+            lines.Add(said == (ScreenReaderPosition.Applies ? "1 of 3, 2 of 3, 3 of 3" : ", , ") ? "said as this system wants it" : "said: " + said);
             return string.Join("\n", lines) + "\n" + string.Join(", ", kinds);
         });
 
@@ -125,6 +131,8 @@ public sealed class BoardScreenReaderTests : StorageCheckedTests
             "TabItem \"Pipeline (5)\" selected True toggle False\n" +
             "TabItem \"Published (1)\" selected False toggle False\n" +
             "TabItem \"File Drawer (1)\" selected False toggle False\n" +
+            "\"1 of 3\" \"\", \"2 of 3\" \"\", \"3 of 3\" \"\"\n" +
+            "said as this system wants it\n" +
             $"{kind}, {kind}, {kind}",
             found);
     }

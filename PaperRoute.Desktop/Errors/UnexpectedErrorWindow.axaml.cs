@@ -1,3 +1,4 @@
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using PaperRoute.Desktop.Startup;
 using PaperRoute.ViewModels.Errors;
@@ -19,6 +20,7 @@ public partial class UnexpectedErrorWindow : Window
     public UnexpectedErrorWindow()
     {
         InitializeComponent();
+        Shell.AccessKeyLetters.Follow(this);
     }
 
     public UnexpectedErrorWindow(UnexpectedErrorViewModel model, IOpenActions? openActions = null)
@@ -30,6 +32,8 @@ public partial class UnexpectedErrorWindow : Window
         View.OpenActions = openActions ?? new LauncherOpenActions(this);
         model.Answered += (_, choice) => Close(choice);
     }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new AppWindowAutomationPeer(this);
 
     public UnexpectedErrorViewModel? Model { get; }
 

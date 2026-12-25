@@ -77,7 +77,7 @@ if (-not $ResultsDirectory) {
 
 # The settings. Each is one line, so a test can show that dropping it changes the command.
 $arguments = @('test', $Project, '--configuration', 'Release', '--no-build')
-if ($unix) { $arguments += @('--blame-hang-timeout', '5m') }
+if ($unix) { $arguments += @('--blame-hang-timeout', '5m', '--blame-hang-dump-type', 'mini') }
 if ($desktop) { $arguments += @('--filter', 'TestCategory!=Manual') }
 $arguments += @('--logger', "trx;LogFileName=$name.trx", '--results-directory', $ResultsDirectory)
 $environment = [ordered] @{}

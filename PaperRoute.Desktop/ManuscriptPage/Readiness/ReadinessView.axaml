@@ -65,10 +65,10 @@
           <Button x:Name="NewFromJournal"
                   Content="{x:Static vm:ReadinessTexts.NewFromJournal}"
                   Command="{Binding NewFromJournalCommand}"
-                  ToolTip.Tip="{Binding WhyNoWrite}"
-                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.Tip="{Binding NewFromJournalHint}"
+                  ToolTip.ServiceEnabled="{Binding NewFromJournalHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                   ToolTip.ShowOnDisabled="True"
-                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.HelpText="{Binding NewFromJournalHint}"
                   AutomationProperties.AutomationId="Manuscript.Readiness.NewFromJournal" />
           <!-- Today's "?" beside the button is its hint (WorkflowHelpCatalog.ReadinessTemplateRefresh). -->
           <Button x:Name="AddTemplateRequirements"
@@ -81,21 +81,29 @@
           <Button x:Name="DeleteProfile" Classes="danger"
                   Content="{x:Static vm:ReadinessTexts.DeleteProfile}"
                   Command="{Binding DeleteProfileCommand}"
-                  ToolTip.Tip="{Binding WhyNoWrite}"
-                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.Tip="{Binding WhyOff}"
+                  ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                   ToolTip.ShowOnDisabled="True"
-                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.HelpText="{Binding WhyOff}"
                   AutomationProperties.AutomationId="Manuscript.Readiness.DeleteProfile" />
           <Button x:Name="OpenPortal"
                   Content="{x:Static vm:ReadinessTexts.OpenPortal}"
                   Command="{Binding OpenPortalCommand}"
                   AutomationProperties.Name="{x:Static vm:ReadinessTexts.OpenPortalName}"
+                  ToolTip.Tip="{Binding ViewHint}"
+                  ToolTip.ServiceEnabled="{Binding ViewHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding ViewHint}"
                   AutomationProperties.AutomationId="Manuscript.Readiness.OpenPortal" />
           <!-- "Save & View Packets": the profile's packets, in the card under this one (PACKETS). -->
           <Button x:Name="ViewPackets"
                   Content="{x:Static vm:ReadinessTexts.ViewPackets}"
                   Command="{Binding ViewPacketsCommand}"
                   AutomationProperties.Name="{x:Static vm:ReadinessTexts.ViewPacketsName}"
+                  ToolTip.Tip="{Binding ViewHint}"
+                  ToolTip.ServiceEnabled="{Binding ViewHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding ViewHint}"
                   AutomationProperties.AutomationId="Manuscript.Readiness.ViewPackets" />
         </WrapPanel>
 
@@ -193,10 +201,10 @@
           <Button x:Name="MarkComplete"
                   Content="{x:Static vm:ReadinessTexts.MarkComplete}"
                   Command="{Binding MarkCompleteCommand}"
-                  ToolTip.Tip="{Binding WhyNoWrite}"
-                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.Tip="{Binding WhyOff}"
+                  ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                   ToolTip.ShowOnDisabled="True"
-                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.HelpText="{Binding WhyOff}"
                   AutomationProperties.AutomationId="Manuscript.Readiness.MarkComplete" />
           <!-- Today's "?" beside the button is its hint (WorkflowHelpCatalog.ReadinessNotApplicable). -->
           <Button x:Name="MarkNotApplicable"
@@ -209,18 +217,18 @@
           <Button x:Name="ResetStatus"
                   Content="{x:Static vm:ReadinessTexts.Reset}"
                   Command="{Binding ResetCommand}"
-                  ToolTip.Tip="{Binding WhyNoWrite}"
-                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.Tip="{Binding WhyOff}"
+                  ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                   ToolTip.ShowOnDisabled="True"
-                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.HelpText="{Binding WhyOff}"
                   AutomationProperties.AutomationId="Manuscript.Readiness.Reset" />
           <Button x:Name="EditNotes"
                   Content="{x:Static vm:ReadinessTexts.Notes}"
                   Command="{Binding EditNotesCommand}"
-                  ToolTip.Tip="{Binding WhyNoWrite}"
-                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.Tip="{Binding WhyOff}"
+                  ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                   ToolTip.ShowOnDisabled="True"
-                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.HelpText="{Binding WhyOff}"
                   AutomationProperties.AutomationId="Manuscript.Readiness.Notes" />
         </WrapPanel>
       </StackPanel>

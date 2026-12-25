@@ -33,12 +33,10 @@ namespace PaperRoute.ViewModels.ManuscriptPage.Readiness;
 //
 // While the library is read-only, or a save writes, or library work runs,
 // every command that changes the record is off and says why (WhyNoWrite);
-// Open Submission Portal, which changes nothing, stays. The notes editor
-// does not open while an editor of the Submissions section, the Overview's
-// revision deadline, shortlist or link editor, or a packet's or packet
-// file's editor is open, nor they while it is open
-// (ManuscriptEditorViewModel.IsReadinessEditing), and while it is open the
-// section's lists and its other commands are off, as the window was modal.
+// Open Submission Portal, which changes nothing, stays. One editor of the
+// page is open at a time (PageEditors): while any is, these commands are off
+// and say which one is finished first (WhyOff); while it is one of this
+// section's, its lists are off too, as the window was modal.
 //
 // Under the checklist is the section's packets half (Packets, PACKETS), in
 // place of the Submission Packet Vault (target map rows 81 to 83); View
@@ -67,7 +65,6 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     private Guid? _itemId;
     private bool _refreshing;
     private bool _pendingSaid;
-    private bool _listening;
 
     public ReadinessSection(ManuscriptEditorViewModel frame)
     {
@@ -77,6 +74,8 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
         Packets.EditorChanged += OnPacketEditorChanged;
         frame.PropertyChanged += OnFrameChanged;
         frame.ProblemFocusRequested += OnProblemFocusRequested;
+        frame.Editors.Join(this, nameof(Editor), () => IsEditing, PageEditors.FinishOrCancel(Title));
+        frame.Editors.Changed += (_, _) => NotifyCommands();
     }
 
     public event EventHandler? PendingChanged;
@@ -144,15 +143,26 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
         : IsLibraryInUse ? LibrarySaveReport.SavingText
         : string.Empty;
 
+    // Why a button that opens an editor or changes the record is off now:
+    // the same, or the editor of the page that is finished first (PageEditors).
+    public string WhyOff => WhyNoWrite is { Length: > 0 } line ? line : _frame.Editors.WhyWaits;
+
+    // Why New from Journal... is off: the same, unless its chooser is the one open.
+    public string NewFromJournalHint => _chooser is { IsOpen: true } ? WhyNoWrite : WhyOff;
+
+    // Why View Packets and Open Submission Portal are off: an editor of this
+    // section is open.
+    public string ViewHint => IsAnyEditorOpen ? _frame.Editors.WhyWaits : string.Empty;
+
     // The standing line over the buttons on a library that cannot be saved.
     public string ReadOnlyLine => _frame.IsLoaded && IsReadOnly ? _frame.WhyReadOnly : string.Empty;
 
     public bool HasReadOnlyLine => ReadOnlyLine.Length > 0;
 
     // The hints of today's two "?" buttons, or why the button is off.
-    public string TemplateRefreshHint => WhyNoWrite.Length > 0 ? WhyNoWrite : ReadinessTexts.TemplateRefreshHelp;
+    public string TemplateRefreshHint => WhyOff is { Length: > 0 } why ? why : ReadinessTexts.TemplateRefreshHelp;
 
-    public string NotApplicableHint => WhyNoWrite.Length > 0 ? WhyNoWrite : ReadinessTexts.NotApplicableHelp;
+    public string NotApplicableHint => WhyOff is { Length: > 0 } why ? why : ReadinessTexts.NotApplicableHelp;
 
     // New from Journal...: the Journal Library chooser, which makes the
     // journal chosen a profile, or selects the profile it has.
@@ -164,25 +174,12 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     // A command may change the copy now.
     internal bool CanChange => WhyNoWrite.Length == 0;
 
-    // An editor of another section is open: a submission, a decision, a
-    // reviewer comment, correspondence, or the Overview's revision deadline,
-    // shortlist or a related link.
-    private bool OtherEditorOpen =>
-        Submissions is { IsListEnabled: false } ||
-        _frame.Sections?.OfType<OverviewSection>().FirstOrDefault() is { } overview && (overview.IsEditingRevisionDeadline || overview.IsEditingShortlist || overview.IsEditingLink);
-
     // The notes, a packet's or a packet file's editor or a packet's export
-    // is open, or a packet's files are being read: the other sections' editors wait for each of them (ManuscriptEditorViewModel.IsReadinessEditing).
-    internal bool IsAnyEditorOpen => IsEditing || Packets.IsEditing;
-
-    // What a packet's editor waits for: an editor of another section, the
-    // notes, and the journal chooser, whose form may hold a journal typed.
-    internal bool IsBusyElsewhere => IsEditing || OtherEditorOpen || _chooser?.IsOpen == true;
+    // is open, or a packet's files are being read.
+    private bool IsAnyEditorOpen => IsEditing || Packets.IsEditing;
 
     // The packets half (#428, build 13, PACKETS).
     public PacketsList Packets { get; }
-
-    private SubmissionsSection? Submissions => _frame.Sections?.OfType<SubmissionsSection>().FirstOrDefault();
 
     public void Attach(WorkingCopy copy)
     {
@@ -199,7 +196,6 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     public void Refresh()
     {
         Manuscript working = _frame.Copy.Working;
-        Listen();
         Guid? target = TargetJournalId(working);
         List<ManuscriptReadiness> profiles =
         [
@@ -470,10 +466,10 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     private void Reset() => SetStatus(ReadinessItemStatus.Unresolved);
 
     // Notes...: the notes editor in place of the details box.
-    [RelayCommand(CanExecute = nameof(CanOpenNotes))]
+    [RelayCommand(CanExecute = nameof(CanUseItem))]
     private void EditNotes()
     {
-        if (!CanOpenNotes() || _profileId is not Guid profileId || SelectedItem() is not { } item)
+        if (!CanUseItem() || _profileId is not Guid profileId || SelectedItem() is not { } item)
         {
             return;
         }
@@ -636,7 +632,6 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
         OnPropertyChanged(nameof(DetailsText));
         RaisePendingChanged();
         NotifyCommands();
-        Submissions?.ReadinessEditorChanged();
     }
 
     private void RaisePendingChanged()
@@ -649,21 +644,22 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
         }
     }
 
-    private bool CanStart() => CanChange && !IsAnyEditorOpen;
+    private bool CanStart() => NewFromJournalHint.Length == 0;
 
-    private bool CanUseProfile() => CanChange && !IsAnyEditorOpen && SelectedProfileRecord() is not null;
+    private bool CanUseProfile() => WhyOff.Length == 0 && SelectedProfileRecord() is not null;
 
-    private bool CanUseItem() => CanChange && !IsAnyEditorOpen && SelectedItem() is not null;
+    private bool CanUseItem() => WhyOff.Length == 0 && SelectedItem() is not null;
 
     private bool CanViewPackets() => _frame.IsLoaded && !IsAnyEditorOpen && SelectedProfileRecord() is not null;
-
-    private bool CanOpenNotes() => CanUseItem() && !OtherEditorOpen && _chooser?.IsOpen != true;
 
     private bool CanOpenPortal() => _frame.IsLoaded && !IsAnyEditorOpen && Portal() is not null;
 
     private void NotifyCommands()
     {
         OnPropertyChanged(nameof(WhyNoWrite));
+        OnPropertyChanged(nameof(WhyOff));
+        OnPropertyChanged(nameof(NewFromJournalHint));
+        OnPropertyChanged(nameof(ViewHint));
         OnPropertyChanged(nameof(TemplateRefreshHint));
         OnPropertyChanged(nameof(NotApplicableHint));
         NewFromJournalCommand.NotifyCanExecuteChanged();
@@ -806,26 +802,20 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     ];
 
     // The chooser, its form's typed text followed as the section's pending
-    // input, and its opening and closing as what Notes... waits for.
+    // input; it is one of the page's editors.
     private JournalChooserViewModel MakeChooser()
     {
-        JournalChooserViewModel chooser = JournalChooserViewModel.Over(_frame.Copy, () => WhyNoWrite, ChooseJournal);
+        JournalChooserViewModel chooser = JournalChooserViewModel.Over(_frame.Copy, () => WhyNoWrite, ChooseJournal, () => _frame.Editors.WhyWaits);
         chooser.PropertyChanged += (_, e) =>
         {
-            switch (e.PropertyName)
+            if (e.PropertyName == nameof(JournalChooserViewModel.HasFormInput))
             {
-                case nameof(JournalChooserViewModel.HasFormInput):
-                    // Raised though the notes are pending too: the form's text is not kept by Save.
-                    _pendingSaid = HasPendingInput();
-                    PendingChanged?.Invoke(this, EventArgs.Empty);
-                    break;
-
-                case nameof(JournalChooserViewModel.IsOpen):
-                    EditNotesCommand.NotifyCanExecuteChanged();
-                    Packets.NotifyCommands();
-                    break;
+                // Raised though the notes are pending too: the form's text is not kept by Save.
+                _pendingSaid = HasPendingInput();
+                PendingChanged?.Invoke(this, EventArgs.Empty);
             }
         };
+        _frame.Editors.Join(chooser, nameof(JournalChooserViewModel.IsOpen), () => chooser.IsOpen, PageEditors.FinishOrCancel(Title));
         return chooser;
     }
 
@@ -843,8 +833,7 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
                 NotifyCommands();
                 break;
 
-            // An editor of another section may have opened or closed since
-            // this one was last shown.
+            // The packets' files are looked at while this section shows.
             case nameof(ManuscriptEditorViewModel.SelectedSection):
                 Packets.Shown();
                 NotifyCommands();
@@ -872,35 +861,10 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
         }
     }
 
-    // An editor of the Submissions section, or the Overview's revision
-    // deadline, opened or closed (the section says both with IsListEnabled),
-    // or the Overview's shortlist or link editor did: the buttons that wait
-    // for it follow.
-    internal void OtherEditorChanged() => NotifyCommands();
-
-    // The other sections are heard once the frame has made them.
-    private void Listen()
-    {
-        if (_listening || Submissions is not { } submissions)
-        {
-            return;
-        }
-
-        _listening = true;
-        submissions.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(SubmissionsSection.IsListEnabled))
-            {
-                OtherEditorChanged();
-            }
-        };
-    }
-
     // A packet's or a file's editor opened or closed, as RaiseEditor for the notes.
     private void OnPacketEditorChanged(object? sender, EventArgs e)
     {
         RaisePendingChanged();
         NotifyCommands();
-        Submissions?.ReadinessEditorChanged();
     }
 }

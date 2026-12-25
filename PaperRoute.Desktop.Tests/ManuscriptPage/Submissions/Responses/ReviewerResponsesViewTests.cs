@@ -419,6 +419,7 @@ public sealed class ReviewerResponsesViewTests : StorageCheckedTests
             bool list = window.Part<ListBox>("ResponseList").IsEffectivelyVisible;
             TextBox box = window.Part<TextBox>("ResponseMarkdownBox");
             string markdown = box.Text ?? string.Empty;
+            Assert.IsFalse(Section(window).Responses.Export!.HasInput, "The box alone changed the text: the page would ask to save it.");
             string at = window.FocusedId;
             int caretAt = box.CaretIndex;
             Button save = window.Part<Button>("ResponseSaveMarkdown");

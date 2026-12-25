@@ -32,9 +32,10 @@ public sealed record JournalChoice(Guid Id, string Name, string Publisher)
 // chosen at once. An empty Journal Library shows the form at once, where
 // today's window opened Manage Journals first (ManuscriptLinksForm.vb:628-633).
 //
-// The one entry point is Over(copy, whyOff, choose): the working copy whose
-// library it lists and adds to, the line that says why writing is off now
-// (empty when it may write), and what choosing a journal writes. The target
+// The one entry point is Over(copy, whyOff, choose, waits): the working copy
+// whose library it lists and adds to, the line that says why writing is off
+// now (empty when it may write), what choosing a journal writes, and why the
+// closed chooser waits (an editor of its page is open). The target
 // journal row passes WorkingCopy.ChooseTargetJournal; the submission editor
 // and the readiness checklist pass their own. Its view is
 // Desktop/Shared/JournalChooserView, shown under the field while IsOpen.
@@ -96,6 +97,7 @@ public sealed partial class JournalChooserViewModel : ObservableObject
     private readonly WorkingCopy _copy;
     private readonly Func<string> _whyOff;
     private readonly Func<JournalRecord, bool> _choose;
+    private readonly Func<string>? _waits;
 
     // The working copy's Token when the chooser opened.
     private int _token;
@@ -103,6 +105,8 @@ public sealed partial class JournalChooserViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ChooseHint))]
     [NotifyPropertyChangedFor(nameof(HasFormInput))]
+    [NotifyPropertyChangedFor(nameof(OpenHint))]
+    [NotifyCanExecuteChangedFor(nameof(OpenCommand))]
     [NotifyCanExecuteChangedFor(nameof(ChooseCommand))]
     private bool _isOpen;
 
@@ -139,11 +143,12 @@ public sealed partial class JournalChooserViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasPortalProblem))]
     private FieldProblem? _addProblem;
 
-    private JournalChooserViewModel(WorkingCopy copy, Func<string> whyOff, Func<JournalRecord, bool> choose)
+    private JournalChooserViewModel(WorkingCopy copy, Func<string> whyOff, Func<JournalRecord, bool> choose, Func<string>? waits)
     {
         _copy = copy;
         _whyOff = whyOff;
         _choose = choose;
+        _waits = waits;
         _token = copy.Token;
         copy.Changed += OnCopyChanged;
     }
@@ -175,6 +180,12 @@ public sealed partial class JournalChooserViewModel : ObservableObject
 
     public bool MayWrite => WhyOff.Length == 0;
 
+    // Why the field's button is off: the host's line, or, while the chooser
+    // is closed, the editor of the page that is finished first.
+    public string OpenHint => !MayWrite ? WhyOff : IsOpen ? string.Empty : _waits?.Invoke() ?? string.Empty;
+
+    private bool CanOpen => OpenHint.Length == 0;
+
     // The off Choose button's reason, or none.
     public string ChooseHint => !MayWrite ? WhyOff : SelectedMatch is null ? SelectFirst : string.Empty;
 
@@ -199,13 +210,14 @@ public sealed partial class JournalChooserViewModel : ObservableObject
 
     // The chooser over a working copy: its library is listed, a journal
     // added joins its delta, and choose writes the journal chosen. whyOff
-    // says why writing is off now, empty when it may write.
-    public static JournalChooserViewModel Over(WorkingCopy copy, Func<string> whyOff, Func<JournalRecord, bool> choose)
+    // says why writing is off now, empty when it may write; waits says why
+    // the chooser does not open now, empty when it may.
+    public static JournalChooserViewModel Over(WorkingCopy copy, Func<string> whyOff, Func<JournalRecord, bool> choose, Func<string>? waits = null)
     {
         ArgumentNullException.ThrowIfNull(copy);
         ArgumentNullException.ThrowIfNull(whyOff);
         ArgumentNullException.ThrowIfNull(choose);
-        return new JournalChooserViewModel(copy, whyOff, choose);
+        return new JournalChooserViewModel(copy, whyOff, choose, waits);
     }
 
     // The host's Save stopped on the form's typed text: the line goes under
@@ -233,6 +245,7 @@ public sealed partial class JournalChooserViewModel : ObservableObject
         OnPropertyChanged(nameof(WhyOff));
         OnPropertyChanged(nameof(MayWrite));
         OnPropertyChanged(nameof(ChooseHint));
+        OnPropertyChanged(nameof(OpenHint));
         OpenCommand.NotifyCanExecuteChanged();
         ChooseCommand.NotifyCanExecuteChanged();
         StartAddingCommand.NotifyCanExecuteChanged();
@@ -240,12 +253,19 @@ public sealed partial class JournalChooserViewModel : ObservableObject
     }
 
     // The field's button: the chooser opens with an empty search, the whole
-    // list, and nothing selected; over an empty library, at its form.
-    [RelayCommand(CanExecute = nameof(MayWrite))]
+    // list, and nothing selected; over an empty library, at its form. Pressed
+    // again while the form holds typed text, it gives the keyboard back there.
+    [RelayCommand(CanExecute = nameof(CanOpen))]
     private void Open()
     {
-        if (!MayWrite)
+        if (!CanOpen)
         {
+            return;
+        }
+
+        if (HasFormInput)
+        {
+            ProblemFocusRequested?.Invoke(this, new FieldProblem(NameField, NameProblem));
             return;
         }
 

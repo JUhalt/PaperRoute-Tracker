@@ -153,6 +153,7 @@ public partial class App : Application
         InputTemplates.Register();
         Shared.SpinnerNames.Register();
         Shared.HeldEnter.Register();
+        LinuxScreenReader.Register();
     }
 
     public override void OnFrameworkInitializationCompleted()

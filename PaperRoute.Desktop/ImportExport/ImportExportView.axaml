@@ -39,6 +39,10 @@
     <DataTemplate DataType="adapters:PublicationCheckInput">
       <stage:PublicationCheckInputView />
     </DataTemplate>
+    <!-- Import Spreadsheet's input part, the columns' mapping (#434, build 19, IMPORTSHEET). -->
+    <DataTemplate DataType="ie:SpreadsheetMapping">
+      <local:SpreadsheetMappingView />
+    </DataTemplate>
   </UserControl.DataTemplates>
   <ScrollViewer x:Name="ImportExportScroller" Classes="importexport-scroller">
     <StackPanel x:Name="ImportExportBody" Classes="importexport-body">
@@ -56,7 +60,7 @@
         <local:ExportPanelView x:Name="ExportPanel" DataContext="{Binding ExportPanel}" />
       </Panel>
 
-      <!-- The page's one Stage panel (#422, STAGEFILL: Fill Blanks from Crossref; PUBCHECK: Check for Publications), in place of the sections while it is open. -->
+      <!-- The page's one Stage panel (#422, STAGEFILL: Fill Blanks from Crossref; PUBCHECK: Check for Publications; the imports), in place of the sections while it is open. -->
       <Panel x:Name="StagePanelHost" IsVisible="{Binding Stage.IsOpen}">
         <stage:StagePanel x:Name="StagePanel" DataContext="{Binding Stage.Panel}" />
       </Panel>

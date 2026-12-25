@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -57,6 +58,8 @@ public partial class CardView : UserControl
     public MenuFlyout MoreMenu { get; }
 
     public MenuFlyout RightClickMenu { get; }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new CardViewAutomationPeer(this);
 
     protected override void OnDataContextChanged(EventArgs e)
     {

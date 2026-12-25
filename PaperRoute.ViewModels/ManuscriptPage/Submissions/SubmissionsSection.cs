@@ -150,6 +150,9 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         Decisions = new DecisionsList(frame, this);
         Responses = new ReviewerResponsesList(frame, this);
         Correspondence = new CorrespondenceList(frame, this);
+        frame.Editors.Join(this, nameof(Editor), () => IsEditing, PageEditors.FinishOrCancel(Title));
+        frame.Editors.Join(this, nameof(Deadline), () => IsEditingDeadline, PageEditors.FinishOrCancel(Title));
+        frame.Editors.Changed += OnPageEditorsChanged;
     }
 
     public event EventHandler? PendingChanged;
@@ -390,6 +393,14 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         : _frame.IsSaving || _frame.IsLibraryBusy || _frame.IsInputBlocked ? LibrarySaveReport.SavingText
         : string.Empty;
 
+    // Why a button that opens an editor or changes a list is off now: the
+    // same, or the editor of the page that is finished first (PageEditors).
+    public string WhyOff => WhyNoWrite is { Length: > 0 } line ? line : _frame.Editors.WhyWaits;
+
+    // Why View Submission Packets... is off: an editor of this section is
+    // open, whose submission the list keeps.
+    public string ViewPacketsHint => IsListEnabled ? string.Empty : _frame.Editors.WhyWaits;
+
     // The standing line over the buttons on a library that cannot be saved.
     public string ReadOnlyLine => _frame.IsLoaded && IsReadOnly ? _frame.WhyReadOnly : string.Empty;
 
@@ -429,9 +440,10 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
             ? EditDeadlineText
             : SetEditText;
 
-    // Why Set / Edit... is off: the library cannot be written now. Off the
-    // Revision stage its line already says why.
-    public string DeadlineHint => WhyNoWrite;
+    // Why Set / Edit... is off: the library cannot be written now, or an
+    // editor of the page is open. Off the Revision stage its line already
+    // says why.
+    public string DeadlineHint => StageShown() == PaperStage.Revision ? WhyOff : WhyNoWrite;
 
     // A command may change the copy now: a record is loaded, the library can
     // be saved, and no save writes and no library work runs.
@@ -486,7 +498,9 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
             CloseEditor();
         }
 
-        if (Deadline is { } open && (LatestSubmission()?.Id != open.SubmissionId || StageShown() != PaperStage.Revision))
+        // Another stage chosen closes an untouched deadline editor; one with
+        // a date typed stays until its own button or Cancel.
+        if (Deadline is { } open && (LatestSubmission()?.Id != open.SubmissionId || (StageShown() != PaperStage.Revision && !open.HasInput)))
         {
             CloseDeadline();
         }
@@ -554,6 +568,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         CloseDeadline();
         Decisions.Clear();
         Responses.Clear();
+        Responses.DropExport();
         Correspondence.Clear();
         Message = string.Empty;
         PortalMessage = string.Empty;
@@ -713,17 +728,10 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     private bool CanEditDeadline() =>
         CanOpenEditor() && ShowsDeadline && StageShown() == PaperStage.Revision;
 
-    // Off while any editor is open, so that opening one never drops what
-    // was typed into another; the Overview's revision deadline editor too
-    // (DECISIONS), so that two editors never hold one decision; and a
-    // requirement's notes (READINESS).
-    private bool CanOpenEditor() => CanChange && !IsEditing && !IsEditingDeadline && !Decisions.IsEditing && !Responses.IsEditing && !Responses.IsExporting && !Correspondence.IsEditing && !IsOverviewDeadlineEditing && !IsReadinessEditing;
-
-    // The Readiness & Packets section's notes editor is open (READINESS).
-    internal bool IsReadinessEditing => _frame.IsReadinessEditing;
-
-    // The Overview's revision deadline editor is open (DECISIONS).
-    internal bool IsOverviewDeadlineEditing => _frame.Sections?.OfType<OverviewSection>().FirstOrDefault()?.IsEditingRevisionDeadline == true;
+    // Off while any editor of the page is open (PageEditors), so that
+    // opening one never drops what was typed into another, and two never
+    // hold one decision.
+    private bool CanOpenEditor() => CanChange && !_frame.Editors.IsAnyOpen;
 
     private bool CanUseSelected() => CanOpenEditor() && SelectedRow is not null;
 
@@ -788,6 +796,7 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         }
 
         CloseEditor();
+        Responses.DropExport();
         OpenNew(stage);
     }
 
@@ -811,6 +820,14 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         {
             ShowResponsesTab();
             comment.RequestFocus(ResponseEditorFocus.Save);
+            return;
+        }
+
+        // So does an export's text the person changed and did not save.
+        if (Responses.Export is { HasInput: true } export)
+        {
+            ShowResponsesTab();
+            export.RequestFocus();
             return;
         }
 
@@ -842,34 +859,9 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
         Decisions.OpenRequired(stage);
     }
 
-    // The decision editor opened or closed: the list and the section's
-    // buttons follow it.
-    internal void DecisionEditorChanged()
-    {
-        OnPropertyChanged(nameof(IsListEnabled));
-        NotifyCommands();
-    }
-
-    // The Readiness & Packets section's notes editor opened or closed
-    // (READINESS): the section's buttons follow it, and the Overview's
-    // revision deadline button, which follows IsListEnabled.
-    internal void ReadinessEditorChanged()
-    {
-        OnPropertyChanged(nameof(IsListEnabled));
-        NotifyCommands();
-    }
-
-    // The reviewer comment editor opened or closed (REVIEWS): the list, the
-    // tabs and the section's buttons follow it.
-    internal void ResponseEditorChanged()
-    {
-        OnPropertyChanged(nameof(IsListEnabled));
-        NotifyCommands();
-    }
-
-    // The correspondence editor opened or closed (CORRESPONDENCE): the list,
-    // the tabs and the section's buttons follow it.
-    internal void CorrespondenceEditorChanged()
+    // An editor of the page opened or closed: the list, the tabs and the
+    // section's buttons follow it.
+    private void OnPageEditorsChanged(object? sender, EventArgs e)
     {
         OnPropertyChanged(nameof(IsListEnabled));
         NotifyCommands();
@@ -892,6 +884,14 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     {
         if (!CanChange || !ReferenceEquals(editor, Editor))
         {
+            return;
+        }
+
+        // A journal typed into the chooser's form is added or cancelled
+        // first, as on the Overview: closing this editor would drop it.
+        if (_chooser is { HasFormInput: true } form)
+        {
+            form.ShowUnfinished(OverviewSection.JournalFormUnfinished, focus: true);
             return;
         }
 
@@ -1184,6 +1184,8 @@ public sealed partial class SubmissionsSection : ObservableObject, IManuscriptSe
     private void NotifyCommands()
     {
         OnPropertyChanged(nameof(WhyNoWrite));
+        OnPropertyChanged(nameof(WhyOff));
+        OnPropertyChanged(nameof(ViewPacketsHint));
         OnPropertyChanged(nameof(DeadlineHint));
         RecordCommand.NotifyCanExecuteChanged();
         EditCommand.NotifyCanExecuteChanged();

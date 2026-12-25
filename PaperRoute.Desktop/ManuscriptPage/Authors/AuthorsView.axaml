@@ -32,7 +32,10 @@
         <StackPanel x:Name="AuthorButtons" Orientation="Horizontal" Margin="0,0,0,6">
           <Button x:Name="AddAuthor" Content="Add Author"
                   Command="{Binding AddAuthorCommand}"
-                  AutomationProperties.HelpText="{Binding ReadOnlyLine}"
+                  ToolTip.Tip="{Binding AddHint}"
+                  ToolTip.ServiceEnabled="{Binding AddHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding AddHint}"
                   AutomationProperties.AutomationId="Manuscript.Authors.Add" />
         </StackPanel>
 
@@ -55,13 +58,19 @@
                             IsVisible="{Binding IsJoined}"
                             Command="{Binding EditCommand}"
                             AutomationProperties.Name="{Binding EditName}"
+                            ToolTip.Tip="{Binding EditHint}"
+                            ToolTip.ServiceEnabled="{Binding EditHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                            ToolTip.ShowOnDisabled="True"
+                            AutomationProperties.HelpText="{Binding EditHint}"
                             AutomationProperties.AutomationId="Manuscript.Authors.Edit" />
                     <Button x:Name="MoreButton" Grid.Column="2" Classes="quiet icon" Content="&#xB7;&#xB7;&#xB7;" Margin="4,0,0,0"
                             VerticalAlignment="Center"
                             IsVisible="{Binding IsJoined}"
                             IsEnabled="{Binding CanOpenMenu}"
-                            ToolTip.Tip="{Binding MoreName}"
+                            ToolTip.Tip="{Binding MoreTip}"
+                            ToolTip.ShowOnDisabled="True"
                             AutomationProperties.Name="{Binding MoreName}"
+                            AutomationProperties.HelpText="{Binding WhyOff}"
                             AutomationProperties.AutomationId="Manuscript.Authors.More">
                       <Button.Flyout>
                         <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -110,6 +119,10 @@
                                          AutomationProperties.LiveSetting="Assertive" />
                               <Button x:Name="NewPersonButton" Content="New person..." HorizontalAlignment="Left"
                                       Command="{Binding StartNewPersonCommand}"
+                                      ToolTip.Tip="{Binding NewPersonHint}"
+                                      ToolTip.ServiceEnabled="{Binding NewPersonHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                      ToolTip.ShowOnDisabled="True"
+                                      AutomationProperties.HelpText="{Binding NewPersonHint}"
                                       AutomationProperties.AutomationId="Manuscript.Authors.NewPerson" />
                             </StackPanel>
 
@@ -205,6 +218,10 @@
                                          IsVisible="{Binding !HasAffiliations}" />
                               <Button x:Name="NewAffiliationButton" Content="New affiliation..." HorizontalAlignment="Left"
                                       Command="{Binding StartNewAffiliationCommand}"
+                                      ToolTip.Tip="{Binding NewAffiliationHint}"
+                                      ToolTip.ServiceEnabled="{Binding NewAffiliationHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                      ToolTip.ShowOnDisabled="True"
+                                      AutomationProperties.HelpText="{Binding NewAffiliationHint}"
                                       AutomationProperties.AutomationId="Manuscript.Authors.NewAffiliation" />
                             </StackPanel>
 

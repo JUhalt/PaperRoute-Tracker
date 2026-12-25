@@ -4,10 +4,10 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shell;
 using PaperRoute.ViewModels.ManuscriptPage;
 
 namespace PaperRoute.Desktop.ManuscriptPage;
@@ -37,6 +37,16 @@ public partial class ManuscriptPageView : UserControl
     private IInputElement? _workedIn;
     private bool _workedInShown;
 
+    // == The header's View Route (#435, build 20, SMALLGAPS) ==
+    // What was worked in before a press of the button took the keyboard, and,
+    // while the Route the button opened shows, the control the keyboard goes
+    // back to, whether its ring showed, and how far the section was scrolled.
+    private IInputElement? _beforeViewRoute;
+    private bool _beforeViewRouteShown;
+    private IInputElement? _routeReturn;
+    private bool _routeReturnShown;
+    private Vector _routeReturnOffset;
+
     public ManuscriptPageView()
     {
         InitializeComponent();
@@ -45,6 +55,9 @@ public partial class ManuscriptPageView : UserControl
         Body.AddHandler(TextInputEvent, OnBlockedText, RoutingStrategies.Tunnel, handledEventsToo: false);
         AddHandler(GotFocusEvent, OnGotFocus, RoutingStrategies.Bubble, handledEventsToo: true);
         Discard.Click += (_, _) => Dispatcher.UIThread.Post(KeepTheKeyboardShown);
+        ViewRoute.GotFocus += OnViewRouteGotFocus;
+        ViewRoute.LostFocus += (_, _) => _beforeViewRoute = null;
+        AddHandler(KeyDownEvent, OnRouteKeyDown, RoutingStrategies.Bubble);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -54,6 +67,8 @@ public partial class ManuscriptPageView : UserControl
         {
             _frame.PropertyChanged -= OnFrameChanged;
             _frame.ProblemFocusRequested -= OnProblemFocusRequested;
+            _frame.RouteOpened -= OnRouteOpened;
+            _frame.RouteClosed -= OnRouteClosed;
         }
 
         _frame = DataContext as ManuscriptEditorViewModel;
@@ -63,9 +78,11 @@ public partial class ManuscriptPageView : UserControl
         }
 
         _frame.PageInteractions = new WindowQuestions(this);
-        _frame.CopyText = CopyTextAsync;
+        _frame.CopyText = text => WindowClipboard.CopyAsync(this, text);
         _frame.PropertyChanged += OnFrameChanged;
         _frame.ProblemFocusRequested += OnProblemFocusRequested;
+        _frame.RouteOpened += OnRouteOpened;
+        _frame.RouteClosed += OnRouteClosed;
         ShowSection();
         ShowStageClass();
     }
@@ -279,21 +296,54 @@ public partial class ManuscriptPageView : UserControl
         }
     }
 
-    private async Task<bool> CopyTextAsync(string text)
+    // == The header's View Route (#435, build 20, SMALLGAPS) ==
+    // A press gives the button the keyboard before it is clicked, so the
+    // control worked in until then is kept here, before OnGotFocus takes the
+    // button for it; reached by a key, the button itself is the place to
+    // come back to.
+    private void OnViewRouteGotFocus(object? sender, FocusChangedEventArgs e) =>
+        (_beforeViewRoute, _beforeViewRouteShown) = e.NavigationMethod == NavigationMethod.Pointer ? (_workedIn, _workedInShown) : (null, false);
+
+    // The Route shown from its top with the keyboard on its tab, as the
+    // card's View route opens it.
+    private void OnRouteOpened(object? sender, EventArgs e)
     {
-        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+        bool shown = ViewRoute.Classes.Contains(":focus-visible");
+        if (_beforeViewRoute is { } before)
         {
-            return false;
+            (_routeReturn, _routeReturnShown) = (before, _beforeViewRouteShown);
+        }
+        else
+        {
+            (_routeReturn, _routeReturnShown) = (ViewRoute, shown);
         }
 
-        try
+        _beforeViewRoute = null;
+        _routeReturnOffset = SectionScroll.Offset;
+        SectionScroll.Offset = default;
+        FocusSelectedTab(shown);
+    }
+
+    // Back on the manuscript where it was: the section scrolled as far as
+    // before, and the keyboard on the control that had it, or on the button
+    // when that control is gone. A text box is focused without a Tab's
+    // selection of all its text, so typing goes on at its caret.
+    private void OnRouteClosed(object? sender, EventArgs e)
+    {
+        UpdateLayout();
+        IInputElement place = _routeReturn is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } kept && Within(kept) ? kept : ViewRoute;
+        _routeReturn = null;
+        place.Focus(_routeReturnShown && place is not TextBox ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+        SectionScroll.Offset = _routeReturnOffset;
+    }
+
+    // Esc nothing on the page took closes the Route the button opened, as it
+    // closed today's Route window.
+    private void OnRouteKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e is { Handled: false, Key: Key.Escape, KeyModifiers: KeyModifiers.None } && _frame?.CloseRouteOnEsc() == true)
         {
-            await clipboard.SetTextAsync(text);
-            return true;
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or System.Runtime.InteropServices.ExternalException or TimeoutException)
-        {
-            return false;
+            e.Handled = true;
         }
     }
 

@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PaperRoute.ViewModels.Board;
+using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.ViewModels.ManuscriptPage.Authors;
 
@@ -50,7 +51,10 @@ public sealed record AuthorFocusRequest(AuthorRow? Row, AuthorFocus Part);
 //
 // Rows hold keys, never objects of the working copy (2.2 rule 1), are
 // reconciled by key on every change (rule 3), and Attach closes every editor
-// (rule 2). One editor is open at a time. A row added with no person chosen
+// (rule 2). One editor of the page is open at a time (PageEditors): Add
+// Author, another row's Edit and the more menu finish this section's own open
+// editor as Done does, and wait while it holds something Done would not keep,
+// or while an editor of another tab is open (WhyOff). A row added with no person chosen
 // yet is the section's pending input: Save drops it while nothing is chosen
 // on it, and stops on it, beside its picker, once something is.
 //
@@ -76,6 +80,7 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
     private readonly ManuscriptEditorViewModel _frame;
     private readonly Dictionary<AuthorKey, AuthorRow> _rows = [];
     private AuthorRow? _pending;
+    private readonly PageEditor _joined;
     private bool _formInputSaid;
 
     public AuthorsSection(ManuscriptEditorViewModel frame)
@@ -84,6 +89,8 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
         _frame = frame;
         frame.PropertyChanged += OnFrameChanged;
         frame.ProblemFocusRequested += OnProblemFocusRequested;
+        _joined = frame.Editors.Join(this, nameof(Editor), () => Editor is not null, PageEditors.FinishOrCancel(Title));
+        frame.Editors.Changed += (_, _) => NotifyCommands();
     }
 
     public event EventHandler? PendingChanged;
@@ -137,6 +144,26 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
     // A command may change the copy now: a record is loaded, the library can
     // be saved, and no save writes and no library work runs.
     internal bool CanChange => _frame.IsLoaded && !_frame.IsReadOnly && !_frame.IsInputBlocked;
+
+    // Why another row's Edit and the more menus are off now: the library
+    // cannot be written, an editor of another tab is open, or this section's
+    // own holds something that finishing it would drop.
+    public string WhyOff =>
+        WhyNoWrite is { Length: > 0 } line ? line
+        : HasUnkeptInput() ? _frame.Editors.WhyWaits
+        : _frame.Editors.WhyWaitsBeside(_joined);
+
+    // Why Add Author is off: the same, but it always shows a new row that
+    // is already open.
+    public string AddHint => _pending is not null ? WhyNoWrite : WhyOff;
+
+    private string WhyNoWrite =>
+        HasReadOnlyLine ? ReadOnlyLine
+        : _frame.IsLoaded && _frame.IsInputBlocked ? LibrarySaveReport.SavingText
+        : string.Empty;
+
+    // A row's editor may open, and the row move or go: nothing is dropped by it.
+    internal bool CanFinishOpenEditor => CanChange && WhyOff.Length == 0;
 
     internal AuthorLibraryData Library => _frame.Copy.Library;
 
@@ -270,6 +297,7 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
         {
             _formInputSaid = now;
             PendingChanged?.Invoke(this, EventArgs.Empty);
+            NotifyCommands();
         }
     }
 
@@ -278,10 +306,10 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
     // library the editor says so and opens New person... at once, as today's
     // Add Author opened Manage Library. A pending row already open is shown
     // again instead of a second one.
-    [RelayCommand(CanExecute = nameof(CanChange))]
+    [RelayCommand(CanExecute = nameof(CanAddAuthor))]
     private void AddAuthor()
     {
-        if (!CanChange)
+        if (!CanAddAuthor())
         {
             return;
         }
@@ -323,6 +351,11 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
             return;
         }
 
+        if (!CanFinishOpenEditor)
+        {
+            return;
+        }
+
         FinishOpenEditor();
         List<ManuscriptAuthor> authors = Authors(_frame.Copy.Working);
         int at = IndexOf(authors, key);
@@ -340,7 +373,7 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
     // moved row's Edit (D12). An editor open closes first, as Done.
     internal void Move(AuthorRow row, int by)
     {
-        if (!CanChange || row.Key is not AuthorKey key)
+        if (!CanFinishOpenEditor || row.Key is not AuthorKey key)
         {
             return;
         }
@@ -371,7 +404,7 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
     // Author when none is left.
     internal void Remove(AuthorRow row)
     {
-        if (!CanChange || row.Key is not AuthorKey key)
+        if (!CanFinishOpenEditor || row.Key is not AuthorKey key)
         {
             return;
         }
@@ -464,6 +497,7 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
         if (editor.Row.Key is not AuthorKey key)
         {
             PendingChanged?.Invoke(this, EventArgs.Empty);
+            NotifyCommands();
             return true;
         }
 
@@ -482,6 +516,7 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
         if (editor.Row.Key is not AuthorKey key)
         {
             PendingChanged?.Invoke(this, EventArgs.Empty);
+            NotifyCommands();
             return true;
         }
 
@@ -629,8 +664,9 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
     }
 
     // Another row's editor is about to open, or a row moves: the editor open
-    // closes as Done closes it; a pending row with nothing chosen is
-    // dropped, and one with something chosen closes as Cancel does.
+    // closes as Done closes it, and a pending row with nothing chosen is
+    // dropped. One with something chosen, or a form with typed text, is not
+    // reached here (CanFinishOpenEditor).
     private void FinishOpenEditor()
     {
         if (Editor is not { } open)
@@ -692,8 +728,12 @@ public sealed partial class AuthorsSection : ObservableObject, IManuscriptSectio
         row.Key = to;
     }
 
+    private bool CanAddAuthor() => CanChange && AddHint.Length == 0;
+
     private void NotifyCommands()
     {
+        OnPropertyChanged(nameof(WhyOff));
+        OnPropertyChanged(nameof(AddHint));
         AddAuthorCommand.NotifyCanExecuteChanged();
         foreach (AuthorRow row in Rows)
         {

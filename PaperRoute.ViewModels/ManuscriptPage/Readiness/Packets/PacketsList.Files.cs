@@ -442,6 +442,7 @@ public sealed partial class PacketsList
         OpenFileCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(RecordText));
         OnPropertyChanged(nameof(WhyNoRead));
+        OnPropertyChanged(nameof(WhyReadWaits));
         CheckFilesCommand.NotifyCanExecuteChanged();
         RecordFingerprintCommand.NotifyCanExecuteChanged();
         StopCheckingCommand.NotifyCanExecuteChanged();

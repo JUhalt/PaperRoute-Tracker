@@ -134,7 +134,7 @@ public sealed class BibliographyImportSource : IImportSource
             : EitherTitle;
     }
 
-    public ImportRead Read(IReadOnlyList<Manuscript> library, CancellationToken cancel)
+    public ImportRead Read(IReadOnlyList<Manuscript> library, object? input, CancellationToken cancel)
     {
         ArgumentNullException.ThrowIfNull(library);
         BibliographyParseResult parsed;
