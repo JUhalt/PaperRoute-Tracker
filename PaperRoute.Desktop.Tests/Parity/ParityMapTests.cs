@@ -93,6 +93,7 @@ public sealed class ParityMapTests
     [DataRow("#431")]
     [DataRow("#432")]
     [DataRow("#433")]
+    [DataRow("#434")]
     public void TheSurfacesThisIssueBuildsAreBuilt(string issue)
     {
         Assert.IsTrue(ParityMap.IsBuildIssue(issue), $"\"{issue}\" is not a build issue as {ParityMap.SurfacesFile} names them.");

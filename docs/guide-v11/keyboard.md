@@ -51,7 +51,7 @@ On a Mac, the menu bar at the top of the screen has the window's commands, with 
 
 - **PaperRoute Tracker** has **About PaperRoute Tracker** and **Settings...** (**Command-Comma**), and after them macOS's own items, **Quit** among them.
 - **File** has **Save** (**Command-S**), **Work Offline**, **Online Services...** and **Close Window** (**Command-W**). Closing the window closes PaperRoute, as the window's red button does.
-- **Edit** has **Undo** (**Command-Z**), **Redo** (**Shift-Command-Z**), **Cut** (**Command-X**), **Copy** (**Command-C**), **Paste** (**Command-V**) and **Select All** (**Command-A**) for the box you are typing in, and **Search the board** (**Command-F**). While the keyboard is in Help's topic, **Copy** copies what is selected there, or the whole topic. While it is on a row of the Library's table, **Copy** copies that row.
+- **Edit** has **Undo** (**Command-Z**), **Redo** (**Shift-Command-Z**), **Cut** (**Command-X**), **Copy** (**Command-C**), **Paste** (**Command-V**) and **Select All** (**Command-A**) for the box you are typing in, and **Search the board** (**Command-F**). While the keyboard is in Help's topic, **Copy** copies what is selected there, or the whole topic. While it is on a row of a table in the Library or Insights, **Copy** copies that row.
 - **View** has **Collapse navigation**, which reads **Expand navigation** while the rail is collapsed.
 - **Go** has **Back** (**Command-[**), **Forward** (**Command-]**) and the six pages with their keys.
 - **Window** has **Minimize** (**Command-M**), **Zoom** and the window itself.
