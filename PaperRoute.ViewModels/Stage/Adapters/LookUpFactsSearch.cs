@@ -49,7 +49,9 @@ public sealed partial class LookUpFactsSearch : ObservableObject
 
     public bool HasMatches => Matches.Count > 0;
 
-    [RelayCommand]
+    // Allowed while it runs, or the button would go off under the keyboard; the
+    // adapter lets a second press do nothing.
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private Task FindAsync() => _find();
 
     partial void OnPickedChanged(LookUpFactsMatch? value) => Changed?.Invoke(this, EventArgs.Empty);

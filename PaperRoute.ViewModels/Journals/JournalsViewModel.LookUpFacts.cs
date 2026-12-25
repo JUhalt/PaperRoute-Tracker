@@ -77,7 +77,22 @@ public sealed partial class JournalsViewModel
         };
 
         // What was saved shows in the list and the panel.
-        Stage.Closed += (_, _) => Fill();
+        Stage.Closed += (_, _) =>
+        {
+            KeepSelectedListed();
+            Fill();
+        };
+    }
+
+    // A look-up can change the publisher or the ISSNs the search found the
+    // journal by: the search is cleared then, as after the page's own Save, so
+    // that the journal stays selected and its panel open.
+    private void KeepSelectedListed()
+    {
+        if (Selected() is { } journal && !JournalRules.Finds(journal, SearchText))
+        {
+            SearchText = string.Empty;
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanLookUpFacts))]
