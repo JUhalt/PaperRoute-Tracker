@@ -446,6 +446,16 @@ internal static class TargetSurfaceCatalog
             Width = Shell.Rail.RailSurfaces.Width,
         },
 
+        // == The example library's window (#435): Window/ExampleLibrary ==
+        // The whole main window over the example as start-up dresses it: its
+        // banner, with Return to My Library, above the rail, the Board and
+        // the notice strip.
+        new TargetSurface("Window/ExampleLibrary", ExampleLibrary, typeof(Grid), Shell.ExampleWindowSurfaces.Content)
+        {
+            Width = Shell.ExampleWindowSurfaces.Width,
+            Height = Shell.ExampleWindowSurfaces.Height,
+        },
+
         // == Modal/DeleteManuscript (#423) ==
         // Delete Manuscript (board design BD9a) as a card's Delete... asks it,
         // before anything is typed: Delete Manuscript off with its reason.
