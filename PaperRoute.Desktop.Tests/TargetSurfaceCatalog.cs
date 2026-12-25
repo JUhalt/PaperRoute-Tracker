@@ -39,6 +39,12 @@ internal static class TargetSurfaceCatalog
                 return new BoardView { DataContext = shell.Board };
             }),
 
+        // == Board, the empty library's welcome (#436) ==
+        new TargetSurface("Page/Board", null, typeof(BoardView), _ => Board.WelcomeSurfaces.Board())
+        {
+            State = "welcome",
+        },
+
         // == Board, Move to File Drawer (#423, build 8, FILING): Page/Board/MoveToFileDrawer ==
         // The Board over the example with the filing panel open on its first
         // Pipeline card and a reason typed (board design BD6).
@@ -449,6 +455,16 @@ internal static class TargetSurfaceCatalog
         {
             State = "rail-working-offline",
             Width = Shell.Rail.RailSurfaces.Width,
+        },
+
+        // == The example library's window (#435): Window/ExampleLibrary ==
+        // The whole main window over the example as start-up dresses it: its
+        // banner, with Return to My Library, above the rail, the Board and
+        // the notice strip.
+        new TargetSurface("Window/ExampleLibrary", ExampleLibrary, typeof(Grid), Shell.ExampleWindowSurfaces.Content)
+        {
+            Width = Shell.ExampleWindowSurfaces.Width,
+            Height = Shell.ExampleWindowSurfaces.Height,
         },
 
         // == Modal/DeleteManuscript (#423) ==

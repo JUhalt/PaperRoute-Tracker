@@ -44,6 +44,12 @@ current folder.
 Tests that do not pass give a warning instead of a failure (the core-linux job's
 CORE_LINUX_REPORT_ONLY).
 
+.PARAMETER SystemTests
+PaperRoute.Desktop.Tests only: run the tests whose outcome can depend on the system's version, not
+the whole interface suite (the list and its reasons are at $systemNames below). The minimum-systems
+workflow uses it, since build.yml already runs the whole suite on four rows and it takes up to an
+hour on the hosted Intel Mac. A release row and a trial job never give it.
+
 .PARAMETER DryRun
 Print the settings and the command; run nothing and check nothing.
 
@@ -59,6 +65,7 @@ param(
     [Parameter(Mandatory)] [ValidateSet('win-x64', 'linux-x64', 'osx-x64', 'osx-arm64')] [string] $Rid,
     [string] $ResultsDirectory,
     [switch] $ReportOnly,
+    [switch] $SystemTests,
     [switch] $DryRun
 )
 Set-StrictMode -Version Latest
@@ -69,16 +76,44 @@ $desktop = $name -eq 'PaperRoute.Desktop.Tests'
 if (-not $desktop -and $name -ne 'PaperRoute.Core.Tests') {
     throw "No row-test settings for $Project. This script holds settings for PaperRoute.Core.Tests and PaperRoute.Desktop.Tests only."
 }
+if ($SystemTests -and -not $desktop) { throw "-SystemTests belongs to PaperRoute.Desktop.Tests; $name runs whole." }
 $unix = $Rid -notlike 'win-*'
 if (-not $ResultsDirectory) {
     $workspace = if ($env:GITHUB_WORKSPACE) { $env:GITHUB_WORKSPACE } else { (Get-Location).Path }
     $ResultsDirectory = "$workspace/TestResults"
 }
 
+# What -SystemTests runs: the namespaces and classes of PaperRoute.Desktop.Tests whose tests start
+# processes, call the system's own libraries or read its files and folders, so that an older version
+# of the system can break them. All others draw headless pages or read models, the same everywhere.
+# MinimumSystemsTests fails when a name here finds no test.
+$systemNames = @(
+    'Platform.'                      # the instance lock, the hand-over to a second copy, how the app was started, the X11 class
+    'Startup.'                       # real starts and restarts, the OpenSSL probe, the data folders, the recovery
+    'Errors.'                        # signals, a crash, the messages to a terminal
+    'Keys.'                          # libsecret, the macOS keychain, the key file and its permissions
+    'Updates.'                       # Velopack's own folders and its feed
+    'Fonts.'                         # text drawn by the shipped Skia and HarfBuzz libraries
+    'Shell.AppEndTests.'             # the end of the session
+    'Shell.AppMenuTests.'            # the app menu macOS makes
+    'Shell.MacMenuBarTests.'         # the Mac's menu bar
+    'SessionStartupProcessTests.'    # a start in a process of its own
+    'MeasureModeTests.'              # a start in a process of its own that must refuse, and a link the system makes
+    'ThreadClockTests.'              # the thread's running time, which the system's own library gives
+    'PlatformCheckTests.'            # the file dialog, the launcher and a second copy, as their code asks for them
+    'RunConditionsTests.'            # what the app reads about the computer
+    'Settings.AboutDiagnosticsTests.' # the same, as About shows it
+    'DefaultFolderLookupTests.'      # Documents and the other folders the system names
+    'SnapshotTests.'                 # copies of a library folder
+    'LibrarySaveTests.'              # a file written and put in another's place
+    'Online.FailureWordsTests.'      # the system's own words for a failed connection
+)
+
 # The settings. Each is one line, so a test can show that dropping it changes the command.
 $arguments = @('test', $Project, '--configuration', 'Release', '--no-build')
 if ($unix) { $arguments += @('--blame-hang-timeout', '5m', '--blame-hang-dump-type', 'mini') }
 if ($desktop) { $arguments += @('--filter', 'TestCategory!=Manual') }
+if ($SystemTests) { $arguments[-1] += '&(' + (@($systemNames | ForEach-Object { "FullyQualifiedName~$name.$_" }) -join '|') + ')' }
 $arguments += @('--logger', "trx;LogFileName=$name.trx", '--results-directory', $ResultsDirectory)
 $environment = [ordered] @{}
 if ($desktop) { $environment['PAPERROUTE_TRIAL_PICTURES'] = "$ResultsDirectory/pictures" }

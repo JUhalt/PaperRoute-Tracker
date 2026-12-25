@@ -22,6 +22,18 @@ public sealed class ParityMapTests
         [96] = "System file pickers (20 call sites) stay the platform's own pickers (5d). PaperRoute draws none of them, so no factory can show one, and headless has no native dialogs.",
     };
 
+    // The target surfaces not built yet, each with its build issue and why it
+    // waits. The list only gets shorter: the pull request that builds one
+    // takes its line out.
+    private static readonly IReadOnlyDictionary<string, (string Issue, string Reason)> s_surfacesThatWait = new Dictionary<string, (string Issue, string Reason)>(StringComparer.Ordinal)
+    {
+        ["Stage/DecisionLetter"] = ("#422", AssistantPanel),
+        ["Stage/SuggestStartingPoint"] = ("#422", AssistantPanel),
+        ["Stage/CoverLetter"] = ("#422", AssistantPanel),
+    };
+
+    private const string AssistantPanel = "A panel of the AI assistant that is still being built.";
+
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
@@ -68,6 +80,33 @@ public sealed class ParityMapTests
         Assert.IsNotEmpty(map.BuiltStatesThatDifferFrom([.. factories, "Board"]), "A factory whose key is not in the data is reported.");
     }
 
+    // A row marked planned is outside every sweep, and nothing fails for it.
+    // Fails when a planned surface is not named above, when a named one has
+    // been built or is gone, or when its issue or its reason is wrong
+    // (ShownViewsTests holds the other end, the views the app has).
+    [TestMethod]
+    public void EverySurfaceNotBuiltYetIsNamedWithItsReason()
+    {
+        ParityMap map = ParityMap.Load();
+        IReadOnlyList<string> findings = map.PlannedSurfacesThatDifferFrom(s_surfacesThatWait);
+        Assert.IsEmpty(findings, Environment.NewLine + string.Join(Environment.NewLine, findings));
+        TestContext.WriteLine($"{s_surfacesThatWait.Count} of {map.Surfaces.Count} target surfaces wait: {string.Join(", ", s_surfacesThatWait.Keys)}");
+
+        // The check sees each kind of fault, on a small map made here.
+        ParityMap probe = ParityMap.Parse(
+            "key\tmap rows\tbuilt by\tstate\tread from\tnote\n"
+            + "Page/Waits\t3\t#422\tplanned\there\n"
+            + "Page/Built\t4\t#423\tbuilt\there\n",
+            "part\tkey\tdestination\tmap row\tread from\treason\n");
+        var right = new Dictionary<string, (string Issue, string Reason)> { ["Page/Waits"] = ("#422", "It waits.") };
+        Assert.IsEmpty(probe.PlannedSurfacesThatDifferFrom(right));
+        Assert.HasCount(1, probe.PlannedSurfacesThatDifferFrom(new Dictionary<string, (string Issue, string Reason)>()), "A planned surface that is not named is reported.");
+        Assert.HasCount(1, probe.PlannedSurfacesThatDifferFrom(new Dictionary<string, (string Issue, string Reason)>(right) { ["Page/Built"] = ("#423", "It waits.") }), "A named surface that is built is reported.");
+        Assert.HasCount(1, probe.PlannedSurfacesThatDifferFrom(new Dictionary<string, (string Issue, string Reason)>(right) { ["Page/Gone"] = ("#423", "It waits.") }), "A named surface that is gone is reported.");
+        Assert.HasCount(1, probe.PlannedSurfacesThatDifferFrom(new Dictionary<string, (string Issue, string Reason)> { ["Page/Waits"] = ("#423", "It waits.") }), "Another issue is reported.");
+        Assert.HasCount(1, probe.PlannedSurfacesThatDifferFrom(new Dictionary<string, (string Issue, string Reason)> { ["Page/Waits"] = ("#422", " ") }), "An empty reason is reported.");
+    }
+
     // One row per closed interface issue: its last pull request adds the row
     // and quotes this test as its proof of "the Avalonia build's view catalog
     // matches the target map ... for the target-map rows it builds"
@@ -85,15 +124,19 @@ public sealed class ParityMapTests
     [DataRow("#420")]
     [DataRow("#421")]
     [DataRow("#423")]
+    [DataRow("#424")]
     [DataRow("#419")]
     [DataRow("#425")]
     [DataRow("#426")]
     [DataRow("#427")]
+    [DataRow("#428")]
+    [DataRow("#429")]
     [DataRow("#430")]
     [DataRow("#431")]
     [DataRow("#432")]
     [DataRow("#433")]
     [DataRow("#434")]
+    [DataRow("#435")]
     public void TheSurfacesThisIssueBuildsAreBuilt(string issue)
     {
         Assert.IsTrue(ParityMap.IsBuildIssue(issue), $"\"{issue}\" is not a build issue as {ParityMap.SurfacesFile} names them.");

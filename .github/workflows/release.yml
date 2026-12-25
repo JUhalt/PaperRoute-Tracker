@@ -254,9 +254,8 @@ jobs:
           }
           Write-Host "No release carries the tag $env:TAG or the name '$env:RELEASE_NAME' ($($releases.Count) releases read)."
 
-      # Any draft refuses a run (release design 2.6): vpk download with a
-      # write token would take a draft's package as a delta base, and a draft
-      # with this tag would block the upload.
+      # Any draft refuses a run (release design 2.6): a draft with this tag
+      # would block the upload, and one left over is a release nobody finished.
       - name: Refuse while any draft release exists
         shell: pwsh
         run: |
@@ -381,7 +380,8 @@ jobs:
         if: runner.os == 'Windows'
         # The tests size windows for the certified screens (#93), and the
         # runner's session starts at 1024x768. The script logs the size it
-        # got; a display that cannot take it changes nothing.
+        # got; a display that cannot take it changes nothing, so this step only
+        # reports: the tests below judge themselves.
         shell: pwsh
         continue-on-error: true
         run: ./.github/scripts/Set-RunnerDisplay.ps1
@@ -417,17 +417,23 @@ jobs:
           dpkg-query -W squashfs-tools fuse3 xvfb openbox xdotool wmctrl x11-utils x11-xserver-utils imagemagick
 
       # The previous release of this row's own channel, the base of its delta
-      # (release design 2.6, plan:263), as today's release.yml downloaded the
-      # Windows row's: only when prepare found no newer release on the track,
-      # and a failed download loses only the delta. The job's token reads
-      # only, so it lists no draft. Only the full packages the delta rule
-      # allows (this run's id and channel, lower than this version, not below
-      # 1.1.0-0) go into the folder the pack reads, and only for the release
-      # identity; a rehearsal-identity run downloads the real channel too,
-      # into a folder of its own that the pack never reads.
+      # (release design 2.6, plan:263), only when prepare found no newer
+      # release on the track. GitHub's list of releases decides (the rule
+      # Get-PublishedDeltaBase): a channel with no earlier package that may be
+      # a base, such as a first release, says so and packs a full package only.
+      # A channel that has one must get it, so a list or a download that failed
+      # three times, an answer that is no list, or a file that is not GitHub's,
+      # fails the row: a release must not go out without its delta in a green
+      # run. Run the failed row again when GitHub or the network was the cause.
+      # gh fetches the one package by its name. vpk download github, used
+      # before, asks for the newest ten releases only and ends with exit code 0
+      # when it finds nothing there, so ten Previews would hide a Stable base.
+      # The job's token reads only, so it lists no draft. The package goes into
+      # the folder the pack reads for the release identity only; a
+      # rehearsal-identity run downloads the real one too, into a folder of its
+      # own that the pack never reads.
       - name: Download the previous release of the row's channel
         if: needs.prepare.outputs.newest == 'true'
-        continue-on-error: true
         timeout-minutes: 15
         shell: pwsh
         env:
@@ -439,24 +445,39 @@ jobs:
           PREVIOUS: ${{ github.workspace }}/artifacts/previous-${{ matrix.rid }}
         run: |
           Import-Module ./.github/scripts/ReleaseRules.psm1
+          function Invoke-Gh([string[]] $Arguments) {
+              foreach ($try in 1..3) {
+                  $output = gh @Arguments
+                  if ($LASTEXITCODE -eq 0) { return $output }
+                  Write-Host "gh $($Arguments -join ' ') ended with exit code $LASTEXITCODE (try $try of 3)."
+                  if ($try -lt 3) { Start-Sleep -Seconds (15 * $try) }
+              }
+              throw "gh $($Arguments -join ' ') failed three times. The row stops here, since it would otherwise go out without its delta package; run it again when GitHub or the network was the cause."
+          }
           $matrix = Read-ReleaseMatrix
-          $velopack = [string] $matrix.velopack
-          $arguments = @(Get-VpkDownloadArguments -Matrix $matrix -Rid $env:RID -Track $env:TRACK -Repository $env:GITHUB_REPOSITORY -OutputDirectory $env:PREVIOUS)
-          Write-Host "vpk $velopack download github $($arguments -join ' ')"
-          dnx vpk --version $velopack download github @arguments --token $env:GH_TOKEN
-          if ($LASTEXITCODE -ne 0) { throw "vpk download ended with exit code $LASTEXITCODE; the row packs without a delta." }
-          $downloaded = @(Get-ChildItem -LiteralPath $env:PREVIOUS -File -ErrorAction SilentlyContinue | ForEach-Object Name)
-          Write-Host "Downloaded: $(if ($downloaded.Count -gt 0) { $downloaded -join ', ' } else { 'nothing' })"
-          $bases = @(Select-DownloadedDeltaBase -Matrix $matrix -Rid $env:RID -Identity $env:IDENTITY -Track $env:TRACK -Version $env:VERSION -FileName $downloaded)
+          $json = Invoke-Gh 'api', "repos/$env:GITHUB_REPOSITORY/releases?per_page=100", '--paginate', '--slurp'
+          $pages = ($json | Out-String) | ConvertFrom-Json -NoEnumerate
+          if ($pages -isnot [array] -or $pages.Count -eq 0) { throw 'gh ended well but gave no list of releases, so nobody knows whether the channel has an earlier one. The row stops here, since it could otherwise go out without its delta package; run it again.' }
+          $releases = @($pages | ForEach-Object { $_ } | ForEach-Object { $_ })
+          $base = Get-PublishedDeltaBase -Matrix $matrix -Rid $env:RID -Track $env:TRACK -Version $env:VERSION -Release $releases
+          if ($null -eq $base) {
+              Write-Host "No earlier release has a package for the channel $(Get-ReleaseChannel -Matrix $matrix -Rid $env:RID -Track $env:TRACK) that may be the base of $env:VERSION's delta ($($releases.Count) releases read); the row packs a full package only."
+              exit 0
+          }
+          Write-Host "The base of $env:VERSION's delta: $($base.Name) of $($base.Tag)."
+          [void] (Invoke-Gh 'release', 'download', $base.Tag, '--repo', $env:GITHUB_REPOSITORY, '--pattern', $base.Name, '--dir', $env:PREVIOUS, '--clobber')
+          $package = Join-Path $env:PREVIOUS $base.Name
+          if (-not (Test-Path -LiteralPath $package -PathType Leaf)) { throw "gh downloaded no $($base.Name) of $($base.Tag)." }
+          $hash = (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash
+          if ($base.Sha256 -and $hash -ine $base.Sha256) { throw "The downloaded $($base.Name) has the SHA-256 $hash, not GitHub's $($base.Sha256)." }
           if ($env:IDENTITY -cne 'release') {
               Write-Host "The $env:IDENTITY identity packs no delta from the real channel; the pack does not read $env:PREVIOUS."
               exit 0
           }
-          if ($bases.Count -eq 0) { Write-Host 'No downloaded package may be the base of this delta; the row packs a full package only.'; exit 0 }
           $seeds = Join-Path $env:PACKED 'releases'
           New-Item -ItemType Directory -Force -Path $seeds | Out-Null
-          foreach ($name in $bases) { Copy-Item -LiteralPath (Join-Path $env:PREVIOUS $name) -Destination (Join-Path $seeds $name) }
-          Write-Host "Delta bases given to the pack: $($bases -join ', ')"
+          Copy-Item -LiteralPath $package -Destination $seeds
+          Write-Host "Delta base given to the pack: $($base.Name)"
 
       # Every check of the pack judges here: a release takes only a row whose
       # record says that every check passed.
