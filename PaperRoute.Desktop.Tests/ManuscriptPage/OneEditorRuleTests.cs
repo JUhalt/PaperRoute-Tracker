@@ -462,6 +462,85 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
         Assert.AreSame(editor, page.Section.Deadline, "Another stage closed the deadline editor with a change in it.");
         Assert.IsFalse(await page.Frame.SaveAsync());
         Assert.AreSame(editor, page.Section.Deadline);
+
+        // Its own button keeps the date, and the stage chosen meanwhile.
+        DateTime? typed = editor.Deadline;
+        Assert.IsNotNull(typed);
+        editor.SaveCommand.Execute(null);
+        Assert.IsNull(page.Section.Deadline);
+        Assert.AreEqual(typed, page.Working.Submissions.Single().Decisions.Single().RevisionDeadline);
+        Assert.AreEqual(PaperStage.Draft, page.Overview.SelectedStage?.Stage, "Save Changes on the deadline dropped the stage chosen.");
+    }
+
+    // The commands that stay on beside an open editor, each run as a person
+    // could: none closes the editor or changes what was typed in it. A
+    // chooser's own buttons show only in its panel.
+    [TestMethod]
+    [DynamicData(nameof(Kinds))]
+    public async Task WhatStaysOnNeverTouchesTheOpenEditor(string holder, string kind)
+    {
+        Manuscript paper = Paper();
+        LinkThePacket(paper);
+        SubmissionsTestPage page = await Open(paper);
+        ManuscriptEditorViewModel frame = page.Frame;
+        OpenEditors.Type(frame, kind);
+        PageEditor editor = Joined(frame).Single(item => item.IsOpen());
+        Assert.AreEqual(holder, Name(frame, editor));
+        object? opened = Held(editor);
+        string typed = Typed(opened!);
+        Guid? profile = frame.Sections.OfType<ReadinessSection>().Single().SelectedProfile?.Id;
+
+        var ran = new List<string>();
+        foreach (object part in Parts(frame).Where(part => part is not JournalChooserViewModel))
+        {
+            foreach ((string name, ICommand command) in Commands(part).Where(command => s_stays.TryGetValue(part.GetType(), out string[]? stays) && stays.Contains(command.Name)))
+            {
+                if (!command.CanExecute(null))
+                {
+                    continue;
+                }
+
+                string at = part.GetType().Name + "." + name;
+                command.Execute(null);
+                ran.Add(at);
+                Assert.AreSame(opened, Held(editor), at + " closed the editor.");
+                Assert.AreEqual(typed, Typed(opened!), at + " changed what was typed.");
+            }
+        }
+
+        Assert.IsGreaterThan(4, ran.Count, "Too few buttons stayed on to say anything: " + string.Join(", ", ran));
+        if (kind == "readiness notes")
+        {
+            Assert.AreEqual(profile, frame.Sections.OfType<ReadinessSection>().Single().SelectedProfile?.Id, "Another checklist shows under the open notes.");
+        }
+    }
+
+    // Go to: Readiness shows another checklist in the section itself, so it
+    // waits for a requirement's notes there, and says why.
+    [TestMethod]
+    public async Task GoToReadinessWaitsForTheOpenNotes()
+    {
+        Manuscript paper = Paper();
+        LinkThePacket(paper);
+        SubmissionsTestPage page = await Open(paper);
+        ReadinessSection readiness = page.Frame.Sections.OfType<ReadinessSection>().Single();
+        PacketsList packets = readiness.Packets;
+        Guid linked = paper.ReadinessProfiles[1].Id;
+        readiness.SelectedProfile = readiness.Profiles.Single(row => row.Id != linked);
+        Assert.IsTrue(packets.GoToReadinessCommand.CanExecute(null));
+
+        Action cancel = OpenEditors.Type(page.Frame, "readiness notes");
+        Assert.IsFalse(packets.GoToReadinessCommand.CanExecute(null), "Go to: Readiness is on over the open notes.");
+        Assert.AreEqual(PageEditors.FinishOrCancel(readiness.Title), packets.GoToReadinessHint);
+        Assert.IsTrue(packets.GoToVersionCommand.CanExecute(null), "Another tab can be looked at.");
+        Assert.AreEqual(string.Empty, packets.GoHint);
+        packets.GoToReadinessCommand.Execute(null);
+        Assert.AreNotEqual(linked, readiness.SelectedProfile?.Id);
+
+        cancel();
+        Assert.AreEqual(string.Empty, packets.GoToReadinessHint);
+        packets.GoToReadinessCommand.Execute(null);
+        Assert.AreEqual(linked, readiness.SelectedProfile?.Id);
     }
 
     // Export Markdown...: its text changed and not saved to a file stops
@@ -523,9 +602,21 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
         return library;
     }
 
-    private static async Task<SubmissionsTestPage> Open()
+    // A second checklist, and the packet linked to it and to the submission.
+    private static void LinkThePacket(Manuscript paper)
     {
-        SubmissionsTestPage page = await SubmissionsTestPage.Open(Paper(), People());
+        paper.ReadinessProfiles.Add(new ManuscriptReadiness
+        {
+            JournalName = "Annals of Checklists",
+            Items = [new ReadinessItemState { Title = "Word count" }],
+        });
+        paper.SubmissionPackets[0].ReadinessProfileId = paper.ReadinessProfiles[1].Id;
+        paper.SubmissionPackets[0].SubmissionId = paper.Submissions[0].Id;
+    }
+
+    private static async Task<SubmissionsTestPage> Open(Manuscript? paper = null)
+    {
+        SubmissionsTestPage page = await SubmissionsTestPage.Open(paper ?? Paper(), People());
         page.Section.Decisions.SelectedRow = page.Section.Decisions.Rows[0];
         page.Section.Correspondence.SelectedRow = page.Section.Correspondence.Rows[0];
         VersionsSection versions = page.Frame.Sections.OfType<VersionsSection>().Single();

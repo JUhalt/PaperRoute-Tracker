@@ -14,9 +14,10 @@ namespace PaperRoute.ViewModels.Stage.Doors;
 // It refuses, changing nothing, while the page shows another manuscript or
 // none, on a library that cannot be saved, while a save writes or library
 // work runs, and while an editor of the page is open (PageEditors), whose
-// button would else put back what the lookup just changed. New people and affiliations go into the page's own library
-// records first (WorkingCopy.EditLibrary), then the manuscript's change
-// through the edit door; nothing is saved here.
+// button would else put back what the lookup just changed. New people and
+// affiliations go into the page's own library records first
+// (WorkingCopy.EditLibrary), then the manuscript's change through the edit
+// door; nothing is saved here.
 public sealed class ManuscriptCopyDoor
 {
     public const string AnotherManuscript = "This manuscript is no longer the one shown. Nothing was changed.";

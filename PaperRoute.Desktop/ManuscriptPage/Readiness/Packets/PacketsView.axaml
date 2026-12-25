@@ -126,10 +126,10 @@
           <Button x:Name="GoToReadinessButton"
                   Content="{x:Static vm:PacketTexts.Readiness}"
                   Command="{Binding GoToReadinessCommand}"
-                  ToolTip.Tip="{Binding GoHint}"
-                  ToolTip.ServiceEnabled="{Binding GoHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.Tip="{Binding GoToReadinessHint}"
+                  ToolTip.ServiceEnabled="{Binding GoToReadinessHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                   ToolTip.ShowOnDisabled="True"
-                  AutomationProperties.HelpText="{Binding GoHint}"
+                  AutomationProperties.HelpText="{Binding GoToReadinessHint}"
                   AutomationProperties.AutomationId="Manuscript.Packets.GoToReadiness" />
           <Button x:Name="GoToSubmissionButton"
                   Content="{x:Static vm:PacketTexts.ActualSubmission}"

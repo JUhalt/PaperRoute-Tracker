@@ -214,6 +214,10 @@ public sealed partial class PacketsList : ObservableObject
     // here is open, or files are being read.
     public string GoHint => IsEditing ? _frame.Editors.WhyWaits : string.Empty;
 
+    // Why Go to: Readiness is off: the same, or a requirement's notes are
+    // open in this section, whose profile stays the one shown meanwhile.
+    public string GoToReadinessHint => _section.ViewHint;
+
     // An editor's button may change the copy now.
     internal bool CanChange => _section.CanChange;
 
@@ -613,6 +617,7 @@ public sealed partial class PacketsList : ObservableObject
         OnPropertyChanged(nameof(WhyNoWrite));
         OnPropertyChanged(nameof(WhyOff));
         OnPropertyChanged(nameof(GoHint));
+        OnPropertyChanged(nameof(GoToReadinessHint));
         NewPacketCommand.NotifyCanExecuteChanged();
         EditPacketCommand.NotifyCanExecuteChanged();
         DeletePacketCommand.NotifyCanExecuteChanged();
@@ -650,7 +655,7 @@ public sealed partial class PacketsList : ObservableObject
         CanGoTo() && Selected() is { } packet && (_frame.Copy.Working.Versions ?? []).Any(version => version is not null && version.Id == packet.ManuscriptVersionId);
 
     private bool CanGoToReadiness() =>
-        CanGoTo() && Selected()?.ReadinessProfileId is Guid id && (_frame.Copy.Working.ReadinessProfiles ?? []).Any(profile => profile is not null && profile.Id == id);
+        CanGoTo() && GoToReadinessHint.Length == 0 && Selected()?.ReadinessProfileId is Guid id && (_frame.Copy.Working.ReadinessProfiles ?? []).Any(profile => profile is not null && profile.Id == id);
 
     private bool CanGoToSubmission() =>
         CanGoTo() && Selected()?.SubmissionId is Guid id && (_frame.Copy.Working.Submissions ?? []).Any(submission => submission is not null && submission.Id == id);
