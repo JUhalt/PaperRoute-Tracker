@@ -229,34 +229,33 @@ public sealed class AppMenuTests : StorageCheckedTests
             string.Join(Environment.NewLine, seen));
     }
 
-    // The main window's Help menu on a Mac (#587): one item, in macOS's words,
-    // with macOS's key for help, which the window's key map has too; it opens
-    // Help. Windows and Linux get none. The window itself holds the menu on a
-    // Mac only.
+    // The main window's Help menu on a Mac (#587): its first item, in macOS's
+    // words, with macOS's key for help, which the window's key map has too;
+    // it opens Help. Windows and Linux get none. The window itself holds the
+    // menu on a Mac only. The whole bar is MacMenuBarTests'.
     [TestMethod]
     public void TheMacWindowHasAHelpMenuThatOpensHelp()
     {
-        Assert.IsNull(AppMenu.ForWindow(onMac: false, () => null), "A window off a Mac has a menu.");
-
         using DiskLibrarySession session = OpenSession();
         Headless.Run(() =>
         {
             using BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light, 1280, 840);
-            NativeMenu bar = AppMenu.ForWindow(onMac: true, () => board.Shell)!;
-            NativeMenuItem help = bar.Items.OfType<NativeMenuItem>().Single();
-            Assert.AreEqual("Help", help.Header);
-            NativeMenuItem item = help.Menu!.Items.OfType<NativeMenuItem>().Single();
+            bool hasHelp = NativeMenu.GetMenu(board.Window)?.Items.OfType<NativeMenuItem>().Any(entry => entry.Header == MenuWords.Help) == true;
+            Assert.AreEqual(OperatingSystem.IsMacOS(), hasHelp, "The main window's own menu bar.");
+            Assert.IsNull(MacMenuBar.For(onMac: false, board.Window), "A window off a Mac has a menu.");
+
+            board.Window.GiveMenuBar(onMac: true);
+            NativeMenu help = board.Window.MenuBar!.MenuNamed(MenuWords.Help);
+            Assert.AreEqual("Help", help.Parent?.Header);
+            NativeMenuItem item = help.Items.OfType<NativeMenuItem>().First();
             Assert.AreEqual("PaperRoute Tracker Help", item.Header);
             Assert.AreEqual(new KeyGesture(Key.OemQuestion, KeyModifiers.Meta | KeyModifiers.Shift), item.Gesture);
             Assert.IsTrue(ShellKeys.Table.Any(row => row.GesturesIn(KeyStyle.Mac).Contains(item.Gesture)), "The window's key map has another key for Help.");
 
             Assert.IsFalse(HelpIsOpen(board));
-            Choose(help.Menu, ShellViewModel.HelpMenuText);
+            Choose(help, ShellViewModel.HelpMenuText);
             Dispatcher.UIThread.RunJobs();
             Assert.IsTrue(HelpIsOpen(board), "The menu's item did not open Help.");
-
-            bool hasHelp = NativeMenu.GetMenu(board.Window)?.Items.OfType<NativeMenuItem>().Any(entry => entry.Header == AppMenu.HelpMenuHeader) == true;
-            Assert.AreEqual(OperatingSystem.IsMacOS(), hasHelp, "The main window's own menu bar.");
             return true;
         });
     }

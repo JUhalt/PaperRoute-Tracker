@@ -140,7 +140,7 @@ public partial class App : Application
     public override void Initialize()
     {
         Name = ProductInfo.ProductName;
-        Shell.AppMenu.Give(this, OperatingSystem.IsMacOS(), () => (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow?.DataContext as ShellViewModel);
+        Shell.AppMenu.Give(this, OperatingSystem.IsMacOS(), () => Shell.AppMenu.ShellOf((ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow));
         AvaloniaXamlLoader.Load(this);
         if (ThemeTokens.AddDerivedToAll(Resources) == 0)
         {

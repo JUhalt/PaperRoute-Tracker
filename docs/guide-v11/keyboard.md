@@ -33,3 +33,15 @@ The numbers on the number pad work too. While the keyboard is in Help, **Ctrl+F*
 - In a manuscript's tag box, **Enter**, a comma or a semicolon adds the tag, and **Backspace** in the empty box removes the last one. On a tag, **Delete** removes it.
 - In Settings, **Ctrl+Tab** and **Ctrl+Shift+Tab** go to the next tab and the one before.
 - The list on the Deadlines page has keys of its own: see [Deadlines](deadlines.md#keyboard).
+
+### On a Mac: the menu bar
+
+On a Mac, the menu bar at the top of the screen has the window's commands, each with its key beside it. A command that cannot be used at the moment is grey.
+
+- **PaperRoute Tracker** has **About PaperRoute Tracker** and **Settings...** (**Command-Comma**), and after them macOS's own items, **Quit** among them.
+- **File** has **Save** (**Command-S**), **Work Offline**, **Online Services...** and **Close Window** (**Command-W**). Closing the window closes PaperRoute, as the window's red button does.
+- **Edit** has **Undo** (**Command-Z**), **Redo** (**Shift-Command-Z**), **Cut** (**Command-X**), **Copy** (**Command-C**), **Paste** (**Command-V**) and **Select All** (**Command-A**) for the box you are typing in, and **Search the board** (**Command-F**).
+- **View** has **Collapse navigation**, which reads **Expand navigation** while the rail is collapsed.
+- **Go** has **Back** (**Command-[**), **Forward** (**Command-]**) and the six pages with their keys.
+- **Window** has **Minimize** (**Command-M**), **Zoom** and the window itself.
+- **Help** has **PaperRoute Tracker Help** (**Shift-Command-?**), **Keyboard shortcuts**, which opens this page, and **About PaperRoute Tracker**.
