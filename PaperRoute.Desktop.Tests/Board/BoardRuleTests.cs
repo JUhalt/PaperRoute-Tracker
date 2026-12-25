@@ -264,6 +264,27 @@ public sealed class BoardRuleTests : StorageCheckedTests
             string.Join(Environment.NewLine, said));
     }
 
+    // #442: a press while the library works is held with its render, so
+    // nothing is said of counts not shown yet; the render after the work says
+    // it, once.
+    [TestMethod]
+    public void AChipPressedWhileTheLibraryWorksIsSaidWhenItShows()
+    {
+        var harness = new BoardHarness([Revision("overdue", -2), Waiting("long wait", 120)]);
+        ChipViewModel overdue = harness.Chip(AttentionFilter.OverdueRevision);
+
+        harness.Session.IsWorking = true;
+        harness.Board.ToggleChipCommand.Execute(overdue);
+        Assert.AreEqual(string.Empty, harness.Board.FilterAnnouncement, "Nothing is said while the press is not shown.");
+
+        harness.Session.IsWorking = false;
+        harness.Board.Render();
+        Assert.AreEqual($"Filter applied: {overdue.Text}. Pipeline 1 of 2, Published 0, File Drawer 0.", harness.Board.FilterAnnouncement);
+
+        harness.Board.Render();
+        Assert.AreEqual(string.Empty, harness.Board.FilterAnnouncement, "The next render says nothing of it.");
+    }
+
     // V5. Pins Form1.vb ManuscriptMatchesBoardFilters (:2124-2150) with
     // ContainsSearchText (:2083-2097) and GetVisibleManuscripts (:2221-2222):
     // the title, the journal, the author text (PaperRoute.Core

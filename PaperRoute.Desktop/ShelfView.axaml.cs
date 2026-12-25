@@ -198,9 +198,21 @@ public partial class ShelfView : UserControl
     public bool FocusFirstCard() =>
         BringCardIntoView(0)?.FindControl<Button>("Title")?.Focus(NavigationMethod.Tab) ?? false;
 
-    // The keyboard on the title of the card at index, scrolled into view
-    // first: what a screen reader's "move the keyboard here" does on a card.
-    internal void FocusCardAt(int index) => FocusCard(BringCardIntoView(index), "Title");
+    // The keyboard on the title of the card at index: what an arrow key does,
+    // and a screen reader's "move the keyboard here" on a card. The row is
+    // scrolled into view, and made if it was not; should the list not have
+    // made it yet, once laid out (d1 4.5).
+    internal void FocusCardAt(int index)
+    {
+        if (BringCardIntoView(index) is CardView view)
+        {
+            FocusCard(view, "Title");
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(() => FocusCard(BringCardIntoView(index), "Title"), DispatcherPriority.Loaded);
+        }
+    }
 
     // Where the card at index is drawn, or would be, from the top left of the
     // rows; null while no row is made to take the height from (every row is
@@ -391,16 +403,7 @@ public partial class ShelfView : UserControl
             return;
         }
 
-        // The row is scrolled into view, and made if it was not; should the
-        // list not have made it yet, once laid out (d1 4.5).
-        if (BringCardIntoView(target) is CardView view)
-        {
-            FocusCard(view, "Title");
-        }
-        else
-        {
-            Dispatcher.UIThread.Post(() => FocusCard(BringCardIntoView(target), "Title"), DispatcherPriority.Loaded);
-        }
+        FocusCardAt(target);
     }
 
     // Tab and Shift+Tab across a card's edge (see the class notes).
