@@ -89,7 +89,7 @@ Part/MarkPublished	46	#432	built	5b: Mark Published (46) becomes the publication
 Part/Report	47	#433	built	5b: Pipeline Report / Route Report (47) becomes a panel on the Insights page and in the manuscript page's Route section	Built with REPORT (build 18): Pipeline Report... at the Insights page header's right and Route Report... in the manuscript page's More menu open the panel in the page; the preview is drawn by the app's own controls from the page ReportService wrote, and Save Report... writes that page through the system's save picker.
 Stage/DecisionLetter	87	#422	planned	5c Stage panel: Read Decision Letter (87), in Editorial History or Reviewer Responses
 Stage/SuggestStartingPoint	94	#422	planned	5c Stage panel: Suggest a Starting Point (94), under the reviewer comment editor's response field
-Stage/CoverLetter	89	#422	planned	5c Stage panel: Draft Cover Letter (89), in Readiness & Packets
+Stage/CoverLetter	89	#422	built	5c Stage panel: Draft Cover Letter (89), in Readiness & Packets	Shown only while the AI assistant is on; the letter is copied or saved to a file, never into the manuscript.
 Stage/AuthorInstructions	78	#422	built	5c Stage panel: Read Author Instructions (78), in the journal detail panel's Readiness checklist	The rows checked join the open checklist and wait for the journal's Save; shown only while the AI assistant is on.
 Stage/BeforeSending	95	#422	built	5c Stage panel: Before Sending (95), the first step of every assistant Stage panel	A step inside the panel, not a window; the catalog shows it in Read Author Instructions.
 Stage/LookUpFacts	77	#422	built	5c Stage panel: Look Up Facts (77), in the journal detail panel

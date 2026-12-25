@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using PaperRoute.Desktop.ManuscriptPage.Overview.Lookups;
+using PaperRoute.Desktop.ManuscriptPage.Readiness.Letters;
 using PaperRoute.Desktop.Shell;
 using PaperRoute.ViewModels.Stage;
 
@@ -14,5 +15,6 @@ public partial class ManuscriptPageView : IKeyboardReturn
 {
     public Control? KeyboardPlace =>
         this.GetVisualDescendants().OfType<LookupPanel>()
-            .FirstOrDefault(panel => panel is { IsEffectivelyVisible: true, DataContext: StageViewModel })?.Stage.KeyboardPlace;
+            .FirstOrDefault(panel => panel is { IsEffectivelyVisible: true, DataContext: StageViewModel })?.Stage.KeyboardPlace
+        ?? this.GetVisualDescendants().OfType<CoverLetterView>().FirstOrDefault()?.Stage?.KeyboardPlace; // ASSISTCOVER
 }

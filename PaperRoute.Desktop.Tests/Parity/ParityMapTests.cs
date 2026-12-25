@@ -29,7 +29,6 @@ public sealed class ParityMapTests
     {
         ["Stage/DecisionLetter"] = ("#422", AssistantPanel),
         ["Stage/SuggestStartingPoint"] = ("#422", AssistantPanel),
-        ["Stage/CoverLetter"] = ("#422", AssistantPanel),
     };
 
     private const string AssistantPanel = "A panel of the AI assistant that is still being built.";

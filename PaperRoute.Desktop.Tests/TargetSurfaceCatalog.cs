@@ -293,6 +293,10 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Stage/AuthorInstructions", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.AuthorInstructionsSurfaces.Review) { State = "review", Height = Journals.AuthorInstructionsSurfaces.ReviewHeight },
         new TargetSurface("Stage/BeforeSending", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.AuthorInstructionsSurfaces.Asking) { State = "asking", Height = 840 },
 
+        // (build 7, ASSISTCOVER) Draft Cover Letter on the manuscript page's Readiness & Packets: before the start, and the letter to edit.
+        new TargetSurface("Stage/CoverLetter", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Letters.CoverLetterSurfaces.Before) { State = "before", Height = 1240 },
+        new TargetSurface("Stage/CoverLetter", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Letters.CoverLetterSurfaces.Letter) { State = "letter", Height = 840 },
+
         // (build 15, LIBORCID) The ORCID public-profile import beside the selected author in the Library's Authors & Affiliations: before the start, and its review.
         new TargetSurface("Stage/OrcidImport", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), Library.OrcidSurfaces.Before) { State = "before", Height = 840 },
         new TargetSurface("Stage/OrcidImport", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), Library.OrcidSurfaces.Review) { State = "review", Height = 840 },

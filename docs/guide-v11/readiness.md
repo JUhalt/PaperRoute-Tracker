@@ -2,7 +2,7 @@
 
 Readiness keeps a checklist of what a journal asks for before you submit a manuscript to it: you start the checklist from the journal's own list of requirements, mark each requirement complete or not applicable as you go, and write a note beside any of them. The summary over the list tells you how many required items are still open. Readiness is advisory: you can record a real submission with unresolved or missing requirements.
 
-Open a manuscript and choose its **Readiness & Packets** section. The **Open Readiness** button of a preparation row on the **Deadlines** page brings you straight here. The first card says how many readiness checklists and submission packets the manuscript has. The packets themselves are in the last card, under the checklist: see [Submission packets](packets.md).
+Open a manuscript and choose its **Readiness & Packets** section. The **Open Readiness** button of a preparation row on the **Deadlines** page brings you straight here. The first card says how many readiness checklists and submission packets the manuscript has. The packets themselves are in the last card, under the checklist: see [Submission packets](packets.md). While the optional AI assistant is turned on, **Draft Cover Letter...** is on the first card too: see [Draft a cover letter](assistant.md#draft-a-cover-letter).
 
 A checklist belongs to one journal, and a manuscript can have one for each journal you are considering. PaperRoute calls each a journal profile. It is a snapshot: it does not create a submission record, and it does not change when the journal's own list changes, until you ask.
 

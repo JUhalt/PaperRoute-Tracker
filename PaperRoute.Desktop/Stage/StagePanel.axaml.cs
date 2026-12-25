@@ -143,6 +143,24 @@ public partial class StagePanel : UserControl
             _ => KeyboardPlace,
         };
         place?.Focus(NavigationMethod.Tab);
+
+        // Not after a row's action, whose row the person is on.
+        if (panel.ReturnRow is null)
+        {
+            Dispatcher.UIThread.Post(() => ShowTheLine(panel), DispatcherPriority.Background);
+        }
+    }
+
+    // The line of the step it landed in is brought into view, with who is sent
+    // to in Before Sending: the keyboard brings only its own control, and in a
+    // low window a tall step would hide why a run failed (ASSISTCOVER).
+    private void ShowTheLine(StageViewModel panel)
+    {
+        if (ReferenceEquals(panel, _panel) && panel.IsOpen && IsEffectivelyVisible && HasTheKeyboard())
+        {
+            UpdateLayout();
+            (ConsentHeading.IsEffectivelyVisible ? ConsentHeading : StageStatus).BringIntoView();
+        }
     }
 
     private bool HasTheKeyboard()
@@ -157,7 +175,7 @@ public partial class StagePanel : UserControl
 
         // The input an adapter's part names as where a person begins, when it
         // is not the first one (ASSISTBASE: the box to paste in).
-        if (InputHost.GetVisualDescendants().OfType<Control>().FirstOrDefault(input => input.Classes.Contains("stage-first") && input is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true }) is { } first)
+        if (NamedFirst(InputHost) is { } first)
         {
             return first;
         }
@@ -171,12 +189,17 @@ public partial class StagePanel : UserControl
         return FocusManager.FindFirstFocusableElement(InputHost) as Control;
     }
 
+    // The input a part of the adapter's names as where a person begins.
+    private static Control? NamedFirst(ContentControl host) =>
+        host.GetVisualDescendants().OfType<Control>().FirstOrDefault(input => input.Classes.Contains("stage-first") && input is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true });
+
     // The row a row action came from, else the first row that can be used,
-    // else the first; Close when a run found none.
+    // else the first; with no row, the input the extra part names (ASSISTCOVER:
+    // the letter to edit), and Close when a run found none.
     private Control? ReviewPlace()
     {
         UpdateLayout();
-        return RowOf(ReviewList, _panel?.ReturnRow) ?? Usable(ApplyButton) ?? CloseReviewButton;
+        return RowOf(ReviewList, _panel?.ReturnRow) ?? NamedFirst(ExtraHost) ?? Usable(ApplyButton) ?? CloseReviewButton;
     }
 
     private static Control? RowOf(StageUseList list, UseRow? wanted)

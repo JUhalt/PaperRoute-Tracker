@@ -637,3 +637,6 @@ T:ManuscriptPipeline.Services.AssistantReply;in memory only: an answer's text, s
 T:ManuscriptPipeline.Services.AssistantRequest;in memory only: a request's feature, instructions, text, format and length, as auto-properties; no methods, no I/O (Services\AssistantProviders.vb:21-34)
 T:ManuscriptPipeline.Services.AuthorInstructionsProposal;in memory only: the requirements proposed, the service, the model, the time and whether the answer was cut short, as auto-properties; no methods, no I/O (Services\AssistantService.vb:112-126)
 T:ManuscriptPipeline.Services.RequirementCandidate;in memory only: one requirement proposed and where it is in the text, as auto-properties; no methods, no I/O (Services\AssistantService.vb:80-108)
+# == Draft Cover Letter (#422, build 7, ASSISTCOVER) ==
+M:ManuscriptPipeline.Services.AssistantService.BuildCoverLetterRequest(System.String,System.String,System.String,System.Collections.Generic.IEnumerable{System.String},System.String,System.String);joins PaperRoute's fixed instructions and the details in the panel into a request in memory (AssistantService.vb:406-421): what Before Sending shows; no I/O, sends nothing
+M:ManuscriptPipeline.Services.AssistantService.TextOf(ManuscriptPipeline.Services.AssistantReply);reads the letter from an answer in memory, or refuses an empty one (AssistantService.vb:621-627); no I/O, sends nothing

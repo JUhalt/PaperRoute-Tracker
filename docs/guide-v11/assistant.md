@@ -40,8 +40,25 @@ Each requirement says what PaperRoute found when it checked it against your text
 
 Only those in the text start checked. **Read Again** goes back to your text, and **Cancel**, or **Esc**, closes the panel and adds nothing. The assistant can be wrong and can miss requirements, including ones on other pages, so read the journal's instructions too.
 
+### Draft a cover letter
+
+Open a manuscript's **Readiness & Packets** section and choose **Draft Cover Letter...** on its first card. The assistant drafts a starting point for the letter to the editor, and you rewrite it. The button is there only while the assistant is turned on.
+
+1. The panel opens with the page's own details as they are now, saved or not: **Journal**, **Title**, **Keywords**, **Type of work** and **Abstract**. When the journal is in your Journal Library, one line under it shows what the library says about it, such as "Open access". A change you make here is for this letter only; it never reaches the manuscript.
+2. Read **What Draft will send**: it is the exact text, and it follows what you type.
+3. Choose **Draft**, and answer **Before Sending** if it asks. **Draft** needs a title.
+4. The letter opens in a box, ready to edit. It is an AI suggestion: check every sentence, and fill in the parts in [brackets], such as the editor's name.
+5. Choose **Copy** to put the letter on the clipboard, or **Save As...** to keep it as a text or Markdown file. If the file cannot be written, the panel says why, and the letter stays.
+
+**Draft Again** drops this letter and goes back to the details as you left them. **Close** closes the panel.
+
+PaperRoute keeps the letter nowhere, and never adds it to the manuscript or to a packet; to put a saved letter in a [submission packet](packets.md), add its file there. So a letter you changed is yours to keep: **Esc** does not close it until you copy or save it, and the page's **Save** and leaving the page stop to tell you. **Close** and **Draft Again** drop it without asking.
+
 ### What is never sent
 
-Only the text you see in **What will be sent** goes, and it goes only to the service you chose. Your notes, your files, author names, and the rest of your library are never sent. For author instructions, that includes the journal's own record: not its name, not its notes, and not the requirements you already have.
+Only the text you see in **What will be sent** goes, and it goes only to the service you chose. Your notes, your files, author names, and the rest of your library are never sent. What does go depends on the task:
+
+- **Read Author Instructions** sends the text you paste, and the article type if you give one. Nothing from the journal's own record goes: not its name, not its notes, and not the requirements you already have.
+- **Draft Cover Letter** sends the journal's name, its line of facts from your Journal Library, the title, the type of work, the keywords and the abstract, as the panel shows them. You can clear or change all of them in the panel before you send, except the type of work, which is the page's. Your notes on the journal or on the manuscript do not go.
 
 Your key goes only to its own service, with the request. PaperRoute never shows it, and it is not in the text that is sent, in backups, in exports, or in Diagnostics.

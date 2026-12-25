@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ad="using:PaperRoute.ViewModels.Stage.Adapters"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Readiness.Letters.CoverLetterInputView"
+             x:DataType="ad:CoverLetterInput"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
+  <!--
+    The input part of Draft Cover Letter (#422, build 7, ASSISTCOVER): 1.0.x's
+    details (Forms\CoverLetterForm.vb) in its order: the journal and what the
+    Journal Library says of it, the title, the keywords, the type of work, and
+    the abstract. A person begins in the journal's box.
+  -->
+  <StackPanel Classes="stage-part">
+    <Label x:Name="JournalLabel" Classes="stage-key-label"
+           Content="{x:Static ad:CoverLetterInput.JournalLabel}"
+           Target="{Binding #JournalBox}"
+           AutomationProperties.AccessibilityView="Raw" />
+    <TextBox x:Name="JournalBox" Classes="stage-first"
+             Text="{Binding Journal, Mode=TwoWay}"
+             AutomationProperties.Name="{x:Static ad:CoverLetterInput.JournalName}"
+             AutomationProperties.HelpText="{Binding FactsLine}"
+             AutomationProperties.AutomationId="CoverLetter.Journal" />
+    <TextBlock x:Name="FactsLine" Classes="stage-meta" Text="{Binding FactsLine}"
+               IsVisible="{Binding HasFacts}"
+               AutomationProperties.AutomationId="CoverLetter.Facts" />
+    <Label x:Name="TitleLabel" Classes="stage-key-label"
+           Content="{x:Static ad:CoverLetterInput.TitleLabel}"
+           Target="{Binding #LetterTitleBox}"
+           AutomationProperties.AccessibilityView="Raw" />
+    <TextBox x:Name="LetterTitleBox"
+             Text="{Binding Title, Mode=TwoWay}"
+             TextWrapping="Wrap"
+             AutomationProperties.Name="{x:Static ad:CoverLetterInput.TitleName}"
+             AutomationProperties.AutomationId="CoverLetter.Title" />
+    <Label x:Name="KeywordsLabel" Classes="stage-key-label"
+           Content="{x:Static ad:CoverLetterInput.KeywordsLabel}"
+           Target="{Binding #KeywordsBox}"
+           AutomationProperties.AccessibilityView="Raw" />
+    <TextBox x:Name="KeywordsBox"
+             Text="{Binding Keywords, Mode=TwoWay}"
+             TextWrapping="Wrap"
+             AutomationProperties.Name="{x:Static ad:CoverLetterInput.KeywordsName}"
+             AutomationProperties.AutomationId="CoverLetter.Keywords" />
+    <TextBlock Classes="stage-label" Text="{x:Static ad:CoverLetterInput.WorkTypeLabel}" />
+    <TextBlock x:Name="WorkTypeText" Classes="stage-text" Text="{Binding WorkType}"
+               AutomationProperties.AutomationId="CoverLetter.WorkType" />
+    <Label x:Name="AbstractLabel" Classes="stage-key-label"
+           Content="{x:Static ad:CoverLetterInput.AbstractLabel}"
+           Target="{Binding #AbstractBox}"
+           AutomationProperties.AccessibilityView="Raw" />
+    <TextBox x:Name="AbstractBox" Classes="stage-paste"
+             Text="{Binding Abstract, Mode=TwoWay}"
+             AcceptsReturn="True" AcceptsTab="False" TextWrapping="Wrap"
+             AutomationProperties.Name="{x:Static ad:CoverLetterInput.AbstractName}"
+             AutomationProperties.HelpText="{x:Static ad:CoverLetterInput.AbstractNote}"
+             AutomationProperties.AutomationId="CoverLetter.Abstract" />
+    <TextBlock x:Name="AbstractNote" Classes="stage-meta" Text="{x:Static ad:CoverLetterInput.AbstractNote}" />
+  </StackPanel>
+</UserControl>
