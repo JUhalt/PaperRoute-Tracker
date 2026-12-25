@@ -44,6 +44,7 @@
                   Content="Stop"
                   IsVisible="{Binding IsSearching}"
                   Command="{Binding $parent[stage:StagePanel].((st:StageViewModel)DataContext).StopCommand}"
+                  LostFocus="OnStopSearchLostFocus"
                   AutomationProperties.AutomationId="LookUpFacts.StopSearch" />
         </Grid>
         <TextBlock Classes="stage-label" Text="{x:Static sta:LookUpFactsSearch.ListName}" IsVisible="{Binding HasMatches}" />

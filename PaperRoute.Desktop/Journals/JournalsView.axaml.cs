@@ -321,6 +321,27 @@ public partial class JournalsView : UserControl, IKeyboardReturn
             next.Focus(NavigationMethod.Tab);
         });
 
+    // The name search's Stop goes away once the search has ended, pressed or
+    // not: the keyboard that was on it goes to Find beside it, instead of
+    // being nowhere.
+    private void OnStopSearchLostFocus(object? sender, FocusChangedEventArgs e)
+    {
+        if (sender is not Button { Parent: Panel row } stop)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!(stop.IsEffectivelyEnabled && stop.IsEffectivelyVisible)
+                && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is null
+                && row.Children.OfType<Button>().FirstOrDefault(button => button.Name == "FactsFind") is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } find)
+            {
+                find.Focus(NavigationMethod.Tab);
+            }
+        });
+    }
+
     // The second press of the left button on a journal found: it is picked
     // and looked up, as today's double-click.
     private void OnStagePressed(object? sender, PointerPressedEventArgs e)

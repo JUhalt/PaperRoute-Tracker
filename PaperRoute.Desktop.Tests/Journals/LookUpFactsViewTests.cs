@@ -190,6 +190,48 @@ public sealed class LookUpFactsViewTests : KeyStoreDoubleTests
         Assert.AreEqual(("Open Press", "S123456789"), (saved.Publisher, saved.OpenAlexId));
     }
 
+    // The name search's Stop is there only while the search runs: the keyboard
+    // on it goes to Find when it is pressed, and when the search ends by itself.
+    [TestMethod]
+    public void TheKeyboardGoesFromTheSearchsStopToFind()
+    {
+        var web = new IndexHandler { Hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously) };
+        OnlineAccess.InnerHandlerFactory = () => web;
+        using DiskLibrarySession session = OpenWith(out _);
+        Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light, 1280, 840);
+            (JournalsView view, JournalsViewModel page) = Show(board);
+            Click(board, Find<Button>(view, "LookUpFacts"));
+            StageViewModel model = page.Stage.Panel ?? throw new AssertFailedException("The panel did not open: " + page.WhyNoLookUpFacts);
+            StagePanel panel = Find<StagePanel>(view, "StagePanel");
+            Button find = Shown<Button>(panel, "FactsFind");
+
+            board.Press(Key.Enter);
+            Assert.IsTrue(BoardWindow.WaitFor(() => !web.Requests.IsEmpty, StageMachineTests.Limit), "The search did not start.");
+            Settle();
+            Shown<Button>(panel, "FactsStopSearch").Focus(NavigationMethod.Tab);
+            board.Press(Key.Enter);
+            Settle();
+            Assert.AreEqual("The search was stopped.", model.StatusLine);
+            Assert.AreSame(find, board.Focused(), $"The keyboard is on {board.Focused()}, not on Find.");
+            LookUpFactsSearch search = ((LookUpFactsStage)model.Adapter).Search!;
+            Assert.IsTrue(BoardWindow.WaitFor(() => !search.IsSearching, StageMachineTests.Limit), "The stopped search did not end.");
+            Settle();
+
+            int asked = web.Requests.Count;
+            board.Press(Key.Enter);
+            Assert.IsTrue(BoardWindow.WaitFor(() => web.Requests.Count > asked, StageMachineTests.Limit), "The second search did not start.");
+            Settle();
+            Shown<Button>(panel, "FactsStopSearch").Focus(NavigationMethod.Tab);
+            web.Hold.TrySetResult(true);
+            Assert.IsTrue(BoardWindow.WaitFor(() => search.HasMatches && !search.IsSearching, StageMachineTests.Limit), model.StatusLine);
+            Settle();
+            Assert.AreSame(find, board.Focused(), $"The keyboard is on {board.Focused()}, not on Find.");
+            return true;
+        });
+    }
+
     // Esc at rest closes the panel and the keyboard is back on the button;
     // Esc during the lookup stops it; and Work offline turned on in Settings
     // during a lookup stops it and turns the button off with the reason.
