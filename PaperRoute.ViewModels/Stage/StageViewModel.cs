@@ -947,7 +947,11 @@ public sealed partial class StageViewModel : ObservableObject
     private void OnServicesChanged(object? sender, EventArgs e)
     {
         ReadBlock();
-        ReadInput(); // an assistant's panel names the service it would send to
+        if (_adapter.AssistantFeature is not null)
+        {
+            ReadInput(); // it names the service it would send to
+        }
+
         Refresh();
         if (InConsent && (BlockReason.Length > 0 || _services.CurrentAssistant != _askedFor))
         {

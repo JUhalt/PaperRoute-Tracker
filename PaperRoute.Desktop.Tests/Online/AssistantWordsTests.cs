@@ -19,6 +19,8 @@ public sealed class AssistantWordsTests : KeyStoreDoubleTests
     private const string Server = "https://models.example/v1";
     private const string Local = "http://localhost:11434/v1";
 
+    public TestContext TestContext { get; set; } = null!;
+
     [TestMethod]
     public void TheAssistantIsNamedAsItIsSetUp()
     {
@@ -51,6 +53,11 @@ public sealed class AssistantWordsTests : KeyStoreDoubleTests
         Assert.AreEqual("Add your Claude key in Settings > AI assistant first.", await services.WhyAssistantNotReadyAsync());
         Store().Save(ProtectedKeyStore.Anthropic, MadeUpKeys.Claude);
         Assert.IsNull(await services.WhyAssistantNotReadyAsync());
+
+        // A key that is kept and cannot be opened now (a locked keyring).
+        string sealedKey = Directory.EnumerateFiles(Root, ProtectedKeyStore.Anthropic + ".key", SearchOption.AllDirectories).Single();
+        await File.WriteAllBytesAsync(sealedKey, [1, 2, 3], TestContext.CancellationToken);
+        Assert.AreEqual("PaperRoute can't read your Claude key now. Unlock your computer's key store, or add the key again in Settings > AI assistant.", await services.WhyAssistantNotReadyAsync());
 
         Assert.IsNull(await Services(assistant => Use(assistant, Server)).WhyAssistantNotReadyAsync());
         Assert.AreEqual("Set up the AI assistant in Settings > AI assistant first.", await Services(assistant => assistant.Enabled = false).WhyAssistantNotReadyAsync());
