@@ -6,6 +6,8 @@ namespace PaperRoute.ViewModels.Stage;
 // line.
 public sealed record StageTexts
 {
+    private readonly string? _backName;
+
     public StageTexts(string title, string runLabel, string stopped, string stoppedEarly, string nothingFound, Func<int, string> applyLabel, string backLabel)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
@@ -45,6 +47,14 @@ public sealed record StageTexts
 
     // Back's label: "Back", or "Draft Again", "Read Again", "Try Again".
     public string BackLabel { get; }
+
+    // Back's name for a screen reader, where its label is short: "Read the
+    // instructions again" for "Read Again" (ASSISTBASE); else the label.
+    public string BackName
+    {
+        get => _backName ?? BackLabel;
+        init => _backName = value;
+    }
 
     // What the panel does, above its input, as today's window said it; empty
     // for none.

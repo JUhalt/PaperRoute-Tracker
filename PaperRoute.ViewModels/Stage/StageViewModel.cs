@@ -60,6 +60,13 @@ public sealed partial class StageViewModel : ObservableObject
     // The snapshot taken when Run was pressed, while Before Sending asks.
     private object? _waitingSnapshot;
 
+    // The assistant Before Sending names: asked for one service, a send never
+    // goes to another (ASSISTBASE).
+    private AssistantSetup? _askedFor;
+
+    // Asking whether the assistant can answer, before Before Sending.
+    private bool _isAskingReadiness;
+
     // Keeping "Don't ask again" before the run starts.
     private bool _sending;
 
@@ -125,6 +132,10 @@ public sealed partial class StageViewModel : ObservableObject
     [ObservableProperty]
     private bool _dontAskAgain;
 
+    // What Before Sending shows while it asks; null in every other step.
+    [ObservableProperty]
+    private BeforeSending? _asked;
+
     // The row a row action came from: the keyboard goes back to it.
     [ObservableProperty]
     private UseRow? _returnRow;
@@ -153,6 +164,10 @@ public sealed partial class StageViewModel : ObservableObject
         ReadBlock();
         ReadInput();
         Refresh();
+        if (_adapter.AssistantFeature is not null && BlockReason.Length == 0)
+        {
+            _ = SayWhyNotReadyAsync();
+        }
     }
 
     // The panel closed: after a successful Apply (with its notice), Close
@@ -186,8 +201,9 @@ public sealed partial class StageViewModel : ObservableObject
     // (FillBlanksForm.vb:263-274).
     public bool CanGoBack => HasRows || Review is { ExtraPart: not null } or { EndedEarly: true } || _reviewStoppedEarly;
 
-    // What the panel does, above its input; the review's own line above its rows.
-    public string Lead => IsReview ? (HasRows ? Texts.ReviewLead : string.Empty) : Texts.Lead;
+    // What the panel does, above its input; the review's own line above its
+    // rows; nothing in Before Sending, which says its own.
+    public string Lead => IsReview ? (HasRows ? Texts.ReviewLead : string.Empty) : IsConsent ? string.Empty : Texts.Lead;
 
     // The step Input shows because a run asked the person for something
     // (IStageAdapter.InputNeeded): the keyboard goes to the input, not to Run.
@@ -211,7 +227,7 @@ public sealed partial class StageViewModel : ObservableObject
     public bool CanRun =>
         IsOpen && Step == StageStep.Input && !IsSideRunning && BlockReason.Length == 0 && InputProblems.Count == 0;
 
-    private bool CanSend => IsOpen && Step == StageStep.Consent && !_sending && BlockReason.Length == 0;
+    private bool CanSend => IsOpen && Step == StageStep.Consent && Asked is not null && !_sending && BlockReason.Length == 0;
 
     private bool InConsent => IsOpen && Step == StageStep.Consent && !_sending;
 
@@ -239,26 +255,80 @@ public sealed partial class StageViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanRun))]
     private void Run()
     {
+        if (_isAskingReadiness || !MayRunNow())
+        {
+            return;
+        }
+
+        if (_adapter.AssistantFeature is { } feature)
+        {
+            _ = RunAssistantAsync(feature);
+            return;
+        }
+
+        StartRun(_adapter.TakeSnapshot());
+    }
+
+    private bool MayRunNow()
+    {
         ReadInput();
         ReadBlock();
-        if (!CanRun)
+        Refresh();
+        return CanRun;
+    }
+
+    // An assistant's run (ASSISTBASE): a missing key is said now, before
+    // anything is asked (AssistantRunner.Unavailable). The key store answers
+    // on a worker, so the panel is read again after it.
+    private async Task RunAssistantAsync(string feature)
+    {
+        string? why;
+        _isAskingReadiness = true;
+        try
         {
-            Refresh();
+            why = await _services.WhyAssistantNotReadyAsync();
+        }
+        finally
+        {
+            _isAskingReadiness = false;
+        }
+
+        if (!IsOpen || Step != StageStep.Input || !MayRunNow())
+        {
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(why))
+        {
+            StatusLine = why;
             return;
         }
 
         object snapshot = _adapter.TakeSnapshot();
-        if (_adapter.AssistantFeature is { } feature && _services.NeedsBeforeSending(feature))
+        if (!_services.NeedsBeforeSending(feature))
         {
-            _waitingSnapshot = snapshot;
-            DontAskAgain = false;
-            StatusLine = string.Empty;
-            Step = StageStep.Consent;
-            Refresh();
+            StartRun(snapshot);
             return;
         }
 
-        StartRun(snapshot);
+        _waitingSnapshot = snapshot;
+        _askedFor = _services.CurrentAssistant;
+        DontAskAgain = false;
+        Asked = BeforeSending.For(feature, _adapter.WhatIsSent(snapshot), _askedFor);
+        StatusLine = Asked.Intro;
+        Step = StageStep.Consent;
+        Refresh();
+    }
+
+    // As the panel opens: why the assistant could not answer, as 1.0.x said
+    // before its window opened (JournalEditForm.vb:866).
+    private async Task SayWhyNotReadyAsync()
+    {
+        string? why = await _services.WhyAssistantNotReadyAsync();
+        if (!string.IsNullOrEmpty(why) && IsOpen && Step == StageStep.Input && StatusLine.Length == 0)
+        {
+            StatusLine = why;
+        }
     }
 
     // Before Sending's Send: "Don't ask again" is kept only now, and only
@@ -277,7 +347,7 @@ public sealed partial class StageViewModel : ObservableObject
             return;
         }
 
-        _waitingSnapshot = null;
+        StopAsking();
         StartRun(snapshot);
     }
 
@@ -285,15 +355,28 @@ public sealed partial class StageViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(InConsent))]
     private void CancelBeforeSending()
     {
-        if (!InConsent)
+        if (InConsent)
         {
-            return;
+            LeaveBeforeSending();
         }
+    }
 
-        _waitingSnapshot = null;
-        DontAskAgain = false;
+    // Back to Input with nothing sent, the input as it was: the person's
+    // Cancel, or an assistant blocked, turned off or changed while it asked.
+    private void LeaveBeforeSending()
+    {
+        StopAsking();
+        StatusLine = BeforeSending.NothingWasSent;
         Step = StageStep.Input;
         Refresh();
+    }
+
+    private void StopAsking()
+    {
+        _waitingSnapshot = null;
+        _askedFor = null;
+        Asked = null;
+        DontAskAgain = false;
     }
 
     // Rule 4. A side run stops as a discarding run does.
@@ -510,7 +593,7 @@ public sealed partial class StageViewModel : ObservableObject
         _cancel?.Cancel();
         _live = 0;
         CancelSideRun();
-        _waitingSnapshot = null;
+        StopAsking();
         if (IsOpen)
         {
             Shut(null);
@@ -725,6 +808,7 @@ public sealed partial class StageViewModel : ObservableObject
         finally
         {
             _sending = false;
+            Refresh();
         }
 
         if (!IsOpen || Step != StageStep.Consent || !ReferenceEquals(_waitingSnapshot, snapshot))
@@ -733,15 +817,14 @@ public sealed partial class StageViewModel : ObservableObject
             return;
         }
 
-        _waitingSnapshot = null;
         ReadBlock();
-        if (BlockReason.Length > 0)
+        if (BlockReason.Length > 0 || _services.CurrentAssistant != _askedFor)
         {
-            Step = StageStep.Input;
-            Refresh();
+            LeaveBeforeSending();
             return;
         }
 
+        StopAsking();
         StartRun(snapshot);
     }
 
@@ -864,8 +947,17 @@ public sealed partial class StageViewModel : ObservableObject
     private void OnServicesChanged(object? sender, EventArgs e)
     {
         ReadBlock();
+        if (_adapter.AssistantFeature is not null)
+        {
+            ReadInput(); // it names the service it would send to
+        }
+
         Refresh();
-        if (BlockReason.Length > 0)
+        if (InConsent && (BlockReason.Length > 0 || _services.CurrentAssistant != _askedFor))
+        {
+            LeaveBeforeSending();
+        }
+        else if (BlockReason.Length > 0)
         {
             StopRunning(BlockReason);
         }

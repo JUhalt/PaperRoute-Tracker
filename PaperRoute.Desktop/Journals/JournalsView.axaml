@@ -71,6 +71,13 @@
         </ListBox>
       </StackPanel>
     </DataTemplate>
+    <!-- == Read Author Instructions (#422, build 7, ASSISTBASE): what is pasted, and the requirement selected in the review == -->
+    <DataTemplate DataType="sta:AuthorInstructionsInput">
+      <stage:AuthorInstructionsInputView />
+    </DataTemplate>
+    <DataTemplate DataType="sta:ProposedRequirement">
+      <stage:ProposedRequirementView />
+    </DataTemplate>
   </UserControl.DataTemplates>
   <Grid x:Name="JournalsBody" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" Margin="22,14,22,8">
 
@@ -402,7 +409,19 @@
                         ToolTip.ShowOnDisabled="True"
                         AutomationProperties.HelpText="{Binding WhyNotLine}"
                         AutomationProperties.AutomationId="AddRequirement" />
+                <!-- == Read Author Instructions (#422, build 7, ASSISTBASE): only while the AI assistant is on (JournalEditForm.vb:496-511) == -->
+                <Button x:Name="ReadAuthorInstructions"
+                        Content="{x:Static jr:JournalsViewModel.ReadInstructionsText}"
+                        Command="{Binding ReadInstructionsCommand}"
+                        IsVisible="{Binding IsReadInstructionsShown}"
+                        ToolTip.Tip="{Binding ReadInstructionsHelp}"
+                        ToolTip.ShowOnDisabled="True"
+                        AutomationProperties.HelpText="{Binding ReadInstructionsHelp}"
+                        AutomationProperties.AutomationId="ReadAuthorInstructions" />
               </StackPanel>
+              <TextBlock x:Name="ReadInstructionsLine" Classes="journals-line" Text="{Binding ReadInstructionsLine}"
+                         IsVisible="{Binding HasReadInstructionsLine}"
+                         AutomationProperties.LiveSetting="Polite" />
 
               <!--
                 Facts and Metrics (JOURNALROWS; today's facts tab,
@@ -648,7 +667,7 @@
               </StackPanel>
             </Grid>
           </Grid>
-          <!-- == Look Up Facts (#431, build 16, JOURNALFACTS): the page's one Stage panel (Stage/LookUpFacts), in place of the journal's fields while it is open == -->
+          <!-- == Look Up Facts (#431, build 16, JOURNALFACTS): the page's one Stage panel (Stage/LookUpFacts, Stage/AuthorInstructions), in place of the journal's fields while it is open == -->
           <ScrollViewer x:Name="StageScroller" IsVisible="{Binding Stage.IsOpen}"
                         HorizontalScrollBarVisibility="Disabled">
             <stage:StagePanel x:Name="StagePanel" Margin="0,0,16,0" DataContext="{Binding Stage.Panel}" />

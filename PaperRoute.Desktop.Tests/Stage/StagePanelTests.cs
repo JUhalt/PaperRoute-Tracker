@@ -110,6 +110,75 @@ public sealed class StagePanelTests : StorageCheckedTests
         return true;
     });
 
+    // == Before Sending (#422, build 7, ASSISTBASE) ==
+    // To whom, the whole text in a box that scrolls, the terms and the box
+    // that stops the asking, by name; Enter on Cancel, where the keyboard
+    // starts, sends nothing; Enter on the text sends it, as 1.0.x's window's
+    // default button; and Alt+S is Send's.
+    [TestMethod]
+    public void BeforeSendingIsReadBeforeItIsSent() => Headless.Run(() =>
+    {
+        using var shown = new Shown(
+            adapter =>
+            {
+                adapter.Feature = "decision-letter";
+                adapter.Input = string.Join("\n", Enumerable.Range(1, 400).Select(line => "Line " + line));
+            },
+            services =>
+            {
+                services.CurrentAssistant = FakeOnlineServices.Claude;
+                services.AsksBeforeSending.Add("decision-letter");
+            }, width: 700, height: 700);
+        void Ask()
+        {
+            shown.Machine.RunCommand.Execute(null);
+            shown.Settle();
+        }
+
+        Ask();
+        List<string> texts = shown.Texts();
+        CollectionAssert.IsSubsetOf(
+            new[]
+            {
+                "Before Sending",
+                "PaperRoute will send this to Claude at api.anthropic.com, using your Anthropic key:",
+                "Anthropic handles it under your account's terms. Nothing changes in PaperRoute until you accept a suggestion.",
+                "Don't ask again before Read Decision Letter sends to api.anthropic.com",
+            },
+            texts);
+        TextBox box = shown.Named<TextBox>("ConsentBox");
+        Assert.AreEqual(shown.Adapter.WhatIsSent(), box.Text);
+        Assert.IsTrue(box.IsReadOnly && box.Focusable, "The text cannot be read by keyboard.");
+        ScrollViewer scroller = box.GetVisualDescendants().OfType<ScrollViewer>().First();
+        Assert.IsGreaterThan(scroller.Viewport.Height, scroller.Extent.Height, "A long text does not scroll in its box.");
+        Assert.AreEqual("What will be sent", AutomationProperties.GetName(box));
+        Assert.AreEqual("Don't ask again before Read Decision Letter sends to api.anthropic.com", AutomationProperties.GetName(shown.Named<CheckBox>("DontAskBox")));
+        Button cancel = shown.Named<Button>("CancelSendButton");
+        Assert.AreSame(cancel, shown.Focused());
+        Assert.AreEqual(shown.Machine.Asked!.Intro, AutomationProperties.GetHelpText(cancel), "The keyboard's first place does not say who is sent to.");
+        Assert.AreEqual("Send", AutomationProperties.GetName(shown.Named<Button>("SendButton")));
+        Assert.IsEmpty(shown.CutAtTheSide(), string.Join("; ", shown.CutAtTheSide()));
+
+        shown.Press(Key.Enter);
+        shown.Settle();
+        Assert.AreEqual((StageStep.Input, 0, "Nothing was sent."), (shown.Machine.Step, shown.Adapter.RunCalls, shown.Named<TextBlock>("StageStatus").Text));
+
+        Ask();
+        shown.Window.KeyPress(Key.S, RawInputModifiers.Alt, PhysicalKey.S, "s");
+        shown.Settle();
+        Assert.AreEqual(StageStep.Running, shown.Machine.Step, "Alt+S did not press Send.");
+        _ = shown.Adapter.NextRun();
+        shown.Press(Key.Escape);
+        shown.Settle();
+
+        Ask();
+        box.Focus();
+        shown.Press(Key.Enter);
+        shown.Settle();
+        Assert.AreEqual(StageStep.Running, shown.Machine.Step, "Enter on the text did not press Send.");
+        return true;
+    });
+
     // The first input, Stop, the first row that can be used; Apply after a
     // failed apply; and nowhere when the keyboard is elsewhere.
     [TestMethod]

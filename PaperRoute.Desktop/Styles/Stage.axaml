@@ -133,4 +133,21 @@
     <Setter Property="Width" Value="190" />
   </Style>
 
+  <!-- Read Author Instructions and Before Sending (#422, build 7, ASSISTBASE): the text to read before Send, the box to paste in, and a label whose underlined letter goes to its box. -->
+  <Style Selector="TextBox.stage-sent">
+    <Setter Property="MaxHeight" Value="190" />
+  </Style>
+  <Style Selector="TextBox.stage-paste">
+    <Setter Property="MinHeight" Value="150" />
+    <Setter Property="MaxHeight" Value="240" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+  </Style>
+  <Style Selector="Label.stage-key-label">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+
 </Styles>

@@ -123,7 +123,7 @@ The [privacy policy](https://github.com/JUhalt/PaperRoute-Tracker/blob/master/PR
 
 ### AI assistant
 
-You can turn on the optional AI assistant, choose where it runs, add its key, and test the connection before you save. It is off until you turn it on. In this Preview the assistant's own commands are still to come; these settings are the ones PaperRoute 1.0 uses too.
+You can turn on the optional AI assistant, choose where it runs, add its key, and test the connection before you save. It is off until you turn it on. [AI assistant](assistant.md) says what its commands do and what they send. PaperRoute 1.0 uses the same settings.
 
 1. Check **Turn on the AI assistant**. The line under it says what that means: each window shows what it will send before sending, and nothing changes until you accept a suggestion.
 2. Choose where it runs:

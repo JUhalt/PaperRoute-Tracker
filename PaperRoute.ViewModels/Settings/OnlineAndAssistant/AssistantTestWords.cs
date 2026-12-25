@@ -50,8 +50,9 @@ internal static class AssistantTestWords
         return SettingsWords.Here(Describe(ex, connection));
     }
 
-    // Describe (:205-251) with no ending: a test changes nothing.
-    private static string Describe(Exception ex, AssistantConnection connection)
+    // Describe (:205-251) with no ending: a test changes nothing. A panel's
+    // failed request ends it with its own (Online/AssistantWords, ASSISTBASE).
+    internal static string Describe(Exception ex, AssistantConnection connection)
     {
         bool claude = connection.Provider == AssistantProvider.Claude;
         string name = claude ? "Claude" : "The server";

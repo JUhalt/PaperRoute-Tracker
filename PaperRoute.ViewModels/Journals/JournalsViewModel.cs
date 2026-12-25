@@ -121,6 +121,13 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
         Editor.PropertyChanged += OnEditorChanged;
+        Editor.Requirements.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(RequirementsEditor.Open))
+            {
+                ReadReadInstructions();
+            }
+        };
         Editor.Requirements.Ask = question => services.Interactions.Dialogs.AskAsync(question);
         Editor.Metrics.Open = LaunchAsync;
         SaveToolTip = "Save the journal (" + services.ShortcutNames.Save + ")";
@@ -271,7 +278,15 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
             return ValueTask.FromResult(true);
         }
 
-        ShowUnsaved(UnsavedNotice);
+        if (Stage.IsOpen)
+        {
+            ShowCloseThePanelFirst();
+        }
+        else
+        {
+            ShowUnsaved(UnsavedNotice);
+        }
+
         return ValueTask.FromResult(false);
     }
 

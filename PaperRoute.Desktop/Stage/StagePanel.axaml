@@ -70,6 +70,12 @@
                  Text="{Binding Texts.Title}"
                  AutomationProperties.AutomationId="Stage.Heading"
                  AutomationProperties.HeadingLevel="2" />
+      <!-- Before Sending's own heading; its first sentence, who is sent to, is the panel's line under it. -->
+      <TextBlock x:Name="ConsentHeading" Classes="stage-label"
+                 Text="{x:Static st:BeforeSending.Heading}"
+                 IsVisible="{Binding IsConsent}"
+                 AutomationProperties.AutomationId="Stage.ConsentHeading"
+                 AutomationProperties.HeadingLevel="3" />
       <TextBlock x:Name="StageLead" Classes="stage-text"
                  Text="{Binding Lead}"
                  IsVisible="{Binding Lead, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -116,25 +122,30 @@
         </WrapPanel>
       </StackPanel>
 
-      <!-- Before Sending, for a feature that asks first: the keyboard starts on Cancel. -->
+      <!-- Before Sending, for a feature that asks first: the whole text, the terms, and the keyboard on Cancel, whose help names who is sent to. -->
       <StackPanel x:Name="ConsentPart" Classes="stage-part" IsVisible="{Binding IsConsent}">
-        <TextBlock Classes="stage-label" Text="Before sending" />
-        <TextBox x:Name="ConsentBox" Classes="stage-text-box" IsReadOnly="True" TextWrapping="Wrap"
-                 Text="{Binding WhatIsSent, Mode=OneWay}"
-                 AutomationProperties.Name="What will be sent"
+        <TextBox x:Name="ConsentBox" Classes="stage-text-box stage-sent" IsReadOnly="True" TextWrapping="Wrap"
+                 Text="{Binding Asked.SentText, Mode=OneWay, FallbackValue=''}"
+                 AutomationProperties.Name="{x:Static st:BeforeSending.BoxName}"
                  AutomationProperties.AutomationId="Stage.Consent" />
+        <TextBlock x:Name="ConsentNote" Classes="stage-meta"
+                   Text="{Binding Asked.Note, FallbackValue=''}" />
         <CheckBox x:Name="DontAskBox" Classes="use"
-                  Content="Don't ask again"
                   IsChecked="{Binding DontAskAgain, Mode=TwoWay}"
-                  AutomationProperties.AutomationId="Stage.DontAskAgain" />
+                  AutomationProperties.Name="{Binding Asked.RememberText, FallbackValue=''}"
+                  AutomationProperties.AutomationId="Stage.DontAskAgain">
+          <TextBlock Classes="stage-row-text" Text="{Binding Asked.RememberText, FallbackValue=''}" />
+        </CheckBox>
         <WrapPanel Classes="stage-buttons">
           <Button x:Name="CancelSendButton"
-                  Content="Cancel"
+                  Content="{x:Static st:BeforeSending.CancelText}"
                   Command="{Binding CancelBeforeSendingCommand}"
+                  AutomationProperties.HelpText="{Binding Asked.Intro, FallbackValue=''}"
                   AutomationProperties.AutomationId="Stage.CancelSend" />
           <Button x:Name="SendButton" Classes="primary"
-                  Content="Send"
+                  Content="{x:Static st:BeforeSending.SendText}"
                   Command="{Binding SendCommand}"
+                  AutomationProperties.Name="Send"
                   AutomationProperties.AutomationId="Stage.Send" />
         </WrapPanel>
       </StackPanel>
@@ -234,6 +245,7 @@
                   Content="{Binding Texts.BackLabel}"
                   Command="{Binding BackCommand}"
                   IsVisible="{Binding CanGoBack}"
+                  AutomationProperties.Name="{Binding Texts.BackName}"
                   AutomationProperties.AutomationId="Stage.Back" />
           <Button x:Name="CloseReviewButton"
                   Content="{Binding CloseLabel}"

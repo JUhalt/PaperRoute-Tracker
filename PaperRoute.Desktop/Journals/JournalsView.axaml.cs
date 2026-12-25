@@ -314,7 +314,14 @@ public partial class JournalsView : UserControl, IKeyboardReturn
             }
 
             UpdateLayout();
-            Control next = LookUpFacts is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } ? LookUpFacts
+
+            // After Read Author Instructions, the first requirement it added,
+            // as the checklist selected it (JournalEditForm.vb:917); else the
+            // button (ASSISTBASE).
+            Button opener = e.OpenedBy == JournalsViewModel.ReadInstructionsId ? ReadAuthorInstructions : LookUpFacts;
+            Button? added = opener == ReadAuthorInstructions && _page?.FirstAdded is { } first ? Named<Button>(RequirementList, first, "EditRequirement") : null;
+            Control next = added is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } ? added
+                : opener is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } ? opener
                 : JournalList.SelectedItem is { } journal && JournalList.ContainerFromItem(journal) is { } row ? row
                 : AddJournal;
             next.BringIntoView();
