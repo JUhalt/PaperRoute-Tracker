@@ -49,7 +49,8 @@ namespace PaperRoute.Desktop.Shell;
 //
 // An item that cannot run now is greyed: with no main window showing a shell
 // (a start-up window, the failure window), while a window the main window
-// owns is open over it (a question, Delete), and while the window is held.
+// owns is open over it (a question, Delete), while the window is held, and
+// while the recovery panel covers it.
 // The items ask again whenever a window opens or closes and whenever macOS
 // is about to show the menu or to match a key against it.
 //
@@ -108,9 +109,10 @@ public static class AppMenu
     // The shell the application menu's items act on: the main window's, while
     // that window can take a command. None before the main window (a start-up
     // window), while a window it owns is open over it, and while it is held
-    // (library work, an update installing).
+    // (library work, an update installing) or the recovery panel covers it:
+    // a page opened then would open behind the panel.
     public static ShellViewModel? ShellOf(Window? mainWindow) =>
-        mainWindow is { DataContext: ShellViewModel { IsWindowHeld: false } shell } && mainWindow.OwnedWindows.Count == 0 ? shell : null;
+        mainWindow is { DataContext: ShellViewModel { IsWindowHeld: false, ShowsRecoveryPanel: false } shell } && mainWindow.OwnedWindows.Count == 0 ? shell : null;
 
     // An item added to the menu after its own three, as the toolkit adds its
     // items: its Hide Others with Option-Command-Q is given Option-Command-H.

@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ManuscriptPipeline.Models;
 using ManuscriptPipeline.Services;
+using PaperRoute.Desktop.Shell;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.Desktop.Tests.Legibility;
@@ -447,6 +448,90 @@ public sealed class RecoveryPanelWindowTests : StorageCheckedTests
 
         CollectionAssert.AreEqual(whole, File.ReadAllBytes(folder.AuthorsFile), "The file in use changed.");
     }
+
+    // The window's keys and the Mac's menu bar share one hold
+    // (MainWindow.Held): while the panel shows, and while library work runs,
+    // none of the window's keys, none of the bar's items that run a command
+    // of the shell and none of the application menu's (AppMenu.ShellOf) can
+    // run, and the bar's are greyed. All come back when the panel is closed,
+    // without the bar being opened first. The Mac's bar is asked for,
+    // whatever system the test runs on.
+    [TestMethod]
+    [DataRow(true, DisplayName = "the recovery panel")]
+    [DataRow(false, DisplayName = "library work")]
+    public void TheKeysAndTheMacMenuBarAreHeld(bool byThePanel)
+    {
+        Headless.Run(() =>
+        {
+            MemorySession session = Writable();
+            (MainWindow window, ShellViewModel shell) = Show(session);
+            window.GiveMenuBar(onMac: true);
+            MacMenuBar bar = window.MenuBar ?? throw new AssertFailedException("The window has no bar.");
+            string[] keys = KeysOn(window);
+            string[] items = ItemsOn(bar);
+            string[] plain = ItemsPlain(bar);
+            Assert.IsNotEmpty(keys, "No key acts before.");
+            Assert.IsNotEmpty(items, "No item of the bar acts before.");
+            CollectionAssert.AreEqual(items, plain, "The bar's items do not show what they can do.");
+            Assert.AreSame(shell, AppMenu.ShellOf(window));
+
+            object? page = shell.CurrentPage;
+            bool collapsed = shell.IsRailCollapsed;
+            if (byThePanel)
+            {
+                shell.ShowFailure(UnreadLibrary(), endsTheWindow: false);
+            }
+            else
+            {
+                session.SetWorking(true);
+            }
+
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsEmpty(KeysOn(window), "Keys act: " + string.Join(", ", KeysOn(window)));
+            Assert.IsEmpty(ItemsOn(bar), "Items of the menu bar act: " + string.Join(", ", ItemsOn(bar)));
+            Assert.IsEmpty(ItemsPlain(bar), "Items of the menu bar are not greyed: " + string.Join(", ", ItemsPlain(bar)));
+            Assert.IsNull(AppMenu.ShellOf(window), "Settings and About of the application menu act.");
+            foreach (MacMenuEntry entry in bar.Entries.Where(entry => entry.Own is not null))
+            {
+                entry.Item.Command!.Execute(null);
+            }
+
+            Dispatcher.UIThread.RunJobs();
+            Assert.AreSame(page, shell.CurrentPage, "An item of the bar changed the page.");
+            Assert.AreEqual(collapsed, shell.IsRailCollapsed, "An item of the bar changed the rail.");
+
+            if (byThePanel)
+            {
+                Click(Part<Button>(window, "CloseButton"));
+                Assert.IsNull(window.RecoveryPanel, "Close did not take the panel away.");
+            }
+            else
+            {
+                session.SetWorking(false);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            CollectionAssert.AreEqual(keys, KeysOn(window), "The keys did not all come back.");
+            CollectionAssert.AreEqual(items, ItemsOn(bar), "The bar's items did not all come back.");
+            CollectionAssert.AreEqual(plain, ItemsPlain(bar), "Items of the bar stayed greyed.");
+            Assert.AreSame(shell, AppMenu.ShellOf(window));
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            return true;
+        });
+    }
+
+    // The window's keys that can run now.
+    private static string[] KeysOn(MainWindow window) =>
+        [.. window.KeyBindings.Where(binding => binding.Command?.CanExecute(binding.CommandParameter) == true).Select(binding => binding.Gesture?.ToString() ?? "(no key)")];
+
+    // The bar's items for a command of the shell: those that can run now, and
+    // those the menu shows as able to.
+    private static string[] ItemsOn(MacMenuBar bar) =>
+        [.. bar.Entries.Where(entry => entry.Own is not null && entry.Item.Command!.CanExecute(null)).Select(entry => entry.Menu + ": " + entry.Item.Header)];
+
+    private static string[] ItemsPlain(MacMenuBar bar) =>
+        [.. bar.Entries.Where(entry => entry.Own is not null && entry.Item.IsEnabled).Select(entry => entry.Menu + ": " + entry.Item.Header)];
 
     // The panel in Light and in Dark, with both offers, as it shows.
     [TestMethod]
