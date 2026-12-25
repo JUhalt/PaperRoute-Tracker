@@ -56,7 +56,7 @@
                 Command="{Binding OpenPageCommand}" CommandParameter="{x:Static shell:PageKey.Library}"
                 AutomationProperties.HelpText="Start by importing: ORCID works" />
         <Button x:Name="WelcomeBibliography" Classes="quiet compact" Margin="0,0,8,6" Content="BibTeX or RIS"
-                Command="{Binding OpenPageCommand}" CommandParameter="{x:Static shell:PageKey.ImportExport}"
+                Command="{Binding ImportBibliographyCommand}"
                 AutomationProperties.HelpText="Start by importing: BibTeX or RIS" />
         <Button x:Name="WelcomeSpreadsheet" Classes="quiet compact" Margin="0,0,8,6" Content="Spreadsheet"
                 Command="{Binding OpenPageCommand}" CommandParameter="{x:Static shell:PageKey.ImportExport}"

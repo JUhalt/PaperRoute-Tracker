@@ -250,6 +250,9 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Stage/FillBlanks", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.FillBlanksSurfaces.Before) { State = "before", Height = 840 },
         new TargetSurface("Stage/FillBlanks", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.FillBlanksSurfaces.Review) { State = "review", Height = 840 },
 
+        // (build 19, IMPORTBIB) Import BibTeX / RIS on Import & Export: the review of a file's records, a likely duplicate among them.
+        new TargetSurface("Stage/ImportReview", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.ImportBibliographySurfaces.Review) { State = "review", Height = 840 },
+
         // == Settings (#435): Page/Settings/... ==
         // The Settings page on each tab built: General, and Attention &
         // reminders (#375), at the main window's own height.

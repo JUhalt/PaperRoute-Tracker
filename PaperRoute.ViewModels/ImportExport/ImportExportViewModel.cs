@@ -128,8 +128,8 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
                 // == Import Spreadsheet (#434, the spreadsheet import) ==
                 ImportExportRow.Later("Import Spreadsheet...", "A PaperRoute template, a legacy tracker, or any workbook through column mapping. You see a preview, including likely duplicates, before anything is added.", "ImportExport.ImportSpreadsheet", "#434"),
 
-                // == Import BibTeX / RIS, a Stage opener (#422) ==
-                ImportExportRow.Later("Import BibTeX / RIS...", "Records from a reference manager. You review each record first; likely duplicates start unchecked.", "ImportExport.ImportBibliography", "#422"),
+                // == Import BibTeX / RIS, a Stage opener (#434, build 19, IMPORTBIB) ==
+                ImportBibliographyRow,
 
                 // == ORCID Works, a Stage opener (#422) ==
                 ImportExportRow.Later("ORCID Works...", "Public works from an author's ORCID record, reviewed before anything is added. Opens Library > Authors & Affiliations: select the author, then choose ORCID...", "ImportExport.OrcidWorks", "#422"),
@@ -505,5 +505,6 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
         AddManuscriptCommand.NotifyCanExecuteChanged();
         ReadExports(busy);
         ReadFillBlanks();
+        ReadImportBibliography();
     }
 }
