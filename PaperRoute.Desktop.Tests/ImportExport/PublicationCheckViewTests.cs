@@ -382,7 +382,7 @@ public sealed class PublicationCheckViewTests : StorageCheckedTests
             Manuscript retrieval = session.Manuscripts.Single(item => item.Title == Retrieval);
             marked = retrieval.Id;
             using PageWindow window = PageWindow.Show(session, marked, ThemeVariant.Light, 1280, 840);
-            Navigator navigator = window.Board.Shell.Navigator;
+            INavigator navigator = window.Board.Shell.Navigator;
             Assert.AreEqual(PaperStage.Revision, window.Page.Copy.Working.CurrentStage);
             var checks = (ImportExportViewModel)navigator.KeptPage(PageKey.ImportExport)!;
             FakePublications source = PublicationCheckSurfaces.Source(session);
