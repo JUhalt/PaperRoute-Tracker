@@ -60,10 +60,21 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
 
     public const int AuthorsView = 1;
 
+    // == ORCID Works... and the welcome's ORCID works (#430, build 15, LIBORCID) ==
+    // A request's Section that opens the page on Authors & Affiliations, and
+    // the line shown with it (Form1.Welcome.vb:247).
+    public const string AuthorsSection = "Authors";
+
+    public const string OrcidWorksLine = "Select an author, then choose ORCID... to review and import their public works.";
+
+    // The page's request for it.
+    public static PageRequest OrcidWorksRequest { get; } = new(PageKey.Library, Section: AuthorsSection);
+
     private readonly ILibrarySession _session;
     private readonly INavigator _navigator;
     private readonly LibraryBusy _busy;
     private readonly IDebouncer _filterWait;
+    private readonly IInteractions _interactions;
 
     // Whether the page listens to the library: while it is shown only, so a
     // hidden page holds no handler (IPage.Hidden).
@@ -121,6 +132,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
         AuthorsTab = new LibraryTabViewModel("Authors", AuthorsTabName);
         Views = [ManuscriptsTab, AuthorsTab];
         Columns = [.. LibraryColumns.All.Select(column => new LibraryColumnViewModel(column))];
+        _interactions = services.Interactions;
         Authors = new AuthorsAffiliationsViewModel(services);
         Authors.PropertyChanged += OnAuthorsChanged;
         Authors.CanSaveChanged += (_, _) => CanSaveChanged?.Invoke(this, EventArgs.Empty);
@@ -180,6 +192,15 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
         }
 
         BeginVisit();
+
+        // == ORCID Works... and the welcome's ORCID works (#430, build 15, LIBORCID) ==
+        // Today's OpenOrcidWorks (Form1.Welcome.vb:241-250): the Library on
+        // its Authors & Affiliations view, and the line that says what to do.
+        if (request.Section == AuthorsSection)
+        {
+            SelectedViewIndex = AuthorsView;
+            _interactions.Notice(OrcidWorksLine);
+        }
     }
 
     // Leaving the page stops the filter's wait (LeaveCurrentPage,
@@ -282,7 +303,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
     // Affiliations view holds unsaved edits keeps that view as it is.
     private void BeginVisit()
     {
-        if (Authors.HoldsEdits && IsAuthorsView)
+        if ((Authors.HoldsEdits || Authors.Stage.IsOpen) && IsAuthorsView)
         {
             Authors.Shown();
             return;
