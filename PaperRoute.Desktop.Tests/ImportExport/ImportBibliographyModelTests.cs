@@ -134,6 +134,53 @@ public sealed class ImportBibliographyModelTests
         Assert.AreEqual(LibrarySaveReport.SavingText, harness.Log.Last);
     }
 
+    // The chip pressed again while a review waits on the page: no file is
+    // asked for that would be dropped unsaid; the review shows as it was
+    // left, and the window's line says why.
+    [TestMethod]
+    public void TheChipLeadsBackToAReviewThatWaits()
+    {
+        using MemorySession session = ImportBibliographyHarness.Library();
+        var harness = new ImportBibliographyHarness(session);
+        StageViewModel panel = harness.OpenToReview();
+        panel.Review!.Rows[0].IsChecked = false;
+        Assert.IsTrue(harness.Navigator.GoAsync(new PageRequest(PageKey.Board)).GetAwaiter().GetResult());
+        harness.Dialogs.Chosen = "another.ris";
+        harness.Press(((BoardViewModel)harness.Navigator.CurrentPage!).ImportBibliographyCommand);
+
+        Assert.AreSame(harness.Page, harness.Navigator.CurrentPage);
+        Assert.AreEqual(1, harness.Dialogs.Asked, "A file was asked for that the page could not take.");
+        Assert.AreEqual("Import BibTeX is still open on this page. Finish it or close it before you choose another file.", harness.Log.Last);
+        Assert.AreSame(panel, harness.Panel, "The review that waited is gone.");
+        Assert.AreEqual(StageStep.Review, panel.Step);
+        Assert.IsFalse(panel.Review.Rows[0].IsChecked, "The choice was lost.");
+
+        // Closed, the page takes the other file.
+        harness.Press(panel.CloseCommand);
+        Assert.AreEqual("Import RIS", harness.OpenToReview().Texts.Title);
+    }
+
+    // Not every system's picker holds the window: a panel that began to run
+    // meanwhile stays, and the file is not dropped unsaid.
+    [TestMethod]
+    public void APanelThatBeganWhileThePickerWasOpenStays()
+    {
+        using MemorySession session = ImportBibliographyHarness.Library();
+        var harness = new ImportBibliographyHarness(session);
+        harness.Dialogs.WhileOpen = () =>
+        {
+            var other = new ViewModels.Stage.Adapters.ImportReviewStage(
+                session,
+                new BibliographyImportSource("first.ris", _ => ImportSamples.Ris),
+                new ViewModels.Stage.Doors.LibraryImportDoor(session));
+            Assert.IsTrue(harness.Page.Stage.Open(other, "other"));
+            harness.Panel.RunCommand.Execute(null);
+        };
+        harness.Press(harness.Page.ImportBibliographyCommand);
+        Assert.AreEqual("Import RIS", harness.Panel.Texts.Title);
+        Assert.AreEqual(ImportExportViewModel.StillOpen("Import RIS"), harness.Log.Last);
+    }
+
     // The welcome's chip (Form1.Welcome.vb:126): the page, then the same
     // command; on a library that cannot be saved, the page alone, whose row
     // says why.
