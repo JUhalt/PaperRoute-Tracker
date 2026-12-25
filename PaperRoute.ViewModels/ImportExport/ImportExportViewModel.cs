@@ -120,6 +120,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
         AddManuscriptRow = new ImportExportRow(AddManuscriptText, AddManuscriptDescription, "ImportExport.AddManuscript", AddManuscriptCommand);
         CreateExportRows();
         CreateFillBlanks();
+        CreatePublicationCheck(); // PUBCHECK (#422, build 7)
 
         List<ImportExportSection> sections =
         [
@@ -153,7 +154,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
             new(KeepRecordsCurrent,
             [
                 // == Check for Publications and Fill Blanks from Crossref, Stage openers (#422) ==
-                ImportExportRow.Later("Check for Publications...", "Asks Crossref, and your ORCID record if you like, whether manuscripts you are tracking have been published. Only when you ask; nothing changes until you choose Mark Published.", "ImportExport.CheckForPublications", "#422"),
+                PublicationCheckRow, // PUBCHECK (#422, build 7)
                 FillBlanksRow,
             ]),
         ];
@@ -201,10 +202,12 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
             _services.Session.LibraryChanged += OnLibraryChanged;
             _services.Busy.PropertyChanged += OnBusyChanged;
             _services.Online.Changed += OnOnlineChanged;
+            _services.Online.Changed += OnOnlineChangedForPublicationCheck; // PUBCHECK (#422, build 7)
         }
 
         ReadLibrary();
         ReadFillBlanksPanel();
+        ShowPublicationCheckPanel(); // PUBCHECK (#422, build 7)
         Stage.Shown();
     }
 
@@ -216,6 +219,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
             _services.Session.LibraryChanged -= OnLibraryChanged;
             _services.Busy.PropertyChanged -= OnBusyChanged;
             _services.Online.Changed -= OnOnlineChanged;
+            _services.Online.Changed -= OnOnlineChangedForPublicationCheck; // PUBCHECK (#422, build 7)
         }
 
         // A Stage panel stays as it is: its run goes on (StageSlot).
@@ -474,6 +478,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
         ReadLibrary();
         ExportPanel?.LibraryChanged();
         ReadFillBlanksPanel();
+        ReadPublicationCheckPanel(); // PUBCHECK (#422, build 7)
     }
 
     private void OnBusyChanged(object? sender, PropertyChangedEventArgs e)
@@ -505,5 +510,6 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
         AddManuscriptCommand.NotifyCanExecuteChanged();
         ReadExports(busy);
         ReadFillBlanks();
+        ReadPublicationCheck(); // PUBCHECK (#422, build 7)
     }
 }

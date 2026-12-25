@@ -1,9 +1,11 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Platform;
 using PaperRoute.Desktop.Shell;
 using PaperRoute.ViewModels.ImportExport;
 using PaperRoute.ViewModels.Stage;
@@ -50,6 +52,24 @@ public partial class ImportExportView : UserControl, IKeyboardReturn
             page.ExportPanelClosed += OnExportPanelClosed;
             page.Stage.PropertyChanged += OnStageChanged;
             page.Stage.Closed += OnStageClosed;
+        }
+
+        GiveLauncher();
+    }
+
+    // PUBCHECK (#422, build 7): Review Match opens a match's page in the
+    // person's browser from this window; a launcher a test gave is kept.
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        GiveLauncher();
+    }
+
+    private void GiveLauncher()
+    {
+        if (_page is { Platform: null } page && TopLevel.GetTopLevel(this) is { } topLevel)
+        {
+            page.Platform = new AvaloniaPlatformActions(topLevel);
         }
     }
 

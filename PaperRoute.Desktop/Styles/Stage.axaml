@@ -128,4 +128,9 @@
     <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
   </Style>
 
+  <!-- Check for Publications (#422, build 7, PUBCHECK): the ORCID iD's box, today's 190 px (PublicationCheckForm.vb:197). -->
+  <Style Selector="TextBox.stage-id-box">
+    <Setter Property="Width" Value="190" />
+  </Style>
+
 </Styles>
