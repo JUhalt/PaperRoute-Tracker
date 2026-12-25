@@ -937,19 +937,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # REPORT-ONLY until the maintainer has read its first runs: the Board trial
-  # and the core on macOS (build 24, #439). Nothing had been built or run on
-  # macOS before this job, so its first runs show what differs there.
+  # The Board trial and the core on macOS (build 24, #439).
   #
-  # How it never fails a pull request: every step has continue-on-error: true,
-  # so a step that fails, or runs out of its own time limit (timeout-minutes),
-  # is marked in the summary file as "did not work" and the job still ends
-  # green. The steps' limits add up to less than the job's, so a hang is caught
-  # by a step's limit and the summary and the upload still run. Problems are
-  # written as warnings, never as errors. No other job needs this one, and it
-  # must not be made a required check, so a macOS failure can never block a
-  # merge. When the first runs have been read, the maintainer decides which
-  # steps start to judge, as the Linux trial job does now.
+  # What it judges: the build, the core tests and the interface tests. Every
+  # test must have run and passed; a run that was cut off counts as failed,
+  # which a green job used to hide. The judging is the job's last step, so the
+  # summary and the results are kept whatever it says.
+  #
+  # Every other step only reports: each has continue-on-error: true, so a step
+  # that fails, or runs out of its own time limit (timeout-minutes), is marked
+  # in the summary file as "did not work" and its problems are written as
+  # warnings. The steps' limits add up to less than the job's, so a hang is
+  # caught by a step's limit and the summary, the upload and the judging still
+  # run.
   #
   # Two machines, both standard GitHub-hosted runners, free for public
   # repositories (docs.github.com, "GitHub-hosted runners", read 2026-11-27):
@@ -960,7 +960,7 @@ jobs:
   trial-macos:
     name: Avalonia Board trial (macOS, ${{ matrix.machine }})
     runs-on: ${{ matrix.runner }}
-    # More than the steps' limits added up (357 minutes), so that a step that
+    # More than the steps' limits added up (359 minutes), so that a step that
     # runs out of time is recorded and the job goes on to its summary. 360 is
     # the most a GitHub-hosted runner allows.
     timeout-minutes: 360
@@ -1044,8 +1044,9 @@ jobs:
         timeout-minutes: 10
         run: dotnet build PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj --configuration Release
 
-      # Counted, never judged here: passed, failed, skipped, and the names of
-      # the tests that do not pass, in the job summary and in core-tests.md.
+      # Counted here and judged by the last step: passed, failed, skipped, and
+      # the names of the tests that do not pass, in the job summary and in
+      # core-tests.md.
       # The step is marked "did not work" unless every test passes.
       - name: Run core tests
         id: core_tests
@@ -1059,7 +1060,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           $results = Join-Path $env:OUT 'tests'
-          dotnet test PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj --configuration Release --no-build --blame-hang-timeout 5m `
+          dotnet test PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj --configuration Release --no-build --blame-hang-timeout 5m --blame-hang-dump-type mini `
               --logger 'trx;LogFileName=PaperRoute.Core.Tests.trx' --results-directory $results
           $exitCode = $LASTEXITCODE
           $path = Join-Path $results 'PaperRoute.Core.Tests.trx'
@@ -1095,7 +1096,7 @@ jobs:
           $lines | Set-Content -LiteralPath (Join-Path $env:OUT 'core-tests.md') -Encoding utf8
           $lines | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
           if ($total -lt 1 -or $passed -ne $total -or $exitCode -ne 0) {
-              "::warning title=Core on macOS ($env:MACHINE, report-only)::$($lines[0])"
+              "::warning title=Core on macOS ($env:MACHINE)::$($lines[0])"
               exit 1
           }
           exit 0
@@ -1106,7 +1107,8 @@ jobs:
       # for a suite that grows with every page: 2472 tests took 32 minutes on
       # one, and a run of some more was cut off at 35 without a result. 3122
       # tests take 50 minutes there and took 81 on a slow one. A test that
-      # hangs is stopped after 5 minutes by --blame-hang-timeout.
+      # hangs is stopped after 5 minutes by --blame-hang-timeout. Its dump is a
+      # small one: a full one of 11 GB once kept every result from being kept.
       - name: Run trial tests
         id: trial_tests
         if: steps.build.outcome == 'success'
@@ -1120,7 +1122,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           $results = Join-Path $env:OUT 'tests'
-          dotnet test PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj --configuration Release --no-build --blame-hang-timeout 5m `
+          dotnet test PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj --configuration Release --no-build --blame-hang-timeout 5m --blame-hang-dump-type mini `
               --filter 'TestCategory!=Manual' `
               --logger 'trx;LogFileName=PaperRoute.Desktop.Tests.trx' --results-directory $results
           $exitCode = $LASTEXITCODE
@@ -1157,7 +1159,7 @@ jobs:
           $lines | Set-Content -LiteralPath (Join-Path $env:OUT 'trial-tests.md') -Encoding utf8
           $lines | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
           if ($total -lt 1 -or $passed -ne $total -or $exitCode -ne 0) {
-              "::warning title=Board trial on macOS ($env:MACHINE, report-only)::$($lines[0])"
+              "::warning title=Interface tests on macOS ($env:MACHINE)::$($lines[0])"
               exit 1
           }
           exit 0
@@ -1611,7 +1613,7 @@ jobs:
           $lines = [System.Collections.Generic.List[string]]::new()
           $lines.Add("## The Board trial on macOS: $env:MACHINE ($env:RUNNER_LABEL, $env:RID)")
           $lines.Add('')
-          $lines.Add('Report-only: no step here fails the job or a pull request.')
+          $lines.Add('The build, the core tests and the interface tests are judged by the job''s last step; the other steps only report.')
           $lines.Add('')
           $lines.Add('| Step | Result |')
           $lines.Add('|---|---|')
@@ -1644,8 +1646,30 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # REPORT-ONLY until it has passed three runs in a row; then it is proposed
-  # to the maintainer as a required check (start-up design K2, build 6, #421).
+      # Last, so that everything above is kept whatever it says. A step that
+      # was skipped or cancelled did not succeed either.
+      - name: Judge the build and the tests
+        if: always()
+        timeout-minutes: 2
+        shell: pwsh
+        env:
+          STEP_OUTCOMES: |
+            Build the trial's solution|${{ steps.build.outcome }}
+            Build the core tests|${{ steps.core_build.outcome }}
+            Core tests|${{ steps.core_tests.outcome }}
+            Interface tests|${{ steps.trial_tests.outcome }}
+        run: |
+          $bad = @($env:STEP_OUTCOMES -split "`n" | Where-Object { $_.Trim() } | ForEach-Object {
+              $name, $outcome = $_.Trim() -split '\|', 2
+              if ($outcome -cne 'success') { "$name ($(if ($outcome) { $outcome } else { 'not reached' }))" }
+          })
+          if ($bad.Count -gt 0) {
+              Write-Host "::error title=${env:GITHUB_JOB}::Did not work: $($bad -join '; '). The summary above names the tests."
+              exit 1
+          }
+          Write-Host 'Everything this job judges worked.'
+
+  # The checks of start-up design K2 (build 6, #421), judged by the last step.
   # The Linux key store against a real Secret Service: libsecret's calls, the
   # availability probe's answers with no session bus and with a bus that has
   # no keyring, and a throwaway GNOME Keyring in which a secret is stored,
@@ -1657,12 +1681,12 @@ jobs:
   # the NuGet restore and the pinned actions, Ubuntu's own packages from the
   # runner image's archive are the only downloads.
   #
-  # It never fails a pull request, as the macOS jobs do not: every step has
-  # continue-on-error: true and its own time limit, a failure is written as a
-  # warning and as "did not work" in the summary, and the job ends green. No
-  # other job needs it, and it is not a required check.
+  # Every step has continue-on-error: true and its own time limit, and a
+  # failure is written as a warning and as "did not work" in the summary, so
+  # the results are kept whatever happens; the last step then judges. No other
+  # job needs it, and it is not a required check.
   keys-linux:
-    name: Keys on Linux (Secret Service, report-only)
+    name: Keys on Linux (Secret Service)
     runs-on: ubuntu-latest
     # More than the steps' limits added up (80 minutes), so a step that runs
     # out of time is recorded and the job goes on to its summary.
@@ -1759,7 +1783,7 @@ jobs:
           $lines = [System.Collections.Generic.List[string]]::new()
           $lines.Add('## Keys on Linux: the Secret Service')
           $lines.Add('')
-          $lines.Add('Report-only: no step here fails the job or a pull request.')
+          $lines.Add('The build and the three checks of the key store are judged by the job''s last step.')
           $lines.Add('')
           $lines.Add('| Step | Result |')
           $lines.Add('|---|---|')
@@ -1795,6 +1819,29 @@ jobs:
             !TestResults/keys-linux/keyring/
           if-no-files-found: ignore
           retention-days: 14
+
+      # Last, so that everything above is kept whatever it says. A step that
+      # was skipped or cancelled did not succeed either.
+      - name: Judge the key store
+        if: always()
+        timeout-minutes: 2
+        shell: pwsh
+        env:
+          STEP_OUTCOMES: |
+            Build Release|${{ steps.build.outcome }}
+            No session bus|${{ steps.no_bus.outcome }}
+            A session bus without a keyring|${{ steps.no_provider.outcome }}
+            A throwaway keyring|${{ steps.keyring.outcome }}
+        run: |
+          $bad = @($env:STEP_OUTCOMES -split "`n" | Where-Object { $_.Trim() } | ForEach-Object {
+              $name, $outcome = $_.Trim() -split '\|', 2
+              if ($outcome -cne 'success') { "$name ($(if ($outcome) { $outcome } else { 'not reached' }))" }
+          })
+          if ($bad.Count -gt 0) {
+              Write-Host "::error title=${env:GITHUB_JOB}::Did not work: $($bad -join '; '). The summary above names the tests."
+              exit 1
+          }
+          Write-Host 'Everything this job judges worked.'
 
   # The new app where only OpenSSL 4 is installed (#509). In the hands-on
   # pass of November 28, 2026, in a stock Ubuntu 26.10 guest, the trial and
