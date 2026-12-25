@@ -350,7 +350,9 @@ public sealed class FindJournalsLookupTests : KeyStoreDoubleTests
         page.OpenFindJournals();
         page.Press(page.Panel.RunCommand);
         page.WaitFor(() => page.Journals.Asked.Count == 1, "The search did not start.");
-        Assert.AreEqual("Searching OpenAlex...", page.Panel.StatusLine);
+
+        // The line comes from the search's own thread, a moment after.
+        page.WaitFor(() => page.Panel.StatusLine == "Searching OpenAlex...", "The panel does not say that it searches.");
 
         page.ChangeGate(settings => settings.WorkOffline = true);
         page.WaitFor(() => page.Panel.Step == StageStep.Input, "The search went on with Work offline on.");
