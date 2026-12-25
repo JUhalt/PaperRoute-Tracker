@@ -390,7 +390,16 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
     // The system's open picker for one file, with 1.0.x's title and four
     // filters in its order (Form1.Bibliography.vb:14-23); null for Cancel and
     // for a file with no local path.
-    public async Task<string?> ChooseBibliographyFileAsync()
+    public Task<string?> ChooseBibliographyFileAsync() =>
+        ChooseFileToImportAsync(ViewModels.ImportExport.BibliographyImportSource.PickerTitle, ViewModels.ImportExport.BibliographyImportSource.PickerTypes);
+
+    // == Import Spreadsheet: its open picker (#434, build 19, IMPORTSHEET) ==
+
+    // As above, with 1.0.x's title and two filters (Form1.vb, ImportExcelHistory).
+    public Task<string?> ChooseSpreadsheetFileAsync() =>
+        ChooseFileToImportAsync(ViewModels.ImportExport.SpreadsheetImportSource.PickerTitle, ViewModels.ImportExport.SpreadsheetImportSource.PickerTypes);
+
+    private async Task<string?> ChooseFileToImportAsync(string title, IReadOnlyList<(string Name, IReadOnlyList<string> Patterns)> types)
     {
         if (!Owner.IsVisible)
         {
@@ -399,11 +408,11 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
 
         IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await KeyboardReturn.Of(Owner).OpenFilesAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
         {
-            Title = ViewModels.ImportExport.BibliographyImportSource.PickerTitle,
+            Title = title,
             AllowMultiple = false,
             FileTypeFilter =
             [
-                .. ViewModels.ImportExport.BibliographyImportSource.PickerTypes.Select(type =>
+                .. types.Select(type =>
                     new Avalonia.Platform.Storage.FilePickerFileType(type.Name) { Patterns = [.. type.Patterns] }),
             ],
         });

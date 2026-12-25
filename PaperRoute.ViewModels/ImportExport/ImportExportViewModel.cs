@@ -126,8 +126,8 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
         [
             new(BringWorkIn,
             [
-                // == Import Spreadsheet (#434, the spreadsheet import) ==
-                ImportExportRow.Later("Import Spreadsheet...", "A PaperRoute template, a legacy tracker, or any workbook through column mapping. You see a preview, including likely duplicates, before anything is added.", "ImportExport.ImportSpreadsheet", "#434"),
+                // == Import Spreadsheet, a Stage opener (#434, build 19, IMPORTSHEET) ==
+                ImportSpreadsheetRow,
 
                 // == Import BibTeX / RIS, a Stage opener (#434, build 19, IMPORTBIB) ==
                 ImportBibliographyRow,
@@ -511,6 +511,7 @@ public sealed partial class ImportExportViewModel : ObservableObject, IPage
         ReadExports(busy);
         ReadFillBlanks();
         ReadImportBibliography();
+        ReadImportSpreadsheet();
         ReadPublicationCheck(); // PUBCHECK (#422, build 7)
     }
 }

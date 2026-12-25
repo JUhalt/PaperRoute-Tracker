@@ -131,7 +131,9 @@ public partial class StagePanel : UserControl
         Control? place = (before, panel.Step) switch
         {
             // Back at the input after Stop, a failure, Before Sending or Back:
-            // Run, to press again; else the first input.
+            // Run, to press again; else the first input. A run that asked for
+            // something first: its input.
+            (not StageStep.Input, StageStep.Input) when panel.AsksForInput => KeyboardPlace,
             (not StageStep.Input, StageStep.Input) => Usable(RunButton) ?? FirstInput() ?? CloseInputButton,
 
             // After an apply that did not hold: Apply again; after a row's
@@ -199,7 +201,7 @@ public partial class StagePanel : UserControl
             (Key.Escape, _) when panel.IsSideRunning => panel.StopCommand,
             (Key.Escape, StageStep.Input or StageStep.Review) => panel.CloseCommand,
             (Key.Enter, _) when !panel.Adapter.HasDefaultButton => null,
-            (Key.Enter, StageStep.Input) => panel.RunCommand,
+            (Key.Enter, StageStep.Input) => panel.Adapter.InputHasDefaultButton ? panel.RunCommand : null,
             (Key.Enter, StageStep.Consent) => panel.SendCommand,
             (Key.Enter, StageStep.Review) => panel.IsApplyShown ? panel.ApplyCommand : panel.CloseCommand,
             _ => null,
