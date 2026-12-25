@@ -119,9 +119,6 @@ public sealed class OrcidImportStage : StageAdapter<string, OrcidProfileSuggesti
     // Today's window has no default button, on purpose (KeyboardAccessTests.vb:43-52).
     public override bool HasDefaultButton => false;
 
-    // Apply Selected is on as soon as a record is found (:419-420).
-    public override bool AppliesWithNothingChecked => true;
-
     // Select All and Select None set the works alone (:344-356).
     public override SelectAction? Select { get; } = new("Select All", "Select None") { Scope = static row => row.Id is OrcidWorkChoice };
 
@@ -207,7 +204,12 @@ public sealed class OrcidImportStage : StageAdapter<string, OrcidProfileSuggesti
             result,
             rows,
             part,
-            actions: [new ReviewAction(OpenProfile, _ => OpenProfileAsync(result.Orcid), closesWhenDone: false)]);
+            actions: [new ReviewAction(OpenProfile, _ => OpenProfileAsync(result.Orcid), closesWhenDone: false)])
+        {
+            // Apply Selected is on as soon as a record is found (:419-420):
+            // it keeps the iD that was looked up, whatever is checked.
+            AppliesWithNothingChecked = true,
+        };
     }
 
     // The details under the choices (:522-560), a line each.

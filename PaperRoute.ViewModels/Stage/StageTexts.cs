@@ -61,11 +61,4 @@ public sealed record StageTexts
     // window's (design 6.3): "Changes to make" unless the adapter names
     // another, as Update from OpenAlex names "Works found" (#433, CITATIONS).
     public string ReviewListName { get; init; } = StageViewModel.ReviewListName;
-
-    // Whether Apply may be pressed while the review lists rows and none is
-    // checked. False for every adapter but Update from OpenAlex (#433,
-    // CITATIONS), whose Save with no work checked is a choice of its own, as
-    // in today's window: the figures become those of no work, and each work
-    // left out stays unchecked next time.
-    public bool AppliesWithNoneChecked { get; init; }
 }

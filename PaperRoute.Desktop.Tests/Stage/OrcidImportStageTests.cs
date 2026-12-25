@@ -107,7 +107,7 @@ public sealed class OrcidImportStageTests
         CollectionAssert.AreEqual(new[] { FakeOrcid.Id }, flow.Orcid.Asked.ToArray(), "Not the one iD, once, as ORCID writes it.");
         Assert.IsTrue(flow.Orcid.Threads.All(at => at.Thread != Environment.CurrentManagedThreadId && at.Context is not InterfaceThread), "The lookup ran on the interface thread.");
         CollectionAssert.Contains(said, "Reading the public ORCID record...");
-        Assert.AreEqual(0, flow.Session.SavesAsked + flow.Session.AuthorLibrarySavesAsked + flow.Session.AddsAsked.Count, "The lookup saved something.");
+        Assert.AreEqual(0, flow.Session.SavesAsked + flow.Session.AuthorLibrarySavesAsked + flow.Session.ImportsAsked.Count, "The lookup saved something.");
         Assert.AreEqual(FakeOrcid.Id, flow.Adapter.Input.Orcid, "The box does not show the iD as ORCID gave it.");
     }
 
@@ -249,7 +249,7 @@ public sealed class OrcidImportStageTests
         Assert.AreEqual(places, flow.Library.Affiliations.Count, "An affiliation not chosen was added.");
         Assert.AreEqual(papers, JsonSerializer.Serialize(flow.Session.Library), "A work not chosen was imported.");
         Assert.AreEqual(1, flow.Session.AuthorLibrarySavesAsked, "The author library was not saved exactly once.");
-        Assert.IsEmpty(flow.Session.AddsAsked, "The library was written with no work to add.");
+        Assert.IsEmpty(flow.Session.ImportsAsked, "The library was written with no work to add.");
     }
 
     // Everything chosen lands on the author, the library and the manuscripts,
@@ -259,7 +259,7 @@ public sealed class OrcidImportStageTests
     public void TheChosenValuesLandOnTheAuthorAndAreSaved()
     {
         var flow = new Flow();
-        flow.Session.AddCopiesFolder = "the backups folder";
+        flow.Session.ImportCopiesFolder = "the backups folder";
         flow.Type(FakeOrcid.Id);
         flow.RunToReview();
         IReadOnlyList<UseRow> rows = flow.Machine.Review!.Rows;
@@ -291,7 +291,7 @@ public sealed class OrcidImportStageTests
         Assert.AreEqual(flow.Author.Id, dated.Authors.Single().AuthorId);
         Manuscript undated = added.Single(paper => paper.Title == "A Working Paper");
         Assert.AreEqual((PaperStage.Idea, ManuscriptLocation.Pipeline), (undated.CurrentStage, undated.Location), "An undated work is not an Idea.");
-        Assert.HasCount(2, flow.Session.AddsAsked.Single());
+        Assert.HasCount(2, flow.Session.ImportsAsked.Single().Manuscripts);
         Assert.AreEqual(1, flow.Session.AuthorLibrarySavesAsked);
         Assert.AreEqual(0, flow.Session.SavesAsked, "The works were saved a second time.");
     }
@@ -422,8 +422,8 @@ public sealed class OrcidImportStageTests
     public void WorksSavedButNotTheRestSaysSoAndPutsTheAuthorBack()
     {
         var flow = new Flow();
-        flow.Session.AddAnswer = SaveOutcome.Saved(null);
-        flow.Session.AddCopiesFolder = "the backups folder";
+        flow.Session.ImportAnswer = SaveOutcome.Saved(null);
+        flow.Session.ImportCopiesFolder = "the backups folder";
         flow.Session.SaveAnswer = SaveOutcome.Failed("The disk is full.");
         flow.Type(FakeOrcid.Id);
         flow.RunToReview();
@@ -464,7 +464,7 @@ public sealed class OrcidImportStageTests
     public void WorksThatCannotBeSavedChangeNothing()
     {
         var flow = new Flow();
-        flow.Session.AddAnswer = SaveOutcome.Failed("The disk is full.");
+        flow.Session.ImportAnswer = SaveOutcome.Failed("The disk is full.");
         flow.Type(FakeOrcid.Id);
         flow.RunToReview();
         string before = JsonSerializer.Serialize(flow.Library);
@@ -499,7 +499,7 @@ public sealed class OrcidImportStageTests
             Assert.AreEqual(PaperRoute.ViewModels.Shell.LibraryWrites.WhyNotNow(flow.Session), flow.Machine.StatusLine);
             Assert.IsGreaterThan(0, flow.Machine.StatusLine.Length, "The refusal gives no reason.");
             Assert.AreEqual(before, JsonSerializer.Serialize(flow.Library));
-            Assert.AreEqual(0, flow.Session.AuthorLibrarySavesAsked + flow.Session.AddsAsked.Count);
+            Assert.AreEqual(0, flow.Session.AuthorLibrarySavesAsked + flow.Session.ImportsAsked.Count);
         }
     }
 
@@ -545,6 +545,7 @@ public sealed class OrcidImportStageTests
         {
             Session = AuthorBooks.Library(out AuthorLibraryData library).Writable();
             Session.SaveAnswer = SaveOutcome.Saved(null);
+            Session.ImportCopiesFolder = string.Empty;
             Library = library;
             Author = library.Authors.Single(person => person.DisplayName == author);
             change?.Invoke(Author);

@@ -43,12 +43,6 @@ public interface IStageAdapter
     // default button today (read by the panel, ST5).
     bool HasDefaultButton { get; }
 
-    // == ORCID import (#430, build 15, LIBORCID) ==
-    // True for ORCID's review alone: its Apply Selected is on with no box
-    // checked, because an apply always keeps the iD that was looked up and
-    // when (OrcidLookupForm.vb:420-421, OrcidApplyService.vb:49-56).
-    bool AppliesWithNothingChecked => false;
-
     // == Find Journals (#422, build 7, FINDDOI) ==
     // True for Find Journals alone: Add to Shortlist stays on while a
     // journal's examples are read, as today (RefreshAddButton,

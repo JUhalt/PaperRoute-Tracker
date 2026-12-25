@@ -193,6 +193,32 @@ public sealed class AuthorsOrcidViewModelTests
         Assert.IsTrue(view.IsAuthorListEnabled && view.OpenOrcidCommand.CanExecute(null));
     }
 
+    // Open Profile with no browser to open: said in the window's line, which
+    // stays in sight under a long review (today a box, OrcidLookupForm.vb:
+    // 646-657).
+    [TestMethod]
+    public void AProfileThatDidNotOpenIsSaidInTheWindow()
+    {
+        AuthorsHarness harness = Harness(out _, out _);
+        AuthorsAffiliationsViewModel view = harness.View;
+        view.OrcidLookup = new FakeOrcid().LookupAsync;
+        var ui = new InterfaceThread();
+        harness.SelectPerson("Avery Example");
+        ui.Do(() =>
+        {
+            view.OpenOrcidCommand.Execute(null);
+            view.Stage.Panel!.RunCommand.Execute(null);
+        });
+        StageViewModel panel = view.Stage.Panel!;
+        Assert.IsTrue(ui.RunUntil(() => panel.Step == StageStep.Review, StageMachineTests.Limit), panel.StatusLine);
+        ui.Do(() => _ = panel.PressReviewActionAsync(panel.Review!.Actions.Single()));
+        Assert.IsTrue(ui.RunUntil(() => panel.Step == StageStep.Review && !panel.IsInputBlocked && panel.StatusLine.Length > 0, StageMachineTests.Limit), "Open Profile said nothing.");
+
+        Assert.AreEqual("PaperRoute could not open the ORCID profile.", panel.StatusLine);
+        Assert.AreEqual("PaperRoute could not open the ORCID profile.", harness.Notices.Notices[^1]);
+        Assert.IsTrue(view.Stage.IsOpen, "The review closed.");
+    }
+
     // Each failure in the gate's own sentence for ORCID (OnlineAccess.
     // Describe through CoreOnlineServices), with the client's sentences for
     // an iD it does not have and a record it cannot read (OrcidClient.vb),

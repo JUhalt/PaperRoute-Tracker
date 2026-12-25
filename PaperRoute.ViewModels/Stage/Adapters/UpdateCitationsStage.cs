@@ -61,7 +61,6 @@ public sealed class UpdateCitationsStage : StageAdapter<CitationsRequest, Citati
         ReviewLead = CheckText,
         CloseLabel = "Cancel",
         ReviewListName = ListName,
-        AppliesWithNoneChecked = true,
     };
 
     private readonly ILibrarySession _session;
@@ -207,6 +206,11 @@ public sealed class UpdateCitationsStage : StageAdapter<CitationsRequest, Citati
             Line = rows.Count == 0 ? (notes.Length > 0 ? notes + " " + NoWorks : NoWorks)
                 : notes.Length > 0 ? notes
                 : null,
+
+            // Today's Save needs no checked work: the figures become those
+            // of no work, and each work left out stays unchecked next time.
+            // With no work found there is nothing to save.
+            AppliesWithNothingChecked = rows.Count > 0,
         };
     }
 

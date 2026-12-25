@@ -221,7 +221,7 @@ public sealed partial class StageViewModel : ObservableObject
     private bool ReviewShown => IsOpen && Step is StageStep.Review or StageStep.Applying && Review is not null;
 
     private bool CanApply => ReviewShown && (!IsSideRunning || _adapter.AppliesDuringSideRun)
-        && (CheckedCount > 0 || (HasRows && Texts.AppliesWithNoneChecked) || Review is { AppliesWithNothingChecked: true } || _adapter.AppliesWithNothingChecked);
+        && (CheckedCount > 0 || Review is { AppliesWithNothingChecked: true });
 
     private bool CanSelect => ReviewShown && _adapter.Select is not null;
 
