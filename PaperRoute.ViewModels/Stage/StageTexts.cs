@@ -56,4 +56,10 @@ public sealed record StageTexts
 
     // The close button's label, today's window's: "Close" or "Cancel".
     public string CloseLabel { get; init; } = StageViewModel.CloseText;
+
+    // == The review list's own name (#434, build 19, IMPORTBIB) ==
+    // The review list's label and its name for a screen reader, today's
+    // window's ("Records to import", BibliographyImportForm.vb:116); the
+    // machine's own ("Changes to make") for an adapter that names none.
+    public string ReviewListName { get; init; } = StageViewModel.ReviewListName;
 }

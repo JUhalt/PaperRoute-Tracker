@@ -10,6 +10,28 @@ Choose **Import & Export** in the rail, or press **Ctrl+6** (**Command-6** on a 
 
 Beside each command, the page says what it does and what it keeps. In this preview, a command that is still being built is shown in its place, dimmed, with the issue that builds it.
 
+### Bring work in
+
+#### Import BibTeX or RIS
+
+If your published work is in a reference manager, export it from there as a BibTeX (`.bib`) or RIS (`.ris`) file and bring it in here. You review every record first. PaperRoute only reads the file: nothing is sent anywhere.
+
+1. Choose **Import BibTeX / RIS...**, or the **BibTeX or RIS** chip on the welcome of an empty library, and then the file, in your system's own open window.
+2. PaperRoute reads the file and lists its records under **Records to import**, in place of the list of commands. Each line shows the year, the title and the DOI, and under them the number of authors, the journal or outlet, the publication date, and the source type. A line that ends in ⚠ has warnings under it: they name what PaperRoute could not map safely. What PaperRoute noticed about the file as a whole is above the list, under **File-level warnings:**.
+3. A record whose DOI or exact title is already in your library is a likely duplicate. Its line starts with **[Duplicate]**, says which of the two it is, and starts unchecked. Check it only if you want a second manuscript. **Select All New** checks every record that is not a likely duplicate, and **Select None** clears them all.
+4. Leave **Import records with publication metadata as Published** checked to bring a record that has a publication date and a journal, DOI or publisher in at the stage **Published**, on the Published shelf. Clear it to bring every record in at the stage **Idea**, in the Pipeline. A record without those details comes in as an Idea either way.
+5. Choose **Import Selected**, or press **Enter**. PaperRoute first keeps a copy of your library as it was, then adds the manuscripts and saves once. It says how many it imported, how many duplicates it skipped, how many people it added to your author library, and where the copy is. **Cancel**, or **Esc**, imports nothing.
+
+An author named in the file is matched by name to a person in your library; one who is not there yet is added. An import does not make up a submission history: an imported manuscript has no submissions or decisions.
+
+If the file is empty, holds no records, or is neither BibTeX nor RIS, the panel says so and nothing is changed. If the library cannot be saved, nothing is imported, PaperRoute says why, and you can choose **Import Selected** again. **Back** leads to **Read the File Again**, which reads the file once more, for example after you corrected it.
+
+There is no undo button for an import. The copy made before it is in the `backups` folder of the `data` folder; [Your library and its files](library-files.md#the-copies-paperroute-makes) says how to go back to it.
+
+The command is dimmed, with the reason beside it, while PaperRoute is saving and in a library you can only look at.
+
+With the keyboard, **Tab** reaches the list once: **Up**, **Down**, **Home** and **End** move along it, and **Space** checks or clears a record. When the panel closes, the keyboard is back on **Import BibTeX / RIS...**.
+
 ### Take your work out
 
 You can make a formatted list of your work for a CV or a report, give your manuscripts to a reference manager as BibTeX or RIS, save the whole library as an Excel workbook, and get a blank workbook to fill in for an import. An export only reads your library: it never changes a manuscript, and it works in any library, including one you can only look at. While PaperRoute is saving, the exports wait and say so.

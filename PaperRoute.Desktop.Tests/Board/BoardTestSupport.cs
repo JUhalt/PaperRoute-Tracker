@@ -178,6 +178,41 @@ internal sealed class MemorySession : ILibrarySession
     // may be replaced by a backup; nothing is ever written here.
     public bool CanRestore => Kind is LibraryKind.Own or LibraryKind.Example;
 
+    // == An import's one write (#434, build 19, IMPORTBIB) ==
+    // Answers as SaveAsync does (SaveAnswer when the rule lets it run, else
+    // Refused) and keeps what each ask brought; Saved adds the manuscripts to
+    // the list and the people to the author library, as the real session
+    // publishes them, and names ImportCopiesFolder. Nothing is written.
+    public List<(IReadOnlyList<Manuscript> Manuscripts, IReadOnlyList<AuthorRecord> People)> ImportsAsked { get; } = [];
+
+    public string ImportCopiesFolder { get; set; } = "data/backups";
+
+    public Task<PaperRoute.ViewModels.ImportExport.ImportOutcome> ImportAsync(
+        IReadOnlyList<Manuscript> manuscripts,
+        PaperRoute.ViewModels.ManuscriptPage.LibraryChanges people,
+        CancellationToken cancel)
+    {
+        ImportsAsked.Add(([.. manuscripts], [.. people.Authors]));
+        if (IsReadOnly || IsWorking || manuscripts.Count == 0)
+        {
+            return Task.FromResult(PaperRoute.ViewModels.ImportExport.ImportOutcome.Refused);
+        }
+
+        if (SaveAnswer.Kind == SaveOutcomeKind.Saved)
+        {
+            Library.AddRange(manuscripts);
+            if (AuthorLibrary is { } authors)
+            {
+                people.ApplyTo(authors);
+                AuthorLibrary = authors;
+            }
+
+            RaiseChanged();
+        }
+
+        return Task.FromResult(new PaperRoute.ViewModels.ImportExport.ImportOutcome(SaveAnswer, SaveAnswer.Kind == SaveOutcomeKind.Refused ? string.Empty : ImportCopiesFolder));
+    }
+
     public void Dispose()
     {
         LibraryChanged = null;

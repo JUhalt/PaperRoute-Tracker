@@ -230,4 +230,24 @@ public interface ILibrarySession : IDisposable
     // Postpone and Mark Done (#432, build 17, DEADLINES) add no member here:
     // each changes its record in place and saves the library through
     // LibrarySaveReport.ChangeAndSaveAsync.
+
+    // == An import's copy of the library and its one write (#434, build 19, IMPORTBIB): ImportAsync ==
+    // Adds the manuscripts an import made, and the people it made for them,
+    // as one piece of library work (IsWorking, StateChanged, then
+    // LibraryChanged), in 1.0.x's order (Form1.Bibliography.vb:85-190). On
+    // the worker: first the core's copy of the library's two files as they
+    // are on disk (ManuscriptRepository.CreatePreImportBackup: its names and
+    // its folder), before anything is written; then the author file, the
+    // people added onto a fresh read of it; then the library, the new
+    // manuscripts after those it holds. Memory changes only once the library
+    // is written: the manuscripts join Manuscripts and SaveFailed clears.
+    // Failed carries the message, leaves Manuscripts and SaveFailed as they
+    // were, and, if the author file was written by then, keeps the author
+    // library as written (the worst case 1.0.x names: a person no manuscript
+    // uses). Refused, writing nothing, with no manuscript to add, where the
+    // read-only rule refuses (IsReadOnly), before a load has read the
+    // library, and while other library work runs. Called only by the import
+    // door (Stage/Doors/LibraryImportDoor), which shows its line.
+    Task<ImportExport.ImportOutcome> ImportAsync(IReadOnlyList<Manuscript> manuscripts, ManuscriptPage.LibraryChanges people, CancellationToken cancel) =>
+        Task.FromResult(ImportExport.ImportOutcome.Refused);
 }

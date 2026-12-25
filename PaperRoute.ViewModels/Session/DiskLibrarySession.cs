@@ -1333,6 +1333,86 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         return library;
     }
 
+    // == An import's copy of the library and its one write (#434, build 19, IMPORTBIB): ImportAsync ==
+    // The import's write (ILibrarySession), library work like a page save,
+    // and written as one (WritePage): refused, writing nothing and raising
+    // nothing, for a kind that cannot save, before a load has read the
+    // library, while other library work runs, and with no manuscript to add.
+    // The list written and the people's copies are made on the caller's
+    // thread; the manuscripts themselves are the import's own new records,
+    // which nothing else holds until they are published here.
+    public async Task<ImportExport.ImportOutcome> ImportAsync(IReadOnlyList<Manuscript> manuscripts, LibraryChanges people, CancellationToken cancel)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(manuscripts);
+        ArgumentNullException.ThrowIfNull(people);
+        cancel.ThrowIfCancellationRequested();
+
+        List<Manuscript> library = [];
+        Task<ImportWrite>? worker = StartWrite<ImportWrite>(repository =>
+        {
+            List<Manuscript> made = [.. manuscripts.Where(manuscript => manuscript is not null)];
+            if (made.Count == 0)
+            {
+                return null;
+            }
+
+            library = [.. _manuscripts, .. made];
+            LibraryChanges? added = people.IsEmpty ? null : Copied(people);
+            return () => WriteImport(repository, library, added);
+        });
+        if (worker is null)
+        {
+            return ImportExport.ImportOutcome.Refused;
+        }
+
+        return await FinishWrite(worker, ImportExport.ImportOutcome.Refused, written =>
+        {
+            KeepAuthors(written.Page);
+            if (!written.Page.Saved)
+            {
+                return new ImportExport.ImportOutcome(SaveOutcome.Failed(written.Page.Message), written.CopiesFolder);
+            }
+
+            _manuscripts = library;
+            SaveFailed = false;
+            return new ImportExport.ImportOutcome(SaveOutcome.Saved(written.Page.Warning), written.CopiesFolder);
+        });
+    }
+
+    // The import's write, on the worker: the copy of the library's two files
+    // first (after this version's one backup of a person's own library,
+    // BeforeLibraryWrite), so that it exists before the first record is
+    // written; a copy that cannot be made writes nothing, as 1.0.x's import
+    // stopped there (Form1.Bibliography.vb:85-86, 244-253). The copy reads
+    // manuscripts.json and authors.json and writes only its two files in the
+    // data folder's backups folder. Then the author file and the library, in
+    // the page save's order and with its answers (WritePage).
+    private ImportWrite WriteImport(ManuscriptRepository repository, List<Manuscript> library, LibraryChanges? added)
+    {
+        string copies;
+        try
+        {
+            BeforeLibraryWrite();
+
+            // The import's own write beside lock 3's (d1 1.3): two copies,
+            // only for a kind that may save, into the backups folder of the
+            // data folder this session was given: inside the temporary
+            // folder, or the person's own (OpenOwn).
+#pragma warning disable RS0030
+            copies = repository.CreatePreImportBackup();
+#pragma warning restore RS0030
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return new ImportWrite(new PageWrite(false, MessageOf(ex.Message), null, string.Empty), string.Empty);
+        }
+
+        return new ImportWrite(WritePage(repository, library, added), copies);
+    }
+
+    private sealed record ImportWrite(PageWrite Page, string CopiesFolder);
+
     public void Dispose()
     {
         _disposed = true;
