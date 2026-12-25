@@ -56,4 +56,9 @@ public sealed record StageTexts
 
     // The close button's label, today's window's: "Close" or "Cancel".
     public string CloseLabel { get; init; } = StageViewModel.CloseText;
+
+    // The review list's label and name, today's window's ("Journals that
+    // published matching articles"); the machine's own unless given (#422,
+    // FINDDOI).
+    public string ListName { get; init; } = StageViewModel.ReviewListName;
 }

@@ -129,6 +129,11 @@ public sealed partial class StageViewModel : ObservableObject
     [ObservableProperty]
     private UseRow? _returnRow;
 
+    // The review row the keyboard is on, set by the panel's list: an adapter
+    // that shows a row's own part (UseRow.Detail) reads it (#422, FINDDOI).
+    [ObservableProperty]
+    private UseRow? _selectedRow;
+
     public StageViewModel(IStageAdapter adapter, IOnlineServices services, ITicker ticker, IDebouncer applyingHint)
     {
         ArgumentNullException.ThrowIfNull(adapter);
@@ -762,6 +767,7 @@ public sealed partial class StageViewModel : ObservableObject
 
         Review = null;
         ReturnRow = null;
+        SelectedRow = null;
         SelectionLine = string.Empty;
         ApplyLabel = string.Empty;
         SummaryLine = string.Empty;

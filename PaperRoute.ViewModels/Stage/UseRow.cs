@@ -19,6 +19,7 @@ public sealed class UseRow : ObservableObject
     private bool _isChecked;
     private string _text;
     private string _status;
+    private object? _detail;
 
     public UseRow(
         object id,
@@ -114,7 +115,22 @@ public sealed class UseRow : ObservableObject
 
     // The row brings something of its own under the list while it is the
     // selected one: its text to edit, or its actions.
-    public bool HasPart => TextIsEditable || Actions.Count > 0;
+    public bool HasPart => TextIsEditable || Actions.Count > 0 || Detail is not null;
+
+    // The row's own part under the list while it is the selected one (a
+    // journal's example articles, #422, FINDDOI), shown through a data
+    // template of its host's; null for none. Set on the interface thread.
+    public object? Detail
+    {
+        get => _detail;
+        set
+        {
+            if (SetProperty(ref _detail, value))
+            {
+                OnPropertyChanged(nameof(HasPart));
+            }
+        }
+    }
 
     // The group's name on the first row of the group; set by StageReview.
     public string GroupHeading { get; internal set; } = string.Empty;
