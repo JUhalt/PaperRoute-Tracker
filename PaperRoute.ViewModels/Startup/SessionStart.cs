@@ -3,13 +3,12 @@ using PaperRoute.ViewModels.Session;
 namespace PaperRoute.ViewModels.Startup;
 
 // Start-up's step 3, "session" (start-up design 2.4, build 6 I3), in the view
-// models because the core grants its internals to PaperRoute.ViewModels and
-// not to PaperRoute.Desktop (the Friend rule, design 2.1): every Friend core
-// item start-up uses is used here or in the trial's TrialStartup, never in
-// the app (CoreSurface/friend-uses.txt). It runs before any data root is
-// found, so the session it begins decides where every root lies:
+// models: the core's members that decide where its storage lies are called
+// here or in the trial's TrialStartup, never in the app (design 2.1;
+// CoreSurface/CoreGrantTests). It runs before any data root is found, so the
+// session it begins decides where every root lies:
 //   --test-root   every root inside the test root (StorageEnvironment.
-//                 RootOverride), for the start check; no library session
+//                 KeepEveryRootInside), for the start check; no library session
 //   --snapshot-from  the trial's read-only snapshot (TrialStartup.StartSnapshot)
 //   --example, or a check mode
 //                 the example's own session (TrialStartup.StartExample),
@@ -34,9 +33,9 @@ public static class SessionStart
         ArgumentNullException.ThrowIfNull(options);
         if (options.TestRoot is { } testRoot)
         {
-            // The core's field for tests; this use is for tests too (design
-            // 2.4a). It narrows where every root resolves and writes nothing.
-            StorageEnvironment.RootOverride = Path.TrimEndingDirectorySeparator(Path.GetFullPath(testRoot));
+            // It narrows where every root resolves and writes nothing
+            // (design 2.4a).
+            StorageEnvironment.KeepEveryRootInside(testRoot);
             return null;
         }
 

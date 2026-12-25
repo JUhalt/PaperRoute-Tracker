@@ -48,6 +48,15 @@ Namespace Services
         End Sub
 
 
+        ' The library in the two folders given: the library session names its
+        ' own.
+        Public Sub New(dataDirectory As String, managedLibraryRoot As String)
+
+            Me.New(dataDirectory, managedLibraryRoot, Nothing, Nothing)
+
+        End Sub
+
+
         ' openFile stands in for the file system in tests (#111).
         Friend Sub New(
             dataDirectory As String,

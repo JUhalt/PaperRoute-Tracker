@@ -15,8 +15,8 @@ namespace PaperRoute.Desktop.Startup;
 
 // Start-up's real steps 1 to 7 (start-up design 2.4, build 6 I3), which
 // StartupSequence calls in today's order after Velopack in Program.Main. It
-// names no Friend item of the core: what needs the core's friend grant is in
-// the view models (SessionStart). A person's start goes on inside the app,
+// does not decide where the core's storage lies: that is in the view models
+// (SessionStart; CoreGrantTests). A person's start goes on inside the app,
 // which runs steps 8 to 13 (WindowStartup, DesktopWindowStartup; W1a).
 //
 // The trial's modes run as before (d1 1.3 Modes). With none, the app opens

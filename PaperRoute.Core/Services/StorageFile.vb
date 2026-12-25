@@ -287,11 +287,13 @@ Namespace Services
 
 
     ' A storage file held open by another program. Not damage: the loader
-    ' stops here, and neither the file nor its backup is touched.
-    Friend Class StorageFileInUseException
+    ' stops here, and neither the file nor its backup is touched. The
+    ' interface catches it, to say which program to close; only the core
+    ' throws it.
+    Public Class StorageFileInUseException
         Inherits IOException
 
-        Public Sub New(
+        Friend Sub New(
             filePath As String,
             inner As Exception
         )

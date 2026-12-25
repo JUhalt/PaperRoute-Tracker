@@ -21,7 +21,7 @@ Namespace Services
 
         ' For tests (#135): how many times the default root answered, that
         ' is, neither an isolated session nor RootOverride stood in. The
-        ' view catalog resets it before each view and expects zero after.
+        ' core's test run expects zero at its end (CorePlatformSetup).
         Friend Shared DefaultRootUses As Integer = 0
 
         ' For tests (#395): what the system answers for a folder of the
@@ -35,6 +35,40 @@ Namespace Services
 
 
         Private Sub New()
+        End Sub
+
+
+        ' DefaultRootUses, to read only: the interface's --self-check proves
+        ' with it that a check opened nothing of the user's.
+        Public Shared ReadOnly Property DefaultRootUseCount As Integer
+            Get
+                Return DefaultRootUses
+            End Get
+        End Property
+
+
+        ' Puts every storage root inside the folder given, for the interface's
+        ' --test-root, whose start-up has checked that it is a test folder. It
+        ' writes nothing, and only narrows: a later call cannot name another
+        ' folder, nor lead back to the user's own.
+        Public Shared Sub KeepEveryRootInside(testRoot As String)
+
+            If String.IsNullOrWhiteSpace(testRoot) OrElse Not Path.IsPathFullyQualified(testRoot) Then
+                Throw New ArgumentException(
+                    "An absolute test directory is required.", NameOf(testRoot))
+            End If
+
+            Dim root As String = Path.TrimEndingDirectorySeparator(Path.GetFullPath(testRoot))
+
+            SyncLock SessionRootLock
+                If RootOverride IsNot Nothing AndAlso
+                   Not String.Equals(RootOverride, root, PathComparison.Comparison) Then
+                    Throw New InvalidOperationException("Every storage root already lies inside another test directory.")
+                End If
+
+                RootOverride = root
+            End SyncLock
+
         End Sub
 
 
@@ -71,10 +105,10 @@ Namespace Services
 
 
         ' Called once, before any storage root is resolved: by the example
-        ' library's own process (--example, #83), and by the certification
-        ' harness and tests through InternalsVisibleTo. A normal launch never
+        ' library's own process (--example, #83), and by the interface's
+        ' read-only snapshot (--snapshot-from). A normal launch never
         ' configures a session, so it always opens the user's own library.
-        Friend Shared Sub ConfigureIsolatedSessionRoot(rootDirectory As String)
+        Public Shared Sub ConfigureIsolatedSessionRoot(rootDirectory As String)
 
             SyncLock SessionRootLock
                 If _isolatedSessionRoot IsNot Nothing OrElse _storageRootResolved Then
@@ -108,7 +142,8 @@ Namespace Services
         End Sub
 
 
-        Friend Shared ReadOnly Property IsIsolatedSession As Boolean
+        ' The interface's --self-check asks it.
+        Public Shared ReadOnly Property IsIsolatedSession As Boolean
             Get
                 SyncLock SessionRootLock
                     Return _isolatedSessionRoot IsNot Nothing

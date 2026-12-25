@@ -13,7 +13,9 @@ Namespace Services
     ' The three package files of a packet export (#45): the checksum list,
     ' the summary page, and the RO-Crate 1.3 metadata. All are written from
     ' the plan alone; notes, paths, ids, and hidden information never are.
-    Friend NotInheritable Class PacketExportPackage
+    ' The export service writes them; the interface asks only for
+    ' SubmissionText and PackageDateNote.
+    Public NotInheritable Class PacketExportPackage
 
         Private Const RootId As String = "./"
         Private Const ManuscriptId As String = "#manuscript"
@@ -28,7 +30,8 @@ Namespace Services
         Friend Const LeftOutText As String =
             "The summary and metadata PaperRoute wrote leave out notes, correspondence, reviewer names and comments, manuscript numbers, portal links, and where files are kept on the computer. " &
             "The files themselves are copied as they are."
-        Friend Const PackageDateNote As String = "The package's date is the day it is exported."
+        ' The interface's export panel says it too.
+        Public Const PackageDateNote As String = "The package's date is the day it is exported."
 
         Private Sub New()
         End Sub
@@ -479,8 +482,8 @@ Namespace Services
         End Sub
 
 
-        ' Also shown in the export window's package details.
-        Friend Shared Function SubmissionText(plan As PacketExportPlan) As String
+        ' Also shown in the export panel's package details.
+        Public Shared Function SubmissionText(plan As PacketExportPlan) As String
             If Not plan.HasSubmission Then Return "Not linked to a recorded submission"
             If plan.RevisionRound.HasValue Then
                 Return "Revision round " & plan.RevisionRound.Value.ToString(CultureInfo.InvariantCulture) & ". " & RoundDateNote

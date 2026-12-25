@@ -50,7 +50,9 @@ Namespace Services
         End Sub
 
 
-        Friend Sub New(
+        ' A backup with the managed library in the folder given: the library
+        ' session names its own.
+        Public Sub New(
             managedLibraryRootDirectory As String
         )
 

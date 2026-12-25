@@ -29,6 +29,15 @@ Namespace Services
         End Sub
 
 
+        ' The author library in the folder given: the library session names
+        ' its own.
+        Public Sub New(dataDirectory As String)
+
+            Me.New(dataDirectory, Nothing)
+
+        End Sub
+
+
         ' openFile stands in for the file system in tests (#111).
         Friend Sub New(
             dataDirectory As String,

@@ -123,4 +123,73 @@ Public Class StorageEnvironmentTests
 
     End Sub
 
+
+    ' The interface's --test-root goes through this, the one public way to
+    ' move the roots: it only narrows, and a second folder is refused.
+    <TestMethod>
+    <DoNotParallelize>
+    Public Sub KeepEveryRootInside_NarrowsOnceAndRefusesAnotherFolder()
+
+        Dim uses As Integer =
+            StorageEnvironment.DefaultRootUses
+
+        Dim root As String =
+            CreateTemporaryRoot()
+
+        Try
+
+            StorageEnvironment.RootOverride =
+                Nothing
+
+            Assert.ThrowsExactly(Of ArgumentException)(
+                Sub() StorageEnvironment.KeepEveryRootInside("  "))
+
+            Assert.ThrowsExactly(Of ArgumentException)(
+                Sub() StorageEnvironment.KeepEveryRootInside(Path.Combine("a", "relative", "folder")))
+
+            Assert.IsNull(
+                StorageEnvironment.RootOverride,
+                "A refused folder changes nothing."
+            )
+
+            StorageEnvironment.KeepEveryRootInside(
+                root & Path.DirectorySeparatorChar
+            )
+
+            StorageEnvironment.KeepEveryRootInside(
+                root
+            )
+
+            Assert.AreEqual(
+                Path.Combine(root, "probe"),
+                StorageEnvironment.ResolveStorageRoot("probe", Function() "the default")
+            )
+
+            Assert.AreEqual(
+                uses,
+                StorageEnvironment.DefaultRootUseCount,
+                "No default root answered."
+            )
+
+            Assert.ThrowsExactly(Of InvalidOperationException)(
+                Sub() StorageEnvironment.KeepEveryRootInside(root & "-other"))
+
+            Assert.AreEqual(
+                root,
+                StorageEnvironment.RootOverride
+            )
+
+        Finally
+
+            StorageEnvironment.RootOverride =
+                Nothing
+
+            DeleteTemporaryRoot(
+                root
+            )
+
+        End Try
+
+    End Sub
+
 End Class

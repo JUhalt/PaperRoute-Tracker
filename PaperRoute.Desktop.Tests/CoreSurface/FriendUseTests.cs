@@ -1,328 +1,77 @@
 using System.Reflection;
-using System.Text.RegularExpressions;
 using ManuscriptPipeline.Models;
 using PaperRoute.ViewModels.Session;
 
 namespace PaperRoute.Desktop.Tests.CoreSurface;
 
-// The Friend scan (build 5, #420; plan section 2, point 5). Before v1.1 ships,
-// every Friend type and member of the core that the interface calls becomes
-// Public, moves behind the library session, or goes with the trial mode that
-// calls it, so the C# interface does not depend on a friend grant. This lists
-// them. It reads what the compiled assemblies reference, not names in the
-// source: the source can pass two arguments where the compiled call goes to a
-// four-parameter Friend constructor (DiskLibrarySession's ManuscriptRepository).
-// It also keeps working once the app takes the assembly name PaperRouteTracker,
-// which already holds the core's grant, so the compiler stops refusing Friend
-// uses. It cannot see constants: the compiler copies a Const's value (an enum
-// member's too) into the calling code, so no reference to a Friend Const is
-// left to read. Only removing the core's grants to PaperRoute.ViewModels and
-// the app, or a source check for Friend Const names, catches those.
-// Nothing here makes anything Public; the issue named on each line does.
+// The Friend scan (build 5, #420; plan section 2, point 5). The interface does
+// not depend on a friend grant: every item of the core that it uses is Public.
+// Until 1.1 the core granted its internals to PaperRoute.ViewModels, and a list
+// here named each Friend item it used, with its fate; the list is empty now and
+// gone, and so are the grants (CoreGrantTests), so the compiler refuses a new
+// use, a Friend constant's too. This reads what the compiled assemblies
+// reference and stays as the second lock, because the core still grants its
+// internals to test projects, and an assembly that takes one of their names
+// would pass the compiler.
 [TestClass]
-public sealed partial class FriendUseTests
+public sealed class FriendUseTests
 {
-    private const string ListName = "friend-uses.txt";
-
-    // DiskLibrarySession writes new ManuscriptRepository(data, managed); the
-    // compiler fills the two optional parameters.
-    private const string FourParameterRepository =
-        "M:ManuscriptPipeline.Services.ManuscriptRepository.#ctor(System.String,System.String,ManuscriptPipeline.Services.ManagedLibraryService,System.Func{System.String,System.IO.Stream})";
-
     [TestMethod]
-    public void EveryFriendUseOfTheInterfaceIsListed()
+    public void NoFriendUseIsLeftForRelease()
     {
-        FriendUses found = FriendUseReader.Read(InterfaceAssemblies());
+        FriendUses found = FriendUseReader.Read(
+        [
+            typeof(ILibrarySession).Assembly.Location,
+            typeof(App).Assembly.Location,
+        ]);
 
         Assert.IsEmpty(found.Unresolved,
             "References into the core that the loaded core does not have (is the build stale?):" +
             Environment.NewLine + string.Join(Environment.NewLine, found.Unresolved));
-
-        var listed = ReadList().Select(line => line.Id).ToHashSet(StringComparer.Ordinal);
-
-        // Both directions in one message, so one run shows every difference.
-        var differences = new List<string>();
-        differences.AddRange(found.Uses
-            .Where(use => !listed.Contains(use.Key))
-            .Select(use => $"not listed: {use.Key} (referenced by {string.Join(", ", use.Value)})"));
-        differences.AddRange(listed
-            .Where(id => !found.Uses.ContainsKey(id))
-            .Order(StringComparer.Ordinal)
-            .Select(id => $"listed, but not referenced as a Friend item: {id}"));
-        Assert.IsEmpty(differences,
-            ListName + " and the Friend core items the interface's compiled code references differ. " +
-            "Add a new reference with its declaration, its fate and the issue that carries the fate out; " +
-            "remove a line the interface no longer references or that is Public now:" +
-            Environment.NewLine + string.Join(Environment.NewLine, differences));
+        Assert.IsEmpty(found.Uses,
+            "The interface uses Friend items of the core. Make what it needs Public in the core, with a short comment, and " +
+            "no more than it needs:" + Environment.NewLine +
+            string.Join(Environment.NewLine, found.Uses.Select(use => $"{use.Key} (referenced by {string.Join(", ", use.Value)})")));
     }
 
+    // Teeth: the reader sees the Friend uses of this test project, which holds
+    // a grant: a field, a method, and a constructor beside a Public overload.
     [TestMethod]
-    public void EveryListedFriendUseNamesItsDeclarationAndFate()
+    [DataRow("F:ManuscriptPipeline.Services.StorageEnvironment.RootOverride")]
+    [DataRow("M:ManuscriptPipeline.Services.OnlineAccess.ResetForTests")]
+    [DataRow("M:ManuscriptPipeline.Services.ProtectedKeyStore.#ctor(System.String,ManuscriptPipeline.ISecretProtector)")]
+    public void TheFriendReaderSeesTheTestsOwnUses(string id)
     {
-        string root = RepositoryRoot();
-        var problems = new List<string>();
-        IReadOnlyList<ListedUse> lines = ReadList();
+        FriendUses found = FriendUseReader.Read([typeof(FriendUseTests).Assembly.Location]);
 
-        foreach (ListedUse line in lines)
-        {
-            string where = $"line {line.Number} ({line.Id})";
-            if (line.Fields.Length != 3)
-            {
-                problems.Add($"{where}: has {line.Fields.Length} field(s); it needs \"<documentation ID>;<file>:<line>;<fate> (#<issue>)\".");
-                continue;
-            }
-
-            if (!(line.Id.StartsWith("T:", StringComparison.Ordinal) ||
-                  line.Id.StartsWith("M:", StringComparison.Ordinal) ||
-                  line.Id.StartsWith("F:", StringComparison.Ordinal)))
-            {
-                problems.Add($"{where}: the ID is neither T:, M: nor F:.");
-            }
-
-            if (!Fate().IsMatch(line.Fields[2]))
-            {
-                problems.Add($"{where}: the fate \"{line.Fields[2]}\" is not \"make Public\", \"behind the session\" or " +
-                    "\"trial-only: goes with --<mode>\", followed by \" (#<issue>)\".");
-            }
-
-            if (DeclarationProblem(root, line.Id, line.Fields[1]) is { } problem)
-            {
-                problems.Add($"{where}: {problem}");
-            }
-        }
-
-        for (int i = 1; i < lines.Count; i++)
-        {
-            if (string.CompareOrdinal(lines[i - 1].Id, lines[i].Id) >= 0)
-            {
-                problems.Add($"{lines[i].Id} is out of order or repeated (the list is sorted, ordinal).");
-            }
-        }
-
-        Assert.IsEmpty(problems, ListName + " is malformed:" + Environment.NewLine + string.Join(Environment.NewLine, problems));
+        Assert.IsTrue(found.Uses.ContainsKey(id),
+            $"The reader does not report {id}, which this test project references; it reported {found.Uses.Count}: " +
+            string.Join(", ", found.Uses.Keys));
+        Assert.AreEqual(FriendKind.Declared, FriendUseReader.Classify(id));
     }
 
-    // This depends on that constructor staying Friend. The list's fate for it
-    // is "make Public (#421)"; when #421 does that, this test fails, and #421
-    // points it at another Friend overload the interface reaches or replaces
-    // it with an assembly built in memory for the purpose.
+    // A member that is Friend only because its type is, whose own declaration
+    // says nothing of it, and an ID the core does not have.
     [TestMethod]
-    public void TheFriendReaderSeesAFriendConstructorOverload()
+    public void TheFriendReaderKnowsAMemberOfAFriendType()
     {
-        FriendUses found = FriendUseReader.Read([typeof(ILibrarySession).Assembly.Location]);
-
-        string[] constructors = [.. found.Uses.Keys.Where(id =>
-            id.StartsWith("M:ManuscriptPipeline.Services.ManuscriptRepository.#ctor", StringComparison.Ordinal))];
-        Assert.HasCount(1, constructors,
-            "The reader must report exactly one ManuscriptRepository constructor, the Friend one with four parameters " +
-            "that the compiled call reaches; it reported: " + string.Join(", ", constructors));
-        Assert.AreEqual(FourParameterRepository, constructors[0]);
+        const string type = "ManuscriptPipeline.UnavailableLauncher";
+        Assert.AreEqual(FriendKind.Declared, FriendUseReader.Classify("T:" + type));
+        Assert.AreEqual(FriendKind.ThroughItsType, FriendUseReader.Classify("M:" + type + ".#ctor"));
+        Assert.IsNull(FriendUseReader.Classify("M:" + type + ".NoSuchMember"));
     }
 
-    // The declaration rule follows the reader's two kinds of Friend item: one
-    // declared Friend (or Protected Friend, or Private Protected), whose line
-    // holds that word, and a member that is Friend only because its type is,
-    // whose line holds no such word. Each row points at a real line of the
-    // core, found by its text so the rows do not hold line numbers.
+    // And a Public item is not a Friend use, though the tests use it too.
     [TestMethod]
-    // A Public property of a Friend class, at its own line.
-    [DataRow("M:ManuscriptPipeline.Services.AssistantTestResult.get_Message",
-        "PaperRoute.Core/Services/AssistantProviders.vb", "Public Property Message As String", true)]
-    // The constructor the compiler adds to a Friend class, at the class's line.
-    [DataRow("M:ManuscriptPipeline.Services.AssistantTrial.#ctor",
-        "PaperRoute.Core/Services/OnlineAccess.vb", "Friend NotInheritable Class AssistantTrial", true)]
-    // A Friend accessor of a Public property, at its own Friend Set line.
-    [DataRow("M:ManuscriptPipeline.Services.PacketExportRow.set_SizeBytes(System.Nullable{System.Int64})",
-        "PaperRoute.Core/Services/PacketExportService.vb", "Friend Set(value As Long?)", true)]
-    // A Friend constructor, at a line that declares it Friend.
-    [DataRow(FourParameterRepository,
-        "PaperRoute.Core/Services/ManuscriptRepository.vb", "Friend Sub New(", true)]
-    // A Friend constructor, at the Public constructor's line.
-    [DataRow(FourParameterRepository,
-        "PaperRoute.Core/Services/ManuscriptRepository.vb", "Public Sub New()", false)]
-    // A Public property of a Friend class, at another property's line.
-    [DataRow("M:ManuscriptPipeline.Services.AssistantTestResult.get_Message",
-        "PaperRoute.Core/Services/AssistantProviders.vb", "Public Property Succeeded As Boolean", false)]
-    public void TheDeclarationRuleFollowsTheReadersTwoKindsOfFriendItem(string id, string file, string text, bool passes)
+    public void TheFriendReaderPassesAPublicItem()
     {
-        string root = RepositoryRoot();
-        string[] source = File.ReadAllLines(Path.Combine(root, file.Replace('/', Path.DirectorySeparatorChar)));
-        int index = Array.FindIndex(source, line => line.Trim().StartsWith(text, StringComparison.Ordinal));
-        Assert.IsGreaterThanOrEqualTo(0, index, $"{file} has no line starting \"{text}\".");
+        const string constructor = "M:ManuscriptPipeline.Services.ManuscriptRepository.#ctor(System.String,System.String)";
+        FriendUses found = FriendUseReader.Read([typeof(FriendUseTests).Assembly.Location]);
 
-        string? problem = DeclarationProblem(root, id, $"{file}:{index + 1}");
-        if (passes)
-        {
-            Assert.IsNull(problem, $"{id} at \"{text}\" should pass; it gave: {problem}");
-        }
-        else
-        {
-            Assert.IsNotNull(problem, $"{id} at \"{text}\" should fail; it passed.");
-        }
+        Assert.AreEqual(FriendKind.Public, FriendUseReader.Classify(constructor));
+        Assert.IsFalse(found.Uses.ContainsKey(constructor), "A Public constructor was read as a Friend use.");
     }
-
-    // What is wrong with a line's declaration field, or null if nothing is.
-    // An item declared Friend: its line holds Friend (or Private Protected)
-    // and its name, or for an accessor its Get, Set, AddHandler or
-    // RemoveHandler keyword ("Friend Set(value As String)"). A member that is
-    // Friend only through its type: its line holds its name; a constructor's
-    // may be the line that declares its type, as the compiler adds one to a
-    // class without Sub New.
-    private static string? DeclarationProblem(string root, string id, string field)
-    {
-        FriendKind? kind = FriendUseReader.Classify(id);
-        if (kind is null or FriendKind.Public)
-        {
-            return $"{id} is not a Friend item of the loaded core.";
-        }
-
-        Match declaration = Declaration().Match(field);
-        if (!declaration.Success)
-        {
-            return $"the declaration \"{field}\" is not \"PaperRoute.Core/<path>.vb:<line>\".";
-        }
-
-        string file = Path.Combine(root, declaration.Groups[1].Value.Replace('/', Path.DirectorySeparatorChar));
-        if (!File.Exists(file))
-        {
-            return $"{declaration.Groups[1].Value} does not exist.";
-        }
-
-        string[] source = File.ReadAllLines(file);
-        int number = int.Parse(declaration.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
-        string declared = number <= source.Length ? source[number - 1] : string.Empty;
-        string name = DeclaredName(id);
-        bool named = declared.Contains(name, StringComparison.Ordinal);
-        if (kind == FriendKind.Declared)
-        {
-            named = named || (AccessorKeyword(id) is { } keyword &&
-                Regex.IsMatch(declared, $@"\b{keyword}\b", RegexOptions.None, TimeSpan.FromSeconds(1)));
-            return FriendWord().IsMatch(declared) && named
-                ? null
-                : $"{field} does not declare \"{name}\" Friend (the line must hold Friend or Private Protected and the name); " +
-                  $"it reads \"{declared.Trim()}\".";
-        }
-
-        if (!named && name == "Sub New")
-        {
-            named = Regex.IsMatch(declared, $@"\b(Class|Structure)\s+{Regex.Escape(TypeOf(id))}\b", RegexOptions.None, TimeSpan.FromSeconds(1));
-        }
-
-        return named
-            ? null
-            : $"{field} does not declare \"{name}\", which is Friend because its type is not Public " +
-              $"(the line must hold the name; a constructor the compiler adds, its type's declaration); it reads \"{declared.Trim()}\".";
-    }
-
-    // An accessor's keyword in VB ("Set" for set_Name), or null for other members.
-    private static string? AccessorKeyword(string id)
-    {
-        string name = MemberName(id);
-        return name.StartsWith("get_", StringComparison.Ordinal) ? "Get"
-            : name.StartsWith("set_", StringComparison.Ordinal) ? "Set"
-            : name.StartsWith("add_", StringComparison.Ordinal) ? "AddHandler"
-            : name.StartsWith("remove_", StringComparison.Ordinal) ? "RemoveHandler"
-            : null;
-    }
-
-    // The simple name of the type that declares a member, generic arity dropped.
-    private static string TypeOf(string id)
-    {
-        int open = id.IndexOf('(', StringComparison.Ordinal);
-        string head = open < 0 ? id : id[..open];
-        head = head[..head.LastIndexOf('.')];
-        string type = head[(head.LastIndexOf('.') + 1)..];
-        int tick = type.IndexOf('`', StringComparison.Ordinal);
-        return tick < 0 ? type : type[..tick];
-    }
-
-    // The last segment of an ID before its parameters ("set_Name", "#ctor").
-    private static string MemberName(string id)
-    {
-        int open = id.IndexOf('(', StringComparison.Ordinal);
-        string head = open < 0 ? id : id[..open];
-        return head[(head.LastIndexOf('.') + 1)..];
-    }
-
-    // The interface's two assemblies as built, found from their own loaded types.
-    private static string[] InterfaceAssemblies() =>
-    [
-        typeof(ILibrarySession).Assembly.Location,
-        typeof(App).Assembly.Location,
-    ];
-
-    // The name a declaration line must hold: "Sub New" for a constructor, the
-    // property's name for an accessor, else the type's or member's own name.
-    private static string DeclaredName(string id)
-    {
-        string name = MemberName(id);
-        if (name == "#ctor")
-        {
-            return "Sub New";
-        }
-
-        foreach (string prefix in (string[])["get_", "set_", "add_", "remove_"])
-        {
-            if (name.StartsWith(prefix, StringComparison.Ordinal))
-            {
-                return name[prefix.Length..];
-            }
-        }
-
-        int tick = name.IndexOf('`', StringComparison.Ordinal);
-        return tick < 0 ? name : name[..tick];
-    }
-
-    private static IReadOnlyList<ListedUse> ReadList()
-    {
-        string path = Path.Combine(AppContext.BaseDirectory, "CoreSurface", ListName);
-        Assert.IsTrue(File.Exists(path), $"{path} was not copied to the test output.");
-
-        var lines = new List<ListedUse>();
-        int number = 0;
-        foreach (string raw in File.ReadLines(path))
-        {
-            number++;
-            string text = raw.Trim();
-            if (text.Length == 0 || text.StartsWith('#'))
-            {
-                continue;
-            }
-
-            string[] fields = [.. text.Split(';').Select(field => field.Trim())];
-            lines.Add(new ListedUse(number, fields[0], fields));
-        }
-
-        return lines;
-    }
-
-    // The folder that holds PaperRoute.Desktop.slnx, above the test output.
-    private static string RepositoryRoot()
-    {
-        DirectoryInfo? folder = new(AppContext.BaseDirectory);
-        while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "PaperRoute.Desktop.slnx")))
-        {
-            folder = folder.Parent;
-        }
-
-        Assert.IsNotNull(folder, $"No PaperRoute.Desktop.slnx above {AppContext.BaseDirectory}.");
-        return folder.FullName;
-    }
-
-    // "PaperRoute.Core/<path>.vb:<line>", from the repository's root.
-    [GeneratedRegex(@"^(PaperRoute\.Core/[^:;]+\.vb):([1-9][0-9]*)$")]
-    private static partial Regex Declaration();
-
-    // The fates of the design (shell design 2.7), each with the issue that carries it out.
-    [GeneratedRegex(@"^(make Public|behind the session|trial-only: goes with --[a-z][a-z-]*) \(#[1-9][0-9]*\)$")]
-    private static partial Regex Fate();
-
-    [GeneratedRegex(@"\bFriend\b|\bPrivate\s+Protected\b")]
-    private static partial Regex FriendWord();
-
-    private sealed record ListedUse(int Number, string Id, string[] Fields);
 }
-
 // What FriendUseReader found: each Friend use with the assemblies that make
 // it, and the references the loaded core could not resolve.
 internal sealed record FriendUses(SortedDictionary<string, SortedSet<string>> Uses, IReadOnlyList<string> Unresolved);
