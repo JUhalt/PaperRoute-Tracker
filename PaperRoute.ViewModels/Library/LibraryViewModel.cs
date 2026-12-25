@@ -180,6 +180,14 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
         }
 
         BeginVisit();
+
+        // == Your Citations' Open Authors & Affiliations (#433, build 18, CITATIONS) ==
+        // A request that names the Authors view begins the visit there, as
+        // today's button checks that tab (ShowOwnAuthorRecord, Form1.Citations.vb:321-327).
+        if (request.Section == AuthorsTab.Key)
+        {
+            SelectedViewIndex = AuthorsView;
+        }
     }
 
     // Leaving the page stops the filter's wait (LeaveCurrentPage,

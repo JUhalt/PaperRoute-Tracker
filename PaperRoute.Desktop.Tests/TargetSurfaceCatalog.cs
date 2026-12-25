@@ -162,6 +162,15 @@ internal static class TargetSurfaceCatalog
             State = "empty",
         },
 
+        // (build 18, CITATIONS) Your Citations, the fourth view: on the example with its fictional figures, with nothing saved and no ORCID iD, and with saved figures in a person's own library.
+        new TargetSurface("Page/Insights", ExampleLibrary, typeof(PaperRoute.Desktop.Insights.InsightsView), session =>
+            Insights.CitationsSurfaces.Example(session ?? throw new InvalidOperationException("Page/Insights needs a library.")))
+        {
+            State = "citations",
+        },
+        new TargetSurface("Page/Insights", null, typeof(PaperRoute.Desktop.Insights.InsightsView), _ => Insights.CitationsSurfaces.Empty()) { State = "citations-empty" },
+        new TargetSurface("Page/Insights", null, typeof(PaperRoute.Desktop.Insights.InsightsView), _ => Insights.CitationsSurfaces.Saved()) { State = "citations-saved" },
+
         // == Part/Report, the Pipeline Report and the Route Report (#433, build 18, REPORT) ==
         // The report panel open in its two pages over the example: the Pipeline
         // Report on the Insights page, and the Route Report in the Route section
@@ -249,6 +258,10 @@ internal static class TargetSurfaceCatalog
         // (build 7, STAGEFILL) Fill Blanks from Crossref on Import & Export: before the start, and its review.
         new TargetSurface("Stage/FillBlanks", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.FillBlanksSurfaces.Before) { State = "before", Height = 840 },
         new TargetSurface("Stage/FillBlanks", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.FillBlanksSurfaces.Review) { State = "review", Height = 840 },
+
+        // (build 18, CITATIONS) Update from OpenAlex on Insights, Your Citations: before the start, and its review.
+        new TargetSurface("Stage/UpdateFromOpenAlex", null, typeof(PaperRoute.Desktop.Insights.InsightsView), _ => Insights.CitationsSurfaces.Before()) { State = "before", Height = 840 },
+        new TargetSurface("Stage/UpdateFromOpenAlex", null, typeof(PaperRoute.Desktop.Insights.InsightsView), _ => Insights.CitationsSurfaces.Review()) { State = "review", Height = 840 },
 
         // == Settings (#435): Page/Settings/... ==
         // The Settings page on each tab built: General, and Attention &

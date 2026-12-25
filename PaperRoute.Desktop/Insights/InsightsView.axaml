@@ -6,6 +6,8 @@
              xmlns:map="using:PaperRoute.Desktop.RouteMap"
              xmlns:view="using:PaperRoute.Desktop.Insights"
              xmlns:reports="using:PaperRoute.Desktop.Reports"
+             xmlns:stage="using:PaperRoute.Desktop.Stage"
+             xmlns:adapters="using:PaperRoute.ViewModels.Stage.Adapters"
              x:Class="PaperRoute.Desktop.Insights.InsightsView"
              x:DataType="ins:InsightsViewModel"
              AutomationProperties.ControlTypeOverride="Group"
@@ -20,14 +22,33 @@
     the same widths (InsightsRowPanel); where the columns do not fit, the two
     scroll sideways as one (SidewaysTable). The Route Map is a card of its own,
     its routes a list box whose bars the app draws itself (InsightsRouteBar).
-    Your Citations (CITATIONS, part of #422) is a later item's: no tab until
-    then. Pipeline Report... (REPORT, #433 build 18, Part/Report) is today's
+    Your Citations (CITATIONS, #433 build 18) is today's fourth view
+    (CreateCitationsView, Form1.Citations.vb): a card with the figures and
+    Update from OpenAlex..., the person's manuscripts with their citations
+    in a table built as the other two, and the notes; the page's one Stage
+    panel (Update from OpenAlex, target map row 48) shows in the view's place
+    while it is open. Pipeline Report... (REPORT, #433 build 18, Part/Report) is today's
     button at the header's right (Form1.Insights.vb:130-136); its panel shows
     in place of the figures and the views until it is closed (the Figures
     grid, rows 2 to 7 of the page as it was, and ReportHost).
     For a screen reader the page is a group that is not an element of its
     own, as the Board is; the title is a level-1 heading.
   -->
+  <UserControl.DataTemplates>
+    <!-- The input of Update from OpenAlex (CITATIONS, #433 build 18): today's one option, and which figures an update replaces (CitationsUpdateForm.vb:99, 188). -->
+    <DataTemplate DataType="adapters:CitationsInput">
+      <StackPanel Classes="stage-part">
+        <CheckBox x:Name="IncludeLinked" Classes="insights-citations-option"
+                  IsChecked="{Binding IncludeLinked, Mode=TwoWay}"
+                  AutomationProperties.Name="{Binding LinkedText}"
+                  AutomationProperties.AutomationId="Insights.Citations.IncludeLinked">
+          <TextBlock TextWrapping="Wrap" Text="{Binding LinkedText}" />
+        </CheckBox>
+        <TextBlock Classes="stage-meta" TextWrapping="Wrap" Text="{Binding Note}" IsVisible="{Binding HasNote}"
+                   AutomationProperties.AutomationId="Insights.Citations.Replaces" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
   <Grid x:Name="InsightsBody" RowDefinitions="Auto,Auto,*" Margin="22,14,22,8">
 
     <!-- Row 0, the page header (CreatePageHeader). -->
@@ -85,7 +106,7 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
 
-    <!-- Row 3, the view tabs (:170-192): Your Journals (N), Your Routes (N), Route Map, on one hairline. -->
+    <!-- Row 3, the view tabs (:170-192): Your Journals (N), Your Routes (N), Route Map, Your Citations, on one hairline. -->
     <Grid x:Name="ViewBar" Grid.Row="1" Margin="0,0,0,6">
       <Border Classes="hairline" />
       <local:ShelfTabStrip x:Name="ViewTabs" HorizontalAlignment="Left"
@@ -360,11 +381,173 @@
         </Border>
       </ScrollViewer>
 
+      <!-- Your Citations (CITATIONS, #433 build 18; CreateCitationsView, Form1.Citations.vb:44-246): the page scrolls, and the table is as tall as its rows. -->
+      <ScrollViewer x:Name="CitationsView" Classes="beside-cards" IsVisible="{Binding IsCitationsCardShown}"
+                    HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+          <Border x:Name="CitationsCard" Classes="card insights-map insights-citations"
+                  AutomationProperties.Name="{Binding CitationsCardName}">
+            <StackPanel>
+              <!-- The five figures (:131-147), each with its definition as its tip. -->
+              <ItemsControl x:Name="CitationTiles"
+                            ItemsSource="{Binding CitationTiles}"
+                            IsVisible="{Binding HasCitationTiles}"
+                            Focusable="False" IsTabStop="False"
+                            AutomationProperties.Name="Your citation figures"
+                            AutomationProperties.ControlTypeOverride="Group"
+                            AutomationProperties.AutomationId="Insights.Citations.Tiles">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="ins:CitationTile">
+                    <Border Classes="card compact insights-tile"
+                            ToolTip.Tip="{Binding Definition}"
+                            AutomationProperties.Name="{Binding Text}"
+                            AutomationProperties.HelpText="{Binding Definition}"
+                            AutomationProperties.AutomationId="{Binding AutomationId}"
+                            AutomationProperties.ControlTypeOverride="Text"
+                            AutomationProperties.AccessibilityView="Control">
+                      <StackPanel>
+                        <TextBlock Classes="insights-value" Text="{Binding Value}" />
+                        <TextBlock Classes="insights-caption" Text="{Binding Caption}" />
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <!-- The card's lines, in today's order and colors (addText, :75-81). -->
+              <ItemsControl x:Name="CitationLines" ItemsSource="{Binding CitationLines}"
+                            Focusable="False" IsTabStop="False"
+                            AutomationProperties.AccessibilityView="Raw">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="ins:CitationsLine">
+                    <TextBlock Classes="insights-citations-line" Classes.note="{Binding IsNote}" Classes.notice="{Binding IsNotice}"
+                               TextWrapping="Wrap" Text="{Binding Text}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <!-- Why Update is off for the library itself: read-only, or at work. -->
+              <TextBlock x:Name="CitationsWhyOff" Classes="insights-citations-line note" TextWrapping="Wrap"
+                         Text="{Binding CitationsWhyOff}"
+                         IsVisible="{Binding HasCitationsWhyOff}"
+                         AutomationProperties.AutomationId="Insights.Citations.WhyOff" />
+
+              <Button x:Name="UpdateCitations" Classes="insights-citations-action" HorizontalAlignment="Left"
+                      Content="{Binding UpdateCitationsText}"
+                      Command="{Binding UpdateCitationsCommand}"
+                      IsVisible="{Binding OffersUpdate}"
+                      AutomationProperties.Name="{Binding UpdateCitationsText}"
+                      AutomationProperties.HelpText="{Binding CitationsWhyOff}"
+                      AutomationProperties.AutomationId="Insights.Citations.Update" />
+              <Button x:Name="OpenAuthors" Classes="insights-citations-action" HorizontalAlignment="Left"
+                      Content="{Binding OpenAuthorsText}"
+                      Command="{Binding OpenAuthorsCommand}"
+                      IsVisible="{Binding OffersAuthors}"
+                      AutomationProperties.Name="{Binding OpenAuthorsText}"
+                      AutomationProperties.AutomationId="Insights.Citations.OpenAuthors" />
+            </StackPanel>
+          </Border>
+
+          <!-- The person's manuscripts in PaperRoute, joined by DOI (:171-191; CreateCitationsGrid, :249-299). -->
+          <TextBlock x:Name="CitedHeading" Classes="insights-citations-heading"
+                     Text="{Binding CitedHeading}"
+                     IsVisible="{Binding HasCitedRows}"
+                     AutomationProperties.HeadingLevel="2" />
+          <Border x:Name="CitedView" Classes="insights-table" IsVisible="{Binding HasCitedRows}">
+            <DockPanel>
+              <Border Classes="insights-heading-row" DockPanel.Dock="Top">
+                <ScrollViewer x:Name="CitedHeadingScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
+                              AutomationProperties.AccessibilityView="Raw">
+                  <ItemsControl x:Name="CitedHeadings" AutomationProperties.Name="Column headings" ItemsSource="{Binding Cited.Columns}"
+                                KeyboardNavigation.TabNavigation="Once">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <view:InsightsRowPanel ColumnWidths="{Binding $parent[view:InsightsView].CitedWidths}" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="ins:InsightsColumn">
+                        <Button Classes="insights-heading"
+                                Command="{Binding $parent[view:InsightsView].((ins:InsightsViewModel)DataContext).Cited.SortCommand}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="{Binding Note}"
+                                ToolTip.ServiceEnabled="{Binding HasNote}"
+                                AutomationProperties.Name="{Binding Header}"
+                                AutomationProperties.ItemStatus="{Binding SortStatus}"
+                                AutomationProperties.HelpText="{Binding HelpText}"
+                                AutomationProperties.AutomationId="{Binding AutomationId}">
+                          <DockPanel>
+                            <Panel DockPanel.Dock="Right" Width="8" Height="5" Margin="6,0,0,0" VerticalAlignment="Center">
+                              <Path Classes="insights-sort-glyph" Data="M 0,5 L 4,0 L 8,5 Z" IsVisible="{Binding IsAscending}"
+                                    AutomationProperties.AccessibilityView="Raw" />
+                              <Path Classes="insights-sort-glyph" Data="M 0,0 L 4,5 L 8,0 Z" IsVisible="{Binding IsDescending}"
+                                    AutomationProperties.AccessibilityView="Raw" />
+                            </Panel>
+                            <TextBlock Classes="insights-heading-text" Classes.number="{Binding IsNumber}" Text="{Binding Header}" />
+                          </DockPanel>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </Border>
+              <ListBox x:Name="CitedTable" Classes="insights-table"
+                       ItemsSource="{Binding Cited.Rows}"
+                       SelectedItem="{Binding Cited.SelectedRow, Mode=TwoWay}"
+                       SelectionMode="Single"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                       ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                       AutomationProperties.Name="{Binding Cited.Name}"
+                       AutomationProperties.AutomationId="Insights.CitedTable">
+                <ListBox.Styles>
+                  <Style Selector="ListBoxItem" x:DataType="ins:InsightsCitationRow">
+                    <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+                    <Setter Property="AutomationProperties.HelpText" Value="{Binding HelpText}" />
+                  </Style>
+                </ListBox.Styles>
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="ins:InsightsCitationRow">
+                    <view:InsightsRowPanel ColumnWidths="{Binding $parent[view:InsightsView].CitedWidths}">
+                      <TextBlock Classes="insights-cell" Text="{Binding Title}" />
+                      <TextBlock Classes="insights-cell" Text="{Binding Journal}" />
+                      <TextBlock Classes="insights-cell" Text="{Binding Published}" />
+                      <TextBlock Classes="insights-cell number" Text="{Binding Citations}" />
+                      <TextBlock Classes="insights-cell" Text="{Binding Fwci}" />
+                      <TextBlock Classes="insights-cell" Text="{Binding Percentile}" />
+                      <TextBlock Classes="insights-cell number" Text="{Binding JournalsTried}" />
+                    </view:InsightsRowPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+          </Border>
+
+          <!-- The works that are no manuscript here (:189-195), and the definitions (:199-204). -->
+          <TextBlock x:Name="OtherWorks" Classes="insights-map-note" TextWrapping="Wrap"
+                     Text="{Binding OtherWorksLine}"
+                     IsVisible="{Binding HasOtherWorks}" />
+          <TextBlock x:Name="CitationsNotes" Classes="insights-map-note" TextWrapping="Wrap"
+                     Text="{Binding CitationsNotes}" />
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Update from OpenAlex (CITATIONS, #433 build 18; target map row 48): the page's one Stage panel, in the view's place while it is open. -->
+      <ScrollViewer x:Name="CitationsStageHost" Classes="beside-cards" IsVisible="{Binding IsCitationsStageShown}"
+                    HorizontalScrollBarVisibility="Disabled">
+        <stage:StagePanel x:Name="StagePanel" DataContext="{Binding Stage.Panel}" />
+      </ScrollViewer>
+
     </Panel>
 
-    <!-- Row 7, the note under the page (:228-236). -->
+    <!-- Row 7, the note under the page (:228-236); Your Citations has its own notes (:358). -->
     <TextBlock x:Name="Footnote" Grid.Row="5" Classes="insights-footnote" TextWrapping="Wrap"
-               Text="{Binding Footnote}" />
+               Text="{Binding Footnote}"
+               IsVisible="{Binding HasFootnote}" />
     </Grid>
   </Grid>
 </UserControl>

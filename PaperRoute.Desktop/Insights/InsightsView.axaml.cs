@@ -1,5 +1,7 @@
+using System.ComponentModel;
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -7,7 +9,9 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PaperRoute.Desktop.Shared;
+using PaperRoute.Desktop.Shell;
 using PaperRoute.ViewModels.Insights;
+using PaperRoute.ViewModels.Stage;
 
 namespace PaperRoute.Desktop.Insights;
 
@@ -17,8 +21,11 @@ namespace PaperRoute.Desktop.Insights;
 // the Route Map or Enter on the one selected (RouteMapChart.OnMouseClick and
 // OnKeyDown), Left and Right along a table's headings, the keyboard on the
 // view an action shows, the page back at its top as each visit begins, and
-// the keyboard back on Pipeline Report... when its panel closes.
-public partial class InsightsView : UserControl
+// the keyboard back on Pipeline Report... when its panel closes. Your
+// Citations (CITATIONS, #433 build 18) adds Enter and a double-click on its
+// table, and the keyboard's way into Update from OpenAlex and back to the
+// button that opened it (IKeyboardReturn while the panel is open).
+public partial class InsightsView : UserControl, IKeyboardReturn
 {
     // The tables' columns (InsightsRowPanel). The name or title shares the
     // width, never under today's least, and Your Routes' Route shares it too
@@ -34,6 +41,12 @@ public partial class InsightsView : UserControl
     public static readonly StyledProperty<string> RouteWidthsProperty =
         AvaloniaProperty.Register<InsightsView, string>(nameof(RouteWidths), "220*,112,80*,92,92,104,112,104");
 
+    // Your Citations' table (CreateCitationsGrid, Form1.Citations.vb:255-263):
+    // the title and the journal share the width as 220 to 110, the title
+    // never under 200; the rest are fitted.
+    public static readonly StyledProperty<string> CitedWidthsProperty =
+        AvaloniaProperty.Register<InsightsView, string>(nameof(CitedWidths), "220*,110*,104,92,128,128,92");
+
     // The Route Map's columns: the titles, the routes on their scale, the days.
     public const string MapWidths = "260,200*,72";
 
@@ -45,6 +58,7 @@ public partial class InsightsView : UserControl
     private readonly TextBlock _probe = new();
     private readonly SidewaysTable _journalsSideways;
     private readonly SidewaysTable _routesSideways;
+    private readonly SidewaysTable _citedSideways;
     private InsightsViewModel? _page;
 
     public InsightsView()
@@ -64,7 +78,24 @@ public partial class InsightsView : UserControl
         _journalsSideways = new SidewaysTable(JournalTable, JournalHeadings, JournalHeadingScroller);
         _routesSideways = new SidewaysTable(RouteTable, RouteHeadings, RouteHeadingScroller);
         PipelineReport.Click += OnPipelineReportClick; // REPORT (#433)
+
+        // == Your Citations (#433, build 18, CITATIONS) ==
+        CitedTable.AddHandler(KeyDownEvent, OnCitedKeyDown, RoutingStrategies.Tunnel);
+        CitedTable.AddHandler(PointerPressedEvent, OnCitedPressed, RoutingStrategies.Tunnel);
+        CitedHeadings.AddHandler(KeyDownEvent, OnHeadingsKeyDown, RoutingStrategies.Bubble);
+        _citedSideways = new SidewaysTable(CitedTable, CitedHeadings, CitedHeadingScroller);
+        CitationsStageHost.AddHandler(KeyDownEvent, OnStageKeyDown, RoutingStrategies.Tunnel);
     }
+
+    public string CitedWidths
+    {
+        get => GetValue(CitedWidthsProperty);
+        set => SetValue(CitedWidthsProperty, value);
+    }
+
+    // While Update from OpenAlex is open on the view shown, the keyboard
+    // belongs where its step names (IKeyboardReturn).
+    public Control? KeyboardPlace => _page is { IsCitationsStageShown: true } ? StagePanel.KeyboardPlace : null;
 
     public string JournalWidths
     {
@@ -108,10 +139,24 @@ public partial class InsightsView : UserControl
                 : Fitted(routes[index], index == 1 ? stages : index == routes.Count - 1 ? dates : none));
         }
 
+        // Your Citations: FWCI and Percentile as wide as the core's widest texts.
+        IReadOnlyList<string> cited = InsightsTables.CitationHeaders;
+        string[] fwci = ["Not available", 0.ToString("N2", CultureInfo.CurrentCulture) + " (provisional)"];
+        string[] percentile = ["Not available", "100th (top 10%)"];
+        var citedWidths = new List<string>();
+        for (int index = 0; index < cited.Count; index++)
+        {
+            citedWidths.Add(index == 0 ? "220*"
+                : index == 1 ? "110*"
+                : Fitted(cited[index], index == 2 ? dates : index == 4 ? fwci : index == 5 ? percentile : none));
+        }
+
         SetCurrentValue(JournalWidthsProperty, string.Join(",", journalWidths));
         SetCurrentValue(RouteWidthsProperty, string.Join(",", routeWidths));
+        SetCurrentValue(CitedWidthsProperty, string.Join(",", citedWidths));
         _journalsSideways.LeastWidth = InsightsRowPanel.LeastWidth(JournalWidths);
         _routesSideways.LeastWidth = InsightsRowPanel.LeastWidth(RouteWidths);
+        _citedSideways.LeastWidth = InsightsRowPanel.LeastWidth(CitedWidths);
     }
 
     // A fitted column: its heading with its glyph, or its widest value.
@@ -158,6 +203,8 @@ public partial class InsightsView : UserControl
         {
             _page.VisitStarted -= OnVisitStarted;
             _page.ReportClosing -= OnReportClosing; // REPORT (#433)
+            _page.Stage.PropertyChanged -= OnStageChanged; // CITATIONS (#433 build 18)
+            _page.UpdateClosed -= OnUpdateClosed;
         }
 
         _page = page;
@@ -165,6 +212,84 @@ public partial class InsightsView : UserControl
         {
             _page.VisitStarted += OnVisitStarted;
             _page.ReportClosing += OnReportClosing; // REPORT (#433)
+            _page.Stage.PropertyChanged += OnStageChanged; // CITATIONS (#433 build 18)
+            _page.UpdateClosed += OnUpdateClosed;
+        }
+    }
+
+    // == Your Citations (#433, build 18, CITATIONS) ==
+    // Update from OpenAlex opened: the keyboard goes into its panel, as it
+    // went into today's window.
+    private void OnStageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(StageSlot.Panel) && _page?.Stage.Panel is not null)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_page is { IsCitationsStageShown: true })
+                {
+                    CitationsStageHost.Offset = default;
+                    StagePanel.TakeTheKeyboard();
+                }
+            });
+        }
+    }
+
+    // The panel closed: the keyboard is back on the button that opened it,
+    // as it was when today's window closed. A panel closed while another
+    // view or page shows is out of sight, and the keyboard stays where it is.
+    private void OnUpdateClosed(object? sender, StageSlotClosedEventArgs e) =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!IsEffectivelyVisible || _page is not { IsCitationsCardShown: true })
+            {
+                return;
+            }
+
+            Button? opener = new[] { UpdateCitations, OpenAuthors }
+                .FirstOrDefault(button => AutomationProperties.GetAutomationId(button) == e.OpenedBy && button.IsEffectivelyVisible);
+            if (opener is { IsEffectivelyEnabled: true })
+            {
+                opener.BringIntoView();
+                opener.Focus(NavigationMethod.Tab);
+            }
+            else
+            {
+                ViewTabs.ContainerFromIndex(InsightsViewModel.CitationsIndex)?.Focus(NavigationMethod.Tab);
+            }
+        });
+
+    // Enter on the option's box presses Look Up, the window's default
+    // button today (a check box here would take Enter as a click on itself).
+    private void OnStageKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (IsPlainEnter(e)
+            && e.Source is CheckBox box
+            && AutomationProperties.GetAutomationId(box) == "Insights.Citations.IncludeLinked"
+            && _page?.Stage.Panel is { Step: StageStep.Input } panel
+            && panel.RunCommand.CanExecute(null))
+        {
+            e.Handled = true;
+            panel.RunCommand.Execute(null);
+        }
+    }
+
+    // Enter on Your Citations' table opens the selected manuscript (:314-320).
+    private void OnCitedKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (IsPlainEnter(e) && _page is { } page && page.Cited.SelectedRow is not null)
+        {
+            e.Handled = true;
+            page.OpenSelectedCitedManuscriptCommand.Execute(null);
+        }
+    }
+
+    private void OnCitedPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (RowDoubleClicked(CitedTable, e) is InsightsCitationRow row && _page is { } page)
+        {
+            e.Handled = true;
+            page.OpenCitedManuscriptCommand.Execute(row);
         }
     }
 
@@ -197,7 +322,7 @@ public partial class InsightsView : UserControl
     // A visit begins at the top of each view.
     private void OnVisitStarted(object? sender, EventArgs e)
     {
-        foreach (Control view in new Control[] { JournalTable, RouteTable, MapView })
+        foreach (Control view in new Control[] { JournalTable, RouteTable, MapView, CitationsView })
         {
             ScrollViewer? scroller = view as ScrollViewer ?? view.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
             if (scroller is not null)
