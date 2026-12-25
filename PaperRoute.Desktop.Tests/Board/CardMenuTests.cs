@@ -455,6 +455,8 @@ public sealed class CardMenuTests : StorageCheckedTests
             found.Add($"Enter on More: open {card.MoreMenu.IsOpen}, keyboard on {NameOf(board.Focused())}");
             board.Press(Key.Down);
             found.Add($"Down: keyboard on {NameOf(board.Focused())}");
+            board.Press(Key.Up);
+            found.Add($"Up: keyboard on {NameOf(board.Focused())}");
             board.Press(Key.Escape);
             found.Add($"Esc: open {card.MoreMenu.IsOpen}, keyboard on {NameOf(board.Focused())}");
 
@@ -481,6 +483,7 @@ public sealed class CardMenuTests : StorageCheckedTests
             {
                 "Enter on More: open True, keyboard on MenuItem Open",
                 "Down: keyboard on MenuItem View Route",
+                "Up: keyboard on MenuItem Open",
                 "Esc: open False, keyboard on More",
                 "Menu key on the title: open True, keyboard on MenuItem Open",
                 "Move: on True, tip \"\", help \"\"",

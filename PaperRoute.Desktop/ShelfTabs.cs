@@ -24,6 +24,9 @@ namespace PaperRoute.Desktop;
 // selection item: a press (VoiceOver's VO-Space) chooses it, and nothing that
 // moves VoiceOver's cursor can, since macOS lets a screen reader set
 // "selected" only on a selection item (automation.mm:490-498, :519-522).
+//
+// A tab also says its place, "2 of 3", where the system does not count the
+// tabs itself (ScreenReaderPosition).
 public sealed class ShelfTabStrip : TabStrip
 {
     protected override Type StyleKeyOverride => typeof(TabStrip);
@@ -44,7 +47,7 @@ public sealed class ShelfTabItem : TabStripItem
 
 // The peer of a shelf tab. selectedAsValue is true on macOS (see above); the
 // tests make both kinds on any system.
-public sealed class ShelfTabAutomationPeer : ListItemAutomationPeer, IToggleProvider
+public sealed class ShelfTabAutomationPeer : ListItemAutomationPeer, IToggleProvider, IPositionInSet
 {
     private readonly bool _selectedAsValue;
 
@@ -62,6 +65,14 @@ public sealed class ShelfTabAutomationPeer : ListItemAutomationPeer, IToggleProv
 
     // A press chooses this shelf; pressing the shown shelf's tab changes nothing.
     void IToggleProvider.Toggle() => Select();
+
+    public int PositionInSet => Owner.Parent is ItemsControl strip ? strip.IndexFromContainer(Owner) + 1 : 0;
+
+    public int SizeOfSet => Owner.Parent is ItemsControl strip ? strip.ItemCount : 0;
+
+    public string Description => base.GetHelpTextCore() ?? string.Empty;
+
+    protected override string? GetHelpTextCore() => ScreenReaderPosition.AddTo(Description, this, ScreenReaderPosition.Applies);
 
     protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.TabItem;
 

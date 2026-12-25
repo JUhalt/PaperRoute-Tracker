@@ -198,6 +198,29 @@ public partial class ShelfView : UserControl
     public bool FocusFirstCard() =>
         BringCardIntoView(0)?.FindControl<Button>("Title")?.Focus(NavigationMethod.Tab) ?? false;
 
+    // The keyboard on the title of the card at index, scrolled into view
+    // first: what a screen reader's "move the keyboard here" does on a card.
+    internal void FocusCardAt(int index) => FocusCard(BringCardIntoView(index), "Title");
+
+    // Where the card at index is drawn, or would be, from the top left of the
+    // rows; null while no row is made to take the height from (every row is
+    // as tall as the next).
+    internal Rect? PlaceInRows(int index)
+    {
+        double height = RowViews().Select(row => row.Bounds.Height).FirstOrDefault(made => made > 0);
+        if (DataContext is not ShelfViewModel shelf || index < 0 || height <= 0)
+        {
+            return null;
+        }
+
+        int columns = Math.Max(1, shelf.Columns);
+        return new Rect(
+            (index % columns) * (shelf.ItemWidth + ShelfViewModel.CardGap),
+            (index / columns) * (height + ShelfViewModel.CardGap),
+            shelf.ItemWidth,
+            height);
+    }
+
     // A render took the card view holding the keyboard out of its row
     // (CardRowView): once laid out, the keyboard goes back to the same part
     // of that card, if the card is still on the shelf (its panel's box if its

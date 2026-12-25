@@ -97,6 +97,18 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
     [ObservableProperty]
     private int _deadlinesDueCount;
 
+    // What the last chip press did, for a screen reader, which said nothing
+    // of it (#442): "Filter applied: 1 revision due soon. Pipeline 1 of 5,
+    // Published 0 of 1, File Drawer 0 of 1." The view tells it once, as it
+    // changes. Empty after a render for any other reason, so the next press
+    // is a change again, whatever it says.
+    [ObservableProperty]
+    private string _filterAnnouncement = string.Empty;
+
+    // A chip was pressed and no render has shown it yet: a render held while
+    // the library works is the one after (Render).
+    private bool _chipPressed;
+
     // Renders so far; tests read it.
     [ObservableProperty]
     private int _renderCount;
@@ -314,6 +326,17 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
         DeadlinesDueCount = DeadlineService.CountDueNow(all, today);
         RenderCount++;
         FilingRendered();
+        FilterAnnouncement = _chipPressed ? DescribeChipPress() : string.Empty;
+        _chipPressed = false;
+    }
+
+    // The chip pressed, or that its filter is off, and each shelf's count as
+    // its tab now shows it.
+    private string DescribeChipPress()
+    {
+        ChipViewModel? active = Chips.FirstOrDefault(chip => chip.Filter == ActiveFilter);
+        return (active is null ? "Filter cleared. " : "Filter applied: " + active.Text + ". ") +
+            string.Join(", ", Shelves.Select(shelf => shelf.TabName + " " + shelf.TabCount)) + ".";
     }
 
     // The attention snapshot this render made for a record.
@@ -336,6 +359,7 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
         }
 
         ActiveFilter = ActiveFilter == chip.Filter ? AttentionFilter.None : chip.Filter;
+        _chipPressed = true;
         Render();
     }
 
