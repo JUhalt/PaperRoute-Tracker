@@ -104,6 +104,10 @@ namespace PaperRoute.ViewModels.Session;
 // WindowCheck.RefusalFor for "--window-check", UpdateCheckRules.RefusalFor for
 // the update check's feed and record), and the
 // test root by TestRoot.RefusalFor, before any session starts.
+// "--recovery-check" (RecoveryCheck; #421, build 6, LOADFAIL) makes, damages
+// and restores a library of its own, so it needs "--test-root" and goes with
+// no other mode, nor "--example" or "--snapshot-from"; its record is checked
+// after parsing by RecoveryCheck.RefusalFor.
 // Arguments the trial does not know are left to Avalonia, as before.
 // Parsing reads no file and calls nothing in the core.
 public sealed class TrialOptions
@@ -128,6 +132,8 @@ public sealed class TrialOptions
     public const string RecordArgument = "--record";
     public const string TrackArgument = "--track";
     public const string WhereCheckArgument = "--where-check";
+    // == The recovery check (#421, build 6, LOADFAIL) ==
+    public const string RecoveryCheckArgument = "--recovery-check";
     public const string TodayFormat = "yyyy-MM-dd";
 
     private readonly List<string> _online = [];
@@ -192,6 +198,10 @@ public sealed class TrialOptions
 
     // --where-check: print where a plain start keeps its files, and stop.
     public bool WhereCheck { get; private set; }
+
+    // == The recovery check (#421, build 6, LOADFAIL) ==
+    // The JSON record named after --recovery-check, or null.
+    public string? RecoveryCheckFile { get; private set; }
 
     // "--work-offline" and "--services-off=..." as given, in order: the
     // example's Online services choices, which SessionStart reads through the
@@ -458,6 +468,23 @@ public sealed class TrialOptions
             {
                 parsed.WhereCheck = true;
             }
+            else if (Is(argument, RecoveryCheckArgument))
+            {
+                // == The recovery check (#421, build 6, LOADFAIL) ==
+                if (parsed.RecoveryCheckFile is not null)
+                {
+                    error = "\"--recovery-check\" is given twice.";
+                    return false;
+                }
+
+                if (!HasValue(args, index))
+                {
+                    error = "\"--recovery-check\" needs the full path of the JSON file to write after it.";
+                    return false;
+                }
+
+                parsed.RecoveryCheckFile = args[++index];
+            }
             else if (Is(argument, ExampleLibraryService.WorkOfflineArgument) ||
                 argument.StartsWith(ExampleLibraryService.ServicesOffArgument, StringComparison.OrdinalIgnoreCase))
             {
@@ -468,6 +495,13 @@ public sealed class TrialOptions
         if (parsed.WhereCheck && OthersThanWhereCheck(parsed))
         {
             error = "\"--where-check\" prints where a plain start keeps its files and starts nothing: give it alone.";
+            return false;
+        }
+
+        // == The recovery check (#421, build 6, LOADFAIL) ==
+        if (RecoveryCheckRefusal(parsed) is { } recoveryError)
+        {
+            error = recoveryError;
             return false;
         }
 
@@ -546,9 +580,9 @@ public sealed class TrialOptions
                 return false;
             }
 
-            if (parsed.TestRoot is not null && !parsed.UpdateCheck && !parsed.UpdateCheckAfter)
+            if (parsed.TestRoot is not null && !parsed.UpdateCheck && !parsed.UpdateCheckAfter && parsed.RecoveryCheckFile is null)
             {
-                error = "\"--test-root\" is accepted only with \"--start-check\", \"--update-check\" or \"--update-check-after\" in this build.";
+                error = "\"--test-root\" is accepted only with \"--start-check\", \"--update-check\", \"--update-check-after\" or \"--recovery-check\" in this build.";
                 return false;
             }
         }
@@ -583,6 +617,31 @@ public sealed class TrialOptions
         options = parsed;
         error = null;
         return true;
+    }
+
+    // == The recovery check (#421, build 6, LOADFAIL) ==
+    // Why the recovery check's arguments cannot run together, or null. The
+    // check damages the library it opens, so it never opens a person's own,
+    // the example or a snapshot: it needs a test root, where it makes that
+    // library itself, and it goes with no other mode.
+    private static string? RecoveryCheckRefusal(TrialOptions parsed)
+    {
+        if (parsed.RecoveryCheckFile is null)
+        {
+            return null;
+        }
+
+        if (parsed.WhereCheck || parsed.SelfCheck || parsed.MeasureFile is not null || parsed.PlatformCheckFile is not null ||
+            parsed.StartCheckFile is not null || parsed.Action is not null || parsed.WindowCheckFile is not null ||
+            parsed.UpdateCheck || parsed.UpdateCheckAfter || parsed.SnapshotFrom is not null || parsed.Example)
+        {
+            return "\"--recovery-check\" makes a library of its own, damages it and restores it: leave out every other check, " +
+                "\"--example\" and \"--snapshot-from\".";
+        }
+
+        return parsed.TestRoot is null
+            ? "\"--recovery-check\" needs \"--test-root <folder>\": it never opens your own library."
+            : null;
     }
 
     // Whether any option but --where-check was given.
