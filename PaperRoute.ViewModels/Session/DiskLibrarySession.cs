@@ -1312,6 +1312,59 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         return library;
     }
 
+    // == ORCID works brought in as manuscripts (#430, build 15, LIBORCID): AddManuscriptsAsync ==
+    // The library with new records after its own (ILibrarySession), as
+    // today's ORCID import saves its works (AuthorLibraryForm.vb:713-737).
+    // Library work like the library save: refused, writing nothing and
+    // raising nothing, for a kind that cannot save, before a load has read
+    // the library, while other library work runs, and for no record. On the
+    // worker, through the repository that loaded the library: the copy made
+    // before an import (the core's CreatePreImportBackup: manuscripts.json
+    // and authors.json copied into the data folder's backups folder), then
+    // the library's write. The records join the session's list only on the
+    // caller's context, once the write went through; a failure leaves the
+    // list and SaveFailed as they were, so memory still is what the disk
+    // holds (today's RemoveAll of the works not saved, :748-754).
+    public async Task<AddedManuscripts> AddManuscriptsAsync(IReadOnlyList<Manuscript> records, CancellationToken cancel)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(records);
+        cancel.ThrowIfCancellationRequested();
+
+        List<Manuscript>? with = null;
+        Task<(string Copies, string Warning)>? worker = StartWrite<(string Copies, string Warning)>(repository =>
+        {
+            if (records.Count == 0 || records.Any(record => record is null))
+            {
+                return null;
+            }
+
+            List<Manuscript> library = [.. _manuscripts, .. records];
+            with = library;
+            return () =>
+            {
+                BeforeLibraryWrite();
+                string copies = repository.CreatePreImportBackup();
+                return (copies, SaveLibrary(repository, library));
+            };
+        });
+        if (worker is null || with is not { } added)
+        {
+            return AddedManuscripts.Refused;
+        }
+
+        return await FinishWrite(
+            worker,
+            AddedManuscripts.Refused,
+            written =>
+            {
+                _manuscripts = added;
+                SaveFailed = false;
+                return new AddedManuscripts(SaveOutcome.Saved(written.Warning), written.Copies);
+            },
+            ex => new AddedManuscripts(SaveOutcome.Failed(MessageOf(ex.Message)), string.Empty));
+    }
+
     public void Dispose()
     {
         _disposed = true;

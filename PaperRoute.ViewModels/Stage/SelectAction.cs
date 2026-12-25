@@ -30,4 +30,10 @@ public sealed class SelectAction
     // Null: every usable row. "Select All New": every usable row that is not
     // a duplicate.
     public Func<UseRow, bool>? Filter { get; }
+
+    // == ORCID import (#430, build 15, LIBORCID) ==
+    // Null: both buttons act on every row. ORCID's Select All and Select None
+    // stood on its Works tab and set the works alone (OrcidLookupForm.vb:
+    // 344-356, SetAllWorkChecks): a row outside the scope keeps its box.
+    public Func<UseRow, bool>? Scope { get; init; }
 }
