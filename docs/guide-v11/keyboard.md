@@ -27,9 +27,10 @@ The numbers on the number pad work too. While the keyboard is in Help, **Ctrl+F*
 - **Tab** and **Shift+Tab** move from one control to the next.
 - In a form that opens on a page, such as an author's or a packet's, **Enter** in a one-line box does what the form's main button does, and **Esc** does what **Cancel** does.
 - The menu key, or **Shift+F10**, opens the menu of the card, author, deadline, shortlisted journal or tag you are on.
-- On the Board, **Enter** or **Space** on a card's title opens the manuscript.
+- On the Board, the arrow keys move from card to card, **Home** and **End** go to the shelf's first and last card, and **Enter** or **Space** on a card's title opens the manuscript.
 - In the tables of the Library and Insights, **Up** and **Down** choose a row, and **Enter** opens it.
 - In a manuscript's **Authors**, **Alt+Up** and **Alt+Down** (**Option** on a Mac) move the author you are on.
+- In a manuscript's **Route**, **Tab** goes from waypoint to waypoint in the order of the route, and **Enter** opens the one you are on in its section.
 - In a manuscript's tag box, **Enter**, a comma or a semicolon adds the tag, and **Backspace** in the empty box removes the last one. On a tag, **Delete** removes it.
 - In Settings, **Ctrl+Tab** and **Ctrl+Shift+Tab** go to the next tab and the one before.
 - The list on the Deadlines page has keys of its own: see [Deadlines](deadlines.md#keyboard).

@@ -63,6 +63,16 @@ Choose **+ Add Reminder**. A row opens at the top of the list, with the manuscri
 
 If you go to another page before you save a reminder, PaperRoute keeps you here and offers **Save** and **Discard**.
 
+### The reminder when PaperRoute starts
+
+PaperRoute can remind you of what is due when you open it. It is off at first: switch it on, and choose how many days ahead it looks, under **Settings > Attention & reminders**.
+
+When something is overdue, due today or due within those days, a notice opens at the bottom of the window and says how many items there are. **Open Deadlines** takes you to this page, and **Dismiss** puts the notice away. It stays until you choose one.
+
+The notice comes at most once a day, the first time you start PaperRoute with something due. With nothing due, nothing shows. PaperRoute does not remind you while it is closed, or while it stays open: put your dates in a calendar for that (see below).
+
+On Windows, a Windows notification says the same beside the window. On Linux and macOS there is no system notification, only the notice in PaperRoute's window.
+
 ### Put your dates in a calendar
 
 Choose **Export Calendar...** to save the dated items as an iCalendar file (`.ics`), which Outlook, Google Calendar, Apple Calendar and others can import. Items with no date are left out. The file is a copy: a date you change later does not change in the calendar.

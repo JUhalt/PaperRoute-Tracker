@@ -40,7 +40,9 @@ PaperRoute opens only web addresses that start with `http://` or `https://`. Che
 
 ### A reminder did not appear
 
-Look at the [Deadlines](deadlines.md) page first: if the reminder is there, it is kept. Notifications are off until you switch them on under **Settings > Attention & reminders**, and they show when PaperRoute starts. The system may also hold them back, for example in a focus or do-not-disturb mode.
+Look at the [Deadlines](deadlines.md) page first: if the reminder is there, it is kept. The reminder is off until you switch it on under **Settings > Attention & reminders**. It shows only when PaperRoute starts, at most once a day, and only when something is overdue or due within the days you chose there.
+
+It is a notice at the bottom of PaperRoute's window. Only on Windows is there a system notification as well, and Windows may hold that one back, for example while do not disturb is on. On Linux and macOS there is none, so nothing is wrong when you see only the notice.
 
 ### An online lookup finds nothing
 
