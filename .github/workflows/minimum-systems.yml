@@ -24,7 +24,9 @@ run-name: "Minimum systems • ${{ github.event_name == 'pull_request' && format
 #     gh workflow run minimum-systems.yml --ref <branch or tag>
 #     (GitHub offers that once this file is on the default branch);
 #   - for a pull request that changes what a package is made of or how it is
-#     started: the paths below.
+#     started: the paths below. GitHub compares the whole pull request with its
+#     base, so every push to such a pull request starts it again, also a push
+#     that touches none of the paths; the new run cancels the older one.
 # Start it by hand on the commit of a release candidate before its tag.
 on:
   workflow_dispatch:

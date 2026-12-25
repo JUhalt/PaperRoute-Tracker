@@ -422,9 +422,9 @@ jobs:
       # Get-PublishedDeltaBase): a channel with no earlier package that may be
       # a base, such as a first release, says so and packs a full package only.
       # A channel that has one must get it, so a list or a download that failed
-      # three times, or a file that is not GitHub's, fails the row: a release
-      # must not go out without its delta in a green run. Run the failed row
-      # again when GitHub or the network was the cause.
+      # three times, an answer that is no list, or a file that is not GitHub's,
+      # fails the row: a release must not go out without its delta in a green
+      # run. Run the failed row again when GitHub or the network was the cause.
       # gh fetches the one package by its name. vpk download github, used
       # before, asks for the newest ten releases only and ends with exit code 0
       # when it finds nothing there, so ten Previews would hide a Stable base.
@@ -457,6 +457,7 @@ jobs:
           $matrix = Read-ReleaseMatrix
           $json = Invoke-Gh 'api', "repos/$env:GITHUB_REPOSITORY/releases?per_page=100", '--paginate', '--slurp'
           $pages = ($json | Out-String) | ConvertFrom-Json -NoEnumerate
+          if ($pages -isnot [array] -or $pages.Count -eq 0) { throw 'gh ended well but gave no list of releases, so nobody knows whether the channel has an earlier one. The row stops here, since it could otherwise go out without its delta package; run it again.' }
           $releases = @($pages | ForEach-Object { $_ } | ForEach-Object { $_ })
           $base = Get-PublishedDeltaBase -Matrix $matrix -Rid $env:RID -Track $env:TRACK -Version $env:VERSION -Release $releases
           if ($null -eq $base) {

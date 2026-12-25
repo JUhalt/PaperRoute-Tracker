@@ -98,6 +98,8 @@ $systemNames = @(
     'Shell.AppMenuTests.'            # the app menu macOS makes
     'Shell.MacMenuBarTests.'         # the Mac's menu bar
     'SessionStartupProcessTests.'    # a start in a process of its own
+    'MeasureModeTests.'              # a start in a process of its own that must refuse, and a link the system makes
+    'ThreadClockTests.'              # the thread's running time, which the system's own library gives
     'PlatformCheckTests.'            # the file dialog, the launcher and a second copy, as their code asks for them
     'RunConditionsTests.'            # what the app reads about the computer
     'Settings.AboutDiagnosticsTests.' # the same, as About shows it

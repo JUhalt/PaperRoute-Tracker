@@ -17,6 +17,7 @@ public sealed class PreviousReleaseTests
     private const string LinuxPreviewTwo = "JUhalt.PaperRouteTracker-1.1.0-preview.2-linux-x64-preview-full.nupkg";
     private const string None = "a full package only";
     private const string NotRead = "the pack does not read";
+    private const string NoList = "gh ended well but gave no list of releases";
 
     private readonly List<string> _roots = [];
 
@@ -28,9 +29,10 @@ public sealed class PreviousReleaseTests
     // Fails when a first release on a channel does not pass, or does not say
     // that it has no delta; when a published package of the channel is not
     // downloaded, or not the newest one below the run's version; when a list
-    // or a download that keeps failing, a gh that ends well with no file, or a
-    // file that is not GitHub's lets the row go on; when one failure is not
-    // tried again; or when a rehearsal-identity pack gets a real package.
+    // or a download that keeps failing, a gh that ends well with no list or no
+    // file, or a file that is not GitHub's lets the row go on; when one failure
+    // is not tried again; or when a rehearsal-identity pack gets a real
+    // package.
     [TestMethod]
     public void AFailedDownloadOfAPublishedBaseFailsTheRow()
     {
@@ -54,6 +56,9 @@ public sealed class PreviousReleaseTests
             new("the download always fails", published, DownloadCodes: [1, 1, 1], Downloads: 3, Slept: "15 30", Fails: "gh release download v1.1.0-preview.2 --repo Synthetic/PaperRoute --pattern " + LinuxPreviewTwo),
             new("the rehearsal's download always fails", published, Identity: "rehearsal", Version: "1.1.0-rehearsal.12", DownloadCodes: [1, 1, 1], Downloads: 3, Slept: "15 30", Fails: "failed three times"),
             new("the list always fails", published, ListCodes: [4, 4, 4], Lists: 3, Slept: "15 30", Fails: "gh api repos/Synthetic/PaperRoute/releases?per_page=100 --paginate --slurp failed three times"),
+            new("gh ends well and lists nothing", published, Answer: "", Fails: NoList),
+            new("gh ends well and gives no pages", published, Answer: "[]", Fails: NoList),
+            new("gh ends well and gives a message", published, Answer: "{\"message\":\"Try again later\"}", Fails: NoList),
             new("gh ends well and writes nothing", published, Writes: "nothing", Downloads: 1, Fails: "gh downloaded no " + LinuxPreviewTwo),
             new("another file than GitHub's", published, Writes: "other bytes", Downloads: 1, Fails: "not GitHub's"),
         ];
@@ -76,7 +81,7 @@ public sealed class PreviousReleaseTests
 
     private sealed record Case(
         string Name, object[] Pages, string Rid = "linux-x64", string Track = "preview", string Version = "1.1.0-rc.1", string Identity = "release",
-        int[]? ListCodes = null, int[]? DownloadCodes = null, string Writes = "the package",
+        int[]? ListCodes = null, int[]? DownloadCodes = null, string Writes = "the package", string? Answer = null,
         int Lists = 1, int Downloads = 0, string Slept = "", string Seeds = "", string Says = "", string? Fails = null);
 
     private static object[] Page(params object[] releases) => releases;
@@ -156,7 +161,7 @@ public sealed class PreviousReleaseTests
             Case item = cases[index];
             string folder = Path.Combine(root, "case" + index);
             Directory.CreateDirectory(folder);
-            File.WriteAllText(Path.Combine(folder, "releases.json"), JsonSerializer.Serialize(item.Pages), new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(folder, "releases.json"), item.Answer ?? JsonSerializer.Serialize(item.Pages), new UTF8Encoding(false));
             string[] values = [item.Name, folder, item.Rid, item.Track, item.Version, item.Identity];
             driver.Append("Invoke-Case ").AppendJoin(' ', values.Select(PwshDriver.Quote))
                 .Append(" @(").AppendJoin(',', item.ListCodes ?? [0]).Append(") @(").AppendJoin(',', item.DownloadCodes ?? [0]).Append(") ")
