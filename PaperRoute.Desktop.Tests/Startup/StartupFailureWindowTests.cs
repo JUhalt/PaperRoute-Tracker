@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -18,6 +17,7 @@ using PaperRoute.Desktop.Startup;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.Desktop.Tests.Legibility;
+using PaperRoute.Desktop.Tests.Parity;
 using PaperRoute.ViewModels.Help;
 using PaperRoute.ViewModels.Startup;
 
@@ -33,7 +33,7 @@ namespace PaperRoute.Desktop.Tests.Startup;
 // picker, folder or browser is opened.
 // Limits of headless: HeadlessLimits.md
 [TestClass]
-public sealed partial class StartupFailureWindowTests : StorageCheckedTests
+public sealed class StartupFailureWindowTests : StorageCheckedTests
 {
     // A bound on a wait that only a failure reaches.
     private static readonly TimeSpan s_limit = TimeSpan.FromSeconds(30);
@@ -44,9 +44,9 @@ public sealed partial class StartupFailureWindowTests : StorageCheckedTests
     public TestContext TestContext { get; set; } = null!;
 
     // Every fixed text the two windows show, and the words of the status
-    // lines, against the string literals of today's StartupFailureForm.vb
+    // lines, against the string literals of the 1.0.x app's StartupFailureForm.vb
     // (and DiagnosticsForm.vb, whose OpenFolder said that the data folder did
-    // not open), copied to the test output as text. The failure's own words
+    // not open), which OldAppWords holds. The failure's own words
     // (its heading, explanation and details) are the model's, which
     // StartupFailureTextsMatchTodays compares; a backup's facts are the
     // core's (DescribeOrigin) after today's labels. Only the words listed as
@@ -54,8 +54,8 @@ public sealed partial class StartupFailureWindowTests : StorageCheckedTests
     [TestMethod]
     public void TheWindowsWordsAreTodays()
     {
-        string[] today = Literals("StartupFailureForm.vb");
-        string[] diagnostics = Literals("DiagnosticsForm.vb");
+        string[] today = OldAppWords.Of("StartupFailureForm.vb");
+        string[] diagnostics = OldAppWords.Of("DiagnosticsForm.vb");
 
         // New, with why: the picker no longer holds the window (design 3.2
         // row 28); today a failed link showed only the error's own message;
@@ -877,14 +877,6 @@ public sealed partial class StartupFailureWindowTests : StorageCheckedTests
     private static string Slug(string heading) =>
         new string([.. heading.ToLowerInvariant().Where(character => char.IsLetterOrDigit(character) || character is ' ' or '-')]).Replace(' ', '-');
 
-    // The string literals of one of today's forms, copied to the test output as text.
-    private static string[] Literals(string file)
-    {
-        string path = Path.Combine(AppContext.BaseDirectory, "Startup", file);
-        Assert.IsTrue(File.Exists(path), $"{path} was not copied to the test output.");
-        return [.. VbLiteral().Matches(File.ReadAllText(path)).Select(match => match.Value[1..^1].Replace("\"\"", "\"", StringComparison.Ordinal))];
-    }
-
     // A window's automation tree and Tab order as text, in the form of
     // AccessibilityTreeTests.AccessibilityTree (which reads the Board's), as
     // a screen reader's control view has it: an element left out of that
@@ -948,9 +940,6 @@ public sealed partial class StartupFailureWindowTests : StorageCheckedTests
             Walk(child, shown ? depth + 1 : depth, nodes);
         }
     }
-
-    [GeneratedRegex("\"(?:[^\"]|\"\")*\"", RegexOptions.CultureInvariant)]
-    private static partial Regex VbLiteral();
 
     // The core's launcher, recording: the failure window must never ask it.
     private sealed class RecordingCoreLauncher : ILauncher

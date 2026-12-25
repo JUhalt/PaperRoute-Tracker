@@ -1,10 +1,8 @@
 using System.Globalization;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using ManuscriptPipeline.Models;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.ManuscriptPage.Authors;
-using PaperRoute.Desktop.Tests.Release;
 using PaperRoute.Desktop.Tests.Shell;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.ManuscriptPage;
@@ -25,7 +23,7 @@ namespace PaperRoute.Desktop.Tests.ManuscriptPage.Versions;
 // (VersionInteractions); the only files are the test's own, in a folder of
 // its own.
 [TestClass]
-public sealed partial class VersionsSectionTests : StorageCheckedTests
+public sealed class VersionsSectionTests : StorageCheckedTests
 {
     private static readonly Guid PaperId = Guid.Parse("b2b00000-0000-4000-8000-000000000001");
     private static readonly Guid Draft = Guid.Parse("b2b00000-0000-4000-8000-000000000011");
@@ -129,14 +127,14 @@ public sealed partial class VersionsSectionTests : StorageCheckedTests
         Assert.AreEqual(string.Empty, page.Section.DetailsText);
     }
 
-    // Every control of today's window (ManuscriptVersionEditForm.vb, read
-    // from the repository) and every value it gave the core has its member
-    // in the edit mode, found by reflection; and every field of a version a
-    // person could set is one of them, the rest being the core's own.
+    // Every control of the 1.0.x window (ManuscriptVersionEditForm.vb, whose
+    // 17 controls and 9 outputs are fixed here) and every value it gave the
+    // core has its member in the edit mode, found by reflection; and every
+    // field of a version a person could set is one of them, the rest being
+    // the core's own.
     [TestMethod]
     public void EveryFieldOfTheOldEditFormIsInTheEditMode()
     {
-        string form = File.ReadAllText(Path.Combine(ReleaseMatrix.RepositoryRoot(), "ManuscriptPipeline", "Forms", "ManuscriptVersionEditForm.vb"));
         var controls = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["txtLabel"] = nameof(VersionEditor.Label),
@@ -170,11 +168,8 @@ public sealed partial class VersionsSectionTests : StorageCheckedTests
             ["VersionDate"] = "VersionDateValue",
         };
 
-        string[] found = [.. ControlField().Matches(form).Select(match => match.Groups[1].Value)];
-        string[] given = [.. OutputProperty().Matches(form).Select(match => match.Groups[1].Value)];
-        Assert.HasCount(17, found, "The reader of today's window found another number of controls: " + string.Join(", ", found));
-        CollectionAssert.AreEquivalent(controls.Keys.ToArray(), found, "Today's window and the map of its controls differ.");
-        CollectionAssert.AreEquivalent(outputs.Keys.ToArray(), given, "Today's window and the map of the values it gave differ.");
+        Assert.HasCount(17, controls, "The old window had 17 controls.");
+        Assert.HasCount(9, outputs, "The old window gave 9 values.");
 
         const BindingFlags all = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         foreach ((string control, string member) in controls)
@@ -733,14 +728,6 @@ public sealed partial class VersionsSectionTests : StorageCheckedTests
         Assert.HasCount(3, page.Frame.Copy.Working.Versions);
         Assert.IsTrue(page.Section.DeleteVersionCommand.CanExecute(null));
     }
-
-    [GeneratedRegex(@"Private ReadOnly (\w+) As New (?:TextBox|ThemedDatePicker|RadioButton|ComboBox|CheckBox|NumericUpDown|Button|Label)\(\)")]
-    private static partial Regex ControlField();
-
-    // The form's own outputs, at its members' indent; its option classes'
-    // properties sit deeper.
-    [GeneratedRegex(@"^ {8}Public ReadOnly Property (\w+) As", RegexOptions.Multiline)]
-    private static partial Regex OutputProperty();
 
     private static Manuscript Paper(params ManuscriptVersion[] versions)
     {

@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
@@ -15,7 +14,7 @@ using PaperRoute.Desktop.Errors;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.Desktop.Tests.Legibility;
-using PaperRoute.Desktop.Tests.Release;
+using PaperRoute.Desktop.Tests.Parity;
 using PaperRoute.Desktop.Tests.Startup;
 using PaperRoute.ViewModels.Errors;
 
@@ -30,7 +29,7 @@ namespace PaperRoute.Desktop.Tests.Errors;
 // back where it was. Folders open through a recording stand-in; nothing is opened.
 // Limits of headless: HeadlessLimits.md
 [TestClass]
-public sealed partial class UnexpectedErrorWindowTests : StorageCheckedTests
+public sealed class UnexpectedErrorWindowTests : StorageCheckedTests
 {
     // A bound on a wait that only a failure reaches.
     private static readonly TimeSpan s_limit = TimeSpan.FromSeconds(30);
@@ -39,14 +38,14 @@ public sealed partial class UnexpectedErrorWindowTests : StorageCheckedTests
 
     public TestContext TestContext { get; set; } = null!;
 
-    // Every fixed text against the string literals of today's
-    // UnexpectedErrorForm.vb and ApplicationEvents.vb. New: "Close", the
-    // button of the window with nothing to keep working in, where today a
-    // system box had OK.
+    // Every fixed text against the string literals of the 1.0.x app's
+    // UnexpectedErrorForm.vb and ApplicationEvents.vb (OldAppWords). New:
+    // "Close", the button of the window with nothing to keep working in,
+    // where a system box had OK.
     [TestMethod]
     public void UnexpectedErrorTextsMatchTodays()
     {
-        string[] today = [.. Literals("ManuscriptPipeline/Forms/UnexpectedErrorForm.vb"), .. Literals("ManuscriptPipeline/ApplicationEvents.vb")];
+        string[] today = OldAppWords.Of("UnexpectedErrorForm.vb", "ApplicationEvents.vb");
         string[] newWords = [UnexpectedErrorViewModel.CloseText];
 
         (List<string> withWork, List<string> withNoWindow) = Headless.Run(() =>
@@ -388,14 +387,6 @@ public sealed partial class UnexpectedErrorWindowTests : StorageCheckedTests
             .Where(block => block.IsEffectivelyVisible && !string.IsNullOrEmpty(block.Text))
             .Select(block => block is AccessText ? block.Text!.Replace("_", string.Empty, StringComparison.Ordinal) : block.Text!);
 
-    // The string literals of one of today's files, read from the repository.
-    private static string[] Literals(string file)
-    {
-        string path = Path.Combine(ReleaseMatrix.RepositoryRoot(), file);
-        Assert.IsTrue(File.Exists(path), $"{path} was not found.");
-        return [.. VbLiteral().Matches(File.ReadAllText(path)).Select(match => match.Value[1..^1].Replace("\"\"", "\"", StringComparison.Ordinal))];
-    }
-
     // StartupFailureWindowTests.Describe's form: the tree as a screen
     // reader's control view has it, then the Tab order.
     private static string Describe(Window window, int limit)
@@ -455,7 +446,4 @@ public sealed partial class UnexpectedErrorWindowTests : StorageCheckedTests
             Walk(child, shown ? depth + 1 : depth, nodes);
         }
     }
-
-    [GeneratedRegex("\"(?:[^\"]|\"\")*\"", RegexOptions.CultureInvariant)]
-    private static partial Regex VbLiteral();
 }

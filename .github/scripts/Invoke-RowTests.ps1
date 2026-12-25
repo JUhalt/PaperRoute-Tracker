@@ -15,9 +15,8 @@ workflow's build jobs will call it from RW2 on. The settings live here and nowhe
 - Linux and macOS rows: a five-minute hang timeout (a hung test host ends the run and names the
   test), TZ=Etc/UTC and LANG=en_US.UTF-8, set for the test run only.
 
-A project without settings here is refused. The WinForms suite (PaperRoute.Tests) has none yet: in
-build.yml it keeps its own step. A Windows runner's display is set by its own step before this one
-(Set-RunnerDisplay.ps1).
+A project without settings here is refused. A Windows runner's display is set by its own step before
+this one (Set-RunnerDisplay.ps1).
 
 The rule, as each job's step had it: no results, a test that did not pass (failed, skipped,
 inconclusive, timed out or not run), or a run that ended with another exit code than 0 (a hang or

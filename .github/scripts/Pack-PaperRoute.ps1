@@ -33,7 +33,7 @@ names the failed step.
 
 For the two Mac rows, osx-arm64 and osx-x64 (build 22 / PK2, release design
 2.5.1), on a Mac, it also makes the bundle's icon (an .icns, with sips and
-iconutil, from ManuscriptPipeline/Assets/PaperRoute.png), signs ad hoc every
+iconutil, from PaperRoute.Desktop/Assets/PaperRoute.png), signs ad hoc every
 Mach-O file of the publish whose signature is not valid, fills the bundle's
 Info.plist from packaging/macos/Info.plist.template, and packs with vpk
 signing ad hoc (--signAppIdentity -), so that vpk seals the finished bundle
@@ -78,7 +78,7 @@ of them, the expected assets include it, and the feed lists those packages, this
 build's full package and its delta.
 
 For the Windows row, win-x64 (build 22 / PK3), on Windows, it packs with the
-.ico (ManuscriptPipeline/Assets/PaperRoute.ico) and --noPortable true, so that
+.ico (PaperRoute.Desktop/Assets/PaperRoute.ico) and --noPortable true, so that
 the Setup is the one download. Its checks: the Setup is a Windows program, and
 the full package's lib/app holds every published file vpk keeps, unchanged,
 none of those it leaves out (createdump and the native .pdb files), the
@@ -223,8 +223,8 @@ $windowDirectory = Join-Path $out 'window'
 $recordPath = Join-Path $out "row-$Rid.json"
 $project = Join-Path $repoRoot 'PaperRoute.Desktop' 'PaperRoute.Desktop.csproj'
 # The artwork every system's icon comes from; a Mac pack makes its .icns from it.
-$iconSource = Join-Path $repoRoot 'ManuscriptPipeline' 'Assets' 'PaperRoute.png'
-$icon = if ($system -ceq 'macOS') { Join-Path $out 'icon' 'PaperRoute.icns' } elseif ($system -ceq 'Windows') { Join-Path $repoRoot 'ManuscriptPipeline' 'Assets' 'PaperRoute.ico' } else { $iconSource }
+$iconSource = Join-Path $repoRoot 'PaperRoute.Desktop' 'Assets' 'PaperRoute.png'
+$icon = if ($system -ceq 'macOS') { Join-Path $out 'icon' 'PaperRoute.icns' } elseif ($system -ceq 'Windows') { Join-Path $repoRoot 'PaperRoute.Desktop' 'Assets' 'PaperRoute.ico' } else { $iconSource }
 $plistTemplate = Join-Path $repoRoot 'packaging' 'macos' 'Info.plist.template'
 $infoPlist = if ($system -ceq 'macOS') { Join-Path $out 'Info.plist' } else { '' }
 $assets = @(Get-ExpectedAssets -Matrix $matrix -Rid $Rid -Identity $Identity -Track $Track -Version $Version -DeltaBase $deltaBase)

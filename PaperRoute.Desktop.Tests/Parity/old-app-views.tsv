@@ -1,0 +1,91 @@
+# The 85 views of the 1.0.x app: 63 dialogs, 12 hosted views and 10 stages, as its own tests listed them when that app left this
+# code (PaperRoute.Tests/ViewCatalog.vb on the branch release/v1.0.x). It is fixed, and never grows: parity-map.tsv must give
+# each of them a place in the new interface, or a reason why it has none (OldAppViewsTests).
+#
+# Columns, separated by one tab: part, key (a dialog by the name of its window's class, a hosted view or stage by its name)
+part	key
+dialog	Form1
+dialog	AboutForm
+dialog	AddCorrespondenceForm
+dialog	AddDecisionForm
+dialog	AddManuscriptForm
+dialog	AddSubmissionForm
+dialog	AffiliationEditForm
+dialog	ApiKeyForm
+dialog	OpenAlexKeyForm
+dialog	AssistantConsentForm
+dialog	AssistantDraftForm
+dialog	AuthorEditForm
+dialog	AuthorInstructionsForm
+dialog	AuthorLibraryForm
+dialog	BibliographyExportSelectionForm
+dialog	BibliographyImportForm
+dialog	CitationsUpdateForm
+dialog	CoverLetterForm
+dialog	CrossrefLookupForm
+dialog	DeadlineDateForm
+dialog	DecisionLetterForm
+dialog	DeleteManuscriptForm
+dialog	DiagnosticsForm
+dialog	EditManuscriptForm
+dialog	ExcelMappingForm
+dialog	ExternalLinkEditForm
+dialog	FillBlanksForm
+dialog	HelpForm
+dialog	JournalCandidateForm
+dialog	JournalChecklistItemEditForm
+dialog	JournalEditForm
+dialog	JournalFactsForm
+dialog	JournalLibraryForm
+dialog	JournalMetricForm
+dialog	JournalPickerForm
+dialog	JournalSuggestionsForm
+dialog	ManuscriptAuthorForm
+dialog	ManuscriptLinksForm
+dialog	ManuscriptReadinessForm
+dialog	ManuscriptRouteViewForm
+dialog	ManuscriptVersionEditForm
+dialog	MarkPublishedForm
+dialog	MoveToFileDrawerForm
+dialog	OrcidLookupForm
+dialog	PacketExportForm
+dialog	PublicationCheckForm
+dialog	PublicationExportForm
+dialog	ReadinessItemNotesForm
+dialog	ReminderEditForm
+dialog	ReportForm
+dialog	ReviewerResponseExportForm
+dialog	ReviewerResponseItemForm
+dialog	ReviewerResponseMatrixForm
+dialog	SettingsForm
+dialog	StartupFailureForm
+dialog	SubmissionDetailsForm
+dialog	SubmissionPacketEditForm
+dialog	SubmissionPacketFileEditForm
+dialog	SubmissionPacketVaultForm
+dialog	TitlePageImportForm
+dialog	UnexpectedErrorForm
+dialog	UpdateProgressForm
+dialog	UpdatePromptForm
+hosted	The welcome, on an empty library
+hosted	Board after startup (filled in slices)
+hosted	Library page
+hosted	AuthorLibraryForm as the Library page
+hosted	Journals page, JournalLibraryForm hosted
+hosted	Deadlines page
+hosted	Insights page
+hosted	Import & Export page
+hosted	EditManuscriptForm as the manuscript page
+hosted	The manuscript page opened a second time
+hosted	SubmissionDetailsForm inside the manuscript page
+hosted	ReviewerResponseMatrixForm inside the submission's details
+stage	CitationsUpdateForm, confirming the works it found
+stage	JournalFactsForm, with the changes it found
+stage	JournalSuggestionsForm, with the journals it found
+stage	FillBlanksForm, with the blanks it can fill
+stage	DecisionLetterForm, reviewing the comments it read
+stage	AuthorInstructionsForm, reviewing the requirements it read
+stage	TitlePageImportForm, with the authors it read
+stage	Insights page, Your Citations before an update
+stage	Insights page, Your Citations from a saved update
+stage	EditManuscriptForm as the manuscript page, after its shortlist is rebuilt

@@ -1474,8 +1474,7 @@ function Get-DraftId {
 # == The notice files (#437, build 22, NT1): their functions above Export-ModuleMember ==
 
 # The four documents every publish carries beside the program, by their path
-# in the publish: the Desktop project copies them there (NT1), as
-# ManuscriptPipeline.vbproj does for the Windows Forms app.
+# in the publish: the Desktop project copies them there (NT1).
 $script:NoticeFiles = @('LICENSE.txt', 'NOTICE.md', 'THIRD-PARTY-NOTICES.txt', 'docs/USER_GUIDE.md')
 
 <#

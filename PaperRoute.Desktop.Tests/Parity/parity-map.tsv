@@ -1,7 +1,7 @@
-# The parity map of v1.1: each of the 85 keys of today's WinForms view catalog (PaperRoute.Tests/ViewCatalog.vb: 63 dialogs,
-# 12 hosted views, 10 stages) and its destination in target-surfaces.tsv, or "removed" with the target map's reason
-# (harness design 2.3). Read by Parity/ParityMap.cs; checked by Parity/ParityMapTests.cs, and its key column by
-# PaperRoute.Tests/ParityMapKeyTests.vb, which links this file, against the catalog itself.
+# The parity map of v1.1: each of the 85 views of the 1.0.x app (63 dialogs, 12 hosted views, 10 stages, as its test
+# PaperRoute.Tests/ViewCatalog.vb on release/v1.0.x lists them) and its destination in target-surfaces.tsv, or "removed"
+# with the target map's reason (harness design 2.3). Read by Parity/ParityMap.cs; checked by Parity/ParityMapTests.cs, and
+# its key column by Parity/OldAppViewsTests.cs against old-app-views.tsv.
 #
 # Columns, separated by one tab:
 #   part         dialog, hosted or stage (the catalog's Dialogs, Hosted, Stages)

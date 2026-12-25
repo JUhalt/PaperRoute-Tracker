@@ -6,8 +6,8 @@ run-name: "${{ github.event_name == 'workflow_dispatch' && format('Release rehea
 # which tests, packs and keeps the row as a tar file, then the release job,
 # which puts every row into one draft, verifies it, and publishes it only for
 # a pushed v tag; a rehearsal deletes its draft instead. Master packs only the
-# new app (the maintainer's answer 1); the Windows Forms app ships only as
-# 1.0.x patches from release/v1.0.x, whose own release.yml packs it.
+# new app (the maintainer's answer 1); the 1.0.x app ships only as patches
+# from release/v1.0.x, whose own release.yml packs it.
 #
 # Rows, runners, channels and package ids come from the matrix; this file
 # names none of them (ReleaseWorkflowTests.TheReleaseWorkflowTakesItsRowsFromTheMatrix).
@@ -170,7 +170,7 @@ jobs:
           $releaseName = "PaperRoute Tracker $tag"
 
           # The documents the release job attaches (RW2B): the new app's
-          # install page, not the Windows Forms USER_GUIDE.md.
+          # install page, not 1.0.x's USER_GUIDE.md.
           foreach ($requiredPath in @($notesPath, 'docs/guide-v11/installing.md', 'UPGRADE_NOTES.md', 'LICENSE.txt', 'NOTICE.md', 'THIRD-PARTY-NOTICES.txt')) {
               if (-not (Test-Path -LiteralPath $requiredPath -PathType Leaf) -or
                   (Get-Item -LiteralPath $requiredPath).Length -le 0) {
@@ -372,8 +372,8 @@ jobs:
       - name: Build Release
         run: dotnet build PaperRoute.Desktop.slnx --configuration Release --no-restore
 
-      # The new app's solution does not hold the core's tests; this builds
-      # them and, through its reference, the core.
+      # The core's tests and, through their reference, the core. The solution
+      # holds them too, so after the step above there is little left to build.
       - name: Build the core tests
         run: dotnet build PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj --configuration Release
 

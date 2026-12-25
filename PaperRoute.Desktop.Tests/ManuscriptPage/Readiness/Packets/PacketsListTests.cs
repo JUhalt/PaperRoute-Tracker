@@ -5,7 +5,7 @@ using ManuscriptPipeline.Models;
 using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.ManuscriptPage.Authors;
-using PaperRoute.Desktop.Tests.Release;
+using PaperRoute.Desktop.Tests.Parity;
 using PaperRoute.Desktop.Tests.Shell;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.ManuscriptPage;
@@ -188,20 +188,14 @@ public sealed partial class PacketsListTests : StorageCheckedTests
         Assert.IsFalse(page.Frame.HasUnsavedWork);
     }
 
-    // Each word that 1.0.x's forms write is in their source, read from the
-    // repository, as a whole string.
+    // Each word that 1.0.x's forms write is one of their words (OldAppWords),
+    // as a whole string.
     [TestMethod]
     public void TheWordsAreTodaysForms()
     {
-        string forms = Path.Combine(ReleaseMatrix.RepositoryRoot(), "ManuscriptPipeline", "Forms");
-        string source = string.Concat(
-            Directory.GetFiles(forms, "SubmissionPacket*.vb")
-                .Append(Path.Combine(forms, "ManuscriptVersionHistoryControl.vb"))
-                .Append(Path.Combine(forms, "SubmissionDetailsForm.vb"))
-                .Append(Path.Combine(forms, "ManuscriptReadinessForm.Workflow.vb"))
-                .Append(Path.Combine(forms, "ManuscriptReadinessForm.vb"))
-                .Where(File.Exists)
-                .Select(File.ReadAllText));
+        string[] written = OldAppWords.Of(
+            "SubmissionPacketEditForm.vb", "SubmissionPacketFileEditForm.vb", "SubmissionPacketVaultForm.vb", "SubmissionPacketVaultForm.Workflow.vb",
+            "ManuscriptVersionHistoryControl.vb", "SubmissionDetailsForm.vb", "ManuscriptReadinessForm.Workflow.vb", "ManuscriptReadinessForm.vb");
         string[] words =
         [
             PacketTexts.CardTitle, PacketTexts.ListName, PacketTexts.DetailsName, PacketTexts.NoPackets, PacketTexts.NoneInScope,
@@ -221,8 +215,8 @@ public sealed partial class PacketsListTests : StorageCheckedTests
         ];
 
         // A form writes a colon after some labels and an ampersand for a key.
-        string plain = source.Replace("&&", "\u0001", StringComparison.Ordinal).Replace("&", string.Empty, StringComparison.Ordinal).Replace('\u0001', '&');
-        string[] missing = [.. words.Where(word => !source.Contains("\"" + word + "\"", StringComparison.Ordinal) && !plain.Contains("\"" + word + "\"", StringComparison.Ordinal) && !source.Contains("\"" + word + ":\"", StringComparison.Ordinal))];
+        string[] plain = [.. written.Select(word => word.Replace("&&", "\u0001", StringComparison.Ordinal).Replace("&", string.Empty, StringComparison.Ordinal).Replace('\u0001', '&'))];
+        string[] missing = [.. words.Where(word => !written.Contains(word, StringComparer.Ordinal) && !plain.Contains(word, StringComparer.Ordinal) && !written.Contains(word + ":", StringComparer.Ordinal))];
 
         Assert.IsEmpty(missing, "Not written so in 1.0.x's forms: " + string.Join(" | ", missing));
         CollectionAssert.AreEqual(

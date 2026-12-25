@@ -59,9 +59,10 @@ public sealed partial class ReleaseChannelTests
             "A row missing from the matrix is not reported.");
     }
 
-    // Fails when Windows x64's Stable channel is not today's "stable" (in the
-    // table, the matrix and today's WinForms app, UpdateService.ChannelName),
-    // or its Preview channel is today's Preview channel: the v1.1 Preview on
+    // Fails when Windows x64's Stable channel is not the 1.0.x app's "stable"
+    // (in the table and the matrix), or its Preview channel is that app's
+    // Preview channel. Both names are out in every installed 1.0.x copy, so
+    // they are fixed here (UpdateService.ChannelName): the v1.1 Preview on
     // Windows installs beside 1.0.x, so a 1.0.x Preview copy must never be
     // offered it, and it must never be offered a 1.0.x Preview.
     [TestMethod]
@@ -72,22 +73,12 @@ public sealed partial class ReleaseChannelTests
             "The new app on Windows must ask for today's Stable channel, or every installed 1.0.x Stable copy loses its feed.");
         Assert.AreEqual("stable", windows.Stable, $"{ReleaseMatrix.RelativePath}: win-x64's Stable channel is not today's.");
 
-        // Today's WinForms app names its two (it leaves master at the switch,
-        // SW1, and this check goes with it).
-        string updateService = ReleaseMatrix.ReadRepositoryFile("ManuscriptPipeline/Services/UpdateService.vb");
-        Match channelName = WinFormsChannelName().Match(updateService);
-        Assert.IsTrue(channelName.Success, "UpdateService.ChannelName no longer reads \"If channel = AppUpdateChannel.Preview Then Return ... End If Return ...\".");
-        Assert.IsFalse(WinFormsChannelName().IsMatch(updateService.Replace("Function ChannelName(", "Function OtherName(", StringComparison.Ordinal)),
-            "The ChannelName reader matches another function than ChannelName.");
-        Assert.AreEqual(windows.Stable, channelName.Groups["stable"].Value, "Today's WinForms app asks for another Stable channel than the matrix's Windows row.");
-
-        string todaysPreview = channelName.Groups["preview"].Value;
-        Assert.AreEqual("preview", todaysPreview, "Today's WinForms app no longer asks for \"preview\"; this test compares with it.");
+        const string oldPreview = "preview";
         Assert.AreEqual(windows.Preview, ReleaseChannels.For(OSPlatform.Windows, Architecture.X64, AppUpdateChannel.Preview),
             "The new app on Windows asks for another Preview channel than the matrix's Windows row.");
-        Assert.AreNotEqual(todaysPreview, windows.Preview,
+        Assert.AreNotEqual(oldPreview, windows.Preview,
             $"{ReleaseMatrix.RelativePath}: the Windows Preview reads 1.0.x's Preview channel, so a 1.0.x Preview copy would be offered a package it cannot take.");
-        TestContext.WriteLine($"Windows: Stable \"{windows.Stable}\" (as 1.0.x), Preview \"{windows.Preview}\" (1.0.x: \"{todaysPreview}\").");
+        TestContext.WriteLine($"Windows: Stable \"{windows.Stable}\" (as 1.0.x), Preview \"{windows.Preview}\" (1.0.x: \"{oldPreview}\").");
     }
 
     // Fails when the Windows row has no Preview identity of its own, when it
@@ -317,7 +308,8 @@ public sealed partial class ReleaseChannelTests
     // Every row whose runner is not the one build.yml uses for its RID, or
     // not the runner of a trial job. A job pairs a runner with a RID by a
     // literal runs-on and a literal --runtime, or by a matrix entry that names
-    // both runner and rid. Each pair found is added to found.
+    // both runner and rid; a trial job also by the -Rid it gives the row-test
+    // and pack scripts. Each pair found is added to found.
     private static List<string> RunnerProblems(string workflow, IReadOnlyList<ReleaseMatrixRow> rows, List<string> found)
     {
         List<(string Rid, string Runner)> pairs = [];
@@ -333,10 +325,11 @@ public sealed partial class ReleaseChannelTests
             else if (!job.RunsOn.Contains("${{", StringComparison.Ordinal))
             {
                 pairs.AddRange(job.LiteralRuntimes.Select(rid => (rid, job.RunsOn)));
+                pairs.AddRange(IsTrial(job) ? job.LiteralRows.Select(rid => (rid, job.RunsOn)) : []);
                 jobRunners.Add(job.RunsOn);
             }
 
-            if (job.Name.StartsWith("Avalonia Board trial", StringComparison.Ordinal))
+            if (IsTrial(job))
             {
                 trialRunners.UnionWith(jobRunners);
             }
@@ -367,11 +360,13 @@ public sealed partial class ReleaseChannelTests
         return problems;
     }
 
-    private sealed record WorkflowJob(string Name, string RunsOn, IReadOnlyList<string> LiteralRuntimes, IReadOnlyList<(string Rid, string Runner)> MatrixPairs);
+    private static bool IsTrial(WorkflowJob job) => job.Name.StartsWith("Avalonia Board trial", StringComparison.Ordinal);
+
+    private sealed record WorkflowJob(string Name, string RunsOn, IReadOnlyList<string> LiteralRuntimes, IReadOnlyList<string> LiteralRows, IReadOnlyList<(string Rid, string Runner)> MatrixPairs);
 
     // build.yml's jobs, read by lines: each job is a two-space key under
-    // "jobs:", with its name, runs-on, literal --runtime values and matrix
-    // include entries. Comment lines are left out.
+    // "jobs:", with its name, runs-on, literal --runtime and -Rid values and
+    // matrix include entries. Comment lines are left out.
     private static List<WorkflowJob> Jobs(string workflow)
     {
         string[] lines = [.. workflow.Split('\n').Where(line => !line.TrimStart().StartsWith('#'))];
@@ -384,7 +379,7 @@ public sealed partial class ReleaseChannelTests
             string[] body = lines[(heads[i] + 1)..(i + 1 < heads.Count ? heads[i + 1] : lines.Length)];
             string Key(string key) => body.Select(line => Regex.Match(line, $"^    {key}: (.+)$")).FirstOrDefault(match => match.Success)?.Groups[1].Value.Trim() ?? "";
             string text = string.Join('\n', body);
-            List<string> runtimes = [.. Regex.Matches(text, @"--runtime\s+([A-Za-z0-9.-]+)(?=\s|$)").Select(match => match.Groups[1].Value)];
+            List<string> Values(string option) => [.. Regex.Matches(text, @"(?<=\s)" + option + @"\s+([A-Za-z0-9.-]+)(?=\s|$)").Select(match => match.Groups[1].Value)];
 
             List<(string, string)> matrixPairs = [];
             int include = Array.FindIndex(body, line => line.Trim() == "include:");
@@ -416,7 +411,7 @@ public sealed partial class ReleaseChannelTests
                     .Select(entry => (entry["rid"], entry["runner"])));
             }
 
-            jobs.Add(new WorkflowJob(Key("name"), Key("runs-on"), runtimes, matrixPairs));
+            jobs.Add(new WorkflowJob(Key("name"), Key("runs-on"), Values("--runtime"), Values("-Rid"), matrixPairs));
         }
 
         return jobs;
@@ -494,9 +489,6 @@ public sealed partial class ReleaseChannelTests
 
     [GeneratedRegex(@"^[\w\.-]*$")]
     private static partial Regex VelopackIdRule();
-
-    [GeneratedRegex(@"Function ChannelName\((?:(?!End Function)[\s\S])*?If channel = AppUpdateChannel\.Preview Then\s*Return ""(?<preview>[^""]*)""\s*End If\s*Return ""(?<stable>[^""]*)""")]
-    private static partial Regex WinFormsChannelName();
 
     [GeneratedRegex(@"^  [A-Za-z0-9_-]+:\s*$")]
     private static partial Regex JobHead();

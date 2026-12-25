@@ -814,7 +814,7 @@ Invoke-Case 'pack script: the dry run prints the exact publish and vpk lines for
     $publish = Join-Path $dryOut 'publish' 'linux-x64'
     $releases = Join-Path $dryOut 'releases'
     $project = Join-Path $repoRoot 'PaperRoute.Desktop' 'PaperRoute.Desktop.csproj'
-    $icon = Join-Path $repoRoot 'ManuscriptPipeline' 'Assets' 'PaperRoute.png'
+    $icon = Join-Path $repoRoot 'PaperRoute.Desktop' 'Assets' 'PaperRoute.png'
     $windowScript = Join-Path $repoRoot '.github' 'scripts' 'Show-TrialWindowOnLinux.ps1'
     $readme = Join-Path $repoRoot 'README.md'
     $cases = @(
@@ -898,8 +898,8 @@ Invoke-Case 'pack script: rehearsal and release mode print their publish and vpk
     $project = Join-Path $repoRoot 'PaperRoute.Desktop' 'PaperRoute.Desktop.csproj'
     $notes = Join-Path $repoRoot 'packaging' 'rehearsal-notes.md'
     Assert-True (Test-Path -LiteralPath $notes -PathType Leaf) "There are no rehearsal notes at '$notes'."
-    $icon = Join-Path $repoRoot 'ManuscriptPipeline' 'Assets' 'PaperRoute.png'
-    $ico = Join-Path $repoRoot 'ManuscriptPipeline' 'Assets' 'PaperRoute.ico'
+    $icon = Join-Path $repoRoot 'PaperRoute.Desktop' 'Assets' 'PaperRoute.png'
+    $ico = Join-Path $repoRoot 'PaperRoute.Desktop' 'Assets' 'PaperRoute.ico'
     $readme = Join-Path $repoRoot 'README.md'
     $releases = Join-Path $dryOut 'releases'
     $linuxPublish = Join-Path $dryOut 'publish' 'linux-x64'
@@ -998,7 +998,7 @@ Invoke-Case 'pack script: -PublishDirectory packs an earlier publish again, and 
 }
 
 Invoke-Case 'pack script: the Mac dry run prints the icon, signing, Info.plist, vpk, start and two window lines' {
-    $png = Join-Path $repoRoot 'ManuscriptPipeline' 'Assets' 'PaperRoute.png'
+    $png = Join-Path $repoRoot 'PaperRoute.Desktop' 'Assets' 'PaperRoute.png'
     $template = Join-Path $repoRoot 'packaging' 'macos' 'Info.plist.template'
     $macScript = Join-Path $repoRoot '.github' 'scripts' 'Show-TrialWindowOnMac.ps1'
     $project = Join-Path $repoRoot 'PaperRoute.Desktop' 'PaperRoute.Desktop.csproj'
@@ -1035,7 +1035,7 @@ Invoke-Case 'pack script: the Mac dry run prints the icon, signing, Info.plist, 
 # row loses its install or uninstall, or when the switch reaches another call.
 Invoke-Case 'pack script: the Windows dry run prints the vpk, install, start, window and uninstall lines; -SkipFileDialog reaches the Mac platform check only' {
     $project = Join-Path $repoRoot 'PaperRoute.Desktop' 'PaperRoute.Desktop.csproj'
-    $ico = Join-Path $repoRoot 'ManuscriptPipeline' 'Assets' 'PaperRoute.ico'
+    $ico = Join-Path $repoRoot 'PaperRoute.Desktop' 'Assets' 'PaperRoute.ico'
     Assert-True (Test-Path -LiteralPath $ico -PathType Leaf) "There is no icon '$ico' for the Windows row."
     $windowsScript = Join-Path $repoRoot '.github' 'scripts' 'Show-TrialWindowOnWindows.ps1'
     $publish = Join-Path $dryOut 'publish' 'win-x64'

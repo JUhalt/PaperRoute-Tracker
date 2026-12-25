@@ -3,7 +3,7 @@ using ManuscriptPipeline.Models;
 using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.ManuscriptPage.Authors;
-using PaperRoute.Desktop.Tests.Release;
+using PaperRoute.Desktop.Tests.Parity;
 using PaperRoute.Desktop.Tests.Shell;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Deadlines;
@@ -75,15 +75,12 @@ public sealed class ReadinessSectionTests : StorageCheckedTests
         Assert.IsFalse(page.Frame.HasUnsavedWork);
     }
 
-    // Each word of the section that today's forms write is in their source,
-    // read from the repository, as a whole string.
+    // Each word of the section that the 1.0.x forms write is one of their
+    // words (OldAppWords), as a whole string.
     [TestMethod]
     public void TheSectionsWordsAreTodaysForms()
     {
-        string forms = Path.Combine(ReleaseMatrix.RepositoryRoot(), "ManuscriptPipeline", "Forms");
-        string source = string.Concat(
-            new[] { "ManuscriptReadinessForm.vb", "ManuscriptReadinessForm.Workflow.vb", "ReadinessItemNotesForm.vb", "EditManuscriptForm.Readiness.vb", "EditManuscriptForm.vb" }
-                .Select(name => File.ReadAllText(Path.Combine(forms, name))));
+        string[] written = OldAppWords.Of("ManuscriptReadinessForm.vb", "ManuscriptReadinessForm.Workflow.vb", "ReadinessItemNotesForm.vb", "EditManuscriptForm.Readiness.vb", "EditManuscriptForm.vb");
         string[] words =
         [
             ReadinessTexts.TabTitle, ReadinessTexts.CardTitle, ReadinessTexts.ProfileLabel, ReadinessTexts.NewFromJournal,
@@ -99,12 +96,12 @@ public sealed class ReadinessSectionTests : StorageCheckedTests
             ReadinessTexts.DeleteCaption, ReadinessTexts.PortalNotOpened,
         ];
 
-        string[] missing = [.. words.Where(word => !source.Contains("\"" + word + "\"", StringComparison.Ordinal))];
+        string[] missing = [.. words.Where(word => !written.Contains(word, StringComparer.Ordinal))];
 
         Assert.IsEmpty(missing, "Not written so in today's forms: " + string.Join(" | ", missing));
-        Assert.Contains("\"Journal-specific checklists and the exact files you prepare for each submission. \"", source);
+        CollectionAssert.Contains(written, "Journal-specific checklists and the exact files you prepare for each submission. ");
         StringAssert.StartsWith(ReadinessTexts.TabDescription, "Journal-specific checklists and the exact files you prepare for each submission. ");
-        Assert.Contains("\"Track journal-specific requirements for this manuscript. Readiness is advisory: \"", source);
+        CollectionAssert.Contains(written, "Track journal-specific requirements for this manuscript. Readiness is advisory: ");
         StringAssert.StartsWith(ReadinessTexts.Intro, "Track journal-specific requirements for this manuscript. Readiness is advisory: ");
     }
 
