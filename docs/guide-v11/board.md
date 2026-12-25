@@ -26,7 +26,7 @@ A card shows the manuscript's stage, its title, its target journal and its tags.
 
 ### Screen readers
 
-Each shelf is read as a list of all its cards, also the ones you have not scrolled to. A card is read by its title, then its stage, its status, its target journal and its route, and its place, such as "3 of 10". Moving the keyboard to a card brings it into view. On Windows and on a Mac, choosing a prompt under **Needs attention** also says how many cards each shelf then shows.
+Each shelf is read as a list of all its cards, also the ones you have not scrolled to. A card is read by its title, then its stage, its status, its target journal and its route, and its place, such as "3 of 10". Moving the keyboard to a card brings it into view. After you choose a prompt under **Needs attention**, each shelf's tab gives how many cards it then shows, such as "3 of 10".
 
 ### Search, filter and sort
 
