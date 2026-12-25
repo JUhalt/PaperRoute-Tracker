@@ -192,6 +192,7 @@ public sealed class LookUpFactsViewTests : KeyStoreDoubleTests
 
     // The name search's Stop is there only while the search runs: the keyboard
     // on it goes to Find when it is pressed, and when the search ends by itself.
+    // Find keeps the keyboard while the search it began runs.
     [TestMethod]
     public void TheKeyboardGoesFromTheSearchsStopToFind()
     {
@@ -223,6 +224,10 @@ public sealed class LookUpFactsViewTests : KeyStoreDoubleTests
             board.Press(Key.Enter);
             Assert.IsTrue(BoardWindow.WaitFor(() => web.Requests.Count > asked, StageMachineTests.Limit), "The second search did not start.");
             Settle();
+            Assert.AreSame(find, board.Focused(), $"Find lost the keyboard to {board.Focused()} as the search began.");
+            board.Press(Key.Enter);
+            Settle();
+            Assert.HasCount(asked + 1, web.Requests, "Find pressed again during a search asked again.");
             Shown<Button>(panel, "FactsStopSearch").Focus(NavigationMethod.Tab);
             web.Hold.TrySetResult(true);
             Assert.IsTrue(BoardWindow.WaitFor(() => search.HasMatches && !search.IsSearching, StageMachineTests.Limit), model.StatusLine);
