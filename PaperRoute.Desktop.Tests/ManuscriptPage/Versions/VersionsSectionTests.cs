@@ -601,7 +601,12 @@ public sealed partial class VersionsSectionTests : StorageCheckedTests
         Assert.AreEqual(
             "This file is a program or script, not a document:" + Environment.NewLine + Environment.NewLine + program +
             Environment.NewLine + Environment.NewLine + "Windows will run it if you open it. Open it anyway?",
-            VersionTexts.OpenProgramQuestion(program));
+            VersionTexts.OpenProgramQuestion(program, windows: true));
+        Assert.AreEqual(
+            "This file is a program, script or installer, not a document:" + Environment.NewLine + Environment.NewLine + program +
+            Environment.NewLine + Environment.NewLine + "The system may run or install it if you open it. Open it anyway?",
+            VersionTexts.OpenProgramQuestion(program, windows: false));
+        Assert.AreEqual(VersionTexts.OpenProgramQuestion(program, OperatingSystem.IsWindows()), VersionTexts.OpenProgramQuestion(program));
         Assert.AreEqual("Open a Program?", VersionTexts.OpenProgramCaption);
 
         page.Questions.ProgramAnswer = true;
@@ -612,6 +617,23 @@ public sealed partial class VersionsSectionTests : StorageCheckedTests
         await page.Section.OpenFileCommand.ExecuteAsync(null);
         Assert.HasCount(2, page.Questions.ProgramsAsked, "A document asked the program question.");
         CollectionAssert.AreEqual(new[] { program, document }, page.Questions.Opened);
+    }
+
+    // A shell script asks on Linux and macOS, whose rule adds their own
+    // types; on Windows it opens at once, as in 1.0.x.
+    [TestMethod]
+    public async Task AShellScriptAsksOffWindows()
+    {
+        string script = WriteFile("install.sh");
+        Manuscript paper = Paper(Version(Draft, "Script", new DateTime(2026, 3, 5), script, managed: false));
+        paper.CurrentVersionId = Draft;
+        Page page = await Page.Open(paper);
+
+        await page.Section.OpenFileCommand.ExecuteAsync(null);
+
+        string[] here = [script];
+        CollectionAssert.AreEqual(OperatingSystem.IsWindows() ? [] : here, page.Questions.ProgramsAsked);
+        CollectionAssert.AreEqual(OperatingSystem.IsWindows() ? here : [], page.Questions.Opened);
     }
 
     // The page's Save applies an edit mode that passes its checks, as Add

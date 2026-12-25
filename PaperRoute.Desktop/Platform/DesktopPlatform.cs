@@ -22,8 +22,13 @@ public static class DesktopPlatform
     // never asked. W1a passes false for the person's own library.
     public static void Register() => Register(isolatedSession: true);
 
+    // Where the core's sentences send a person for a setting: 1.0.x's
+    // "Settings > Preferences" is the Settings page here, with the same tabs.
+    public const string SettingsPath = "Settings";
+
     public static void Register(bool isolatedSession)
     {
+        PlatformServices.SettingsPath = SettingsPath;
         if (OperatingSystem.IsWindows())
         {
             WindowsPlatform.Register();

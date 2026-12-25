@@ -350,7 +350,7 @@ public sealed partial class CorrespondenceList : ObservableObject
             return;
         }
 
-        if (ProgramFileRule.IsProgramOrScript(path) && !await _frame.PageInteractions.ConfirmOpenProgramAsync(path))
+        if (ProgramFileRule.AsksBeforeOpening(path) && !await _frame.PageInteractions.ConfirmOpenProgramAsync(path))
         {
             Message = string.Empty;
             return;

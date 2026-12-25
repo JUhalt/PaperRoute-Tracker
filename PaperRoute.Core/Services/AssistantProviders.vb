@@ -162,7 +162,7 @@ Namespace Services
 
             OnlineAccess.Check(OnlineServiceCatalog.AssistantClaude)
             If Not OnlineAccess.KeyStore().HasKey(ProtectedKeyStore.Anthropic) Then
-                Throw New AssistantException("Add your Claude key in Settings > Preferences > AI assistant first. Nothing was sent.")
+                Throw New AssistantException("Add your Claude key in " & PlatformServices.SettingsPath & " > AI assistant first. Nothing was sent.")
             End If
 
             Using http As HttpClient = OnlineAccess.CreateClient(OnlineServiceCatalog.AssistantClaude, RequestTimeout)
@@ -381,7 +381,7 @@ Namespace Services
 
             OnlineAccess.Check(OnlineServiceCatalog.AssistantCompatible)
             If _endpoint Is Nothing OrElse _model.Length = 0 Then
-                Throw New AssistantException("Set the server's address and model in Settings > Preferences > AI assistant first. Nothing was sent.")
+                Throw New AssistantException("Set the server's address and model in " & PlatformServices.SettingsPath & " > AI assistant first. Nothing was sent.")
             End If
 
             Using http As HttpClient = OnlineAccess.CreateClient(OnlineServiceCatalog.AssistantCompatible, RequestTimeout)

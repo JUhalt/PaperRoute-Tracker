@@ -345,7 +345,7 @@ public sealed class LookUpFactsStageTests : KeyStoreDoubleTests
 
     [TestMethod]
     [DataRow(OnlineBlockReason.WorkOffline, "Work offline is on, so PaperRoute didn't go online.", DisplayName = "Work offline")]
-    [DataRow(OnlineBlockReason.ServiceOff, "Journal facts (DOAJ and OpenAlex) is turned off in Settings > Preferences > Online services, so PaperRoute didn't go online.", DisplayName = "turned off")]
+    [DataRow(OnlineBlockReason.ServiceOff, "Journal facts (DOAJ and OpenAlex) is turned off in Settings > Online services, so PaperRoute didn't go online.", DisplayName = "turned off")]
     public void ABlockedServiceSaysWhyAndWhatToDoAndSendsNothing(OnlineBlockReason reason, string start)
     {
         string why = OnlineAccess.BlockedMessage(OnlineServiceCatalog.Find(Service), reason);
@@ -361,11 +361,11 @@ public sealed class LookUpFactsStageTests : KeyStoreDoubleTests
     // (JournalFactsForm.vb:363-371). The panel is back at its input.
     [TestMethod]
     [DataRow("network", "PaperRoute couldn't reach the journal indexes. Check your internet connection, then try again.")]
-    [DataRow("refused", "the journal indexes refused the request. If you added a key, check it in Settings > Preferences > Online services.")]
+    [DataRow("refused", "the journal indexes refused the request. If you added a key, check it in Settings > Online services.")]
     [DataRow("slow", "the journal indexes didn't answer in time. Try again later.")]
     [DataRow("malformed", "OpenAlex sent an answer PaperRoute couldn't read. Try again later.")]
     [DataRow("server", "the journal indexes had a problem on its side (HTTP 503). Try again later.")]
-    [DataRow("off", "Journal facts (DOAJ and OpenAlex) is turned off in Settings > Preferences > Online services, so PaperRoute didn't go online.")]
+    [DataRow("off", "Journal facts (DOAJ and OpenAlex) is turned off in Settings > Online services, so PaperRoute didn't go online.")]
     public void ALookupThatFailsSaysWhyAndThatNothingWasChanged(string kind, string sentence)
     {
         var flow = new Flow();
@@ -606,10 +606,10 @@ public sealed class LookUpFactsStageTests : KeyStoreDoubleTests
     // person who has none; a stored key is never shown.
     [TestMethod]
     [DataRow("network", "PaperRoute couldn't reach OpenAlex. Check your internet connection, then try again.")]
-    [DataRow("refused", "OpenAlex refused the request. If you added a key, check it in Settings > Preferences > Online services.")]
+    [DataRow("refused", "OpenAlex refused the request. If you added a key, check it in Settings > Online services.")]
     [DataRow("slow", "OpenAlex didn't answer in time. Try again later.")]
     [DataRow("malformed", "OpenAlex sent an answer PaperRoute couldn't read. Try again later.")]
-    [DataRow("busy", "OpenAlex is busy and asked PaperRoute to wait about 30 seconds. A free OpenAlex key, added in Settings > Preferences > Online services, raises the allowance.")]
+    [DataRow("busy", "OpenAlex is busy and asked PaperRoute to wait about 30 seconds. A free OpenAlex key, added in Settings > Online services, raises the allowance.")]
     [DataRow("busy with a key", "OpenAlex is busy and asked PaperRoute to wait about 30 seconds.")]
     public void ASearchThatFailsSaysWhy(string kind, string sentence)
     {

@@ -176,7 +176,7 @@ public sealed partial class PacketsList
             return;
         }
 
-        if (ProgramFileRule.IsProgramOrScript(path) && !await _frame.PageInteractions.ConfirmOpenProgramAsync(path))
+        if (ProgramFileRule.AsksBeforeOpening(path) && !await _frame.PageInteractions.ConfirmOpenProgramAsync(path))
         {
             Say();
             return;

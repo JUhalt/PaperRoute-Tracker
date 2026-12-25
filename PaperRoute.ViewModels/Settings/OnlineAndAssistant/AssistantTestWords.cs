@@ -100,12 +100,12 @@ internal static class AssistantTestWords
             string codeText = code.ToString(CultureInfo.InvariantCulture);
             if (code is 401 or 403)
             {
-                return name + " didn't accept the key. Check it in Settings > Preferences > AI assistant.";
+                return name + " didn't accept the key. Check it in Settings > AI assistant.";
             }
 
             if (code == 404)
             {
-                return name + " didn't recognize the model or address. Check them in Settings > Preferences > AI assistant.";
+                return name + " didn't recognize the model or address. Check them in Settings > AI assistant.";
             }
 
             if (code is 400 or 413 or 422)
@@ -115,7 +115,7 @@ internal static class AssistantTestWords
                 string said = AssistantErrorText.MessageOf(request);
                 return said.Length > 0
                     ? name + " couldn't accept the request (HTTP " + codeText + "). " + ItSaid(said)
-                    : name + " couldn't accept the request (HTTP " + codeText + "). Check the model in Settings > Preferences > AI assistant, or send less text.";
+                    : name + " couldn't accept the request (HTTP " + codeText + "). Check the model in Settings > AI assistant, or send less text.";
             }
 
             if (code == 529)

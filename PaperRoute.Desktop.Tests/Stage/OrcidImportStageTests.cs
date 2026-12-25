@@ -400,7 +400,7 @@ public sealed class OrcidImportStageTests
     [TestMethod]
     public void WorkOfflineTurnedOnDuringALookupStopsIt()
     {
-        const string why = "Work offline is on, so PaperRoute didn't go online. To use ORCID import, turn off Work offline in Settings > Preferences > Online services.";
+        const string why = "Work offline is on, so PaperRoute didn't go online. To use ORCID import, turn off Work offline in Settings > Online services.";
         var flow = new Flow(Avery);
         flow.Orcid.Waits();
         flow.Press(flow.Machine.RunCommand);

@@ -72,9 +72,18 @@ public static class VersionTexts
     // The question before a program or script is opened (FileOpenService.AskToOpen, #117).
     public const string OpenProgramCaption = "Open a Program?";
 
-    public static string OpenProgramQuestion(string path) =>
-        "This file is a program or script, not a document:" + Environment.NewLine + Environment.NewLine + path +
-        Environment.NewLine + Environment.NewLine + "Windows will run it if you open it. Open it anyway?";
+    // Windows keeps today's words; on Linux and macOS the files that ask
+    // (ProgramFileRule.AsksBeforeOpening) include installers, and not every
+    // one of them runs at once.
+    public static string OpenProgramQuestion(string path) => OpenProgramQuestion(path, OperatingSystem.IsWindows());
+
+    public static string OpenProgramQuestion(string path, bool windows)
+    {
+        string blank = Environment.NewLine + Environment.NewLine;
+        return windows
+            ? "This file is a program or script, not a document:" + blank + path + blank + "Windows will run it if you open it. Open it anyway?"
+            : "This file is a program, script or installer, not a document:" + blank + path + blank + "The system may run or install it if you open it. Open it anyway?";
+    }
 
     // The Delete confirmation, which stays a question (target map: destructive confirmation).
     public const string DeleteCaption = "Delete Manuscript Version?";

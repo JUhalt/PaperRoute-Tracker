@@ -129,7 +129,7 @@ public sealed class AuthorsOrcidViewModelTests
         session.Settings.OnlineServices.WorkOffline = true;
         Assert.IsTrue(await harness.Navigator.Services.Online.SaveSettingsAsync());
         Assert.AreEqual(
-            "Work offline is on, so PaperRoute didn't go online. To use ORCID import, turn off Work offline in Settings > Preferences > Online services.",
+            "Work offline is on, so PaperRoute didn't go online. To use ORCID import, turn off Work offline in Settings > Online services.",
             view.OrcidWhyOff);
         Assert.IsTrue(view.HasOrcidWhyOff);
         Assert.IsFalse(view.OpenOrcidCommand.CanExecute(null));
@@ -138,7 +138,7 @@ public sealed class AuthorsOrcidViewModelTests
         session.Settings.OnlineServices.WorkOffline = false;
         session.Settings.OnlineServices.TurnedOff.Add(OnlineServiceCatalog.OrcidImport);
         Assert.IsTrue(await harness.Navigator.Services.Online.SaveSettingsAsync());
-        Assert.AreEqual("ORCID import is turned off in Settings > Preferences > Online services, so PaperRoute didn't go online.", view.OrcidWhyOff);
+        Assert.AreEqual("ORCID import is turned off in Settings > Online services, so PaperRoute didn't go online.", view.OrcidWhyOff);
         Assert.IsFalse(view.OpenOrcidCommand.CanExecute(null));
 
         session.Settings.OnlineServices.TurnedOff.Clear();
@@ -235,7 +235,7 @@ public sealed class AuthorsOrcidViewModelTests
             (new TaskCanceledException("The request was canceled.", new TimeoutException()), "ORCID didn't answer in time. Try again later."),
             (new JsonException("'<' is an invalid start of a value."), "ORCID returned an unexpected response."),
             (new OnlineServiceBlockedException(OnlineServiceCatalog.Find(OnlineServiceCatalog.OrcidImport), OnlineBlockReason.WorkOffline),
-                "Work offline is on, so PaperRoute didn't go online. To use ORCID import, turn off Work offline in Settings > Preferences > Online services."),
+                "Work offline is on, so PaperRoute didn't go online. To use ORCID import, turn off Work offline in Settings > Online services."),
         ];
         foreach ((Exception failure, string words) in failures)
         {

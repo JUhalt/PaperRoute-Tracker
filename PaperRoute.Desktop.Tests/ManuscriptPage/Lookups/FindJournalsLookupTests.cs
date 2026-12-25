@@ -251,17 +251,17 @@ public sealed class FindJournalsLookupTests : KeyStoreDoubleTests
     [TestMethod]
     public void AFailedSearchSaysWhatIsWrongAndThatNothingChanged()
     {
-        string hint = " A free OpenAlex key, added in Settings > Preferences > Online services, raises the allowance.";
+        string hint = " A free OpenAlex key, added in Settings > Online services, raises the allowance.";
         (Exception Failure, string Words)[] cases =
         [
             (new HttpRequestException("no route"), "PaperRoute couldn't reach OpenAlex. Check your internet connection, then try again."),
-            (new HttpRequestException("refused", null, HttpStatusCode.Unauthorized), "OpenAlex refused the request. If you added a key, check it in Settings > Preferences > Online services."),
+            (new HttpRequestException("refused", null, HttpStatusCode.Unauthorized), "OpenAlex refused the request. If you added a key, check it in Settings > Online services."),
             (new HttpRequestException("down", null, HttpStatusCode.BadGateway), "OpenAlex had a problem on its side (HTTP 502). Try again later."),
             (new TaskCanceledException("slow", new TimeoutException()), "OpenAlex didn't answer in time. Try again later."),
             (new InvalidOperationException("OpenAlex sent an answer PaperRoute could not read."), "OpenAlex sent an answer PaperRoute could not read."),
             (new OnlineServiceBusyException("OpenAlex", TimeSpan.FromSeconds(12), dailyAllowanceUsed: false), "OpenAlex is busy and asked PaperRoute to wait about 12 seconds." + hint),
             (new OnlineServiceBlockedException(OnlineServiceCatalog.Find(OnlineServiceCatalog.JournalSuggestions), OnlineBlockReason.ServiceOff),
-                "Find journals (OpenAlex) is turned off in Settings > Preferences > Online services, so PaperRoute didn't go online."),
+                "Find journals (OpenAlex) is turned off in Settings > Online services, so PaperRoute didn't go online."),
         ];
         foreach ((Exception failure, string words) in cases)
         {
@@ -320,7 +320,7 @@ public sealed class FindJournalsLookupTests : KeyStoreDoubleTests
         Assert.AreEqual(string.Empty, page.Lookups.FindJournalsLine);
 
         page.ChangeGate(settings => settings.WorkOffline = true);
-        string offline = "Work offline is on, so PaperRoute didn't go online. To use Find journals (OpenAlex), turn off Work offline in Settings > Preferences > Online services.";
+        string offline = "Work offline is on, so PaperRoute didn't go online. To use Find journals (OpenAlex), turn off Work offline in Settings > Online services.";
         Assert.AreEqual(offline, page.Lookups.FindJournalsWhyOff);
         Assert.AreEqual(offline, page.Lookups.FindJournalsLine);
         Assert.IsFalse(page.Lookups.OpenFindJournalsCommand.CanExecute(null));
@@ -331,7 +331,7 @@ public sealed class FindJournalsLookupTests : KeyStoreDoubleTests
             settings.WorkOffline = false;
             settings.TurnedOff.Add(OnlineServiceCatalog.JournalSuggestions);
         });
-        Assert.AreEqual("Find journals (OpenAlex) is turned off in Settings > Preferences > Online services, so PaperRoute didn't go online.", page.Lookups.FindJournalsLine);
+        Assert.AreEqual("Find journals (OpenAlex) is turned off in Settings > Online services, so PaperRoute didn't go online.", page.Lookups.FindJournalsLine);
         page.ChangeGate(settings => settings.TurnedOff.Clear());
         Assert.IsTrue(page.Lookups.OpenFindJournalsCommand.CanExecute(null));
 
@@ -438,7 +438,7 @@ public sealed class FindJournalsLookupTests : KeyStoreDoubleTests
         UseRow recall = page.Row("Journal of Recall");
         var examples = (JournalExamples)recall.Detail!;
         page.Do(() => page.Panel.SelectedRow = recall);
-        string busy = "Examples couldn't be loaded: OpenAlex is busy and asked PaperRoute to wait about 30 seconds. A free OpenAlex key, added in Settings > Preferences > Online services, raises the allowance.";
+        string busy = "Examples couldn't be loaded: OpenAlex is busy and asked PaperRoute to wait about 30 seconds. A free OpenAlex key, added in Settings > Online services, raises the allowance.";
         page.WaitFor(() => examples.Message == busy, "The failure was not said: " + examples.Message);
         Assert.IsEmpty(examples.Links);
 
