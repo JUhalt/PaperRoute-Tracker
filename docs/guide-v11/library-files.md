@@ -17,8 +17,9 @@ PaperRoute keeps your library on this computer, in the same form on Windows, Lin
 - **The previous save.** Each save keeps the one before it, as `manuscripts.bak` and `authors.bak`. If PaperRoute cannot read a file when it starts, it opens this copy instead and says so.
 - **Before a new version's first save.** Each 1.1 version makes one backup of your library before it saves to it for the first time. Its name starts with "Before PaperRoute".
 - **Before a restore.** **Restore Backup...** first makes a backup of the library it replaces.
+- **Before an import.** Import BibTeX / RIS first copies both files; the copies' names start with `manuscripts_pre-import_` and `authors_pre-import_`, followed by the date and time. To undo an import, close PaperRoute, put the two copies in the `data` folder in place of `manuscripts.json` and `authors.json`, under those names, and start PaperRoute again.
 
-The last two are in the `backups` folder of the `data` folder. They are on the same disk as your library, so they do not help if the disk fails: choose **Backup Library...** now and then, and keep that ZIP somewhere else.
+The last three are in the `backups` folder of the `data` folder. They are on the same disk as your library, so they do not help if the disk fails: choose **Backup Library...** now and then, and keep that ZIP somewhere else.
 
 ### Files you removed
 
