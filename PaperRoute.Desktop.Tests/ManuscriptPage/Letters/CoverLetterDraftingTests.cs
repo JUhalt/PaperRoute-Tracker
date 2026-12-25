@@ -97,7 +97,7 @@ public sealed class CoverLetterDraftingTests : KeyStoreDoubleTests
         Assert.IsFalse(page.Frame.HasUnsavedWork, "A letter as drafted is unsaved work.");
         letter.Text += " Edited.";
         letter.CopyCommand.Execute(null);
-        Assert.AreEqual("Copied.", page.Panel.StatusLine);
+        Assert.AreEqual("Copied.", letter.Line);
         Assert.EndsWith(" Edited.", page.Copied.Single());
         Assert.IsFalse(page.Frame.HasUnsavedWork);
         page.Panel.CloseCommand.Execute(null);
@@ -126,7 +126,7 @@ public sealed class CoverLetterDraftingTests : KeyStoreDoubleTests
         page.Drafting.PanelFocusRequested += (_, _) => asked++;
         Assert.IsTrue(page.Frame.ShowSection(OverviewSection.SectionKey));
         Assert.IsFalse(await page.Frame.SaveAsync());
-        Assert.AreEqual((1, ReadinessSection.SectionKey, CoverLetterStage.NotKept), (asked, page.Frame.SelectedSection!.Key, page.Panel.StatusLine));
+        Assert.AreEqual((1, ReadinessSection.SectionKey, CoverLetterStage.NotKept), (asked, page.Frame.SelectedSection!.Key, letter.Line));
         page.Questions.SaveAnswers.Enqueue(SaveChoice.Cancel);
         Assert.IsFalse(await page.Frame.ConfirmLeaveAsync(LeaveKind.Leave));
         page.Questions.SaveAnswers.Enqueue(SaveChoice.Yes);

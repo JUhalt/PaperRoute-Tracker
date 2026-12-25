@@ -25,6 +25,7 @@ using PaperRoute.ViewModels.ManuscriptPage.Readiness.Letters;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
 using PaperRoute.ViewModels.Stage;
+using PaperRoute.ViewModels.Stage.Adapters;
 
 namespace PaperRoute.Desktop.Tests.ManuscriptPage.Letters;
 
@@ -82,9 +83,7 @@ public sealed class CoverLetterViewTests : KeyStoreDoubleTests
                 // The labels' letters go to their boxes; Enter in the abstract is a new line.
                 foreach ((Key key, PhysicalKey physical, string box) in new[] { (Key.T, PhysicalKey.T, "LetterTitleBox"), (Key.K, PhysicalKey.K, "KeywordsBox"), (Key.J, PhysicalKey.J, "JournalBox"), (Key.A, PhysicalKey.A, "AbstractBox") })
                 {
-                    window.Window.KeyPress(key, RawInputModifiers.Alt, physical, key.ToString().ToLowerInvariant());
-                    window.Window.KeyRelease(key, RawInputModifiers.Alt, physical, key.ToString().ToLowerInvariant());
-                    Settle();
+                    Alt(window, key, physical);
                     Assert.AreSame(Shown<TextBox>(panel, box), window.Focused, $"Alt+{key} went to {window.FocusedId}.");
                 }
 
@@ -103,6 +102,7 @@ public sealed class CoverLetterViewTests : KeyStoreDoubleTests
                 Assert.Contains("Typed for this letter.", shown);
                 Assert.AreEqual("PaperRoute will send this to Claude at api.anthropic.com, using your Anthropic key:", Shown<TextBlock>(panel, "StageStatus").Text);
                 Assert.AreEqual("Stage.CancelSend", window.FocusedId);
+                AssertInSight(panel, "ConsentHeading", "StageStatus", "CancelSendButton", "SendButton");
                 Assert.IsEmpty(web.Requests, "Something was sent before Send.");
                 Picture(window, "coverletter-asking");
                 text.AppendLine(Everything(window, model));
@@ -134,13 +134,14 @@ public sealed class CoverLetterViewTests : KeyStoreDoubleTests
                 window.Press(Key.Tab);
                 Assert.AreEqual("CoverLetter.Copy", window.FocusedId);
                 window.Press(Key.Enter);
-                Assert.IsTrue(BoardWindow.WaitFor(() => model.StatusLine == "Copied.", StageMachineTests.Limit), model.StatusLine);
+                Assert.IsTrue(BoardWindow.WaitFor(() => LetterLine(panel) == "Copied.", StageMachineTests.Limit), LetterLine(panel));
                 Settle();
+                AssertInSight(panel, "LetterLine", "CopyLetter");
                 Assert.AreEqual((letter.Text, "CoverLetter.Copy"), (Clipboard(window), window.FocusedId));
                 window.Press(Key.Tab);
                 Assert.AreEqual("CoverLetter.Save", window.FocusedId);
                 window.Press(Key.Enter);
-                Assert.IsTrue(BoardWindow.WaitFor(() => model.StatusLine == "Saved as Saved letter.txt.", StageMachineTests.Limit), model.StatusLine);
+                Assert.IsTrue(BoardWindow.WaitFor(() => LetterLine(panel) == "Saved as Saved letter.txt.", StageMachineTests.Limit), LetterLine(panel));
                 Settle();
                 Assert.AreEqual((letter.Text, "CoverLetter.Save"), (File.ReadAllText(file), window.FocusedId));
                 text.AppendLine(Everything(window, model));
@@ -162,8 +163,8 @@ public sealed class CoverLetterViewTests : KeyStoreDoubleTests
         Assert.AreEqual(before, JsonSerializer.Serialize(again.Manuscripts.Single(item => item.Id == id)), "The manuscript changed.");
     }
 
-    // Esc in the letter or on its buttons, over changes neither copied nor
-    // saved, says so and closes nothing; Close closes. The page's Save, from
+    // Esc in the letter or on any button of the panel, over changes neither
+    // copied nor saved, says so and closes nothing; Close closes. The page's Save, from
     // another section, leads back to the letter.
     [TestMethod]
     public void EscKeepsAChangedLetterAndSaveLeadsToIt()
@@ -176,27 +177,30 @@ public sealed class CoverLetterViewTests : KeyStoreDoubleTests
             StagePanel panel = window.Part<StagePanel>("CoverLetterPanel");
             TextBox letter = Shown<TextBox>(panel, "LetterBox");
             Keyboard.Type(window.Window, "Kept. ");
-            foreach (Control at in (Control[])[letter, Shown<Button>(panel, "CopyLetter")])
+            var draft = (CoverLetterDraft)model.Review!.ExtraPart!;
+            foreach (Control at in (Control[])[letter, .. new[] { "CloseReviewButton", "BackButton", "SaveLetter", "CopyLetter" }.Select(name => Shown<Button>(panel, name))])
             {
-                model.StatusLine = string.Empty;
+                draft.Line = string.Empty;
                 at.Focus(NavigationMethod.Tab);
                 window.Press(Key.Escape);
                 Settle();
                 Assert.AreEqual(
                     (true, "Your changes to the letter are not copied or saved. Copy or save it, or choose Close to close it without them."),
-                    (model.IsOpen, model.StatusLine));
+                    (model.IsOpen, LetterLine(panel)));
                 Assert.StartsWith("Kept. ", letter.Text!);
+                AssertInSight(panel, "LetterLine");
             }
 
             Picture(window, "coverletter-notkept-dark");
-            model.StatusLine = string.Empty;
+            draft.Line = string.Empty;
             window.ClickTab("Overview");
             window.Click(window.Part<Button>("Save"));
             window.WaitForSave();
             Settle();
             Settle();
             Assert.AreEqual((ReadinessSection.SectionKey, "CoverLetter.Letter"), (window.Page.SelectedSection!.Key, window.FocusedId));
-            Assert.StartsWith("Your changes to the letter", model.StatusLine);
+            Assert.StartsWith("Your changes to the letter", LetterLine(panel));
+            AssertInSight(panel, "LetterLine");
 
             Button close = Shown<Button>(panel, "CloseReviewButton");
             Assert.AreEqual("Close", close.Content);
@@ -234,6 +238,47 @@ public sealed class CoverLetterViewTests : KeyStoreDoubleTests
             Settle();
             Assert.AreEqual("CoverLetter.Journal", window.FocusedId);
             Assert.AreSame(model, Drafting(window).Panel);
+            return true;
+        });
+    }
+
+    // What the panel says is in sight at 1000 x 700, where its steps are
+    // taller than the page shows: who drafted a long letter, a file that
+    // could not be written, and why a run failed. Alt+C and Alt+S copy and
+    // save from the letter, and Alt+A drafts again.
+    [TestMethod]
+    public void WhatThePanelSaysIsInSight()
+    {
+        using DiskLibrarySession session = OpenOn(out Manuscript record);
+        Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, record, ThemeVariant.Light);
+            window.Board.Shell.WindowDialogs = new SavePicker(Path.Combine(Root, "no such folder", "Letter.txt"));
+            string answer = string.Join("\n\n", Enumerable.Range(1, 30).Select(number => $"Paragraph {number}."));
+            var assistant = new FakeAssistant { Answer = _ => Task.FromResult(new AssistantReply { Text = answer, Truncated = true }) };
+            StageViewModel model = Draft(window, assistant: assistant);
+            StagePanel panel = window.Part<StagePanel>("CoverLetterPanel");
+            Assert.AreEqual("The answer was cut short.", model.StatusLine);
+            AssertInSight(panel, "StageStatus", "LetterIntro");
+
+            Alt(window, Key.S, PhysicalKey.S);
+            Assert.IsTrue(BoardWindow.WaitFor(() => LetterLine(panel).Length > 0, StageMachineTests.Limit), "Alt+S did not save.");
+            Settle();
+            Assert.StartsWith("The letter couldn't be saved. ", LetterLine(panel));
+            AssertInSight(panel, "LetterLine");
+            Alt(window, Key.C, PhysicalKey.C);
+            Assert.IsTrue(BoardWindow.WaitFor(() => LetterLine(panel) == "Copied.", StageMachineTests.Limit), LetterLine(panel));
+
+            Alt(window, Key.A, PhysicalKey.A);
+            Assert.AreEqual((StageStep.Input, "Stage.Run"), (model.Step, window.FocusedId));
+            AssertInSight(panel, "StageStatus");
+            assistant.Answer = _ => Task.FromException<AssistantReply>(new AssistantException("The service said no."));
+            window.Press(Key.Enter);
+            Assert.IsTrue(BoardWindow.WaitFor(() => model.StatusLine == "The service said no.", StageMachineTests.Limit), $"{model.Step}: {model.StatusLine}");
+            Settle();
+            Assert.AreEqual((StageStep.Input, "Stage.Run"), (model.Step, window.FocusedId));
+            AssertInSight(panel, "StageStatus");
+            Picture(window, "coverletter-failed");
             return true;
         });
     }
@@ -332,6 +377,27 @@ public sealed class CoverLetterViewTests : KeyStoreDoubleTests
         Pictures.Save(window.Window, name, TestContext);
     }
 
+    private static void Alt(PageWindow window, Key key, PhysicalKey physical)
+    {
+        window.Window.KeyPress(key, RawInputModifiers.Alt, physical, key.ToString().ToLowerInvariant());
+        window.Window.KeyRelease(key, RawInputModifiers.Alt, physical, key.ToString().ToLowerInvariant());
+        Settle();
+    }
+
+    private static string LetterLine(StagePanel panel) => Shown<TextBlock>(panel, "LetterLine").Text ?? string.Empty;
+
+    // Each part named lies whole in what the page's section shows.
+    private static void AssertInSight(StagePanel panel, params string[] names)
+    {
+        ScrollViewer pane = panel.FindAncestorOfType<ScrollViewer>() ?? throw new AssertFailedException("The section does not scroll.");
+        foreach (string name in names)
+        {
+            Control part = Shown<Control>(panel, name);
+            double top = part.TranslatePoint(default, pane)!.Value.Y;
+            Assert.IsTrue(top >= -0.5 && top + part.Bounds.Height <= pane.Viewport.Height + 0.5, $"{name} is at {top:0} to {top + part.Bounds.Height:0} of {pane.Viewport.Height:0}.");
+        }
+    }
+
     private static void Settle()
     {
         Dispatcher.UIThread.RunJobs();
@@ -349,13 +415,14 @@ public sealed class CoverLetterViewTests : KeyStoreDoubleTests
 
     // The panel opened and a letter drafted by a model on this computer, the
     // test's own, which is not asked about.
-    private static StageViewModel Draft(PageWindow window, string? title = null)
+    private static StageViewModel Draft(PageWindow window, string? title = null, FakeAssistant? assistant = null)
     {
-        Drafting(window).AssistantSource = () => new FakeAssistant { Answer = _ => Task.FromResult(new AssistantReply { Text = CoverLetterStageTests.Letter }) };
-        AssistantSettings assistant = window.Board.Shell.Navigator is Navigator navigator ? navigator.Services.Session.Settings.OnlineServices.Assistant : throw new AssertFailedException("The navigator is not the app's.");
-        assistant.Provider = AssistantProvider.Compatible;
-        assistant.Endpoint = "http://localhost:11434/v1";
-        assistant.EndpointModel = "example-model";
+        assistant ??= new FakeAssistant { Answer = _ => Task.FromResult(new AssistantReply { Text = CoverLetterStageTests.Letter }) };
+        Drafting(window).AssistantSource = () => assistant;
+        AssistantSettings setup = window.Board.Shell.Navigator is Navigator navigator ? navigator.Services.Session.Settings.OnlineServices.Assistant : throw new AssertFailedException("The navigator is not the app's.");
+        setup.Provider = AssistantProvider.Compatible;
+        setup.Endpoint = "http://localhost:11434/v1";
+        setup.EndpointModel = "example-model";
         Task<bool> kept = navigator.Services.Online.SaveSettingsAsync();
         Assert.IsTrue(BoardWindow.WaitFor(() => kept.IsCompleted, StageMachineTests.Limit) && kept.Result, "The gate did not take the settings.");
         window.Part<Button>("DraftCoverLetter").Focus(NavigationMethod.Tab);

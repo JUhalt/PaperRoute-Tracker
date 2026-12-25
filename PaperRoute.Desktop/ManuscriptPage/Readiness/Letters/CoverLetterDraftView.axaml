@@ -8,7 +8,9 @@
   <!--
     The letter of Draft Cover Letter (#422, build 7, ASSISTCOVER): 1.0.x's
     second step (Forms\CoverLetterForm.vb): who drafted it, the letter to
-    edit, and Copy and Save As.... Draft Again and Close are the panel's.
+    edit, what Copy and Save As... did, always in its place so that nothing
+    below moves when it speaks, and the two. Draft Again and Close are the
+    panel's.
   -->
   <StackPanel Classes="stage-part">
     <TextBlock x:Name="LetterIntro" Classes="stage-label" Text="{Binding Intro}" />
@@ -18,6 +20,10 @@
              AutomationProperties.Name="{x:Static ad:CoverLetterDraft.BoxName}"
              AutomationProperties.HelpText="{Binding Intro}"
              AutomationProperties.AutomationId="CoverLetter.Letter" />
+    <TextBlock x:Name="LetterLine" Classes="stage-status"
+               Text="{Binding Line}"
+               AutomationProperties.AutomationId="CoverLetter.Line"
+               AutomationProperties.LiveSetting="Polite" />
     <WrapPanel Classes="stage-buttons">
       <Button x:Name="CopyLetter" Classes="primary"
               Content="{x:Static ad:CoverLetterDraft.CopyLabel}"

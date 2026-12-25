@@ -145,10 +145,10 @@ public sealed class CoverLetterStageTests : StorageCheckedTests
         Assert.IsTrue(letter.HasUnkeptChanges);
         shown.ClipboardTakes = false;
         shown.Press(letter.CopyCommand);
-        Assert.AreEqual(("The clipboard is busy; try Copy again.", true, "Dear Dr. Trial,"), (shown.Machine.StatusLine, letter.HasUnkeptChanges, letter.Text));
+        Assert.AreEqual(("The clipboard is busy; try Copy again.", true, "Dear Dr. Trial,"), (letter.Line, letter.HasUnkeptChanges, letter.Text));
         shown.ClipboardTakes = true;
         shown.Press(letter.CopyCommand);
-        Assert.AreEqual(("Copied.", false), (shown.Machine.StatusLine, letter.HasUnkeptChanges));
+        Assert.AreEqual(("Copied.", false), (letter.Line, letter.HasUnkeptChanges));
         CollectionAssert.AreEqual(new[] { "Dear Dr. Trial,", "Dear Dr. Trial," }, shown.Copied);
         letter.Text += " again";
         Assert.IsTrue(letter.HasUnkeptChanges);
@@ -164,13 +164,19 @@ public sealed class CoverLetterStageTests : StorageCheckedTests
         CoverLetterDraft letter = shown.Draft();
         letter.Text = "Dear Zoë," + Environment.NewLine + "Hello.";
         shown.Press(letter.SaveCommand);
-        Assert.AreEqual((string.Empty, true), (shown.Machine.StatusLine, letter.HasUnkeptChanges));
+        Assert.AreEqual((string.Empty, true), (letter.Line, letter.HasUnkeptChanges));
         CollectionAssert.AreEqual(new[] { "Cover letter.txt" }, shown.Suggested);
+
+        // None chosen again: what was said last stays, here why the letter stayed open.
+        letter.SayNotKept();
+        shown.Press(letter.SaveCommand);
+        Assert.AreEqual(CoverLetterStage.NotKept, letter.Line);
 
         shown.File = Path.Combine(_folder, "Letter to the editor.txt");
         shown.Press(letter.SaveCommand);
-        Assert.IsTrue(shown.Ui.RunUntil(() => shown.Machine.StatusLine.Length > 0, StageMachineTests.Limit));
-        Assert.AreEqual(("Saved as Letter to the editor.txt.", false), (shown.Machine.StatusLine, letter.HasUnkeptChanges));
+        Assert.IsTrue(shown.Ui.RunUntil(() => letter.Line.Length > 0, StageMachineTests.Limit));
+        Assert.AreEqual(string.Empty, shown.Machine.StatusLine, "The panel says it too.");
+        Assert.AreEqual(("Saved as Letter to the editor.txt.", false), (letter.Line, letter.HasUnkeptChanges));
         CollectionAssert.AreEqual(new System.Text.UTF8Encoding(false).GetBytes(letter.Text), File.ReadAllBytes(shown.File));
     }
 
@@ -183,8 +189,8 @@ public sealed class CoverLetterStageTests : StorageCheckedTests
         letter.Text = "Dear editor";
         shown.File = Path.Combine(_folder, "no such folder", "Cover letter.txt");
         shown.Press(letter.SaveCommand);
-        Assert.IsTrue(shown.Ui.RunUntil(() => shown.Machine.StatusLine.Length > 0, StageMachineTests.Limit));
-        Assert.StartsWith("The letter couldn't be saved. ", shown.Machine.StatusLine);
+        Assert.IsTrue(shown.Ui.RunUntil(() => letter.Line.Length > 0, StageMachineTests.Limit));
+        Assert.StartsWith("The letter couldn't be saved. ", letter.Line);
         Assert.AreEqual((true, "Dear editor", StageStep.Review), (letter.HasUnkeptChanges, letter.Text, shown.Machine.Step));
 
         shown.File = Path.Combine(_folder, "Cover letter.txt");
@@ -192,14 +198,14 @@ public sealed class CoverLetterStageTests : StorageCheckedTests
         using (new FileStream(shown.File, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
             shown.Press(letter.SaveCommand);
-            Assert.IsTrue(shown.Ui.RunUntil(() => shown.Machine.StatusLine.Length > 0, StageMachineTests.Limit));
-            Assert.AreEqual("The letter couldn't be saved. Cover letter.txt is open in another program. Close it there, then try again.", shown.Machine.StatusLine);
+            Assert.IsTrue(shown.Ui.RunUntil(() => letter.Line.Length > 0, StageMachineTests.Limit));
+            Assert.AreEqual("The letter couldn't be saved. Cover letter.txt is open in another program. Close it there, then try again.", letter.Line);
         }
 
         Assert.AreEqual("Another letter", File.ReadAllText(shown.File));
         shown.PickerFails = true;
         shown.Press(letter.SaveCommand);
-        Assert.AreEqual("The letter couldn't be saved. No picker.", shown.Machine.StatusLine);
+        Assert.AreEqual("The letter couldn't be saved. No picker.", letter.Line);
         Assert.IsTrue(letter.HasUnkeptChanges);
     }
 

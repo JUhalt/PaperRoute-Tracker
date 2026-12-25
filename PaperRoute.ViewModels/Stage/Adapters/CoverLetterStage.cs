@@ -73,8 +73,8 @@ public sealed class CoverLetterStage : AssistantStage<CoverLetterSent, CoverLett
 
     protected override string RunningLine => "Asking " + Recipient + " for a starting point...";
 
-    // The machine of the panel: its line says what Copy and Save As... did,
-    // and what Draft Again is for. Given by the place that opens the panel.
+    // The machine of the panel: its line says what Draft Again is for. Given
+    // by the place that opens the panel.
     public void Attach(StageViewModel machine)
     {
         ArgumentNullException.ThrowIfNull(machine);
@@ -104,21 +104,12 @@ public sealed class CoverLetterStage : AssistantStage<CoverLetterSent, CoverLett
     public override StageReview ReviewOf(CoverLetterFound result)
     {
         ArgumentNullException.ThrowIfNull(result);
-        Letter = new CoverLetterDraft(Intro(result), result.Letter, _copy, _choose, Say);
+        Letter = new CoverLetterDraft(Intro(result), result.Letter, _copy, _choose);
         return new StageReview(result, [], extraPart: Letter) { Line = result.Truncated ? CutShort : null };
     }
 
     // Never offered: the review has no row and no Apply button.
     public override Task<StageOutcome> ApplyAsync(StageReview review) => Task.FromResult(StageOutcome.Refused(NothingToApply));
-
-    // The panel's line, while it is open.
-    private void Say(string line)
-    {
-        if (_machine is { IsOpen: true } machine)
-        {
-            machine.StatusLine = line;
-        }
-    }
 
     // Draft Again: back at the details as they were left, with 1.0.x's line.
     private void OnMachineChanged(object? sender, PropertyChangedEventArgs e)
@@ -133,7 +124,7 @@ public sealed class CoverLetterStage : AssistantStage<CoverLetterSent, CoverLett
         if (before == StageStep.Review && machine.Step == StageStep.Input)
         {
             Letter = null;
-            Say(AgainLine);
+            machine.StatusLine = AgainLine;
         }
     }
 

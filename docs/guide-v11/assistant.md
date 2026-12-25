@@ -59,6 +59,6 @@ PaperRoute keeps the letter nowhere, and never adds it to the manuscript or to a
 Only the text you see in **What will be sent** goes, and it goes only to the service you chose. Your notes, your files, author names, and the rest of your library are never sent. What does go depends on the task:
 
 - **Read Author Instructions** sends the text you paste, and the article type if you give one. Nothing from the journal's own record goes: not its name, not its notes, and not the requirements you already have.
-- **Draft Cover Letter** sends the journal's name, its line of facts from your Journal Library, the title, the type of work, the keywords and the abstract, as the panel shows them. Clear or change any of them before you send it. Your notes on the journal or on the manuscript do not go.
+- **Draft Cover Letter** sends the journal's name, its line of facts from your Journal Library, the title, the type of work, the keywords and the abstract, as the panel shows them. You can clear or change all of them in the panel before you send, except the type of work, which is the page's. Your notes on the journal or on the manuscript do not go.
 
 Your key goes only to its own service, with the request. PaperRoute never shows it, and it is not in the text that is sent, in backups, in exports, or in Diagnostics.

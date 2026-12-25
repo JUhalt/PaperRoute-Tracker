@@ -1,11 +1,14 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PaperRoute.Desktop.Stage;
 using PaperRoute.ViewModels.ManuscriptPage.Readiness.Letters;
 using PaperRoute.ViewModels.Stage;
+using PaperRoute.ViewModels.Stage.Adapters;
 
 namespace PaperRoute.Desktop.ManuscriptPage.Readiness.Letters;
 
@@ -14,7 +17,10 @@ namespace PaperRoute.Desktop.ManuscriptPage.Readiness.Letters;
 // (LookupKeyboard): into the panel when the button opens it, or is pressed
 // again while it is open, or when the page's Save stopped on the letter; and
 // back to the button when the panel closes, but not when it went because
-// another manuscript is shown or the page was discarded.
+// another manuscript is shown or the page was discarded. And Esc: over a
+// letter changed and neither copied nor saved it says so and closes nothing,
+// from the letter and from every button of the panel, because one key would
+// drop what was typed. Close does close, as in 1.0.x.
 public partial class CoverLetterView : UserControl
 {
     private CoverLetterDrafting? _drafting;
@@ -23,6 +29,9 @@ public partial class CoverLetterView : UserControl
     public CoverLetterView()
     {
         InitializeComponent();
+
+        // Before the panel's own Esc, which closes.
+        CoverLetterPanel.AddHandler(KeyDownEvent, KeepAChangedLetter, RoutingStrategies.Tunnel);
     }
 
     // The Stage panel, for the page's own keyboard place; null while none is open.
@@ -51,6 +60,18 @@ public partial class CoverLetterView : UserControl
             {
                 slot.Closed += OnClosed;
             }
+        }
+    }
+
+    // Not from a menu opened over the letter, whose Esc closes the menu.
+    private void KeepAChangedLetter(object? sender, KeyEventArgs e)
+    {
+        if (e is { Handled: false, Key: Key.Escape, KeyModifiers: KeyModifiers.None, Source: Visual source }
+            && CoverLetterPanel.IsVisualAncestorOf(source)
+            && _open?.Review?.ExtraPart is CoverLetterDraft { HasUnkeptChanges: true } letter)
+        {
+            letter.SayNotKept();
+            e.Handled = true;
         }
     }
 
@@ -96,6 +117,7 @@ public partial class CoverLetterView : UserControl
                     CoverLetterPanel.BringIntoView();
                     UpdateLayout();
                     focused.BringIntoView();
+                    CoverLetterPanel.GetVisualDescendants().OfType<CoverLetterDraftView>().FirstOrDefault()?.ShowTheLine();
                 }
             },
             DispatcherPriority.Background);
