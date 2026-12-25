@@ -249,6 +249,11 @@ internal static class TargetSurfaceCatalog
         // (build 7, STAGEFILL) Fill Blanks from Crossref on Import & Export: before the start, and its review.
         new TargetSurface("Stage/FillBlanks", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.FillBlanksSurfaces.Before) { State = "before", Height = 840 },
         new TargetSurface("Stage/FillBlanks", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.FillBlanksSurfaces.Review) { State = "review", Height = 840 },
+        // (build 7, FINDDOI) The Overview's two lookups, each before its start and in its review; tall, so the panel in its card is in sight.
+        new TargetSurface("Stage/CrossrefMetadata", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Lookups.LookupSurfaces.CrossrefBefore) { State = "before", Height = 900 },
+        new TargetSurface("Stage/CrossrefMetadata", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Lookups.LookupSurfaces.CrossrefReview) { State = "review", Height = 1100 },
+        new TargetSurface("Stage/FindJournals", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Lookups.LookupSurfaces.FindJournalsBefore) { State = "before", Height = 900 },
+        new TargetSurface("Stage/FindJournals", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Lookups.LookupSurfaces.FindJournalsReview) { State = "review", Height = 1100 },
 
         // == Settings (#435): Page/Settings/... ==
         // The Settings page on each tab built: General, and Attention &
