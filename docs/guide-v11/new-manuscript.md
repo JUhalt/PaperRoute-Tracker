@@ -27,4 +27,4 @@ Then choose **Use These Details**. The details are in the new manuscript, and ar
 
 Add it the same way and save it. Then set its stage to **Published** in the [Overview](manuscript-page.md) and choose **Save** again. A published paper has a history, so PaperRoute first asks for the submission to the journal and then for its **Accepted** decision, with their dates; choose **Record and Save** for each. The manuscript then moves to the **Published** shelf.
 
-Imports from ORCID, a BibTeX or RIS file and a spreadsheet will bring in many papers at once. In this preview they are still being built, and the [Import & Export](import-export.md) page shows them dimmed.
+Imports from a BibTeX or RIS file and a spreadsheet will bring in many papers at once. In this preview they are still being built, and the [Import & Export](import-export.md) page shows them dimmed. A person's public works at ORCID can be brought in now, from [Authors & Affiliations](authors-affiliations.md).
