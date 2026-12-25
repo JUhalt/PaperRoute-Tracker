@@ -11,7 +11,8 @@
 #   map rows   the inventory rows (the map's section 3, 1 to 97) the surface takes over, separated by commas
 #   built by   the GitHub issue of the plan's build that builds it (Avalonia-Migration-Plan.md section 8): build N is
 #              issue #(415+N), from #418 (build 3) to #439 (build 24); build 5 is #420
-#   state      planned, or built once TargetSurfaceCatalog in this project has its factory (and only then)
+#   state      planned, or built once TargetSurfaceCatalog in this project has its factory (and only then); a planned row
+#              is also named in ParityMapTests with why it waits, since no sweep walks it
 #   read from  where in the target map (or #375) the row was read
 #   note       may be left out; required when no view in parity-map.tsv goes to the surface: why none does
 key	map rows	built by	state	read from	note
