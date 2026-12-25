@@ -76,6 +76,12 @@ public sealed class LibraryRowViewModel
         }
     }
 
+    // The row as Ctrl+C copies it, today's grid's text for it (DataGridView,
+    // CreatePageGrid, Form1.Shell.vb:1656-1693): its cells in column order
+    // with a tab between them, no headings, a blank cell left empty, and a
+    // tab inside a cell turned into a space.
+    public string CopyText => string.Join('\t', LibraryColumns.All.Select(column => Text(column).Replace('\t', ' ')));
+
     // The text the row shows in a column.
     public string Text(LibraryColumn column) => column switch
     {

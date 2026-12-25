@@ -52,6 +52,9 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
 
     public const string NoManuscriptsText = "No manuscripts yet. Add one from the Board, or bring in existing work from Import & Export.";
 
+    // Another program holds the clipboard: Help's words for its copy key.
+    public const string ClipboardBusyText = "The clipboard is busy; try again.";
+
     public const string ManuscriptsTabName = "Manuscripts";
 
     public const string AuthorsTabName = "Authors & Affiliations";
@@ -95,7 +98,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
     private IReadOnlyList<LibraryRowViewModel> _rows = [];
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(OpenSelectedCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenSelectedCommand), nameof(CopySelectedCommand))]
     private LibraryRowViewModel? _selectedRow;
 
     // The table's empty line; empty while rows show, and while a fill waits
@@ -152,6 +155,10 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
     public string FilterName => FilterNameText;
 
     public string TableName => TableNameText;
+
+    // Puts a text on the clipboard: the view gives its window's. True when
+    // the clipboard took it.
+    public Func<string, Task<bool>>? CopyText { get; set; }
 
     // The Authors & Affiliations view (#430, build 15, LIBAUTHORS).
     public AuthorsAffiliationsViewModel Authors { get; }
@@ -272,6 +279,22 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
     private Task OpenSelectedAsync() => OpenAsync(SelectedRow);
 
     private bool HasSelectedRow() => SelectedRow is not null;
+
+    // == Ctrl+C on the table (#435, build 20, SMALLGAPS) ==
+    // Puts the selected row on the clipboard (LibraryRowViewModel.CopyText),
+    // as today's grid did by itself: one row, since the table selects one,
+    // and nothing said when it went well. Off while no row is selected and
+    // while library work runs, when today's window took no key.
+    [RelayCommand(CanExecute = nameof(CanCopySelected))]
+    private async Task CopySelectedAsync()
+    {
+        if (SelectedRow is { } row && CopyText is { } copy && !await copy(row.CopyText))
+        {
+            _interactions.Notice(ClipboardBusyText);
+        }
+    }
+
+    private bool CanCopySelected() => SelectedRow is not null && !_busy.IsLibraryBusy;
 
     // Each change of the filter starts its wait again (:1514-1518).
     partial void OnFilterTextChanged(string value)
