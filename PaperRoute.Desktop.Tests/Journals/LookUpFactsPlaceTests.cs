@@ -203,6 +203,47 @@ public sealed class LookUpFactsPlaceTests : KeyStoreDoubleTests
         Assert.AreEqual("Refresh Facts...", page.LookUpFactsLabel);
     }
 
+    // The journal was found by the publisher the look-up then changes: it
+    // stays listed and selected, whether the session tells the page while the
+    // save ends, as the one on disk does, or the panel's close does.
+    [TestMethod]
+    [DataRow(true, DisplayName = "told while saving")]
+    [DataRow(false, DisplayName = "told by the close")]
+    public void ASaveThatTakesTheJournalOutOfTheSearchKeepsItSelected(bool told)
+    {
+        MemorySession session = Own(out AuthorLibraryData library);
+        library.Journals.Single(journal => journal.Name == Beta).FieldSources[JournalFactsService.PublisherField] = new FieldSource { Source = "DOAJ", Value = "Beta Society" };
+        var saving = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.AuthorLibrarySaveWaitsFor = saving.Task;
+        var harness = new JournalsHarness(session);
+        JournalsViewModel page = harness.Page;
+        page.FactsSource = () => new FakeJournalFacts();
+        page.SearchText = "Beta Society";
+        harness.Select(Beta);
+        var ui = new InterfaceThread();
+        ui.Do(() =>
+        {
+            page.LookUpFactsCommand.Execute(null);
+            page.Stage.Panel!.RunCommand.Execute(null);
+        });
+        StageViewModel panel = page.Stage.Panel!;
+        Assert.IsTrue(ui.RunUntil(() => panel.Step == StageStep.Review, StageMachineTests.Limit), panel.StatusLine);
+        ui.Do(() => panel.ApplyCommand.Execute(null));
+        Assert.AreEqual(StageStep.Applying, panel.Step);
+        if (told)
+        {
+            ui.Do(session.RaiseChanged);
+            Assert.IsTrue(page.Stage.IsOpen, "The save closed the panel before it had ended.");
+        }
+
+        saving.SetResult();
+        Assert.IsTrue(ui.RunUntil(() => !page.Stage.IsOpen, StageMachineTests.Limit), panel.StatusLine);
+        Assert.AreEqual("Open Press", library.Journals.Single(journal => journal.Name == Beta).Publisher);
+        Assert.EndsWith(Beta, page.SelectedRow?.Text ?? string.Empty, "The journal just saved is no longer selected.");
+        Assert.AreEqual("Open Press", page.Editor.Publisher);
+        Assert.AreEqual(string.Empty, page.SearchText);
+    }
+
     [TestMethod]
     public void ASaveThatFailsLeavesTheLibraryAndThePanelOpen()
     {

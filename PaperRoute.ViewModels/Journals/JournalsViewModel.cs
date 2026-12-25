@@ -547,6 +547,11 @@ public sealed partial class JournalsViewModel : ObservableObject, IPage, ISaving
         _fillWhenFree = false;
         _found.Clear();
         _found.AddRange(JournalRules.Ordered((_services.Session.AuthorLibrary?.Journals ?? []).Where(journal => journal is not null)));
+        if (Stage.IsOpen)
+        {
+            KeepSelectedListed();
+        }
+
         ApplySearch();
     }
 
