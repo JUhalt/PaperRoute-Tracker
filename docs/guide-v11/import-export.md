@@ -8,9 +8,35 @@ Choose **Import & Export** in the rail, or press **Ctrl+6** (**Command-6** on a 
 - **Learn and teach**: Explore an Example Library (not shown in the example's own window); and
 - **Keep it safe**: Backup Library and Restore Backup.
 
-Beside each command, the page says what it does and what it keeps. In this preview, a command that is still being built is shown in its place, dimmed, with the issue that builds it.
+Beside each command, the page says what it does and what it keeps.
 
 ### Bring work in
+
+#### Import a spreadsheet
+
+If you keep your manuscripts in an Excel workbook (`.xlsx` or `.xlsm`), bring them in here with their submissions and decisions. You review the manuscripts first. PaperRoute only reads the workbook: nothing is sent anywhere, and the workbook is not changed.
+
+1. Choose **Import Spreadsheet...**, or the **Spreadsheet** chip on the welcome of an empty library, and then the workbook, in your system's own open window.
+2. PaperRoute looks at what kind of workbook it is:
+   - PaperRoute's own template, filled in ([Get Import Template](#get-import-template)), or a workbook made by **Export Library to Excel...**, goes straight to the review;
+   - so does the legacy tracker, a sheet whose first row has the headings Submission, Submitted, Title, Journal, Response and Status; and
+   - for any other workbook, you say first what its columns are. See [Map your columns](#map-your-columns).
+3. Go through **Manuscripts to import**. Each line shows a title with its stage and how many submissions, decisions and letters or files come with it. A manuscript whose exact title is already in your library starts with **[Duplicate]** and is unchecked; check it only if you want a second manuscript. **Select All New** checks every other one, and **Select None** clears them all. The line under the list names the format and counts what you checked. What PaperRoute could not read, or had to assume, is above the list under **Import warnings:**, with the row it is about.
+4. Choose **Import Selected**, or press **Enter**. PaperRoute first keeps a copy of your library as it was, unless nothing was ever saved in it, then adds the manuscripts and saves once. It says how many it imported and where the copy is. **Cancel**, or **Esc**, imports nothing.
+
+Author names are not imported from a workbook: add the authors on each manuscript's page. Sheets and columns PaperRoute does not know are left out. A spreadsheet carries less than a backup does; to move a whole library, use [Backup Library](#backup-library).
+
+If PaperRoute cannot read the workbook, for example because it is damaged, has a password, or another program holds it, the panel says "PaperRoute could not read this workbook." with the reason, and nothing is changed. **Back**, and then **Read the File Again**, reads it once more. If the library cannot be saved, nothing is imported, PaperRoute says why, and you can choose **Import Selected** again.
+
+You can go to another page during the review: it waits on Import & Export as you left it. There is no undo button for an import; [Your library and its files](library-files.md#the-copies-paperroute-makes) says how to go back to the copy. The command is dimmed, with the reason beside it, while PaperRoute is saving and in a library you can only look at.
+
+#### Map your columns
+
+1. Choose the **Worksheet** with your manuscripts, and set **Header row** to the number of the row that has the headings, from 1 to 100.
+2. PaperRoute lists that row's columns, each with up to three example values, and suggests a field for each heading it knows. Change a field under **Map to PaperRoute**, or leave a column out with **Ignore this column**. Only **Title** is required, and a field can be given to one column only. **Auto-map** suggests the fields again, and **Clear mappings** ignores every column.
+3. The line under the list says how many columns are mapped and whether the workbook is ready to import. Choose **Import Mapped Data** to go to the review. Nothing is imported yet, and **Back** in the review leads to your mapping again.
+
+Rows with the same title become one manuscript with several submissions. A row without a title is left out. If you map no stage, PaperRoute works it out from the submissions and decisions. A submission without a date gets today's date, and a decision without a date gets the submission's date; the warnings and the record's notes say so. A decision date or a revision deadline is read only in a row that has an editorial decision.
 
 #### Import BibTeX or RIS
 
@@ -66,7 +92,7 @@ Choose **Export Library to Excel...** and where to save the workbook; PaperRoute
 
 #### Get Import Template
 
-Choose **Get Import Template...** and where to save `PaperRoute_Import_Template.xlsx`: a blank workbook with the standard columns (Manuscripts, Submissions, Decisions, Correspondence) and instructions, ready to fill in.
+Choose **Get Import Template...** and where to save `PaperRoute_Import_Template.xlsx`: a blank workbook with the standard columns (Manuscripts, Submissions, Decisions, Correspondence) and instructions, ready to fill in. When it is filled in, save it and choose **Import Spreadsheet...**: PaperRoute knows its own template and asks for no mapping. Keep the names of its four sheets and the headings in their first rows. A row in Submissions names its manuscript by the **ManuscriptID** you gave it in Manuscripts, and a row in Decisions or Correspondence names its submission by the **SubmissionID**.
 
 ### Keep records current
 
