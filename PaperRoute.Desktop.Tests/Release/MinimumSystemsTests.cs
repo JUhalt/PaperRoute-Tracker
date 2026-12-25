@@ -94,6 +94,8 @@ public sealed class MinimumSystemsTests
             .. s_checks.Select(check => ("no step \"" + check.Name + "\"", Changed(workflow, $"      - name: {check.Name}\n", "      - name: Something else\n"))),
             ("a step that only reports", Changed(workflow, "        timeout-minutes: 25\n", "        continue-on-error: true\n        timeout-minutes: 25\n")),
             ("a job that only reports", Changed(workflow, "    timeout-minutes: 160\n", "    timeout-minutes: 160\n    continue-on-error: true\n")),
+            ("a build whose exit code is thrown away", Changed(workflow, "PaperRoute.Core.Tests.vbproj --configuration Release --no-restore\n", "PaperRoute.Core.Tests.vbproj --configuration Release --no-restore || true\n")),
+            ("a pack that always ends well", Changed(workflow, "-SkipFileDialog:$${{ matrix.skipFileDialog }}\n", "-SkipFileDialog:$${{ matrix.skipFileDialog }}\n          exit 0\n")),
             ("the whole interface suite", Changed(workflow, " -SystemTests\n", "\n")),
             ("tests that only report", Changed(workflow, " -SystemTests\n", " -SystemTests -ReportOnly\n")),
             ("a run for every push", Changed(workflow, "on:\n  workflow_dispatch:\n", "on:\n  push:\n  workflow_dispatch:\n")),
@@ -260,6 +262,8 @@ public sealed class MinimumSystemsTests
         }
 
         List<WorkflowStep> steps = WorkflowText.Steps(job);
+        problems.AddRange(steps.Where(step => Regex.IsMatch(step.Text, @"\|\||\bexit 0\b|set \+e"))
+            .Select(step => $"\"{step.Name}\" throws an exit code away."));
         foreach ((string name, string? condition, string line) in s_checks)
         {
             if (steps.Find(step => step.Name == name) is not { } step)
