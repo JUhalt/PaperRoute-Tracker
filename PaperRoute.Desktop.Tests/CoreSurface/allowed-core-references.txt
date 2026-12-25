@@ -540,13 +540,10 @@ T:ManuscriptPipeline.Models.CrossrefApplyOptions;in memory only: what Apply Sele
 T:ManuscriptPipeline.Models.CrossrefApplyResult;in memory only: what CrossrefApplyService.Apply changed, as counts and flags (Models\CrossrefApplyResult.vb); no I/O
 T:ManuscriptPipeline.Models.CrossrefAuthorSuggestion;in memory only: an author as Crossref names one (Models\CrossrefAuthorSuggestion.vb); no I/O
 T:ManuscriptPipeline.Services.CrossrefNotFoundException;in memory only: an InvalidOperationException with one fixed sentence (Services\CrossrefClient.vb:628)
-T:ManuscriptPipeline.Services.IJournalSuggestionsSource;the interface of the OpenAlex search and its examples (Services\JournalSuggestionService.vb:77); the tests give a fake
 T:ManuscriptPipeline.Services.JournalSuggestion;in memory only: one journal of a search's answer with its counts and examples (Services\JournalSuggestionService.vb:38); no I/O
 T:ManuscriptPipeline.Services.JournalSuggestionRequest;in memory only: a search's keywords, match rule and first date (Services\JournalSuggestionService.vb:28); no I/O
-T:ManuscriptPipeline.Services.JournalSuggestionService;the pure functions of Find Journals: keywords, the request's words and address, a journal's facts in words (Services\JournalSuggestionService.vb:90); no I/O in the members used
 T:ManuscriptPipeline.Services.JournalSuggestionsResult;in memory only: a search's answer, its journals and what could not be read (Services\JournalSuggestionService.vb:60); no I/O
 T:ManuscriptPipeline.Services.KeywordProposal;in memory only: a proposed keyword and whether it starts checked (Services\JournalSuggestionService.vb:17); no I/O
-T:ManuscriptPipeline.Services.OnlineJournalSuggestionsSource;the core's OpenAlex source over its guarded client (Services\JournalSuggestionService.vb:375); the app's only way to OpenAlex here, replaced by a fake in every test
 #
 # == Your Citations and Update from OpenAlex (#433, build 18, CITATIONS) ==
 M:ManuscriptPipeline.Services.CitationKeys.Doi(System.String);a DOI without its https://doi.org/ prefix, lower-case, or "" when it is not one (Services\CitationStore.vb:145): Your Citations joins a manuscript to its work by it; string work, no I/O
