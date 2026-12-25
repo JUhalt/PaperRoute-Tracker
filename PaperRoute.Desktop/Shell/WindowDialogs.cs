@@ -384,4 +384,29 @@ public sealed class WindowDialogs(Window owner) : IWindowDialogs
             return false;
         }
     }
+
+    // == Import BibTeX / RIS: its open picker (#434, build 19, IMPORTBIB) ==
+
+    // The system's open picker for one file, with 1.0.x's title and four
+    // filters in its order (Form1.Bibliography.vb:14-23); null for Cancel and
+    // for a file with no local path.
+    public async Task<string?> ChooseBibliographyFileAsync()
+    {
+        if (!Owner.IsVisible)
+        {
+            return null;
+        }
+
+        IReadOnlyList<Avalonia.Platform.Storage.IStorageFile> files = await KeyboardReturn.Of(Owner).OpenFilesAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        {
+            Title = ViewModels.ImportExport.BibliographyImportSource.PickerTitle,
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                .. ViewModels.ImportExport.BibliographyImportSource.PickerTypes.Select(type =>
+                    new Avalonia.Platform.Storage.FilePickerFileType(type.Name) { Patterns = [.. type.Patterns] }),
+            ],
+        });
+        return files.Count > 0 ? Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]) : null;
+    }
 }

@@ -170,11 +170,11 @@
                     Command="{Binding SelectNoneCommand}"
                     AutomationProperties.AutomationId="Stage.SelectNone" />
           </WrapPanel>
-          <TextBlock x:Name="ListLabel" Classes="stage-label" Text="{x:Static st:StageViewModel.ReviewListName}" />
+          <TextBlock x:Name="ListLabel" Classes="stage-label" Text="{Binding Texts.ReviewListName}" />
           <local:StageUseList x:Name="ReviewList" Classes="stage-list"
                               ItemsSource="{Binding Review.Rows}"
                               ItemTemplate="{StaticResource UseRowTemplate}"
-                              AutomationProperties.Name="{x:Static st:StageViewModel.ReviewListName}"
+                              AutomationProperties.Name="{Binding Texts.ReviewListName}"
                               AutomationProperties.AutomationId="Stage.ReviewList" />
           <StackPanel x:Name="SelectedRowPart" Classes="stage-part" DataContext="{Binding #ReviewList.SelectedItem}" x:DataType="st:UseRow"
                       IsVisible="{Binding HasPart, FallbackValue=False, TargetNullValue=False}">
