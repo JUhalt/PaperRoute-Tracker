@@ -35,7 +35,7 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid Margin="20" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto">
+  <Grid Margin="20" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto,Auto">
 
     <TextBlock x:Name="TitleText" Classes="page-title" Margin="0,0,0,8" TextWrapping="Wrap"
                Foreground="{DynamicResource AccentBrush}"
@@ -71,7 +71,15 @@
                IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                AutomationProperties.LiveSetting="Polite" />
 
-    <Grid Grid.Row="6" Margin="0,10,0,0" ColumnDefinitions="Auto,*,Auto">
+    <!-- == The recovery panel over the main window (#421, build 6, LOADFAIL) ==
+         Why nothing may be put right here, or now: only the panel gives a reason (ShellViewModel.ShowFailure), so the window before start-up never shows the line. -->
+    <TextBlock x:Name="WhyNot" Grid.Row="6" Margin="0,10,0,0" TextWrapping="Wrap"
+               FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource SecondaryTextBrush}"
+               Text="{Binding WhyNot}"
+               IsVisible="{Binding WhyNot, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+               AutomationProperties.LiveSetting="Polite" />
+
+    <Grid Grid.Row="7" Margin="0,10,0,0" ColumnDefinitions="Auto,*,Auto">
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button x:Name="UsePreviousSave" Content="Use the Previous Save"
                 IsVisible="{Binding OffersPreviousSave}" IsEnabled="{Binding CanRecover}"

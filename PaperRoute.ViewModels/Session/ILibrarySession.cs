@@ -203,6 +203,29 @@ public interface ILibrarySession : IDisposable
     // page says so on its Online services tab. It writes nothing.
     bool SettingsWereUnreadable => false;
 
+    // == A library that could not be read (#421, build 6, LOADFAIL) ==
+    // Why the last load could not open the library, in the words of
+    // "PaperRoute could not start", or null. The shell shows the recovery
+    // panel over the main window for it (ShellViewModel.RecoveryPanel).
+    Startup.StartupFailure? LoadFailure => null;
+
+    // Raised on the caller's thread when a read of a library file after the
+    // load fails (the author file, read again as a page opens), with the
+    // failure in the same words, before the read's own exception goes on to
+    // its caller. This body, for a session that reads no file, raises nothing.
+    event EventHandler<Startup.StartupFailure>? ReadFailed
+    {
+        add
+        {
+            // A session in memory reads no file.
+        }
+
+        remove
+        {
+            // A session in memory reads no file.
+        }
+    }
+
     // Moving a card to the File Drawer and back (#423, build 8, FILING) and
     // Postpone and Mark Done (#432, build 17, DEADLINES) add no member here:
     // each changes its record in place and saves the library through

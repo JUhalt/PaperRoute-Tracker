@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.Startup"
+             xmlns:startup="using:PaperRoute.Desktop.Startup"
+             x:Class="PaperRoute.Desktop.Startup.MidSession.RecoveryPanelView"
+             x:DataType="vm:StartupFailureViewModel"
+             Background="{DynamicResource BoardBackgroundBrush}"
+             KeyboardNavigation.TabNavigation="Cycle"
+             AutomationProperties.AutomationId="RecoveryPanel"
+             AutomationProperties.Name="{Binding Title}"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.LandmarkType="Main">
+  <!--
+    The recovery panel (#421, build 6, LOADFAIL; start-up design 3.2 row 24
+    and 6): "PaperRoute could not start" over the main window, where today's
+    app opens that window over its main one (Form1.vb:1557-1566). The content
+    is the failure window's own view, in that window's frame (820 x 440 at
+    the most), in the middle of the main window, on the window's background.
+
+    The main window hides its banner, rail, page and notice strip while the
+    panel shows (Startup\MidSession\MainWindow.Recovery.cs), so they are out
+    of the Tab order and of the accessibility tree, and the panel is the Main
+    landmark, named as the window is. Tab goes round inside it.
+  -->
+  <startup:StartupFailureView x:Name="View" MaxWidth="820" MaxHeight="440" />
+</UserControl>

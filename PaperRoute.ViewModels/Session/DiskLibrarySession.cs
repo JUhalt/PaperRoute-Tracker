@@ -218,10 +218,16 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
 
     // Why the last load could not open the library, as today's load says it
     // in the startup-failure window (Form1.vb:1412-1453, 1506-1541), or null.
-    // Only an own library sets it (build 6 W1a): start-up then shows that
-    // window in place of an empty Board. The example and a snapshot keep the
-    // trial's rule, an empty Board with the status line (W2 brings the panel).
+    // A person's start shows that window in place of an empty Board (build 6
+    // W1a); over a window already open (a snapshot's) the shell shows the
+    // recovery panel (#421, build 6, LOADFAIL). A manuscripts file that
+    // cannot be read is a failure for every kind; an author library that
+    // cannot be read only for a person's own, and the example and a snapshot
+    // go on without one, as before.
     public StartupFailure? LoadFailure { get; private set; }
+
+    // == A library that could not be read (#421, build 6, LOADFAIL): ReadFailed ==
+    public event EventHandler<StartupFailure>? ReadFailed;
 
     public bool IsWorking
     {
@@ -460,7 +466,22 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     public AuthorLibraryData ReadAuthorLibrary()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return new AuthorLibraryRepository(_dataDirectory).Load();
+        try
+        {
+            return new AuthorLibraryRepository(_dataDirectory).Load();
+        }
+        catch (Exception ex) when (IsReadFailure(ex))
+        {
+            // == A library that could not be read (#421, build 6, LOADFAIL) ==
+            // Today's window over the main one, with nothing offered once
+            // start-up is over (Form1.vb:1506-1541): the shell shows the
+            // recovery panel, and the page that asked goes on as it did.
+            string file = Path.Combine(_dataDirectory, AuthorsFileName);
+            ReadFailed?.Invoke(this, StartupFailure.IsInUse(ex)
+                ? StartupFailure.ForLibraryInUse(ex, file)
+                : StartupFailure.ForAuthorLibrary(ex, file, offersRestore: false));
+            throw;
+        }
     }
 
     // The page's save (2.5, session steps 1 to 6): refused, writing nothing,
@@ -1317,6 +1338,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         _disposed = true;
         LibraryChanged = null;
         StateChanged = null;
+        ReadFailed = null;
     }
 
     private LoadResult Read(CancellationToken cancel)
@@ -1473,15 +1495,13 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         }
         catch (StorageFileInUseException ex)
         {
-            return ([], null, "The library file is in use by another program.",
-                Kind == LibraryKind.Own ? StartupFailure.ForLibraryInUse(ex, libraryFile) : null);
+            return ([], null, "The library file is in use by another program.", StartupFailure.ForLibraryInUse(ex, libraryFile));
         }
         catch (Exception ex) when (IsReadFailure(ex))
         {
             // Today's status line exactly (Form1.vb:1448-1449): the exception's
             // message goes to Form1's startup-failure window, not to the line.
-            return ([], null, "Library could not be loaded safely.",
-                Kind == LibraryKind.Own ? StartupFailure.ForManuscriptLibrary(ex, libraryFile) : null);
+            return ([], null, "Library could not be loaded safely.", StartupFailure.ForManuscriptLibrary(ex, libraryFile));
         }
     }
 
