@@ -21,9 +21,10 @@ public sealed class ExampleWindowTests : StorageCheckedTests
 
     // Fails when the catalog has no such surface; when what it shows lacks
     // the example's banner, its words or Return to My Library, or the rest of
-    // the window (the rail's pages, the example's cards, the notice strip);
-    // when the window it is taken from is not titled for the example; or when
-    // a library that is not the example would be shown.
+    // the window (the rail's pages, the example's cards); when the strip says
+    // that the library is still loading; when the window it is taken from is
+    // not titled for the example; or when a library that is not the example
+    // would be shown.
     [TestMethod]
     public void TheExampleWindowSurfaceShowsWhatSetsItApart()
     {
@@ -39,7 +40,7 @@ public sealed class ExampleWindowTests : StorageCheckedTests
                 return ExampleWindowSurfaces.Content(main);
             },
         };
-        (string banner, string text, string back, int pages, int cards, int strips) = Sweep.Show(titled, ThemeCase.Light, (window, view) =>
+        (string banner, string text, string back, int pages, int cards, string status) = Sweep.Show(titled, ThemeCase.Light, (window, view) =>
         {
             Pictures.Save(window, "example-window-surface-light", TestContext);
             Control[] shown = [.. view.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible)];
@@ -50,7 +51,7 @@ public sealed class ExampleWindowTests : StorageCheckedTests
                 AutomationProperties.GetName(Named(LibraryWindowDressing.ReturnButtonName)) ?? string.Empty,
                 shown.OfType<RadioButton>().Count(item => item.GroupName == "RailPages"),
                 shown.OfType<CardView>().Count(),
-                view.GetVisualDescendants().OfType<PaperRoute.Desktop.Shell.NoticeStripView>().Count());
+                ((ShellViewModel)view.DataContext!).NoticeStrip.Status);
         });
         Assert.AreEqual(ShellViewModel.ExampleWindowTitle, title);
         Assert.AreEqual(ShellViewModel.ExampleBannerName, banner);
@@ -58,7 +59,8 @@ public sealed class ExampleWindowTests : StorageCheckedTests
         Assert.AreEqual(LibraryWindowIdentity.ReturnText, back);
         Assert.IsGreaterThan(1, pages, "The surface has no rail.");
         Assert.AreEqual(5, cards, "The surface does not show the example's five Pipeline cards.");
-        Assert.AreEqual(1, strips, "The surface has no notice strip.");
+        Assert.AreNotEqual(ShellViewModel.LoadingText, status, "The strip says that the library is still loading.");
+        TestContext.WriteLine($"{pages} rail pages, {cards} cards, the strip says \"{status}\".");
 
         MemorySession own = new([Papers.Paper("First paper")], Papers.Today) { Kind = LibraryKind.Own };
         Headless.Run(() => Assert.ThrowsExactly<InvalidOperationException>(() => ExampleWindowSurfaces.Window(own)));

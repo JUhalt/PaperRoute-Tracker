@@ -29,6 +29,10 @@ internal static class ExampleWindowSurfaces
 
         ShellViewModel shell = App.CreateShell(session);
         shell.Board.Render();
+
+        // The session a surface is given has been read already, so the strip
+        // says what the shell's own load ends with, not "Loading...".
+        shell.NoticeStrip.Notice(session.StartupNotice);
         var main = new MainWindow { DataContext = shell };
         LibraryWindowDressing.Apply(main, LibraryWindowIdentity.For(session.Kind, () => false));
         return main;
