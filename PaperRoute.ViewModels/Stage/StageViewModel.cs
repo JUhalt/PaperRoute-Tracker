@@ -99,7 +99,7 @@ public sealed partial class StageViewModel : ObservableObject
     private bool _isSideRunning;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasRows))]
+    [NotifyPropertyChangedFor(nameof(HasRows), nameof(IsApplyShown))]
     private StageReview? _review;
 
     // "3 of 7 selected": the checked rows of the rows that can be used.
@@ -176,6 +176,10 @@ public sealed partial class StageViewModel : ObservableObject
     // The review has rows: without one there is nothing to select or apply.
     public bool HasRows => Review is { Rows.Count: > 0 };
 
+    // Apply shows: the review has rows, or its apply does something without
+    // one (StageReview.AppliesWithNothingChecked).
+    public bool IsApplyShown => HasRows || Review is { AppliesWithNothingChecked: true };
+
     // Back from a review: always while it has rows; with none, only when it
     // says why (its extra part, or a run stopped or ended early), so that the
     // person can try again. With nothing to try again, Close is the one button, as today
@@ -188,8 +192,8 @@ public sealed partial class StageViewModel : ObservableObject
     // Run's label now: some adapters count what is chosen.
     public string RunLabel => _adapter.RunLabel;
 
-    // The close button's: the adapter's, or "Close" when nothing was found.
-    public string CloseLabel => IsReview && !HasRows ? CloseText : Texts.CloseLabel;
+    // The close button's: the adapter's, or "Close" when there is nothing to apply.
+    public string CloseLabel => IsReview && !IsApplyShown ? CloseText : Texts.CloseLabel;
 
     // What Run will send, and to whom, for the input as it is now; empty for
     // a stage that sends nothing.
@@ -216,7 +220,8 @@ public sealed partial class StageViewModel : ObservableObject
 
     private bool ReviewShown => IsOpen && Step is StageStep.Review or StageStep.Applying && Review is not null;
 
-    private bool CanApply => ReviewShown && !IsSideRunning && (CheckedCount > 0 || (HasRows && Texts.AppliesWithNoneChecked));
+    private bool CanApply => ReviewShown && !IsSideRunning
+        && (CheckedCount > 0 || (HasRows && Texts.AppliesWithNoneChecked) || Review is { AppliesWithNothingChecked: true });
 
     private bool CanSelect => ReviewShown && _adapter.Select is not null;
 

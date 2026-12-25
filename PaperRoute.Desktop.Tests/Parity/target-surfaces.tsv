@@ -91,7 +91,7 @@ Stage/SuggestStartingPoint	94	#422	planned	5c Stage panel: Suggest a Starting Po
 Stage/CoverLetter	89	#422	planned	5c Stage panel: Draft Cover Letter (89), in Readiness & Packets
 Stage/AuthorInstructions	78	#422	planned	5c Stage panel: Read Author Instructions (78), in the journal detail panel's Readiness checklist
 Stage/BeforeSending	95	#422	planned	5c Stage panel: Before Sending (95), the first step of every assistant Stage panel
-Stage/LookUpFacts	77	#422	planned	5c Stage panel: Look Up Facts (77), in the journal detail panel
+Stage/LookUpFacts	77	#422	built	5c Stage panel: Look Up Facts (77), in the journal detail panel
 Stage/FindJournals	71	#422	built	5c Stage panel: Find Journals (71), beside the Overview shortlist
 Stage/UpdateFromOpenAlex	48	#422	built	5c Stage panel: Update from OpenAlex (48), in Insights, Your Citations	Built with CITATIONS (#433, build 18): the works to check under today's three groups, saved through the session only on Save.
 Stage/CheckForPublications	44	#422	built	5c Stage panel: Check for Publications (44), in Import & Export and on the manuscript page

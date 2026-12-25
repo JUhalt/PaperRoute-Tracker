@@ -274,6 +274,11 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Stage/UpdateFromOpenAlex", null, typeof(PaperRoute.Desktop.Insights.InsightsView), _ => Insights.CitationsSurfaces.Before()) { State = "before", Height = 840 },
         new TargetSurface("Stage/UpdateFromOpenAlex", null, typeof(PaperRoute.Desktop.Insights.InsightsView), _ => Insights.CitationsSurfaces.Review()) { State = "review", Height = 840 },
 
+        // (build 16, JOURNALFACTS) Look Up Facts in the Journals page's detail panel: before the start, the name search of a journal without an ISSN, and its review.
+        new TargetSurface("Stage/LookUpFacts", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.LookUpFactsSurfaces.Before) { State = "before", Height = 840 },
+        new TargetSurface("Stage/LookUpFacts", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.LookUpFactsSurfaces.Search) { State = "search", Height = 840 },
+        new TargetSurface("Stage/LookUpFacts", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.LookUpFactsSurfaces.Review) { State = "review", Height = Journals.LookUpFactsSurfaces.ReviewHeight },
+
         // == Settings (#435): Page/Settings/... ==
         // The Settings page on each tab built: General, and Attention &
         // reminders (#375), at the main window's own height.
