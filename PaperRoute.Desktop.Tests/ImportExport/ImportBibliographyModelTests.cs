@@ -150,7 +150,7 @@ public sealed class ImportBibliographyModelTests
 
         Assert.AreSame(harness.Page, harness.Navigator.CurrentPage);
         Assert.AreEqual(1, harness.Dialogs.Asked, "A file was asked for that the page could not take.");
-        Assert.AreEqual("Import BibTeX is still open on this page. Finish it or close it before you choose another file.", harness.Log.Last);
+        Assert.AreEqual("Import BibTeX is open on Import & Export. Finish or close it there first.", harness.Log.Last);
         Assert.AreSame(panel, harness.Panel, "The review that waited is gone.");
         Assert.AreEqual(StageStep.Review, panel.Step);
         Assert.IsFalse(panel.Review.Rows[0].IsChecked, "The choice was lost.");

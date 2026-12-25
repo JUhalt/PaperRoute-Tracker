@@ -25,10 +25,6 @@ public sealed partial class ImportExportViewModel
     public const string ImportBibliographyText = "Import BibTeX / RIS...";
     public const string ImportBibliographyDescription = "Records from a reference manager. You review each record first; likely duplicates start unchecked.";
 
-    // The page's one panel holds a run or a review that waits (StageSlot.Open),
-    // which 1.0.x's window, open over the others, could not.
-    public static string StillOpen(string title) => title + " is still open on this page. Finish it or close it before you choose another file.";
-
     private ImportExportRow? _importBibliographyRow;
 
     public ImportExportRow ImportBibliographyRow =>
