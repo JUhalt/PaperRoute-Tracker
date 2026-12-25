@@ -267,7 +267,7 @@ public sealed class JournalRowsTests : StorageCheckedTests
         harness.Select("Delta Letters");
 
         Assert.AreEqual(stale, harness.Page.Editor.Metrics.IsStale);
-        Assert.AreEqual("Checked over a year ago; it may be out of date.", MetricsEditor.StaleLine);
+        Assert.AreEqual("Checked over a year ago; it may be out of date. Refresh Facts... checks again.", MetricsEditor.StaleLine);
     }
 
     // Add Metric, with today's metric window's rules: the first metric, last
