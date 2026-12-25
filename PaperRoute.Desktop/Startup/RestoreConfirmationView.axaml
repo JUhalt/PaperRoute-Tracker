@@ -11,8 +11,10 @@
     access keys. The question repeats the window's name, which a screen reader
     has already read, so it is left out of the automation tree (Raw).
     No has the keyboard first, and is Esc (design 6, a change the maintainer
-    accepted: today's box put it on Yes); Enter presses the button that has
-    the keyboard, so a restore needs Yes chosen on purpose.
+    accepted: today's box put it on Yes) and Enter; with the keyboard on Yes,
+    Enter presses Yes, so a restore needs Yes chosen on purpose. Where RESTORE
+    is typed first, no button is the default: Enter in the box would answer No
+    after the word was typed (Delete Manuscript's window has none either).
   -->
   <StackPanel Margin="20">
 
@@ -71,7 +73,7 @@
     <StackPanel Margin="0,18,0,0" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
       <Button x:Name="Yes" Classes="danger" MinWidth="88" Content="_Yes" Click="OnYes"
               AutomationProperties.Name="Yes" />
-      <Button x:Name="No" MinWidth="88" Content="_No" IsCancel="True" Click="OnNo"
+      <Button x:Name="No" MinWidth="88" Content="_No" IsDefault="{Binding !RequiresTypedWord}" IsCancel="True" Click="OnNo"
               AutomationProperties.Name="No" />
     </StackPanel>
 

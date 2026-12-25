@@ -4,12 +4,14 @@ using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PaperRoute.Desktop.Help;
+using PaperRoute.Desktop.Library;
 using PaperRoute.Desktop.Shell;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Help;
 using PaperRoute.ViewModels.Keys;
+using PaperRoute.ViewModels.Library;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop.Tests.Shell;
@@ -218,6 +220,48 @@ public sealed class MacMenuEditTests : StorageCheckedTests
             },
             rows,
             string.Join(Environment.NewLine, rows));
+    }
+
+    // Copy with the keyboard on a row of the Library's table copies that row
+    // (#435, build 20, SMALLGAPS): the table binds the Mac's copy key, which
+    // the item runs in its place, as for any page's own key.
+    [TestMethod]
+    public void CopyOnALibraryRowCopiesTheRow()
+    {
+        var session = new MemorySession([Papers.Paper("First paper"), Papers.Paper("Second paper")], Papers.Today);
+        (string before, string after, string? copied, string expected) = Headless.Run(() =>
+        {
+            MainWindow window = ShowMac(session);
+            try
+            {
+                MacMenuBar bar = window.MenuBar!;
+                Task<bool> go = ((ShellViewModel)window.DataContext!).Navigator.GoAsync(new PageRequest(PageKey.Library));
+                Assert.IsTrue(BoardWindow.WaitFor(() => go.IsCompleted, s_limit), "The Library did not show.");
+                Dispatcher.UIThread.RunJobs();
+                LibraryView view = window.GetVisualDescendants().OfType<LibraryView>().Single(shown => shown.IsEffectivelyVisible);
+                view.BindCopy([MacMenuBar.CopyGesture]);
+                var page = (LibraryViewModel)view.DataContext!;
+                ListBox table = view.FindControl<ListBox>("ManuscriptTable")!;
+                SetClipboard(window, "other");
+                table.GetVisualDescendants().OfType<Button>().FirstOrDefault()?.Focus();
+                string none = Edit(bar);
+                page.SelectedRow = page.Rows[1];
+                table.ContainerFromIndex(1)!.Focus(NavigationMethod.Tab);
+                Dispatcher.UIThread.RunJobs();
+                string some = Edit(bar);
+                Choose(bar, MenuWords.Copy);
+                BoardWindow.WaitFor(() => Clipboard(window) != "other", s_limit);
+                return (none, some, Clipboard(window), page.Rows[1].CopyText);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.AreEqual(string.Empty, before, "Away from the table nothing can be copied.");
+        Assert.AreEqual("Copy", after);
+        Assert.AreEqual(expected, copied);
     }
 
     // Edit's six items that can be chosen now, by header.

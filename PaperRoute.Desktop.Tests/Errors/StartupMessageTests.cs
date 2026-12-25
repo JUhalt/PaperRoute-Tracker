@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -62,7 +63,7 @@ public sealed class StartupMessageTests : StorageCheckedTests
                 var window = new StartupMessageWindow(StartupSequence.NoHomeFolderMessage);
                 window.Show();
                 Dispatcher.UIThread.RunJobs();
-                string[] shown = [.. window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible && !string.IsNullOrEmpty(block.Text)).Select(block => block.Text!)];
+                string[] shown = [.. window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible && !string.IsNullOrEmpty(block.Text)).Select(block => block is AccessText ? block.Text!.Replace("_", string.Empty, StringComparison.Ordinal) : block.Text!)];
                 string name = FocusWalk.Focused(window) is Control { Name: { } control } ? control : "(nothing)";
                 window.KeyPress(key, RawInputModifiers.None, physical, null);
                 Dispatcher.UIThread.RunJobs();

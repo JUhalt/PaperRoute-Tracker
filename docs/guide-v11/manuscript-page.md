@@ -1,6 +1,6 @@
 ## The manuscript page
 
-Everything about one manuscript is on one page: what it is, who wrote it, its files, its submissions and where it has been. Click a card on the Board, or open a row in the Library, to open it. The link at the top left goes back to the page you came from. The header shows the title, the stage and the target journal, with **Copy Citation** beside them.
+Everything about one manuscript is on one page: what it is, who wrote it, its files, its submissions and where it has been. Click a card on the Board, or open a row in the Library, to open it. The link at the top left goes back to the page you came from. The header shows the title, the stage and the target journal, with **Copy Citation** and **View Route** beside them.
 
 The page has six sections: **Overview**, **Authors**, **Versions**, **Submissions**, **Readiness & Packets** and **Route**.
 
@@ -126,7 +126,7 @@ This section holds the journal's checklist and the files you will send. See [Rea
 
 The Route shows where the manuscript has been, in order: its submissions, the journals' decisions and its versions. **CURRENT STATE** marks the point that says where the manuscript is now, such as Submitted, Revision or Accepted. Nothing is changed here. To change something, choose **Open in Manuscript** on it, or double-click it, and the page opens the section that holds it.
 
-The Route shows the manuscript as last saved. Changes you have not saved yet are not in it.
+**View Route** at the top of the page shows this section from any other. The button then reads **Close Route**: choose it, or press **Esc**, to go back to the section you were in, with the keyboard where it was. What you have not saved stays as it is, and the Route shows the manuscript as it was last saved.
 
 #### The route map
 

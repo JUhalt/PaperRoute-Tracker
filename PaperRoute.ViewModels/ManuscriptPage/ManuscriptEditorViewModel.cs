@@ -183,7 +183,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     [NotifyPropertyChangedFor(nameof(StageName))]
     [NotifyPropertyChangedFor(nameof(StageClass))]
     [NotifyPropertyChangedFor(nameof(MetaText))]
-    [NotifyCanExecuteChangedFor(nameof(CopyCitationCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CopyCitationCommand), nameof(ViewRouteCommand))]
     private ManuscriptHeader? _header;
 
     [ObservableProperty]
@@ -298,6 +298,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
             if (SetProperty(ref _isLoaded, value))
             {
                 CopyCitationCommand.NotifyCanExecuteChanged();
+                ViewRouteCommand.NotifyCanExecuteChanged();
             }
         }
     }
@@ -424,6 +425,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
 
         _listening = false;
         CloseRouteReport(); // REPORT (#433, build 18): no report of this visit stays open
+        IsRouteOpenedHere = false; // SMALLGAPS (#435, build 20): a page left has no Route to close
         StopPacket(); // PACKETCHECK (#428, build 13): no packet's file is read for a page left
         HideLookups(); // FINDDOI (#422, build 7): a lookup's panel is told its page is away
         _store.SaveStateChanged -= OnSaveStateChanged;
@@ -1083,6 +1085,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         UpdateInputBlocked();
         UpdateCanSave();
         CopyCitationCommand.NotifyCanExecuteChanged();
+        ViewRouteCommand.NotifyCanExecuteChanged();
         if (!IsLibraryBusy && !IsSaving && _waitingId is Guid waiting)
         {
             OpenWaiting(waiting);

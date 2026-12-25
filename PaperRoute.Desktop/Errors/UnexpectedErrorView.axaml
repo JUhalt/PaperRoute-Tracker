@@ -20,7 +20,8 @@
     the logical order of design 6 (Keep Working, Close PaperRoute, Copy
     Details, Open Log Folder), which is the Tab order; the grid's columns
     place them where today's window has them. With no window to go back to,
-    Keep Working is not shown, and Close is Enter and Esc.
+    Keep Working is not shown, and Close is Enter and Esc. Each button has an
+    access key (K, C, D, F) and is named without its mark (DialogKeysTests).
   -->
   <Grid Margin="24" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
 
@@ -42,18 +43,18 @@
 
     <Grid Grid.Row="4" Margin="0,20,0,0" ColumnDefinitions="Auto,Auto,*,Auto,Auto">
       <Button x:Name="KeepWorking" Grid.Column="4" Margin="8,0,0,0" MinWidth="130"
-              Content="Keep Working"
+              Content="_Keep Working" AutomationProperties.Name="Keep Working"
               IsVisible="{Binding CanKeepWorking}" IsDefault="{Binding CanKeepWorking}" IsCancel="{Binding CanKeepWorking}"
               Click="OnKeepWorking" />
       <Button x:Name="ClosePaperRoute" Grid.Column="3" Margin="8,0,0,0" MinWidth="130"
-              Content="{Binding CloseButtonText}"
+              Content="{Binding CloseButtonText, StringFormat='_{0}'}" AutomationProperties.Name="{Binding CloseButtonText}"
               IsDefault="{Binding !CanKeepWorking}" IsCancel="{Binding !CanKeepWorking}"
               Click="OnClosePaperRoute" />
       <Button x:Name="CopyDetails" Grid.Column="0" MinWidth="120"
-              Content="Copy Details"
+              Content="Copy _Details" AutomationProperties.Name="Copy Details"
               Click="OnCopyDetails" />
       <Button x:Name="OpenLogFolder" Grid.Column="1" Margin="8,0,0,0" MinWidth="130"
-              Content="Open Log Folder"
+              Content="Open Log _Folder" AutomationProperties.Name="Open Log Folder"
               Click="OnOpenLogFolder" />
     </Grid>
 

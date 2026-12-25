@@ -21,6 +21,9 @@
     Use the Previous Save and Restore From Backup... when offered, Copy Details,
     Open Data Folder, Close; the buttons are laid out in that order too.
     Close is the window's Enter and Esc, as today (AcceptButton, CancelButton).
+    Each button and the guide link has an access key (G, U, R, D, F, and C, or
+    O once Close reads Open PaperRoute) and is named without its mark
+    (DialogKeysTests).
   -->
   <UserControl.Styles>
     <!-- The explanation's focus ring: the link's (Board.axaml), drawn inside its 4 px of padding, which its margin takes back. -->
@@ -60,8 +63,9 @@
 
     <Button x:Name="GuideLink" Grid.Row="4" Classes="link" Margin="-4,6,-4,-4" HorizontalAlignment="Left"
             Click="OnGuideLink"
+            AutomationProperties.Name="{Binding GuideLink}"
             AutomationProperties.ControlTypeOverride="Hyperlink">
-      <TextBlock Text="{Binding GuideLink}" />
+      <AccessText Text="{Binding GuideLinkLabel}" />
     </Button>
 
     <!-- What the window is doing, or what the last action did (design 3.2 row 26): read out as it changes. -->
@@ -81,17 +85,17 @@
 
     <Grid Grid.Row="7" Margin="0,10,0,0" ColumnDefinitions="Auto,*,Auto">
       <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button x:Name="UsePreviousSave" Content="Use the Previous Save"
+        <Button x:Name="UsePreviousSave" Content="_Use the Previous Save" AutomationProperties.Name="Use the Previous Save"
                 IsVisible="{Binding OffersPreviousSave}" IsEnabled="{Binding CanRecover}"
                 Click="OnUsePreviousSave" />
-        <Button x:Name="RestoreFromBackup" Content="Restore From Backup..."
+        <Button x:Name="RestoreFromBackup" Content="_Restore From Backup..." AutomationProperties.Name="Restore From Backup..."
                 IsVisible="{Binding OffersRestore}" IsEnabled="{Binding CanRecover}"
                 Click="OnRestoreFromBackup" />
       </StackPanel>
       <StackPanel Grid.Column="2" Margin="8,0,0,0" Orientation="Horizontal" Spacing="8">
-        <Button x:Name="CopyDetails" Content="Copy Details" IsEnabled="{Binding !IsWorking}" Click="OnCopyDetails" />
-        <Button x:Name="OpenDataFolder" Content="Open Data Folder" IsEnabled="{Binding !IsWorking}" Click="OnOpenDataFolder" />
-        <Button x:Name="CloseButton" Content="{Binding CloseButtonText}" IsDefault="True" IsCancel="True" IsEnabled="{Binding CanClose}" Click="OnClose" />
+        <Button x:Name="CopyDetails" Content="Copy _Details" AutomationProperties.Name="Copy Details" IsEnabled="{Binding !IsWorking}" Click="OnCopyDetails" />
+        <Button x:Name="OpenDataFolder" Content="Open Data _Folder" AutomationProperties.Name="Open Data Folder" IsEnabled="{Binding !IsWorking}" Click="OnOpenDataFolder" />
+        <Button x:Name="CloseButton" Content="{Binding CloseButtonText, StringFormat='_{0}'}" AutomationProperties.Name="{Binding CloseButtonText}" IsDefault="True" IsCancel="True" IsEnabled="{Binding CanClose}" Click="OnClose" />
       </StackPanel>
     </Grid>
 

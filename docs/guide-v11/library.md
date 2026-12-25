@@ -19,7 +19,7 @@ The table has one row per manuscript and these columns:
 | Tags | Its tags, separated by commas. |
 | Days in stage | For a manuscript on the Pipeline, the days since it entered its stage. Blank on the other shelves. |
 
-Stage, Shelf, Type and Days in stage are as wide as their longest entry. Title, Target journal, Route and Tags share the rest of the width, titles first. As the window narrows the shared columns narrow with it, and long entries end in an ellipsis. Every heading stays whole, and Title keeps at least 220 pixels.
+Stage, Shelf, Type and Days in stage are as wide as their longest entry. Title, Target journal, Route and Tags share the rest of the width, titles first. As the window narrows the shared columns narrow with it, and long entries end in an ellipsis. Every heading stays whole, and Title keeps at least 220 pixels. PaperRoute sets the widths itself: you cannot drag them, as you could drag some of them in 1.0.
 
 In a window too narrow for every column, scroll the table sideways to reach them all: drag the bar at its foot, hold Shift and turn the mouse wheel, or move two fingers sideways on a trackpad. The headings move with their columns. With the keyboard, press Left or Right on a row to move the table by a column, or move along the headings, and the table follows. Each visit begins at the first column.
 
@@ -44,6 +44,10 @@ While the Library shows, a change to the library (a save ending, for example) up
 Double-click a row, or select it and press Enter, to open that manuscript's page. Back returns you to the Library.
 
 With the keyboard: press Tab until the table has the focus (the first row is selected if none was), move with the Up and Down arrows, and press Enter.
+
+### Copy a row
+
+With the keyboard on a row, press **Ctrl+C** (**Command-C** on a Mac) to copy that row. It is copied as text, one line with a tab between the columns, in the table's order and without the headings, so it goes into a spreadsheet as one row. The table selects one row at a time, so one row is copied. In the **Filter** box the same key copies the text you selected there.
 
 ### Screen readers
 
