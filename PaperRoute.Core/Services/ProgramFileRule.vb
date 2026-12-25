@@ -61,7 +61,10 @@ Namespace Services
 
         ' Documents macOS opens in their own program whatever their
         ' permissions: FAT and shared drives give every file the execute one.
-        ' Only types that can begin as text need a place here (RunsFrom).
+        ' Only types that can begin as text need a place here. One that begins
+        ' as a program or script does (BeginsAsProgram) asks all the same: no
+        ' document does, and a Mac with no program for a .bib or a .tex may
+        ' take such a file for a Unix executable.
         Private Shared ReadOnly DocumentExtensions As New HashSet(Of String)(
             {
                 ".pdf", ".doc", ".docx", ".docm", ".odt", ".rtf", ".txt", ".text", ".md", ".log",
@@ -140,7 +143,7 @@ Namespace Services
         ' The same for a system named. linkTarget gives the file a symbolic
         ' link leads to, or Nothing for no link; executableStart the first
         ' bytes of a file with an execute permission, or Nothing for one
-        ' without. A file neither can be read of asks.
+        ' without. A file they cannot read asks.
         Friend Shared Function AsksBeforeOpening(
             filePath As String,
             system As ProgramFileSystem,
@@ -156,10 +159,17 @@ Namespace Services
 
                 Dim target As String = If(linkTarget(filePath), filePath)
                 If IsProgramOrScript(target) OrElse IsOwnType(target, system) Then Return True
-                If system = ProgramFileSystem.MacOS AndAlso DocumentExtensions.Contains(Path.GetExtension(target)) Then Return False
 
                 Dim start As Byte() = executableStart(target)
-                Return start IsNot Nothing AndAlso RunsFrom(start, system)
+                If start Is Nothing Then Return False
+                If BeginsAsProgram(start, system) Then Return True
+
+                ' macOS takes a file of no type it knows for a Unix executable
+                ' and opens it in Terminal, where the shell runs any text, #!
+                ' or not.
+                Return system = ProgramFileSystem.MacOS AndAlso
+                    Not DocumentExtensions.Contains(Path.GetExtension(target)) AndAlso
+                    IsText(start)
 
             Catch ex As Exception When TypeOf ex Is IOException OrElse TypeOf ex Is UnauthorizedAccessException
 
@@ -176,28 +186,27 @@ Namespace Services
         End Function
 
 
-        ' Whether a file with an execute permission that begins so is a
-        ' program. Linux's openers go by what the file holds: a compiled
-        ' program (ELF) or a script that names its interpreter (#!). macOS
-        ' takes a file of no type it knows for a Unix executable and opens it
-        ' in Terminal, where the shell runs any text, #! or not; a file with
-        ' a zero byte in its first line is no text, and runs only when it is
-        ' a compiled program (Mach-O).
-        Private Shared Function RunsFrom(start As Byte(), system As ProgramFileSystem) As Boolean
+        ' Whether a file begins as the system's programs do: a script that
+        ' names its interpreter (#!), or a compiled program, ELF on Linux and
+        ' Mach-O on macOS.
+        Private Shared Function BeginsAsProgram(start As Byte(), system As ProgramFileSystem) As Boolean
 
             If BeginsWith(start, &H23, &H21) Then Return True
             If system = ProgramFileSystem.Linux Then Return BeginsWith(start, &H7F, &H45, &H4C, &H46)
 
-            If BeginsWith(start, &HCF, &HFA, &HED, &HFE) OrElse
-               BeginsWith(start, &HCE, &HFA, &HED, &HFE) OrElse
-               BeginsWith(start, &HFE, &HED, &HFA, &HCF) OrElse
-               BeginsWith(start, &HFE, &HED, &HFA, &HCE) OrElse
-               BeginsWith(start, &HCA, &HFE, &HBA, &HBE) OrElse
-               BeginsWith(start, &HCA, &HFE, &HBA, &HBF) Then
+            Return BeginsWith(start, &HCF, &HFA, &HED, &HFE) OrElse
+                BeginsWith(start, &HCE, &HFA, &HED, &HFE) OrElse
+                BeginsWith(start, &HFE, &HED, &HFA, &HCF) OrElse
+                BeginsWith(start, &HFE, &HED, &HFA, &HCE) OrElse
+                BeginsWith(start, &HCA, &HFE, &HBA, &HBE) OrElse
+                BeginsWith(start, &HCA, &HFE, &HBA, &HBF)
 
-                Return True
+        End Function
 
-            End If
+
+        ' A file with a zero byte in its first line is no text, as the shell
+        ' sees it.
+        Private Shared Function IsText(start As Byte()) As Boolean
 
             Return start.Length > 0 AndAlso
                 Not start.TakeWhile(Function(value) value <> 10).Contains(CByte(0))

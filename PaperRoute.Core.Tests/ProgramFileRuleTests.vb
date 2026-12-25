@@ -146,6 +146,15 @@ Public Class ProgramFileRuleTests
             Assert.IsFalse(Asks(name, ProgramFileSystem.MacOS), "No execute permission.")
         Next
 
+        ' A program or script under a document's name.
+        For Each name As String In {"/home/me/references.bib", "/home/me/paper.tex"}
+            Assert.IsTrue(Asks(name, ProgramFileSystem.Linux, "#!/bin/sh" & vbLf), name)
+            Assert.IsTrue(Asks(name, ProgramFileSystem.MacOS, "#!/bin/sh" & vbLf), name)
+            Assert.IsTrue(Asks(name, ProgramFileSystem.Linux, elf), name)
+            Assert.IsTrue(Asks(name, ProgramFileSystem.MacOS, machO), name)
+            Assert.IsFalse(Asks(name, ProgramFileSystem.MacOS), name & " with no execute permission")
+        Next
+
     End Sub
 
 
