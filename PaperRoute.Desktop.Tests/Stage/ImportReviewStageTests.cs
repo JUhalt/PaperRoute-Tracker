@@ -286,6 +286,18 @@ public sealed class ImportReviewStageTests
         Assert.IsEmpty(flow.Session.ImportsAsked);
     }
 
+    // 1.0.x's box named every failure of the reading so
+    // (Form1.Bibliography.vb:244-253), not only a file that cannot be opened.
+    [TestMethod]
+    public void AnyFailureOfTheReadingSaysWhatCouldNotBeDone()
+    {
+        var flow = new Flow("odd.bib", string.Empty, read: () => throw new FormatException("A value is not in the correct format."));
+        flow.RunToReview();
+        Assert.Contains("PaperRoute could not import the bibliography file. A value is not in the correct format.", flow.Machine.StatusLine);
+        Assert.IsTrue(flow.Machine.CanGoBack);
+        Assert.IsEmpty(flow.Session.ImportsAsked);
+    }
+
     // Back leads to the input, where the file is read again as it is then.
     [TestMethod]
     public void BackReadsTheFileAgain()

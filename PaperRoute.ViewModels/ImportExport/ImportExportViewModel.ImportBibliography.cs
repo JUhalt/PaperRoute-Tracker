@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.Input;
 using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Shell;
+using PaperRoute.ViewModels.Stage;
 using PaperRoute.ViewModels.Stage.Adapters;
 using PaperRoute.ViewModels.Stage.Doors;
 
@@ -41,6 +42,14 @@ public sealed partial class ImportExportViewModel
             return;
         }
 
+        // The welcome's chip leads here while a review still waits: that one
+        // shows, and no file is asked for that the page could not take.
+        if (Stage.Panel is { } waiting && waiting.Step != StageStep.Input)
+        {
+            _services.Interactions.Notice(StillOpen(waiting.Texts.Title));
+            return;
+        }
+
         string? path = await _services.Interactions.Dialogs.ChooseBibliographyFileAsync();
         if (string.IsNullOrWhiteSpace(path))
         {
@@ -55,7 +64,14 @@ public sealed partial class ImportExportViewModel
         }
 
         var adapter = new ImportReviewStage(_services.Session, new BibliographyImportSource(path, BibliographyReader), new LibraryImportDoor(_services.Session));
-        if (Stage.Open(adapter, ImportBibliographyRow.AutomationId) && adapter.RunsOnOpen)
+        if (!Stage.Open(adapter, ImportBibliographyRow.AutomationId))
+        {
+            // Another panel began while the picker was open.
+            _services.Interactions.Notice(StillOpen(Stage.Panel?.Texts.Title ?? adapter.Texts.Title));
+            return;
+        }
+
+        if (adapter.RunsOnOpen)
         {
             // No input of its own: the file is read as the panel opens.
             Stage.Panel?.RunCommand.Execute(null);

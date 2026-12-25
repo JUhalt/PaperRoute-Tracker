@@ -144,9 +144,10 @@ public sealed class BibliographyImportSource : IImportSource
             cancel.ThrowIfCancellationRequested();
             parsed = BibliographyExchangeService.Parse(_path, content);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or NotSupportedException or System.Security.SecurityException)
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
-            // 1.0.x's "Bibliography Import Error" box, its two lines as one.
+            // 1.0.x's "Bibliography Import Error" box, its two lines as one,
+            // whatever the reading failed with.
             return ImportRead.Nothing(CouldNotImportText + " " + ex.Message, couldNotRead: true);
         }
 
