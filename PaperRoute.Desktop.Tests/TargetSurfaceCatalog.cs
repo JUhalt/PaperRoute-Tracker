@@ -267,7 +267,7 @@ internal static class TargetSurfaceCatalog
         // (build 7, FINDDOI) The Overview's two lookups, each before its start and in its review; tall, so the panel in its card is in sight.
         new TargetSurface("Stage/CrossrefMetadata", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Lookups.LookupSurfaces.CrossrefBefore) { State = "before", Height = 900 },
         new TargetSurface("Stage/CrossrefMetadata", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Lookups.LookupSurfaces.CrossrefReview) { State = "review", Height = 1100 },
-        new TargetSurface("Stage/FindJournals", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Lookups.LookupSurfaces.FindJournalsBefore) { State = "before", Height = 1100 },
+        new TargetSurface("Stage/FindJournals", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Lookups.LookupSurfaces.FindJournalsBefore) { State = "before", Height = 900 },
         new TargetSurface("Stage/FindJournals", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Lookups.LookupSurfaces.FindJournalsReview) { State = "review", Height = 1100 },
 
         // (build 18, CITATIONS) Update from OpenAlex on Insights, Your Citations: before the start, and its review.

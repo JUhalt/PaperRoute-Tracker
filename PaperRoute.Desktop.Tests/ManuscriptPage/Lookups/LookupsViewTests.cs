@@ -226,6 +226,13 @@ public sealed class LookupsViewTests : KeyStoreDoubleTests
             window.Click(findJournals);
             Settle();
             Assert.IsTrue(lookups.IsFindJournalsOpen);
+
+            // The whole panel is brought into view, down to its Search.
+            LookupPanel shown = window.Part<LookupPanel>("FindJournalsPanel");
+            Control search = shown.GetVisualDescendants().OfType<Control>().First(control => control.Name == "RunButton");
+            ScrollViewer scroller = shown.FindAncestorOfType<ScrollViewer>()!;
+            Avalonia.Point end = search.TranslatePoint(new Avalonia.Point(0, search.Bounds.Height), scroller)!.Value;
+            Assert.IsTrue(end.Y <= scroller.Bounds.Height + 1, $"Search ends at {end.Y} of {scroller.Bounds.Height}; the panel is {shown.Bounds.Height} tall.");
             window.Press(Key.Escape);
             Settle();
             Assert.IsFalse(lookups.Slot!.IsOpen, "Esc did not close the panel.");

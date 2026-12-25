@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using PaperRoute.ViewModels.ManuscriptPage.Overview.Lookups;
 using PaperRoute.ViewModels.Stage;
 
@@ -90,6 +91,23 @@ internal sealed class LookupKeyboard
         _host.UpdateLayout();
         _panel.BringIntoView();
         _panel.Stage.TakeTheKeyboard();
+
+        // Its lists reach their full height only once they are drawn: then
+        // the panel is brought into view to its end, and in a window too low
+        // for it the part with the keyboard is.
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (_open is not null && _host.IsEffectivelyVisible &&
+                    TopLevel.GetTopLevel(_host)?.FocusManager?.GetFocusedElement() is Control focused && _panel.IsVisualAncestorOf(focused))
+                {
+                    _host.UpdateLayout();
+                    _panel.BringIntoView();
+                    _host.UpdateLayout();
+                    focused.BringIntoView();
+                }
+            },
+            DispatcherPriority.Background);
     }
 
     private void OnClosed(object? sender, StageSlotClosedEventArgs e)

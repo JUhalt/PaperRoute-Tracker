@@ -49,15 +49,24 @@ internal static class LookupSurfaces
         return View(page);
     }
 
-    // The page's view; once it is loaded and laid out, its open panel is
-    // scrolled into view.
+    // The page's view; once it is loaded, its open panel is scrolled into
+    // view: laid out first, as the page does it (LookupKeyboard), and once
+    // more when the parts that draw later have their full height.
     private static ManuscriptPageView View(ManuscriptEditorViewModel page)
     {
         var view = new ManuscriptPageView { DataContext = page };
-        view.Loaded += (_, _) => Dispatcher.UIThread.Post(
-            () => view.GetVisualDescendants().OfType<LookupPanel>().FirstOrDefault(panel => panel.IsEffectivelyVisible)?.BringIntoView(),
-            DispatcherPriority.Background);
+        view.Loaded += (_, _) =>
+        {
+            Dispatcher.UIThread.Post(Scroll, DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(Scroll, DispatcherPriority.ContextIdle);
+        };
         return view;
+
+        void Scroll()
+        {
+            view.UpdateLayout();
+            view.GetVisualDescendants().OfType<LookupPanel>().FirstOrDefault(panel => panel.IsEffectivelyVisible)?.BringIntoView();
+        }
     }
 
     private static StageViewModel Run(OverviewLookups lookups, string surface)
