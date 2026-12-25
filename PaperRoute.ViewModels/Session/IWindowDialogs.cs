@@ -180,6 +180,14 @@ public interface IWindowDialogs
     // (ImportExport.BibliographyImportSource). The local path, or null for
     // none chosen.
     Task<string?> ChooseBibliographyFileAsync() => Task.FromResult<string?>(null);
+
+    // == Import Spreadsheet: its open picker (#434, build 19, IMPORTSHEET) ==
+
+    // The system's open picker of Import Spreadsheet..., as 1.0.x's (Form1.vb,
+    // ImportExcelHistory): "Import Spreadsheet into PaperRoute", Excel
+    // workbooks and All files, one file (ImportExport.SpreadsheetImportSource).
+    // The local path, or null for none chosen.
+    Task<string?> ChooseSpreadsheetFileAsync() => Task.FromResult<string?>(null);
 }
 
 // The dialogs of no window: every member's body, so every answer is Cancel.

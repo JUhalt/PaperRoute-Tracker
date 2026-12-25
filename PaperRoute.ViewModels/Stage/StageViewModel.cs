@@ -189,6 +189,10 @@ public sealed partial class StageViewModel : ObservableObject
     // What the panel does, above its input; the review's own line above its rows.
     public string Lead => IsReview ? (HasRows ? Texts.ReviewLead : string.Empty) : Texts.Lead;
 
+    // The step Input shows because a run asked the person for something
+    // (IStageAdapter.InputNeeded): the keyboard goes to the input, not to Run.
+    public bool AsksForInput { get; private set; }
+
     // Run's label now: some adapters count what is chosen.
     public string RunLabel => _adapter.RunLabel;
 
@@ -543,6 +547,7 @@ public sealed partial class StageViewModel : ObservableObject
         _cancel = cancel;
         IsStopping = false;
         _stoppedBecause = string.Empty;
+        AsksForInput = false;
         StatusLine = string.Empty;
         DropReview();
         Step = StageStep.Running;
@@ -585,6 +590,18 @@ public sealed partial class StageViewModel : ObservableObject
         StageReview review;
         try
         {
+            // The run found that it needs something from the person first.
+            if (_adapter.InputNeeded(end.Result!) is { } line)
+            {
+                AsksForInput = true;
+                StatusLine = line;
+                ReadInput();
+                ReadBlock();
+                Step = StageStep.Input;
+                Refresh();
+                return;
+            }
+
             review = _adapter.ReviewOf(end.Result!);
         }
         catch
