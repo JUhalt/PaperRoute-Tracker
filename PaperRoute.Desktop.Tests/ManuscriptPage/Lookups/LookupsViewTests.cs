@@ -221,8 +221,7 @@ public sealed class LookupsViewTests : KeyStoreDoubleTests
             lookups.JournalsSource = () => new FakeJournals();
 
             Button findJournals = window.Part<Button>("FindJournalsButton");
-            findJournals.BringIntoView();
-            Settle();
+            BringToTheMouse(window, findJournals);
             window.Click(findJournals);
             Settle();
             Assert.IsTrue(lookups.IsFindJournalsOpen);
@@ -239,8 +238,7 @@ public sealed class LookupsViewTests : KeyStoreDoubleTests
             Assert.AreSame(findJournals, window.Focused, $"The keyboard is on {window.FocusedId}.");
 
             Button crossref = window.Part<Button>("CrossrefButton");
-            crossref.BringIntoView();
-            Settle();
+            BringToTheMouse(window, crossref);
             window.Click(crossref);
             Settle();
             StageViewModel model = lookups.Slot.Panel!;
@@ -287,8 +285,7 @@ public sealed class LookupsViewTests : KeyStoreDoubleTests
         {
             using PageWindow window = Show(session, record, ThemeVariant.Light);
             Button opener = window.Part<Button>("CrossrefButton");
-            opener.BringIntoView();
-            Settle();
+            BringToTheMouse(window, opener);
             window.Click(opener);
             Settle();
             Assert.IsTrue(Lookups(window).IsCrossrefOpen);
@@ -352,6 +349,16 @@ public sealed class LookupsViewTests : KeyStoreDoubleTests
     {
         Dispatcher.UIThread.RunJobs();
         Dispatcher.UIThread.RunJobs();
+    }
+
+    // In view and at rest, so that a click at its place meets it: a page just
+    // shown may still move under it.
+    private static void BringToTheMouse(PageWindow window, Control control)
+    {
+        Easing.WaitUntilSteady(window.Window);
+        control.BringIntoView();
+        Settle();
+        Easing.WaitUntilSteady(window.Window);
     }
 
     private static OverviewLookups Lookups(PageWindow window) => window.Page.Sections.OfType<OverviewSection>().Single().Lookups;
