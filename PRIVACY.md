@@ -18,7 +18,7 @@ When PaperRoute starts, it checks GitHub for a newer release. The check reads th
 
 ## Online features you start
 
-Apart from the update check at startup, described above, each of these runs only when you choose it, shows what it will send first where it sends anything of yours, and stops under **Work offline**. In 1.0.x, **Settings > Preferences > Online services** lists them with the hosts each one contacts. In PaperRoute 1.1, the **Online services** tab of **Settings** is still being built ([#435](https://github.com/JUhalt/PaperRoute-Tracker/issues/435)), and so are these features; until they are, the table below lists them.
+Apart from the update check at startup, described above, each of these runs only when you choose it, shows what it will send first where it sends anything of yours, and stops under **Work offline**. In 1.0.x, **Settings > Preferences > Online services** lists them with the hosts each one contacts. In PaperRoute 1.1, the **Online services** tab of **Settings** does the same: **What it sends** beside each service says what it contacts, what it sends, and when. Some of these features are still being added to 1.1, the AI assistant's windows last ([#422](https://github.com/JUhalt/PaperRoute-Tracker/issues/422)); the table below covers them all.
 
 | Feature | Contacts | Sends | Their privacy policy |
 | --- | --- | --- | --- |
