@@ -69,9 +69,9 @@ The check at the start is silent when there is nothing new or when it cannot rea
 - **Warn about revision deadlines** a number of days early, from 1 to 180 (14 at first); and
 - **Treat a rejection as recent for** a number of days, from 1 to 365 (30 at first).
 
-**Reminders & Windows Notifications** (on Linux and macOS, **Reminders & Notifications**):
+**Reminders & Windows Notifications** (on Linux and macOS, **Reminders**):
 
-- **Show a Windows reminder notification when PaperRoute starts** (on Linux and macOS, **Show a reminder notification when PaperRoute starts**), off at first; and
+- **Show a Windows reminder notification when PaperRoute starts** (on Linux and macOS, **Show a reminder notice when PaperRoute starts**), off at first; and
 - **Include upcoming reminders** a number of days ahead, from 0 to 30 (3 at first).
 
 With the first box checked, PaperRoute shows a notice in its own window when it starts and something is due, at most once a day. On Windows, a Windows notification says the same. On Linux and macOS there is no system notification, only the notice in the window. See **The reminder when PaperRoute starts** in [Deadlines](deadlines.md#the-reminder-when-paperroute-starts). The Deadlines page shows everything whether this is on or off.
