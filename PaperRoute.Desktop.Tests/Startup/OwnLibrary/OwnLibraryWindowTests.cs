@@ -73,11 +73,11 @@ public sealed class OwnLibraryWindowTests : StorageCheckedTests
                 bool before = host.Shown is not null;
                 var model = (StartupFailureViewModel)window.DataContext!;
                 Button close = Part<Button>(window, "CloseButton");
-                string closeText = close.Content as string ?? string.Empty;
+                string closeText = AutomationProperties.GetName(close) ?? string.Empty;
 
                 Click(Part<Button>(window, "UsePreviousSave"));
                 Assert.IsTrue(BoardWindow.WaitFor(() => model.Recovered, s_limit), $"The previous save was not put in place: {model.Status}");
-                string recoveredText = close.Content as string ?? string.Empty;
+                string recoveredText = AutomationProperties.GetName(close) ?? string.Empty;
                 Easing.WaitUntilSteady(window);
                 string failurePicture = Pictures.Save(window, "ownlib-failure-recovered-light", TestContext);
 

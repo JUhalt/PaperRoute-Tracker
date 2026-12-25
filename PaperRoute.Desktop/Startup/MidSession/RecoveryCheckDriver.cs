@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using ManuscriptPipeline.Services;
@@ -146,7 +147,7 @@ public sealed class RecoveryCheckDriver
             return Fail("The panel's Close button cannot be pressed after the restore.");
         }
 
-        _record.CloseButton = close.Content as string ?? string.Empty;
+        _record.CloseButton = AutomationProperties.GetName(close) ?? string.Empty;
         _record.Restart = RecoveryCheck.Asked;
         _step = 2;
         Press(close);
