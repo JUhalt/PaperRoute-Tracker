@@ -43,6 +43,9 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
     // it stops Save until its own button or Cancel.
     public const string UnkeptHint = "Finish or cancel the open editor before you save. Discard returns to the last saved version.";
 
+    // While a date typed on the page itself is no date (HasRefusedDate).
+    public const string RefusedDateHint = "Correct the date before you save. Discard returns to the last saved version.";
+
     public const string SaveFailedHint = "Your last save did not finish. Save tries again.";
 
     // After a save has run for SavingHintDelay (2.5, step 7).
@@ -966,6 +969,7 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
         ShowsSaveBar = IsLoaded && (unsaved || _store.LastLibrarySaveFailed);
         SaveBarHint = _savingShown ? SavingHint
             : Sections.Any(section => section.HasUnkeptInput()) ? UnkeptHint
+            : Sections.Any(section => section.HasRefusedDate()) ? RefusedDateHint
             : _lastSaveFailed || (_store.LastLibrarySaveFailed && !unsaved) ? SaveFailedHint
             : EditedHint;
         UpdateCanSave();

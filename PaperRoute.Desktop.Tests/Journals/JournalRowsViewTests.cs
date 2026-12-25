@@ -141,6 +141,53 @@ public sealed class JournalRowsViewTests : StorageCheckedTests
         }
     }
 
+    // The journal's links under its name and a fact's value that opens its
+    // page: buttons the keyboard reaches and Enter opens, each with its
+    // address as its tooltip; a fact without an address stays text.
+    [TestMethod]
+    public void TheLinksOpenFromTheKeyboard()
+    {
+        MemorySession session = JournalRowBooks.Library(out JournalRecord delta);
+        delta.AimsScopeUrl = "https://delta.example/aims";
+        delta.EditorialBoardUrl = "https://delta.example/board";
+        delta.Facts.Single(fact => fact.Year == 2025).Url = "https://scores.example/delta";
+        Headless.Run(() =>
+        {
+            using BoardWindow window = BoardWindow.Show(session);
+            JournalsView view = ShowJournals(window);
+            var page = (JournalsViewModel)view.DataContext!;
+            var launcher = new RecordingLauncher();
+            page.Platform = launcher;
+            Select(page, "Delta Letters");
+
+            ItemsControl links = Find<ItemsControl>(view, "MoreLinks");
+            Assert.IsTrue(links.IsEffectivelyVisible);
+            Assert.AreEqual("The journal's links", AutomationProperties.GetName(links));
+            List<Button> buttons = Named<Button>(links, "OpenJournalLink");
+            CollectionAssert.AreEqual(
+                new[] { "Open aims and scope", "Open editorial board" },
+                buttons.Select(button => ControlAutomationPeer.CreatePeerForElement(button).GetName()).ToArray());
+            Assert.AreEqual("https://delta.example/board", ToolTip.GetTip(buttons[1]));
+
+            ItemsControl yours = Find<ItemsControl>(view, "YourFactList");
+            List<Button> facts = Named<Button>(yours, "OpenFact");
+            CollectionAssert.AreEqual(new[] { true, false }, facts.Select(button => button.IsEffectivelyVisible).ToArray());
+            CollectionAssert.AreEqual(new[] { false, true }, Named<TextBlock>(yours, "FactValue").Select(value => value.IsEffectivelyVisible).ToArray());
+            Assert.AreEqual("Open CiteScore, 3.1, Scopus (Elsevier), 2025", ControlAutomationPeer.CreatePeerForElement(facts[0]).GetName());
+            Assert.AreEqual("https://scores.example/delta", ToolTip.GetTip(facts[0]));
+
+            foreach (Button button in new[] { buttons[1], facts[0] })
+            {
+                button.Focus(NavigationMethod.Tab);
+                Assert.AreSame(button, window.Focused());
+                Keyboard.Press(window.Window, Key.Enter);
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            CollectionAssert.AreEqual(new[] { new Uri("https://delta.example/board"), new Uri("https://scores.example/delta") }, launcher.Opened);
+            return true;
+        });
+    }
     // The keyboard, then the disk: Add Requirement opens a row with the
     // keyboard in its title; Enter with no title keeps it open with today's
     // words; Enter keeps it once typed; Esc drops an edit; Add Metric opens a

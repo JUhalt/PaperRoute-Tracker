@@ -27,7 +27,7 @@ Custom | name="" | help="" | id="" | tabstop=no
                               None | name="" | help="" | id="" | tabstop=no
                               Text | name="6 days with you" | help="" | id="" | tabstop=no
                   Image | name="Route drawn to scale. 70 days from first submission to today: 64 days with the journal, 6 days with you." | help="1: Rejected after review, Oct 10, 64 days after submission" | id="RouteMap.Bar" | tabstop=yes
-                  List | name="" | help="" | id="KeyList" | tabstop=no
+                  List | name="Key to the map" | help="" | id="KeyList" | tabstop=no
                     None | name="" | help="" | id="" | tabstop=no
                       None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no
                         None | name="" | help="" | id="" | tabstop=no

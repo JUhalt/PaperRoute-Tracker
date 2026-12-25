@@ -62,7 +62,7 @@
                 <Grid ColumnDefinitions="*,Auto">
                   <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Classes="route-kind" Text="{Binding KindText}" route:RouteInk.Key="{Binding InkKey}" />
-                    <ItemsControl ItemsSource="{Binding Badges}">
+                    <ItemsControl ItemsSource="{Binding Badges}" AutomationProperties.AccessibilityView="Raw">
                       <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                           <WrapPanel Orientation="Horizontal" />

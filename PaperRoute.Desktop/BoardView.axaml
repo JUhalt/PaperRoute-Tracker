@@ -61,7 +61,7 @@
         <TextBlock x:Name="NothingNeedsAttention" Text="Nothing needs attention right now." Margin="0,5,18,0"
                    FontSize="{DynamicResource BodyFontSize}" Foreground="{DynamicResource SecondaryTextBrush}"
                    IsVisible="{Binding NothingNeedsAttention}" />
-        <ItemsControl x:Name="Chips" ItemsSource="{Binding Chips}">
+        <ItemsControl x:Name="Chips" AutomationProperties.Name="Needs attention" ItemsSource="{Binding Chips}">
           <ItemsControl.ItemsPanel>
             <!-- A wrap panel, so the chips wrap one by one in a narrow window, as today's FlowLayoutPanel does. -->
             <ItemsPanelTemplate>

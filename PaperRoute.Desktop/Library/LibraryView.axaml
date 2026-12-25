@@ -83,7 +83,7 @@
           <Border x:Name="HeadingRow" Classes="library-heading-row" DockPanel.Dock="Top">
             <ScrollViewer x:Name="HeadingScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
                           AutomationProperties.AccessibilityView="Raw">
-              <ItemsControl x:Name="Headings" ItemsSource="{Binding Columns}"
+              <ItemsControl x:Name="Headings" AutomationProperties.Name="Column headings" ItemsSource="{Binding Columns}"
                             KeyboardNavigation.TabNavigation="Once">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>

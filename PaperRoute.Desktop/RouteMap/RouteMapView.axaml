@@ -40,7 +40,7 @@
                        AutomationProperties.HelpText="{Binding AccessibleDescription}"
                        AutomationProperties.AutomationId="RouteMap.Bar" />
 
-      <ItemsControl x:Name="KeyList" ItemsSource="{Binding Key}">
+      <ItemsControl x:Name="KeyList" AutomationProperties.Name="Key to the map" ItemsSource="{Binding Key}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <UniformGrid Columns="2" />

@@ -63,6 +63,7 @@ public sealed partial class MetricsEditor : ObservableObject
     public const string ValuePlaceholder = "e.g. 3.2, or 18%";
     public const string UrlPlaceholder = "Optional: the page where you found it";
     public const string WhereText = "Where it's published";
+    public const string OpenText = "Open";
     public const int TextLimit = 120;
     public const int FirstYear = 1900;
 
@@ -415,6 +416,8 @@ public sealed partial class MetricRow : ObservableObject
                 : fact.CheckedUtc is DateTime checkedUtc ? checkedUtc.ToLocalTime().ToString("MMM d, yyyy", CultureInfo.CurrentCulture)
                 : string.Empty;
             Definition = JournalFactCatalog.Find(fact.Key)?.Definition ?? string.Empty;
+            string address = fact.Url?.Trim() ?? string.Empty;
+            LinkAddress = UrlSafetyService.IsSafeHttpUrl(address) ? address : string.Empty;
         }
     }
 
@@ -434,6 +437,14 @@ public sealed partial class MetricRow : ObservableObject
     public string Definition { get; } = string.Empty;
 
     public bool HasDefinition => Definition.Length > 0;
+
+    // The page the fact or the metric is from, when it has one: its value
+    // opens it, as the facts card's did (JournalFactsCard.vb:151, 197).
+    public string LinkAddress { get; } = string.Empty;
+
+    public bool HasLink => LinkAddress.Length > 0;
+
+    public string LinkName => MetricsEditor.OpenText + " " + AutomationName;
 
     public bool IsEnteredByYou => Fact?.EnteredByYou == true;
 
@@ -489,6 +500,9 @@ public sealed partial class MetricRow : ObservableObject
 
     [RelayCommand]
     private void Cancel() => _editor.Cancel(this);
+
+    [RelayCommand]
+    private Task OpenLinkAsync() => HasLink ? _editor.OpenLinkAsync(LinkAddress) : Task.CompletedTask;
 
     [RelayCommand]
     private Task OpenWhereAsync() => Choice is { WhereUrl.Length: > 0 } choice ? _editor.OpenLinkAsync(choice.WhereUrl) : Task.CompletedTask;

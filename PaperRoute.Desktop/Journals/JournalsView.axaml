@@ -135,6 +135,25 @@
               <TextBlock x:Name="UsageLine" Classes="journals-line" TextWrapping="Wrap"
                          Text="{Binding UsageLine}"
                          IsVisible="{Binding UsageLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <!-- The journal's other links (JournalFactsCard.vb:157-172), only those it has; what a link could not do is said beside Open Homepage, which stays in view. -->
+              <ItemsControl x:Name="MoreLinks" ItemsSource="{Binding MoreLinks}"
+                            IsVisible="{Binding HasMoreLinks}"
+                            AutomationProperties.Name="{x:Static jr:JournalsViewModel.LinksName}"
+                            AutomationProperties.AutomationId="JournalLinks">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="jr:JournalLink">
+                    <Button Name="OpenJournalLink" Classes="link journals-link"
+                            Content="{Binding Text}"
+                            Command="{Binding OpenCommand}"
+                            ToolTip.Tip="{Binding Address}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
 
               <TextBlock x:Name="NameLabel" Classes="journals-label" Text="{x:Static jr:JournalEditor.NameLabel}" />
               <TextBox x:Name="NameBox" Text="{Binding Editor.Name, Mode=TwoWay}" IsReadOnly="{Binding Editor.IsReadOnly}"
@@ -377,7 +396,15 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock Name="FactLabel" Classes="journals-row-detail" Text="{Binding Label}"
                                    ToolTip.Tip="{Binding Definition}" ToolTip.ServiceEnabled="{Binding HasDefinition}" />
-                        <TextBlock Name="FactValue" Grid.Column="1" Classes="journals-row-value" Text="{Binding ShownValue}"
+                        <Button Name="OpenFact" Grid.Column="1" Classes="link journals-fact-link"
+                                IsVisible="{Binding HasLink}"
+                                Command="{Binding OpenLinkCommand}"
+                                ToolTip.Tip="{Binding LinkAddress}"
+                                AutomationProperties.Name="{Binding LinkName}"
+                                AutomationProperties.HelpText="{Binding Definition}">
+                          <TextBlock Text="{Binding ShownValue}" TextWrapping="Wrap" />
+                        </Button>
+                        <TextBlock Name="FactValue" Grid.Column="1" Classes="journals-row-value" Text="{Binding ShownValue}" IsVisible="{Binding !HasLink}"
                                    ToolTip.Tip="{Binding Definition}" ToolTip.ServiceEnabled="{Binding HasDefinition}"
                                    AutomationProperties.Name="{Binding AutomationName}"
                                    AutomationProperties.HelpText="{Binding Definition}" />
@@ -413,7 +440,15 @@
                           </Grid.ColumnDefinitions>
                           <TextBlock Name="FactLabel" Classes="journals-row-detail" Text="{Binding Label}"
                                      ToolTip.Tip="{Binding Definition}" ToolTip.ServiceEnabled="{Binding HasDefinition}" />
-                          <TextBlock Name="FactValue" Grid.Column="1" Classes="journals-row-value" Text="{Binding ShownValue}"
+                          <Button Name="OpenFact" Grid.Column="1" Classes="link journals-fact-link"
+                                  IsVisible="{Binding HasLink}"
+                                  Command="{Binding OpenLinkCommand}"
+                                  ToolTip.Tip="{Binding LinkAddress}"
+                                  AutomationProperties.Name="{Binding LinkName}"
+                                  AutomationProperties.HelpText="{Binding Definition}">
+                            <TextBlock Text="{Binding ShownValue}" TextWrapping="Wrap" />
+                          </Button>
+                          <TextBlock Name="FactValue" Grid.Column="1" Classes="journals-row-value" Text="{Binding ShownValue}" IsVisible="{Binding !HasLink}"
                                      ToolTip.Tip="{Binding Definition}" ToolTip.ServiceEnabled="{Binding HasDefinition}"
                                      AutomationProperties.Name="{Binding AutomationName}"
                                      AutomationProperties.HelpText="{Binding Definition}" />

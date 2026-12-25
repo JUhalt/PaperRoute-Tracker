@@ -137,7 +137,7 @@
           <Border Classes="insights-heading-row" DockPanel.Dock="Top">
             <ScrollViewer x:Name="JournalHeadingScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
                           AutomationProperties.AccessibilityView="Raw">
-              <ItemsControl x:Name="JournalHeadings" ItemsSource="{Binding Journals.Columns}"
+              <ItemsControl x:Name="JournalHeadings" AutomationProperties.Name="Column headings" ItemsSource="{Binding Journals.Columns}"
                             KeyboardNavigation.TabNavigation="Once">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
@@ -211,7 +211,7 @@
           <Border Classes="insights-heading-row" DockPanel.Dock="Top">
             <ScrollViewer x:Name="RouteHeadingScroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled"
                           AutomationProperties.AccessibilityView="Raw">
-              <ItemsControl x:Name="RouteHeadings" ItemsSource="{Binding Routes.Columns}"
+              <ItemsControl x:Name="RouteHeadings" AutomationProperties.Name="Column headings" ItemsSource="{Binding Routes.Columns}"
                             KeyboardNavigation.TabNavigation="Once">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
@@ -293,7 +293,7 @@
                       AutomationProperties.AutomationId="Insights.MapToggle" />
             </WrapPanel>
 
-            <ItemsControl x:Name="MapLegend" Classes="insights-legend" ItemsSource="{Binding MapLegend}"
+            <ItemsControl x:Name="MapLegend" AutomationProperties.Name="Key to the map" Classes="insights-legend" ItemsSource="{Binding MapLegend}"
                           Focusable="False" IsTabStop="False">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>

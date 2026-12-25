@@ -25,7 +25,7 @@
                   AutomationProperties.Name="{Binding NewDateName}"
                   AutomationProperties.ControlTypeOverride="Group"
                   AutomationProperties.AccessibilityView="Control">
-        <ItemsControl x:Name="NearDates" ItemsSource="{Binding Choices}" Focusable="False" IsTabStop="False"
+        <ItemsControl x:Name="NearDates" AutomationProperties.Name="Dates to choose from" ItemsSource="{Binding Choices}" Focusable="False" IsTabStop="False"
                       KeyboardNavigation.TabNavigation="Continue">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
