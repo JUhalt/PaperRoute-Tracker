@@ -249,6 +249,9 @@ internal static class TargetSurfaceCatalog
         // (build 7, STAGEFILL) Fill Blanks from Crossref on Import & Export: before the start, and its review.
         new TargetSurface("Stage/FillBlanks", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.FillBlanksSurfaces.Before) { State = "before", Height = 840 },
         new TargetSurface("Stage/FillBlanks", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.FillBlanksSurfaces.Review) { State = "review", Height = 840 },
+        // (build 7, PUBCHECK) Check for Publications on Import & Export: before the start, and its review with one match ignored.
+        new TargetSurface("Stage/CheckForPublications", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.PublicationCheckSurfaces.Before) { State = "before", Height = 840 },
+        new TargetSurface("Stage/CheckForPublications", ExampleLibrary, typeof(Desktop.ImportExport.ImportExportView), ImportExport.PublicationCheckSurfaces.Review) { State = "review", Height = 840 },
 
         // == Settings (#435): Page/Settings/... ==
         // The Settings page on each tab built: General, and Attention &
