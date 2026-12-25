@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -61,10 +62,29 @@ public sealed partial class UpdateOfferViewModel : ObservableObject
     public const string CheckFailedText = "PaperRoute could not complete the update check.";
     public const string UpdateFailedText = "PaperRoute could not finish the update.";
 
-    public static readonly string NotInstalledText =
-        "Update checking is available in installed PaperRoute builds." + Environment.NewLine + Environment.NewLine +
-        "This copy appears to be running from Visual Studio or as a developer build. " +
-        "Install PaperRoute using the Setup program from a GitHub release to test automatic updates.";
+    public static string NotInstalledText => NotInstalledTextFor(ReleaseChannels.RunningSystem());
+
+    // Today's words name Visual Studio and Setup, which only Windows has; on
+    // Linux and macOS they name the release's file for that system
+    // (docs\guide-v11\installing.md).
+    public static string NotInstalledTextFor(OSPlatform? system)
+    {
+        string start = "Update checking is available in installed PaperRoute builds." + Environment.NewLine + Environment.NewLine;
+        if (system == OSPlatform.Linux)
+        {
+            return start + "This copy appears not to be running from PaperRoute's AppImage. " +
+                "Download the file ending in .AppImage from a GitHub release, make it executable, and open it to get automatic updates.";
+        }
+
+        if (system == OSPlatform.OSX)
+        {
+            return start + "This copy appears not to be the PaperRoute Tracker app from a release. " +
+                "Download the zip for your Mac from a GitHub release, move PaperRoute Tracker to Applications, and open it there to get automatic updates.";
+        }
+
+        return start + "This copy appears to be running from Visual Studio or as a developer build. " +
+            "Install PaperRoute using the Setup program from a GitHub release to test automatic updates.";
+    }
 
     // New: what a check asked for says while it runs, and on a system no
     // release is built for (release design 2.3).

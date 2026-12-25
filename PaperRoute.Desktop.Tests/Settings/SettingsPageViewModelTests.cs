@@ -58,18 +58,19 @@ public sealed class SettingsPageViewModelTests
             Assert.AreEqual("Follow Windows", SettingsPageViewModel.FollowSystemText);
         }
 
-        StringAssert.StartsWith(SettingsPageViewModel.RemindersHelp, "Notifications are optional.");
+        Assert.AreEqual(ReminderWords.For(OperatingSystem.IsWindows()).Help, SettingsPageViewModel.RemindersHelp);
         Assert.IsFalse(page.IsEdited, "Reading the settings is no edit.");
     }
 
     // The reminder card's words per system (wave 2's join): Windows keeps
-    // today's exactly; Linux and macOS name no Windows notification. The page
-    // shows the running system's.
+    // today's exactly; Linux and macOS promise only the notice in the window,
+    // since the system is given no notification there. The page shows the
+    // running system's.
     [TestMethod]
     [DataRow(true, "Reminders & Windows Notifications", "Show a Windows reminder notification when PaperRoute starts",
         "Notifications are optional. The Deadlines page remains available even if Windows suppresses notifications.", DisplayName = "Windows")]
-    [DataRow(false, "Reminders & Notifications", "Show a reminder notification when PaperRoute starts",
-        "Notifications are optional. The Deadlines page remains available even if the system suppresses notifications.", DisplayName = "Linux and macOS")]
+    [DataRow(false, "Reminders", "Show a reminder notice when PaperRoute starts",
+        "The notice is optional and shows in PaperRoute's window. The Deadlines page lists your reminders either way.", DisplayName = "Linux and macOS")]
     public void TheReminderWordsNameWindowsOnlyOnWindows(bool windows, string title, string showAtStart, string help)
     {
         ReminderWords words = ReminderWords.For(windows);
