@@ -197,6 +197,23 @@ public interface ILibrarySession : IDisposable
     // (SaveAgainTests.EveryLibrarySaveGoesThroughTheReport).
     Task<SaveOutcome> SaveAuthorLibraryAsync(CancellationToken cancel) => Task.FromResult(SaveOutcome.Refused);
 
+    // == Your Citations (#433, build 18, CITATIONS): ReadCitations, SaveCitationsAsync ==
+    // The citation figures saved in the library's data folder (citations.json,
+    // the core's CitationStore), read on the caller's thread as today's page
+    // reads them each time it shows the tab (Form1.Citations.vb:83-89). It
+    // reads one file, sends nothing and changes nothing. None before a load
+    // has read the library, and in a session with no folder.
+    SavedCitations ReadCitations() => SavedCitations.None;
+
+    // Writes the figures the person confirmed in Update from OpenAlex, as
+    // library work (IsWorking, StateChanged, then LibraryChanged). Refused,
+    // writing nothing, where the read-only rule refuses (IsReadOnly), before
+    // a load has read the library and while other library work runs. Failed
+    // carries the exception's message and leaves the saved figures as they
+    // were; it never sets or clears SaveFailed, the manuscripts' flag. Called
+    // only by the citations door (Stage\Doors\CitationsDoor.cs).
+    Task<SaveOutcome> SaveCitationsAsync(CitationSnapshot snapshot, CancellationToken cancel) => Task.FromResult(SaveOutcome.Refused);
+
     // == Settings that could not be read (#435, build 20, SETTINGSONLINE) ==
     // settings.json could not be read, so the core works offline until the
     // settings are written again (AppSettingsService.LoadFailed); the Settings

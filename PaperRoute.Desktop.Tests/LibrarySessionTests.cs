@@ -210,6 +210,9 @@ public sealed class LibrarySessionTests
 
             // == The journal library's save (#431, build 16, JOURNALS) ==
             nameof(ILibrarySession.SaveAuthorLibraryAsync),
+
+            // == Your Citations (#433, build 18, CITATIONS) ==
+            nameof(ILibrarySession.SaveCitationsAsync),
         ];
         string[] page =
         [
