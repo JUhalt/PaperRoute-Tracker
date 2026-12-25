@@ -21,6 +21,10 @@ public sealed class LibraryImportDoor
     // After the reason of a write that did not go through.
     public const string NothingWasImported = "Nothing was imported.";
 
+    // 1.0.x's "Backup Error" box (Form1.vb, ImportExcelHistory), before the
+    // reason; its last line, that the import was cancelled, is NothingWasImported.
+    public const string CouldNotCopy = "PaperRoute could not create the pre-import backup.";
+
     // 1.0.x read the author library before an import and imported nothing
     // when it could not be read (Form1.Bibliography.vb:64-76).
     public const string NoAuthorLibrary = "The author library could not be read, so nothing can be imported.";
@@ -96,6 +100,8 @@ public sealed class LibraryImportDoor
         {
             case SaveOutcomeKind.Saved:
                 return StageOutcome.Done(LibrarySaveReport.WithWarning(done(outcome.CopiesFolder), outcome.Write.Warning));
+            case SaveOutcomeKind.Failed when outcome.CopyFailed:
+                return StageOutcome.Failed(CouldNotCopy + " " + outcome.Write.Message + " " + NothingWasImported);
             case SaveOutcomeKind.Failed:
                 return StageOutcome.Failed(LibrarySaveReport.CouldNotSave(outcome.Write.Message) + " " + NothingWasImported);
             default:

@@ -115,17 +115,28 @@ public sealed class ImportSpreadsheetDiskTests : StorageCheckedTests
         }
     }
 
+    // 1.0.x's "Backup Error". (This version's first save makes a backup in the
+    // same folder: it is made here before the folder is blocked, so that the
+    // copy itself is what fails.)
     [TestMethod]
     public void ACopyThatCannotBeMadeImportsNoSpreadsheet()
     {
         using DiskLibrarySession session = Open();
         int count = session.Manuscripts.Count;
+        SaveOutcome first = Task.Run(() => session.SaveAsync(CancellationToken.None)).GetAwaiter().GetResult();
+        Assert.AreEqual(SaveOutcomeKind.Saved, first.Kind, first.Message);
+        if (Directory.Exists(Data("backups")))
+        {
+            Directory.Delete(Data("backups"), recursive: true);
+        }
+
         string before = Hash("manuscripts.json");
         File.WriteAllText(Data("backups"), "A file where the copies' folder would be.");
         var flow = new Flow(session, _folder.Template());
         flow.RunToReview();
         flow.Press(flow.Machine.ApplyCommand);
         flow.WaitFor(() => flow.Machine.Step == StageStep.Review && !flow.Machine.IsInputBlocked && flow.Machine.StatusLine.Length > 0, "The failed import said nothing.");
+        Assert.StartsWith("PaperRoute could not create the pre-import backup. ", flow.Machine.StatusLine);
         Assert.EndsWith(" Nothing was imported.", flow.Machine.StatusLine);
         Assert.HasCount(count, session.Manuscripts);
         Assert.AreEqual(before, Hash("manuscripts.json"));

@@ -1405,7 +1405,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             KeepAuthors(written.Page);
             if (!written.Page.Saved)
             {
-                return new ImportExport.ImportOutcome(SaveOutcome.Failed(written.Page.Message), written.CopiesFolder);
+                return new ImportExport.ImportOutcome(SaveOutcome.Failed(written.Page.Message), written.CopiesFolder) { CopyFailed = written.CopyFailed };
             }
 
             _manuscripts = library;
@@ -1425,9 +1425,11 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
     private ImportWrite WriteImport(ManuscriptRepository repository, List<Manuscript> library, LibraryChanges? added)
     {
         string copies;
+        bool copying = false;
         try
         {
             BeforeLibraryWrite();
+            copying = true;
 
             // The import's own write beside lock 3's (d1 1.3): two copies,
             // only for a kind that may save, into the backups folder of the
@@ -1439,13 +1441,16 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            return new ImportWrite(new PageWrite(false, MessageOf(ex.Message), null, string.Empty), string.Empty);
+            return new ImportWrite(new PageWrite(false, MessageOf(ex.Message), null, string.Empty), string.Empty) { CopyFailed = copying };
         }
 
         return new ImportWrite(WritePage(repository, library, added), copies);
     }
 
-    private sealed record ImportWrite(PageWrite Page, string CopiesFolder);
+    private sealed record ImportWrite(PageWrite Page, string CopiesFolder)
+    {
+        public bool CopyFailed { get; init; }
+    }
 
     // == Your Citations (#433, build 18, CITATIONS): ReadCitations, SaveCitationsAsync ==
     // The saved figures, from the data folder this session was given, as
