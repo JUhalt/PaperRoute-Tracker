@@ -273,6 +273,9 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
 
     public WorkingCopy Copy { get; } = new();
 
+    // The page's inline editors, one open at a time (PageEditors).
+    public PageEditors Editors { get; } = new();
+
     // The tabs, in order. Only built sections are given (D13).
     public IReadOnlyList<IManuscriptSection> Sections { get; }
 

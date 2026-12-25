@@ -12,8 +12,9 @@ namespace PaperRoute.ViewModels.Stage.Doors;
 // and each apply takes the copy as it is then.
 //
 // It refuses, changing nothing, while the page shows another manuscript or
-// none, on a library that cannot be saved, and while a save writes or library
-// work runs. New people and affiliations go into the page's own library
+// none, on a library that cannot be saved, while a save writes or library
+// work runs, and while an editor of the page is open (PageEditors), whose
+// button would else put back what the lookup just changed. New people and affiliations go into the page's own library
 // records first (WorkingCopy.EditLibrary), then the manuscript's change
 // through the edit door; nothing is saved here.
 public sealed class ManuscriptCopyDoor
@@ -47,7 +48,7 @@ public sealed class ManuscriptCopyDoor
         !_frame.IsLoaded || _frame.Copy.Working.Id != ManuscriptId ? AnotherManuscript
         : _frame.IsReadOnly ? (_frame.WhyReadOnly is { Length: > 0 } line ? line : LibraryWrites.ReadOnlyLine)
         : _frame.IsSaving || _frame.IsLibraryBusy || _frame.IsInputBlocked || _frame.Copy.IsFrozen ? LibrarySaveReport.SavingText
-        : string.Empty;
+        : _frame.Editors.WhyWaits;
 
     // Makes the change in the working copy, on the interface thread: the new
     // people and affiliations first, then the manuscript's. Empty when it was

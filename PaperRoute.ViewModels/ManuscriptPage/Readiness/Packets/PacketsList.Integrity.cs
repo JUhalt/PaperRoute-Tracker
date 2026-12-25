@@ -57,6 +57,10 @@ public sealed partial class PacketsList
     // cannot be saved is still checked and exported, as nothing is written.
     public string WhyNoRead => _section.IsLibraryInUse ? LibrarySaveReport.SavingText : string.Empty;
 
+    // Why Check Files and Export Packet... are off: the same, or an editor of
+    // the page is open.
+    public string WhyReadWaits => WhyNoRead is { Length: > 0 } line ? line : _frame.Editors.WhyWaits;
+
     // Check Files (CheckFilesClicked).
     [RelayCommand(CanExecute = nameof(CanCheckFiles))]
     private Task CheckFiles() => CanCheckFiles() && Selected() is { } packet
@@ -280,7 +284,7 @@ public sealed partial class PacketsList
         first.StorageMode == second.StorageMode && string.Equals(first.LocalFilePath, second.LocalFilePath, StringComparison.Ordinal);
 
     // A step that only reads may begin: nothing else is open on the page.
-    private bool CanRead() => _frame.IsLoaded && WhyNoRead.Length == 0 && !_section.IsBusyElsewhere && !IsEditing && Selected() is not null;
+    private bool CanRead() => _frame.IsLoaded && WhyReadWaits.Length == 0 && Selected() is not null;
 
     private bool CanCheckFiles() => CanRead() && Selected() is { } packet && FilesOf(packet).Any();
 

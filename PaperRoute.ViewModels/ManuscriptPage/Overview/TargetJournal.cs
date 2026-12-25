@@ -226,7 +226,7 @@ public sealed partial class OverviewSection
     // The chooser, its form's typed text followed as the section's pending input.
     private JournalChooserViewModel MakeChooser()
     {
-        JournalChooserViewModel chooser = JournalChooserViewModel.Over(_frame.Copy, () => WhyNoWrite, _frame.Copy.ChooseTargetJournal);
+        JournalChooserViewModel chooser = JournalChooserViewModel.Over(_frame.Copy, () => WhyNoWrite, _frame.Copy.ChooseTargetJournal, () => _frame.Editors.WhyWaits);
         chooser.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(JournalChooserViewModel.HasFormInput))
@@ -234,6 +234,8 @@ public sealed partial class OverviewSection
                 RaisePendingChanged();
             }
         };
+        _frame.Editors.Join(chooser, nameof(JournalChooserViewModel.IsOpen), () => chooser.IsOpen, PageEditors.FinishOrCancel(Title));
+        _frame.Editors.Changed += (_, _) => chooser.Refresh();
         return chooser;
     }
 

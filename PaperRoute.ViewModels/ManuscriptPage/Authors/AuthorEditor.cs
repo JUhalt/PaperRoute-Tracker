@@ -72,6 +72,7 @@ public sealed partial class AuthorEditor : ObservableObject
     private bool _isCorresponding;
     private bool _loading;
     private bool _doneWithoutPerson;
+    private bool _doneWithForm;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsAddingPerson))]
@@ -211,7 +212,14 @@ public sealed partial class AuthorEditor : ObservableObject
     // What Save says beside the form that holds typed text.
     internal string FormUnfinished => NewPerson?.HasInput == true ? NewPersonForm.Unfinished : NewAffiliationForm.Unfinished;
 
-    internal bool SaveStoppedOnForm => _section.SaveStoppedOnForm;
+    // Save, or Done, stopped on the form's typed text.
+    internal bool SaveStoppedOnForm => _doneWithForm || _section.SaveStoppedOnForm;
+
+    // Why New person... and New affiliation... are off: the other form holds
+    // typed text, which opening this one would drop.
+    public string NewPersonHint => NewAffiliation?.HasInput == true ? NewAffiliationForm.Unfinished : string.Empty;
+
+    public string NewAffiliationHint => NewPerson?.HasInput == true ? NewPersonForm.Unfinished : string.Empty;
 
     internal IReadOnlyList<bool> FlagsAtOpen => _flagsAtOpen;
 
@@ -261,11 +269,24 @@ public sealed partial class AuthorEditor : ObservableObject
     }
 
     // A form's typing began or emptied: the section's pending input follows.
-    internal void FormInputChanged() => _section.NotePendingInput();
+    internal void FormInputChanged()
+    {
+        _section.NotePendingInput();
+        OnPropertyChanged(nameof(NewPersonHint));
+        OnPropertyChanged(nameof(NewAffiliationHint));
+        StartNewPersonCommand.NotifyCanExecuteChanged();
+        StartNewAffiliationCommand.NotifyCanExecuteChanged();
+    }
 
-    partial void OnNewPersonChanged(NewPersonForm? value) => _section.NotePendingInput();
+    partial void OnNewPersonChanged(NewPersonForm? value) => FormChanged();
 
-    partial void OnNewAffiliationChanged(NewAffiliationForm? value) => _section.NotePendingInput();
+    partial void OnNewAffiliationChanged(NewAffiliationForm? value) => FormChanged();
+
+    private void FormChanged()
+    {
+        _doneWithForm = false;
+        FormInputChanged();
+    }
 
     internal void NotifyCommands()
     {
@@ -331,11 +352,24 @@ public sealed partial class AuthorEditor : ObservableObject
 
     internal bool CanAct() => _section.CanChange;
 
+    private bool CanStartNewPerson() => CanAct() && NewPersonHint.Length == 0;
+
+    private bool CanStartNewAffiliation() => CanAct() && NewAffiliationHint.Length == 0;
+
     // Done, and Enter in the editor: the row closes. A pending row with no
-    // person says why it cannot.
+    // person says why it cannot, and so does a form with typed text, which
+    // closing would drop, as Save stops on it.
     [RelayCommand(CanExecute = nameof(CanAct))]
     private void Done()
     {
+        if (HasFormInput)
+        {
+            _doneWithForm = true;
+            RaiseProblem();
+            _section.RequestFocus(Row, NewPerson?.HasInput == true ? AuthorFocus.NewPerson : AuthorFocus.NewAffiliation);
+            return;
+        }
+
         if (Row.IsPending)
         {
             _doneWithoutPerson = true;
@@ -351,17 +385,27 @@ public sealed partial class AuthorEditor : ObservableObject
     [RelayCommand(CanExecute = nameof(CanAct))]
     private void Cancel() => _section.CancelEditor(this);
 
-    [RelayCommand(CanExecute = nameof(CanAct))]
+    [RelayCommand(CanExecute = nameof(CanStartNewPerson))]
     private void StartNewPerson()
     {
+        if (!CanStartNewPerson())
+        {
+            return;
+        }
+
         NewAffiliation = null;
         NewPerson ??= new NewPersonForm(this);
         _section.RequestFocus(Row, AuthorFocus.NewPerson);
     }
 
-    [RelayCommand(CanExecute = nameof(CanAct))]
+    [RelayCommand(CanExecute = nameof(CanStartNewAffiliation))]
     private void StartNewAffiliation()
     {
+        if (!CanStartNewAffiliation())
+        {
+            return;
+        }
+
         NewPerson = null;
         NewAffiliation ??= new NewAffiliationForm(this);
         _section.RequestFocus(Row, AuthorFocus.NewAffiliation);

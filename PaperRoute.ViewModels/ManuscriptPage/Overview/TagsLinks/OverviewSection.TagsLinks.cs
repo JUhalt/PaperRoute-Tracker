@@ -27,10 +27,6 @@ public sealed partial class OverviewSection
     // Manuscript dialog, which has no type, tags or links.
     public bool ShowsTagsAndLinks => !IsNewManuscript;
 
-    // A related link is open in its editor, which keeps the Overview's other
-    // editors closed, as they keep this one (ManuscriptLinks.CanAct).
-    internal bool IsEditingLink => _links?.IsEditing == true;
-
     partial void RefreshTagsLinks()
     {
         _typeAndTags?.Refresh();
@@ -66,15 +62,6 @@ public sealed partial class OverviewSection
     {
         var card = new ManuscriptLinks(_frame, this);
         card.PendingChanged += (_, _) => RaisePendingChanged();
-        card.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(ManuscriptLinks.IsEditing))
-            {
-                _shortlist?.LinkEditorChanged();
-                _revisionDeadline?.Refresh();
-                _frame.OverviewEditorChanged();
-            }
-        };
         return card;
     }
 }

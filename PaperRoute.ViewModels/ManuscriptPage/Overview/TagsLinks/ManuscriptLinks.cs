@@ -46,12 +46,9 @@ public sealed record LinksFocusRequest(Guid? RowId, LinksFocus Part);
 // and a link deleted go into the frame's working copy through its edit door
 // and wait for Save too; Discard drops all of it.
 //
-// One editor is open at a time, as today's window was modal: while the link
-// editor is open, and while the Overview's revision deadline editor, the
-// shortlist's editor or an editor of the Submissions or Readiness & Packets
-// section is open, Add Link, Edit and Delete are off; while the link editor
-// is open, the deadline's, the shortlist's and the Readiness & Packets
-// section's are (OverviewSection.IsEditingLink). While the library cannot be written now
+// One editor of the page is open at a time, as today's window was modal
+// (PageEditors): while any is, Add Link, Edit and Delete are off and say
+// which one is finished first (WhyWaits). While the library cannot be written now
 // (read-only, a save writes, library work runs) they are off and the line
 // under the buttons says why (LibraryWrites, the section's WhyNoWrite). Open
 // writes nothing and stays on.
@@ -69,9 +66,6 @@ public sealed partial class ManuscriptLinks : ObservableObject
     private readonly Dictionary<Guid, LinkRow> _rows = [];
     private LinkEditor? _editor;
     private string _linkMessage = string.Empty;
-    private SubmissionsSection? _submissions;
-    private JournalShortlist? _shortlist;
-    private bool _listening;
     private int _token = -1;
     private bool _pendingSaid;
 
@@ -88,6 +82,8 @@ public sealed partial class ManuscriptLinks : ObservableObject
 
         // The library became read-only or writable again.
         frame.CanSaveChanged += (_, _) => NotifyCommands();
+        frame.Editors.Join(this, nameof(Editor), () => IsEditing, PageEditors.FinishOrCancel(section.Title));
+        frame.Editors.Changed += (_, _) => NotifyCommands();
         Refresh();
     }
 
@@ -141,9 +137,13 @@ public sealed partial class ManuscriptLinks : ObservableObject
 
     // Add Link, Edit and Delete may run: the library may be written and no
     // editor is open here or elsewhere on the page.
-    public bool CanAct => CanWrite && Editor is null && !OtherEditorOpen;
+    public bool CanAct => CanWrite && !_frame.Editors.IsAnyOpen;
 
-    // Why they are off: the read-only line, or the saving line.
+    // Why they are off now, for their tooltips and help texts: the line
+    // under them, or the editor that is finished first.
+    public string WhyWaits => HasWhyOff ? WhyOff : _frame.Editors.WhyWaits;
+
+    // The line under them: the read-only line, or the saving line.
     public string WhyOff => CanWrite ? string.Empty : _section.WhyNoWrite is { Length: > 0 } line ? line : LibrarySaveReport.SavingText;
 
     public bool HasWhyOff => WhyOff.Length > 0;
@@ -172,19 +172,10 @@ public sealed partial class ManuscriptLinks : ObservableObject
 
     private IReadOnlyList<LinkField> Fields { get; }
 
-    // Another editor of the page is open: the Overview's revision deadline
-    // editor or its shortlist's, one of the Submissions section's (its list
-    // is off then), or one of the Readiness & Packets section's: a
-    // requirement's notes, a packet's or a packet file's (PACKETS). The
-    // Submissions section says when one of those opens or closes too.
-    private bool OtherEditorOpen =>
-        _section.IsEditingRevisionDeadline || _shortlist is { IsEditing: true } || _submissions is { IsListEnabled: false } || _frame.IsReadinessEditing;
-
     // After the copy's Changed, a load, a discard or a save: the boxes, and
     // the rows by id.
     internal void Refresh()
     {
-        Listen();
         Manuscript working = _frame.Copy.Working;
         bool reset = _token != _frame.Copy.Token;
         _token = _frame.Copy.Token;
@@ -522,6 +513,7 @@ public sealed partial class ManuscriptLinks : ObservableObject
         OnPropertyChanged(nameof(IsReadOnly));
         OnPropertyChanged(nameof(CanWrite));
         OnPropertyChanged(nameof(CanAct));
+        OnPropertyChanged(nameof(WhyWaits));
         OnPropertyChanged(nameof(WhyOff));
         OnPropertyChanged(nameof(HasWhyOff));
         OnPropertyChanged(nameof(ManuscriptUrlHint));
@@ -535,34 +527,6 @@ public sealed partial class ManuscriptLinks : ObservableObject
         }
 
         Editor?.NotifyCommands();
-    }
-
-    // The other editors of the page, heard once the frame's sections exist.
-    private void Listen()
-    {
-        if (_listening || _frame.Sections is null)
-        {
-            return;
-        }
-
-        _listening = true;
-        _section.RevisionDeadline.PropertyChanged += OnOtherEditorChanged;
-        _shortlist = _section.Shortlist;
-        _shortlist.PropertyChanged += OnOtherEditorChanged;
-        _submissions = _frame.Sections.OfType<SubmissionsSection>().FirstOrDefault();
-        if (_submissions is not null)
-        {
-            _submissions.PropertyChanged += OnOtherEditorChanged;
-        }
-    }
-
-    private void OnOtherEditorChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        // The deadline editor's and the shortlist's IsEditing, the section's IsListEnabled.
-        if (e.PropertyName is nameof(SubmissionsSection.IsListEnabled) or nameof(IsEditing))
-        {
-            NotifyCommands();
-        }
     }
 
     private void OnFrameChanged(object? sender, PropertyChangedEventArgs e)

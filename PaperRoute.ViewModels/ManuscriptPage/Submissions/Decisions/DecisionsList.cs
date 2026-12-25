@@ -52,6 +52,7 @@ public sealed partial class DecisionsList : ObservableObject, IDecisionHost
         _section = section;
         frame.PropertyChanged += OnFrameChanged;
         frame.ProblemFocusRequested += OnProblemFocusRequested;
+        frame.Editors.Join(this, nameof(Editor), () => IsEditing, PageEditors.FinishOrCancel(SubmissionsSection.SectionKey));
     }
 
     // The view moves the keyboard as asked, once laid out.
@@ -121,7 +122,6 @@ public sealed partial class DecisionsList : ObservableObject, IDecisionHost
                 OnPropertyChanged(nameof(IsEditing));
                 OnPropertyChanged(nameof(ShowsDetails));
                 OnPropertyChanged(nameof(IsListEnabled));
-                _section.DecisionEditorChanged();
             }
         }
     }
@@ -151,6 +151,9 @@ public sealed partial class DecisionsList : ObservableObject, IDecisionHost
 
     // Why a control that writes is off now, as the section says it.
     public string WhyNoWrite => _section.WhyNoWrite;
+
+    // Why a button that opens the editor or changes the list is off now.
+    public string WhyOff => _section.WhyOff;
 
     public bool CanChange => _section.CanChange;
 
@@ -414,6 +417,7 @@ public sealed partial class DecisionsList : ObservableObject, IDecisionHost
     internal void NotifyCommands()
     {
         OnPropertyChanged(nameof(WhyNoWrite));
+        OnPropertyChanged(nameof(WhyOff));
         AddCommand.NotifyCanExecuteChanged();
         EditCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
@@ -422,11 +426,10 @@ public sealed partial class DecisionsList : ObservableObject, IDecisionHost
 
     private static DateTime Today => CoreClock.Now.Date;
 
-    // Off while any editor of the section is open, or the Overview's revision
-    // deadline editor, so that opening one never drops what was typed into
-    // another and two never hold one decision; the reviewer comment editor
-    // too (REVIEWS), and a requirement's notes (READINESS).
-    private bool CanOpen() => CanChange && _submissionId is not null && Editor is null && !_section.IsEditing && !_section.IsEditingDeadline && !_section.IsOverviewDeadlineEditing && !_section.Responses.IsEditing && !_section.Correspondence.IsEditing && !_section.IsReadinessEditing;
+    // Off while any editor of the page is open (PageEditors), so that opening
+    // one never drops what was typed into another and two never hold one
+    // decision.
+    private bool CanOpen() => CanChange && _submissionId is not null && !_frame.Editors.IsAnyOpen;
 
     private bool CanUseSelected() => CanOpen() && SelectedRow is not null;
 

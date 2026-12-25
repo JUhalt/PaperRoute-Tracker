@@ -139,6 +139,16 @@ public sealed partial class OverviewLookups : ObservableObject
 
     public bool HasFindJournalsWhyOff => FindJournalsWhyOff.Length > 0;
 
+    // Why the button is off now, for its help text and tooltip: the same, or
+    // the editor of the page that is finished first, as the card's own Add
+    // Journal... says it.
+    public string FindJournalsHelp =>
+        HasFindJournalsWhyOff ? FindJournalsWhyOff
+        : IsFindJournalsOpen ? string.Empty
+        : _frame.Editors.WhyWaits;
+
+    public string FindJournalsTip => FindJournalsHelp is { Length: > 0 } why ? why : FindJournalsStage.OpenTip;
+
     // The line under the card's buttons: the reason, unless it is the page's
     // own line, which the card shows there itself.
     public string FindJournalsLine => WhyNoWrite().Length > 0 ? string.Empty : FindJournalsWhyOff;
@@ -330,6 +340,8 @@ public sealed partial class OverviewLookups : ObservableObject
     {
         if (e.PropertyName == nameof(JournalShortlist.CanAct))
         {
+            OnPropertyChanged(nameof(FindJournalsHelp));
+            OnPropertyChanged(nameof(FindJournalsTip));
             OpenFindJournalsCommand.NotifyCanExecuteChanged();
         }
     }
@@ -346,6 +358,8 @@ public sealed partial class OverviewLookups : ObservableObject
         OnPropertyChanged(nameof(HasCrossrefWhyOff));
         OnPropertyChanged(nameof(FindJournalsWhyOff));
         OnPropertyChanged(nameof(HasFindJournalsWhyOff));
+        OnPropertyChanged(nameof(FindJournalsHelp));
+        OnPropertyChanged(nameof(FindJournalsTip));
         OnPropertyChanged(nameof(FindJournalsLine));
         OnPropertyChanged(nameof(HasFindJournalsLine));
         OpenCrossrefCommand.NotifyCanExecuteChanged();

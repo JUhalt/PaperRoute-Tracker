@@ -72,7 +72,16 @@ public sealed partial class AuthorRow : ObservableObject
 
     // The more menu acts while its items can (D13: no dead button is shown,
     // but a control that writes on a read-only library is off, not hidden).
-    public bool CanOpenMenu => IsJoined && _section.CanChange;
+    public bool CanOpenMenu => CanAct();
+
+    // Why Edit and the more menu are off now; Edit on the row whose editor
+    // is open gives it the keyboard.
+    public string WhyOff => _section.WhyOff;
+
+    public string EditHint => IsEditing ? string.Empty : WhyOff;
+
+    // What the more button says: why it is off, or its name.
+    public string MoreTip => WhyOff is { Length: > 0 } why ? why : MoreName;
 
     // The row as the working copy holds it at index, of count authors.
     internal void Show(AuthorKey key, int index, int count, ManuscriptAuthor author, AuthorLibraryData library)
@@ -130,6 +139,9 @@ public sealed partial class AuthorRow : ObservableObject
         OnPropertyChanged(nameof(IsPending));
         OnPropertyChanged(nameof(IsJoined));
         OnPropertyChanged(nameof(CanOpenMenu));
+        OnPropertyChanged(nameof(WhyOff));
+        OnPropertyChanged(nameof(EditHint));
+        OnPropertyChanged(nameof(MoreTip));
         EditCommand.NotifyCanExecuteChanged();
         MoveUpCommand.NotifyCanExecuteChanged();
         MoveDownCommand.NotifyCanExecuteChanged();
@@ -137,7 +149,7 @@ public sealed partial class AuthorRow : ObservableObject
     }
 
     // Opens the row's editor under it (D11); Enter on Edit does the same.
-    [RelayCommand(CanExecute = nameof(CanAct))]
+    [RelayCommand(CanExecute = nameof(CanEdit))]
     private void Edit() => _section.OpenEditor(this);
 
     [RelayCommand(CanExecute = nameof(CanMoveUp))]
@@ -150,7 +162,9 @@ public sealed partial class AuthorRow : ObservableObject
     [RelayCommand(CanExecute = nameof(CanAct))]
     private void Remove() => _section.Remove(this);
 
-    private bool CanAct() => IsJoined && _section.CanChange;
+    private bool CanEdit() => IsJoined && _section.CanChange && EditHint.Length == 0;
+
+    private bool CanAct() => IsJoined && _section.CanFinishOpenEditor;
 
     private bool CanMoveUp() => CanAct() && _canMoveUp;
 

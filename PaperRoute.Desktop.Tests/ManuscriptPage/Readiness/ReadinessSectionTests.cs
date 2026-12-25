@@ -399,7 +399,7 @@ public sealed class ReadinessSectionTests : StorageCheckedTests
         ReadinessNotesEditor editor = page.Section.Editor ?? throw new AssertFailedException("Notes... did not open the notes.");
         Assert.IsTrue(page.Section.IsEditing);
         Assert.IsFalse(page.Section.IsShowingDetails, "The details box stayed beside the notes.");
-        Assert.IsTrue(page.Frame.IsReadinessEditing);
+        Assert.IsTrue(page.Frame.Editors.IsAnyOpen);
         Assert.AreEqual(ReadinessSection.NotesBoxId, page.Focus[^1]);
         Assert.AreEqual("Readiness Notes", editor.Heading);
         Assert.AreEqual("Word count" + Environment.NewLine + "Under 5,000 words.", editor.Instructions);
@@ -424,7 +424,7 @@ public sealed class ReadinessSectionTests : StorageCheckedTests
 
         Assert.IsNull(page.Section.Editor);
         Assert.IsTrue(page.Section.IsShowingDetails);
-        Assert.IsFalse(page.Frame.IsReadinessEditing);
+        Assert.IsFalse(page.Frame.Editors.IsAnyOpen);
         Assert.AreEqual(ReadinessSection.NotesButtonId, page.Focus[^1]);
         Assert.AreEqual("The count is 4,812 words.", page.Working.ReadinessProfiles.Single().Items[1].UserNotes);
         Assert.AreEqual("Word count" + Blank + "Under 5,000 words." + Blank + "Notes: The count is 4,812 words.", page.Section.DetailsText);
@@ -741,7 +741,7 @@ public sealed class ReadinessSectionTests : StorageCheckedTests
         overview.RevisionDeadline.Editor!.CancelCommand.Execute(null);
 
         Assert.IsFalse(overview.RevisionDeadline.IsEditing);
-        Assert.IsFalse(page.Frame.IsReadinessEditing);
+        Assert.IsFalse(page.Frame.Editors.IsAnyOpen);
 
         // The other way round: every button that opens an editor there, with a decision selected.
         submissions.Decisions.SelectedRow = submissions.Decisions.Rows[0];
@@ -767,7 +767,7 @@ public sealed class ReadinessSectionTests : StorageCheckedTests
         page.Section.EditNotesCommand.Execute(null);
 
         Assert.IsNotNull(page.Section.Editor);
-        Assert.IsTrue(page.Frame.IsReadinessEditing);
+        Assert.IsTrue(page.Frame.Editors.IsAnyOpen);
         string[] onBeside = [.. others.Where(other => other.Command.CanExecute(null)).Select(other => other.Name)];
         Assert.IsEmpty(onBeside, "On beside the notes: " + string.Join(", ", onBeside));
         Assert.HasCount(others.Length, told, "Told that the notes opened: " + string.Join(", ", told));
@@ -780,7 +780,7 @@ public sealed class ReadinessSectionTests : StorageCheckedTests
 
         page.Section.Editor!.CancelCommand.Execute(null);
 
-        Assert.IsFalse(page.Frame.IsReadinessEditing);
+        Assert.IsFalse(page.Frame.Editors.IsAnyOpen);
         CollectionAssert.AreEqual(onBefore, others.Where(other => other.Command.CanExecute(null)).Select(other => other.Name).ToArray(), "A button stayed off after the notes closed.");
         Assert.HasCount(others.Length, told, "Told that the notes closed: " + string.Join(", ", told));
     }
