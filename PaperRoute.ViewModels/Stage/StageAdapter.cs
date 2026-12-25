@@ -41,6 +41,8 @@ public abstract class StageAdapter<TSnapshot, TResult> : IStageAdapter
 
     public abstract string WhatIsSent();
 
+    public virtual string WhatIsSent(TSnapshot snapshot) => WhatIsSent();
+
     public abstract TSnapshot TakeSnapshot();
 
     public abstract Task<TResult> RunAsync(TSnapshot snapshot, StageRunContext run);
@@ -55,6 +57,8 @@ public abstract class StageAdapter<TSnapshot, TResult> : IStageAdapter
         throw new InvalidOperationException($"{GetType().Name} does not record on arrival.");
 
     object IStageAdapter.TakeSnapshot() => TakeSnapshot();
+
+    string IStageAdapter.WhatIsSent(object snapshot) => WhatIsSent((TSnapshot)snapshot);
 
     async Task<object> IStageAdapter.RunAsync(StageRunContext run)
     {

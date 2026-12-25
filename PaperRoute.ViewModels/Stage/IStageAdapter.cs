@@ -75,6 +75,11 @@ public interface IStageAdapter
     // "What <Run label> will send": read only, shown in Input.
     string WhatIsSent();
 
+    // == Before Sending (#422, build 7, ASSISTBASE) ==
+    // Exactly what the run of this snapshot sends, for Before Sending: read
+    // from the snapshot, so nothing changed since can differ from it.
+    string WhatIsSent(object snapshot) => WhatIsSent();
+
     // On the interface thread when Run is pressed: copies of everything the
     // run needs (records through ManuscriptCloneService.CloneManuscript,
     // plain values for the rest). Rule 12.
