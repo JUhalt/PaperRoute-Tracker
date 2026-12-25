@@ -323,7 +323,7 @@ internal static class TargetSurfaceCatalog
         // today's frame (StartupFailureWindow): the storage step's failure
         // with both offers, the same for a library a newer PaperRoute wrote
         // (nothing offered), and while a backup is read (every button off).
-        // W2 adds the mid-session states.
+        // The mid-session states, the main window's panel, follow them.
         new TargetSurface("Modal/StartupFailure", null, typeof(StartupFailureView), _ => StartupFailureSurfaces.BothOffers())
         {
             State = "storage-both-offers",
@@ -341,6 +341,20 @@ internal static class TargetSurfaceCatalog
             State = "working",
             Width = StartupFailureWindow.WidthWithOffers,
             Height = StartupFailureSurfaces.Height,
+        },
+
+        // == The recovery panel over the main window (#421, build 6, LOADFAIL) ==
+        // The same failure once the main window shows, as that window's
+        // panel at the window's own size: a library that could not be read,
+        // with both offers; and the same over a library that may not be
+        // written to, with the reason where the offers were.
+        new TargetSurface("Modal/StartupFailure", null, typeof(Desktop.Startup.MidSession.RecoveryPanelView), _ => StartupFailureSurfaces.PanelWithOffers())
+        {
+            State = "panel-library-offers",
+        },
+        new TargetSurface("Modal/StartupFailure", null, typeof(Desktop.Startup.MidSession.RecoveryPanelView), _ => StartupFailureSurfaces.PanelReadOnly())
+        {
+            State = "panel-read-only",
         },
 
         // The one Restore confirmation (build 6 F2), as the failure window
@@ -497,6 +511,31 @@ internal static class StartupFailureSurfaces
 
     public static RestoreConfirmationView RestoreConfirmation() =>
         new() { DataContext = new RestoreConfirmationViewModel(ExampleBackup()) };
+
+    // == The recovery panel over the main window (#421, build 6, LOADFAIL) ==
+    // The panel as the main window shows it, over a manuscripts file that
+    // could not be read: with both offers, and with none and the read-only
+    // rule's reason (ShellViewModel.ShowFailure writes the same line).
+    public static Desktop.Startup.MidSession.RecoveryPanelView PanelWithOffers() =>
+        Panel(new StartupFailureViewModel(UnreadLibrary(), () => new FakeStartupRecovery(), new RecordingStartupQuestions()));
+
+    public static Desktop.Startup.MidSession.RecoveryPanelView PanelReadOnly() =>
+        Panel(new StartupFailureViewModel(UnreadLibrary().WithoutOffers(), () => new FakeStartupRecovery(), new RecordingStartupQuestions())
+        {
+            WhyNotNow = () => ShellViewModel.NothingRestoredHere + " " + ViewModels.Shell.LibraryWrites.ReadOnlyLine,
+        });
+
+    // The file's path as text only: never made or opened.
+    private static StartupFailure UnreadLibrary() => StartupFailure.ForManuscriptLibrary(
+        new InvalidDataException("The manuscript library could not be read."),
+        Path.Combine("PaperRoute", "data", "manuscripts.json"));
+
+    private static Desktop.Startup.MidSession.RecoveryPanelView Panel(StartupFailureViewModel model)
+    {
+        var panel = new Desktop.Startup.MidSession.RecoveryPanelView { DataContext = model };
+        panel.FailureView.OpenActions = new RecordingOpenActions();
+        return panel;
+    }
 
     // A backup as the core reads one: made by 1.0.1 on November 14, 2026.
     public static BackupInspection ExampleBackup() => new()
