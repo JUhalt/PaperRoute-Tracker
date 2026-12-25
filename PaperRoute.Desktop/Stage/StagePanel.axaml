@@ -173,6 +173,7 @@
           <TextBlock x:Name="ListLabel" Classes="stage-label" Text="{Binding Texts.ReviewListName}" />
           <local:StageUseList x:Name="ReviewList" Classes="stage-list"
                               ItemsSource="{Binding Review.Rows}"
+                              SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
                               ItemTemplate="{StaticResource UseRowTemplate}"
                               AutomationProperties.Name="{Binding Texts.ReviewListName}"
                               AutomationProperties.AutomationId="Stage.ReviewList" />
@@ -198,6 +199,12 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <!-- The row's own part (UseRow.Detail): its host brings the data template (#422, FINDDOI). -->
+            <ContentControl x:Name="RowDetailHost" Classes="stage-host"
+                            Content="{Binding Detail}"
+                            IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+                            AutomationProperties.ControlTypeOverride="Group"
+                            AutomationProperties.AccessibilityView="Raw" />
           </StackPanel>
           <TextBlock x:Name="SelectionLine" Classes="stage-meta" Text="{Binding SelectionLine}" />
           <TextBlock x:Name="SummaryLine" Classes="stage-meta" Text="{Binding SummaryLine}"

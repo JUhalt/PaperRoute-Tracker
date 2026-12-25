@@ -872,5 +872,27 @@
   </Style>
 
   <!-- == Stage panel (#422) == -->
+  <!-- The Overview's lookups (FINDDOI; ManuscriptPage/Overview/Lookups): Find Journals' rows of a label and its field, 8 px apart and wrapping; its two choices in the window text in every state; its keyword box; and a link at the panel's edge. -->
+  <Style Selector="WrapPanel.lookup-row">
+    <Setter Property="ItemSpacing" Value="8" />
+    <Setter Property="LineSpacing" Value="4" />
+  </Style>
+  <Style Selector="WrapPanel.lookup-row > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="RadioButton.lookup-choice, RadioButton.lookup-choice:checked, RadioButton.lookup-choice:unchecked">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBox.lookup-keyword">
+    <Setter Property="Width" Value="260" />
+  </Style>
+  <Style Selector="TextBox.lookup-preview">
+    <Setter Property="MaxHeight" Value="200" />
+  </Style>
+  <Style Selector="Button.link.lookup-link">
+    <Setter Property="Margin" Value="-4,0,0,0" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
 
 </Styles>

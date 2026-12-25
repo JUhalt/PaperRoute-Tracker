@@ -92,12 +92,12 @@ Stage/CoverLetter	89	#422	planned	5c Stage panel: Draft Cover Letter (89), in Re
 Stage/AuthorInstructions	78	#422	planned	5c Stage panel: Read Author Instructions (78), in the journal detail panel's Readiness checklist
 Stage/BeforeSending	95	#422	planned	5c Stage panel: Before Sending (95), the first step of every assistant Stage panel
 Stage/LookUpFacts	77	#422	planned	5c Stage panel: Look Up Facts (77), in the journal detail panel
-Stage/FindJournals	71	#422	planned	5c Stage panel: Find Journals (71), beside the Overview shortlist
+Stage/FindJournals	71	#422	built	5c Stage panel: Find Journals (71), beside the Overview shortlist
 Stage/UpdateFromOpenAlex	48	#422	planned	5c Stage panel: Update from OpenAlex (48), in Insights, Your Citations
 Stage/CheckForPublications	44	#422	built	5c Stage panel: Check for Publications (44), in Import & Export and on the manuscript page
 Stage/FillBlanks	45	#422	built	5c Stage panel: Fill Blanks from Crossref (45), in Import & Export
 Stage/OrcidImport	68	#422	planned	5c Stage panel: ORCID Public-Profile Import (68), beside the selected author in Authors & Affiliations
-Stage/CrossrefMetadata	69	#422	planned	5c Stage panel: DOI & Crossref Metadata (69), in the Overview's metadata section
+Stage/CrossrefMetadata	69	#422	built	5c Stage panel: DOI & Crossref Metadata (69), in the Overview's metadata section
 Stage/ImportReview	40,42	#422	built	5c Stage panel: Import BibTeX / RIS (40), Map Spreadsheet Columns (42), one import review panel in Import & Export
 # == Delete Manuscript (#423, build 8, CARDMENU) ==
 Modal/DeleteManuscript	38	#423	built	5d: Delete Manuscript (38) stays modal, a destructive confirmation

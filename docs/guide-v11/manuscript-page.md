@@ -17,6 +17,20 @@ The Overview holds the manuscript's title, target journal, stage and revision de
 
 Two topics cover the Overview's other cards: [Journal shortlist](shortlist.md), and [Type, tags and links](type-tags-links.md).
 
+#### DOI & Crossref Metadata
+
+When the work has a DOI, PaperRoute can look it up in Crossref, the public register of DOIs, and bring its details into the manuscript. You choose what to apply, and nothing is saved until you choose the page's **Save**.
+
+1. In the **Manuscript** card, beside **Metadata**, choose **DOI & Crossref Metadata...**. The panel opens in the card, under the button. The **DOI** box holds the manuscript's DOI when it has one. Paste a DOI or a doi.org link.
+2. **What Look Up will send** shows exactly what goes to Crossref: the DOI, with PaperRoute's name, version, and web address. Nothing about you, and nothing else from your library, is sent, and nothing at all is sent before you start.
+3. Choose **Look Up**, or press **Enter** in the box. **Stop**, or **Esc**, ends the lookup, and nothing is changed.
+4. Read **Crossref metadata preview**, then go through **Apply selected**: **DOI**, **Title**, **Journal and publication details**, **Abstract and keywords**, and **Add missing structured authors and affiliations**. Each line shows what Crossref has and what the manuscript has now. The DOI starts checked. Each of the others starts checked only where the manuscript has nothing of its own.
+5. Choose **Apply Selected**. What you checked goes into the manuscript, and the panel closes. Choose **Save** to keep it, or **Discard** to drop it. **Cancel**, or **Esc**, applies nothing.
+
+PaperRoute does not change the manuscript's stage, its shelf, its target journal, or the order of the authors it has. Authors new to your library join it only when you check that line, and only with **Save**.
+
+When the text is not a DOI, the panel says **Please enter a valid DOI, such as 10.1037/amp0001234.** When Crossref has no work for the DOI, it says **Crossref did not find a work for that DOI.** While **Work offline** is on, or when DOI lookup (Crossref) is turned off in Settings, the panel says so and **Look Up** is off. The button itself is off, with the reason under it, while PaperRoute is saving and in a library you can only look at. A panel left open is not an unsaved change: you can leave the page, and what Crossref found waits there until you apply or cancel it, or open another manuscript.
+
 ### Authors
 
 The Authors section lists the manuscript's authors in order. The people come from your reusable list of authors, so you enter each person once.
