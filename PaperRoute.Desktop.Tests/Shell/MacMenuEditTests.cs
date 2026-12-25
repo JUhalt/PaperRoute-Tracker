@@ -4,12 +4,15 @@ using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PaperRoute.Desktop.Help;
+using PaperRoute.Desktop.Insights;
 using PaperRoute.Desktop.Library;
 using PaperRoute.Desktop.Shell;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Input;
+using PaperRoute.Desktop.Tests.Insights;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Help;
+using PaperRoute.ViewModels.Insights;
 using PaperRoute.ViewModels.Keys;
 using PaperRoute.ViewModels.Library;
 using PaperRoute.ViewModels.Shell;
@@ -262,6 +265,55 @@ public sealed class MacMenuEditTests : StorageCheckedTests
         Assert.AreEqual(string.Empty, before, "Away from the table nothing can be copied.");
         Assert.AreEqual("Copy", after);
         Assert.AreEqual(expected, copied);
+    }
+
+    // And with the keyboard on a row of any of Insights' three tables (#433,
+    // build 18, INSIGHTSCOPY).
+    [TestMethod]
+    public void CopyOnAnInsightsRowCopiesTheRow()
+    {
+        MemorySession session = CitationsSurfaces.Own(withOrcid: true, saved: true);
+        session.Library[0].With(Papers.Submission(700));
+        Headless.Run(() =>
+        {
+            MainWindow window = ShowMac(session);
+            try
+            {
+                MacMenuBar bar = window.MenuBar!;
+                Task<bool> go = ((ShellViewModel)window.DataContext!).Navigator.GoAsync(new PageRequest(PageKey.Insights));
+                Assert.IsTrue(BoardWindow.WaitFor(() => go.IsCompleted, s_limit), "Insights did not show.");
+                Dispatcher.UIThread.RunJobs();
+                InsightsView view = window.GetVisualDescendants().OfType<InsightsView>().Single(shown => shown.IsEffectivelyVisible);
+                view.BindCopy([MacMenuBar.CopyGesture]);
+                var page = (InsightsViewModel)view.DataContext!;
+                foreach ((int index, string name, InsightsTable table) in new[]
+                {
+                    (InsightsViewModel.JournalsIndex, "JournalTable", page.Journals),
+                    (InsightsViewModel.RoutesIndex, "RouteTable", page.Routes),
+                    (InsightsViewModel.CitationsIndex, "CitedTable", page.Cited),
+                })
+                {
+                    page.SelectedViewIndex = index;
+                    Dispatcher.UIThread.RunJobs();
+                    SetClipboard(window, "other");
+                    Assert.IsTrue(view.FindControl<ShelfTabStrip>("ViewTabs")!.ContainerFromIndex(index)!.Focus(NavigationMethod.Tab));
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.AreEqual(string.Empty, Edit(bar), "Away from the table nothing can be copied: " + name);
+                    Assert.IsTrue(view.FindControl<ListBox>(name)!.ContainerFromIndex(0)!.Focus(NavigationMethod.Tab));
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.AreEqual("Copy", Edit(bar), name);
+                    Choose(bar, MenuWords.Copy);
+                    BoardWindow.WaitFor(() => Clipboard(window) != "other", s_limit);
+                    Assert.AreEqual(table.Rows[0].CopyText, Clipboard(window), name);
+                }
+
+                return true;
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
     }
 
     // Edit's six items that can be chosen now, by header.

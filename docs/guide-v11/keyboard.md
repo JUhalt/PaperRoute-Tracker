@@ -29,7 +29,7 @@ The numbers on the number pad work too. While the keyboard is in Help, **Ctrl+F*
 - The menu key, or **Shift+F10**, opens the menu of the card, author, deadline, shortlisted journal or tag you are on.
 - On the Board, **Enter** or **Space** on a card's title opens the manuscript.
 - In the tables of the Library and Insights, **Up** and **Down** choose a row, and **Enter** opens it.
-- In the Library's table, **Ctrl+C** (**Command-C** on a Mac) copies the row you are on.
+- In the tables of the Library and Insights, **Ctrl+C** (**Command-C** on a Mac, or **Copy** in the **Edit** menu) copies the row you are on.
 - On a manuscript's page, **Esc** closes the Route that **View Route** opened, and goes back to where you were.
 - In a manuscript's **Authors**, **Alt+Up** and **Alt+Down** (**Option** on a Mac) move the author you are on.
 - In a manuscript's tag box, **Enter**, a comma or a semicolon adds the tag, and **Backspace** in the empty box removes the last one. On a tag, **Delete** removes it.
