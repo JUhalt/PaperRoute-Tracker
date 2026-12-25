@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Reflection;
 using System.Windows.Input;
 using ManuscriptPipeline.Models;
@@ -251,6 +252,22 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
         Assert.IsFalse(frame.HasUnsavedWork);
     }
 
+    // The buttons themselves, which follow what they are told and never ask
+    // again by themselves: each is told when an editor opens and when it is
+    // cancelled, its words too, so none stays on over an editor or off after it.
+    [TestMethod]
+    [DynamicData(nameof(Kinds))]
+    public async Task EveryButtonIsToldOfAnEditorThatOpensAndCloses(string holder, string kind)
+    {
+        SubmissionsTestPage page = await Open();
+        Action<string> check = Listen(page.Frame);
+        Action cancel = OpenEditors.Type(page.Frame, kind);
+        Assert.AreEqual(holder, Name(page.Frame, Joined(page.Frame).Single(item => item.IsOpen())));
+        check("the " + kind + " opened");
+        cancel();
+        Assert.IsFalse(page.Frame.Editors.IsAnyOpen);
+        check("the " + kind + " closed");
+    }
     // A save that could not write keeps the page's edits, and an editor
     // opened after it still stops the next one.
     [TestMethod]
@@ -283,16 +300,20 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
         NewPageShell shell = await NewPageShell.Start(new NewPageSession());
         ManuscriptEditorViewModel frame = await shell.Add();
         AuthorsSection authors = frame.Sections.OfType<AuthorsSection>().Single();
+        Action<string> check = Listen(frame, shell.Overview.TitlePage);
         shell.Overview.TitlePage.OpenCommand.Execute(null);
         shell.Overview.TitlePage.SourceText = "A Study of Rules";
+        check("the title page opened");
         Assert.IsFalse(authors.AddAuthorCommand.CanExecute(null), "Add Author is on over the title page.");
         Assert.AreEqual(PageEditors.FinishOrCancel(OverviewSection.SectionKey), authors.AddHint);
         Assert.IsTrue(frame.ShowSection(AuthorsSection.SectionKey));
         Assert.AreEqual("A Study of Rules", shell.Overview.TitlePage.SourceText);
         shell.Overview.TitlePage.CancelCommand.Execute(null);
+        check("the title page closed");
 
         authors.AddAuthorCommand.Execute(null);
         Assert.IsNotNull(authors.Editor);
+        check("an author's editor opened");
         Assert.IsFalse(shell.Overview.TitlePage.OpenCommand.CanExecute(null), "Paste a Title Page... is on beside an author's editor.");
         Assert.AreEqual(PageEditors.FinishOrCancel(AuthorsSection.SectionKey), shell.Overview.TitlePage.WhyOff);
         Assert.AreEqual(shell.Overview.TitlePage.WhyOff, shell.Overview.TitlePage.OpenHelp);
@@ -307,20 +328,25 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
     {
         SubmissionsTestPage page = await Open();
         PacketsList packets = page.Frame.Sections.OfType<ReadinessSection>().Single().Packets;
+        Action<string> check = Listen(page.Frame);
         PacketWork work = packets.BeginWork()!;
+        check("a packet's files are read");
         Assert.IsFalse(page.Section.RecordCommand.CanExecute(null));
         Assert.AreEqual(PacketTexts.WorkWaits, page.Section.WhyOff);
         Assert.AreEqual(PacketTexts.WorkWaits, packets.GoHint);
         packets.LeaveWork(work);
+        check("the reading ended");
         Assert.IsTrue(page.Section.RecordCommand.CanExecute(null));
 
         packets.ExportPacketCommand.Execute(null);
         await packets.ExportChecked;
         Assert.IsTrue(packets.IsExporting);
+        check("the export opened");
         Assert.IsFalse(page.Overview.Links.AddCommand.CanExecute(null));
         Assert.AreEqual(PageEditors.FinishOrCancelExport(ReadinessTexts.TabTitle), page.Overview.Links.WhyWaits);
         Assert.IsFalse(page.Overview.Links.HasWhyOff, "The standing line under the buttons is for a library that cannot be written.");
         packets.Export!.CancelCommand.Execute(null);
+        check("the export closed");
         Assert.IsTrue(page.Overview.Links.AddCommand.CanExecute(null));
     }
 
@@ -697,6 +723,48 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
             ? (string)(part.GetType().GetProperty(property) ?? throw new AssertFailedException($"{part.GetType().Name} has no {property}.")).GetValue(part)!
             : null;
 
+    // Every command of the page and every line that says why one waits, as a
+    // button bound to it knows them: its value when it was last told. What
+    // comes back fails when one is no longer what its button was told.
+    private static Action<string> Listen(ManuscriptEditorViewModel frame, params object[] more)
+    {
+        var known = new List<(object Part, string At, Func<object?> Now, Func<object?> Told)>();
+        foreach (object part in Parts(frame).Append(frame.Sections.OfType<OverviewSection>().Single().Lookups).Concat(more))
+        {
+            foreach ((string name, ICommand command) in Commands(part))
+            {
+                bool told = command.CanExecute(null);
+                command.CanExecuteChanged += (_, _) => told = command.CanExecute(null);
+                known.Add((part, part.GetType().Name + "." + name, () => command.CanExecute(null), () => told));
+            }
+
+            foreach (PropertyInfo property in part.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(IsReason))
+            {
+                object? said = property.GetValue(part);
+                ((INotifyPropertyChanged)part).PropertyChanged += (_, e) =>
+                {
+                    if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == property.Name)
+                    {
+                        said = property.GetValue(part);
+                    }
+                };
+                known.Add((part, part.GetType().Name + "." + property.Name, () => property.GetValue(part), () => said));
+            }
+        }
+
+        return when =>
+        {
+            List<object> shown = [.. Parts(frame)];
+            string[] untold = [.. known.Where(item => (item.Part is not (AuthorRow or ShortlistRow or LinkRow) || shown.Contains(item.Part)) && !Equals(item.Now(), item.Told())).Select(item => item.At)];
+            Assert.IsEmpty(untold, $"Not told that {when}: " + string.Join(", ", untold));
+        };
+    }
+
+    private static bool IsReason(PropertyInfo property) =>
+        property.GetIndexParameters().Length == 0 &&
+        (property.PropertyType == typeof(string) && (property.Name.StartsWith("Why", StringComparison.Ordinal) || property.Name.EndsWith("Hint", StringComparison.Ordinal) ||
+            property.Name.EndsWith("Tip", StringComparison.Ordinal) || property.Name.EndsWith("Help", StringComparison.Ordinal)) ||
+         property.PropertyType == typeof(bool) && property.Name is "CanAct" or "CanOpenMenu");
     // The open editor's own button: the chooser's, which empties nothing
     // typed, Add Author's while a new row is open, and Edit of the row open.
     private static bool IsOwn(PageEditor editor, object part, string command) =>
