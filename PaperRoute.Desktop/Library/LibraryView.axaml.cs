@@ -108,23 +108,15 @@ public partial class LibraryView : UserControl, IKeyboardReturn
             _page.CopyText = text => WindowClipboard.CopyAsync(this, text);
         }
 
-        BindCopy(Application.Current?.PlatformSettings?.HotkeyConfiguration.Copy ?? []);
+        BindCopy(WindowClipboard.CopyKeys);
         FitColumns();
     }
 
-    // The system's copy keys (Ctrl+C and Ctrl+Insert, Command-C on a Mac)
-    // copy the selected row while the keyboard is in the table, and only
-    // there: the filter box keeps its own copy. They are bindings, so that
-    // Copy in a Mac's Edit menu finds them (MacMenuBar.PageBinding). The
-    // tests give a Mac's key on any system.
-    public void BindCopy(IEnumerable<KeyGesture> gestures)
-    {
-        ManuscriptTable.KeyBindings.Clear();
-        if (_page is { } page)
-        {
-            ManuscriptTable.KeyBindings.AddRange(gestures.Select(gesture => new KeyBinding { Gesture = gesture, Command = page.CopySelectedCommand }));
-        }
-    }
+    // The system's copy keys copy the selected row while the keyboard is in
+    // the table, and the filter box keeps its own copy. The tests give a
+    // Mac's key on any system.
+    public void BindCopy(IEnumerable<KeyGesture> gestures) =>
+        WindowClipboard.BindCopy(ManuscriptTable, gestures, _page?.CopySelectedCommand);
 
     private void OnPagePropertyChanging(object? sender, PropertyChangingEventArgs e)
     {

@@ -74,6 +74,13 @@ public abstract class InsightsRow
 
     public abstract string HelpText { get; }
 
+    // The row as Ctrl+C copies it (#433, build 18, INSIGHTSCOPY): what it
+    // shows in every column, as the Library's row is copied.
+    public string CopyText => LibraryRowViewModel.CopyOf(Texts.Select((_, index) => ShownText(index)));
+
+    // The text the row shows in a column, by its place.
+    protected virtual string ShownText(int index) => Texts[index];
+
     // This row against another by one column, going up or down. A row whose
     // column has an order of its own says it here (Your Citations' FWCI and
     // Percentile keep "Not available" last either way).

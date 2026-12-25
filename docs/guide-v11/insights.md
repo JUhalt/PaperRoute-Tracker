@@ -21,7 +21,7 @@ Each median says how many records it is based on, such as "(of 12)", or "(not re
 
 Every journal you have submitted to, with your submissions there, how many were accepted, how many were asked to revise, how many were rejected after review, how many were desk rejected, the median days to a first decision, the median days in review (leaving out desk rejections), and when you last submitted there. Most-used journals come first.
 
-Choose a column's heading to sort by it, and choose it again to sort the other way. Press **Enter**, or double-click a journal, to see the manuscripts you sent there on **Your Routes**. A line above the list then says "Showing manuscripts sent to ..."; choose **Show all** to see every manuscript again.
+Choose a column's heading to sort by it, and choose it again to sort the other way. Press **Enter**, or double-click a journal, to see the manuscripts you sent there on **Your Routes**. A line above the list then says "Showing manuscripts sent to ..."; choose **Show all** to see every manuscript again. With the keyboard on a row of this table, of **Your Routes**, or of the table on **Your Citations**, press **Ctrl+C** (**Command-C** on a Mac) to copy that row as text, with a tab between the columns, as in the [Library](library.md#copy-a-row).
 
 In a window too narrow for every column, scroll the table sideways, and **Your Routes** the same way: drag the bar at its foot, hold Shift and turn the mouse wheel, move two fingers sideways on a trackpad, or press Left or Right on a row. The headings move with their columns.
 
