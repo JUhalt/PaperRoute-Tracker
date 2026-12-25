@@ -134,12 +134,15 @@ public sealed class ImportSpreadsheetDiskTests : StorageCheckedTests
     // An author file that can no longer be read: 1.0.x's spreadsheet import,
     // which brings no person, went on, and so does this one, which leaves the
     // file as it is. (A library whose author file cannot be read at the start
-    // does not open.)
+    // does not open, and this version's first save backs up the whole library
+    // or saves nothing: it is made here before the file breaks.)
     [TestMethod]
     public void AnUnreadableAuthorFileIsLeftAloneAndTheImportGoesOn()
     {
         using DiskLibrarySession session = Open();
         int count = session.Manuscripts.Count;
+        SaveOutcome first = Task.Run(() => session.SaveAsync(CancellationToken.None)).GetAwaiter().GetResult();
+        Assert.AreEqual(SaveOutcomeKind.Saved, first.Kind, first.Message);
         string? whole = File.Exists(Data("authors.json")) ? File.ReadAllText(Data("authors.json")) : null;
         File.WriteAllText(Data("authors.json"), "{ not an author library");
         string broken = Hash("authors.json");
@@ -188,18 +191,22 @@ public sealed class ImportSpreadsheetDiskTests : StorageCheckedTests
 
         public void Press(System.Windows.Input.ICommand command) => Ui.Do(() => command.Execute(null));
 
-        public void WaitFor(Func<bool> state, string what) => Assert.IsTrue(Ui.RunUntil(state, StageMachineTests.Limit), what);
+        public void WaitFor(Func<bool> state, string what)
+        {
+            bool reached = Ui.RunUntil(state, StageMachineTests.Limit);
+            Assert.IsTrue(reached, what + " The panel says: " + Machine.StatusLine);
+        }
 
         public void RunToReview()
         {
             Press(Machine.RunCommand);
-            WaitFor(() => Machine.Step == StageStep.Review, "The workbook's read did not reach its review: " + Machine.StatusLine);
+            WaitFor(() => Machine.Step == StageStep.Review, "The workbook's read did not reach its review.");
         }
 
         public void Apply()
         {
             Press(Machine.ApplyCommand);
-            WaitFor(() => Closed is not null, "The import did not close its panel: " + Machine.StatusLine);
+            WaitFor(() => Closed is not null, "The import did not close its panel.");
         }
     }
 }
