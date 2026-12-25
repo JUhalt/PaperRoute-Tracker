@@ -24,6 +24,9 @@ internal static class LetterText
         ThirdComment + "\r\n\r\n" +
         "Sincerely,\r\nRiley Placeholder, Editor";
 
+    // A starting point for a reply, with a place left open.
+    public const string StartingPoint = "We thank the reviewer for this helpful comment.\n\nWe have [describe the change] on [page and line].";
+
     // Three comments of the letter, one it does not have, and a repeat.
     public const string Answer = """
         {"decision":"major_revision",

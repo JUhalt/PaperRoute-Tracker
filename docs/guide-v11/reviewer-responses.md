@@ -28,7 +28,7 @@ Choose **Save Comment**, or press **Enter** in a one-line field. PaperRoute chec
 
 While the comment editor is open, the submission list, the tabs and the section's other editors wait, so nothing you typed is lost.
 
-With the optional AI assistant on, **Add from Letter...** beside **Add Comment...** proposes comments from a decision letter you paste, for a decision you recorded already; [AI assistant](assistant.md#read-a-decision-letter) says how, and what is sent.
+With the optional AI assistant on, **Add from Letter...** beside **Add Comment...** proposes comments from a decision letter you paste, for a decision you recorded already; [AI assistant](assistant.md#read-a-decision-letter) says how, and what is sent. In the comment's editor, **Suggest a Starting Point...** drafts a first reply for you to rewrite; it works inside the editor, so it does not wait for it: see [Suggest a starting point](assistant.md#suggest-a-starting-point).
 
 ### Remove and reorder
 

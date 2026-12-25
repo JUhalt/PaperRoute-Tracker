@@ -70,10 +70,24 @@ On **Reviewer Responses**, choose **Add from Letter...** beside **Add Comment...
 - After reading, choose the **Editorial decision** the comments belong to; an only one is chosen for you. The decision itself is not changed.
 - **Add Comments** adds the checked comments to the list, all or none, and shows the first of them under **All statuses**. If PaperRoute cannot add them, it says why, and your changes stay.
 
+### Suggest a starting point
+
+The assistant can draft a first reply to one reviewer comment, for you to rewrite. On **Reviewer Responses**, open the comment with **Edit...**, or start one with **Add Comment...**, and choose **Suggest a Starting Point...** under **Response draft for the journal**. The comment, or your planned action, must have text.
+
+1. The panel opens and asks the assistant at once. **Before Sending** shows the exact text first when it asks. If you chose not to be asked again, or the model runs on this computer, the text goes when you press the button, and **What was sent** shows it with the answer.
+2. Rewrite the suggestion in **AI suggestion to edit**. Words in square brackets, such as [describe the change], are places the assistant left for you. **Enter** is a new line there, and **Esc** takes back what you just typed.
+3. Choose **Use as Draft**. If the response has text already, choose **Add Below** to keep it with the suggestion under it, or **Replace Draft** to put the suggestion in its place. Text you typed in the response while the panel was open is kept above the suggestion, unless you choose **Replace Draft**.
+4. The keyboard goes to the response, at the beginning of the suggestion, and a line under it says that the reply began as an AI suggestion. Edit it as you like.
+5. Choose **Save Comment**, and then the page's **Save**. **Cancel** in the comment's editor, or **Discard**, drops it.
+
+**Try Again** asks for another suggestion, with the comment as it is now. **Cancel**, or **Esc**, closes the panel and leaves the response as it was; so does closing the comment's editor.
+
+Only the **Reviewer**, the comment and the planned action are sent. Your draft response, the location and your working notes are not.
+
 <!-- == end of ASSISTLETTERS == -->
 
 ### What is never sent
 
-Only the text you see in **What will be sent** goes, and it goes only to the service you chose. PaperRoute adds nothing from your library to it: not your notes, your files, author names, or anything else you did not put there. The text itself can name people: a decision letter often names you, the editor and your manuscript, and it goes as you paste it. Take out anything you do not want to send first. For author instructions, that includes the journal's own record: not its name, not its notes, and not the requirements you already have.
+Only the text you see in **What will be sent** goes, and it goes only to the service you chose. That is the text you pasted or, for a starting point, the comment's reviewer, comment and planned action. PaperRoute adds nothing else from your library to it: not your files, your author list, your working notes, or your draft. **Add from Letter...** starts with the notes of the submission's only decision in its box, and what you leave in the box is sent. The text itself can name people: a decision letter often names you, the editor and your manuscript, and it goes as you paste it. Take out anything you do not want to send first. For author instructions, that includes the journal's own record: not its name, not its notes, and not the requirements you already have.
 
 Your key goes only to its own service, with the request. PaperRoute never shows it, and it is not in the text that is sent, in backups, in exports, or in Diagnostics.

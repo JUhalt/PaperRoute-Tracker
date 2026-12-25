@@ -10,6 +10,7 @@ public enum ResponseEditorFocus
     Round,
     Reviewer,
     Comment,
+    Response,
     Save,
 }
 
@@ -25,8 +26,8 @@ public enum ResponseEditorFocus
 // entered, never inferred from the order of decisions. Nothing reaches the
 // working copy until Save Comment, as today's OK; Cancel drops what was
 // typed. Typed values that differ from what it opened with are the
-// section's pending input. Suggest a Starting Point (the assistant's) comes
-// with #422.
+// section's pending input. Suggest a Starting Point (the assistant's) is in
+// ResponseEditor.StartingPoint.cs (#422).
 public sealed partial class ResponseEditor : ObservableObject
 {
     private readonly ReviewerResponsesList _host;
@@ -220,6 +221,14 @@ public sealed partial class ResponseEditor : ObservableObject
         draft.ResponseText = ResponseText ?? string.Empty;
         draft.ManuscriptLocation = ManuscriptLocation ?? string.Empty;
         draft.Notes = Notes ?? string.Empty;
+
+        // Where the response began: a starting point used now, else the one
+        // it already had; none once the response is empty (:321-324).
+        if (_pendingSuggestion is not null)
+        {
+            draft.ResponseSuggestion = _pendingSuggestion;
+        }
+
         if (string.IsNullOrWhiteSpace(draft.ResponseText))
         {
             draft.ResponseSuggestion = null;

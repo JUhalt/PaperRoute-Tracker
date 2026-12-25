@@ -36,6 +36,7 @@ internal sealed class AssistantTestPage : IDisposable
         Online.CurrentAssistant = isOn ? FakeOnlineServices.Claude : null;
         Use(Decisions.Letter);
         Use(Responses.Letter);
+        Use(Responses.StartingPoint);
     }
 
     public InterfaceThread Ui { get; } = new();

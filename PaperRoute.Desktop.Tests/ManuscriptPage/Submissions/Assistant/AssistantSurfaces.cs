@@ -24,9 +24,11 @@ namespace PaperRoute.Desktop.Tests.ManuscriptPage.Submissions.Assistant;
 // them (#422, build 7, ASSISTLETTERS), at the example's first Pipeline
 // manuscript whose latest submission has reviewer comments: Read Decision
 // Letter before Read Letter, with the letter's proposals, and in its decision
-// step; and Add from Letter with its proposals. The assistant is a server at an address of the documentation's own
-// that needs no key, and the test's own assistant answers for it: no key
-// store is read, nothing is sent and nothing is saved.
+// step; Add from Letter with its proposals; and Suggest a Starting Point in
+// the comment editor, before it sends and with its suggestion. The assistant
+// is a server at an address of the documentation's own that needs no key, and
+// the test's own assistant answers for it: no key store is read, nothing is
+// sent and nothing is saved.
 internal static class AssistantSurfaces
 {
     // The whole of a review: what was read, the rows, the row edited.
@@ -67,6 +69,34 @@ internal static class AssistantSurfaces
         return View(page);
     }
 
+    // Suggest a Starting Point, before it sends.
+    public static ManuscriptPageView StartingPointAsks(ILibrarySession? session) => View(Suggested(session).Page);
+
+    // With its suggestion, over a response there is already.
+    public static ManuscriptPageView StartingPointReview(ILibrarySession? session)
+    {
+        (ManuscriptEditorViewModel page, SubmissionsSection section) = Suggested(session);
+        Send(section.Responses.StartingPoint, "Stage/SuggestStartingPoint");
+        return View(page);
+    }
+
+    private static (ManuscriptEditorViewModel Page, SubmissionsSection Section) Suggested(ILibrarySession? session)
+    {
+        (ManuscriptEditorViewModel page, SubmissionsSection section) = Open(session);
+        section.DetailTab = SubmissionsSection.ResponsesTab;
+        section.Responses.StartingPoint.Source = () => Answering(LetterText.StartingPoint);
+        section.Responses.EditCommand.Execute(null);
+        if (section.Responses.Editor is not { } editor)
+        {
+            throw new InvalidOperationException("Stage/SuggestStartingPoint: the comment editor did not open: " + section.Responses.WhyOff);
+        }
+
+        editor.ResponseText = "We thank the reviewer for this comment.";
+        editor.SuggestStartingPointCommand.Execute(null);
+        AskedFirst(section.Responses.StartingPoint, "Stage/SuggestStartingPoint");
+        return (page, section);
+    }
+
     private static (ManuscriptEditorViewModel Page, SubmissionsSection Section) Reviewed(ILibrarySession? session)
     {
         (ManuscriptEditorViewModel page, SubmissionsSection section) = Open(session);
@@ -90,13 +120,23 @@ internal static class AssistantSurfaces
     // Run to the review, answering Before Sending with Send.
     private static void Run(AssistantPlace place, string surface)
     {
-        StageViewModel panel = place.Panel!;
-        panel.RunCommand.Execute(null);
+        place.Panel!.RunCommand.Execute(null);
+        AskedFirst(place, surface);
+        Send(place, surface);
+    }
+
+    private static void AskedFirst(AssistantPlace place, string surface)
+    {
+        StageViewModel panel = place.Panel ?? throw new InvalidOperationException(surface + ": the panel did not open.");
         if (!BoardWindow.WaitFor(() => panel.Step == StageStep.Consent, StageMachineTests.Limit))
         {
             throw new InvalidOperationException(surface + ": the panel does not ask before it sends: " + panel.StatusLine);
         }
+    }
 
+    private static void Send(AssistantPlace place, string surface)
+    {
+        StageViewModel panel = place.Panel!;
         panel.SendCommand.Execute(null);
         if (!BoardWindow.WaitFor(() => panel.Step == StageStep.Review, StageMachineTests.Limit))
         {

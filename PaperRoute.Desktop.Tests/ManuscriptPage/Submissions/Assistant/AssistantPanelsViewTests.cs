@@ -233,6 +233,98 @@ public sealed class AssistantPanelsViewTests : KeyStoreDoubleTests
             saved.ReviewerResponses.Skip(comments).Select(item => (item.DecisionId, item.RevisionRoundNumber, item.CommentText)).ToArray());
     }
 
+    // Suggest a Starting Point, by keyboard, under a response begun already.
+    [TestMethod]
+    public void AStartingPointByKeyboardToTheDisk()
+    {
+        Store().Save(ProtectedKeyStore.Anthropic, MadeUpKeys.Claude);
+        var web = new FakeAssistantServer { Answer = () => FakeAssistantServer.Claude(LetterText.StartingPoint) };
+        OnlineAccess.InnerHandlerFactory = () => web;
+        const string started = "We agree.";
+        string kept = started + Environment.NewLine + Environment.NewLine;
+        const string used = "We thank the reviewer. We added Table 2.";
+        Guid paper;
+        Guid submission;
+        ReviewerResponseItem item;
+        using (DiskLibrarySession session = OpenWith(on: true))
+        {
+            Manuscript record = ResponsesSurfaces.WithComments(session);
+            JournalSubmission latest = ResponsesSurfaces.Latest(record);
+            (paper, submission, item) = (record.Id, latest.Id, latest.ReviewerResponses[0]);
+            Headless.Run(() =>
+            {
+                using PageWindow window = Show(session, paper);
+                var section = (SubmissionsSection)window.Page.SelectedSection!;
+                section.DetailTab = SubmissionsSection.ResponsesTab;
+                Settle();
+                Press(window, window.Part<Button>("EditResponseButton"));
+                TextBox field = window.Part<TextBox>("ResponseDraftBox");
+                field.Text = started;
+                window.Part<TextBox>("ResponseNotesBox").Text = "A private note.";
+                Button button = window.Part<Button>("SuggestButton");
+                Assert.AreEqual("Suggest a Starting Point...", button.Content);
+                Assert.Contains("only the reviewer, comment, and planned action to Claude at api.anthropic.com", AutomationProperties.GetHelpText(button)!);
+                Press(window, button);
+                StageViewModel model = section.Responses.StartingPoint.Panel ?? throw new AssertFailedException("The panel did not open.");
+                StagePanel panel = window.Part<AssistantPanel>("StartingPointPanel").Stage;
+                Wait(model, StageStep.Consent);
+                Assert.IsEmpty(web.Requests, "Something was sent before Send.");
+                Assert.AreSame(panel.FindControl<Button>("CancelSendButton"), window.Focused, $"The keyboard is on {window.Focused}, not on Cancel.");
+                string shown = Shown<TextBox>(panel, "ConsentBox").Text!;
+                Assert.IsFalse(shown.Contains("A private note.", StringComparison.Ordinal) || shown.Contains(started, StringComparison.Ordinal), "The notes or the draft would be sent.");
+                Picture(window, "startingpoint-asks");
+                window.Press(Key.Escape);
+                Settle();
+                Assert.AreEqual((StageStep.Input, "Nothing was sent."), (model.Step, model.StatusLine));
+                Assert.IsNotNull(section.Responses.Editor, "Esc in the panel cancelled the comment.");
+                Press(window, Shown<Button>(panel, "RunButton"));
+                Wait(model, StageStep.Consent);
+                Press(window, Shown<Button>(panel, "SendButton"));
+                Wait(model, StageStep.Review);
+                (string address, string body, string key) = web.Requests.Single();
+                Assert.AreEqual(("POST https://api.anthropic.com/v1/messages", MadeUpKeys.Claude), (address, key));
+                AssertSentIsShown(shown, body, item.CommentText.ReplaceLineEndings("\n"));
+
+                // The caret is at the suggestion's beginning; Enter is a new
+                // line and Esc takes back what was typed, and neither saves,
+                // cancels or uses anything.
+                TextBox box = Shown<TextBox>(panel, "StartingPointBox");
+                Assert.AreSame(box, window.Focused, $"The keyboard is on {window.Focused}, not in the suggestion.");
+                Assert.AreEqual(("AI suggestion to edit", 0), (AutomationProperties.GetName(box), box.CaretIndex));
+                string suggested = box.Text!;
+                window.Press(Key.Enter);
+                Settle();
+                Assert.AreEqual(Environment.NewLine + suggested, box.Text);
+                window.Press(Key.Escape);
+                Settle();
+                Assert.AreEqual((suggested, StageStep.Review), (box.Text, model.Step));
+                Assert.AreEqual(started, field.Text);
+                box.Text = used;
+                Picture(window, "startingpoint-review");
+                Assert.IsFalse(Everything(window).Contains(MadeUpKeys.Claude, StringComparison.Ordinal), "The key shows.");
+                Assert.AreEqual("Replace Draft", Shown<Button>(panel, "ApplyButton").Content);
+                Press(window, panel.GetVisualDescendants().OfType<Button>().Single(action => action.IsEffectivelyVisible && action.Content as string == "Add Below"));
+                Assert.IsTrue(BoardWindow.WaitFor(() => !model.IsOpen, StageMachineTests.Limit), model.StatusLine);
+                Settle();
+                Settle();
+                Assert.AreSame(field, window.Focused, $"The keyboard is on {window.Focused}, not in the response.");
+                Assert.AreEqual((kept + used, kept.Length), (field.Text, field.CaretIndex));
+                Assert.Contains("Claude", window.Part<TextBlock>("ResponseOriginLine").Text!);
+                Picture(window, "startingpoint-used");
+                Press(window, window.Part<Button>("ResponseSave"));
+                Assert.IsNull(section.Responses.Editor);
+                window.Click(window.Part<Button>("Save"));
+                window.WaitForSave();
+                Settle();
+                return true;
+            });
+        }
+
+        ReviewerResponseItem saved = ReadBack(paper, submission).ReviewerResponses.Single(response => response.Id == item.Id);
+        Assert.AreEqual((kept + used).ReplaceLineEndings("\n"), saved.ResponseText.ReplaceLineEndings("\n"));
+        Assert.AreEqual(("draft-response", "Claude", "claude-opus-5-5"), (saved.ResponseSuggestion.Feature, saved.ResponseSuggestion.Provider, saved.ResponseSuggestion.Model));
+    }
+
     [TestMethod]
     public void EscGoesBackAStepAtATimeAndToTheButton()
     {
@@ -282,6 +374,9 @@ public sealed class AssistantPanelsViewTests : KeyStoreDoubleTests
             Settle();
             Assert.IsTrue(window.Part<Button>("AddResponseButton").IsEffectivelyVisible);
             Assert.IsFalse(window.Part<Button>("AddFromLetterButton").IsEffectivelyVisible);
+            Press(window, window.Part<Button>("AddResponseButton"));
+            Assert.IsTrue(window.Part<TextBox>("ResponseDraftBox").IsEffectivelyVisible);
+            Assert.IsFalse(window.Part<StackPanel>("SuggestRow").IsEffectivelyVisible || window.Part<TextBlock>("ResponseOriginLine").IsEffectivelyVisible);
             Assert.IsFalse(BoardWindow.ShownText(window.View).Contains("assistant", StringComparison.OrdinalIgnoreCase));
             return true;
         });
@@ -317,6 +412,8 @@ public sealed class AssistantPanelsViewTests : KeyStoreDoubleTests
         ("letter-review", AssistantSurfaces.LetterReview),
         ("letter-decision", AssistantSurfaces.LetterDecision),
         ("letter-recorded", AssistantSurfaces.LetterRecorded),
+        ("startingpoint-asks", AssistantSurfaces.StartingPointAsks),
+        ("startingpoint-review", AssistantSurfaces.StartingPointReview),
     ];
 
     private static List<string> WrongIn(Control part, Window window, string state)

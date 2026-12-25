@@ -48,6 +48,16 @@ public sealed partial class ReviewerResponsesList
 
     internal AssistantPlace? LetterIfMade => _letter;
 
+    // Suggest a Starting Point's panel, in the open comment editor
+    // (ResponseEditor.StartingPoint.cs); it goes with that editor.
+    public const string StartingPointOpener = "Manuscript.Responses.SuggestStartingPoint";
+
+    private AssistantPlace? _startingPoint;
+
+    public AssistantPlace StartingPoint => _startingPoint ??= new AssistantPlace(_frame, StartingPointOpener, () => Editor?.NotifyStartingPoint());
+
+    internal AssistantPlace? StartingPointIfMade => _startingPoint;
+
     [RelayCommand(CanExecute = nameof(CanAddFromLetter))]
     private void AddFromLetter()
     {

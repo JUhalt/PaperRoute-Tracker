@@ -21,6 +21,10 @@ internal static partial class LetterWords
         return line.Length <= LongestLine ? line : line[..LongestLine] + "…";
     }
 
+    // Each line end as this system writes it, as a text box's own
+    // (AssistantDraftForm.TextBoxText).
+    public static string OwnLines(string? value) => LineEnds().Replace(value ?? string.Empty, Environment.NewLine);
+
     public static string Quoted(string? value) => "“" + Collapse(value) + "”";
 
     public static string DateText(DateTime value) => value.ToString("MMM d, yyyy", CultureInfo.CurrentCulture);
@@ -28,6 +32,9 @@ internal static partial class LetterWords
     // "Stated in the letter" reads as "(stated in the letter)".
     public static string LowerFirst(string value) =>
         string.IsNullOrEmpty(value) || !char.IsUpper(value[0]) ? value : char.ToLower(value[0], CultureInfo.CurrentCulture) + value[1..];
+
+    [GeneratedRegex(@"\r\n|\r|\n")]
+    private static partial Regex LineEnds();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();

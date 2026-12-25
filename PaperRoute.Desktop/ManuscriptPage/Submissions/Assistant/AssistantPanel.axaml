@@ -10,7 +10,8 @@
     build 7, ASSISTLETTERS): the one Stage panel, with the data templates of
     those panels' own parts. Read Decision Letter (DecisionLetterForm.vb)
     brings its box to paste in, what it read above the comments, and the
-    selected comment over the letter.
+    selected comment over the letter; Suggest a Starting Point
+    (AssistantDraftForm.vb) brings its suggestion to edit.
   -->
   <UserControl.DataTemplates>
     <DataTemplate DataType="adapters:DecisionLetterInput">
@@ -21,6 +22,9 @@
     </DataTemplate>
     <DataTemplate DataType="adapters:ProposedComment">
       <stage:ProposedCommentView />
+    </DataTemplate>
+    <DataTemplate DataType="adapters:StartingPointDraft">
+      <stage:StartingPointView />
     </DataTemplate>
   </UserControl.DataTemplates>
 

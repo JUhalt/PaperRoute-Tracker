@@ -6,6 +6,7 @@ using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.ManuscriptPage.Lookups;
 using PaperRoute.Desktop.Tests.ManuscriptPage.NewManuscript;
 using PaperRoute.Desktop.Tests.ManuscriptPage.Submissions;
+using PaperRoute.Desktop.Tests.ManuscriptPage.Submissions.Assistant;
 using PaperRoute.Desktop.Tests.Stage;
 using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.ManuscriptPage.Authors;
@@ -21,6 +22,7 @@ using PaperRoute.ViewModels.ManuscriptPage.Submissions.Responses;
 using PaperRoute.ViewModels.ManuscriptPage.Versions;
 using PaperRoute.ViewModels.Shared;
 using PaperRoute.ViewModels.Shell;
+using PaperRoute.ViewModels.Stage;
 
 namespace PaperRoute.Desktop.Tests.ManuscriptPage;
 
@@ -381,6 +383,28 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
         page.Do(() => OpenEditors.Type(page.Frame, "decision"));
         Assert.IsFalse(page.Lookups.OpenFindJournalsCommand.CanExecute(null));
         Assert.AreEqual(PageEditors.FinishOrCancel(SubmissionsSection.SectionKey), page.Lookups.FindJournalsHelp);
+    }
+
+    // Suggest a Starting Point (#422, ASSISTLETTERS) is a command of the open
+    // comment editor, as its Save Comment and Cancel are: it writes only into
+    // that editor's own response field, so the editor's rule, which holds every
+    // other command of the page off, does not hold it.
+    [TestMethod]
+    public void SuggestAStartingPointWorksInsideTheOpenEditor()
+    {
+        using AssistantTestPage page = AssistantTestPage.Open(OpenEditors.Paper());
+        page.Answers("We thank the reviewer.");
+        page.Do(() => OpenEditors.Type(page.Frame, "reviewer comment"));
+        ResponseEditor editor = page.Responses.Editor!;
+        page.Do(() => editor.CommentText = "Typed.");
+        Assert.IsFalse(page.Responses.AddFromLetterCommand.CanExecute(null) || page.Decisions.ReadLetterCommand.CanExecute(null), "A letter is read beside an open editor.");
+        page.Press(editor.SuggestStartingPointCommand);
+        StageViewModel panel = AssistantTestPage.PanelOf(page.Responses.StartingPoint);
+        page.WaitFor(() => panel.Step == StageStep.Review, "The run did not reach its review: " + panel.StatusLine);
+        page.Apply(panel);
+        Assert.AreSame(editor, page.Responses.Editor);
+        Assert.EndsWith("We thank the reviewer.", editor.ResponseText);
+        Assert.IsTrue(page.Frame.Editors.IsAnyOpen);
     }
 
     // The Authors section's own rows: Add Author and another row's Edit

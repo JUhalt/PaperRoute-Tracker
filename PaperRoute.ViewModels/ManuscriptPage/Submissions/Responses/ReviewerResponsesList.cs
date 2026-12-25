@@ -191,6 +191,7 @@ public sealed partial class ReviewerResponsesList : ObservableObject
             ResponseEditor? old = _editor;
             if (SetProperty(ref _editor, value))
             {
+                _startingPoint?.Abandon();
                 if (old is not null)
                 {
                     old.PropertyChanged -= OnEditorChanged;
