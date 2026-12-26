@@ -93,10 +93,11 @@ internal sealed class FakeAssistantServer : HttpMessageHandler
         }
     }
 
-    // An answer of Claude's Messages API.
-    public static HttpResponseMessage Claude(string text) => Json(
+    // An answer of Claude's Messages API; "max_tokens" says that it stopped at
+    // its length limit.
+    public static HttpResponseMessage Claude(string text, string stopReason = "end_turn") => Json(
         """{"id":"msg_test","type":"message","role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":""" + JsonSerializer.Serialize(text) +
-        """}],"stop_reason":"end_turn","stop_sequence":null,"usage":{"input_tokens":10,"output_tokens":5}}""");
+        """}],"stop_reason":""" + JsonSerializer.Serialize(stopReason) + ""","stop_sequence":null,"usage":{"input_tokens":10,"output_tokens":5}}""");
 
     public static HttpResponseMessage Json(string body, HttpStatusCode status = HttpStatusCode.OK) =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };

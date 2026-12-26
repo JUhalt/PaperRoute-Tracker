@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using Avalonia;
@@ -357,6 +358,55 @@ public sealed class AssistantPanelsViewTests : KeyStoreDoubleTests
             Settle();
             Assert.IsFalse(section.Decisions.Letter.IsOpen || window.Page.HasUnsavedWork);
             Assert.AreSame(button, window.Focused, $"The keyboard is on {window.Focused}, not back on the button.");
+            return true;
+        });
+    }
+
+    // A letter too long to send cannot be read, and the panel says why. The
+    // service refuses the next one: its own reason shows, it is asked once,
+    // and the letter stays to try again. Its answer to that stops at its
+    // length limit, and the review says that comments may be missing.
+    [TestMethod]
+    public void TheServicesOwnReasonAndACutAnswerShowInThePanel()
+    {
+        Store().Save(ProtectedKeyStore.Anthropic, MadeUpKeys.Claude);
+        var web = new FakeAssistantServer
+        {
+            Answer = () => FakeAssistantServer.Json("""{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low"}}""", HttpStatusCode.BadRequest),
+        };
+        OnlineAccess.InnerHandlerFactory = () => web;
+        using DiskLibrarySession session = OpenWith(on: true);
+        Headless.Run(() =>
+        {
+            using PageWindow window = Show(session, ResponsesSurfaces.WithComments(session).Id);
+            var section = (SubmissionsSection)window.Page.SelectedSection!;
+            Press(window, window.Part<Button>("ReadLetterButton"));
+            StageViewModel model = section.Decisions.Letter.Panel!;
+            StagePanel panel = window.Part<AssistantPanel>("LetterPanel").Stage;
+            TextBox paste = Shown<TextBox>(panel, "LetterBox");
+            paste.Text = string.Join(' ', Enumerable.Repeat("comment", 7600));
+            Settle();
+            Assert.IsFalse(Shown<Button>(panel, "RunButton").IsEffectivelyEnabled, "A letter that is too long can be sent.");
+            Assert.Contains(DecisionLetterInput.TooLong, BoardWindow.ShownText(panel));
+
+            paste.Text = LetterText.Letter;
+            Settle();
+            Assert.IsFalse(BoardWindow.ShownText(panel).Contains(DecisionLetterInput.TooLong, StringComparison.Ordinal));
+            Press(window, Shown<Button>(panel, "RunButton"));
+            Wait(model, StageStep.Consent);
+            Press(window, Shown<Button>(panel, "SendButton"));
+            Wait(model, StageStep.Input);
+            Assert.AreEqual("Claude couldn't accept the request (HTTP 400). It said: Your credit balance is too low. Nothing was changed.", Shown<TextBlock>(panel, "StageStatus").Text);
+            Assert.HasCount(1, web.Requests, "A refused letter was sent again.");
+            Assert.AreEqual(LetterText.Letter, Shown<TextBox>(panel, "LetterBox").Text);
+
+            web.Answer = () => FakeAssistantServer.Claude(LetterText.Answer, "max_tokens");
+            Press(window, Shown<Button>(panel, "RunButton"));
+            Wait(model, StageStep.Consent);
+            Press(window, Shown<Button>(panel, "SendButton"));
+            Wait(model, StageStep.Review);
+            Assert.AreEqual("The answer was cut short, so some comments may be missing.", Shown<TextBlock>(panel, "LetterCutShort").Text);
+            Assert.HasCount(4, model.Review!.Rows);
             return true;
         });
     }
