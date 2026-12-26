@@ -3,6 +3,7 @@
         xmlns:vm="using:PaperRoute.ViewModels"
         xmlns:local="using:PaperRoute.Desktop"
         xmlns:shell="using:PaperRoute.Desktop.Shell"
+        xmlns:shared="using:PaperRoute.Desktop.Shared"
         x:Class="PaperRoute.Desktop.MainWindow"
         x:DataType="vm:ShellViewModel"
         Title="{Binding WindowTitle, FallbackValue='PaperRoute Tracker'}"
@@ -134,6 +135,9 @@
 
     <!-- The notice strip under the page (shell design B11): the notices that stay, then the status line (Form1.vb:42-43, 647-664), read out as they change, without taking focus. -->
     <shell:NoticeStripView x:Name="NoticeStrip" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2" DataContext="{Binding NoticeStrip}" />
+
+    <!-- What the window says to a screen reader without moving the keyboard: lines that come to show, notices, the page that opened (#442; Shared/WindowVoice.cs). It draws nothing. -->
+    <shared:WindowVoice x:Name="Voice" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Bottom" AutomationProperties.AutomationId="Voice" />
 
   </Grid>
 </Window>

@@ -290,6 +290,11 @@ public sealed partial class ManuscriptEditorViewModel : ObservableObject, IPageG
 
     public string Title => PageTitle;
 
+    // Which manuscript opened: the keyboard lands on a tab, which is named
+    // the same for every manuscript (#442).
+    public string OpenedText => HeaderTitle.Length > 0 ? PageTitle + ": " + HeaderTitle
+        : IsNewManuscript ? NewManuscriptTitle : Title;
+
     // The working copy holds the shown record and it can be edited. False
     // before the first Open and in the missing and error states; the view
     // switches between the editor and those states on it.

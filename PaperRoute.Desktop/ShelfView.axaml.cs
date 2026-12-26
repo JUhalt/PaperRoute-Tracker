@@ -67,6 +67,11 @@ public partial class ShelfView : UserControl
     // seen (FILING).
     private int _keyboardPlace = -1;
 
+    // The card whose button had the keyboard and went off with it, as the
+    // filing panel's Move does while the library is saved: the keyboard is on
+    // nothing then, but it was this card's (#442).
+    private CardViewModel? _keyboardWentOff;
+
     public ShelfView()
     {
         InitializeComponent();
@@ -78,6 +83,7 @@ public partial class ShelfView : UserControl
         AddHandler(KeyDownEvent, OnCardTabDown, RoutingStrategies.Tunnel);
         AddHandler(GettingFocusEvent, OnGettingFocus, RoutingStrategies.Bubble);
         AddHandler(GotFocusEvent, OnGotFocus, RoutingStrategies.Bubble);
+        AddHandler(LostFocusEvent, OnLostFocus, RoutingStrategies.Bubble);
     }
 
     // Where an arrow key, Home or End goes from the card at index in a shelf
@@ -286,7 +292,7 @@ public partial class ShelfView : UserControl
     // as it now is. Nothing to do while no card of the shelf has the keyboard.
     private void OnCardsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (_shelf is not { } shelf || KeyboardCard() is not { } card)
+        if (_shelf is not { } shelf || (KeyboardCard() ?? CardThatWentOff()) is not { } card)
         {
             return;
         }
@@ -310,6 +316,15 @@ public partial class ShelfView : UserControl
     // The card of this shelf whose view holds the keyboard, if any.
     private CardViewModel? KeyboardCard() =>
         CardOf(_topLevel?.FocusManager?.GetFocusedElement())?.DataContext as CardViewModel;
+
+    private void OnLostFocus(object? sender, FocusChangedEventArgs e) =>
+        _keyboardWentOff = e.NewFocusedElement is null or TopLevel && e.Source is InputElement { IsEffectivelyEnabled: false }
+            ? CardOf(e.Source)?.DataContext as CardViewModel
+            : null;
+
+    // That card, while the keyboard is still on nothing.
+    private CardViewModel? CardThatWentOff() =>
+        _topLevel?.FocusManager?.GetFocusedElement() is null or TopLevel ? _keyboardWentOff : null;
 
     // The card holding the keyboard left the shelf at place: once the rows
     // are laid out, and if the keyboard has not gone elsewhere meanwhile,

@@ -25,6 +25,16 @@ internal static class StoppedSave
         }
 
         view.UpdateLayout();
+        if (target.IsKeyboardFocusWithin && WindowVoice.For(view) is { } voice)
+        {
+            // The keyboard is there already, so a screen reader would hear
+            // nothing of a second refusal (#442).
+            foreach (TextBlock line in Shown(view, lines))
+            {
+                voice.SayAgain(line);
+            }
+        }
+
         target.Focus(NavigationMethod.Tab);
         Bring(view, target, lines);
 
@@ -42,13 +52,17 @@ internal static class StoppedSave
             DispatcherPriority.Background);
     }
 
+    private static IEnumerable<TextBlock> Shown(Control view, string[] lines) =>
+        view.GetVisualDescendants().OfType<TextBlock>()
+            .Where(line => line.Name is { } name && lines.Contains(name, StringComparer.Ordinal) && line.IsEffectivelyVisible);
+
     private static void Bring(Control view, Control target, string[] lines)
     {
         var area = new Rect(target.Bounds.Size);
         double room = target.FindAncestorOfType<ScrollContentPresenter>()?.Bounds.Height ?? double.PositiveInfinity;
-        foreach (TextBlock line in view.GetVisualDescendants().OfType<TextBlock>())
+        foreach (TextBlock line in Shown(view, lines))
         {
-            if (line.Name is { } name && lines.Contains(name, StringComparer.Ordinal) && line.IsEffectivelyVisible && line.TranslatePoint(default, target) is { } at)
+            if (line.TranslatePoint(default, target) is { } at)
             {
                 Rect both = area.Union(new Rect(at, line.Bounds.Size));
                 area = both.Height <= room ? both : area;

@@ -107,6 +107,14 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
     [NotifyPropertyChangedFor(nameof(HasEmptyMessage))]
     private string _emptyMessage = string.Empty;
 
+    // What the last change of the filter left, for a screen reader (#442):
+    // "3 of 25 manuscripts.", or the empty line. Empty after any other fill.
+    [ObservableProperty]
+    private string _filterAnnouncement = string.Empty;
+
+    // The filter was changed and no fill has shown it yet.
+    private bool _filterChanged;
+
     // A fill was asked for while library work ran; the LibraryChanged after
     // the work fills the table.
     [ObservableProperty]
@@ -301,6 +309,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
     {
         if (!_resetting)
         {
+            _filterChanged = true;
             _filterWait.Restart(FilterDelay, Fill);
         }
     }
@@ -341,6 +350,7 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
         }
 
         _filterWait.Stop();
+        _filterChanged = false;
         _resetting = true;
         try
         {
@@ -414,6 +424,11 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
             : library.Count == 0
                 ? NoManuscriptsText
                 : "No manuscripts match \"" + filter + "\".";
+        FilterAnnouncement = !_filterChanged ? string.Empty
+            : rows.Count == 0 ? EmptyMessage
+            : filter.Length == 0 ? "Filter cleared. " + Manuscripts(library.Count) + "."
+            : Count(rows.Count) + " of " + Manuscripts(library.Count) + ".";
+        _filterChanged = false;
         FillCount++;
     }
 
@@ -440,6 +455,8 @@ public sealed partial class LibraryViewModel : ObservableObject, IPage, ISavingP
 
         OnPropertyChanged(nameof(SortColumn));
     }
+
+    private static string Manuscripts(int count) => Count(count) + (count == 1 ? " manuscript" : " manuscripts");
 
     // The tab's count, as Integer.ToString writes it (:1543, 1824).
     private static string Count(int count) => count.ToString(CultureInfo.CurrentCulture);

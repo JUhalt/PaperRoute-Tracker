@@ -61,4 +61,8 @@ public sealed record StandingNotice
     public NoticeKind Kind { get; }
 
     public IReadOnlyList<NoticeAction> Actions { get; }
+
+    // The next step of work whose notice stands already, such as a download's
+    // next percent: it is shown, and a screen reader is not told of it (#442).
+    public bool IsNextStep { get; init; }
 }

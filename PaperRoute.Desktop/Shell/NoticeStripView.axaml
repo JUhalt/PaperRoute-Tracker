@@ -1,6 +1,7 @@
 <Border xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:notices="using:PaperRoute.ViewModels.Notices"
+        xmlns:shell="using:PaperRoute.Desktop.Shell"
         x:Class="PaperRoute.Desktop.Shell.NoticeStripView"
         x:DataType="notices:NoticeStripViewModel"
         Classes="notice-strip"
@@ -13,7 +14,9 @@
     Each is a polite group named by its text, with its buttons named by their
     labels; the status line stays the polite text it was (Form1.vb:42-43,
     647-664), and where the window cuts it, its tooltip has the whole of it,
-    as its name for a screen reader does (#587). Nothing here takes the keyboard: the strip is declared after
+    as its name for a screen reader does (#587). A screen reader hears the status
+    line once it has settled (StatusLine.cs), and a notice as it comes, or comes
+    again, from the window's voice (#442). Nothing here takes the keyboard: the strip is declared after
     the page, so its buttons come after the page's stops in Tab order. With
     no notice that stays, the list is hidden and out of the tree.
   -->
@@ -51,7 +54,7 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
-    <TextBlock x:Name="NoticeText" Classes="notice-status" Text="{Binding Status}" TextTrimming="CharacterEllipsis"
+    <shell:StatusLine x:Name="NoticeText" Classes="notice-status" Text="{Binding Status}" TextTrimming="CharacterEllipsis"
                ToolTip.ServiceEnabled="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                AutomationProperties.AutomationId="Notice"
                AutomationProperties.LiveSetting="Polite">
@@ -59,6 +62,6 @@
       <ToolTip.Tip>
         <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
       </ToolTip.Tip>
-    </TextBlock>
+    </shell:StatusLine>
   </StackPanel>
 </Border>

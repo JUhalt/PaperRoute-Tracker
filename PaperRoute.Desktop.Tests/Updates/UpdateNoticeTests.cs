@@ -186,11 +186,16 @@ public sealed class UpdateNoticeTests : StorageCheckedTests
         var held = new TaskCompletionSource();
         harness.Updates.HeldDownload = held;
         var texts = new List<string>();
+        var nextSteps = new List<string>();
         ((System.Collections.Specialized.INotifyCollectionChanged)harness.Shell.NoticeStrip.StandingNotices).CollectionChanged += (_, _) =>
         {
             if (harness.Notice() is { } shown)
             {
                 texts.Add(shown.Text);
+                if (shown.IsNextStep)
+                {
+                    nextSteps.Add(shown.Text[^4..].Trim());
+                }
             }
         };
 
@@ -220,6 +225,7 @@ public sealed class UpdateNoticeTests : StorageCheckedTests
             },
             texts.Distinct().ToArray(),
             "The notices shown: " + string.Join(" | ", texts));
+        CollectionAssert.AreEqual(new[] { "12%", "45%", "100%" }, nextSteps.Distinct().ToArray(), "A screen reader hears each step, not each percent (#442).");
         Assert.AreEqual(1, harness.ShutDowns);
     }
 

@@ -4,6 +4,7 @@
              xmlns:ie="using:PaperRoute.ViewModels.ImportExport"
              xmlns:about="using:PaperRoute.Desktop.Settings.About"
              xmlns:online="using:PaperRoute.Desktop.Settings.OnlineAndAssistant"
+             xmlns:shared="using:PaperRoute.Desktop.Shared"
              xmlns:onlinevm="using:PaperRoute.ViewModels.Settings.OnlineAndAssistant"
              x:Class="PaperRoute.Desktop.Settings.SettingsPageView"
              x:DataType="settings:SettingsPageViewModel"
@@ -40,10 +41,17 @@
                        AutomationProperties.Name="{Binding AccessibleName}"
                        AutomationProperties.HelpText="{Binding Problem}" />
         <TextBlock Grid.Column="2" Classes="settings-label settings-suffix" Text="{Binding Suffix}" />
-        <TextBlock Grid.Column="3" Classes="settings-problem" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" />
+        <TextBlock Grid.Column="3" Classes="settings-problem" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" AutomationProperties.LiveSetting="Polite" />
       </Grid>
     </DataTemplate>
   </UserControl.DataTemplates>
+
+  <UserControl.Styles>
+    <!-- Save, Test Connection and the like go off while they work: the keyboard comes back to them (#442; Shared/WorkingButton.cs). -->
+    <Style Selector="Button">
+      <Setter Property="shared:WorkingButton.KeepsKeyboard" Value="True" />
+    </Style>
+  </UserControl.Styles>
 
   <Grid x:Name="SettingsBody" RowDefinitions="Auto,*,Auto" Margin="22,14,22,8">
 

@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.Desktop.Shell;
 using PaperRoute.ViewModels.ManuscriptPage;
 
@@ -251,6 +252,24 @@ public partial class ManuscriptPageView : UserControl
     {
         Control? field = SectionHost.GetVisualDescendants().OfType<Control>()
             .FirstOrDefault(control => AutomationProperties.GetAutomationId(control) == "Manuscript." + problem.Field);
+
+        // With the keyboard there already nothing moves and the line may stand
+        // from the last try: the reason is said each time, so that a refused
+        // Ctrl+S never sounds like a good one (#442).
+        if (field is { IsKeyboardFocusWithin: true } && WindowVoice.For(this) is { } voice)
+        {
+            TextBlock? line = SectionHost.GetVisualDescendants().OfType<TextBlock>()
+                .FirstOrDefault(text => text.IsEffectivelyVisible && text.Text == problem.Message);
+            if (line is not null)
+            {
+                voice.SayAgain(line);
+            }
+            else
+            {
+                voice.Say(problem.Message, AutomationLiveSetting.Assertive);
+            }
+        }
+
         field?.Focus(NavigationMethod.Tab);
     }
 

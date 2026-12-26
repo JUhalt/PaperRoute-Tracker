@@ -1,9 +1,11 @@
 using System.Collections.Specialized;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.ViewModels.Notices;
 
 namespace PaperRoute.Desktop.Shell;
@@ -31,6 +33,7 @@ public partial class NoticeStripView : Border
     private bool _keyboardShowedFocus;
     private TopLevel? _topLevel;
     private INotifyCollectionChanged? _notices;
+    private NoticeStripViewModel? _strip;
 
     public NoticeStripView()
     {
@@ -67,10 +70,21 @@ public partial class NoticeStripView : Border
             _notices.CollectionChanged -= OnNoticesChanged;
         }
 
-        _notices = (DataContext as NoticeStripViewModel)?.StandingNotices;
+        if (_strip is not null)
+        {
+            _strip.GivenAgain -= OnGivenAgain;
+        }
+
+        _strip = DataContext as NoticeStripViewModel;
+        _notices = _strip?.StandingNotices;
         if (_notices is not null)
         {
             _notices.CollectionChanged += OnNoticesChanged;
+        }
+
+        if (_strip is not null)
+        {
+            _strip.GivenAgain += OnGivenAgain;
         }
 
         _keyboardNotice = null;
@@ -84,8 +98,35 @@ public partial class NoticeStripView : Border
         _keyboardShowedFocus = e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional;
     }
 
+    // The same result a second time changes no text, so the line has nothing
+    // to say; the window's voice says it (#442). A line about to be said says
+    // it itself: a second save within the minute puts the first one's words
+    // back after "Saving your library..." and then gives the same words.
+    private void OnGivenAgain(object? sender, EventArgs e)
+    {
+        if (!NoticeText.IsSettling && _strip is { Status.Length: > 0 } strip)
+        {
+            WindowVoice.For(this)?.Say(strip.Status);
+        }
+    }
+
+    // A notice that comes is a new element, of which a screen reader is told
+    // nothing: a page that stayed because of unsaved changes said not why. The
+    // next percent of a download is not said.
+    private void SayNotices(NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Add && WindowVoice.For(this) is { SaysLines: true } voice)
+        {
+            foreach (StandingNotice notice in e.NewItems?.OfType<StandingNotice>().Where(notice => !notice.IsNextStep) ?? [])
+            {
+                voice.Say(notice.Text, notice.Kind == NoticeKind.Info ? AutomationLiveSetting.Polite : AutomationLiveSetting.Assertive);
+            }
+        }
+    }
+
     private void OnNoticesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        SayNotices(e);
         if (_keyboardNotice is not { } gone || DataContext is not NoticeStripViewModel strip || strip.StandingNotices.Contains(gone))
         {
             return;
