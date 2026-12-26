@@ -315,7 +315,7 @@ public sealed class ReportViewTests : StorageCheckedTests
             Dispatcher.UIThread.RunJobs();
             Assert.IsTrue(message.IsEffectivelyVisible && page.HasReport, "A failed write closed the panel or hid its line.");
             StringAssert.StartsWith(message.Text, "PaperRoute could not save the report.", StringComparison.Ordinal);
-            Assert.AreEqual(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(message));
+            Assert.AreEqual(AutomationLiveSetting.Assertive, PaperRoute.Desktop.Shared.WindowVoice.LiveSettingOf(message));
             Assert.AreEqual(noticeBefore, window.Shell.Notice, "A failed write said a result.");
 
             // None checked: Save Report... is off, and Enter saves nothing.

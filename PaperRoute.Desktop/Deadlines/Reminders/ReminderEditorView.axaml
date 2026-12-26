@@ -39,7 +39,7 @@
           </ComboBox.ItemTemplate>
         </ComboBox>
         <TextBlock x:Name="ManuscriptProblem" Classes="deadline-problem"
-                   Text="{Binding ManuscriptProblem}" IsVisible="{Binding HasManuscriptProblem}" />
+                   Text="{Binding ManuscriptProblem}" IsVisible="{Binding HasManuscriptProblem}" AutomationProperties.LiveSetting="Assertive" />
       </StackPanel>
 
       <TextBlock Grid.Row="1" Classes="deadline-field-label" Text="{Binding DueDateLabel}" />
@@ -52,7 +52,7 @@
                              AutomationProperties.HelpText="{Binding DueDateTyped.Problem}"
                              AutomationProperties.AutomationId="Deadlines.ReminderDueDate" />
         <TextBlock x:Name="DueDateProblem" Classes="deadline-problem"
-                   Text="{Binding DueDateTyped.Problem}" IsVisible="{Binding DueDateTyped.HasProblem}" />
+                   Text="{Binding DueDateTyped.Problem}" IsVisible="{Binding DueDateTyped.HasProblem}" AutomationProperties.LiveSetting="Assertive" />
       </StackPanel>
 
       <TextBlock Grid.Row="2" Classes="deadline-field-label" Text="{Binding ReminderLabel}" />
@@ -63,7 +63,7 @@
                  AutomationProperties.HelpText="{Binding ReminderProblem}"
                  AutomationProperties.AutomationId="Deadlines.ReminderTitle" />
         <TextBlock x:Name="ReminderProblem" Classes="deadline-problem"
-                   Text="{Binding ReminderProblem}" IsVisible="{Binding HasReminderProblem}" />
+                   Text="{Binding ReminderProblem}" IsVisible="{Binding HasReminderProblem}" AutomationProperties.LiveSetting="Assertive" />
       </StackPanel>
 
       <TextBlock Grid.Row="3" Classes="deadline-field-label" Text="{Binding NotesLabel}" />

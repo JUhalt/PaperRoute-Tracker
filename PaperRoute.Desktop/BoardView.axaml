@@ -95,7 +95,7 @@
                 AutomationProperties.AutomationId="ViewInDeadlines" />
       </WrapPanel>
 
-      <!-- What a chip press did, for a screen reader alone (#442): a sighted person reads it off the chip and the tabs. -->
+      <!-- What a chip press, a search or a stage did, for a screen reader alone (#442): a sighted person reads it off the chip and the tabs. -->
       <shared:SpokenText x:Name="FilterAnnouncement" Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Top"
                          Text="{Binding FilterAnnouncement}"
                          AutomationProperties.LiveSetting="Polite"

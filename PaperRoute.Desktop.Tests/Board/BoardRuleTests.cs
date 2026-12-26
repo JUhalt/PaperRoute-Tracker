@@ -285,6 +285,46 @@ public sealed class BoardRuleTests : StorageCheckedTests
         Assert.AreEqual(string.Empty, harness.Board.FilterAnnouncement, "The next render says nothing of it.");
     }
 
+    // #442: a search or a stage says what it left once it shows, with the
+    // empty line's words where the shelf shows nothing, and nothing is said of
+    // a sort or of the library's own changes.
+    [TestMethod]
+    public void ASearchAndAStageSayWhatTheyLeft()
+    {
+        var harness = new BoardHarness([Revision("overdue", -2), Waiting("long wait", 120)]);
+        var said = new List<string>();
+        harness.Board.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(BoardViewModel.FilterAnnouncement) && harness.Board.FilterAnnouncement.Length > 0)
+            {
+                said.Add(harness.Board.FilterAnnouncement);
+            }
+        };
+
+        harness.Board.SearchText = "wait";
+        harness.Board.Render();
+        harness.Board.SearchText = "zebra";
+        harness.Board.Render();
+        harness.Board.SelectedSortIndex = 1;
+        harness.Session.RaiseChanged();
+        harness.Board.SearchText = string.Empty;
+        harness.Board.Render();
+        harness.Board.SelectedStageIndex = 1;
+
+        string stage = harness.Board.FilterAnnouncement;
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "Pipeline 1 of 2, Published 0, File Drawer 0.",
+                "No Pipeline manuscripts match the current search or filter. Pipeline 0 of 2, Published 0, File Drawer 0.",
+                "Filter cleared. Pipeline 2, Published 0, File Drawer 0.",
+                stage,
+            },
+            said,
+            string.Join(Environment.NewLine, said));
+        Assert.Contains("Pipeline ", stage);
+    }
+
     // V5. Pins Form1.vb ManuscriptMatchesBoardFilters (:2124-2150) with
     // ContainsSearchText (:2083-2097) and GetVisibleManuscripts (:2221-2222):
     // the title, the journal, the author text (PaperRoute.Core

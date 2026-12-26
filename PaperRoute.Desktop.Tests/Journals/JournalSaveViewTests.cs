@@ -136,7 +136,7 @@ public sealed class JournalSaveViewTests : StorageCheckedTests
             Assert.IsTrue(unsaved.IsEffectivelyVisible, "Nothing says that the requirement still has to be saved.");
             Assert.AreEqual("Unsaved changes. Save keeps them.", unsaved.Text);
             Assert.AreEqual(fields, Find<ScrollViewer>(view, "DetailScroller").Bounds.Height, 0.5, "The line moved the fields.");
-            Assert.AreEqual(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(unsaved));
+            Assert.AreEqual(AutomationLiveSetting.Polite, PaperRoute.Desktop.Shared.WindowVoice.LiveSettingOf(unsaved));
             foreach (Control control in new Control[] { unsaved, Find<Button>(view, "SaveJournal"), Find<Button>(view, "CancelJournal"), Named<Button>(Find<ItemsControl>(view, "RequirementList"), "EditRequirement")[^1] })
             {
                 Assert.IsNull(StoppedSaveViewTests.OutOfView(control));

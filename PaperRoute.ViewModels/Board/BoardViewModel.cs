@@ -97,17 +97,20 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
     [ObservableProperty]
     private int _deadlinesDueCount;
 
-    // What the last chip press did, for a screen reader, which said nothing
-    // of it (#442): "Filter applied: 1 revision due soon. Pipeline 1 of 5,
-    // Published 0 of 1, File Drawer 0 of 1." The view tells it once, as it
-    // changes. Empty after a render for any other reason, so the next press
-    // is a change again, whatever it says.
+    // What the last chip press, search or stage filter did, for a screen
+    // reader, which said nothing of it (#442): "Filter applied: 1 revision due
+    // soon. Pipeline 1 of 5, Published 0 of 1, File Drawer 0 of 1." The view
+    // tells it once, as it changes. Empty after a render for any other reason,
+    // so the next press is a change again, whatever it says.
     [ObservableProperty]
     private string _filterAnnouncement = string.Empty;
 
     // A chip was pressed and no render has shown it yet: a render held while
     // the library works is the one after (Render).
     private bool _chipPressed;
+
+    // The search and the stage the last render showed.
+    private (string Query, PaperStage? Stage)? _searchShown;
 
     // Renders so far; tests read it.
     [ObservableProperty]
@@ -326,7 +329,9 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
         DeadlinesDueCount = DeadlineService.CountDueNow(all, today);
         RenderCount++;
         FilingRendered();
-        FilterAnnouncement = _chipPressed ? DescribeChipPress() : string.Empty;
+        bool searched = _searchShown is { } last && last != (query, stage);
+        _searchShown = (query, stage);
+        FilterAnnouncement = _chipPressed ? DescribeChipPress() : searched ? DescribeSearch() : string.Empty;
         _chipPressed = false;
     }
 
@@ -335,9 +340,17 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
     private string DescribeChipPress()
     {
         ChipViewModel? active = Chips.FirstOrDefault(chip => chip.Filter == ActiveFilter);
-        return (active is null ? "Filter cleared. " : "Filter applied: " + active.Text + ". ") +
-            string.Join(", ", Shelves.Select(shelf => shelf.TabName + " " + shelf.TabCount)) + ".";
+        return (active is null ? "Filter cleared. " : "Filter applied: " + active.Text + ". ") + DescribeCounts();
     }
+
+    // What a search or a stage left: the line the shelf shows when that is
+    // nothing, and each shelf's count.
+    private string DescribeSearch() =>
+        (_searchShown is { Query.Length: 0, Stage: null } && ActiveFilter == AttentionFilter.None ? "Filter cleared. "
+            : SelectedShelf.EmptyMessage is { } none ? none + " " : string.Empty) + DescribeCounts();
+
+    private string DescribeCounts() =>
+        string.Join(", ", Shelves.Select(shelf => shelf.TabName + " " + shelf.TabCount)) + ".";
 
     // The attention snapshot this render made for a record.
     internal ManuscriptAttentionSnapshot SnapshotOf(Manuscript manuscript) =>

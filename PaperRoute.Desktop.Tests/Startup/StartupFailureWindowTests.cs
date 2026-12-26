@@ -233,7 +233,7 @@ public sealed class StartupFailureWindowTests : StorageCheckedTests
             var model = (StartupFailureViewModel)window.DataContext!;
             TextBlock status = Part<TextBlock>(window, "Status");
             bool hidden = !status.IsEffectivelyVisible;
-            void Read() => said.Add((status.Text ?? string.Empty, status.IsEffectivelyVisible, AutomationProperties.GetLiveSetting(status)));
+            void Read() => said.Add((status.Text ?? string.Empty, status.IsEffectivelyVisible, PaperRoute.Desktop.Shared.WindowVoice.LiveSettingOf(status)));
 
             Click(Part<Button>(window, "CopyDetails"));
             Assert.IsTrue(BoardWindow.WaitFor(() => model.Status.Length > 0, s_limit), "Copy Details said what it did.");

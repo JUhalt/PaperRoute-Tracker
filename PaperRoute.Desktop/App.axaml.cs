@@ -154,6 +154,7 @@ public partial class App : Application
         Shared.SpinnerNames.Register();
         Shared.HeldEnter.Register();
         LinuxScreenReader.Register();
+        Shared.ChosenValue.Register();
     }
 
     public override void OnFrameworkInitializationCompleted()

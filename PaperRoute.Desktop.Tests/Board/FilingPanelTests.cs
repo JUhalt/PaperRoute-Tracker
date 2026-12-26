@@ -688,6 +688,35 @@ public sealed class FilingPanelTests : StorageCheckedTests
         Assert.AreEqual("Filed by the keyboard", record.FileDrawerReason);
     }
 
+    // The same with Enter on Move (#442): the button goes off while the
+    // library is saved, so the keyboard is on nothing as the card leaves, and
+    // the card now at its place has it all the same.
+    [TestMethod]
+    public void MoveByItsButtonAndTheKeyboardGoesToTheCardAtItsPlace()
+    {
+        using DiskLibrarySession session = OpenExample();
+
+        (string keyboard, string expected) = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            IReadOnlyList<CardViewModel> cards = board.Board.Shelves[0].Cards;
+            int place = IndexOf(cards, cards.Single(card => card.Title == Sleep));
+            string next = cards[place + 1 < cards.Count ? place + 1 : place - 1].Title;
+            CardView card = board.Card("PipelineShelf", Sleep);
+            card.Part<Button>("More").Focus(NavigationMethod.Tab);
+            Dispatcher.UIThread.RunJobs();
+            ChooseMove(board, card);
+            Button move = card.FilingPanel!.FindControl<Button>("Move")!;
+            Assert.IsTrue(move.Focus(NavigationMethod.Tab), "Move did not take the keyboard.");
+            board.Press(Key.Enter);
+            Assert.IsTrue(BoardWindow.WaitFor(() => !board.Board.Shelves[0].Cards.Any(item => item.Title == Sleep), s_limit), "The card did not leave the Pipeline.");
+            BoardWindow.WaitFor(() => CardTitleOf(board.Focused()) is not null, TimeSpan.FromSeconds(5));
+            return ($"{CardTitleOf(board.Focused())} {NameOf(board.Focused())}", next + " Title");
+        });
+
+        Assert.AreEqual(expected, keyboard);
+    }
+
     // Restore from the File Drawer's only card: the card leaves, the status
     // line says so, and with the shelf empty the keyboard is on its tab.
     [TestMethod]
