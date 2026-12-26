@@ -31,7 +31,7 @@ namespace PaperRoute.Desktop;
 // Where the accessibility bus could not be reached as the app started, Avalonia
 // ends its server when the reader is turned off and makes another when it is
 // turned on again. A window that was open already is then as silent as Avalonia
-// alone leaves it, until the next window opens.
+// alone leaves it, at least until the next window opens.
 public sealed class AtSpiFollower
 {
     private static bool s_registered;
