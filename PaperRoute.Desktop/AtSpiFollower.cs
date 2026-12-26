@@ -25,7 +25,13 @@ namespace PaperRoute.Desktop;
 // It works only while Avalonia's AT-SPI server runs, and does nothing for a
 // move or a line unless a screen reader listens. If a part of the library is
 // not as expected, or anything goes wrong, it stops and the app goes on as it
-// would without it. Remove it once Avalonia has mended both issues.
+// would without it. Once Avalonia has mended both issues, only the live lines
+// still need it, until Avalonia has live regions on Linux.
+//
+// Where the accessibility bus could not be reached as the app started, Avalonia
+// ends its server when the reader is turned off and makes another when it is
+// turned on again. A window that was open already is then as silent as Avalonia
+// alone leaves it, until the next window opens.
 public sealed class AtSpiFollower
 {
     private static bool s_registered;

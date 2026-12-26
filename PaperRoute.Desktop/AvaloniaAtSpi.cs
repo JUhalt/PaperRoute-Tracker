@@ -8,7 +8,7 @@ namespace PaperRoute.Desktop;
 // The parts of Avalonia's AT-SPI server (its accessibility on Linux) that
 // AtSpiFollower uses. They are internal to Avalonia 12.1.6, so they are found
 // by name. Find gives them only if every one is there in the shape it had, and
-// otherwise says which are not: AvaloniaAtSpiTests fails on an update of
+// otherwise says which are not: AtSpiFollowerTests fails on an update of
 // Avalonia that changes one.
 public sealed class AvaloniaAtSpi
 {

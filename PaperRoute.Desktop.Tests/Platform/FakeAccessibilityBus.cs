@@ -36,6 +36,9 @@ internal sealed class FakeAccessibilityBus
 
     public object Server { get; }
 
+    // How many messages of any kind have gone out.
+    public int SentCount => _wire.Sent().Count;
+
     // As the server is while no screen reader asks for events.
     public void StopListening()
     {
@@ -43,6 +46,9 @@ internal sealed class FakeAccessibilityBus
         tracker.GetType().GetProperty("HasEventListeners", Any)!.SetValue(tracker, false);
         Set(Server, "_registryTracker", tracker);
     }
+
+    // As the library ends its server when the reader is turned off.
+    public void Stop() => Until(((ValueTask)Call(Server, "DisposeAsync")!).AsTask());
 
     // Takes the window in and waits until the desktop knows of the application.
     public void AddWindow(AutomationPeer window)

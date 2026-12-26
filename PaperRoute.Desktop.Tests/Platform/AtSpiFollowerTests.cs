@@ -197,10 +197,31 @@ public sealed class AtSpiFollowerTests
         });
     }
 
+    // Avalonia can end its server while the app runs: what the keyboard and
+    // the lines do then asks nothing of it and fails nothing.
+    [TestMethod]
+    public void NothingIsSentOnceTheServerHasStopped()
+    {
+        Headless.Run(() =>
+        {
+            using var page = new Page();
+            page.Show();
+            page.Follow();
+            page.Bus.Stop();
+            int sent = page.Bus.SentCount;
+
+            page.Second.Focus();
+            page.Say(page.Line, "3 manuscripts");
+            FakeAccessibilityBus.Until(page.Follower.WindowActivatedAsync(page.Window));
+
+            Assert.IsNull(page.Follower.KeyboardMoved(page.Second));
+            Assert.AreEqual(sent, page.Bus.SentCount);
+        });
+    }
+
     private static int Count(Page page, string signal) => page.Signals().Count(sent => sent.StartsWith(signal, StringComparison.Ordinal));
 
     private static string? Last(Page page, string signal) => page.Signals().LastOrDefault(sent => sent.StartsWith(signal, StringComparison.Ordinal));
-
 
     // A window with its controls some way down, as in the app, and a bus.
     private sealed class Page : IDisposable
