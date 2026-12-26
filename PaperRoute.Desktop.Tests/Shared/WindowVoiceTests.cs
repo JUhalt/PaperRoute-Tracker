@@ -432,6 +432,7 @@ public sealed partial class WindowVoiceTests : StorageCheckedTests
     {
         WindowVoice voice = WindowVoice.For(window) ?? throw new AssertFailedException("The window has no voice.");
         voice.SaysLines = true;
+        voice.SaysAfterControl = false;
         return voice;
     }
 

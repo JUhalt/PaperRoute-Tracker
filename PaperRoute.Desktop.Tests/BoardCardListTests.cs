@@ -246,8 +246,10 @@ public sealed class BoardCardListTests : StorageCheckedTests
             lines.Add($"{peer.GetAutomationControlType()} {peer.GetLiveSetting()} element {peer.IsControlElement()} drawn {text.Opacity} on {text.Bounds.Width} by {text.Bounds.Height}");
             Button chip = board.Chip(AttentionFilter.RevisionDueSoon);
             board.Click(chip);
+            BoardWindow.WaitFor(() => lines.Count == 2, TimeSpan.FromSeconds(20));
             lines.Add($"{peer.GetAutomationControlType()} element {peer.IsControlElement()}, chip \"{AutomationProperties.GetName(chip)}\" \"{AutomationProperties.GetHelpText(chip)}\"");
             board.Click(chip);
+            BoardWindow.WaitFor(() => lines.Count == 4, TimeSpan.FromSeconds(20));
             lines.Add($"chip \"{AutomationProperties.GetName(chip)}\" \"{AutomationProperties.GetHelpText(chip)}\"");
             return lines;
         });

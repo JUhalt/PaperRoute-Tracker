@@ -29,6 +29,7 @@ public partial class RestoreConfirmationWindow : Window
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        Voice.SayOnOpening((DataContext as RestoreConfirmationViewModel)?.Description ?? string.Empty);
         View.FocusFirst();
     }
 }
