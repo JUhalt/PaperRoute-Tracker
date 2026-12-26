@@ -152,7 +152,9 @@ Namespace Services
 
 
         Private Function PathFor(name As String) As String
-            If String.IsNullOrWhiteSpace(name) OrElse name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 Then Throw New ArgumentException("A key name is required.", NameOf(name))
+            ' Both kinds of slash on every system: a backslash is no separator
+            ' on Linux and macOS, so only Windows would refuse it by itself.
+            If String.IsNullOrWhiteSpace(name) OrElse name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 OrElse name.IndexOfAny({"/"c, "\"c}) >= 0 Then Throw New ArgumentException("A key name is required.", NameOf(name))
             Return Path.Combine(_directory, name & ".key")
         End Function
 
