@@ -17,6 +17,7 @@ public partial class StartupMessageWindow : Window
     public StartupMessageWindow()
     {
         InitializeComponent();
+        Shell.AccessKeyLetters.Follow(this);
     }
 
     public StartupMessageWindow(string text)

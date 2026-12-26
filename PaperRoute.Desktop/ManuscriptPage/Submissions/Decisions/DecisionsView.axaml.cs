@@ -73,7 +73,8 @@ public partial class DecisionsView : UserControl
         target?.Focus(NavigationMethod.Tab);
     }
 
-    // The selected row of the list, else the list itself.
+    // The selected row of the list; none selected, the Add button takes the
+    // keyboard instead, as the list itself cannot.
     private Control? ListTarget()
     {
         if (!DecisionList.IsEffectivelyVisible || !DecisionList.IsEffectivelyEnabled || DecisionList.ItemCount == 0)
@@ -83,6 +84,6 @@ public partial class DecisionsView : UserControl
 
         return DecisionList.SelectedItem is { } item && DecisionList.ContainerFromItem(item) is Control container && container.IsEffectivelyVisible
             ? container
-            : DecisionList;
+            : null;
     }
 }

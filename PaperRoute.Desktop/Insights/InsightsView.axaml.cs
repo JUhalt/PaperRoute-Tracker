@@ -214,7 +214,21 @@ public partial class InsightsView : UserControl, IKeyboardReturn
             _page.ReportClosing += OnReportClosing; // REPORT (#433)
             _page.Stage.PropertyChanged += OnStageChanged; // CITATIONS (#433 build 18)
             _page.UpdateClosed += OnUpdateClosed;
+            _page.CopyText = text => WindowClipboard.CopyAsync(this, text); // INSIGHTSCOPY (#433 build 18)
         }
+
+        BindCopy(WindowClipboard.CopyKeys);
+    }
+
+    // The system's copy keys copy the selected row of the table the keyboard
+    // is in, as they do in the Library's (INSIGHTSCOPY, #433 build 18). The
+    // tests give a Mac's key on any system.
+    public void BindCopy(IEnumerable<KeyGesture> gestures)
+    {
+        KeyGesture[] keys = [.. gestures];
+        WindowClipboard.BindCopy(JournalTable, keys, _page?.CopyRowCommand, _page?.Journals);
+        WindowClipboard.BindCopy(RouteTable, keys, _page?.CopyRowCommand, _page?.Routes);
+        WindowClipboard.BindCopy(CitedTable, keys, _page?.CopyRowCommand, _page?.Cited);
     }
 
     // == Your Citations (#433, build 18, CITATIONS) ==

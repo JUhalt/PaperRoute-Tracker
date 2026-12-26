@@ -144,7 +144,8 @@ public partial class ReviewerResponsesView : UserControl
         }
     }
 
-    // The selected row of the list, else the list itself.
+    // The selected row of the list; none selected, the Add button takes the
+    // keyboard instead, as the list itself cannot.
     private Control? ListTarget()
     {
         if (!ResponseList.IsEffectivelyVisible || !ResponseList.IsEffectivelyEnabled || ResponseList.ItemCount == 0)
@@ -154,6 +155,6 @@ public partial class ReviewerResponsesView : UserControl
 
         return ResponseList.SelectedItem is { } item && ResponseList.ContainerFromItem(item) is Control container && container.IsEffectivelyVisible
             ? container
-            : ResponseList;
+            : null;
     }
 }

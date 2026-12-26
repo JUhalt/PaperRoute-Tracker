@@ -51,6 +51,9 @@ public sealed partial class ReviewerResponsesList : ObservableObject
     // Save stopped on the editor's typed values, under this name.
     public const string EditorField = "Submissions.Responses.Editor";
 
+    // Save stopped on the export's text the person changed, under this name.
+    public const string ExportField = "Submissions.Responses.Export";
+
     private readonly ManuscriptEditorViewModel _frame;
     private readonly SubmissionsSection _section;
     private readonly Dictionary<Guid, ResponseRow> _rows = [];
@@ -71,6 +74,8 @@ public sealed partial class ReviewerResponsesList : ObservableObject
         _section = section;
         frame.PropertyChanged += OnFrameChanged;
         frame.ProblemFocusRequested += OnProblemFocusRequested;
+        frame.Editors.Join(this, nameof(Editor), () => IsEditing, PageEditors.FinishOrCancel(SubmissionsSection.SectionKey));
+        frame.Editors.Join(this, nameof(Export), () => IsExporting, PageEditors.FinishOrClose(SubmissionsSection.SectionKey));
     }
 
     // The view moves the keyboard as asked, once laid out.
@@ -198,7 +203,6 @@ public sealed partial class ReviewerResponsesList : ObservableObject
 
                 OnPropertyChanged(nameof(IsEditing));
                 OnPropertyChanged(nameof(ShowsList));
-                _section.ResponseEditorChanged();
             }
         }
     }
@@ -214,11 +218,21 @@ public sealed partial class ReviewerResponsesList : ObservableObject
         get => _export;
         private set
         {
+            ResponseExport? old = _export;
             if (SetProperty(ref _export, value))
             {
+                if (old is not null)
+                {
+                    old.PropertyChanged -= OnExportChanged;
+                }
+
+                if (value is not null)
+                {
+                    value.PropertyChanged += OnExportChanged;
+                }
+
                 OnPropertyChanged(nameof(IsExporting));
                 OnPropertyChanged(nameof(ShowsList));
-                _section.ResponseEditorChanged();
             }
         }
     }
@@ -247,6 +261,9 @@ public sealed partial class ReviewerResponsesList : ObservableObject
 
     // Why a control that writes is off now, as the section says it.
     public string WhyNoWrite => _section.WhyNoWrite;
+
+    // Why a button that opens the editor or changes the list is off now.
+    public string WhyOff => _section.WhyOff;
 
     // Why Export Markdown... is off now: a save writes or library work runs.
     public string WhyNoExport =>
@@ -346,13 +363,25 @@ public sealed partial class ReviewerResponsesList : ObservableObject
     }
 
     // The export panel closed by the section, not by its Close: the detail
-    // pane leaves this tab, or a Save that needs a decision moves on.
-    internal void DropExport() => Export = null;
+    // pane leaves this tab, a Save that needs a submission or a decision
+    // moves on (its text is unchanged then), or the page is discarded.
+    internal void DropExport()
+    {
+        Export = null;
+        _section.NotePendingInput();
+    }
 
-    internal bool HasPendingInput() => Editor?.HasInput == true;
+    // Typed values of the editor, or an export's text the person changed and
+    // did not save to a file.
+    internal bool HasPendingInput() => Editor?.HasInput == true || Export?.HasInput == true;
 
     internal void AddProblems(List<FieldProblem> found)
     {
+        if (Export is { HasInput: true })
+        {
+            found.Add(new FieldProblem(ExportField, ResponseTexts.ExportUnfinished));
+        }
+
         if (Editor is { HasInput: true })
         {
             found.Add(new FieldProblem(EditorField, ResponseTexts.Unfinished));
@@ -538,6 +567,7 @@ public sealed partial class ReviewerResponsesList : ObservableObject
     internal void NotifyCommands()
     {
         OnPropertyChanged(nameof(WhyNoWrite));
+        OnPropertyChanged(nameof(WhyOff));
         OnPropertyChanged(nameof(WhyNoExport));
         AddCommand.NotifyCanExecuteChanged();
         EditCommand.NotifyCanExecuteChanged();
@@ -548,12 +578,9 @@ public sealed partial class ReviewerResponsesList : ObservableObject
         Editor?.NotifyCommands();
     }
 
-    // Off while any editor of the section is open, the Overview's revision
-    // deadline editor and a requirement's notes (READINESS) included, so
-    // that opening one never drops what was typed into another.
-    private bool CanOpen() =>
-        CanChange && _submissionId is not null && Editor is null && Export is null &&
-        !_section.IsEditing && !_section.IsEditingDeadline && !_section.Decisions.IsEditing && !_section.Correspondence.IsEditing && !_section.IsOverviewDeadlineEditing && !_section.IsReadinessEditing;
+    // Off while any editor of the page is open (PageEditors), so that opening
+    // one never drops what was typed into another.
+    private bool CanOpen() => CanChange && _submissionId is not null && !_frame.Editors.IsAnyOpen;
 
     private bool CanAdd() => CanOpen() && Submission() is { } submission && (submission.Decisions ?? []).Any(decision => decision is not null);
 
@@ -563,6 +590,8 @@ public sealed partial class ReviewerResponsesList : ObservableObject
 
     private bool CanMoveDown() => CanUseSelected() && IsAllStatuses && StoredIndex() is int at && at >= 0 && at < StoredCount() - 1;
 
+    // Export Markdown... changes nothing in the record, so it opens beside
+    // another tab's editor too: both stay, and the page waits for both.
     private bool CanExport() => _frame.IsLoaded && _submissionId is not null && Editor is null && Export is null && WhyNoExport.Length == 0;
 
     private void Move(int offset)
@@ -608,7 +637,7 @@ public sealed partial class ReviewerResponsesList : ObservableObject
             return;
         }
 
-        Export = null;
+        DropExport();
         RequestFocus(ResponsesFocus.Export);
     }
 
@@ -654,6 +683,14 @@ public sealed partial class ReviewerResponsesList : ObservableObject
         }
     }
 
+    private void OnExportChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ResponseExport.HasInput))
+        {
+            _section.NotePendingInput();
+        }
+    }
+
     private void OnFrameChanged(object? sender, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
@@ -667,6 +704,11 @@ public sealed partial class ReviewerResponsesList : ObservableObject
 
             case nameof(ManuscriptEditorViewModel.Problems):
                 Editor?.ShowUnfinished();
+                if (_frame.Problems.Any(problem => problem.Field == ExportField))
+                {
+                    Export?.ShowUnfinished();
+                }
+
                 break;
         }
     }
@@ -680,6 +722,12 @@ public sealed partial class ReviewerResponsesList : ObservableObject
             _frame.ShowSection(SubmissionsSection.SectionKey);
             _section.ShowResponsesTab();
             editor.RequestFocus(ResponseEditorFocus.Save);
+        }
+        else if (problem.Field == ExportField && Export is { } export)
+        {
+            _frame.ShowSection(SubmissionsSection.SectionKey);
+            _section.ShowResponsesTab();
+            export.RequestFocus();
         }
     }
 }

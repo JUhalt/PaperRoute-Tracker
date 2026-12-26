@@ -131,6 +131,9 @@ public static class ResponseTexts
 
     public const string ExportIntro = "Review and edit this Markdown before saving. This draft includes unsaved matrix edits; changes here affect only the exported file.";
 
+    // Save stopped on the text changed there and not saved to a file.
+    public const string ExportUnfinished = "Choose Save Markdown... to keep your changes to this text, or Close.";
+
     public const string ExportBoxName = "Editable Markdown export";
 
     public const string SaveMarkdownText = "Save Markdown...";

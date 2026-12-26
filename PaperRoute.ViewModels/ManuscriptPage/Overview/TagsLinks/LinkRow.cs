@@ -40,8 +40,9 @@ public sealed partial class LinkRow : ObservableObject
     // Edit and Delete are on while the card may change the links.
     public bool CanAct => _card.CanAct;
 
-    // Why they are off: the library cannot be written now.
-    public string WhyOff => _card.WhyOff;
+    // Why they are off now: the library cannot be written, or an editor of
+    // the page is open.
+    public string WhyOff => _card.WhyWaits;
 
     // Why Open is off: the address is not one PaperRoute opens.
     public string OpenHint => UrlSafetyService.IsSafeHttpUrl(_url) ? string.Empty : OverviewSection.UnsafeLink;

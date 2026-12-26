@@ -164,7 +164,7 @@ public sealed class InsightsCitationRow : InsightsRow
     public override string AccessibleName =>
         Name + ". " + string.Join(", ", InsightsTables.CitationHeaders.Skip(1).Select((header, index) =>
         {
-            string text = index + 1 == FwciIndex ? Fwci : index + 1 == PercentileIndex ? Percentile : Texts[index + 1];
+            string text = ShownText(index + 1);
             return header + " " + (text.Length == 0 ? "not recorded" : text);
         }));
 
@@ -189,6 +189,14 @@ public sealed class InsightsCitationRow : InsightsRow
 
         return mine.Value.CompareTo(theirs.Value);
     }
+
+    // FWCI and Percentile hold their numbers and show the core's words.
+    protected override string ShownText(int index) => index switch
+    {
+        FwciIndex => Fwci,
+        PercentileIndex => Percentile,
+        _ => base.ShownText(index),
+    };
 
     private static object?[] ValuesOf(Manuscript manuscript, CitedWork work, DateTime today)
     {

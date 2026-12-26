@@ -73,10 +73,8 @@ public enum PacketsFocus
 // While the library cannot be saved, or a save writes, or library work runs,
 // every command that changes the record is off and says why (WhyNoWrite).
 // Opening a file, the scope and the ways to other sections stay. One inline
-// editor of the page is open at a time: these wait for the Submissions
-// section's, the Overview's revision deadline and shortlist editors, a
-// requirement's notes and the journal chooser, and each of those for these
-// (ReadinessSection.IsAnyEditorOpen).
+// editor of the page is open at a time (PageEditors), and the export panel
+// and the reading of a packet's files count as one.
 //
 // Check Files, Record Fingerprint and Stop are in PacketsList.Integrity.cs
 // and Export Packet... in PacketsList.Export.cs (PACKETCHECK, target map rows
@@ -105,6 +103,11 @@ public sealed partial class PacketsList : ObservableObject
     {
         _frame = frame;
         _section = section;
+        string tab = section.Title;
+        frame.Editors.Join(this, nameof(Editor), () => IsEditingPacket, PageEditors.FinishOrCancel(tab));
+        frame.Editors.Join(this, nameof(FileEditor), () => IsEditingFile, PageEditors.FinishOrCancel(tab));
+        frame.Editors.Join(this, nameof(Export), () => IsExporting, PageEditors.FinishOrCancelExport(tab));
+        frame.Editors.Join(this, nameof(IsWorking), () => IsWorking, PacketTexts.WorkWaits);
     }
 
     // Typed values of an editor began or ended, or an editor opened or closed.
@@ -203,6 +206,17 @@ public sealed partial class PacketsList : ObservableObject
 
     // Why a control that writes is off now, as the section says it.
     public string WhyNoWrite => _section.WhyNoWrite;
+
+    // Why a button that opens an editor or changes the packets is off now.
+    public string WhyOff => _section.WhyOff;
+
+    // Why Show all packets and the ways to other sections are off: an editor
+    // here is open, or files are being read.
+    public string GoHint => IsEditing ? _frame.Editors.WhyWaits : string.Empty;
+
+    // Why Go to: Readiness is off: the same, or a requirement's notes are
+    // open in this section, whose profile stays the one shown meanwhile.
+    public string GoToReadinessHint => _section.ViewHint;
 
     // An editor's button may change the copy now.
     internal bool CanChange => _section.CanChange;
@@ -601,6 +615,9 @@ public sealed partial class PacketsList : ObservableObject
     internal void NotifyCommands()
     {
         OnPropertyChanged(nameof(WhyNoWrite));
+        OnPropertyChanged(nameof(WhyOff));
+        OnPropertyChanged(nameof(GoHint));
+        OnPropertyChanged(nameof(GoToReadinessHint));
         NewPacketCommand.NotifyCanExecuteChanged();
         EditPacketCommand.NotifyCanExecuteChanged();
         DeletePacketCommand.NotifyCanExecuteChanged();
@@ -626,7 +643,7 @@ public sealed partial class PacketsList : ObservableObject
         where T : class, IManuscriptSection => _frame.Sections?.OfType<T>().FirstOrDefault();
 
     // An editor opens here only while no other of the page is open.
-    private bool CanOpenEditor() => CanChange && !_section.IsBusyElsewhere && !IsEditing;
+    private bool CanOpenEditor() => WhyOff.Length == 0;
 
     private bool CanUsePacket() => CanOpenEditor() && Selected() is not null;
 
@@ -638,7 +655,7 @@ public sealed partial class PacketsList : ObservableObject
         CanGoTo() && Selected() is { } packet && (_frame.Copy.Working.Versions ?? []).Any(version => version is not null && version.Id == packet.ManuscriptVersionId);
 
     private bool CanGoToReadiness() =>
-        CanGoTo() && Selected()?.ReadinessProfileId is Guid id && (_frame.Copy.Working.ReadinessProfiles ?? []).Any(profile => profile is not null && profile.Id == id);
+        CanGoTo() && GoToReadinessHint.Length == 0 && Selected()?.ReadinessProfileId is Guid id && (_frame.Copy.Working.ReadinessProfiles ?? []).Any(profile => profile is not null && profile.Id == id);
 
     private bool CanGoToSubmission() =>
         CanGoTo() && Selected()?.SubmissionId is Guid id && (_frame.Copy.Working.Submissions ?? []).Any(submission => submission is not null && submission.Id == id);

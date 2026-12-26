@@ -2,6 +2,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PaperRoute.ViewModels.Board;
+using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.ViewModels.ManuscriptPage.Versions;
 
@@ -54,6 +55,8 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
         _frame = frame;
         frame.PropertyChanged += OnFrameChanged;
         frame.ProblemFocusRequested += OnProblemFocusRequested;
+        frame.Editors.Join(this, nameof(Editor), () => IsEditing, PageEditors.FinishOrCancel(Title));
+        frame.Editors.Changed += (_, _) => NotifyCommands();
     }
 
     public event EventHandler? PendingChanged;
@@ -101,6 +104,17 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
     public string ReadOnlyLine => _frame.IsLoaded && IsReadOnly ? _frame.WhyReadOnly : string.Empty;
 
     public bool HasReadOnlyLine => ReadOnlyLine.Length > 0;
+
+    // Why Add Version, Edit Details, Set Current and Delete Version are off
+    // now: the library cannot be written, or an editor of the page is open
+    // (PageEditors).
+    public string WhyOff =>
+        HasReadOnlyLine ? ReadOnlyLine
+        : _frame.IsLoaded && _frame.IsInputBlocked ? LibrarySaveReport.SavingText
+        : _frame.Editors.WhyWaits;
+
+    // Why Submission Packets... is off: the edit mode is open.
+    public string PacketsHint => IsEditing ? _frame.Editors.WhyWaits : string.Empty;
 
     // A command may change the copy now.
     internal bool CanChange => _frame.IsLoaded && !_frame.IsReadOnly && !_frame.IsInputBlocked;
@@ -532,9 +546,9 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
         NotifyCommands();
     }
 
-    private bool CanAdd() => CanChange && Editor is null;
+    private bool CanAdd() => CanChange && !_frame.Editors.IsAnyOpen;
 
-    private bool CanEditSelected() => CanChange && Editor is null && Selected is not null;
+    private bool CanEditSelected() => CanAdd() && Selected is not null;
 
     private bool CanSetSelectedCurrent() => CanEditSelected() && Selected is { } version && !IsCurrent(_frame.Copy.Working, version);
 
@@ -542,6 +556,8 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
 
     private void NotifyCommands()
     {
+        OnPropertyChanged(nameof(WhyOff));
+        OnPropertyChanged(nameof(PacketsHint));
         ShowPacketsCommand.NotifyCanExecuteChanged();
         AddVersionCommand.NotifyCanExecuteChanged();
         EditDetailsCommand.NotifyCanExecuteChanged();

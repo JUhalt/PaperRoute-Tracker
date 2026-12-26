@@ -138,6 +138,17 @@ internal static class OpenEditors
                     authors.Editor!.CancelCommand.Execute(null);
                 };
 
+            case "reviewer responses export":
+                submissions.Responses.OpenExportCommand.Execute(null);
+                submissions.Responses.Export!.Markdown += "Typed.";
+                return () => submissions.Responses.Export!.CloseCommand.Execute(null);
+
+            case "readiness notes":
+                ReadinessSection readiness = frame.Sections.OfType<ReadinessSection>().Single();
+                readiness.EditNotesCommand.Execute(null);
+                readiness.Editor!.Notes = "Typed.";
+                return () => readiness.Editor!.CancelCommand.Execute(null);
+
             default:
                 throw new ArgumentOutOfRangeException(nameof(kind), kind, "No such editor.");
         }

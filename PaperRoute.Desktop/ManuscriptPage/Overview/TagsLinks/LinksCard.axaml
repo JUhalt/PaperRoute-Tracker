@@ -162,10 +162,10 @@
         <Button x:Name="AddLinkButton"
                 Content="{x:Static tagslinks:TagsLinksTexts.AddLinkText}"
                 Command="{Binding AddCommand}"
-                ToolTip.Tip="{Binding WhyOff}"
-                ToolTip.ServiceEnabled="{Binding HasWhyOff}"
+                ToolTip.Tip="{Binding WhyWaits}"
+                ToolTip.ServiceEnabled="{Binding WhyWaits, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                 ToolTip.ShowOnDisabled="True"
-                AutomationProperties.HelpText="{Binding WhyOff}"
+                AutomationProperties.HelpText="{Binding WhyWaits}"
                 AutomationProperties.AutomationId="Manuscript.Links.Add" />
       </WrapPanel>
       <TextBlock x:Name="LinksMessage" Classes="overview-problem"

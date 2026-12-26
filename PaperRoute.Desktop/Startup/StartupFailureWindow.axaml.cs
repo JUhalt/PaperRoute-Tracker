@@ -27,6 +27,7 @@ public partial class StartupFailureWindow : Window
     public StartupFailureWindow()
     {
         InitializeComponent();
+        Shell.AccessKeyLetters.Follow(this);
         View.CloseRequested += (_, _) => Close();
     }
 

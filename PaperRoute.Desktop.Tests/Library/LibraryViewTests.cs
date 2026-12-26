@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -476,6 +477,61 @@ public sealed class LibraryViewTests : StorageCheckedTests
         session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
         Assert.HasCount(7, session.Manuscripts);
         return session;
+    }
+
+    // Ctrl+C with the keyboard on a row copies that row, by the table's own
+    // key alone (#435, build 20, SMALLGAPS): in the filter box it copies the
+    // text selected there, and on a heading it copies nothing. The clipboard
+    // is the headless window's, never this computer's.
+    [TestMethod]
+    public void CopyOnARowCopiesItAndLeavesTheFilterBoxItsOwn()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Headless.Run(() =>
+        {
+            using BoardWindow window = BoardWindow.Show(session);
+            LibraryView view = ShowLibrary(window);
+            var page = (LibraryViewModel)view.DataContext!;
+            SetClipboard(window, "before");
+
+            page.SelectedRow = page.Rows[2];
+            Headings(view)[0].Focus(NavigationMethod.Tab);
+            Keyboard.Chord(window.Window, "Ctrl+C");
+            Assert.AreEqual("before", Clipboard(window), "On a heading the key copies nothing.");
+
+            ListBox table = Find<ListBox>(view, "ManuscriptTable");
+            Rows(table)[2].Focus(NavigationMethod.Tab);
+            Keyboard.Chord(window.Window, "Ctrl+C");
+            Assert.AreEqual(page.Rows[2].CopyText, Clipboard(window));
+            window.Press(Key.Down);
+            Keyboard.Chord(window.Window, "Ctrl+C");
+            Assert.AreEqual(page.Rows[3].CopyText, Clipboard(window), "The row the arrows moved to.");
+            Assert.AreEqual(LibraryColumns.All.Count - 1, Clipboard(window)!.Count(character => character == '\t'), "A tab between the columns.");
+
+            TextBox filter = Find<TextBox>(view, "LibraryFilter");
+            filter.Focus(NavigationMethod.Pointer);
+            Keyboard.Type(window.Window, "memory");
+            filter.SelectAll();
+            Keyboard.Chord(window.Window, "Ctrl+C");
+            Assert.AreEqual("memory", Clipboard(window), "The filter box copies its own text.");
+            filter.ClearSelection();
+            Keyboard.Chord(window.Window, "Ctrl+C");
+            Assert.AreEqual("memory", Clipboard(window), "With nothing selected in it the box copies nothing, and the table does not step in.");
+            return true;
+        });
+    }
+
+    private static string? Clipboard(BoardWindow window)
+    {
+        Task<string?> text = window.Window.Clipboard!.TryGetTextAsync();
+        Assert.IsTrue(BoardWindow.WaitFor(() => text.IsCompleted, TimeSpan.FromSeconds(10)), "The clipboard did not answer.");
+        return text.Result;
+    }
+
+    private static void SetClipboard(BoardWindow window, string text)
+    {
+        Task set = window.Window.Clipboard!.SetTextAsync(text);
+        Assert.IsTrue(BoardWindow.WaitFor(() => set.IsCompleted, TimeSpan.FromSeconds(10)), "The clipboard did not take the text.");
     }
 
     // The Library page, opened as the rail opens it.

@@ -382,6 +382,51 @@ public sealed class LibraryViewModelTests : StorageCheckedTests
         CollectionAssert.AreEqual(new[] { "Alpha study", "Epsilon future" }, harness.Titles, "Filled with the filter, in the library's order.");
     }
 
+    // Ctrl+C (#435, build 20, SMALLGAPS): the selected row as today's grid
+    // copied it by itself (DataGridView with one full row selected and no row
+    // headers): its eight cells in column order, a tab between them, no
+    // headings, blank cells empty, a tab inside a cell a space. The shape was
+    // read from DataGridView.GetClipboardContent on a grid never shown.
+    // Nothing is copied with no row selected or while library work runs; a
+    // clipboard another program holds is said, a copy that went well is not.
+    [TestMethod]
+    public async Task CopyPutsTheSelectedRowOnTheClipboardAsTodaysGridDid()
+    {
+        Manuscript[] five = Five();
+        five[2].Title = "Gamma\tnotes";
+        var harness = new Harness(five);
+        List<string> copied = [];
+        bool taken = true;
+        harness.Page.CopyText = text =>
+        {
+            copied.Add(text);
+            return Task.FromResult(taken);
+        };
+        harness.Show();
+        var notices = (NoticeLog)harness.Pages.Navigator.Services.Interactions;
+
+        Assert.IsFalse(harness.Page.CopySelectedCommand.CanExecute(null), "No row is selected.");
+        harness.Page.SelectedRow = harness.Row("Alpha study");
+        await harness.Page.CopySelectedCommand.ExecuteAsync(null);
+        harness.Page.SelectedRow = harness.Row("Gamma\tnotes");
+        await harness.Page.CopySelectedCommand.ExecuteAsync(null);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                string.Join('\t', "Alpha study", "Draft", "Pipeline", "Journal of Memory", RouteSummaryService.Describe(five[0]).Text, WorkTypeService.DisplayName(WorkType.JournalArticle), "teaching, replication", "12"),
+                string.Join('\t', "Gamma notes", "Idea", "File Drawer", string.Empty, RouteSummaryService.Describe(five[2]).Text, string.Empty, string.Empty, string.Empty),
+            },
+            copied);
+        Assert.IsEmpty(notices.Notices, "A copy that went well says nothing, as today.");
+
+        harness.Session.IsWorking = true;
+        Assert.IsFalse(harness.Page.CopySelectedCommand.CanExecute(null), "Library work runs.");
+        harness.Session.IsWorking = false;
+        taken = false;
+        await harness.Page.CopySelectedCommand.ExecuteAsync(null);
+        CollectionAssert.AreEqual(new[] { "The clipboard is busy; try again." }, notices.Notices);
+    }
+
     // Nothing reads the library while library work runs (shell design 2.6
     // rule 4; :1755-1767): a visit then shows no rows and no empty line, a
     // filter's wait ends without a fill, and the LibraryChanged that follows

@@ -76,8 +76,12 @@ public sealed partial class ShortlistRow : ObservableObject
     // The buttons are on while the card may change the shortlist.
     public bool CanAct => _card.CanAct;
 
-    // Why the buttons are off: the library cannot be written now.
-    public string WhyOff => _card.WhyOff;
+    // Why the buttons are off now: the library cannot be written, or an
+    // editor of the page is open.
+    public string WhyOff => _card.WhyWaits;
+
+    // What the more button says: why it is off, or its name.
+    public string MoreTip => WhyOff.Length > 0 ? WhyOff : MoreName;
 
     // The row as the working copy holds the candidate at index, of count.
     internal void Show(JournalCandidate candidate, int index, int count, Manuscript working, AuthorLibraryData library, DateTime today)
@@ -127,6 +131,7 @@ public sealed partial class ShortlistRow : ObservableObject
     {
         OnPropertyChanged(nameof(CanAct));
         OnPropertyChanged(nameof(WhyOff));
+        OnPropertyChanged(nameof(MoreTip));
         EditCommand.NotifyCanExecuteChanged();
         MakeTargetCommand.NotifyCanExecuteChanged();
         MoveUpCommand.NotifyCanExecuteChanged();

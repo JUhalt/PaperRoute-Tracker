@@ -34,6 +34,25 @@ What the decision does to the manuscript:
 
 The latest event decides. An older decision that you add afterwards does not change the stage. A submission or a decision also takes a manuscript out of the File Drawer.
 
+### When a stage needs a record first
+
+You can choose the stage yourself in the [Overview](manuscript-page.md#overview), but some stages must rest on a record:
+
+| Stage | What it needs |
+| --- | --- |
+| Submitted, Under Review | A latest submission with no decision yet |
+| Revision | A revision decision on the latest submission |
+| Accepted, In Press, Published | An **Accepted** decision on the latest submission |
+
+If that record is missing when you choose **Save**, nothing is written yet, not even your other changes. PaperRoute opens the **Submissions** section with the form you need:
+
+1. Fill in the submission or the decision. For a decision, choose the one that fits the stage.
+2. Choose **Record and Save**. The record, the stage and your other changes are saved together. If the stage needs a decision and there was no submission either, the decision's form opens next.
+
+**Cancel** closes the form and records nothing. The stage you chose is then still not saved, so the next **Save** asks again. To drop it, set the stage back to what it was, or choose **Discard**, which drops your other changes too.
+
+After a journal asks for a revision, leave the stage at **Revision** when you send the revised paper back, and record the next decision when it comes. **Under Review** would ask for a new submission.
+
 ### Another round, or another journal
 
 For a revised version sent to the same journal, keep the same submission and record the next decision there. For another journal, record a new submission; the first one stays in the list with its decisions, letters and comments, and the **Route** shows the whole way.

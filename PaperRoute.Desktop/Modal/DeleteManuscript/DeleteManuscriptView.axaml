@@ -11,7 +11,9 @@
     flow right to left). Tab goes box, Delete Manuscript, Cancel, today's
     order. Delete Manuscript is off until the box holds DELETE, and its help
     text then says so; Esc and Cancel answer no; Enter presses nothing (today's
-    window has no default button). The heading repeats nothing the window's
+    window has no default button: in the box it would delete, or cancel after
+    the word was typed). The access keys are D and C; the buttons are named
+    without their marks. The heading repeats nothing the window's
     name says, so it is read; the window's help text carries the heading and
     the warning for a reader that reads a dialog's description on opening.
   -->
@@ -35,13 +37,13 @@
 
     <Grid Margin="0,18,0,0" ColumnDefinitions="*,Auto,Auto">
       <Button x:Name="Delete" Grid.Column="2" Classes="danger" MinWidth="88" Margin="8,0,0,0"
-              Content="{x:Static vm:DeleteManuscriptViewModel.DeleteText}"
+              Content="{x:Static vm:DeleteManuscriptViewModel.DeleteLabel}"
               IsEnabled="{Binding CanDelete}"
               Click="OnDelete"
               AutomationProperties.Name="{x:Static vm:DeleteManuscriptViewModel.DeleteText}"
               AutomationProperties.HelpText="{Binding DeleteHelp}" />
       <Button x:Name="Cancel" Grid.Column="1" MinWidth="88" IsCancel="True"
-              Content="{x:Static vm:DeleteManuscriptViewModel.CancelText}"
+              Content="{x:Static vm:DeleteManuscriptViewModel.CancelLabel}"
               Click="OnCancel"
               AutomationProperties.Name="{x:Static vm:DeleteManuscriptViewModel.CancelText}" />
     </Grid>

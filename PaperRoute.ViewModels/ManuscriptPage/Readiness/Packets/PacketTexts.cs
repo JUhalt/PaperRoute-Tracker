@@ -120,6 +120,9 @@ public static class PacketTexts
 
     public const string NotRecorded = "The fingerprint was not recorded, because PaperRoute was doing other library work. Record it again.";
 
+    // What the page's other buttons say while a check or a recording runs.
+    public const string WorkWaits = "Wait for the packet's files to be read, or choose Stop on the Readiness & Packets tab, first.";
+
     // Save while a check or a recording runs.
     public const string WorkUnfinished = "Wait for the packet's files to be read, or choose Stop, then save.";
 

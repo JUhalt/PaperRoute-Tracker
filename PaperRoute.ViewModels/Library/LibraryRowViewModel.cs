@@ -76,6 +76,15 @@ public sealed class LibraryRowViewModel
         }
     }
 
+    // The row as Ctrl+C copies it.
+    public string CopyText => CopyOf(LibraryColumns.All.Select(Text));
+
+    // A row's cells as today's grid copied them (DataGridView, CreatePageGrid,
+    // Form1.Shell.vb:1656-1693), for the Library's table and Insights': in
+    // column order with a tab between them, no headings, a blank cell left
+    // empty, and a tab inside a cell turned into a space.
+    internal static string CopyOf(IEnumerable<string> cells) => string.Join('\t', cells.Select(cell => cell.Replace('\t', ' ')));
+
     // The text the row shows in a column.
     public string Text(LibraryColumn column) => column switch
     {

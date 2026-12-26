@@ -689,8 +689,8 @@ public sealed class CardMenuTests : StorageCheckedTests
             Dispatcher.UIThread.RunJobs();
             string found = string.Join(" | ", new[] { "Heading", "Warning", "Instruction" }.Select(name => Part<TextBlock>(window, name).Text)
                 .Append(AutomationProperties.GetName(Part<TextBox>(window, "Confirm")))
-                .Append($"{Part<Button>(window, "Delete").Content} off {!Part<Button>(window, "Delete").IsEffectivelyEnabled}, help {AutomationProperties.GetHelpText(Part<Button>(window, "Delete"))}")
-                .Append((string?)Part<Button>(window, "Cancel").Content));
+                .Append($"{AutomationProperties.GetName(Part<Button>(window, "Delete"))} off {!Part<Button>(window, "Delete").IsEffectivelyEnabled}, help {AutomationProperties.GetHelpText(Part<Button>(window, "Delete"))}")
+                .Append(AutomationProperties.GetName(Part<Button>(window, "Cancel"))));
             window.Close();
             return found;
         });

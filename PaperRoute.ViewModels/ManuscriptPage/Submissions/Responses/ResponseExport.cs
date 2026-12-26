@@ -23,7 +23,11 @@ public sealed partial class ResponseExport : ObservableObject
     private readonly Func<IWindowDialogs> _dialogs;
     private readonly Action<ResponseExport> _close;
 
+    // The text as it was opened, or as it was written to a file last.
+    private string _kept;
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasInput))]
     private string _markdown;
 
     [ObservableProperty]
@@ -38,6 +42,7 @@ public sealed partial class ResponseExport : ObservableObject
     {
         SubmissionId = submissionId;
         _markdown = markdown ?? string.Empty;
+        _kept = _markdown;
         _dialogs = dialogs;
         _close = close;
     }
@@ -49,8 +54,15 @@ public sealed partial class ResponseExport : ObservableObject
 
     public bool HasMessage => Message.Length > 0;
 
+    // The person changed the text and has not saved it to a file: Save and
+    // leaving the page stop on it, as they do on an editor's typed values.
+    public bool HasInput => !string.Equals(Markdown ?? string.Empty, _kept, StringComparison.Ordinal);
+
     // The path written last, for the tests; null before a save.
     public string? SavedPath { get; private set; }
+
+    // The page's Save stopped on the text.
+    internal void ShowUnfinished() => Message = HasInput ? ResponseTexts.ExportUnfinished : string.Empty;
 
     internal void RequestFocus() => FocusRequested?.Invoke(this, EventArgs.Empty);
 
@@ -75,9 +87,10 @@ public sealed partial class ResponseExport : ObservableObject
             return;
         }
 
+        string text = Markdown ?? string.Empty;
         try
         {
-            await File.WriteAllTextAsync(path, Markdown ?? string.Empty, new UTF8Encoding(false));
+            await File.WriteAllTextAsync(path, text, new UTF8Encoding(false));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
@@ -86,6 +99,8 @@ public sealed partial class ResponseExport : ObservableObject
         }
 
         SavedPath = path;
+        _kept = text;
+        OnPropertyChanged(nameof(HasInput));
         Heading = ResponseTexts.ExportSavedHeading;
     }
 

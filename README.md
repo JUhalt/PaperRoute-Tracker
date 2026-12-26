@@ -137,7 +137,7 @@ The repository's **CI** workflow still produces a self-contained `PaperRouteTrac
 
 ## Importing existing work
 
-Choose **Import & Export → Import Spreadsheet...** in 1.0.x on Windows. The 1.1 Preview does not have this import yet ([#434](https://github.com/JUhalt/PaperRoute-Tracker/issues/434)).
+Choose **Import & Export → Import Spreadsheet...**, in 1.0.x on Windows. Preview 2 of 1.1 does not have it yet; it comes with the next Preview on all three systems ([#434](https://github.com/JUhalt/PaperRoute-Tracker/issues/434)).
 
 PaperRoute uses three import paths automatically:
 

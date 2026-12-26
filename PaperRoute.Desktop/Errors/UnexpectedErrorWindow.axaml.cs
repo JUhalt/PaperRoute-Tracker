@@ -20,6 +20,7 @@ public partial class UnexpectedErrorWindow : Window
     public UnexpectedErrorWindow()
     {
         InitializeComponent();
+        Shell.AccessKeyLetters.Follow(this);
     }
 
     public UnexpectedErrorWindow(UnexpectedErrorViewModel model, IOpenActions? openActions = null)

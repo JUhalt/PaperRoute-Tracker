@@ -27,10 +27,10 @@
       <Button x:Name="ChooseFromLibrary"
               Content="{x:Static sharedvm:JournalChooserViewModel.OpenText}"
               Command="{Binding Chooser.OpenCommand}"
-              ToolTip.Tip="{Binding Chooser.WhyOff}"
-              ToolTip.ServiceEnabled="{Binding Chooser.WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+              ToolTip.Tip="{Binding Chooser.OpenHint}"
+              ToolTip.ServiceEnabled="{Binding Chooser.OpenHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
               ToolTip.ShowOnDisabled="True"
-              AutomationProperties.HelpText="{Binding Chooser.WhyOff}"
+              AutomationProperties.HelpText="{Binding Chooser.OpenHint}"
               AutomationProperties.AutomationId="Manuscript.ChooseJournal" />
       <Button x:Name="ClearLink"
               Content="{x:Static overview:OverviewSection.ClearLinkText}"

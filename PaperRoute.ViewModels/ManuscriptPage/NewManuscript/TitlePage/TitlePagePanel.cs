@@ -167,6 +167,8 @@ public sealed partial class TitlePagePanel : ObservableObject
 
         // A library that became read-only, or a save that began or ended.
         frame.CanSaveChanged += (_, _) => RefreshWriteState();
+        frame.Editors.Join(this, nameof(IsOpen), () => IsOpen, PageEditors.FinishOrCancel(OverviewSection.SectionKey));
+        frame.Editors.Changed += (_, _) => RefreshWriteState();
     }
 
     // The panel opened or closed; the view moves the keyboard into it, or
@@ -316,14 +318,20 @@ public sealed partial class TitlePagePanel : ObservableObject
     // library can be saved, and no save writes and no library work runs.
     public bool CanChange => _frame.IsNewManuscript && !_frame.IsReadOnly && !_frame.IsInputBlocked;
 
-    // Why the button is off: the read-only line, the busy line, or today's
-    // line for an author file that cannot be read; empty while it is on.
+    // Why the button is off: the read-only line, the busy line, today's line
+    // for an author file that cannot be read, or, while this panel is closed,
+    // the editor of the page that is finished first; empty while it is on.
     public string WhyOff =>
         !_frame.IsNewManuscript ? string.Empty
         : _frame.IsReadOnly ? _frame.WhyReadOnly
         : _frame.IsInputBlocked ? LibrarySaveReport.SavingText
         : _frame.NewLibraryUnreadable ? Unavailable
-        : string.Empty;
+        : IsOpen ? string.Empty
+        : _frame.Editors.WhyWaits;
+
+    // What a screen reader says with the buttons: why they are off, or the
+    // line beside them.
+    public string OpenHelp => WhyOff is { Length: > 0 } why ? why : ProposalSummary;
 
     // Today's AddManuscriptForm.UpdateProposalSummary, from a reviewed
     // proposal: "Will add 2 authors, the abstract and 3 keywords.", or
@@ -452,9 +460,9 @@ public sealed partial class TitlePagePanel : ObservableObject
         Announce();
     }
 
-    private bool CanOpen() => CanChange && !_frame.NewLibraryUnreadable && !IsOpen;
+    private bool CanOpen() => CanChange && !_frame.NewLibraryUnreadable && !_frame.Editors.IsAnyOpen;
 
-    private bool CanClear() => CanChange && _applied is not null;
+    private bool CanClear() => CanChange && _applied is not null && !_frame.Editors.IsAnyOpen;
 
     private bool CanUseNow() => CanUse && CanChange;
 
@@ -720,6 +728,7 @@ public sealed partial class TitlePagePanel : ObservableObject
         OnPropertyChanged(nameof(Proposal));
         OnPropertyChanged(nameof(HasProposal));
         OnPropertyChanged(nameof(ProposalSummary));
+        OnPropertyChanged(nameof(OpenHelp));
         ClearCommand.NotifyCanExecuteChanged();
     }
 
@@ -800,6 +809,7 @@ public sealed partial class TitlePagePanel : ObservableObject
         OnPropertyChanged(nameof(CanChange));
         OnPropertyChanged(nameof(WhyOff));
         OnPropertyChanged(nameof(ProposalSummary));
+        OnPropertyChanged(nameof(OpenHelp));
         OpenCommand.NotifyCanExecuteChanged();
         UseCommand.NotifyCanExecuteChanged();
         ClearCommand.NotifyCanExecuteChanged();

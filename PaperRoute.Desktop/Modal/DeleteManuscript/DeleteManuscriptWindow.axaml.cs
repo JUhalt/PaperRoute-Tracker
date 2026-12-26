@@ -16,6 +16,7 @@ public partial class DeleteManuscriptWindow : Window
     public DeleteManuscriptWindow()
     {
         InitializeComponent();
+        Shell.AccessKeyLetters.Follow(this);
         View.Answered += (_, yes) => Close(yes);
         AddHandler(KeyDownEvent, OnKeyDownFirst, RoutingStrategies.Tunnel);
     }

@@ -32,25 +32,41 @@
           <Button x:Name="ShowPackets" Content="{x:Static versions:VersionTexts.ShowPackets}"
                   Command="{Binding ShowPacketsCommand}"
                   AutomationProperties.Name="{x:Static versions:VersionTexts.ShowPacketsName}"
+                  ToolTip.Tip="{Binding PacketsHint}"
+                  ToolTip.ServiceEnabled="{Binding PacketsHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding PacketsHint}"
                   AutomationProperties.AutomationId="Manuscript.Versions.Packets" />
           <Button x:Name="AddVersion" Content="{x:Static versions:VersionTexts.AddVersion}"
                   Command="{Binding AddVersionCommand}"
-                  AutomationProperties.HelpText="{Binding ReadOnlyLine}"
+                  ToolTip.Tip="{Binding WhyOff}"
+                  ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding WhyOff}"
                   AutomationProperties.AutomationId="Manuscript.Versions.Add" />
           <Button x:Name="EditDetails" Content="{x:Static versions:VersionTexts.EditDetails}"
                   Command="{Binding EditDetailsCommand}"
-                  AutomationProperties.HelpText="{Binding ReadOnlyLine}"
+                  ToolTip.Tip="{Binding WhyOff}"
+                  ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding WhyOff}"
                   AutomationProperties.AutomationId="Manuscript.Versions.Edit" />
           <Button x:Name="OpenFile" Content="{x:Static versions:VersionTexts.OpenFile}"
                   Command="{Binding OpenFileCommand}"
                   AutomationProperties.AutomationId="Manuscript.Versions.Open" />
           <Button x:Name="SetCurrent" Content="{x:Static versions:VersionTexts.SetCurrent}"
                   Command="{Binding SetCurrentCommand}"
-                  AutomationProperties.HelpText="{Binding ReadOnlyLine}"
+                  ToolTip.Tip="{Binding WhyOff}"
+                  ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding WhyOff}"
                   AutomationProperties.AutomationId="Manuscript.Versions.SetCurrent" />
           <Button x:Name="DeleteVersion" Classes="danger" Content="{x:Static versions:VersionTexts.DeleteVersion}"
                   Command="{Binding DeleteVersionCommand}"
-                  AutomationProperties.HelpText="{Binding ReadOnlyLine}"
+                  ToolTip.Tip="{Binding WhyOff}"
+                  ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding WhyOff}"
                   AutomationProperties.AutomationId="Manuscript.Versions.Delete" />
         </WrapPanel>
 

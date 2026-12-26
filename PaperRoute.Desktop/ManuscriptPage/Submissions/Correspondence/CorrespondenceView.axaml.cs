@@ -109,7 +109,8 @@ public partial class CorrespondenceView : UserControl
         target?.Focus(NavigationMethod.Tab);
     }
 
-    // The selected row of the list, else the list itself.
+    // The selected row of the list; none selected, the Add button takes the
+    // keyboard instead, as the list itself cannot.
     private Control? ListTarget()
     {
         if (!CorrespondenceListBox.IsEffectivelyVisible || !CorrespondenceListBox.IsEffectivelyEnabled || CorrespondenceListBox.ItemCount == 0)
@@ -119,6 +120,6 @@ public partial class CorrespondenceView : UserControl
 
         return CorrespondenceListBox.SelectedItem is { } item && CorrespondenceListBox.ContainerFromItem(item) is Control container && container.IsEffectivelyVisible
             ? container
-            : CorrespondenceListBox;
+            : null;
     }
 }
