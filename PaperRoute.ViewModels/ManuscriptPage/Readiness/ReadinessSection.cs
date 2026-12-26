@@ -3,10 +3,12 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PaperRoute.ViewModels.Board;
 using PaperRoute.ViewModels.ManuscriptPage.Overview;
+using PaperRoute.ViewModels.ManuscriptPage.Readiness.Letters;
 using PaperRoute.ViewModels.ManuscriptPage.Readiness.Packets;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions;
 using PaperRoute.ViewModels.Shared;
 using PaperRoute.ViewModels.Shell;
+using PaperRoute.ViewModels.Stage.Adapters;
 
 namespace PaperRoute.ViewModels.ManuscriptPage.Readiness;
 
@@ -40,8 +42,8 @@ namespace PaperRoute.ViewModels.ManuscriptPage.Readiness;
 //
 // Under the checklist is the section's packets half (Packets, PACKETS), in
 // place of the Submission Packet Vault (target map rows 81 to 83); View
-// Packets shows the selected profile's there. Draft Cover Letter... is the
-// assistant's (#422) and is not here.
+// Packets shows the selected profile's there. Draft Cover Letter... on the
+// first card is the assistant's (Letters\CoverLetterDrafting, #422).
 public sealed partial class ReadinessSection : ObservableObject, IManuscriptSection
 {
     public const string SectionKey = ManuscriptSectionKeys.Readiness;
@@ -64,7 +66,7 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     private Guid? _profileId;
     private Guid? _itemId;
     private bool _refreshing;
-    private bool _pendingSaid;
+    private (bool Pending, bool Unkept) _pendingSaid;
 
     public ReadinessSection(ManuscriptEditorViewModel frame)
     {
@@ -247,11 +249,13 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     }
 
     // Typed notes not kept yet, text typed in the chooser's "Add a journal"
-    // form, or a packet or packet file typed and not kept yet.
-    public bool HasPendingInput() => Editor is { HasChanges: true } || _chooser?.HasFormInput == true || Packets.HasPendingInput();
+    // form, a packet or packet file typed and not kept yet, or a cover letter
+    // changed and neither copied nor saved.
+    public bool HasPendingInput() => Editor is { HasChanges: true } || HasUnkeptInput();
 
-    // The new journal's form, and a packet or a file: Save keeps the notes as typed.
-    public bool HasUnkeptInput() => _chooser?.HasFormInput == true || Packets.HasPendingInput();
+    // The new journal's form, a packet or a file, and a cover letter: Save
+    // keeps the notes as typed.
+    public bool HasUnkeptInput() => _chooser?.HasFormInput == true || Packets.HasPendingInput() || HasUnkeptLetter;
 
     // Save (step 3): typed notes join the record as Save Notes keeps them,
     // and the editor closes; an editor with nothing typed closes. For a
@@ -287,13 +291,14 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
     {
         CloseEditor();
         Packets.Clear();
+        _coverLetter?.DropUnkept();
         _chooser?.CloseCommand.Execute(null);
         Refresh();
     }
 
     // Save stops while the chooser's form holds typed text: the journal is
     // added or cancelled first, as on the Overview; and while a packet or a
-    // packet file typed is not kept yet.
+    // packet file typed is not kept yet, or a cover letter changed.
     public IReadOnlyList<FieldProblem> Problems()
     {
         List<FieldProblem> found = [];
@@ -303,6 +308,11 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
         }
 
         Packets.AddProblems(found);
+        if (HasUnkeptLetter)
+        {
+            found.Add(new FieldProblem(CoverLetterDrafting.LetterField, CoverLetterStage.NotKept));
+        }
+
         return found;
     }
 
@@ -636,7 +646,7 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
 
     private void RaisePendingChanged()
     {
-        bool now = HasPendingInput();
+        (bool, bool) now = (HasPendingInput(), HasUnkeptInput());
         if (now != _pendingSaid)
         {
             _pendingSaid = now;
@@ -811,7 +821,7 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
             if (e.PropertyName == nameof(JournalChooserViewModel.HasFormInput))
             {
                 // Raised though the notes are pending too: the form's text is not kept by Save.
-                _pendingSaid = HasPendingInput();
+                _pendingSaid = (HasPendingInput(), HasUnkeptInput());
                 PendingChanged?.Invoke(this, EventArgs.Empty);
             }
         };
@@ -841,6 +851,11 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
 
             case nameof(ManuscriptEditorViewModel.Problems):
                 Packets.ShowUnfinished();
+                if (_frame.Problems.Any(problem => problem.Field == CoverLetterDrafting.LetterField))
+                {
+                    _coverLetter?.ShowUnkept();
+                }
+
                 if (_frame.Problems.Any(problem => problem.Field == ReadinessTexts.JournalFormField))
                 {
                     _chooser?.ShowUnfinished(OverviewSection.JournalFormUnfinished, focus: _frame.Problems[0].Field == ReadinessTexts.JournalFormField);
@@ -858,6 +873,11 @@ public sealed partial class ReadinessSection : ObservableObject, IManuscriptSect
         {
             _frame.ShowSection(SectionKey);
             Packets.FocusProblem(problem.Field);
+        }
+        else if (problem.Field == CoverLetterDrafting.LetterField)
+        {
+            _frame.ShowSection(SectionKey);
+            _coverLetter?.RequestFocus();
         }
     }
 

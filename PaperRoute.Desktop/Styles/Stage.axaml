@@ -150,4 +150,12 @@
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
   </Style>
 
+  <!-- Draft Cover Letter (#422, build 7, ASSISTCOVER): the letter to edit, about a page of it in sight. -->
+  <Style Selector="TextBox.stage-letter">
+    <Setter Property="MinHeight" Value="240" />
+    <Setter Property="MaxHeight" Value="340" />
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+  </Style>
+
 </Styles>

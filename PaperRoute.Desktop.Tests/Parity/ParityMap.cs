@@ -180,6 +180,30 @@ internal sealed class ParityMap
             .Select(surface => $"{surface.Where}: {surface.Key} is built by {issue} and still marked \"{surface.State}\".")
             .ToList();
 
+    // The surfaces not built yet must be exactly the named ones, each under
+    // its own build issue and with the reason it waits. A planned surface has
+    // no factory, so no sweep walks it, and this is the only place that says so.
+    public IReadOnlyList<string> PlannedSurfacesThatDifferFrom(IReadOnlyDictionary<string, (string Issue, string Reason)> named)
+    {
+        var findings = new List<string>();
+        foreach (TargetSurfaceRow surface in Surfaces.Where(surface => surface.State != Built))
+        {
+            if (!named.TryGetValue(surface.Key, out (string Issue, string Reason) entry))
+            {
+                findings.Add($"{surface.Where}: {surface.Key} is marked \"{surface.State}\", so no sweep walks it, and it is not named as a surface that waits.");
+            }
+            else if (entry.Issue != surface.BuiltBy)
+            {
+                findings.Add($"{surface.Where}: {surface.Key} is built by {surface.BuiltBy}, but is named as waiting for {entry.Issue}.");
+            }
+        }
+
+        var planned = Surfaces.Where(surface => surface.State != Built).Select(surface => surface.Key).ToHashSet(StringComparer.Ordinal);
+        findings.AddRange(named.Keys.Where(key => !planned.Contains(key)).Select(key => $"{key} is named as a surface that waits, but {SurfacesFile} has no planned row for it."));
+        findings.AddRange(named.Where(pair => string.IsNullOrWhiteSpace(pair.Value.Reason)).Select(pair => $"{pair.Key} is named as a surface that waits, with no reason."));
+        return findings;
+    }
+
     // A surface no view goes to needs a note that says why.
     public IReadOnlyList<string> UnreachedSurfacesWithoutANote()
     {

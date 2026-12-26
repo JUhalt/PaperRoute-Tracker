@@ -11,13 +11,14 @@
 #   map rows   the inventory rows (the map's section 3, 1 to 97) the surface takes over, separated by commas
 #   built by   the GitHub issue of the plan's build that builds it (Avalonia-Migration-Plan.md section 8): build N is
 #              issue #(415+N), from #418 (build 3) to #439 (build 24); build 5 is #420
-#   state      planned, or built once TargetSurfaceCatalog in this project has its factory (and only then)
+#   state      planned, or built once TargetSurfaceCatalog in this project has its factory (and only then); a planned row
+#              is also named in ParityMapTests with why it waits, since no sweep walks it
 #   read from  where in the target map (or #375) the row was read
 #   note       may be left out; required when no view in parity-map.tsv goes to the surface: why none does
 key	map rows	built by	state	read from	note
 # == The rail's collapse and Online button (#420, build 5, RAILLOOK) ==
 Window/Main	1	#420	built	5a: Main window (1) becomes the one Avalonia window: rail, page host, one notice strip	The WinForms catalog keys Form1 by its Board page (ViewCatalog.vb), so no view goes to the window frame itself.
-Window/ExampleLibrary	2	#435	planned	5a: Example library window (2) stays a separate instance of the main window	A second instance of the main window: the WinForms catalog has no key for it.
+Window/ExampleLibrary	2	#435	built	5a: Example library window (2) stays a separate instance of the main window	A second instance of the main window: the WinForms catalog has no key for it.
 Window/Main/HelpPanel	55	#435	built	5b: User Guide (55) becomes a Help side panel docked in the main window
 # == Update offer (#435, build 20, UPDATENOTICE) ==
 Window/Main/UpdateNotice	58,59	#435	built	5b: Update available (58) becomes an update notice in the notice strip; 5c: Installing update (59) merges into that notice
@@ -86,9 +87,9 @@ Page/Settings/KeyEntry	52,53	#435	built	5b: Add OpenAlex Key (52), Add Claude / 
 Part/JournalChooser	72	#424	built	5b: Choose from Library (72) becomes a searchable chooser in the journal field itself (target journal, submission editor, readiness)
 Part/MarkPublished	46	#432	built	5b: Mark Published (46) becomes the publication result expanded (Check for Publications panel, Deadlines row)	Built in the Deadlines row with DEADLINEREMIND, and in the Check for Publications panel with PUBCHECK, where each match's row says what Mark Published will change, from the same PublicationWords.
 Part/Report	47	#433	built	5b: Pipeline Report / Route Report (47) becomes a panel on the Insights page and in the manuscript page's Route section	Built with REPORT (build 18): Pipeline Report... at the Insights page header's right and Route Report... in the manuscript page's More menu open the panel in the page; the preview is drawn by the app's own controls from the page ReportService wrote, and Save Report... writes that page through the system's save picker.
-Stage/DecisionLetter	87	#422	planned	5c Stage panel: Read Decision Letter (87), in Editorial History or Reviewer Responses
-Stage/SuggestStartingPoint	94	#422	planned	5c Stage panel: Suggest a Starting Point (94), under the reviewer comment editor's response field
-Stage/CoverLetter	89	#422	planned	5c Stage panel: Draft Cover Letter (89), in Readiness & Packets
+Stage/DecisionLetter	87	#422	built	5c Stage panel: Read Decision Letter (87), in Editorial History or Reviewer Responses	Built with ASSISTLETTERS: Read Decision Letter... under + Add Decision opens the panel under the decisions, and its decision step takes the panel's place; Add from Letter... in Reviewer Responses opens it for a decision already recorded; shown only while the AI assistant is on, and everything added waits for the page's Save.
+Stage/SuggestStartingPoint	94	#422	built	5c Stage panel: Suggest a Starting Point (94), under the reviewer comment editor's response field	Built with ASSISTLETTERS: Suggest a Starting Point... under the draft response opens the panel and asks at once; what is used goes into the response field, and Save Comment and the page's Save keep it; shown only while the AI assistant is on.
+Stage/CoverLetter	89	#422	built	5c Stage panel: Draft Cover Letter (89), in Readiness & Packets	Shown only while the AI assistant is on; the letter is copied or saved to a file, never into the manuscript.
 Stage/AuthorInstructions	78	#422	built	5c Stage panel: Read Author Instructions (78), in the journal detail panel's Readiness checklist	The rows checked join the open checklist and wait for the journal's Save; shown only while the AI assistant is on.
 Stage/BeforeSending	95	#422	built	5c Stage panel: Before Sending (95), the first step of every assistant Stage panel	A step inside the panel, not a window; the catalog shows it in Read Author Instructions.
 Stage/LookUpFacts	77	#422	built	5c Stage panel: Look Up Facts (77), in the journal detail panel

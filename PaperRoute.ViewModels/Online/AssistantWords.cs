@@ -8,7 +8,7 @@ namespace PaperRoute.ViewModels.Online;
 // failed (#422, build 7, ASSISTBASE): 1.0.x's AssistantRunner.Unavailable and
 // Describe (AssistantConsentForm.vb:168-251), which live in the Windows Forms
 // app and not in the core. The sentences are 1.0.x's; "Settings > Preferences >
-// AI assistant" is "Settings > AI assistant" here (SettingsWords.Here), and a
+// AI assistant" is "Settings > AI assistant" here (PlatformServices.SettingsPath), and a
 // connection whose secure handshake failed is named first (FailureWords).
 public static class AssistantWords
 {

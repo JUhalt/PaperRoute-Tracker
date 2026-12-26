@@ -39,6 +39,12 @@ internal static class TargetSurfaceCatalog
                 return new BoardView { DataContext = shell.Board };
             }),
 
+        // == Board, the empty library's welcome (#436) ==
+        new TargetSurface("Page/Board", null, typeof(BoardView), _ => Board.WelcomeSurfaces.Board())
+        {
+            State = "welcome",
+        },
+
         // == Board, Move to File Drawer (#423, build 8, FILING): Page/Board/MoveToFileDrawer ==
         // The Board over the example with the filing panel open on its first
         // Pipeline card and a reason typed (board design BD6).
@@ -287,6 +293,17 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Stage/AuthorInstructions", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.AuthorInstructionsSurfaces.Review) { State = "review", Height = Journals.AuthorInstructionsSurfaces.ReviewHeight },
         new TargetSurface("Stage/BeforeSending", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.AuthorInstructionsSurfaces.Asking) { State = "asking", Height = 840 },
 
+        // (build 7, ASSISTCOVER) Draft Cover Letter on the manuscript page's Readiness & Packets: before the start, and the letter to edit.
+        new TargetSurface("Stage/CoverLetter", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Letters.CoverLetterSurfaces.Before) { State = "before", Height = 1240 },
+        new TargetSurface("Stage/CoverLetter", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Letters.CoverLetterSurfaces.Letter) { State = "letter", Height = 840 },
+        // (build 7, ASSISTLETTERS) Read Decision Letter in the Editorial History: before the start, its review, and its decision step; and its review for a recorded decision, in Reviewer Responses; Suggest a Starting Point in the comment editor, before it sends and with its suggestion; tall, so the panel in its tab is in sight.
+        new TargetSurface("Stage/DecisionLetter", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Assistant.AssistantSurfaces.LetterBefore) { State = "before", Height = 900 },
+        new TargetSurface("Stage/DecisionLetter", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Assistant.AssistantSurfaces.LetterReview) { State = "review", Height = ManuscriptPage.Submissions.Assistant.AssistantSurfaces.ReviewHeight },
+        new TargetSurface("Stage/DecisionLetter", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Assistant.AssistantSurfaces.LetterDecision) { State = "decision", Height = 1100 },
+        new TargetSurface("Stage/DecisionLetter", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Assistant.AssistantSurfaces.LetterRecorded) { State = "recorded", Height = ManuscriptPage.Submissions.Assistant.AssistantSurfaces.ReviewHeight },
+        new TargetSurface("Stage/SuggestStartingPoint", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Assistant.AssistantSurfaces.StartingPointAsks) { State = "asks", Height = ManuscriptPage.Submissions.Assistant.AssistantSurfaces.ReviewHeight },
+        new TargetSurface("Stage/SuggestStartingPoint", ExampleLibrary, typeof(Desktop.ManuscriptPage.ManuscriptPageView), ManuscriptPage.Submissions.Assistant.AssistantSurfaces.StartingPointReview) { State = "review", Height = ManuscriptPage.Submissions.Assistant.AssistantSurfaces.ReviewHeight },
+
         // (build 15, LIBORCID) The ORCID public-profile import beside the selected author in the Library's Authors & Affiliations: before the start, and its review.
         new TargetSurface("Stage/OrcidImport", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), Library.OrcidSurfaces.Before) { State = "before", Height = 840 },
         new TargetSurface("Stage/OrcidImport", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), Library.OrcidSurfaces.Review) { State = "review", Height = 840 },
@@ -449,6 +466,16 @@ internal static class TargetSurfaceCatalog
         {
             State = "rail-working-offline",
             Width = Shell.Rail.RailSurfaces.Width,
+        },
+
+        // == The example library's window (#435): Window/ExampleLibrary ==
+        // The whole main window over the example as start-up dresses it: its
+        // banner, with Return to My Library, above the rail, the Board and
+        // the notice strip.
+        new TargetSurface("Window/ExampleLibrary", ExampleLibrary, typeof(Grid), Shell.ExampleWindowSurfaces.Content)
+        {
+            Width = Shell.ExampleWindowSurfaces.Width,
+            Height = Shell.ExampleWindowSurfaces.Height,
         },
 
         // == Modal/DeleteManuscript (#423) ==

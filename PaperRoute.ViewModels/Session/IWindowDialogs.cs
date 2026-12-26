@@ -188,6 +188,13 @@ public interface IWindowDialogs
     // workbooks and All files, one file (ImportExport.SpreadsheetImportSource).
     // The local path, or null for none chosen.
     Task<string?> ChooseSpreadsheetFileAsync() => Task.FromResult<string?>(null);
+
+    // == Draft Cover Letter: Save As...'s save picker (#422, build 7, ASSISTCOVER) ==
+
+    // The system's save picker for the letter, as 1.0.x's (CoverLetterForm.vb,
+    // SaveLetter): "Save Cover Letter", Text and Markdown, the name given,
+    // asking before it replaces a file. The path, or null for none chosen.
+    Task<string?> ChooseCoverLetterFileAsync(string suggestedName) => Task.FromResult<string?>(null);
 }
 
 // The dialogs of no window: every member's body, so every answer is Cancel.

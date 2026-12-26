@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.ManuscriptPage.Submissions.Assistant;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions.Responses;
 
 namespace PaperRoute.Desktop.ManuscriptPage.Submissions.Responses;
@@ -17,12 +18,14 @@ namespace PaperRoute.Desktop.ManuscriptPage.Submissions.Responses;
 // caret at its start, as today's window opened (ReviewerResponseExportForm.vb:44-47).
 public partial class ReviewerResponsesView : UserControl
 {
+    private readonly AssistantKeyboard _letterKeyboard;
     private ReviewerResponsesList? _responses;
     private ResponseExport? _export;
 
     public ReviewerResponsesView()
     {
         InitializeComponent();
+        _letterKeyboard = new AssistantKeyboard(this, ResponsesLetterPanel, AddFromLetterButton);
         ResponseList.AddHandler(PointerPressedEvent, OnListPressed, RoutingStrategies.Tunnel);
         ResponseExportHost.AddHandler(KeyDownEvent, OnExportKeyDown, RoutingStrategies.Bubble, handledEventsToo: false);
     }
@@ -43,6 +46,7 @@ public partial class ReviewerResponsesView : UserControl
             _responses.PropertyChanged += OnResponsesChanged;
         }
 
+        _letterKeyboard.Follow(_responses?.Letter);
         WatchExport();
     }
 

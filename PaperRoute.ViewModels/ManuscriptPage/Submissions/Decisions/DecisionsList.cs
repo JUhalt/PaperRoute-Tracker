@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ManuscriptPipeline;
 using PaperRoute.ViewModels.Board;
+using PaperRoute.ViewModels.Stage;
 
 namespace PaperRoute.ViewModels.ManuscriptPage.Submissions.Decisions;
 
@@ -217,6 +218,7 @@ public sealed partial class DecisionsList : ObservableObject, IDecisionHost
         OnPropertyChanged(nameof(HasDecisions));
         OnPropertyChanged(nameof(HelpText));
         RaiseDetails();
+        FollowLetter();
         NotifyCommands();
     }
 
@@ -364,6 +366,13 @@ public sealed partial class DecisionsList : ObservableObject, IDecisionHost
             return;
         }
 
+        // The decision step of Read Decision Letter: with its comments, or not at all (#422).
+        if (_letterStep is { } step && ReferenceEquals(step.Editor, editor))
+        {
+            RecordFromLetter(step, built);
+            return;
+        }
+
         // The stage held now, which a step that changes the stage drops
         // (WorkingCopy.FollowAStepsStage): Record and Save holds it again.
         PaperStage? held = _frame.Copy.HeldStage;
@@ -410,7 +419,15 @@ public sealed partial class DecisionsList : ObservableObject, IDecisionHost
             return;
         }
 
+        // The decision step of Read Decision Letter goes back to the letter's proposals (#422).
+        bool backToTheLetter = _letterStep is not null;
         CloseEditor();
+        if (backToTheLetter)
+        {
+            Letter.FocusThePanel();
+            return;
+        }
+
         RequestFocus(Rows.Count > 0 ? DecisionsFocus.List : DecisionsFocus.Add);
     }
 
@@ -421,6 +438,7 @@ public sealed partial class DecisionsList : ObservableObject, IDecisionHost
         AddCommand.NotifyCanExecuteChanged();
         EditCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
+        NotifyLetter();
         Editor?.NotifyCommands();
     }
 
@@ -449,6 +467,10 @@ public sealed partial class DecisionsList : ObservableObject, IDecisionHost
         NotifyCommands();
         RaiseDetails();
         _section.NotePendingInput();
+
+        // Closed by anything but its Add Decision, the decision step of Read
+        // Decision Letter adds nothing, and the letter's proposals stay (#422).
+        EndLetterStep(StageOutcome.Refused(NotAdded));
     }
 
     private void RaiseDetails()
@@ -470,6 +492,10 @@ public sealed partial class DecisionsList : ObservableObject, IDecisionHost
         switch (e.PropertyName)
         {
             case nameof(ManuscriptEditorViewModel.IsLoaded):
+                FollowLetter();
+                NotifyCommands();
+                break;
+
             case nameof(ManuscriptEditorViewModel.IsInputBlocked):
             case nameof(ManuscriptEditorViewModel.IsSaving):
             case nameof(ManuscriptEditorViewModel.IsLibraryBusy):

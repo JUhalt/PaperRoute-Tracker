@@ -172,11 +172,11 @@ jobs:
     # December 4, 2026 the test step alone took between 10 and 16 minutes for
     # the same 1038 tests, and a run whose step needed more than 17 minutes
     # was cancelled by the limit of 20 this job had until then. Those 40
-    # minutes, plus the limits of the steps that have one added up (56
-    # minutes: PK3's pack and packed start 25, its judgement 1 and U1's
-    # update rehearsal 30), so that a step that runs out of time fails on its
-    # own limit and names itself.
-    timeout-minutes: 96
+    # minutes, plus the limits of the steps that have one added up (62
+    # minutes: PK3's pack and packed start 25, its judgement 1, the packed
+    # recovery check 6 and U1's update rehearsal 30), so that a step that runs
+    # out of time fails on its own limit and names itself.
+    timeout-minutes: 102
     env:
       # Avalonia.BuildServices reports build telemetry unless this is set.
       AVALONIA_TELEMETRY_OPTOUT: "1"
@@ -258,6 +258,19 @@ jobs:
           if (-not $verdict.Passed) { exit 1 }
           Write-Host "The steps up to the packed start passed; the pack step's outcome: ${{ steps.pack_windows.outcome }}."
 
+      # #421's last box on Windows: the program the pack published makes and
+      # damages a library of its own in a test root, restores a backup in the
+      # recovery panel of its real main window and presses Open PaperRoute; the
+      # restarted copy must run on the restored library.
+      # Test-PackedRecovery.ps1 judges both records field by field, each must
+      # say startedFrom "process path", and the step fails the job. The records
+      # go up with the packed row below, in recovery/.
+      - name: Restore a damaged library from the published Windows row and restart
+        if: steps.pack_windows.outcome != 'skipped'
+        timeout-minutes: 6
+        shell: pwsh
+        run: ./.github/scripts/Test-PackedRecovery.ps1 -Program "$env:GITHUB_WORKSPACE/artifacts/packed-win-x64/publish/win-x64/PaperRouteTracker.exe" -Out "$env:GITHUB_WORKSPACE/artifacts/packed-win-x64/recovery"
+
       # The Setup, kept 14 days, so that a person can install this build.
       - name: Keep the Windows Setup
         if: always() && steps.pack_windows.outcome != 'skipped'
@@ -281,6 +294,7 @@ jobs:
             artifacts/packed-win-x64/row-win-x64.json
             artifacts/packed-win-x64/window/
             artifacts/packed-win-x64/logs/
+            artifacts/packed-win-x64/recovery/
           if-no-files-found: warn
           retention-days: 14
 
@@ -356,14 +370,14 @@ jobs:
   trial-linux:
     name: Avalonia Board trial (Linux)
     runs-on: ubuntu-latest
-    # More than the limits of the steps that have one added up (46 minutes:
-    # the apt tools 10, the pack 12, the OpenSSL probe 1, PK1c's window class
-    # check 1, the packed start 5, Velopack's log 2 and U1's update rehearsal
-    # 15), so that a step that runs out of time fails on its own limit and
-    # names itself. Master's run 47225100147 took 7.5 minutes in all before
-    # U1's update rehearsal, which packs twice more and waits up to 2 minutes
-    # for the update.
-    timeout-minutes: 50
+    # The limits of the steps that have one added up (52 minutes: the apt
+    # tools 10, the pack 12, the OpenSSL probe 1, PK1c's window class check 1,
+    # the packed start 5, the packed recovery check 6, Velopack's log 2 and
+    # U1's update rehearsal 15), plus 48 for the build and the trial tests,
+    # which have none and took 34 minutes on December 25, 2026 (run
+    # 51833408969), so that a step that runs out of time fails on its own
+    # limit and names itself.
+    timeout-minutes: 100
     env:
       # Avalonia.BuildServices reports build telemetry unless this is set.
       AVALONIA_TELEMETRY_OPTOUT: "1"
@@ -548,6 +562,24 @@ jobs:
           TZ: Etc/UTC
           LANG: en_US.UTF-8
         run: xvfb-run -a pwsh -NoProfile -File ./.github/scripts/Test-AppImageStart.ps1 -PackedRow "$GITHUB_WORKSPACE/artifacts/packed-linux-x64" -Out "$GITHUB_WORKSPACE/TestResults/appimage-start"
+
+      # #421's last box: a restart after a restore works from the AppImage
+      # too. The packed AppImage, started once under xvfb-run, makes and
+      # damages a library of its own in a test root, restores a backup in the
+      # recovery panel of its real main window and presses Open PaperRoute; the
+      # restarted copy, which starts from the AppImage again, must run on the
+      # restored library. Test-PackedRecovery.ps1 judges both records field by
+      # field, each must say startedFrom APPIMAGE, and prints them; the step
+      # fails the job. It runs also when the step above failed, so that one run
+      # shows both. The records are in TestResults/recovery, which the upload
+      # below carries.
+      - name: Restore a damaged library from the packed AppImage and restart
+        if: ${{ !cancelled() && steps.pack_linux.outcome == 'success' }}
+        timeout-minutes: 6
+        env:
+          TZ: Etc/UTC
+          LANG: en_US.UTF-8
+        run: xvfb-run -a pwsh -NoProfile -File ./.github/scripts/Test-PackedRecovery.ps1 -PackedRow "$GITHUB_WORKSPACE/artifacts/packed-linux-x64" -Out "$GITHUB_WORKSPACE/TestResults/recovery"
 
       # Report-only, until start-up G1's read is done: the end of Velopack's
       # own log, which the tests' child processes write outside the results,
@@ -833,10 +865,11 @@ jobs:
 
   # The Board trial and the core on macOS (build 24, #439).
   #
-  # What it judges: the build, the core tests and the interface tests. Every
-  # test must have run and passed; a run that was cut off counts as failed,
-  # which a green job used to hide. The judging is the job's last step, so the
-  # summary and the results are kept whatever it says.
+  # What it judges: the build, the core tests, the interface tests and, when
+  # the Mac row was packed, the recovery check from the packed app (#421).
+  # Every test must have run and passed; a run that was cut off counts as
+  # failed, which a green job used to hide. The judging is the job's last step,
+  # so the summary and the results are kept whatever it says.
   #
   # Every other step only reports: each has continue-on-error: true, so a step
   # that fails, or runs out of its own time limit (timeout-minutes), is marked
@@ -1373,6 +1406,21 @@ jobs:
         shell: pwsh
         run: ./.github/scripts/Test-AppImageStart.ps1 -PackedRow "$env:GITHUB_WORKSPACE/artifacts/packed-${{ matrix.rid }}" -Out "$env:OUT/bundle-start"
 
+      # #421's last box on the Mac: the packed app makes and damages a library
+      # of its own in a test root, restores a backup in the recovery panel of
+      # its real main window and presses Open PaperRoute, which restarts it
+      # through open -n; the restarted copy must run on the restored library.
+      # Test-PackedRecovery.ps1 judges both records, each must say startedFrom
+      # "app bundle". The job's last step counts the outcome when the pack
+      # passed; the records are in $OUT/recovery.
+      - name: Restore a damaged library from the packed Mac row and restart
+        id: recovery_mac
+        if: steps.pack_mac.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 6
+        shell: pwsh
+        run: ./.github/scripts/Test-PackedRecovery.ps1 -PackedRow "$env:GITHUB_WORKSPACE/artifacts/packed-${{ matrix.rid }}" -Out "$env:OUT/recovery"
+
       # Until start-up G1's read is done: the end of Velopack's own log, which
       # every start above writes outside the results, printed here and copied
       # into the artifact.
@@ -1393,12 +1441,13 @@ jobs:
       # Test-UpdateRehearsal.ps1 records xattr -l on the bundle and its
       # program and codesign --verify on each Mach-O file, and the restarted
       # copy's record shows whether the updated bundle starts. Records in
-      # update/ of the results.
+      # update/ of the results. It took under 3 minutes on both Macs on
+      # December 25, 2026 (run 51833408969).
       - name: Update N-1 to N in place from a local feed
         id: update_mac
         if: steps.pack_mac.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 40
+        timeout-minutes: 34
         shell: pwsh
         env:
           TZ: Etc/UTC
@@ -1500,6 +1549,7 @@ jobs:
             Example library in a real window|${{ steps.window.outcome }}
             Timed run in the window (times not judged)|${{ steps.measure.outcome }}
             Platform check|${{ steps.platform.outcome }}
+            Recovery check from the packed app|${{ steps.recovery_mac.outcome }}
         run: |
           $ErrorActionPreference = 'Continue'
           New-Item -ItemType Directory -Force -Path $env:OUT | Out-Null
@@ -1507,7 +1557,7 @@ jobs:
           $lines = [System.Collections.Generic.List[string]]::new()
           $lines.Add("## The Board trial on macOS: $env:MACHINE ($env:RUNNER_LABEL, $env:RID)")
           $lines.Add('')
-          $lines.Add('The build, the core tests and the interface tests are judged by the job''s last step; the other steps only report.')
+          $lines.Add('The build, the core tests, the interface tests and the recovery check from the packed app are judged by the job''s last step; the other steps only report.')
           $lines.Add('')
           $lines.Add('| Step | Result |')
           $lines.Add('|---|---|')
@@ -1541,7 +1591,8 @@ jobs:
           retention-days: 14
 
       # Last, so that everything above is kept whatever it says. A step that
-      # was skipped or cancelled did not succeed either.
+      # was skipped or cancelled did not succeed either; the recovery check
+      # has no line when the pack, which only reports, did not pass.
       - name: Judge the build and the tests
         if: always()
         timeout-minutes: 2
@@ -1552,6 +1603,7 @@ jobs:
             Build the core tests|${{ steps.core_build.outcome }}
             Core tests|${{ steps.core_tests.outcome }}
             Interface tests|${{ steps.trial_tests.outcome }}
+            ${{ steps.pack_mac.outcome == 'success' && format('Recovery check from the packed app|{0}', steps.recovery_mac.outcome) || '' }}
         run: |
           $bad = @($env:STEP_OUTCOMES -split "`n" | Where-Object { $_.Trim() } | ForEach-Object {
               $name, $outcome = $_.Trim() -split '\|', 2

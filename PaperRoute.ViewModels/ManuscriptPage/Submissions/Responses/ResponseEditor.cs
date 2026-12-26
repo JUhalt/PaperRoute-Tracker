@@ -10,6 +10,7 @@ public enum ResponseEditorFocus
     Round,
     Reviewer,
     Comment,
+    Response,
     Save,
 }
 
@@ -25,8 +26,8 @@ public enum ResponseEditorFocus
 // entered, never inferred from the order of decisions. Nothing reaches the
 // working copy until Save Comment, as today's OK; Cancel drops what was
 // typed. Typed values that differ from what it opened with are the
-// section's pending input. Suggest a Starting Point (the assistant's) comes
-// with #422.
+// section's pending input. Suggest a Starting Point (the assistant's) is in
+// ResponseEditor.StartingPoint.cs (#422).
 public sealed partial class ResponseEditor : ObservableObject
 {
     private readonly ReviewerResponsesList _host;
@@ -154,7 +155,9 @@ public sealed partial class ResponseEditor : ObservableObject
         !Same(ActionText, _opened.Action) ||
         !Same(ResponseText, _opened.Response) ||
         !Same(ManuscriptLocation, _opened.Location) ||
-        !Same(Notes, _opened.Notes);
+        !Same(Notes, _opened.Notes) ||
+        HasNewOrigin ||
+        HasEditedSuggestion;
 
     // The comment as an edit found it; null for a new one.
     internal ReviewerResponseItem? Existing { get; }
@@ -220,6 +223,14 @@ public sealed partial class ResponseEditor : ObservableObject
         draft.ResponseText = ResponseText ?? string.Empty;
         draft.ManuscriptLocation = ManuscriptLocation ?? string.Empty;
         draft.Notes = Notes ?? string.Empty;
+
+        // Where the response began: a starting point used now, else the one
+        // it already had; none once the response is empty (:321-324).
+        if (_pendingSuggestion is not null)
+        {
+            draft.ResponseSuggestion = _pendingSuggestion;
+        }
+
         if (string.IsNullOrWhiteSpace(draft.ResponseText))
         {
             draft.ResponseSuggestion = null;
@@ -300,7 +311,7 @@ public sealed partial class ResponseEditor : ObservableObject
     private static bool Same(string? typed, string opened) => string.Equals(typed ?? string.Empty, opened, StringComparison.Ordinal);
 
     // The submission's decisions, numbered from 1 in its order (:89-91).
-    private static List<ResponseDecisionChoice> Choices(JournalSubmission submission)
+    internal static List<ResponseDecisionChoice> Choices(JournalSubmission submission)
     {
         List<ResponseDecisionChoice> choices = [];
         foreach (EditorialDecisionEvent decision in (submission.Decisions ?? []).Where(item => item is not null))

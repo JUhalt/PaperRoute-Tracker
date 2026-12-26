@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Authentication;
+using ManuscriptPipeline;
 using ManuscriptPipeline.Models;
 using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Tests.Board;
@@ -79,7 +80,7 @@ public sealed class AssistantWordsTests : KeyStoreDoubleTests
             (new HttpRequestException("No such host."), "PaperRoute couldn't reach Claude. Check your internet connection, then try again. Nothing was changed."),
             (timeout, "Claude didn't answer in time. Try again later. Nothing was changed."),
             (new OnlineServiceBusyException("Claude", null, false), "Claude is limiting requests right now. Try again in a few minutes. Nothing was changed."),
-            (new AssistantException("Add your Claude key in Settings > Preferences > AI assistant first. Nothing was sent."), "Add your Claude key in Settings > AI assistant first. Nothing was sent."),
+            (new AssistantException("Add your Claude key in " + PlatformServices.SettingsPath + " > AI assistant first. Nothing was sent."), "Add your Claude key in Settings > AI assistant first. Nothing was sent."),
             (new HttpRequestException("PaperRoute couldn't reach Claude.", new HttpRequestException(HttpRequestError.SecureConnectionError, "TLS", new AuthenticationException("The certificate."))),
                 "PaperRoute couldn't make a secure connection to Claude. A wrong date or time on this computer, or a network that checks secure connections, can cause this. Nothing was changed."),
         })

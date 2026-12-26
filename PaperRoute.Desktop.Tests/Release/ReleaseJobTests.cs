@@ -66,9 +66,9 @@ public sealed partial class ReleaseJobTests
     // The build job's download, as its step must call it.
     private static readonly string[] DownloadLines =
     [
-        "$arguments = @(Get-VpkDownloadArguments -Matrix $matrix -Rid $env:RID -Track $env:TRACK -Repository $env:GITHUB_REPOSITORY -OutputDirectory $env:PREVIOUS)",
-        "dnx vpk --version $velopack download github @arguments --token $env:GH_TOKEN",
-        "$bases = @(Select-DownloadedDeltaBase -Matrix $matrix -Rid $env:RID -Identity $env:IDENTITY -Track $env:TRACK -Version $env:VERSION -FileName $downloaded)",
+        "$json = Invoke-Gh 'api', \"repos/$env:GITHUB_REPOSITORY/releases?per_page=100\", '--paginate', '--slurp'",
+        "[void] (Invoke-Gh 'release', 'download', $base.Tag, '--repo', $env:GITHUB_REPOSITORY, '--pattern', $base.Name, '--dir', $env:PREVIOUS, '--clobber')",
+        "$base = Get-PublishedDeltaBase -Matrix $matrix -Rid $env:RID -Track $env:TRACK -Version $env:VERSION -Release $releases",
         "if ($env:IDENTITY -cne 'release') {",
         "$seeds = Join-Path $env:PACKED 'releases'",
     ];
@@ -82,9 +82,9 @@ public sealed partial class ReleaseJobTests
         "GH_TOKEN: ${{ github.token }}",
     ];
 
-    // Where the rules take a row's channel from, and that vpk never publishes.
-    private const string ChannelFromTheMatrix = "$channel = Get-ReleaseChannel -Matrix $Matrix -Rid $Rid -Track $Track";
-    private const string ChannelOption = "'--channel', $channel";
+    // Where the rules take the channel of a delta's base from, and that vpk
+    // never publishes.
+    private const string BaseOnTheChannel = "$after = \"-$(Get-ReleaseChannel -Matrix $Matrix -Rid $Rid -Track $Track)-full.nupkg\"";
     private const string NeverPublish = "'--publish', 'false'";
 
     public TestContext TestContext { get; set; } = null!;
@@ -236,11 +236,10 @@ public sealed partial class ReleaseJobTests
     }
 
     // Release design 2.6 (OWN): any draft refuses a run, before anything is
-    // built, since vpk download with a write token would take a draft's
-    // package as a delta base and a draft with the tag would block the first
-    // upload. Fails when prepare has no step that throws on a draft, when that
-    // step comes after the rows are emitted, or when prepare cannot list
-    // drafts (contents: write).
+    // built, since a draft with the tag would block the first upload and one
+    // left over is a release nobody finished. Fails when prepare has no step
+    // that throws on a draft, when that step comes after the rows are emitted,
+    // or when prepare cannot list drafts (contents: write).
     [TestMethod]
     public void TheReleaseRefusesWhileAnyDraftExists()
     {
@@ -258,7 +257,7 @@ public sealed partial class ReleaseJobTests
     }
 
     // Release design 3.1, row 3 (OWN): the build jobs run the test suites
-    // and hold only a read token, so their vpk download lists no draft; only
+    // and hold only a read token, so the list they read has no draft; only
     // prepare and the release job may write. Fails when the workflow's own
     // permissions are not contents: read, when a build job does not say
     // contents: read or says write anywhere in its permissions, or when a job
@@ -304,14 +303,16 @@ public sealed partial class ReleaseJobTests
     // Release design 3.1, row 17, and 5.1: each build job downloads the
     // previous release of its own channel before it packs (as today's
     // release.yml did for the Windows row): only when prepare found no newer
-    // release, and a failure loses only the delta. The channel comes from the
-    // matrix through Get-VpkDownloadArguments, for the row and the track;
-    // only the bases the delta rule allows reach the folder the pack reads,
-    // and only under the release identity (a rehearsal-identity run
-    // downloads into a folder the pack never reads). Fails when a build job
-    // has no download step before its pack step, when that step's condition,
-    // continue-on-error, environment or lines differ, or when the rules take
-    // the channel from anywhere but the matrix.
+    // release. The channel comes from the matrix through
+    // Get-PublishedDeltaBase, for the row and the track; only the base the
+    // delta rule allows reaches the folder the pack reads, and only under the
+    // release identity (a rehearsal-identity run downloads into a folder the
+    // pack never reads). A failed download fails the row: it must not ship a
+    // release without its delta in a green run. Fails when a build job has no
+    // download step before its pack step, when that step may fail without
+    // failing the row, when its condition, environment or lines differ, or
+    // when the rules take the channel from anywhere but the matrix.
+    // PreviousReleaseTests runs the step's script.
     [TestMethod]
     public void EachBuildJobDownloadsItsOwnChannelBeforePacking()
     {
@@ -330,12 +331,12 @@ public sealed partial class ReleaseJobTests
         [
             ("the download after the pack", afterPack, rules),
             ("no download", Changed(workflow, StepPrefix + DownloadStep, StepPrefix + "Fetch something"), rules),
-            ("a download whose failure stops the row", ReplaceInStep(workflow, DownloadStep, "        continue-on-error: true\n", ""), rules),
+            ("a download whose failure only shows in the log", ReplaceInStep(workflow, DownloadStep, "        timeout-minutes: 15\n", "        continue-on-error: true\n        timeout-minutes: 15\n"), rules),
             ("a download on an older line", ReplaceInStep(workflow, DownloadStep, "        " + DownloadCondition, "        if: always()"), rules),
             ("another row's channel", ReplaceInStep(workflow, DownloadStep, DownloadEnvironment[0], "RID: win-x64"), rules),
             ("every base given to a rehearsal-identity pack", ReplaceInStep(workflow, DownloadStep, DownloadLines[3], "if ($false) {"), rules),
-            ("no delta rule", ReplaceInStep(workflow, DownloadStep, DownloadLines[2], "$bases = $downloaded"), rules),
-            ("the channel written in the rules", workflow, Changed(rules, FunctionText(rules, "Get-VpkDownloadArguments"), Changed(FunctionText(rules, "Get-VpkDownloadArguments"), ChannelFromTheMatrix, "$channel = 'stable'"))),
+            ("no delta rule", ReplaceInStep(workflow, DownloadStep, DownloadLines[2], "$base = $releases[0]"), rules),
+            ("the channel written in the rules", workflow, Changed(rules, BaseOnTheChannel, "$after = '-stable-full.nupkg'")),
         ];
         AssertTeeth(doctored.Select(item => (item.Name, DownloadProblems(item.Workflow, item.Rules), item.Workflow + item.Rules != workflow + rules)));
     }
@@ -746,9 +747,9 @@ public sealed partial class ReleaseJobTests
                 problems.Add($"\"{DownloadStep}\" does not run only with '{DownloadCondition}'.");
             }
 
-            if (!text.Contains("continue-on-error: true"))
+            if (text.Any(line => line.StartsWith("continue-on-error:", StringComparison.Ordinal)))
             {
-                problems.Add($"\"{DownloadStep}\" has no continue-on-error: true, so a failed download would stop the row.");
+                problems.Add($"\"{DownloadStep}\" has a continue-on-error, so a failed download would ship a release without its delta in a green run.");
             }
 
             problems.AddRange(DownloadEnvironment.Where(line => !text.Contains(line)).Select(line => $"\"{DownloadStep}\" lacks \"{line}\"."));
@@ -762,10 +763,9 @@ public sealed partial class ReleaseJobTests
             }
         }
 
-        string function = FunctionText(rules, "Get-VpkDownloadArguments");
-        if (!function.Contains(ChannelFromTheMatrix, StringComparison.Ordinal) || !function.Contains(ChannelOption, StringComparison.Ordinal))
+        if (!FunctionText(rules, "Get-PublishedDeltaBase").Contains(BaseOnTheChannel, StringComparison.Ordinal))
         {
-            problems.Add("Get-VpkDownloadArguments does not take the channel from the matrix for the row and the track.");
+            problems.Add("Get-PublishedDeltaBase does not take the channel from the matrix for the row and the track.");
         }
 
         return problems;

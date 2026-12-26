@@ -1326,35 +1326,6 @@ function Get-ReleaseRunAssets {
 
 <#
 .SYNOPSIS
-The arguments of a build job's vpk download github for its row (release design
-2.6): the previous release of the row's own channel on the track, as today's
-release.yml downloaded the Windows row's (--pre true on the Preview track).
-.DESCRIPTION
-The caller runs "dnx vpk --version <the matrix's velopack> download github
-<these> --token <token>"; the token is left out here, so that these options can be
-printed.
-The channel comes from the matrix, never from release.yml.
-#>
-function Get-VpkDownloadArguments {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)] [object] $Matrix,
-        [Parameter(Mandatory)] [string] $Rid,
-        [Parameter(Mandatory)] [string] $Track,
-        [Parameter(Mandatory)] [string] $Repository,
-        [Parameter(Mandatory)] [string] $OutputDirectory
-    )
-    if ($Repository -cnotmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
-        throw (New-RuleError 'repository' "'$Repository' is not an owner/name repository.")
-    }
-    $channel = Get-ReleaseChannel -Matrix $Matrix -Rid $Rid -Track $Track
-    $arguments = @('--repoUrl', "https://github.com/$Repository", '--channel', $channel)
-    if ($Track -ceq 'preview') { $arguments += @('--pre', 'true') }
-    return [string[]] ($arguments + @('--outputDir', $OutputDirectory))
-}
-
-<#
-.SYNOPSIS
 The arguments of the release job's vpk upload github for one row (release
 design 2.6): never published (--publish false), the first row into a new
 draft (--merge false), every other row into that draft (--merge true), each
@@ -1399,18 +1370,17 @@ function Get-VpkUploadArguments {
 
 <#
 .SYNOPSIS
-Of the files a build job's vpk download wrote, the full packages the row's
-pack may take as delta bases: this run's package id on the row's channel, a
-version lower than the run's and not below 1.1.0-0 (Test-DeltaBase).
+Of the file names of a release, the full packages a row's pack may take as
+delta bases: the identity's package id on the row's channel, a version lower
+than the run's and not below 1.1.0-0 (Test-DeltaBase).
 .DESCRIPTION
-Everything else is dropped: the feed and other files vpk writes, a package of
-another id (the release id in a rehearsal-identity run, whose bases are never
-read; the Windows Preview's id beside the release id) or of another channel,
-a delta package, a 1.0.x or WinForms base, and a version not lower than the
+Everything else is dropped: the feed and the other files, a package of another
+id (the Windows Preview's id beside the release id) or of another channel, a
+delta package, a 1.0.x or WinForms base, and a version not lower than the
 run's. Returns the names to keep, in ordinal order (call it inside @()); none
 means a full package only.
 #>
-function Select-DownloadedDeltaBase {
+function Select-DeltaBaseName {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)] [object] $Matrix,
@@ -1440,6 +1410,47 @@ function Select-DownloadedDeltaBase {
     [string[]] $names = $kept.ToArray()
     [Array]::Sort($names, [StringComparer]::Ordinal)
     return $names
+}
+
+<#
+.SYNOPSIS
+The published full package the next delta of a row starts from, or nothing when
+its channel has no earlier one: the newest that Select-DeltaBaseName allows,
+from GitHub's list of releases.
+.DESCRIPTION
+Release is that list, every page of it, as release.yml's build job reads it. A
+draft's packages are never taken. The package is one of the release identity on
+the row's own channel, which the matrix gives, also in a rehearsal-identity
+run, which only tries the download. Returns the release's Tag, the package's
+Name and Version, and the Sha256 GitHub gives for it (empty when it gives none).
+#>
+function Get-PublishedDeltaBase {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $Matrix,
+        [Parameter(Mandatory)] [string] $Rid,
+        [Parameter(Mandatory)] [string] $Track,
+        [Parameter(Mandatory)] [string] $Version,
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Release
+    )
+    $before = (Get-ReleaseIdentity -Matrix $Matrix -Identity release -Rid $Rid -Track $Track).packId + '-'
+    $after = "-$(Get-ReleaseChannel -Matrix $Matrix -Rid $Rid -Track $Track)-full.nupkg"
+    $best = $null
+    foreach ($item in $Release) {
+        if ($null -eq $item -or [bool] $item.draft) { continue }
+        [string[]] $names = @($item.assets | Where-Object { $null -ne $_ } | ForEach-Object { [string] $_.name })
+        foreach ($name in @(Select-DeltaBaseName -Matrix $Matrix -Rid $Rid -Identity release -Track $Track -Version $Version -FileName $names)) {
+            $found = $name.Substring($before.Length, $name.Length - $before.Length - $after.Length)
+            if ($null -ne $best -and (Compare-ReleaseVersion -Left $found -Right $best.Version) -le 0) { continue }
+            $asset = @($item.assets | Where-Object { [string] $_.name -ceq $name })[0]
+            $digest = if ($asset.PSObject.Properties['digest']) { [string] $asset.digest } else { '' }
+            $best = [pscustomobject] @{
+                Tag = [string] $item.tag_name; Name = $name; Version = $found
+                Sha256 = $(if ($digest -cmatch '^sha256:([0-9a-fA-F]{64})$') { $Matches[1] } else { '' })
+            }
+        }
+    }
+    return $best
 }
 
 <#
@@ -1525,7 +1536,7 @@ Export-ModuleMember -Function @(
     'ConvertTo-InfoPlist', 'Read-InfoPlist', 'Invoke-AdHocSigning'
 
     # == The release's jobs after the build job (#437, RW2B): their functions, on lines of their own ==
-    'Get-VpkDownloadArguments', 'Get-VpkUploadArguments', 'Select-DownloadedDeltaBase', 'Get-DraftId'
+    'Get-VpkUploadArguments', 'Select-DeltaBaseName', 'Get-PublishedDeltaBase', 'Get-DraftId'
 
     # == The notice files (#437, build 22, NT1): their functions, on lines of their own ==
     'Get-NoticeFileProblems'
