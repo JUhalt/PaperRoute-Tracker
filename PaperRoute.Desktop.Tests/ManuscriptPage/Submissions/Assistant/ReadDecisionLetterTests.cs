@@ -3,7 +3,9 @@ using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Tests.Stage;
 using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions;
+using PaperRoute.ViewModels.ManuscriptPage.Submissions.Assistant;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions.Decisions;
+using PaperRoute.ViewModels.ManuscriptPage.Submissions.Responses;
 using PaperRoute.ViewModels.Shell;
 using PaperRoute.ViewModels.Stage;
 using PaperRoute.ViewModels.Stage.Adapters;
@@ -69,6 +71,13 @@ public sealed class ReadDecisionLetterTests
     }
 
     [TestMethod]
+    public void OnlyALetterOfASendableLengthIsSent()
+    {
+        using AssistantTestPage page = AssistantTestPage.Open(AssistantTestPage.Paper());
+        SendsOnlyWhatCanBeSent(page, page.Decisions.Letter, OpenLetter(page, string.Empty));
+    }
+
+    [TestMethod]
     public void TheReviewShowsWhatTheLetterSaysAndChecksOnlyWhatItHas()
     {
         JournalSubmission submission = AssistantTestPage.Submitted(new EditorialDecisionEvent { Decision = EditorialDecision.MajorRevision, DecisionDate = new DateTime(2026, 8, 1) });
@@ -115,7 +124,9 @@ public sealed class ReadDecisionLetterTests
     [TestMethod]
     public void TheDecisionAndItsCommentsAreAddedTogetherAndSaved()
     {
-        using AssistantTestPage page = AssistantTestPage.Open(AssistantTestPage.Paper());
+        Manuscript paper = AssistantTestPage.Paper();
+        paper.StageEnteredDate = paper.Submissions[0].SubmittedDate;
+        using AssistantTestPage page = AssistantTestPage.Open(paper);
         StageViewModel panel = Reviewed(page);
         var comments = panel.Review!.Rows.Select(row => (ProposedComment)row.Detail!).ToList();
         page.Do(() =>
@@ -157,11 +168,13 @@ public sealed class ReadDecisionLetterTests
         EditorialDecisionEvent added = page.Submission.Decisions.Single();
         Assert.AreEqual((EditorialDecision.MajorRevision, new DateTime(2026, 9, 20), (DateTime?)new DateTime(2026, 11, 19)), (added.Decision, added.DecisionDate, added.RevisionDeadline));
         Assert.AreEqual((AssistantService.DecisionLetterFeature, "Claude", LetterText.DecisionQuote + Environment.NewLine + LetterText.DeadlineQuote), (added.Suggestion.Feature, added.Suggestion.Provider, added.Suggestion.SourceText));
+        Assert.AreEqual(PaperStage.Revision, page.Working.CurrentStage, "The stage did not follow the decision, as it does after Add Decision.");
         Assert.AreEqual(added.Id, page.Decisions.SelectedRow?.Id);
         Assert.AreEqual(SubmissionsSection.ResponsesTab, page.Section.DetailTab);
         Assert.AreEqual(page.Submission.ReviewerResponses[0].Id, page.Responses.SelectedRow?.Id);
 
         Assert.IsTrue(page.Save());
+        Assert.AreEqual(PaperStage.Revision, page.Saved.CurrentStage);
         JournalSubmission saved = page.Saved.Submissions[0];
         CollectionAssert.AreEqual(
             new[]
@@ -296,11 +309,135 @@ public sealed class ReadDecisionLetterTests
         page.WaitFor(() => panel.Step == StageStep.Input && panel.StatusLine.Contains("no answer", StringComparison.Ordinal), "The failure does not show: " + panel.StatusLine);
         Assert.AreEqual(LetterText.Letter, Input(panel).Text);
 
+        page.Answers("I can't help with that.");
+        page.Press(panel.RunCommand);
+        page.WaitFor(() => panel.Step == StageStep.Input && panel.StatusLine.Contains("format", StringComparison.Ordinal), "An answer that cannot be read is not said: " + panel.StatusLine);
+        Assert.AreEqual((FakeOnlineServices.WordsPrefix + "The answer wasn't in the expected format. Nothing was changed.", LetterText.Letter), (panel.StatusLine, Input(panel).Text));
+
         // Read Again after a review goes back to the letter too.
         page.Answers(LetterText.Answer);
         page.RunToReview(page.Decisions.Letter);
         page.Press(panel.BackCommand);
         Assert.AreEqual((StageStep.Input, LetterText.Letter), (panel.Step, Input(panel).Text));
+
+        // Cancel over the proposals drops them, and nothing was changed.
+        page.RunToReview(page.Decisions.Letter);
+        page.Press(panel.CloseCommand);
+        Assert.IsFalse(panel.IsOpen || page.Decisions.Letter.IsOpen || page.Frame.HasUnsavedWork);
+        Assert.IsEmpty(page.Submission.Decisions);
+        Assert.IsEmpty(page.Submission.ReviewerResponses);
+    }
+
+    // The answer stopped at its length limit: what it found shows, with the
+    // word that comments may be missing. And a comment that is not in the
+    // letter, checked by the person, is added with no source of its own:
+    // nothing but the letter's words is recorded as the letter's.
+    [TestMethod]
+    public void ACutAnswerIsSaidAndACommentNotInTheLetterHasNoSource()
+    {
+        using AssistantTestPage page = AssistantTestPage.Open(AssistantTestPage.Paper());
+        StageViewModel panel = Reviewed(page);
+        Assert.IsFalse(((LetterFindings)panel.Review!.ExtraPart!).IsCutShort, "A whole answer is said to be cut short.");
+        page.Press(panel.BackCommand);
+        page.Assistant.Answer = _ => Task.FromResult(new AssistantReply { Text = LetterText.Answer, ProviderName = "Claude", Model = "claude-opus-5-5", Truncated = true });
+        page.RunToReview(page.Decisions.Letter);
+        Assert.IsTrue(((LetterFindings)panel.Review!.ExtraPart!).IsCutShort, "The answer was cut short and nothing says so.");
+        Assert.AreEqual("The answer was cut short, so some comments may be missing.", LetterFindings.CutShort);
+
+        page.Do(() =>
+        {
+            panel.Review.Rows[0].IsChecked = false;
+            panel.Review.Rows[1].IsChecked = false;
+            panel.Review.Rows[3].IsChecked = true;
+        });
+        page.Press(panel.ApplyCommand);
+        page.Press(page.Decisions.Editor!.SaveCommand);
+        page.WaitFor(() => !panel.IsOpen, "The panel stayed: " + panel.StatusLine);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                (LetterText.ThirdComment, AssistantService.DecisionLetterFeature, "Claude", LetterText.ThirdComment),
+                (LetterText.InventedComment, AssistantService.DecisionLetterFeature, "Claude", string.Empty),
+            },
+            page.Submission.ReviewerResponses.Select(item => (item.CommentText, item.CommentSuggestion.Feature, item.CommentSuggestion.Provider, item.CommentSuggestion.SourceText)).ToArray());
+    }
+
+    // A decision and a comment read from a letter keep where they began when
+    // they are edited, and both say so with the assistant turned off too.
+    [TestMethod]
+    public void WhereTheyBeganStaysWhenTheyAreEdited()
+    {
+        using AssistantTestPage page = AssistantTestPage.Open(AssistantTestPage.Paper());
+        StageViewModel panel = Reviewed(page);
+        page.Press(panel.ApplyCommand);
+        page.Press(page.Decisions.Editor!.SaveCommand);
+        page.WaitFor(() => !panel.IsOpen, "The panel stayed: " + panel.StatusLine);
+        page.Do(() => page.Online.Change(gate => gate.CurrentAssistant = null));
+
+        page.Press(page.Decisions.EditCommand);
+        DecisionEditor decision = page.Decisions.Editor!;
+        page.Do(() =>
+        {
+            decision.SelectedChoice = DecisionTexts.Choices.Single(choice => choice.Decision == EditorialDecision.MinorRevision);
+            decision.Notes = "My own notes.";
+        });
+        page.Press(decision.SaveCommand);
+        page.Press(page.Responses.EditCommand);
+        ResponseEditor comment = page.Responses.Editor!;
+        page.Do(() => comment.CommentText = "Report the power analysis.");
+        page.Press(comment.SaveCommand);
+        Assert.IsTrue(page.Save());
+
+        JournalSubmission saved = page.Saved.Submissions[0];
+        Assert.AreEqual((EditorialDecision.MinorRevision, "My own notes.", "Report the power analysis."), (saved.Decisions[0].Decision, saved.Decisions[0].Notes, saved.ReviewerResponses[0].CommentText));
+        Assert.AreEqual((AssistantService.DecisionLetterFeature, LetterText.DecisionQuote + Environment.NewLine + LetterText.DeadlineQuote), (saved.Decisions[0].Suggestion?.Feature, saved.Decisions[0].Suggestion?.SourceText), "The edited decision lost where it began.");
+        Assert.AreEqual((AssistantService.DecisionLetterFeature, LetterText.FirstComment), (saved.ReviewerResponses[0].CommentSuggestion?.Feature, saved.ReviewerResponses[0].CommentSuggestion?.SourceText), "The edited comment lost where it began.");
+        const string began = "Began as an AI suggestion (Claude, claude-opus-5-5, ";
+        Assert.Contains(began, page.Decisions.DetailsText);
+        Assert.Contains("Comment: " + began, page.Responses.DetailsText);
+        Assert.Contains(LetterText.FirstComment, page.Responses.DetailsText, "The letter's own words are not shown beside the edited comment.");
+    }
+
+    // Dates at the ends of the calendar: the letter's are not used, what the
+    // person sets is saved as it was set, and the pages that count the days
+    // to a deadline open with it.
+    [TestMethod]
+    public void DatesAtTheEndsOfTheCalendarAreSavedAsSet()
+    {
+        Manuscript paper = AssistantTestPage.Paper();
+        paper.StageEnteredDate = paper.Submissions[0].SubmittedDate;
+        using AssistantTestPage page = AssistantTestPage.Open(paper);
+        OpenLetter(page, LetterText.Letter);
+        page.Answers(LetterText.Answer.Replace("2026-09-15", "1700-01-01", StringComparison.Ordinal).Replace("\"deadline_date\":\"\"", "\"deadline_date\":\"9999-12-31\"", StringComparison.Ordinal));
+        StageViewModel panel = page.RunToReview(page.Decisions.Letter);
+        page.Press(panel.ApplyCommand);
+        DecisionEditor editor = page.Decisions.Editor!;
+        Assert.AreEqual((new DateTime(2026, 10, 1), false), (editor.DecisionDate, editor.IsDeadlineSet));
+        Assert.Contains("Decision date: the letter's date, Jan 1, 1700, is far from today, so today's date is filled in. Check it.", editor.Banner);
+
+        page.Do(() =>
+        {
+            editor.DecisionDate = new DateTime(1700, 1, 1);
+            editor.IsDeadlineSet = true;
+            editor.DeadlineDate = new DateTime(9999, 12, 31);
+        });
+        page.Press(editor.SaveCommand);
+        page.WaitFor(() => !panel.IsOpen, "The panel stayed: " + panel.StatusLine);
+        Assert.IsTrue(page.Save());
+        EditorialDecisionEvent saved = page.Saved.Submissions[0].Decisions.Single();
+        Assert.AreEqual((new DateTime(1700, 1, 1), (DateTime?)new DateTime(9999, 12, 31)), (saved.DecisionDate, saved.RevisionDeadline));
+
+        page.Press(page.Decisions.EditCommand);
+        page.Do(() => page.Decisions.Editor!.DecisionDate = new DateTime(2026, 9, 15));
+        page.Press(page.Decisions.Editor!.SaveCommand);
+        Assert.IsTrue(page.Save());
+        Assert.AreEqual((PaperStage.Revision, (DateTime?)new DateTime(9999, 12, 31)), (page.Saved.CurrentStage, page.Saved.Submissions[0].Decisions.Single().RevisionDeadline));
+        foreach (PageKey key in new[] { PageKey.Board, PageKey.Library, PageKey.Deadlines, PageKey.Insights })
+        {
+            Task<bool> shown = page.Ui.Enter(() => page.Navigator.GoAsync(PageRequest.ForPage(key)));
+            page.WaitFor(() => shown.IsCompleted, key + " did not open.");
+            Assert.IsTrue(shown.Result, key + " did not open.");
+        }
     }
 
     // Changing a list, it waits while an editor of the page is open, and so
@@ -422,6 +559,42 @@ public sealed class ReadDecisionLetterTests
         answer.SetResult(new AssistantReply { Text = LetterText.Answer, ProviderName = "Claude", Model = "claude-opus-5-5" });
         page.WaitFor(() => panel.Step == StageStep.Review, "The run stopped with the page.");
         Assert.HasCount(4, panel.Review!.Rows);
+    }
+
+    // Nothing pasted and a letter too long: Read Letter is off, pressing it
+    // all the same sends nothing, and the panel says why. One as long as can
+    // be is on. What will be sent follows the letter as it is typed on, and
+    // that is what is sent. Either place the panel opens in.
+    internal static void SendsOnlyWhatCanBeSent(AssistantTestPage page, AssistantPlace place, StageViewModel panel)
+    {
+        foreach ((string text, string why) in new[]
+        {
+            (" \r\n ", "Paste the letter from the journal's email or website, with the reviewers' comments."),
+            (new string('x', AssistantService.MaximumLetterLength + 1), "The letter is longer than PaperRoute sends at once. Paste the reviewers' comments in parts."),
+        })
+        {
+            page.Do(() => Input(panel).Text = text);
+            Assert.AreEqual((false, why), (panel.RunCommand.CanExecute(null), panel.InputProblems.Single().Message));
+            page.Do(() => panel.RunCommand.Execute(null));
+            Assert.AreEqual((StageStep.Input, text), (panel.Step, Input(panel).Text));
+        }
+
+        page.Do(() => Input(panel).Text = new string('x', AssistantService.MaximumLetterLength) + "\r\n");
+        Assert.IsTrue(panel.RunCommand.CanExecute(null), "A letter of the greatest length is refused.");
+        Assert.IsEmpty(panel.InputProblems);
+
+        page.Do(() => Input(panel).Text = LetterText.Letter);
+        Assert.AreEqual(AssistantService.WhatIsSent(AssistantService.BuildLetterRequest(LetterText.Letter)), panel.WhatIsSent);
+        int told = 0;
+        panel.PropertyChanged += (_, e) => told += e.PropertyName == nameof(StageViewModel.WhatIsSent) ? 1 : 0;
+        page.Do(() => Input(panel).Text += "\r\n\r\nReviewer 3\r\nAdd a limitations section.");
+        string shown = panel.WhatIsSent;
+        Assert.Contains("Add a limitations section.", shown, "What will be sent does not follow the letter.");
+        Assert.AreEqual(1, told, "The panel is not told that what will be sent is another text.");
+        Assert.IsEmpty(page.Assistant.Asked);
+        page.Answers(LetterText.Answer);
+        page.RunToReview(place);
+        Assert.AreEqual(shown, AssistantService.WhatIsSent(page.Assistant.Asked.Single()), "What was sent is not what was shown.");
     }
 
     internal static ReviewerResponseItem Comment(Guid decision, string reviewer, string text) =>

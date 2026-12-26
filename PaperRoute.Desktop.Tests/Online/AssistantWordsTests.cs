@@ -68,6 +68,7 @@ public sealed class AssistantWordsTests : KeyStoreDoubleTests
     public void AFailureReadsAsIn10AndSaysThatNothingWasChanged()
     {
         static HttpRequestException Status(int code) => new("The status.", null, (HttpStatusCode)code);
+        static Exception Said(Exception failure, string reason) => AssistantErrorText.Attach(failure, reason);
         var timeout = new TaskCanceledException("Time.", new TimeoutException());
         foreach ((Exception failure, string words) in new (Exception, string)[]
         {
@@ -80,6 +81,14 @@ public sealed class AssistantWordsTests : KeyStoreDoubleTests
             (new HttpRequestException("No such host."), "PaperRoute couldn't reach Claude. Check your internet connection, then try again. Nothing was changed."),
             (timeout, "Claude didn't answer in time. Try again later. Nothing was changed."),
             (new OnlineServiceBusyException("Claude", null, false), "Claude is limiting requests right now. Try again in a few minutes. Nothing was changed."),
+
+            // The service's own reason, where it gave one, instead of a guess;
+            // a wait it gave is named alone, and a refused key is a refused key.
+            (Said(Status(400), "Your credit balance is too low"), "Claude couldn't accept the request (HTTP 400). It said: Your credit balance is too low. Nothing was changed."),
+            (Said(Status(413), "The request is too large!"), "Claude couldn't accept the request (HTTP 413). It said: The request is too large! Nothing was changed."),
+            (Said(new OnlineServiceBusyException("Claude", null, false), "You exceeded your current quota."), "Claude is limiting requests right now. It said: You exceeded your current quota. Nothing was changed."),
+            (Said(new OnlineServiceBusyException("Claude", TimeSpan.FromSeconds(30), false), "You exceeded your current quota."), OnlineAccess.Describe(new OnlineServiceBusyException("Claude", TimeSpan.FromSeconds(30), false), "Claude") + " Nothing was changed."),
+            (Said(Status(401), "invalid x-api-key"), "Claude didn't accept the key. Check it in Settings > AI assistant. Nothing was changed."),
             (new AssistantException("Add your Claude key in " + PlatformServices.SettingsPath + " > AI assistant first. Nothing was sent."), "Add your Claude key in Settings > AI assistant first. Nothing was sent."),
             (new HttpRequestException("PaperRoute couldn't reach Claude.", new HttpRequestException(HttpRequestError.SecureConnectionError, "TLS", new AuthenticationException("The certificate."))),
                 "PaperRoute couldn't make a secure connection to Claude. A wrong date or time on this computer, or a network that checks secure connections, can cause this. Nothing was changed."),
@@ -91,6 +100,8 @@ public sealed class AssistantWordsTests : KeyStoreDoubleTests
         CoreOnlineServices local = Services(assistant => Use(assistant, Local));
         Assert.AreEqual("PaperRoute couldn't reach the server at localhost:11434. Check that it is running. Nothing was changed.", local.DescribeFailure(OnlineServiceCatalog.AssistantCompatible, new HttpRequestException("Refused.")));
         Assert.AreEqual("The server didn't answer in time. A model on this computer can take a while to load; try again. Nothing was changed.", local.DescribeFailure(OnlineServiceCatalog.AssistantCompatible, timeout));
+
+        Assert.AreEqual("The server couldn't accept the request (HTTP 400). It said: model not found. Nothing was changed.", local.DescribeFailure(OnlineServiceCatalog.AssistantCompatible, Said(Status(400), "model not found")));
 
         // Turned off while a request ran: 1.0.x speaks of Claude then.
         Assert.AreEqual("PaperRoute couldn't reach Claude. Check your internet connection, then try again. Nothing was changed.",

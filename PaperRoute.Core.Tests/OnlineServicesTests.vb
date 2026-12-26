@@ -509,6 +509,7 @@ Public Class OnlineServicesTests
         Next
         Assert.ThrowsExactly(Of ArgumentException)(Sub() keys.Save(ProtectedKeyStore.OpenAlex, "has a space in it"))
         Assert.ThrowsExactly(Of ArgumentException)(Sub() keys.Save("..\escape", "openalex-test-key-789"))
+        Assert.ThrowsExactly(Of ArgumentException)(Sub() keys.Save("../escape", "openalex-test-key-789"))
     End Sub
 
     <TestMethod>

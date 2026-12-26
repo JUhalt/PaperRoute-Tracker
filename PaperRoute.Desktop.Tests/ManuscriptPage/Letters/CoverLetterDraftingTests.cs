@@ -231,6 +231,7 @@ public sealed class CoverLetterDraftingTests : KeyStoreDoubleTests
             paper.TargetJournalId = library.Journals[1].Id;
             paper.WorkType = WorkType.JournalArticle;
             paper.Versions.Add(new ManuscriptVersion { Label = "Draft", Notes = "Secret note on the version" });
+            paper.Reminders.Add(new ManuscriptReminder { Title = "Secret note in a reminder", DueDate = new DateTime(2026, 10, 9) });
             paper.ReadinessProfiles.Add(new ManuscriptReadiness { JournalName = "Example Letters", Items = [new ReadinessItemState { Title = "Word count", UserNotes = "Secret note" }] });
             paper.Metadata.Keywords = ["anchoring", "judgment"];
             paper.Metadata.AbstractText = " The abstract. ";

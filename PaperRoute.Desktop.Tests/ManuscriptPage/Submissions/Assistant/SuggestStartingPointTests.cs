@@ -122,6 +122,17 @@ public sealed class SuggestStartingPointTests
         Assert.AreEqual("We thank the reviewer. We added Table 2.", saved.ResponseText);
         Assert.AreEqual((Feature, "Claude", "claude-opus-5-5", item.CommentText, LetterText.Now.UtcDateTime), (saved.ResponseSuggestion.Feature, saved.ResponseSuggestion.Provider, saved.ResponseSuggestion.Model, saved.ResponseSuggestion.SourceText, saved.ResponseSuggestion.SuggestedUtc));
 
+        // Rewritten, it still says where it began, with the assistant off too.
+        page.Do(() => page.Online.Change(gate => gate.CurrentAssistant = null));
+        page.Press(page.Responses.EditCommand);
+        editor = page.Responses.Editor!;
+        page.Do(() => editor.ResponseText = "We added Table 2.");
+        Assert.Contains("Claude", editor.ResponseOrigin);
+        page.Press(editor.SaveCommand);
+        Assert.IsTrue(page.Save());
+        saved = page.Saved.Submissions[0].ReviewerResponses[0];
+        Assert.AreEqual(("We added Table 2.", Feature, item.CommentText), (saved.ResponseText, saved.ResponseSuggestion?.Feature, saved.ResponseSuggestion?.SourceText), "The rewritten response lost where it began.");
+
         // An emptied response keeps no trace of it.
         page.Press(page.Responses.EditCommand);
         editor = page.Responses.Editor!;
@@ -133,7 +144,7 @@ public sealed class SuggestStartingPointTests
 
         // Discard brings back what was saved.
         page.Do(() => page.Frame.Discard());
-        Assert.AreEqual("We thank the reviewer. We added Table 2.", page.Submission.ReviewerResponses[0].ResponseText);
+        Assert.AreEqual("We added Table 2.", page.Submission.ReviewerResponses[0].ResponseText);
     }
 
     [TestMethod]

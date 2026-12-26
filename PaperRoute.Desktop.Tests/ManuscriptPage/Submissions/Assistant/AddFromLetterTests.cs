@@ -54,6 +54,13 @@ public sealed class AddFromLetterTests
         Assert.AreEqual("Add 1 Comment", panel.ApplyLabel);
     }
 
+    [TestMethod]
+    public void OnlyALetterOfASendableLengthIsSent()
+    {
+        using AssistantTestPage page = AssistantTestPage.Open(AssistantTestPage.Paper(AssistantTestPage.Submitted(Decision(1))));
+        ReadDecisionLetterTests.SendsOnlyWhatCanBeSent(page, page.Responses.Letter, OpenLetter(page, letter: null, expected: string.Empty));
+    }
+
     // With two decisions the person says which; what is added is selected
     // under All statuses, waits for Save, and Discard drops it.
     [TestMethod]

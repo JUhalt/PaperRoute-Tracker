@@ -67,6 +67,13 @@ public sealed class AuthorInstructionsStageTests
             shown.Machine.Lead);
         Assert.IsFalse(shown.Machine.RunCommand.CanExecute(null), "Read Instructions is on with nothing pasted.");
 
+        // More than can be sent: it is off, the panel says why, and pressing
+        // it all the same sends nothing.
+        shown.Input.Text = new string('a', AssistantService.MaximumInstructionsLength + 1);
+        Assert.AreEqual((false, AuthorInstructionsInput.TooLong), (shown.Machine.RunCommand.CanExecute(null), shown.Machine.InputProblems.Single().Message));
+        shown.Press(shown.Machine.RunCommand);
+        Assert.AreEqual(StageStep.Input, shown.Machine.Step);
+
         shown.Input.Text = "  " + FakeAssistant.Texts.Instructions + "\n";
         shown.Input.ArticleType = " Research   article ";
         Assert.IsTrue(shown.Machine.RunCommand.CanExecute(null));
