@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -18,8 +19,8 @@ namespace PaperRoute.Desktop;
 // line marked as live said nothing. This gives the application its parent,
 // reports the first activation, gives the control the keyboard moves to its
 // place on the accessibility bus just before the library looks for it, says
-// that control again when its window becomes active, and sends each change of a
-// live line as an announcement.
+// that control again when its window becomes active, and announces each change
+// of a live line and each item of a menu or an opened list.
 //
 // It works only while Avalonia's AT-SPI server runs, and does nothing for a
 // move or a line unless a screen reader listens. If a part of the library is
@@ -59,7 +60,7 @@ public sealed class AtSpiFollower
         // The keyboard's move is raised here before Avalonia's keyboard device
         // reports it to the library's window (KeyboardDevice.SetFocusedElement).
         InputElement.GotFocusEvent.AddClassHandler<TopLevel>(
-            (_, e) => Safely(e.Source as Control, static (follower, control) => follower.KeyboardMoved(control)),
+            (_, e) => Safely(e.Source as Control, static (follower, control) => follower.KeyboardWentTo(control)),
             RoutingStrategies.Bubble,
             handledEventsToo: true);
         WindowBase.IsActiveProperty.Changed.AddClassHandler<Window>(
@@ -167,6 +168,17 @@ public sealed class AtSpiFollower
         }
     }
 
+    // Orca hears a control only in an active window, and the window of a menu
+    // or of an opened list never is one: its item is announced by name.
+    public void KeyboardWentTo(Control control)
+    {
+        KeyboardMoved(control);
+        if (_isKnown && _isListenedTo() && TopLevel.GetTopLevel(control) is PopupRoot)
+        {
+            Say(control, AutomationLiveSetting.Assertive);
+        }
+    }
+
     // Gives the control with the keyboard its place on the accessibility bus:
     // the children of each element around it are read, from the window down,
     // as a screen reader would, and nothing else is. The library then finds
@@ -230,17 +242,33 @@ public sealed class AtSpiFollower
             _changed.Clear();
             foreach (Control line in lines)
             {
-                string text = ControlAutomationPeer.CreatePeerForElement(line).GetName();
-                if (!string.IsNullOrWhiteSpace(text) && line.IsEffectivelyVisible && TopLevel.GetTopLevel(line) is { } window
-                    && _atSpi.NodeOf(_server, ControlAutomationPeer.CreatePeerForElement(window)) is { } node)
+                if (line.IsEffectivelyVisible)
                 {
-                    _atSpi.Announce(node, text, (int)AutomationProperties.GetLiveSetting(line));
+                    Say(line, AutomationProperties.GetLiveSetting(line));
                 }
             }
         }
         catch (Exception exception)
         {
             Stop(exception);
+        }
+    }
+
+    // Announces the element's name, as from the window it belongs to: Orca
+    // takes every event of a window that has a frame.
+    private void Say(Control control, AutomationLiveSetting politeness)
+    {
+        TopLevel? window = TopLevel.GetTopLevel(control);
+        while (window is PopupRoot popup)
+        {
+            window = popup.ParentTopLevel;
+        }
+
+        string name = ControlAutomationPeer.CreatePeerForElement(control).GetName();
+        if (window is not null && !string.IsNullOrWhiteSpace(name)
+            && _atSpi.NodeOf(_server, ControlAutomationPeer.CreatePeerForElement(window)) is { } node)
+        {
+            _atSpi.Announce(node, name, (int)politeness);
         }
     }
 

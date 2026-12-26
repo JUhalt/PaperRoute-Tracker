@@ -2,6 +2,7 @@ using System.Reflection;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -104,6 +105,33 @@ public sealed class AtSpiFollowerTests
             page.Window.Hide();
             FakeAccessibilityBus.Until(page.Follower.WindowActivatedAsync(page.Window));
             Assert.AreEqual(3, Count(page, "StateChanged focused"), "A window that is no longer active says nothing.");
+        });
+    }
+
+    // A menu's window is never active, so Orca hears nothing in it. Headless
+    // draws a menu in its owner's window, so the menu's own window is made here.
+    [TestMethod]
+    public void AnItemOfAMenuIsAnnouncedByTheWindow()
+    {
+        Headless.Run(() =>
+        {
+            using var page = new Page();
+            page.Show();
+            page.Follow();
+            page.Follower.KeyboardWentTo(page.Second);
+            Assert.AreEqual(1, Count(page, "Announcement"), "A control of the window itself is not announced.");
+
+            const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            object window = typeof(TopLevel).GetProperty("PlatformImpl", any)!.GetValue(page.Window)!;
+            object popup = Activator.CreateInstance(window.GetType(), any, null, [window], null)!;
+            using var menu = (PopupRoot)Activator.CreateInstance(typeof(PopupRoot), page.Window, popup)!;
+            var item = new MenuItem { Header = "Move to File Drawer" };
+            menu.Content = item;
+            menu.Show();
+            Dispatcher.UIThread.RunJobs();
+            page.Follower.KeyboardWentTo(item);
+
+            Assert.AreEqual("Announcement 2 'Move to File Drawer' of The window", Last(page, "Announcement"));
         });
     }
 
@@ -236,7 +264,7 @@ public sealed class AtSpiFollowerTests
         // As the app does it, with the keyboard's handler on this window alone.
         public void Follow()
         {
-            Window.AddHandler(InputElement.GotFocusEvent, (_, e) => Follower.KeyboardMoved((Control)e.Source!), RoutingStrategies.Bubble, handledEventsToo: true);
+            Window.AddHandler(InputElement.GotFocusEvent, (_, e) => Follower.KeyboardWentTo((Control)e.Source!), RoutingStrategies.Bubble, handledEventsToo: true);
             FakeAccessibilityBus.Until(Follower.GiveApplicationItsParentAsync());
             Task reported = Follower.ReportFirstActivationAsync(Window, Peer);
             Bus.AddWindow(Peer);
