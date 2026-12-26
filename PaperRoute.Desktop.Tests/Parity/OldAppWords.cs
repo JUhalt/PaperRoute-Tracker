@@ -6,6 +6,7 @@ namespace PaperRoute.Desktop.Tests.Parity;
 // its windows say no longer changes. A file is asked for by the name of the
 // old source file, and one that the data does not hold is a failure, so a
 // test can never compare with nothing.
+// Limits of headless: HeadlessLimits.md
 internal static class OldAppWords
 {
     public const string WordsFile = "old-app-words.tsv";
