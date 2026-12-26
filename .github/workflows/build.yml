@@ -762,9 +762,8 @@ jobs:
 
   # The core and its own tests on Linux (core stage 2). Strict since the
   # stage's step 13: a windows-only row in the core's inventory, or a core
-  # test that does not pass here, fails the job. The solution cannot build
-  # here (it holds the net10.0-windows app), so the job builds the core
-  # test project, which builds the core through its reference.
+  # test that does not pass here, fails the job. It needs only the core test
+  # project, which builds the core through its reference.
   core-linux:
     name: Core on Linux
     runs-on: ubuntu-latest
