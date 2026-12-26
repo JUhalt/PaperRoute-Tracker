@@ -6,6 +6,7 @@ using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.ManuscriptPage.Lookups;
 using PaperRoute.Desktop.Tests.ManuscriptPage.NewManuscript;
 using PaperRoute.Desktop.Tests.ManuscriptPage.Submissions;
+using PaperRoute.Desktop.Tests.ManuscriptPage.Submissions.Assistant;
 using PaperRoute.Desktop.Tests.Stage;
 using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.ManuscriptPage.Authors;
@@ -13,6 +14,7 @@ using PaperRoute.ViewModels.ManuscriptPage.Overview;
 using PaperRoute.ViewModels.ManuscriptPage.Overview.Shortlist;
 using PaperRoute.ViewModels.ManuscriptPage.Overview.TagsLinks;
 using PaperRoute.ViewModels.ManuscriptPage.Readiness;
+using PaperRoute.ViewModels.ManuscriptPage.Readiness.Letters;
 using PaperRoute.ViewModels.ManuscriptPage.Readiness.Packets;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions.Correspondence;
@@ -21,6 +23,7 @@ using PaperRoute.ViewModels.ManuscriptPage.Submissions.Responses;
 using PaperRoute.ViewModels.ManuscriptPage.Versions;
 using PaperRoute.ViewModels.Shared;
 using PaperRoute.ViewModels.Shell;
+using PaperRoute.ViewModels.Stage;
 
 namespace PaperRoute.Desktop.Tests.ManuscriptPage;
 
@@ -70,7 +73,10 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
 
     // The lookups' panels over the page: they stay beside an editor, and
     // apply nothing while one is open (ManuscriptCopyDoor; tested below).
-    private static readonly string[] s_lookups = ["OverviewLookups.CrossrefPanel", "OverviewLookups.FindJournalsPanel"];
+    // Draft Cover Letter's applies nothing at all: its letter goes to the
+    // clipboard or a file, and one changed and not kept stops Save, as the
+    // export's text does (CoverLetterDraftingTests).
+    private static readonly string[] s_lookups = ["OverviewLookups.CrossrefPanel", "OverviewLookups.FindJournalsPanel", "CoverLetterDrafting.Panel", "AssistantPlace.Panel"];
 
     // A panel with nothing to type, which reads the saved record alone.
     private static readonly string[] s_reads = ["RouteSection.Report"];
@@ -88,8 +94,8 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
         [typeof(AuthorRow)] = new() { ["Edit"] = "EditHint", ["MoveUp"] = "WhyOff", ["MoveDown"] = "WhyOff", ["Remove"] = "WhyOff" },
         [typeof(VersionsSection)] = new() { ["AddVersion"] = "WhyOff", ["EditDetails"] = "WhyOff", ["SetCurrent"] = "WhyOff", ["DeleteVersion"] = "WhyOff" },
         [typeof(SubmissionsSection)] = new() { ["Record"] = "WhyOff", ["Edit"] = "WhyOff", ["Delete"] = "WhyOff", ["EditDeadline"] = "DeadlineHint" },
-        [typeof(DecisionsList)] = new() { ["Add"] = "WhyOff", ["Edit"] = "WhyOff", ["Delete"] = "WhyOff" },
-        [typeof(ReviewerResponsesList)] = new() { ["Add"] = "WhyOff", ["Edit"] = "WhyOff", ["Remove"] = "WhyOff", ["MoveUp"] = "WhyOff", ["MoveDown"] = "WhyOff" },
+        [typeof(DecisionsList)] = new() { ["Add"] = "WhyOff", ["Edit"] = "WhyOff", ["Delete"] = "WhyOff", ["ReadLetter"] = "WhyNoReadLetter" },
+        [typeof(ReviewerResponsesList)] = new() { ["Add"] = "WhyOff", ["Edit"] = "WhyOff", ["Remove"] = "WhyOff", ["MoveUp"] = "WhyOff", ["MoveDown"] = "WhyOff", ["AddFromLetter"] = "WhyNoAddFromLetter" },
         [typeof(CorrespondenceList)] = new() { ["Add"] = "WhyOff", ["Edit"] = "WhyOff", ["Remove"] = "WhyOff", ["LinkFiles"] = "WhyOff", ["CopyFiles"] = "WhyOff" },
         [typeof(ReadinessSection)] = new()
         {
@@ -118,6 +124,9 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
         [typeof(ReviewerResponsesList)] = ["OpenExport"],
         [typeof(CorrespondenceList)] = ["OpenFile", "OpenSource"],
         [typeof(ReadinessSection)] = ["OpenPortal", "ViewPackets"],
+
+        // Draft Cover Letter... only reads the page, beside whatever is open.
+        [typeof(CoverLetterDrafting)] = ["Open"],
         [typeof(PacketsList)] = ["GoToReadiness", "GoToSubmission", "GoToVersion", "OpenFile", "ShowAll", "StopChecking"],
     };
 
@@ -381,6 +390,28 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
         page.Do(() => OpenEditors.Type(page.Frame, "decision"));
         Assert.IsFalse(page.Lookups.OpenFindJournalsCommand.CanExecute(null));
         Assert.AreEqual(PageEditors.FinishOrCancel(SubmissionsSection.SectionKey), page.Lookups.FindJournalsHelp);
+    }
+
+    // Suggest a Starting Point (#422, ASSISTLETTERS) is a command of the open
+    // comment editor, as its Save Comment and Cancel are: it writes only into
+    // that editor's own response field, so the editor's rule, which holds every
+    // other command of the page off, does not hold it.
+    [TestMethod]
+    public void SuggestAStartingPointWorksInsideTheOpenEditor()
+    {
+        using AssistantTestPage page = AssistantTestPage.Open(OpenEditors.Paper());
+        page.Answers("We thank the reviewer.");
+        page.Do(() => OpenEditors.Type(page.Frame, "reviewer comment"));
+        ResponseEditor editor = page.Responses.Editor!;
+        page.Do(() => editor.CommentText = "Typed.");
+        Assert.IsFalse(page.Responses.AddFromLetterCommand.CanExecute(null) || page.Decisions.ReadLetterCommand.CanExecute(null), "A letter is read beside an open editor.");
+        page.Press(editor.SuggestStartingPointCommand);
+        StageViewModel panel = AssistantTestPage.PanelOf(page.Responses.StartingPoint);
+        page.WaitFor(() => panel.Step == StageStep.Review, "The run did not reach its review: " + panel.StatusLine);
+        page.Apply(panel);
+        Assert.AreSame(editor, page.Responses.Editor);
+        Assert.EndsWith("We thank the reviewer.", editor.ResponseText);
+        Assert.IsTrue(page.Frame.Editors.IsAnyOpen);
     }
 
     // The Authors section's own rows: Add Author and another row's Edit
@@ -703,7 +734,7 @@ public sealed class OneEditorRuleTests : StorageCheckedTests
 
         if (frame.Sections.OfType<ReadinessSection>().SingleOrDefault() is { } readiness)
         {
-            parts.AddRange([readiness.Packets, readiness.Chooser]);
+            parts.AddRange([readiness.Packets, readiness.Chooser, readiness.CoverLetter]);
         }
 
         return parts;

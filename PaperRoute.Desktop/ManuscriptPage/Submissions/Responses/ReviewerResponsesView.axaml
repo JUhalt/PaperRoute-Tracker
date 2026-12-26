@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Submissions.Responses"
              xmlns:local="using:PaperRoute.Desktop.ManuscriptPage.Submissions.Responses"
+             xmlns:assistant="using:PaperRoute.Desktop.ManuscriptPage.Submissions.Assistant"
              x:Class="PaperRoute.Desktop.ManuscriptPage.Submissions.Responses.ReviewerResponsesView"
              x:DataType="vm:ReviewerResponsesList">
   <!--
@@ -36,6 +37,17 @@
                 AutomationProperties.Name="{x:Static vm:ResponseTexts.AddName}"
                 AutomationProperties.HelpText="{Binding WhyOff}"
                 AutomationProperties.AutomationId="Manuscript.Responses.Add" />
+        <!-- Add from Letter... (#422, build 7, ASSISTLETTERS): only while the AI assistant is on (:158, 317-329). -->
+        <Button x:Name="AddFromLetterButton"
+                Content="{x:Static vm:ReviewerResponsesList.LetterText}"
+                Command="{Binding AddFromLetterCommand}"
+                IsVisible="{Binding IsAddFromLetterShown}"
+                ToolTip.Tip="{Binding WhyNoAddFromLetter}"
+                ToolTip.ServiceEnabled="{Binding WhyNoAddFromLetter, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.Name="{x:Static vm:ReviewerResponsesList.LetterName}"
+                AutomationProperties.HelpText="{Binding WhyNoAddFromLetter}"
+                AutomationProperties.AutomationId="{x:Static vm:ReviewerResponsesList.LetterOpener}" />
         <Button x:Name="EditResponseButton"
                 Content="{x:Static vm:ResponseTexts.EditText}"
                 Command="{Binding EditCommand}"
@@ -73,6 +85,10 @@
                 AutomationProperties.HelpText="{Binding WhyOff}"
                 AutomationProperties.AutomationId="Manuscript.Responses.MoveDown" />
       </WrapPanel>
+
+      <TextBlock x:Name="AddFromLetterLine" Classes="submissions-info" Text="{Binding AddFromLetterLine}"
+                 IsVisible="{Binding HasAddFromLetterLine}"
+                 AutomationProperties.LiveSetting="Polite" />
 
       <!-- The filter row (:93-112): the label, the list of statuses, then the count at the right. -->
       <Grid x:Name="ResponseFilterRow" ColumnDefinitions="Auto,200,*" Margin="0,0,0,8">
@@ -165,6 +181,10 @@
                 AutomationProperties.AutomationId="Manuscript.Responses.Export" />
       </WrapPanel>
     </StackPanel>
+
+    <!-- Add from Letter (DecisionLetterForm.vb, for a recorded decision), under the list. -->
+    <assistant:AssistantPanel x:Name="ResponsesLetterPanel" DataContext="{Binding Letter.Panel}"
+                              IsVisible="{Binding #Responses.((vm:ReviewerResponsesList)DataContext).IsLetterShown, FallbackValue=False}" />
 
     <!-- Add / Edit Reviewer Comment (ReviewerResponseItemForm.vb), in place of the list. -->
     <Border x:Name="ResponseEditorHost" Classes="submissions-editor" IsVisible="{Binding IsEditing}">

@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.ManuscriptPage.Submissions.Assistant;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions.Decisions;
 
 namespace PaperRoute.Desktop.ManuscriptPage.Submissions.Decisions;
@@ -14,11 +15,13 @@ namespace PaperRoute.Desktop.ManuscriptPage.Submissions.Decisions;
 // the keyboard where the list asks, once laid out.
 public partial class DecisionsView : UserControl
 {
+    private readonly AssistantKeyboard _letterKeyboard;
     private DecisionsList? _decisions;
 
     public DecisionsView()
     {
         InitializeComponent();
+        _letterKeyboard = new AssistantKeyboard(this, LetterPanel, ReadLetterButton);
         DecisionList.AddHandler(PointerPressedEvent, OnListPressed, RoutingStrategies.Tunnel);
     }
 
@@ -35,6 +38,8 @@ public partial class DecisionsView : UserControl
         {
             _decisions.FocusRequested += OnFocusRequested;
         }
+
+        _letterKeyboard.Follow(_decisions?.Letter);
     }
 
     // A double-click on a row edits it: the second press of the left

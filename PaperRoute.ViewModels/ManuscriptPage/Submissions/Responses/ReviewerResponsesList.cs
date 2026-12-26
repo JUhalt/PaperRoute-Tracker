@@ -45,7 +45,7 @@ public enum ResponsesFocus
 // every control that writes is off and says why (the section's WhyNoWrite),
 // and refuses when it runs anyway. Export writes no library: it is off only
 // while a save writes or library work runs. Add from Letter... (the
-// assistant's) comes with #422.
+// assistant's) is in ReviewerResponsesList.Letter.cs (#422).
 public sealed partial class ReviewerResponsesList : ObservableObject
 {
     // Save stopped on the editor's typed values, under this name.
@@ -191,6 +191,7 @@ public sealed partial class ReviewerResponsesList : ObservableObject
             ResponseEditor? old = _editor;
             if (SetProperty(ref _editor, value))
             {
+                _startingPoint?.Abandon();
                 if (old is not null)
                 {
                     old.PropertyChanged -= OnEditorChanged;
@@ -233,6 +234,7 @@ public sealed partial class ReviewerResponsesList : ObservableObject
 
                 OnPropertyChanged(nameof(IsExporting));
                 OnPropertyChanged(nameof(ShowsList));
+                OnPropertyChanged(nameof(IsLetterShown));
             }
         }
     }
@@ -352,6 +354,7 @@ public sealed partial class ReviewerResponsesList : ObservableObject
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(HasRows));
         RaiseDetails();
+        FollowLetter();
         NotifyCommands();
     }
 
@@ -504,6 +507,11 @@ public sealed partial class ReviewerResponsesList : ObservableObject
             return Task.CompletedTask;
         }
 
+        if (editor.StopsOnTheSuggestion())
+        {
+            return Task.CompletedTask;
+        }
+
         ReviewerResponseItem draft = editor.Build();
         try
         {
@@ -535,7 +543,23 @@ public sealed partial class ReviewerResponsesList : ObservableObject
         }
 
         CloseEditor();
-        if (!editor.IsEdit && _filter.Status is not null)
+        if (editor.IsEdit)
+        {
+            Select(keptId);
+        }
+        else
+        {
+            ShowAdded(keptId);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    // A comment added: under All statuses, selected, with the keyboard on it;
+    // the first of those added from a decision letter too (#422).
+    internal void ShowAdded(Guid id)
+    {
+        if (_filter.Status is not null)
         {
             _filter = ResponseTexts.Filters[0];
             OnPropertyChanged(nameof(SelectedFilter));
@@ -543,13 +567,17 @@ public sealed partial class ReviewerResponsesList : ObservableObject
             Refresh();
         }
 
-        if (_rows.TryGetValue(keptId, out ResponseRow? row))
+        Select(id);
+    }
+
+    private void Select(Guid id)
+    {
+        if (_rows.TryGetValue(id, out ResponseRow? row))
         {
             SelectedRow = row;
         }
 
         RequestFocus(ResponsesFocus.List);
-        return Task.CompletedTask;
     }
 
     // The editor's Cancel: nothing is kept; the keyboard goes back.
@@ -575,6 +603,7 @@ public sealed partial class ReviewerResponsesList : ObservableObject
         MoveUpCommand.NotifyCanExecuteChanged();
         MoveDownCommand.NotifyCanExecuteChanged();
         OpenExportCommand.NotifyCanExecuteChanged();
+        NotifyLetter();
         Editor?.NotifyCommands();
     }
 
@@ -696,6 +725,10 @@ public sealed partial class ReviewerResponsesList : ObservableObject
         switch (e.PropertyName)
         {
             case nameof(ManuscriptEditorViewModel.IsLoaded):
+                FollowLetter();
+                NotifyCommands();
+                break;
+
             case nameof(ManuscriptEditorViewModel.IsInputBlocked):
             case nameof(ManuscriptEditorViewModel.IsSaving):
             case nameof(ManuscriptEditorViewModel.IsLibraryBusy):

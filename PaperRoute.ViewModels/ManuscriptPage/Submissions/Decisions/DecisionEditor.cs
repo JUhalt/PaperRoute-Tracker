@@ -46,8 +46,8 @@ internal interface IDecisionHost
 // check, shown beside the buttons. Nothing reaches the working copy until
 // its button (Add Decision, Save Changes, or Record and Save) builds the
 // decision, as today's OK did; Cancel drops what was typed. Typed values
-// that differ from what it opened with are its place's pending input. The
-// AI assistant's banner (UseProposal) comes with Read Decision Letter (#422).
+// that differ from what it opened with are its place's pending input. Read
+// Decision Letter fills it, under a banner, in DecisionEditor.Letter.cs (#422).
 public sealed partial class DecisionEditor : ObservableObject
 {
     private readonly IDecisionHost _host;
@@ -165,6 +165,7 @@ public sealed partial class DecisionEditor : ObservableObject
             _decisionDate = date.Date;
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasInput));
+            FollowTheDecisionDate();
         }
     }
 
@@ -322,7 +323,7 @@ public sealed partial class DecisionEditor : ObservableObject
         }
         else
         {
-            built.Suggestion = null;
+            built.Suggestion = _suggestion;
             ChronologyProvenanceService.StampCreated(built);
         }
 
