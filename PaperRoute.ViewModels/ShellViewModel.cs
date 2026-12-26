@@ -600,12 +600,22 @@ public sealed partial class ShellViewModel : ObservableObject, IInteractions
             _shuttingDown = true;
             SaveOutcome? ended = _session.FinishWorkForShutdown();
 
+            // A restore that went through while the system shut down: its own
+            // end, which hands over, is still to run on this thread, and may
+            // never. What memory holds is the library it replaced, so no
+            // draft of its page and no retry of its failed save may reach the
+            // restored one (1.0.x's handingOverAfterRestore, #116).
+            if (_session.LibraryReplaced)
+            {
+                HandOver();
+            }
+
             // == The open page's recovery draft at shutdown (#424, build 9, DRAFTS): WriteDraftAtShutdown ==
             // Between the end of the work and the retry, as today's
             // WriteRecoveryDraft (#421, D2), through Services.Recovery.
             WriteDraftAtShutdown();
 
-            SaveOutcome? retried = _session.SaveFailed ? RetryAtShutdown(_session) : null;
+            SaveOutcome? retried = _session.SaveFailed && !_session.LibraryReplaced ? RetryAtShutdown(_session) : null;
             ShutdownEndedSave = ended?.Kind;
             ShutdownRetry = retried?.Kind;
             return ValueTask.FromResult(true);
