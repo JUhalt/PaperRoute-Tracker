@@ -289,6 +289,7 @@ public sealed class AtSpiFollowerVoiceTests : StorageCheckedTests
         {
             Voice = WindowVoice.For(window) ?? throw new AssertFailedException("The window has no voice.");
             Voice.SaysLines = false;
+            Shared.WindowVoiceTests.SayWhatWaits(Voice);
             _follower = new AtSpiFollower(AvaloniaAtSpi.Find(out _)!, _bus.Server);
             _lines = AtSpiFollower.FollowLines(line =>
             {
