@@ -1,6 +1,6 @@
 # Narrator pass
 
-The scripted screen-reader check for a release (#139), run once during certification and recorded on the certification issue (for 1.0, #313). The automated tests already prove names, Esc, live regions, default actions, focus events, and the shortcut list; this pass checks what Narrator actually says. Each item names the issue or pull request that asked for it.
+The scripted screen-reader check for a release (#139), run once during certification and recorded on the certification issue (for 1.0, #313). The automated tests already prove names, Esc, live regions, default actions, focus events, and the shortcut list; this pass checks what Narrator actually says. It names the windows of PaperRoute 1.0.x; for 1.1, the screen-reader lines are V18, V19, L14 and M14 of [its checklist](v1.1-Certification-Checklist.md). Each item names the issue or pull request that asked for it.
 
 ## Before you start
 

@@ -8,8 +8,9 @@ This directory contains disposable import fixtures used for repeatable F5/manual
 - [The v0.9.2 checklist](v0.9.2-Certification-Checklist.md): every v0.9.2 gate in one ordered list, grouped by what has to be set up, with a place for each result
 - [The 1.0 checklist](v1.0-Certification-Checklist.md): v0.9.2's list, copied and added to, for the 1.0 candidates on Preview, v1.0.0-rc.1 to rc.4, and then Stable v1.0.0 with rc.4's code
 - [The 1.0.1 checklist](v1.0.1-Certification-Checklist.md): for v1.0.1-rc.1 on Preview and then Stable v1.0.1 with the rc's code, scoped by what changed since v1.0.0, with the lines 1.0.1 does not touch carried over from the 1.0 checklist
+- [The 1.1 checklist](v1.1-Certification-Checklist.md): for v1.1.0-rc.1 on Preview and then Stable v1.1.0 with the candidate's code, on Windows, Ubuntu and a Mac
 - [The 1.1.0-preview.1 smoke record](v1.1-Preview-Smoke.md): the start checks of Preview 1's release files in a Windows 11 and an Ubuntu 26.10 virtual machine and on an Intel Mac before its tag, the one release defect they found and what is still to be run
-- [The Narrator pass](Narrator-Pass.md): the screen-reader script the certification runs once
+- [The Narrator pass](Narrator-Pass.md): the screen-reader script a 1.0.x certification runs once; 1.1's screen-reader lines are in its checklist
 - The tools that drove the 1.0.x app (`Build-ReleaseCandidate.ps1` and the v0.4 and v0.5 candidate scripts, `Capture-HarnessWindow.ps1`, the display evidence tool `DisplayEvidence` and the workflow demo `V04Demo`) are on the branch [`release/v1.0.x`](https://github.com/JUhalt/PaperRoute-Tracker/tree/release/v1.0.x/ManualCertification), with that app. The records below that name them stay as they were written.
 - [The standing certification fixture](#standing-certification-fixture) and [the fixture collector](#fixture-collector) that reports on it
 - [The 1.0.x test suite's audit](Test-Suite-Audit-v0.9.2.md): what the old suite proved at v0.9.2
@@ -42,7 +43,7 @@ The evidence collector every certification since v0.5 cites (`fixture-evidence-<
 
 - Version 1.2.0, and its JSON reports `CollectorVersion` 1.2.0, read from the build. Version 1.1.0 (from v0.7, which added `SchemaMarkers`) still reported 1.0.0, so an earlier report with `SchemaMarkers` came from 1.1.0.
 - It never changes the library; its only write is the report, on the evidence share. For the v0.4 one-manuscript fixture it reports what it always has. For the standing fixture it reports `CertificationFixture`, with `CertificationManuscripts` naming each `ZZZ-CERT-` manuscript by id and title. Nothing is read from any other record: a library with any other manuscript is rejected, with nothing copied.
-- Build it with `dotnet build ManualCertification/FixtureCollector/PaperRouteFixtureCollector.csproj -c Release` and copy `bin\Release\net10.0-windows\win-x64` to the input share's `diagnostic-collector` folder. Run it only in the certification VM, as USAGE.md says.
+- Build it with `dotnet build ManualCertification/FixtureCollector/PaperRouteFixtureCollector.csproj -c Release` and copy `bin\Release\net10.0-windows\win-x64` to the input share's `diagnostic-collector` folder. Run it only in the certification VM, as USAGE.md says. It runs on Windows only; on Linux and macOS, compare hash lists.
 
 ## v0.4 release records
 
