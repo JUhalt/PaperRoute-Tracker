@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Submissions.Responses"
+             xmlns:assistant="using:PaperRoute.Desktop.ManuscriptPage.Submissions.Assistant"
              x:Class="PaperRoute.Desktop.ManuscriptPage.Submissions.Responses.ResponseEditorView"
              x:DataType="vm:ResponseEditor">
   <!--
@@ -124,6 +125,25 @@
                TextWrapping="Wrap"
                AutomationProperties.Name="{x:Static vm:ResponseTexts.ResponseLabel}"
                AutomationProperties.AutomationId="Manuscript.Responses.Draft" />
+      <!-- == Suggest a Starting Point (#422, build 7, ASSISTLETTERS): only while the AI assistant is on, and where an accepted one came from (:159-224) == -->
+      <TextBlock x:Name="ResponseOriginLine" Classes="submissions-info" Text="{Binding ResponseOrigin}" IsVisible="{Binding HasResponseOrigin}"
+                 AutomationProperties.AutomationId="Manuscript.Responses.Origin" />
+      <StackPanel x:Name="SuggestRow" IsVisible="{Binding IsSuggestShown}">
+        <Button x:Name="SuggestButton" HorizontalAlignment="Left" Margin="0,4,8,4"
+                Content="{x:Static vm:ResponseEditor.SuggestText}"
+                Command="{Binding SuggestStartingPointCommand}"
+                ToolTip.Tip="{Binding WhyNoSuggestion}"
+                ToolTip.ServiceEnabled="{Binding WhyNoSuggestion, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.Name="{x:Static vm:ResponseEditor.SuggestText}"
+                AutomationProperties.HelpText="{Binding SuggestNote}"
+                AutomationProperties.AutomationId="{x:Static vm:ReviewerResponsesList.StartingPointOpener}" />
+        <TextBlock x:Name="SuggestNote" Classes="submissions-info" Text="{Binding SuggestNote}" />
+        <TextBlock x:Name="SuggestWhyLine" Classes="submissions-info" Text="{Binding WhyNoSuggestion}" IsVisible="{Binding HasWhyNoSuggestion}"
+                   AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
+      <assistant:AssistantPanel x:Name="StartingPointPanel" DataContext="{Binding StartingPoint.Panel}"
+                                IsVisible="{Binding #ResponseEditor.((vm:ResponseEditor)DataContext).StartingPoint.IsOpen, FallbackValue=False}" />
 
       <TextBlock x:Name="ResponseNotesSection" Classes="submissions-notes-label"
                  Text="{x:Static vm:ResponseTexts.NotesSection}"

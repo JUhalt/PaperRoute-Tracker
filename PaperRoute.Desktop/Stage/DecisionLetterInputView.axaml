@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ad="using:PaperRoute.ViewModels.Stage.Adapters"
+             x:Class="PaperRoute.Desktop.Stage.DecisionLetterInputView"
+             x:DataType="ad:DecisionLetterInput"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
+  <!--
+    The input part of Read Decision Letter (#422, build 7, ASSISTLETTERS):
+    1.0.x's paste step (Forms\DecisionLetterForm.vb:330-372), its one box.
+  -->
+  <StackPanel Classes="stage-part">
+    <Label x:Name="LetterLabel" Classes="stage-key-label"
+           Content="{x:Static ad:DecisionLetterInput.LetterLabel}"
+           Target="{Binding #LetterBox}"
+           AutomationProperties.AccessibilityView="Raw" />
+    <TextBox x:Name="LetterBox" Classes="stage-paste stage-first"
+             Text="{Binding Text, Mode=TwoWay}"
+             AcceptsReturn="True" AcceptsTab="False" TextWrapping="Wrap"
+             AutomationProperties.Name="{x:Static ad:DecisionLetterInput.LetterName}"
+             AutomationProperties.AutomationId="DecisionLetter.Text" />
+  </StackPanel>
+</UserControl>

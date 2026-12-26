@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Submissions.Decisions"
              xmlns:local="using:PaperRoute.Desktop.ManuscriptPage.Submissions.Decisions"
+             xmlns:assistant="using:PaperRoute.Desktop.ManuscriptPage.Submissions.Assistant"
              x:Class="PaperRoute.Desktop.ManuscriptPage.Submissions.Decisions.DecisionsView"
              x:DataType="vm:DecisionsList">
   <!--
@@ -51,6 +52,21 @@
                 AutomationProperties.AutomationId="Manuscript.Decisions.Add" />
       </WrapPanel>
     </Grid>
+    <!-- == Read Decision Letter (#422, build 7, ASSISTLETTERS): after + Add Decision, only while the AI assistant is on (SubmissionDetailsForm.vb:1041-1060) == -->
+    <StackPanel x:Name="ReadLetterRow" IsVisible="{Binding IsReadLetterShown}">
+      <Button x:Name="ReadLetterButton" HorizontalAlignment="Right" Margin="0,0,8,4"
+              Content="{x:Static vm:DecisionsList.ReadLetterText}"
+              Command="{Binding ReadLetterCommand}"
+              ToolTip.Tip="{Binding WhyNoReadLetter}"
+              ToolTip.ServiceEnabled="{Binding WhyNoReadLetter, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+              ToolTip.ShowOnDisabled="True"
+              AutomationProperties.Name="{x:Static vm:DecisionsList.ReadLetterName}"
+              AutomationProperties.HelpText="{Binding WhyNoReadLetter}"
+              AutomationProperties.AutomationId="{x:Static vm:DecisionsList.LetterOpener}" />
+      <TextBlock x:Name="ReadLetterLine" Classes="submissions-info" Text="{Binding ReadLetterLine}"
+                 IsVisible="{Binding HasReadLetterLine}"
+                 AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
     <TextBlock x:Name="DecisionMessage" Classes="submissions-message"
                Text="{Binding Message}"
                IsVisible="{Binding HasMessage}"
@@ -91,5 +107,9 @@
     <Border x:Name="DecisionEditorHost" Classes="submissions-editor" IsVisible="{Binding IsEditing}">
       <local:DecisionEditorView x:Name="DecisionEditorPart" DataContext="{Binding Editor}" />
     </Border>
+
+    <!-- Read Decision Letter (DecisionLetterForm.vb), under the list; it makes way for its decision step, the editor above. -->
+    <assistant:AssistantPanel x:Name="LetterPanel" DataContext="{Binding Letter.Panel}"
+                              IsVisible="{Binding #Decisions.((vm:DecisionsList)DataContext).IsLetterShown, FallbackValue=False}" />
   </StackPanel>
 </UserControl>

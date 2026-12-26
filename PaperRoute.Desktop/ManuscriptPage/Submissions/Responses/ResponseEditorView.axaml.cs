@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.ManuscriptPage.Submissions.Assistant;
 using PaperRoute.Desktop.Shared;
 using PaperRoute.ViewModels.ManuscriptPage.Submissions.Responses;
 
@@ -27,11 +28,13 @@ public partial class ResponseEditorView : UserControl
         "ResponseNotesBox",
     };
 
+    private readonly AssistantKeyboard _startingPointKeyboard;
     private ResponseEditor? _editor;
 
     public ResponseEditorView()
     {
         InitializeComponent();
+        _startingPointKeyboard = new AssistantKeyboard(this, StartingPointPanel, SuggestButton);
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble, handledEventsToo: false);
     }
 
@@ -44,6 +47,7 @@ public partial class ResponseEditorView : UserControl
         }
 
         _editor = DataContext as ResponseEditor;
+        _startingPointKeyboard.Follow(_editor?.StartingPoint);
         if (_editor is not null)
         {
             _editor.FocusRequested += OnFocusRequested;
@@ -63,6 +67,13 @@ public partial class ResponseEditorView : UserControl
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (_editor is null || e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Enter or Key.Escape) || e.Source is not Visual source)
+        {
+            return;
+        }
+
+        // Suggest a Starting Point's panel has its own keys (#422): none of
+        // them saves or cancels the comment around it.
+        if (StartingPointPanel.IsVisualAncestorOf(source))
         {
             return;
         }
@@ -99,6 +110,7 @@ public partial class ResponseEditorView : UserControl
             ResponseEditorFocus.Round => "ResponseRoundBox",
             ResponseEditorFocus.Reviewer => "ResponseReviewerBox",
             ResponseEditorFocus.Comment => "ResponseCommentBox",
+            ResponseEditorFocus.Response => "ResponseDraftBox",
             ResponseEditorFocus.Save => "ResponseSave",
             _ => "ResponseDecisionBox",
         };
@@ -108,8 +120,13 @@ public partial class ResponseEditorView : UserControl
             ResponseEditorFocus.Reviewer => "ResponseReviewerProblem",
             ResponseEditorFocus.Comment => "ResponseCommentProblem",
             ResponseEditorFocus.Save => "ResponseUnfinished",
+            ResponseEditorFocus.Response => "ResponseOriginLine",
             _ => "ResponseDecisionProblem",
         });
+        if (part == ResponseEditorFocus.Response)
+        {
+            ResponseDraftBox.CaretIndex = _editor.ResponseCaret;
+        }
     }
 
     // The visible, enabled control of that name in this view.

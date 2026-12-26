@@ -24,14 +24,8 @@ public sealed class ParityMapTests
 
     // The target surfaces not built yet, each with its build issue and why it
     // waits. The list only gets shorter: the pull request that builds one
-    // takes its line out.
-    private static readonly IReadOnlyDictionary<string, (string Issue, string Reason)> s_surfacesThatWait = new Dictionary<string, (string Issue, string Reason)>(StringComparer.Ordinal)
-    {
-        ["Stage/DecisionLetter"] = ("#422", AssistantPanel),
-        ["Stage/SuggestStartingPoint"] = ("#422", AssistantPanel),
-    };
-
-    private const string AssistantPanel = "A panel of the AI assistant that is still being built.";
+    // takes its line out. None waits now.
+    private static readonly IReadOnlyDictionary<string, (string Issue, string Reason)> s_surfacesThatWait = new Dictionary<string, (string Issue, string Reason)>(StringComparer.Ordinal);
 
     public TestContext TestContext { get; set; } = null!;
 
@@ -122,6 +116,7 @@ public sealed class ParityMapTests
     // == The rail's collapse and Online button (#420, build 5, RAILLOOK): the main window's row ==
     [DataRow("#420")]
     [DataRow("#421")]
+    [DataRow("#422")]
     [DataRow("#423")]
     [DataRow("#424")]
     [DataRow("#419")]

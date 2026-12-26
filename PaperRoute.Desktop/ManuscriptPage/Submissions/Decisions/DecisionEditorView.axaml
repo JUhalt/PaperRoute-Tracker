@@ -20,6 +20,14 @@
                AutomationProperties.HeadingLevel="3" />
     <TextBlock x:Name="DecisionStepLine" Classes="submissions-step" Text="{Binding StepLine}" IsVisible="{Binding HasStepLine}"
                AutomationProperties.LiveSetting="Polite" />
+    <!-- The decision step of Read Decision Letter (#422): what the letter says, over what was filled in from it (AddDecisionForm.vb:206-240). -->
+    <StackPanel x:Name="DecisionBanner" IsVisible="{Binding HasBanner}">
+      <TextBlock x:Name="DecisionBannerHeading" Classes="submissions-notes-label" TextWrapping="Wrap" Text="{x:Static vm:DecisionEditor.BannerHeading}" />
+      <TextBox x:Name="DecisionBannerBox" Classes="stage-text-box" Margin="0,0,0,8" IsReadOnly="True" TextWrapping="Wrap"
+               Text="{Binding Banner, Mode=OneWay}"
+               AutomationProperties.Name="{x:Static vm:DecisionEditor.BannerName}"
+               AutomationProperties.AutomationId="Manuscript.Decisions.LetterSays" />
+    </StackPanel>
     <Grid x:Name="DecisionFields" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
 
       <TextBlock x:Name="DecisionLabel" Grid.Row="0" Grid.Column="0" Classes="submissions-label"

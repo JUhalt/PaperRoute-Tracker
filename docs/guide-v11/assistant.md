@@ -54,11 +54,59 @@ Open a manuscript's **Readiness & Packets** section and choose **Draft Cover Let
 
 PaperRoute keeps the letter nowhere, and never adds it to the manuscript or to a packet; to put a saved letter in a [submission packet](packets.md), add its file there. So a letter you changed is yours to keep: **Esc** does not close it until you copy or save it, and the page's **Save** and leaving the page stop to tell you. **Close** and **Draft Again** drop it without asking.
 
+<!-- == Read Decision Letter and Suggest a Starting Point (#422, build 7, ASSISTLETTERS) == -->
+
+### Read a decision letter
+
+When a journal's decision arrives, the assistant can read the letter you paste and fill in the decision, its dates and the reviewers' comments for you to check. Open the manuscript, choose **Submissions**, select the submission, and choose **Read Decision Letter...** under **+ Add Decision** on **Editorial History**.
+
+1. Paste the letter into **Paste the decision letter**. One reading takes up to 60,000 characters, so paste a very long letter in parts, such as one reviewer at a time.
+2. Choose **Read Letter**, and answer **Before Sending** if it asks.
+3. Look at what the assistant read: the decision and the sentence it comes from, the letter's date, and the revision deadline. The dates are worked out on your computer from what the letter says. Set the **Revision round** these comments belong to.
+4. Check the comments in the list. **Space** checks or clears the selected one, and the arrow keys move. Under the list you can correct the **Reviewer** and the comment itself, over the letter with the comment's words selected. **Enter** in the **Reviewer** box goes back to the list, and **Esc** takes back what you just typed in a box.
+5. Choose **Add Decision...**; the button says how many comments go with it. The decision's form opens, filled in from the letter, with **What the decision letter says** over it. Nothing is added yet. If the letter does not state its decision plainly, you choose it. A deadline the letter gives as a period, such as 60 days, moves with the decision date when you correct it, until you set a deadline yourself. The letter itself is in the notes.
+6. Choose **Add Decision** in the form. The decision and the checked comments are added together, or neither is, and **Reviewer Responses** opens at the first comment. **Cancel** goes back to the comments, with every change you made there.
+7. Choose the page's **Save** to keep them; **Discard** drops them.
+
+Each comment says what PaperRoute found when it looked for it in your letter:
+
+- **In the letter**: its words are there.
+- **Not found in the letter: check it**: it may be invented or reworded. Compare it with the letter before you check it.
+- **Already in the matrix**: the submission has this comment from this reviewer.
+
+Only those in the letter and not yet recorded start checked. **Read Again** goes back to your letter, and **Cancel**, or **Esc**, closes the panel and adds nothing. The panel stays with its submission: it is not shown under another one, and saving or discarding the page's changes leaves it open. PaperRoute does not ask about it when you leave the page, as nothing in it is in your library yet.
+
+#### For a decision you recorded already
+
+On **Reviewer Responses**, choose **Add from Letter...** beside **Add Comment...**. It is off until the submission has a decision. The steps are the same, with these differences:
+
+- When the submission has one decision, the letter starts as that decision's notes, as the letter may be there already. Look at the text before you choose **Read Letter**: your own notes there would be sent too.
+- After reading, choose the **Editorial decision** the comments belong to; an only one is chosen for you. The decision itself is not changed.
+- **Add Comments** adds the checked comments to the list, all or none, and shows the first of them under **All statuses**. If PaperRoute cannot add them, it says why, and your changes stay.
+
+### Suggest a starting point
+
+The assistant can draft a first reply to one reviewer comment, for you to rewrite. On **Reviewer Responses**, open the comment with **Edit...**, or start one with **Add Comment...**, and choose **Suggest a Starting Point...** under **Response draft for the journal**. The comment, or your planned action, must have text.
+
+1. The panel opens and asks the assistant at once. **Before Sending** shows the exact text first when it asks. If you chose not to be asked again, or the model runs on this computer, the text goes when you press the button, and **What was sent** shows it with the answer.
+2. Rewrite the suggestion in **AI suggestion to edit**. Words in square brackets, such as [describe the change], are places the assistant left for you. **Enter** is a new line there, and **Esc** takes back what you just typed.
+3. Choose **Use as Draft**. If the response has text already, choose **Add Below** to keep it with the suggestion under it, or **Replace Draft** to put the suggestion in its place. Text you typed in the response while the panel was open is kept above the suggestion, unless you choose **Replace Draft**.
+4. The keyboard goes to the response, at the beginning of the suggestion, and a line under it says that the reply began as an AI suggestion. Edit it as you like.
+5. Choose **Save Comment**, and then the page's **Save**. **Cancel** in the comment's editor, or **Discard**, drops it.
+
+**Try Again** asks for another suggestion, with the comment as it is now. **Cancel**, or **Esc**, closes the panel and leaves the response as it was; so does closing the comment's editor. If you changed the suggestion and have not used it, **Save Comment** and the page's **Save** stop first, so that your words are not lost: use the suggestion, or close it.
+
+Only the **Reviewer**, the comment and the planned action are sent. Your draft response, the location and your working notes are not.
+
+<!-- == end of ASSISTLETTERS == -->
+
 ### What is never sent
 
-Only the text you see in **What will be sent** goes, and it goes only to the service you chose. Your notes, your files, author names, and the rest of your library are never sent. What does go depends on the task:
+Only the text you see in **What will be sent** goes, and it goes only to the service you chose. Your files, your author list, your working notes, and the rest of your library are never sent. What does go depends on the task:
 
 - **Read Author Instructions** sends the text you paste, and the article type if you give one. Nothing from the journal's own record goes: not its name, not its notes, and not the requirements you already have.
 - **Draft Cover Letter** sends the journal's name, its line of facts from your Journal Library, the title, the type of work, the keywords and the abstract, as the panel shows them. You can clear or change all of them in the panel before you send, except the type of work, which is the page's. Your notes on the journal or on the manuscript do not go.
+- **Read Decision Letter** and **Add from Letter** send the text in the letter's box. **Add from Letter...** starts with the notes of the submission's only decision there, and what you leave in the box is sent. A decision letter often names you, the editor and your manuscript, and it goes as you paste it, so take out anything you do not want to send.
+- **Suggest a Starting Point** sends the comment's reviewer, the comment and your planned action. Your draft response, the location and your working notes do not go.
 
 Your key goes only to its own service, with the request. PaperRoute never shows it, and it is not in the text that is sent, in backups, in exports, or in Diagnostics.
