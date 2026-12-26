@@ -76,7 +76,8 @@ public sealed class KeyboardStaysInThePageTests : StorageCheckedTests
         Assert.AreEqual("key: Manuscript.Title, bar False, 0 selected\nclick: Manuscript.Title, bar False, 0 selected", string.Join('\n', found));
     }
 
-    // The bar goes, by a save and by typing the title back, and the screen
+    // The bar comes with the first letters of a change, and goes by a save and
+    // by typing the title back, and each time the screen
     // reader's cursor falls from it to the Back link with the keyboard: the
     // field has it again. The same move once more, later, or by a key, is the
     // person's own, and stays.
@@ -93,11 +94,20 @@ public sealed class KeyboardStaysInThePageTests : StorageCheckedTests
             window.View.ReaderMoves = TimeSpan.FromMinutes(1);
             var rows = new List<string>();
             window.TypeInTitle(" a");
+            ReaderMovesTo(back);
+            rows.Add("first letters: " + Place(window));
             Keyboard.Chord(window.Window, "Ctrl+S");
             window.WaitForSave();
             Dispatcher.UIThread.RunJobs();
             ReaderMovesTo(back);
             rows.Add("saved: " + Place(window));
+            window.TypeInTitle("b");
+            ReaderMovesTo(window.Part<Button>("ViewRoute"));
+            rows.Add("to another button: " + Place(window));
+            Keyboard.Chord(window.Window, "Ctrl+S");
+            window.WaitForSave();
+            Dispatcher.UIThread.RunJobs();
+            ReaderMovesTo(back);
             ReaderMovesTo(back);
             rows.Add("moved again: " + Place(window));
 
@@ -121,7 +131,9 @@ public sealed class KeyboardStaysInThePageTests : StorageCheckedTests
         });
 
         Assert.AreEqual(
+            "first letters: Manuscript.Title, bar True, 0 selected\n" +
             "saved: Manuscript.Title, bar False, 0 selected\n" +
+            "to another button: Manuscript.Title, bar True, 0 selected\n" +
             "moved again: Manuscript.Back, bar False\n" +
             "typed back: Manuscript.Title, bar False, 0 selected\n" +
             "by a key: Manuscript.Back, bar False\n" +

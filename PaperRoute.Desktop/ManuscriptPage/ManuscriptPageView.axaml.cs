@@ -40,8 +40,10 @@ public partial class ManuscriptPageView : UserControl
     private IInputElement? _workedIn;
     private bool _workedInShown;
 
-    // When the Unsaved changes bar last went (OnBackLinkGotFocus).
-    private long? _barWentAt;
+    // When the Unsaved changes bar last came or went with no press that acts,
+    // and whether the last press acts (IsTakenByAReader, OnPressed).
+    private long? _barMovedAt;
+    private bool _pressActs;
 
     // == The header's View Route (#435, build 20, SMALLGAPS) ==
     // What was worked in before a press of the button took the keyboard, and,
@@ -62,15 +64,16 @@ public partial class ManuscriptPageView : UserControl
         AddHandler(GotFocusEvent, OnGotFocus, RoutingStrategies.Bubble, handledEventsToo: true);
         Discard.Click += (_, _) => Dispatcher.UIThread.Post(KeepTheKeyboardShown);
         SaveBar.PropertyChanged += OnSaveBarChanged;
-        BackLink.GotFocus += OnBackLinkGotFocus;
+        AddHandler(KeyDownEvent, OnPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         ViewRoute.GotFocus += OnViewRouteGotFocus;
         ViewRoute.LostFocus += (_, _) => _beforeViewRoute = null;
         AddHandler(KeyDownEvent, OnRouteKeyDown, RoutingStrategies.Bubble);
     }
 
-    // How long after the bar went a screen reader may still be moving its
-    // cursor; a test gives its own.
-    public TimeSpan ReaderMoves { get; set; } = TimeSpan.FromSeconds(2);
+    // How long after the bar came or went VoiceOver may still be moving its
+    // cursor; no other system's reader moves the keyboard so. A test gives its own.
+    public TimeSpan ReaderMoves { get; set; } = OperatingSystem.IsMacOS() ? TimeSpan.FromSeconds(2) : TimeSpan.FromSeconds(-1);
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -115,7 +118,7 @@ public partial class ManuscriptPageView : UserControl
         else
         {
             _focusedWhenHidden = _lastFocused;
-            _barWentAt = null;
+            _barMovedAt = null;
         }
     }
 
@@ -203,6 +206,20 @@ public partial class ManuscriptPageView : UserControl
 
     private void OnGotFocus(object? sender, FocusChangedEventArgs e)
     {
+        if (IsTakenByAReader(e))
+        {
+            // Back to the field, once each time the bar moves.
+            _barMovedAt = null;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (ReferenceEquals(Focused(), e.Source))
+                {
+                    GiveTo(_workedIn, _workedInShown);
+                }
+            });
+            return;
+        }
+
         _lastFocused = e.Source as IInputElement;
         if (_lastFocused is not null && !ReferenceEquals(_lastFocused, BackLink) && !(_lastFocused is Visual visual && SaveBar.IsVisualAncestorOf(visual)))
         {
@@ -299,35 +316,37 @@ public partial class ManuscriptPageView : UserControl
             return;
         }
 
-        _barWentAt = SaveBar.IsVisible ? null : Environment.TickCount64;
+        _barMovedAt = _pressActs ? null : Environment.TickCount64;
         if (!SaveBar.IsVisible)
         {
             Dispatcher.UIThread.Post(KeepTheKeyboardShown);
         }
     }
 
-    // VoiceOver puts its cursor on the bar as soon as it shows. When the bar
-    // goes, the cursor falls to the page's first control, the Back link, and
-    // takes the keyboard out of the field with it, where the next Space would
-    // leave the page (heard on macOS on 2026-12-26). Neither a key nor a click
-    // moved the keyboard then, so it goes back, once each time the bar goes.
-    private void OnBackLinkGotFocus(object? sender, FocusChangedEventArgs e)
-    {
-        if (_barWentAt is not { } went || e.NavigationMethod != NavigationMethod.Unspecified
-            || Environment.TickCount64 - went > ReaderMoves.TotalMilliseconds
-            || (e.OldFocusedElement is { } old && !Within(old)))
-        {
-            return;
-        }
+    // Whether a screen reader took the keyboard, not the person. As the bar
+    // comes or goes, Avalonia 12.1.6 tells macOS of every control of the page in
+    // no order, and VoiceOver goes to the first it is given and takes the
+    // keyboard with it: to the Back link after the first letter of a change,
+    // where the next Space would leave the page, and to another button after a
+    // save (heard on 2026-12-26). Neither a key nor a click moved it then.
+    private bool IsTakenByAReader(FocusChangedEventArgs e) =>
+        _barMovedAt is { } moved && Environment.TickCount64 - moved <= ReaderMoves.TotalMilliseconds
+        && e.NavigationMethod == NavigationMethod.Unspecified
+        && _workedIn is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } worked && Within(worked) && !ReferenceEquals(e.Source, worked)
+        && (e.OldFocusedElement is not { } old || Within(old));
 
-        _barWentAt = null;
-        Dispatcher.UIThread.Post(() =>
+    // A press that acts (a button, Tab, Enter, Esc) may move the keyboard by the
+    // page's own code: what follows it is no reader's. Typing, a save and a
+    // discard move it nowhere.
+    private void OnPressed(object? sender, RoutedEventArgs e)
+    {
+        bool inTheBar = e.Source is Visual pressed && SaveBar.IsVisualAncestorOf(pressed);
+        _pressActs = !inTheBar && e is not KeyEventArgs { Key: not (Key.Tab or Key.Enter or Key.Escape or Key.Space) }
+            && !(e is KeyEventArgs { Key: Key.Space } && e.Source is TextBox);
+        if (_pressActs)
         {
-            if (BackLink.IsFocused)
-            {
-                GiveTo(_workedIn, _workedInShown);
-            }
-        });
+            _barMovedAt = null;
+        }
     }
 
     // The control that had the keyboard went out of sight or off (the bar's
