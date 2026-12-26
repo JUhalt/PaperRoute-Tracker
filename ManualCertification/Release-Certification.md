@@ -2,7 +2,7 @@
 
 This is the standing procedure that every "[vX] Release certification" issue follows, from "[v0.9.2] Release certification" on. It exists because five certifications passed a save that deleted other manuscripts' packet files (#107), because v0.9.0's clean-install evidence came from a local candidate while the published build was a rebuild of the same commit (#97), because candidate-01 failed seven tests while a VM was starting on the same host (#97), and because the every-window pass found Edit Journal's 150% defects in a window v0.9 had not touched (#93). Each step below would have caught one of those.
 
-The certification issue lists the steps it ran. A step it skips is recorded there with the reason. The candidate comes from `Build-ReleaseCandidate.ps1`; the installer, upgrade and VM mechanics are in the [v0.4](v0.4-Release-Packaging.md) and [v0.5](v0.5-Release-Packaging.md) packaging procedures.
+The certification issue lists the steps it ran. A step it skips is recorded there with the reason. The candidate of a 1.0.x release comes from `Build-ReleaseCandidate.ps1`, which is on the branch `release/v1.0.x` with that app, and so are the harness and `Capture-HarnessWindow.ps1` that the steps below name; from 1.1 on the release workflow packs and checks each system's files. The installer, upgrade and VM mechanics are in the [v0.4](v0.4-Release-Packaging.md) and [v0.5](v0.5-Release-Packaging.md) packaging procedures.
 
 For v0.9.2, these steps, the gates on #147 and what each merged pull request left to certification are one ordered list, grouped by what has to be set up: [v0.9.2-Certification-Checklist.md](v0.9.2-Certification-Checklist.md). Its results are posted to #147. A later release copies it and adds to it, as step 9 says of the gates.
 

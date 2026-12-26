@@ -80,6 +80,7 @@ All notable changes to PaperRoute Tracker will be documented here.
 - **The interface tests' memory** ([#600](https://github.com/JUhalt/PaperRoute-Tracker/issues/600), [PR #605](https://github.com/JUhalt/PaperRoute-Tracker/pull/605), [PR #607](https://github.com/JUhalt/PaperRoute-Tracker/pull/607)): test code only. Every test loaded the fonts again, and a test that ended with unsaved edits left its window open; a full run on Windows now needs 740 MB at most in place of 4.4 GB.
 - **The Board's speed limits on GitHub's machines** ([#601](https://github.com/JUhalt/PaperRoute-Tracker/issues/601), [PR #604](https://github.com/JUhalt/PaperRoute-Tracker/pull/604)): a missed limit is measured once more, and only an action that misses it both times fails the run.
 - **More time for GitHub's Macs** ([PR #608](https://github.com/JUhalt/PaperRoute-Tracker/pull/608)): the interface tests may take 90 minutes there in place of 75, and one timing test types again when the machine stalled.
+- **One app on the main branch** ([#436](https://github.com/JUhalt/PaperRoute-Tracker/issues/436)): the source, tests and tools of the 1.0.x app for Windows are kept on the branch [`release/v1.0.x`](https://github.com/JUhalt/PaperRoute-Tracker/tree/release/v1.0.x), where its patches are made, and are no longer built with 1.1. The tests that guard a library, its backups and its files moved to the core's own tests, which run on Windows, Linux and macOS.
 
 ## [1.0.1] - 2026-11-15
 

@@ -157,7 +157,7 @@ PaperRoute can migrate compatible legacy ManuscriptPipeline storage into the cur
 
 The migration is intentionally conservative: legacy source data is retained where practical for rollback and recovery rather than silently deleted.
 
-The internal Visual Basic project/folder name remains `ManuscriptPipeline` for compatibility. This does not change the user-facing application name or current PaperRoute storage location.
+`ManuscriptPipeline` was PaperRoute's first name. PaperRoute's source keeps it as an internal namespace, which does not change the application name you see or where PaperRoute stores your library.
 
 ## After upgrading
 

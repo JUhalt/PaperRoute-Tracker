@@ -133,7 +133,7 @@ The files are not signed by a paid certificate, so Windows and macOS ask you to 
 
 ### Portable CI build
 
-The repository's **CI** workflow still produces a self-contained `PaperRouteTracker-win-x64` artifact for smoke testing. Portable/developer builds intentionally do not perform in-place automatic updates; install PaperRoute using the Setup program to test the updater.
+Each run of the repository's **CI** workflow keeps what it packed for each system as an artifact, for smoke testing: `PaperRoute-Setup-win-x64`, `PaperRoute-packed-linux-x64`, `PaperRoute-packed-osx-arm64-zip` and `PaperRoute-packed-osx-x64-zip`. They are packed under a test identity, not PaperRoute's own, and a developer build from source does not update itself; install a published release to test the updater.
 
 ## Importing existing work
 
@@ -200,10 +200,9 @@ PaperRoute treats **Published** and **File Drawer** as terminal shelves, while s
 Requirements:
 
 - .NET SDK 10.0.405, which `global.json` pins ([#269](https://github.com/JUhalt/PaperRoute-Tracker/issues/269))
-- For PaperRoute 1.1: Windows, Linux or macOS
-- For the 1.0.x app: Windows, with Visual Studio 2026 or another environment that builds VB.NET Windows Forms projects
+- Windows, Linux or macOS
 
-Clone the repository and build 1.1 on any of the three systems:
+Clone the repository and build it on any of the three systems:
 
 ```powershell
 git clone https://github.com/JUhalt/PaperRoute-Tracker.git
@@ -214,15 +213,14 @@ dotnet run --project PaperRoute.Desktop --configuration Release -- --example
 
 `--example` opens a fictional library; without it, the app opens and saves your own. [CONTRIBUTING.md](CONTRIBUTING.md) says how to switch off the anonymous build data that Avalonia's build package sends.
 
-The 1.0.x app builds on Windows only, with `dotnet build ManuscriptPipeline.slnx --configuration Release`.
+The interface is in `PaperRoute.Desktop` (the windows) and `PaperRoute.ViewModels`, over a core with the data model and the services, `PaperRoute.Core`. The Windows implementations the core asks for, such as the DPAPI key protection, are in a library of their own, `PaperRoute.Platform`, which the app references and the core does not. The core keeps the namespace `ManuscriptPipeline`, PaperRoute's first name.
 
-The internal project/folder name remains `ManuscriptPipeline` for compatibility and to avoid unnecessary namespace churn. The built assembly is `PaperRouteTracker.exe`. The data model and the services that do not draw the interface are in a library beside it, `PaperRoute.Core` (folder `PaperRoute.Core`, built as `PaperRoute.Core.dll`), which the app references; the Windows implementations the core asks for, such as the DPAPI key protection, are in a second library, `PaperRoute.Platform` (built as `PaperRoute.Platform.dll`), which the app references and the core does not. The solution builds all of them. PaperRoute 1.1's interface is in `PaperRoute.Desktop` and `PaperRoute.ViewModels`, over the same core.
+The 1.0.x app, which runs on Windows only, is on the branch [`release/v1.0.x`](https://github.com/JUhalt/PaperRoute-Tracker/tree/release/v1.0.x), with its own building steps. Its patches are made there.
 
 ## Technology
 
 - .NET 10, with the data model and services in Visual Basic .NET
-- 1.0.x, on Windows: Windows Forms, in Visual Basic .NET
-- 1.1, on Windows, Linux and macOS: Avalonia, in C#
+- Avalonia, in C#, for the interface on Windows, Linux and macOS (1.0.x: Windows Forms, on Windows only)
 - ClosedXML for Excel workbook support
 - The Anthropic .NET SDK for the optional AI assistant's Claude requests
 - System.Text.Json for local persistence
