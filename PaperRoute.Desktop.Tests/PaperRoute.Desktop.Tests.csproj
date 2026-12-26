@@ -11,7 +11,7 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <!-- The app's version, as PaperRoute.Desktop.csproj states it; the tests ship nowhere. -->
-    <Version>1.1.0-preview.2</Version>
+    <Version>1.1.0-rc.1</Version>
   </PropertyGroup>
 
   <ItemGroup>

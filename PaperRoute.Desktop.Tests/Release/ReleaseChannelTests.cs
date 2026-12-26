@@ -12,8 +12,8 @@ namespace PaperRoute.Desktop.Tests.Release;
 // ReleaseChannels, which names the channel the new app asks its updates for.
 // Windows keeps today's Stable channel, so the final 1.1.0 updates every
 // installed 1.0.x in place; its Preview has a channel and an identity of its
-// own, so it installs beside 1.0.x (this replaces the answer R3 and awaits
-// the maintainer's confirmation). Each test reads
+// own, so it installs beside 1.0.x (this replaces the answer R3; the
+// maintainer confirmed it on December 11, 2026). Each test reads
 // files and pure functions only, so it runs the same on every system and is
 // skipped on none. Where a check could pass by reading nothing, it is run
 // once more on a doctored copy and must then report the fault (its teeth).

@@ -18,7 +18,7 @@ When PaperRoute starts, it checks GitHub for a newer release. The check reads th
 
 ## Online features you start
 
-Apart from the update check at startup, described above, each of these runs only when you choose it, shows what it will send first where it sends anything of yours, and stops under **Work offline**. In 1.0.x, **Settings > Preferences > Online services** lists them with the hosts each one contacts. In PaperRoute 1.1, the **Online services** tab of **Settings** does the same: **What it sends** beside each service says what it contacts, what it sends, and when. Some of these features are still being added to 1.1, the AI assistant's windows last ([#422](https://github.com/JUhalt/PaperRoute-Tracker/issues/422)); the table below covers them all.
+Apart from the update check at startup, described above, each of these runs only when you choose it, shows what it will send first where it sends anything of yours, and stops under **Work offline**. In 1.0.x, **Settings > Preferences > Online services** lists them with the hosts each one contacts. In PaperRoute 1.1, the **Online services** tab of **Settings** does the same: **What it sends** beside each service says what it contacts, what it sends, and when. The table below covers 1.0.x and 1.1.
 
 | Feature | Contacts | Sends | Their privacy policy |
 | --- | --- | --- | --- |
@@ -29,10 +29,10 @@ Apart from the update check at startup, described above, each of these runs only
 | Journal facts | DOAJ, OpenAlex | A journal's ISSNs, or a name you type to find a journal and the id of the one you pick. | [DOAJ privacy notice](https://doaj.org/privacy/); [OpenAlex privacy](https://openalex.org/privacy) |
 | Find journals | OpenAlex | The keywords you review, a start date, and the ids of the journals found. | [OpenAlex privacy](https://openalex.org/privacy) |
 | Your citations | ORCID, OpenAlex | Your ORCID iD to ORCID, and the DOIs of your works to OpenAlex; your iD to OpenAlex only if you choose. | [ORCID Privacy Policy](https://info.orcid.org/privacy-policy/); [OpenAlex privacy](https://openalex.org/privacy) |
-| AI assistant: Claude | Anthropic | Only what an AI assistant window shows you before sending: a decision letter you paste; a journal's author instructions you paste, with the article type you enter; one reviewer comment with its reviewer label and your planned action; or a manuscript's title, abstract, keywords, type of work, and target journal with its Journal Library facts. Test Connection in Preferences sends only the key, if you added one, to list the models and check the one you chose. | With your own key you are Anthropic's customer: its [Commercial Terms](https://www.anthropic.com/legal/commercial-terms) and [Data Processing Addendum](https://www.anthropic.com/legal/data-processing-addendum) apply |
+| AI assistant: Claude | Anthropic | Only what an AI assistant window shows you before sending: a decision letter you paste; a journal's author instructions you paste, with the article type you enter; one reviewer comment with its reviewer label and your planned action; or a manuscript's title, abstract, keywords, type of work, and target journal with its Journal Library facts. Test Connection in Preferences sends only the key, if you added one, to list the models and check the one you chose. In PaperRoute 1.1 the button is on the **AI assistant** tab of **Settings**. | With your own key you are Anthropic's customer: its [Commercial Terms](https://www.anthropic.com/legal/commercial-terms) and [Data Processing Addendum](https://www.anthropic.com/legal/data-processing-addendum) apply |
 | AI assistant: another server or a model on this computer | The address you set | The same, sent only to that address. | The server's operator |
 
-The [User Guide](docs/USER_GUIDE.md#what-paperroute-sends-and-when) gives the exact hosts and wording for each feature.
+The User Guide gives the exact hosts and wording for each feature: [for 1.1](docs/guide-v11/settings.md#what-paperroute-sends-and-when) and [for 1.0.x](docs/USER_GUIDE.md#what-paperroute-sends-and-when).
 
 When PaperRoute contacts a service, that service also sees what any internet request reveals, such as your IP address, and its own privacy policy applies to what it receives.
 
@@ -48,7 +48,19 @@ From v1.1, Velopack, the updater PaperRoute is installed with, writes a short lo
 - Linux: `velopack_<package id>.log` in the temporary folder, `/tmp`;
 - macOS: `velopack_<package id>.log` in `~/Library/Logs`.
 
-The package id is `JUhalt.PaperRouteTracker`, or `JUhalt.PaperRouteTracker.Preview` for a Windows Preview.
+The package id is `JUhalt.PaperRouteTracker`, or `JUhalt.PaperRouteTracker.Preview` for a Windows Preview or release candidate.
+
+## The updater's own folders
+
+Velopack also keeps a folder of its own on your computer, for the updates it downloads and small files it needs. It holds nothing of your library.
+
+- Windows: `%LocalAppData%\<package id>`, the folder PaperRoute is installed in;
+- Linux: `/var/tmp/velopack/<package id>`;
+- macOS: `~/Library/Caches/velopack/<package id>`.
+
+One of these small files, `.betaId`, holds a random number that Velopack makes. PaperRoute reads its updates from GitHub's list of releases, and that request carries no such number.
+
+On Windows, uninstalling PaperRoute removes its folder. On Linux and macOS you remove PaperRoute by deleting it, so these folders and the log stay until you delete them; [Removing PaperRoute](docs/guide-v11/installing.md#removing-paperroute) names each one.
 
 ## Changes and contact
 

@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <!-- The same three version nodes as PaperRoute.Core.vbproj; keep them equal to PaperRoute.Desktop.csproj. The release workflow passes only -p:Version, so AssemblyVersion and FileVersion come from here; PreviewVersionTests checks them. -->
-    <Version>1.1.0-preview.2</Version>
+    <Version>1.1.0-rc.1</Version>
     <AssemblyVersion>1.1.0.0</AssemblyVersion>
     <FileVersion>1.1.0.0</FileVersion>
     <AssemblyName>PaperRoute.Platform</AssemblyName>

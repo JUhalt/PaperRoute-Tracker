@@ -12,7 +12,7 @@ body:
     attributes:
       label: PaperRoute version
       description: Copy the version from About or Diagnostics when possible.
-      placeholder: 1.0.1 or 1.1.0-preview.2
+      placeholder: 1.0.1 or 1.1.0-rc.1
     validations:
       required: true
   - type: dropdown

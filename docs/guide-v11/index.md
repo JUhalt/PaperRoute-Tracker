@@ -1,6 +1,6 @@
 # PaperRoute Tracker 1.1 User Guide: pages
 
-The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Each page's build adds its line under its own heading below, so builds of two pages never change the same lines.
+The guide for PaperRoute 1.1 on Windows, Linux and macOS, one topic per page. The same topics open inside PaperRoute with **F1** or **Help**, and need no internet.
 
 <!-- == Help (#435, build 20, HELP): quick-start.md, manuscript-page.md, choosing-a-journal.md; the Help panel lists the topics in this file's order == -->
 - [Quick Start](quick-start.md)

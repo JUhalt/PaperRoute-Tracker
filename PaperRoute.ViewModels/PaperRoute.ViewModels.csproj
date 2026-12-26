@@ -11,7 +11,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
     <!-- The app's version, as PaperRoute.Desktop.csproj states it; About and the Diagnostics report read it from this assembly (AboutSectionViewModel.ProgramVersion). -->
-    <Version>1.1.0-preview.2</Version>
+    <Version>1.1.0-rc.1</Version>
     <AssemblyVersion>1.1.0.0</AssemblyVersion>
     <FileVersion>1.1.0.0</FileVersion>
   </PropertyGroup>
