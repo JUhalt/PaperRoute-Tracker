@@ -163,6 +163,7 @@ public partial class App : Application
             // Here and not in Initialize: the names in the tests' checked-in
             // trees are every system's.
             Shared.ChosenValue.Register();
+            Shared.WindowsReader.Register();
 
             // A Windows contrast theme, at start and whenever it changes
             // (d1 5.2). The window's activation reads it again, for a switch

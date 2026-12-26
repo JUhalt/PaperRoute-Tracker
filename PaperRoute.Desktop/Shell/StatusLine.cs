@@ -37,7 +37,17 @@ public sealed class StatusLine : TextBlock
     {
         ArgumentNullException.ThrowIfNull(change);
         base.OnPropertyChanged(change);
-        if (change.Property == TextProperty && Peer is { } peer)
+        if (change.Property != TextProperty)
+        {
+            return;
+        }
+
+        if (IsLoaded)
+        {
+            WindowsReader.IsAboutToHear(this);
+        }
+
+        if (Peer is { } peer)
         {
             IsSettling = true;
             _settled.Restart(Settles, () =>

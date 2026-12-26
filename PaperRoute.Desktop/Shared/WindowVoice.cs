@@ -134,6 +134,10 @@ public sealed class WindowVoice : Control
             line.SetValue(s_taken, AutomationProperties.GetLiveSetting(line));
             AutomationProperties.SetLiveSetting(line, AutomationLiveSetting.Off);
         }
+        else if (!taken)
+        {
+            WindowsReader.IsAboutToHear(line);
+        }
 
         if (line.IsVisible)
         {
@@ -213,6 +217,7 @@ public sealed class WindowVoice : Control
 
         // The same words twice are two things said.
         string said = string.Join(" ", texts);
+        WindowsReader.IsAboutToHear(this);
         AutomationProperties.SetLiveSetting(this, setting);
         AutomationProperties.SetName(this, string.Empty);
         AutomationProperties.SetName(this, said);
