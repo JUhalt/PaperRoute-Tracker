@@ -95,6 +95,7 @@ public sealed class PageHost : Panel
         {
             // Follows the keyboard from now on (ShowThePage asks it).
             _ = KeyboardReturn.Of(_topLevel);
+            _ = ReaderKeyboard.Of(_topLevel);
         }
     }
 

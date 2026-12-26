@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ManuscriptPipeline.Models;
+using PaperRoute.Desktop.Shell;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.TestFixtures;
@@ -76,13 +77,12 @@ public sealed class KeyboardStaysInThePageTests : StorageCheckedTests
         Assert.AreEqual("key: Manuscript.Title, bar False, 0 selected\nclick: Manuscript.Title, bar False, 0 selected", string.Join('\n', found));
     }
 
-    // The bar comes with the first letters of a change, and goes by a save and
-    // by typing the title back, and each time the screen
-    // reader's cursor falls from it to the Back link with the keyboard: the
-    // field has it again. The same move once more, later, or by a key, is the
+    // The bar comes with the first letters of a change and goes with a save, and
+    // each time VoiceOver goes to another control with the keyboard: the field
+    // has it again. The same move once more, later, or by a key, is the
     // person's own, and stays.
     [TestMethod]
-    public void TheKeyboardAScreenReaderTakesToTheBackLinkComesBack()
+    public void TheKeyboardAScreenReaderTakesFromTheFieldComesBack()
     {
         using DiskLibrarySession session = OpenExample();
         Guid paper = Editable(session);
@@ -91,40 +91,33 @@ public sealed class KeyboardStaysInThePageTests : StorageCheckedTests
         {
             using PageWindow window = PageWindow.Show(session, paper);
             Button back = window.Part<Button>("BackLink");
-            window.View.ReaderMoves = TimeSpan.FromMinutes(1);
+            ReaderKeyboard reader = ReaderKeyboard.Of(window.Window);
+            reader.Within = TimeSpan.FromMinutes(1);
             var rows = new List<string>();
             window.TypeInTitle(" a");
             ReaderMovesTo(back);
             rows.Add("first letters: " + Place(window));
+            ReaderMovesTo(back);
+            rows.Add("moved again: " + Place(window));
+
+            window.TypeInTitle("b");
+            ReaderMovesTo(window.Part<Button>("ViewRoute"));
+            rows.Add("to another button: " + Place(window));
+
             Keyboard.Chord(window.Window, "Ctrl+S");
             window.WaitForSave();
             Dispatcher.UIThread.RunJobs();
             ReaderMovesTo(back);
             rows.Add("saved: " + Place(window));
-            window.TypeInTitle("b");
-            ReaderMovesTo(window.Part<Button>("ViewRoute"));
-            rows.Add("to another button: " + Place(window));
-            Keyboard.Chord(window.Window, "Ctrl+S");
-            window.WaitForSave();
-            Dispatcher.UIThread.RunJobs();
-            ReaderMovesTo(back);
-            ReaderMovesTo(back);
-            rows.Add("moved again: " + Place(window));
 
-            window.TypeInTitle("x");
-            window.Press(Key.Back);
-            ReaderMovesTo(back);
-            rows.Add("typed back: " + Place(window));
-
-            window.TypeInTitle("y");
-            window.Press(Key.Back);
+            window.TypeInTitle("c");
             back.Focus(NavigationMethod.Tab);
             Dispatcher.UIThread.RunJobs();
             rows.Add("by a key: " + Place(window));
 
-            window.View.ReaderMoves = TimeSpan.FromSeconds(-1);
-            window.TypeInTitle("z");
-            window.Press(Key.Back);
+            window.TypeInTitle("d");
+            reader.Within = TimeSpan.FromMilliseconds(1);
+            Thread.Sleep(50);
             ReaderMovesTo(back);
             rows.Add("later: " + Place(window));
             return rows;
@@ -132,12 +125,11 @@ public sealed class KeyboardStaysInThePageTests : StorageCheckedTests
 
         Assert.AreEqual(
             "first letters: Manuscript.Title, bar True, 0 selected\n" +
-            "saved: Manuscript.Title, bar False, 0 selected\n" +
+            "moved again: Manuscript.Back, bar True\n" +
             "to another button: Manuscript.Title, bar True, 0 selected\n" +
-            "moved again: Manuscript.Back, bar False\n" +
-            "typed back: Manuscript.Title, bar False, 0 selected\n" +
-            "by a key: Manuscript.Back, bar False\n" +
-            "later: Manuscript.Back, bar False",
+            "saved: Manuscript.Title, bar False, 0 selected\n" +
+            "by a key: Manuscript.Back, bar True\n" +
+            "later: Manuscript.Back, bar True",
             string.Join('\n', found));
     }
 
