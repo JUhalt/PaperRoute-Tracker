@@ -103,6 +103,39 @@ public sealed class FocusRuleTests : StorageCheckedTests
             rows);
     }
 
+    // The first shortcut after a start, before any key or click has given a
+    // control the keyboard, puts it on the page's first stop, and the next
+    // letter arrives there (#629, heard with NVDA and Orca on 2026-12-26).
+    [TestMethod]
+    public void TheFirstShortcutAfterAStartPutsTheKeyboardInThePage()
+    {
+        using DiskLibrarySession session = OpenSession();
+
+        List<string> rows = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            foreach ((string name, Key key) in new[] { ("Ctrl+2", Key.D2), ("Ctrl+3", Key.D3), ("Ctrl+4", Key.D4) })
+            {
+                using ShellWindow window = ShellWindow.WithTestPages(session);
+                window.Window.FocusManager!.Focus(null);
+                string before = Id(window.Window.FocusManager.GetFocusedElement() as Control);
+                window.Press(key, RawInputModifiers.Control);
+                var after = window.Window.FocusManager.GetFocusedElement() as Control;
+                found.Add($"{name} from {before}: keyboard on {Id(after)}, ring {after?.Classes.Contains(":focus-visible")}");
+            }
+
+            return found;
+        });
+
+        AssertRows(
+            [
+                "Ctrl+2 from nothing: keyboard on Library.First, ring True",
+                "Ctrl+3 from nothing: keyboard on Journals.First, ring True",
+                "Ctrl+4 from nothing: keyboard on Rail.Deadlines, ring True",
+            ],
+            rows);
+    }
+
     // A shortcut pressed while the keyboard is on the rail leaves it there
     // (Form1.Shell.vb:649: the keyboard moves only if the page left had it):
     // on the Board's item while pages with stops come and go, on Settings at

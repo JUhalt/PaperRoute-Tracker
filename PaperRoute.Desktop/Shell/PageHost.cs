@@ -180,7 +180,9 @@ public sealed class PageHost : Panel
                 _remembered[holder] = focused!;
             }
 
-            held = holder is not null;
+            // Before the first key or click of a start nothing has the keyboard.
+            // The page takes it then too, or what is typed next goes nowhere (#629).
+            held = holder is not null || focused is null;
             landed = !held && focused is not null && ReferenceEquals(focused, _landed);
             foreach (Control view in leaving)
             {
@@ -206,7 +208,7 @@ public sealed class PageHost : Panel
             // or land on a tab that is the same for every manuscript (#442).
             WindowVoice.For(this)?.Say(() => page.OpenedText);
             IInputElement? back = shown is not null && _remembered.Remove(shown, out IInputElement? remembered) ? remembered : null;
-            if ((held || landed) && MoveTheKeyboard(shown, back, intoThePage: held, ShowsFocus(focused)))
+            if ((held || landed) && MoveTheKeyboard(shown, back, intoThePage: held, focused is null || ShowsFocus(focused)))
             {
                 _landed = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
             }
