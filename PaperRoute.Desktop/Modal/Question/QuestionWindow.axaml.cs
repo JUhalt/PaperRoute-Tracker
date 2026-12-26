@@ -93,6 +93,7 @@ public partial class QuestionWindow : Window
         base.OnOpened(e);
         if (_question is { } question)
         {
+            Voice.SayOnOpening(question.Text);
             _buttons[question.DefaultChoice].Focus(NavigationMethod.Tab);
         }
     }

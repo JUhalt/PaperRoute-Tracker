@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:PaperRoute.ViewModels.Board.CardActions"
         xmlns:delete="using:PaperRoute.Desktop.Modal.DeleteManuscript"
+        xmlns:shared="using:PaperRoute.Desktop.Shared"
         x:Class="PaperRoute.Desktop.Modal.DeleteManuscript.DeleteManuscriptWindow"
         x:DataType="vm:DeleteManuscriptViewModel"
         Title="{Binding Title, FallbackValue='Delete Manuscript'}"
@@ -18,5 +19,8 @@
     content. Asked from a card's Delete... and from the manuscript page's
     Delete Manuscript... (ConfirmAsync, through IWindowDialogs).
   -->
-  <delete:DeleteManuscriptView x:Name="View" />
+  <Panel>
+    <delete:DeleteManuscriptView x:Name="View" />
+    <shared:WindowVoice x:Name="Voice" HorizontalAlignment="Left" VerticalAlignment="Bottom" AutomationProperties.AutomationId="Voice" />
+  </Panel>
 </Window>

@@ -42,6 +42,7 @@ public partial class DeleteManuscriptWindow : Window
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        Voice.SayOnOpening((DataContext as DeleteManuscriptViewModel)?.Description ?? string.Empty);
         View.FocusFirst();
     }
 

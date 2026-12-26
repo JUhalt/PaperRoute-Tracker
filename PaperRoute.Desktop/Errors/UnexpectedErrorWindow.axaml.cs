@@ -46,6 +46,7 @@ public partial class UnexpectedErrorWindow : Window
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        Voice.SayOnOpening(Model?.Description ?? string.Empty);
         View.FocusFirst();
     }
 

@@ -91,6 +91,12 @@ public sealed class PageHost : Panel
         base.OnAttachedToVisualTree(e);
         _topLevel = TopLevel.GetTopLevel(this);
         _topLevel?.AddHandler(GotFocusEvent, OnFocusMoved, handledEventsToo: true);
+        if (_topLevel is not null)
+        {
+            // Follows the keyboard from now on (ShowThePage asks it).
+            _ = KeyboardReturn.Of(_topLevel);
+            _ = ReaderKeyboard.Of(_topLevel);
+        }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -169,6 +175,14 @@ public sealed class PageHost : Panel
 
         bool switched = left is not null && !ReferenceEquals(left, page);
         IInputElement? focused = switched ? TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() : null;
+        bool showsFocus = focused is null || ShowsFocus(focused);
+        if (switched && focused is null && TopLevel.GetTopLevel(this) is { } window && KeyboardReturn.Of(window) is { Last: { } last } keyboard)
+        {
+            // Left by an answer to the page's question: on macOS nothing has the
+            // keyboard yet, so what had it before the question counts.
+            (focused, showsFocus) = (last, keyboard.LastShown);
+        }
+
         bool held = false;
         bool landed = false;
         if (switched)
@@ -180,7 +194,9 @@ public sealed class PageHost : Panel
                 _remembered[holder] = focused!;
             }
 
-            held = holder is not null;
+            // Before the first key or click of a start nothing has the keyboard.
+            // The page takes it then too, or what is typed next goes nowhere (#629).
+            held = holder is not null || focused is null;
             landed = !held && focused is not null && ReferenceEquals(focused, _landed);
             foreach (Control view in leaving)
             {
@@ -206,7 +222,7 @@ public sealed class PageHost : Panel
             // or land on a tab that is the same for every manuscript (#442).
             WindowVoice.For(this)?.Say(() => page.OpenedText);
             IInputElement? back = shown is not null && _remembered.Remove(shown, out IInputElement? remembered) ? remembered : null;
-            if ((held || landed) && MoveTheKeyboard(shown, back, intoThePage: held, ShowsFocus(focused)))
+            if ((held || landed) && MoveTheKeyboard(shown, back, intoThePage: held, showsFocus))
             {
                 _landed = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
             }

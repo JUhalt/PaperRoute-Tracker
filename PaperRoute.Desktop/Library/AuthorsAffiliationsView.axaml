@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:lib="using:PaperRoute.ViewModels.Library"
+             xmlns:desktop="using:PaperRoute.Desktop"
              xmlns:stage="using:PaperRoute.Desktop.Stage"
              xmlns:orcid="using:PaperRoute.ViewModels.Stage.Adapters"
              x:Class="PaperRoute.Desktop.Library.AuthorsAffiliationsView"
@@ -62,7 +63,7 @@
                 AutomationProperties.AutomationId="AuthorsTabs">
 
       <!-- Authors (BuildAuthorsTab, :222-314). -->
-      <TabItem x:Name="AuthorsTab" Header="{x:Static lib:AuthorsAffiliationsViewModel.AuthorsTabName}"
+      <desktop:PageTab x:Name="AuthorsTab" Header="{x:Static lib:AuthorsAffiliationsViewModel.AuthorsTabName}"
                IsEnabled="{Binding IsAuthorsTabEnabled}"
                AutomationProperties.Name="{x:Static lib:AuthorsAffiliationsViewModel.AuthorsTabName}"
                AutomationProperties.AutomationId="AuthorsTab">
@@ -237,10 +238,10 @@
             <stage:StagePanel x:Name="OrcidPanel" DataContext="{Binding Stage.Panel}" />
           </ScrollViewer>
         </Grid>
-      </TabItem>
+      </desktop:PageTab>
 
       <!-- Affiliations (BuildAffiliationsTab, :317-399). -->
-      <TabItem x:Name="AffiliationsTab" Header="{x:Static lib:AuthorsAffiliationsViewModel.AffiliationsTabName}"
+      <desktop:PageTab x:Name="AffiliationsTab" Header="{x:Static lib:AuthorsAffiliationsViewModel.AffiliationsTabName}"
                IsEnabled="{Binding IsAffiliationsTabEnabled}"
                AutomationProperties.Name="{x:Static lib:AuthorsAffiliationsViewModel.AffiliationsTabName}"
                AutomationProperties.AutomationId="AffiliationsTab">
@@ -370,7 +371,7 @@
             </Grid>
           </Border>
         </Grid>
-      </TabItem>
+      </desktop:PageTab>
     </TabControl>
   </Grid>
 </UserControl>

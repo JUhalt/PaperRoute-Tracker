@@ -4,7 +4,9 @@ using System.Text.RegularExpressions;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using ManuscriptPipeline.Models;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.TestFixtures;
@@ -155,6 +157,12 @@ public sealed class AccessibilityTreeTests : StorageCheckedTests
     {
         public static string Describe(BoardWindow board, int limit)
         {
+            // What a filter left is said a moment after it shows (SpokenText), on
+            // the real clock: a tree taken before that has no line for it.
+            Assert.IsTrue(
+                BoardWindow.WaitFor(() => board.Window.GetVisualDescendants().OfType<SpokenText>().All(text => text.Said == (text.Text ?? string.Empty)), TimeSpan.FromSeconds(20)),
+                "What the Board says did not settle.");
+
             var keys = board.Board.Shelves.SelectMany(shelf => shelf.Cards)
                 .GroupBy(card => card.AutomationKey)
                 .ToDictionary(group => group.Key, group => group.First());

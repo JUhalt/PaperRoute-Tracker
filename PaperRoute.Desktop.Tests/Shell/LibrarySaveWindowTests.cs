@@ -387,6 +387,7 @@ public sealed class LibrarySaveWindowTests : StorageCheckedTests
         {
             ["PaperRoute.Desktop/ArrowChoiceKeeper.cs"] = "notes the item the keyboard is on; acts on nothing",
             ["PaperRoute.Desktop/HiddenShelfPreparer.cs"] = "arms its preparation timer only",
+            ["PaperRoute.Desktop/Shell/ReaderKeyboard.cs"] = "notes when a key came, for VoiceOver; acts on nothing",
         };
         var gesture = new Regex(@"\b(?:Double|Right)?Tapped(?:Event)?\b|\bHolding(?:Event)?\b|\bPinch(?:Ended)?(?:Event)?\b|\bPullGesture(?:Ended)?(?:Event)?\b|\bScrollGesture\w*\b|\bGestureRecognizers\b|\bGestures\.", RegexOptions.CultureInvariant);
         var handledToo = new Regex(@"AddHandler\s*\((?<arguments>[^;]*?(?:KeyDown|KeyUp|TextInput|PointerPressed|PointerReleased|PointerWheelChanged)Event[^;]*?(?:handledEventsToo\s*:\s*true|,\s*true\s*\)))", RegexOptions.CultureInvariant | RegexOptions.Singleline);

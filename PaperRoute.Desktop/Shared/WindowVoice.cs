@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using PaperRoute.Desktop.Shell;
 using PaperRoute.ViewModels;
 
 namespace PaperRoute.Desktop.Shared;
@@ -25,10 +26,23 @@ namespace PaperRoute.Desktop.Shared;
 // save stops on it again (SayAgain). What is asked for in one turn is said
 // once, together. On Linux the lines are left alone (SaysLines): AtSpiFollower
 // tells Orca of them there, and of the voice's own words.
+//
+// VoiceOver says the control the keyboard moved to over words that come with the
+// move: on 2026-12-26 it cut the Library's name short, and a manuscript's, whose
+// page is drawn before its name is said, was never heard. So on macOS such words
+// wait until the control is being said, and then are said over the rest of it
+// (SaysAfterControl); so is the question of a window that opens (SayOnOpening).
 public sealed class WindowVoice : Control
 {
     // How long the words stay for a reader that comes late to the event.
     public static readonly TimeSpan Stays = TimeSpan.FromSeconds(10);
+
+    // How long the control the keyboard moved to is left to itself.
+    public static readonly TimeSpan ControlFirst = TimeSpan.FromSeconds(1);
+
+    // How often the words wait so for a reader that has not come to the voice
+    // of a window that just opened: before that it is told of nothing.
+    private const int MostWaits = 3;
 
     private static readonly AttachedProperty<WindowVoice?> s_ofWindow =
         AvaloniaProperty.RegisterAttached<WindowVoice, TopLevel, WindowVoice?>("OfWindow");
@@ -41,8 +55,11 @@ public sealed class WindowVoice : Control
     private readonly List<TextBlock> _again = [];
     private readonly List<(Func<string> Text, AutomationLiveSetting Setting)> _asked = [];
     private readonly UiThreadDebouncer _forget = new(Dispatcher.UIThread);
+    private readonly UiThreadDebouncer _control = new(Dispatcher.UIThread);
     private TopLevel? _window;
     private bool _waits;
+    private bool _keyboardMoved;
+    private int _waited;
 
     // Class handlers run before the line's own peer raises its event.
     static WindowVoice()
@@ -62,6 +79,9 @@ public sealed class WindowVoice : Control
 
     // Whether it speaks for the window's lines and notices.
     public bool SaysLines { get; set; } = !OperatingSystem.IsLinux();
+
+    // Whether words that come as the keyboard moves are said after the control.
+    public bool SaysAfterControl { get; set; } = OperatingSystem.IsMacOS();
 
     // What it said last, until it is forgotten.
     public string Said => AutomationProperties.GetName(this) ?? string.Empty;
@@ -95,6 +115,18 @@ public sealed class WindowVoice : Control
         Later();
     }
 
+    // What a window asks or warns of, as it opens. NVDA and Orca say it already,
+    // as the help text of the window or of its default button; VoiceOver says
+    // the title and the control with the keyboard alone.
+    public void SayOnOpening(string text)
+    {
+        if (SaysLines && SaysAfterControl)
+        {
+            _keyboardMoved = true;
+            Say(text);
+        }
+    }
+
     // A line that says why something was refused, asked for again while it
     // stands unchanged: with no change there is nothing else to hear.
     public void SayAgain(TextBlock line)
@@ -110,13 +142,17 @@ public sealed class WindowVoice : Control
         base.OnAttachedToVisualTree(e);
         _window = TopLevel.GetTopLevel(this);
         _window?.SetValue(s_ofWindow, this);
+        _window?.AddHandler(GotFocusEvent, OnKeyboardMoved, handledEventsToo: true);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        _window?.RemoveHandler(GotFocusEvent, OnKeyboardMoved);
         _window?.ClearValue(s_ofWindow);
         _window = null;
         _forget.Stop();
+        _control.Stop();
+        (_waits, _keyboardMoved, _waited) = (false, false, 0);
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -128,8 +164,10 @@ public sealed class WindowVoice : Control
             return;
         }
 
-        // A line that is always there keeps its own setting.
-        if (voice.SaysLines && !taken && (!textChanged || !line.IsVisible))
+        // A line that is always there keeps its own setting. One whose part of
+        // the page is hidden is not: the save bar's hint changes back as the bar
+        // goes, and was heard after "Saved locally" (#629).
+        if (voice.SaysLines && !taken && line is not (SpokenText or StatusLine) && (!textChanged || !line.IsEffectivelyVisible))
         {
             line.SetValue(s_taken, AutomationProperties.GetLiveSetting(line));
             AutomationProperties.SetLiveSetting(line, AutomationLiveSetting.Off);
@@ -164,6 +202,8 @@ public sealed class WindowVoice : Control
         }
     }
 
+    private void OnKeyboardMoved(object? sender, RoutedEventArgs e) => _keyboardMoved |= _waits && SaysLines && SaysAfterControl;
+
     // After this turn's changes, and after the keyboard has moved.
     private void Later()
     {
@@ -176,9 +216,19 @@ public sealed class WindowVoice : Control
 
     private void SayNow()
     {
-        _waits = false;
+        if (_keyboardMoved || (_waited is > 0 and < MostWaits && ControlAutomationPeer.FromElement(this) is not WindowVoiceAutomationPeer { WasRead: true }))
+        {
+            _waited = _keyboardMoved ? 1 : _waited + 1;
+            _keyboardMoved = false;
+            _control.Restart(ControlFirst, SayNow);
+            return;
+        }
+
+        // Only what is not to be talked over is heard while a control is said.
         var texts = new List<string>();
-        var setting = AutomationLiveSetting.Polite;
+        var setting = _waited > 0 ? AutomationLiveSetting.Assertive : AutomationLiveSetting.Polite;
+        _waited = 0;
+        _waits = false;
 
         // Where the voice does not speak for the lines, a changed one is said by
         // itself, also a line the same words were asked for with.
@@ -230,10 +280,16 @@ public sealed class WindowVoice : Control
 // offered while it has none.
 public sealed class WindowVoiceAutomationPeer(WindowVoice owner) : ControlAutomationPeer(owner)
 {
+    // A reader has come to the voice: it asks each element what it is.
+    public bool WasRead { get; private set; }
+
     private bool SaysSomething => ((WindowVoice)Owner).Said.Length > 0;
 
-    protected override AutomationControlType GetAutomationControlTypeCore() =>
-        SaysSomething ? AutomationControlType.Text : AutomationControlType.None;
+    protected override AutomationControlType GetAutomationControlTypeCore()
+    {
+        WasRead = true;
+        return SaysSomething ? AutomationControlType.Text : AutomationControlType.None;
+    }
 
     protected override string GetClassNameCore() => nameof(TextBlock);
 

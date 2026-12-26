@@ -1,6 +1,8 @@
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -138,6 +140,43 @@ public sealed class SettingsPageViewTests : StorageCheckedTests
 
         Assert.IsEmpty(problems, string.Join(Environment.NewLine, problems));
     }
+
+    // The tab shown says that it is selected to every screen reader. macOS
+    // reads that from a value, which it is given only for a toggle: VoiceOver
+    // said "General, radio button" alone (heard on 2026-12-26). Windows and
+    // Linux keep Avalonia's selection item. A press chooses a tab on both.
+    [TestMethod]
+    public void EachTabSaysWhetherItIsSelected()
+    {
+        using DiskLibrarySession session = OpenSession();
+
+        (string real, string mac, string pressed) = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session, ThemeVariant.Light, DefaultWidth, DefaultHeight);
+            board.Shell.RailCommands[1].Command.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            SettingsPageView view = PageView(board);
+            IReadOnlyList<TabItem> tabs = Tabs(view);
+            string shown = string.Join(", ", tabs.Select(tab => SelectedAs(ControlAutomationPeer.CreatePeerForElement(tab))));
+
+            // The kind made for macOS, on any system.
+            ShelfTabAutomationPeer[] peers = [.. tabs.Select(tab => new ShelfTabAutomationPeer(tab, selectedAsValue: true))];
+            string onMac = string.Join(", ", peers.Select(SelectedAs));
+            peers[1].GetProvider<IToggleProvider>()!.Toggle();
+            Dispatcher.UIThread.RunJobs();
+            Assert.IsTrue(tabs.All(tab => tab is PageTab), "A tab of Settings is Avalonia's own, which tells macOS nothing of its selection.");
+            return (shown, onMac, $"{Named<TabControl>(view, "SettingsTabs").SelectedIndex}: " + string.Join(", ", peers.Select(SelectedAs)));
+        });
+
+        const string OnMac = "TabItem value On, TabItem value Off, TabItem value Off, TabItem value Off";
+        Assert.AreEqual(MacScreenReader.Applies ? OnMac : "TabItem selected True, TabItem selected False, TabItem selected False, TabItem selected False", real);
+        Assert.AreEqual(OnMac, mac);
+        Assert.AreEqual("1: TabItem value Off, TabItem value On, TabItem value Off, TabItem value Off", pressed);
+    }
+
+    private static string SelectedAs(AutomationPeer peer) =>
+        $"{peer.GetAutomationControlType()} "
+        + (peer.GetProvider<IToggleProvider>() is { } toggle ? $"value {toggle.ToggleState}" : $"selected {peer.GetProvider<ISelectionItemProvider>()?.IsSelected}");
 
     // The rail's Online button opens Settings on its Online services tab,
     // where Work offline is the first choice.

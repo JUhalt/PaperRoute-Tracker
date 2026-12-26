@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using PaperRoute.Desktop.Modal.Question;
+using PaperRoute.Desktop.Shell;
 using PaperRoute.ViewModels.ManuscriptPage;
 
 namespace PaperRoute.Desktop.ManuscriptPage;
@@ -39,7 +40,7 @@ internal sealed class WindowQuestions(Control view) : IPageInteractions
 
         if (focused is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true })
         {
-            focused.Focus(showedFocus ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+            KeyboardReturn.Give(focused, showedFocus);
         }
 
         return answer;

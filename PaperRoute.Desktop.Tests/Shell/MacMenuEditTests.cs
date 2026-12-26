@@ -246,7 +246,8 @@ public sealed class MacMenuEditTests : StorageCheckedTests
                 var page = (LibraryViewModel)view.DataContext!;
                 ListBox table = view.FindControl<ListBox>("ManuscriptTable")!;
                 SetClipboard(window, "other");
-                table.GetVisualDescendants().OfType<Button>().FirstOrDefault()?.Focus();
+
+                // The Library opened with the keyboard in its filter box (#629).
                 string none = Edit(bar);
                 page.SelectedRow = page.Rows[1];
                 table.ContainerFromIndex(1)!.Focus(NavigationMethod.Tab);
@@ -262,7 +263,7 @@ public sealed class MacMenuEditTests : StorageCheckedTests
             }
         });
 
-        Assert.AreEqual(string.Empty, before, "Away from the table nothing can be copied.");
+        Assert.AreEqual("Paste", before, "In the filter box the clipboard's text can be pasted, and no row can be copied.");
         Assert.AreEqual("Copy", after);
         Assert.AreEqual(expected, copied);
     }

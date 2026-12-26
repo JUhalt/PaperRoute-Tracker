@@ -432,7 +432,18 @@ public sealed partial class WindowVoiceTests : StorageCheckedTests
     {
         WindowVoice voice = WindowVoice.For(window) ?? throw new AssertFailedException("The window has no voice.");
         voice.SaysLines = true;
+        SayWhatWaits(voice);
         return voice;
+    }
+
+    // On macOS the name of the page just opened waits for the control with the
+    // keyboard (SaysAfterControl), and what is asked for meanwhile is said with
+    // it. A test of the words alone lets it be said first, and waits no more.
+    internal static void SayWhatWaits(WindowVoice voice)
+    {
+        voice.SaysAfterControl = false;
+        voice.Say("Ready.");
+        Assert.IsTrue(BoardWindow.WaitFor(() => voice.Said.EndsWith("Ready.", StringComparison.Ordinal), s_limit), "The window's voice did not say what it was asked.");
     }
 
     private static T Id<T>(Window window, string id)
