@@ -4,6 +4,7 @@
              xmlns:ie="using:PaperRoute.ViewModels.ImportExport"
              xmlns:about="using:PaperRoute.Desktop.Settings.About"
              xmlns:online="using:PaperRoute.Desktop.Settings.OnlineAndAssistant"
+             xmlns:desktop="using:PaperRoute.Desktop"
              xmlns:shared="using:PaperRoute.Desktop.Shared"
              xmlns:onlinevm="using:PaperRoute.ViewModels.Settings.OnlineAndAssistant"
              x:Class="PaperRoute.Desktop.Settings.SettingsPageView"
@@ -75,13 +76,13 @@
                 AutomationProperties.Name="Settings">
 
       <!-- General: Appearance, File Drawer and Updates. -->
-      <TabItem x:Name="GeneralTab"
+      <desktop:PageTab x:Name="GeneralTab"
                AutomationProperties.AutomationId="{Binding Tabs[0].AutomationId}"
                AutomationProperties.Name="{Binding Tabs[0].Name}"
                AutomationProperties.PositionInSet="1" AutomationProperties.SizeOfSet="4">
-        <TabItem.Header>
+        <desktop:PageTab.Header>
           <AccessText Text="{Binding Tabs[0].Header}" />
-        </TabItem.Header>
+        </desktop:PageTab.Header>
         <ScrollViewer x:Name="GeneralScroller" Classes="settings-scroller">
           <!-- Each card that edits the library's settings is off where they cannot be saved (IsEditable); Check for Updates is not (#435). -->
           <StackPanel Classes="settings-tab">
@@ -196,16 +197,16 @@
 
           </StackPanel>
         </ScrollViewer>
-      </TabItem>
+      </desktop:PageTab>
 
       <!-- Attention & reminders: Needs Attention, and Reminders & Windows Notifications. -->
-      <TabItem x:Name="AttentionTab"
+      <desktop:PageTab x:Name="AttentionTab"
                AutomationProperties.AutomationId="{Binding Tabs[1].AutomationId}"
                AutomationProperties.Name="{Binding Tabs[1].Name}"
                AutomationProperties.PositionInSet="2" AutomationProperties.SizeOfSet="4">
-        <TabItem.Header>
+        <desktop:PageTab.Header>
           <AccessText Text="{Binding Tabs[1].Header}" />
-        </TabItem.Header>
+        </desktop:PageTab.Header>
         <ScrollViewer x:Name="AttentionScroller" Classes="settings-scroller">
           <StackPanel Classes="settings-tab" IsEnabled="{Binding IsEditable}">
 
@@ -234,36 +235,36 @@
 
           </StackPanel>
         </ScrollViewer>
-      </TabItem>
+      </desktop:PageTab>
 
       <!-- == Online services and AI assistant (#435, build 20, SETTINGSONLINE): each tab's view in Settings/OnlineAndAssistant == -->
-      <TabItem x:Name="OnlineTab"
+      <desktop:PageTab x:Name="OnlineTab"
                AutomationProperties.AutomationId="{Binding Tabs[2].AutomationId}"
                AutomationProperties.Name="{Binding Tabs[2].Name}"
                AutomationProperties.PositionInSet="3" AutomationProperties.SizeOfSet="4">
-        <TabItem.Header>
+        <desktop:PageTab.Header>
           <AccessText Text="{Binding Tabs[2].Header}" />
-        </TabItem.Header>
+        </desktop:PageTab.Header>
         <ScrollViewer x:Name="OnlineScroller" Classes="settings-scroller">
           <StackPanel Classes="settings-tab" IsEnabled="{Binding IsEditable}">
             <online:OnlineServicesTabView x:Name="OnlineServicesPart" DataContext="{Binding Online}" />
           </StackPanel>
         </ScrollViewer>
-      </TabItem>
+      </desktop:PageTab>
 
-      <TabItem x:Name="AssistantTab"
+      <desktop:PageTab x:Name="AssistantTab"
                AutomationProperties.AutomationId="{Binding Tabs[3].AutomationId}"
                AutomationProperties.Name="{Binding Tabs[3].Name}"
                AutomationProperties.PositionInSet="4" AutomationProperties.SizeOfSet="4">
-        <TabItem.Header>
+        <desktop:PageTab.Header>
           <AccessText Text="{Binding Tabs[3].Header}" />
-        </TabItem.Header>
+        </desktop:PageTab.Header>
         <ScrollViewer x:Name="AssistantScroller" Classes="settings-scroller">
           <StackPanel Classes="settings-tab" IsEnabled="{Binding IsEditable}">
             <online:AssistantTabView x:Name="AssistantPart" DataContext="{Binding Online}" />
           </StackPanel>
         </ScrollViewer>
-      </TabItem>
+      </desktop:PageTab>
     </TabControl>
 
     <!-- Save and Cancel, for every tab. -->

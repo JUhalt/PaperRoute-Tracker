@@ -45,13 +45,13 @@ public sealed class ShelfTabItem : TabStripItem
     protected override AutomationPeer OnCreateAutomationPeer() => new ShelfTabAutomationPeer(this, MacScreenReader.Applies);
 }
 
-// The peer of a shelf tab. selectedAsValue is true on macOS (see above); the
-// tests make both kinds on any system.
+// The peer of a shelf tab, and on macOS of a page's tab (PageTab). selectedAsValue
+// is true on macOS (see above); the tests make both kinds on any system.
 public sealed class ShelfTabAutomationPeer : ListItemAutomationPeer, IToggleProvider, IPositionInSet
 {
     private readonly bool _selectedAsValue;
 
-    public ShelfTabAutomationPeer(TabStripItem owner, bool selectedAsValue)
+    public ShelfTabAutomationPeer(ContentControl owner, bool selectedAsValue)
         : base(owner)
     {
         _selectedAsValue = selectedAsValue;
