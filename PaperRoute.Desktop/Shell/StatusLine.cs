@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using PaperRoute.Desktop.Shared;
 
 namespace PaperRoute.Desktop.Shell;
 
@@ -23,13 +24,20 @@ public sealed class StatusLine : TextBlock
 
     protected override Type StyleKeyOverride => typeof(TextBlock);
 
+    // The line's element, there once a reader has read the line. On Linux the
+    // app itself says the line to Orca (AtSpiFollower), so there it is made with
+    // the first change, which then settles too.
+    private StatusLineAutomationPeer? Peer => (WindowVoice.For(this) is { SaysLines: false }
+        ? ControlAutomationPeer.CreatePeerForElement(this)
+        : ControlAutomationPeer.FromElement(this)) as StatusLineAutomationPeer;
+
     protected override AutomationPeer OnCreateAutomationPeer() => new StatusLineAutomationPeer(this);
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         ArgumentNullException.ThrowIfNull(change);
         base.OnPropertyChanged(change);
-        if (change.Property == TextProperty && ControlAutomationPeer.FromElement(this) is StatusLineAutomationPeer peer)
+        if (change.Property == TextProperty && Peer is { } peer)
         {
             IsSettling = true;
             _settled.Restart(Settles, () =>

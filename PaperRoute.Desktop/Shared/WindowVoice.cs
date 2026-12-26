@@ -23,8 +23,8 @@ namespace PaperRoute.Desktop.Shared;
 // It also says what no line of the window shows: the page that opened, the
 // order a heading sorted its table by, and a reason that stands already when a
 // save stops on it again (SayAgain). What is asked for in one turn is said
-// once, together. On Linux the lines are left alone (SaysLines): Orca is told of
-// them there by other means.
+// once, together. On Linux the lines are left alone (SaysLines): AtSpiFollower
+// tells Orca of them there, and of the voice's own words.
 public sealed class WindowVoice : Control
 {
     // How long the words stay for a reader that comes late to the event.
@@ -175,9 +175,13 @@ public sealed class WindowVoice : Control
         _waits = false;
         var texts = new List<string>();
         var setting = AutomationLiveSetting.Polite;
+
+        // Where the voice does not speak for the lines, a changed one is said by
+        // itself, also a line the same words were asked for with.
+        string?[] saidByLines = SaysLines ? [] : [.. _changed.Where(line => line.IsEffectivelyVisible).Select(line => line.Text)];
         void Add(string? text, AutomationLiveSetting how)
         {
-            if (!string.IsNullOrWhiteSpace(text) && !texts.Contains(text, StringComparer.Ordinal))
+            if (!string.IsNullOrWhiteSpace(text) && !texts.Contains(text, StringComparer.Ordinal) && !saidByLines.Contains(text, StringComparer.Ordinal))
             {
                 texts.Add(text);
                 setting = how > setting ? how : setting;

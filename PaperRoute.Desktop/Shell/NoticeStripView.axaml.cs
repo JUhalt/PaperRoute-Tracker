@@ -110,16 +110,25 @@ public partial class NoticeStripView : Border
         }
     }
 
+    // How soon a screen reader is told of a notice, by the window's voice or on
+    // Linux by AtSpiFollower; Off for the next percent of a download, which is
+    // not said.
+    public static AutomationLiveSetting SettingOf(StandingNotice notice)
+    {
+        ArgumentNullException.ThrowIfNull(notice);
+        return notice.IsNextStep ? AutomationLiveSetting.Off
+            : notice.Kind == NoticeKind.Info ? AutomationLiveSetting.Polite : AutomationLiveSetting.Assertive;
+    }
+
     // A notice that comes is a new element, of which a screen reader is told
-    // nothing: a page that stayed because of unsaved changes said not why. The
-    // next percent of a download is not said.
+    // nothing: a page that stayed because of unsaved changes said not why.
     private void SayNotices(NotifyCollectionChangedEventArgs e)
     {
         if (e.Action == NotifyCollectionChangedAction.Add && WindowVoice.For(this) is { SaysLines: true } voice)
         {
-            foreach (StandingNotice notice in e.NewItems?.OfType<StandingNotice>().Where(notice => !notice.IsNextStep) ?? [])
+            foreach (StandingNotice notice in e.NewItems?.OfType<StandingNotice>().Where(notice => SettingOf(notice) != AutomationLiveSetting.Off) ?? [])
             {
-                voice.Say(notice.Text, notice.Kind == NoticeKind.Info ? AutomationLiveSetting.Polite : AutomationLiveSetting.Assertive);
+                voice.Say(notice.Text, SettingOf(notice));
             }
         }
     }

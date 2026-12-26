@@ -8,6 +8,9 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shared;
+using PaperRoute.Desktop.Shell;
+using PaperRoute.ViewModels.Notices;
 
 namespace PaperRoute.Desktop;
 
@@ -20,7 +23,8 @@ namespace PaperRoute.Desktop;
 // reports the first activation, gives the control the keyboard moves to its
 // place on the accessibility bus just before the library looks for it, says
 // that control again when its window becomes active, and announces each change
-// of a live line and each item of a menu or an opened list.
+// of a live line, the window's voice among them (Shared/WindowVoice.cs), and
+// each item of a menu or an opened list.
 //
 // It works only while Avalonia's AT-SPI server runs, and does nothing for a
 // move or a line unless a screen reader listens. If a part of the library is
@@ -43,6 +47,7 @@ public sealed class AtSpiFollower
     private readonly object _server;
     private readonly Func<bool> _isListenedTo;
     private readonly HashSet<Control> _changed = [];
+    private readonly UiThreadDebouncer _status = new(Dispatcher.UIThread);
     private bool _isKnown;
     private bool _isStarted;
 
@@ -76,10 +81,16 @@ public sealed class AtSpiFollower
             handledEventsToo: true);
         WindowBase.IsActiveProperty.Changed.AddClassHandler<Window>(
             (window, _) => Safely(window, static (follower, changed) => Watch(follower.WindowActivatedAsync((Window)changed))));
-        TextBlock.TextProperty.Changed.AddClassHandler<TextBlock>((line, _) => LineChanged(line));
-        AutomationProperties.NameProperty.Changed.AddClassHandler<Control>((line, _) => LineChanged(line));
-        Visual.IsVisibleProperty.Changed.AddClassHandler<Control>((line, _) => LineChanged(line));
+        FollowLines(LineChanged);
     }
+
+    // The changes a live line is said for; the tests end theirs again.
+    public static IReadOnlyList<IDisposable> FollowLines(Action<Control> changed) =>
+    [
+        TextBlock.TextProperty.Changed.AddClassHandler<TextBlock>((line, _) => changed(line)),
+        AutomationProperties.NameProperty.Changed.AddClassHandler<Control>((line, _) => changed(line)),
+        Visual.IsVisibleProperty.Changed.AddClassHandler<Control>((line, _) => changed(line)),
+    ];
 
     // Called as the peer of a window is made. On Linux only the AT-SPI server
     // asks for one, just before it takes the window in and, with the first,
@@ -164,7 +175,8 @@ public sealed class AtSpiFollower
     }
 
     // The control with the keyboard, and as the app starts the lines that say
-    // something already, such as how many manuscripts were loaded.
+    // something already, such as how many manuscripts were loaded. The voice's
+    // words are of a change that is over, and a line may say them too.
     private void SayInside(Window window)
     {
         if (window.FocusManager?.GetFocusedElement() is Control focused && KeyboardMoved(focused) is { } node)
@@ -177,7 +189,7 @@ public sealed class AtSpiFollower
         if (isFirst && _isListenedTo())
         {
             foreach (Control line in window.GetVisualDescendants().OfType<Control>()
-                .Where(control => AutomationProperties.GetLiveSetting(control) != AutomationLiveSetting.Off))
+                .Where(control => control is not WindowVoice && AutomationProperties.GetLiveSetting(control) != AutomationLiveSetting.Off))
             {
                 LiveLineChanged(line);
             }
@@ -236,14 +248,28 @@ public sealed class AtSpiFollower
 
     // A live line's text changed, or the line came to be shown. One that comes
     // with its page is part of the page, not a change; a notice (a named
-    // group) is new whenever it comes.
+    // group) is new whenever it comes. What changes before the first window is
+    // active is said as it stands then. The status line is said once it has
+    // settled, so that no older text of it comes after a newer one (StatusLine).
     public void LiveLineChanged(Control line)
     {
-        if (!_isKnown || !_isListenedTo() || (line is TextBlock && !line.IsLoaded))
+        if (!_isStarted || !_isListenedTo() || (line is TextBlock && !line.IsLoaded))
         {
             return;
         }
 
+        if (line is StatusLine)
+        {
+            _status.Restart(StatusLine.Settles, () => SayLater(line));
+        }
+        else
+        {
+            SayLater(line);
+        }
+    }
+
+    private void SayLater(Control line)
+    {
         if (_changed.Add(line) && _changed.Count == 1)
         {
             Dispatcher.UIThread.Post(SayChangedLines, DispatcherPriority.Background);
@@ -258,9 +284,9 @@ public sealed class AtSpiFollower
             _changed.Clear();
             foreach (Control line in lines)
             {
-                if (line.IsEffectivelyVisible)
+                if (line.IsEffectivelyVisible && SettingOf(line) is not AutomationLiveSetting.Off and var setting)
                 {
-                    Say(line, AutomationProperties.GetLiveSetting(line));
+                    Say(line, setting);
                 }
             }
         }
@@ -269,6 +295,11 @@ public sealed class AtSpiFollower
             Stop(exception);
         }
     }
+
+    // How soon a line is said: a notice as the window's voice says it on other
+    // systems, any other line by its own setting.
+    private static AutomationLiveSetting SettingOf(Control line) =>
+        line is Border { DataContext: StandingNotice notice } ? NoticeStripView.SettingOf(notice) : AutomationProperties.GetLiveSetting(line);
 
     // Announces the element's name, as from the window it belongs to: Orca
     // takes every event of a window that has a frame.
