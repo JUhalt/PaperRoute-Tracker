@@ -60,7 +60,7 @@ Velopack also keeps a folder of its own on your computer, for the updates it dow
 
 One of these small files, `.betaId`, holds a random number that Velopack makes. PaperRoute reads its updates from GitHub's list of releases, and that request carries no such number.
 
-On Windows, uninstalling PaperRoute removes its folder. On Linux and macOS you remove PaperRoute by deleting it, so these folders and the log stay until you delete them; [Removing PaperRoute](docs/guide-v11/installing.md#removing-paperroute) names each one.
+On Windows, uninstalling PaperRoute removes its folder. The log is outside that folder, so delete it yourself if you find it there afterwards. On Linux and macOS you remove PaperRoute by deleting it, so these folders and the log stay until you delete them; [Removing PaperRoute](docs/guide-v11/installing.md#removing-paperroute) names each one.
 
 ## Changes and contact
 

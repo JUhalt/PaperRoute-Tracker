@@ -54,7 +54,7 @@ Check that **Work Offline** is off and that the service is switched on under **S
 
 Version 1.1.0 is slower than we want in three places. Your library is not at fault, and nothing is lost while you wait. We plan to make each one faster in an update.
 
-- **The Board in a very large library.** What you type in the search can show a moment late. With 500 manuscripts on our development PC, each letter took 0.07 to 0.1 seconds; our goal is 0.05. It can take longer on an older or busy computer.
+- **The Board in a very large library.** The search waits 0.2 seconds for you to stop typing, and then puts the matching cards in place. With 500 manuscripts on our development PC, that second part took about 0.1 seconds; our goal is 0.05. It can take longer on an older or busy computer.
 - **The first time you open Published.** In a large library, the first opening after each start of PaperRoute can take a moment while the cards are made. With 500 manuscripts on the same PC it took 0.16 to 0.3 seconds; our goal is 0.1.
 - **The start on an Intel Mac of about 2015.** On a 13-inch MacBook Pro of early 2015, the window came 4 to 5 seconds after PaperRoute was opened, and after about 7 seconds the first time. Our goal is 1.5 seconds. Once it was open, the Board of the example library was quick there.
 
@@ -64,4 +64,4 @@ If something else is slow, please [report it](#report-a-problem). Say how many m
 
 ### Report a problem
 
-Open an issue on [PaperRoute's GitHub page](https://github.com/JUhalt/PaperRoute-Tracker/issues). Say what you did, what you expected and what happened, and add the text from **Copy Details** or from **Settings > Diagnostics**. Issues are public, so leave out titles, names and reviewers' words that should stay private.
+Open an issue on [PaperRoute's GitHub page](https://github.com/JUhalt/PaperRoute-Tracker/issues). Say what you did, what you expected and what happened, and add the text from **Copy Details** or from **Settings > General > Diagnostics**. Issues are public, so leave out titles, names and reviewers' words that should stay private.
