@@ -226,6 +226,64 @@ public sealed class ImportBibliographyDiskTests : StorageCheckedTests
         CollectionAssert.AreEquivalent(before.ToList(), Hashes().ToList(), "Something was written without the copy.");
     }
 
+    // The people of an import are written before its records, so an author
+    // file that cannot be written, or that was damaged since the library was
+    // opened with no previous save to read instead, stops the import: both
+    // files stay as they are byte for byte, the damaged one is not replaced
+    // by the copy held in memory, and the open library is as it was. (The
+    // library is saved once before, so that this version's one backup of it
+    // is made and only the author file can fail.)
+    [TestMethod]
+    [DataRow(false, DisplayName = "An author file that cannot be written")]
+    [DataRow(true, DisplayName = "An author file that can no longer be read")]
+    public void AnImportWhoseAuthorFileFailsImportsNothing(bool damaged)
+    {
+        using DiskLibrarySession session = Open(LibraryKind.Own);
+        SaveOutcome first = Task.Run(() => session.SaveAsync(CancellationToken.None)).GetAwaiter().GetResult();
+        Assert.AreEqual(SaveOutcomeKind.Saved, first.Kind, first.Message);
+        int count = session.Manuscripts.Count;
+        int people = session.AuthorLibrary!.Authors.Count;
+        byte[] whole = File.ReadAllBytes(DataFile("authors.json"));
+        string blocker = DataFile("authors.json.tmp");
+        if (damaged)
+        {
+            File.WriteAllText(DataFile("authors.json"), "{ not an author library");
+            File.Delete(DataFile("authors.bak"));
+        }
+        else
+        {
+            // A folder where the new file is written first.
+            Directory.CreateDirectory(blocker);
+        }
+
+        string authors = Hash(DataFile("authors.json"));
+        string manuscripts = Hash(DataFile("manuscripts.json"));
+        var flow = new Flow(session, Write("refs.bib", ImportSamples.Bib));
+        flow.RunToReview();
+        flow.Press(flow.Machine.ApplyCommand);
+        flow.WaitFor(() => flow.Machine.Step == StageStep.Review && !flow.Machine.IsInputBlocked && flow.Machine.StatusLine.Length > 0, "The failed import said nothing.");
+
+        Assert.EndsWith(" Nothing was imported.", flow.Machine.StatusLine);
+        Assert.IsNull(flow.Closed, "An import that failed closed its panel.");
+        Assert.AreEqual(authors, Hash(DataFile("authors.json")), "The import wrote the author file.");
+        Assert.AreEqual(manuscripts, Hash(DataFile("manuscripts.json")), "The import wrote the library without its people.");
+        Assert.HasCount(count, session.Manuscripts);
+        Assert.HasCount(people, session.AuthorLibrary!.Authors);
+
+        // With the author file whole again, the library opens as it was.
+        if (damaged)
+        {
+            File.WriteAllBytes(DataFile("authors.json"), whole);
+        }
+        else
+        {
+            Directory.Delete(blocker);
+        }
+
+        using DiskLibrarySession again = Open(LibraryKind.Own);
+        Assert.HasCount(count, again.Manuscripts);
+        Assert.HasCount(people, again.AuthorLibrary!.Authors);
+    }
     // A file with nothing in it, and one that is no bibliography: the panel
     // says so, offers no import, and nothing in the test's folder but the
     // file itself is added or changed.
