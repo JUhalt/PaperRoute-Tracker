@@ -17,8 +17,9 @@ namespace PaperRoute.Desktop;
 // nobody has read yet (issue 23188). Its AT-SPI also has no live regions, so a
 // line marked as live said nothing. This gives the application its parent,
 // reports the first activation, gives the control the keyboard moves to its
-// place on the accessibility bus just before the library looks for it, and
-// sends each change of a live line as an announcement.
+// place on the accessibility bus just before the library looks for it, says
+// that control again when its window becomes active, and sends each change of a
+// live line as an announcement.
 //
 // It works only while Avalonia's AT-SPI server runs, and does nothing for a
 // move or a line unless a screen reader listens. If a part of the library is
@@ -61,6 +62,8 @@ public sealed class AtSpiFollower
             (_, e) => Safely(e.Source as Control, static (follower, control) => follower.KeyboardMoved(control)),
             RoutingStrategies.Bubble,
             handledEventsToo: true);
+        WindowBase.IsActiveProperty.Changed.AddClassHandler<Window>(
+            (window, _) => Safely(window, static (follower, changed) => Watch(follower.WindowActivatedAsync((Window)changed))));
         TextBlock.TextProperty.Changed.AddClassHandler<TextBlock>((line, _) => LineChanged(line));
         AutomationProperties.NameProperty.Changed.AddClassHandler<Control>((line, _) => LineChanged(line));
         Visual.IsVisibleProperty.Changed.AddClassHandler<Control>((line, _) => LineChanged(line));
@@ -135,15 +138,32 @@ public sealed class AtSpiFollower
         }
 
         _atSpi.SayActivated(_server, node);
-        if (window.FocusManager?.GetFocusedElement() is Control focused && KeyboardMoved(focused) is { } focusedNode)
-        {
-            _atSpi.SayFocused(_server, focusedNode);
-        }
-
+        SayKeyboard(window);
         foreach (Control notice in window.GetVisualDescendants().OfType<Control>()
             .Where(control => control is not TextBlock && AutomationProperties.GetLiveSetting(control) != AutomationLiveSetting.Off))
         {
             LiveLineChanged(notice);
+        }
+    }
+
+    // A dialog gives a control the keyboard as it opens, before it is active,
+    // and Orca hears a control only in an active window. So the control is
+    // said once the library has said the window; Orca says nothing twice.
+    public async Task WindowActivatedAsync(Window window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
+        if (window.IsActive)
+        {
+            SayKeyboard(window);
+        }
+    }
+
+    private void SayKeyboard(Window window)
+    {
+        if (window.FocusManager?.GetFocusedElement() is Control focused && KeyboardMoved(focused) is { } node)
+        {
+            _atSpi.SayFocused(_server, node);
         }
     }
 

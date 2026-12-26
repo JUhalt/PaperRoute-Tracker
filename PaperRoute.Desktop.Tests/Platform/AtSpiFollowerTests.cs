@@ -85,6 +85,28 @@ public sealed class AtSpiFollowerTests
         });
     }
 
+    // A dialog has the keyboard on a button before it is active, which Orca
+    // does not hear; it is said again once the dialog is.
+    [TestMethod]
+    public void TheKeyboardIsSaidOnceItsWindowIsActive()
+    {
+        Headless.Run(() =>
+        {
+            using var page = new Page();
+            page.Show();
+            page.Follow();
+            page.Second.Focus();
+            FakeAccessibilityBus.Until(page.Follower.WindowActivatedAsync(page.Window));
+
+            Assert.AreEqual("StateChanged focused 1 of Second", page.Signals()[^1]);
+            Assert.AreEqual(3, Count(page, "StateChanged focused"));
+
+            page.Window.Hide();
+            FakeAccessibilityBus.Until(page.Follower.WindowActivatedAsync(page.Window));
+            Assert.AreEqual(3, Count(page, "StateChanged focused"), "A window that is no longer active says nothing.");
+        });
+    }
+
     // What this is for: Avalonia alone says neither.
     [TestMethod]
     public void AvaloniaAloneStillSaysNeither()
@@ -154,15 +176,13 @@ public sealed class AtSpiFollowerTests
     // A window with its controls some way down, as in the app, and a bus.
     private sealed class Page : IDisposable
     {
-        private readonly Window _window;
-
         public Page()
         {
             Notice = new Border { Child = new TextBlock { Text = "Example library" } };
             AutomationProperties.SetName(Notice, "Example library");
             AutomationProperties.SetLiveSetting(Notice, AutomationLiveSetting.Polite);
             AutomationProperties.SetLiveSetting(Line, AutomationLiveSetting.Polite);
-            _window = new Window
+            Window = new Window
             {
                 Title = "The window",
                 Width = 400,
@@ -179,9 +199,11 @@ public sealed class AtSpiFollowerTests
                     },
                 },
             };
-            Peer = ControlAutomationPeer.CreatePeerForElement(_window);
+            Peer = ControlAutomationPeer.CreatePeerForElement(Window);
             Follower = new AtSpiFollower(AtSpi, Bus.Server);
         }
+
+        public Window Window { get; }
 
         public FakeAccessibilityBus Bus { get; } = new();
 
@@ -205,18 +227,18 @@ public sealed class AtSpiFollowerTests
 
         public void Show()
         {
-            _window.Show();
+            Window.Show();
             Dispatcher.UIThread.RunJobs();
             First.Focus();
-            Assert.IsTrue(_window.IsActive, "The window is active before the desktop knows of the app.");
+            Assert.IsTrue(Window.IsActive, "The window is active before the desktop knows of the app.");
         }
 
         // As the app does it, with the keyboard's handler on this window alone.
         public void Follow()
         {
-            _window.AddHandler(InputElement.GotFocusEvent, (_, e) => Follower.KeyboardMoved((Control)e.Source!), RoutingStrategies.Bubble, handledEventsToo: true);
+            Window.AddHandler(InputElement.GotFocusEvent, (_, e) => Follower.KeyboardMoved((Control)e.Source!), RoutingStrategies.Bubble, handledEventsToo: true);
             FakeAccessibilityBus.Until(Follower.GiveApplicationItsParentAsync());
-            Task reported = Follower.ReportFirstActivationAsync(_window, Peer);
+            Task reported = Follower.ReportFirstActivationAsync(Window, Peer);
             Bus.AddWindow(Peer);
             FakeAccessibilityBus.Until(reported);
             Dispatcher.UIThread.RunJobs();
@@ -237,6 +259,6 @@ public sealed class AtSpiFollowerTests
 
         public IReadOnlyList<string> Signals() => Bus.Signals();
 
-        public void Dispose() => _window.Close();
+        public void Dispose() => Window.Close();
     }
 }
