@@ -57,6 +57,24 @@ public sealed class KeyboardReturn
     // Whether that control showed the keyboard's ring.
     public bool LastShown => _lastShown;
 
+    // Gives a control the keyboard back, with its ring if it showed one. A text
+    // box keeps its caret and selection: Avalonia selects all the text of a box
+    // that takes the keyboard as by Tab, and the next letter would replace it.
+    public static bool Give(IInputElement control, bool shown)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        NavigationMethod method = shown ? NavigationMethod.Tab : NavigationMethod.Unspecified;
+        if (control is not TextBox box)
+        {
+            return control.Focus(method);
+        }
+
+        (int start, int end) = (box.SelectionStart, box.SelectionEnd);
+        bool given = box.Focus(method);
+        (box.SelectionStart, box.SelectionEnd) = (start, end);
+        return given;
+    }
+
     // The system's save window, and the keyboard back after it.
     public Task<IStorageFile?> SaveFileAsync(FilePickerSaveOptions options) => After(() => SavePicker(options));
 
@@ -106,7 +124,7 @@ public sealed class KeyboardReturn
 
         if (had.IsEffectivelyEnabled)
         {
-            had.Focus(shown ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+            Give(had, shown);
             return;
         }
 

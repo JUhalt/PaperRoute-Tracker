@@ -202,7 +202,7 @@ public partial class JournalsView : UserControl, IKeyboardReturn
         UpdateLayout();
         if (place() is { IsEffectivelyEnabled: true, IsEffectivelyVisible: true } control)
         {
-            control.Focus(_beforeSaveShown ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+            KeyboardReturn.Give(control, _beforeSaveShown);
         }
     }
 

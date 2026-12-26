@@ -111,6 +111,28 @@ public sealed class JournalSaveViewTests : StorageCheckedTests
         });
     }
 
+    // A name being typed goes on after a save: the box has the keyboard with
+    // its caret where it was, and the next letters replace nothing.
+    [TestMethod]
+    public void SaveLeavesTheCaretInTheNameBeingTyped()
+    {
+        using DiskLibrarySession session = Open();
+        Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            (JournalsView view, JournalsViewModel page) = Show(board, Letters);
+            TextBox name = Find<TextBox>(view, "NameBox");
+            name.Focus(NavigationMethod.Tab);
+            name.CaretIndex = name.Text!.Length;
+            Keyboard.Type(board.Window, " and");
+            Save(board, session, page);
+            Assert.AreSame(name, board.Focused(), "The save took the keyboard from the name.");
+            Keyboard.Type(board.Window, " Notes");
+            Assert.AreEqual(Letters + " and Notes", name.Text);
+            return true;
+        });
+    }
+
     [TestMethod]
     [DataRow(1208.0, 726.0)]
     [DataRow(960.0, 680.0)]

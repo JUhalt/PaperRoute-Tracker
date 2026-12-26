@@ -286,6 +286,38 @@ public sealed partial class KeyboardReturnTests : StorageCheckedTests
         });
     }
 
+    // A text box that gets the keyboard back shows its ring and keeps its
+    // caret: Tab's selection of all its text let the next letter replace it.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void ATextBoxGivenTheKeyboardBackKeepsItsCaret(bool shown)
+    {
+        string text = Headless.Run(() =>
+        {
+            var box = new TextBox { Text = "A title" };
+            var other = new Button { Content = "Other" };
+            var window = new Window { Content = new StackPanel { Children = { box, other } } };
+            window.Show();
+            try
+            {
+                box.Focus(NavigationMethod.Tab);
+                box.CaretIndex = 1;
+                other.Focus(NavigationMethod.Tab);
+                Assert.IsTrue(KeyboardReturn.Give(box, shown));
+                Assert.AreEqual(shown, box.Classes.Contains(":focus-visible"));
+                Keyboard.Type(window, "n old");
+                return box.Text;
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.AreEqual("An old title", text);
+    }
+
     // A control that took the keyboard meanwhile keeps it.
     [TestMethod]
     public void AControlThatTookTheKeyboardMeanwhileKeepsIt()

@@ -195,7 +195,7 @@ public partial class ManuscriptPageView : UserControl
     // typed next goes on at its caret and replaces nothing.
     private bool GiveTo(IInputElement? control, bool shown) =>
         control is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } && Within(control)
-        && control.Focus(shown && control is not TextBox ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+        && KeyboardReturn.Give(control, shown);
 
     // The section shown's tab, which takes the keyboard on arrival.
     public TabStripItem? SelectedTab() =>
@@ -411,7 +411,7 @@ public partial class ManuscriptPageView : UserControl
         UpdateLayout();
         IInputElement place = _routeReturn is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } kept && Within(kept) ? kept : ViewRoute;
         _routeReturn = null;
-        place.Focus(_routeReturnShown && place is not TextBox ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+        KeyboardReturn.Give(place, _routeReturnShown);
         SectionScroll.Offset = _routeReturnOffset;
     }
 
