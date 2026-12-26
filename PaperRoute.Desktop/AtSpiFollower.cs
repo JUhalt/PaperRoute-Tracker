@@ -38,6 +38,7 @@ public sealed class AtSpiFollower
     private readonly Func<bool> _isListenedTo;
     private readonly HashSet<Control> _changed = [];
     private bool _isKnown;
+    private bool _isStarted;
 
     public AtSpiFollower(AvaloniaAtSpi atSpi, object server)
     {
@@ -59,8 +60,12 @@ public sealed class AtSpiFollower
 
         // The keyboard's move is raised here before Avalonia's keyboard device
         // reports it to the library's window (KeyboardDevice.SetFocusedElement).
+        // A move in a menu goes on to the window under it, which is not the
+        // control's own.
         InputElement.GotFocusEvent.AddClassHandler<TopLevel>(
-            (_, e) => Safely(e.Source as Control, static (follower, control) => follower.KeyboardWentTo(control)),
+            (window, e) => Safely(
+                e.Source is Control source && TopLevel.GetTopLevel(source) == window ? source : null,
+                static (follower, control) => follower.KeyboardWentTo(control)),
             RoutingStrategies.Bubble,
             handledEventsToo: true);
         WindowBase.IsActiveProperty.Changed.AddClassHandler<Window>(
@@ -115,9 +120,8 @@ public sealed class AtSpiFollower
     public Task GiveApplicationItsParentAsync() => _atSpi.GiveApplicationItsParentAsync(_server);
 
     // The window became active before the desktop knew of it, so the library
-    // said nothing: once the desktop knows, the window, the control with the
-    // keyboard and the notices that already stand are said. A window opened
-    // later is reported by the library.
+    // said nothing: once the desktop knows, the window and what is in it are
+    // said. A window that becomes active later is reported by the library.
     public async Task ReportFirstActivationAsync(Window window, AutomationPeer peer)
     {
         ArgumentNullException.ThrowIfNull(window);
@@ -133,17 +137,10 @@ public sealed class AtSpiFollower
         }
 
         _isKnown = true;
-        if (!_isListenedTo() || !window.IsActive || _atSpi.NodeOf(_server, peer) is not { } node)
+        if (window.IsActive && _atSpi.NodeOf(_server, peer) is { } node)
         {
-            return;
-        }
-
-        _atSpi.SayActivated(_server, node);
-        SayKeyboard(window);
-        foreach (Control notice in window.GetVisualDescendants().OfType<Control>()
-            .Where(control => control is not TextBlock && AutomationProperties.GetLiveSetting(control) != AutomationLiveSetting.Off))
-        {
-            LiveLineChanged(notice);
+            _atSpi.SayActivated(_server, node);
+            SayInside(window);
         }
     }
 
@@ -154,17 +151,30 @@ public sealed class AtSpiFollower
     {
         ArgumentNullException.ThrowIfNull(window);
         await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
-        if (window.IsActive)
+        if (_isKnown && window.IsActive)
         {
-            SayKeyboard(window);
+            SayInside(window);
         }
     }
 
-    private void SayKeyboard(Window window)
+    // The control with the keyboard, and as the app starts the lines that say
+    // something already, such as how many manuscripts were loaded.
+    private void SayInside(Window window)
     {
         if (window.FocusManager?.GetFocusedElement() is Control focused && KeyboardMoved(focused) is { } node)
         {
             _atSpi.SayFocused(_server, node);
+        }
+
+        bool isFirst = !_isStarted;
+        _isStarted = true;
+        if (isFirst && _isListenedTo())
+        {
+            foreach (Control line in window.GetVisualDescendants().OfType<Control>()
+                .Where(control => AutomationProperties.GetLiveSetting(control) != AutomationLiveSetting.Off))
+            {
+                LiveLineChanged(line);
+            }
         }
     }
 

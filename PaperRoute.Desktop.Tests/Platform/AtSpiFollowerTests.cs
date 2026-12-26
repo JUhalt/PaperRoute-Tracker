@@ -99,12 +99,13 @@ public sealed class AtSpiFollowerTests
             page.Second.Focus();
             FakeAccessibilityBus.Until(page.Follower.WindowActivatedAsync(page.Window));
 
-            Assert.AreEqual("StateChanged focused 1 of Second", page.Signals()[^1]);
+            Assert.AreEqual("StateChanged focused 1 of Second", Last(page, "StateChanged focused"));
             Assert.AreEqual(3, Count(page, "StateChanged focused"));
 
             page.Window.Hide();
             FakeAccessibilityBus.Until(page.Follower.WindowActivatedAsync(page.Window));
             Assert.AreEqual(3, Count(page, "StateChanged focused"), "A window that is no longer active says nothing.");
+            Assert.AreEqual(1, Count(page, "Announcement"), "The notice that stands was said once.");
         });
     }
 
