@@ -456,7 +456,7 @@ public sealed class ManuscriptPageViewTests : StorageCheckedTests
     }
 
     // V-9: after a save from the bar, the keyboard lands on a control shown
-    // (the bar went with the Save button that had it): the selected tab.
+    // (the bar went with the Save button that had it): the field worked in.
     [TestMethod]
     public void AfterSavingFocusLandsOnAShownControl()
     {
@@ -479,7 +479,7 @@ public sealed class ManuscriptPageViewTests : StorageCheckedTests
             return (fromTitle, window.FocusedId);
         });
 
-        Assert.AreEqual(("Manuscript.Title", "Manuscript.Section.Overview"), (fromTitle, fromSave));
+        Assert.AreEqual(("Manuscript.Title", "Manuscript.Title"), (fromTitle, fromSave));
     }
 
     // Entering the page from the Board lands on the selected section tab.

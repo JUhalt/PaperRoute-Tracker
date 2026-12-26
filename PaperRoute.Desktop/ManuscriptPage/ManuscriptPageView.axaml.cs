@@ -19,8 +19,9 @@ namespace PaperRoute.Desktop.ManuscriptPage;
 // kept, ManuscriptSectionViews), sets the stage pill's class, drops input to
 // the section while IsInputBlocked, and moves the keyboard as the design's
 // focus order says (6): into the page onto the selected tab, to the field
-// whose problem stopped Save, to the selected tab when a save or a discard
-// hides the control that had it.
+// whose problem stopped Save, and back to the control last worked in when the
+// Unsaved changes bar goes with the button that had it, else to the selected
+// tab.
 public partial class ManuscriptPageView : UserControl
 {
     private readonly Dictionary<IManuscriptSection, Control?> _sectionViews = new(ReferenceEqualityComparer.Instance);
@@ -34,9 +35,13 @@ public partial class ManuscriptPageView : UserControl
     private IInputElement? _focusedWhenHidden;
 
     // The control last worked in: the last of this view with the keyboard
-    // but the Back link, and whether it showed the keyboard's ring.
+    // but the Back link and the Unsaved changes bar's buttons, and whether it
+    // showed the keyboard's ring.
     private IInputElement? _workedIn;
     private bool _workedInShown;
+
+    // When the Unsaved changes bar last went (OnBackLinkGotFocus).
+    private long? _barWentAt;
 
     // == The header's View Route (#435, build 20, SMALLGAPS) ==
     // What was worked in before a press of the button took the keyboard, and,
@@ -56,10 +61,16 @@ public partial class ManuscriptPageView : UserControl
         Body.AddHandler(TextInputEvent, OnBlockedText, RoutingStrategies.Tunnel, handledEventsToo: false);
         AddHandler(GotFocusEvent, OnGotFocus, RoutingStrategies.Bubble, handledEventsToo: true);
         Discard.Click += (_, _) => Dispatcher.UIThread.Post(KeepTheKeyboardShown);
+        SaveBar.PropertyChanged += OnSaveBarChanged;
+        BackLink.GotFocus += OnBackLinkGotFocus;
         ViewRoute.GotFocus += OnViewRouteGotFocus;
         ViewRoute.LostFocus += (_, _) => _beforeViewRoute = null;
         AddHandler(KeyDownEvent, OnRouteKeyDown, RoutingStrategies.Bubble);
     }
+
+    // How long after the bar went a screen reader may still be moving its
+    // cursor; a test gives its own.
+    public TimeSpan ReaderMoves { get; set; } = TimeSpan.FromSeconds(2);
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -104,6 +115,7 @@ public partial class ManuscriptPageView : UserControl
         else
         {
             _focusedWhenHidden = _lastFocused;
+            _barWentAt = null;
         }
     }
 
@@ -170,15 +182,20 @@ public partial class ManuscriptPageView : UserControl
     internal bool ReturnToWork(IInputElement? asked)
     {
         if (asked is StyledElement element && element.Classes.Contains(":focus-visible")
-            || (asked is not null && Within(asked) && !ReferenceEquals(asked, BackLink))
-            || _workedIn is not { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } worked
-            || !Within(worked))
+            || (asked is not null && Within(asked) && !ReferenceEquals(asked, BackLink)))
         {
             return false;
         }
 
-        return worked.Focus(_workedInShown ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+        return GiveTo(_workedIn, _workedInShown);
     }
+
+    // The keyboard to a control of this view, if it can take it. A text box
+    // takes it without a Tab's selection of all its text, so that what is
+    // typed next goes on at its caret and replaces nothing.
+    private bool GiveTo(IInputElement? control, bool shown) =>
+        control is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } && Within(control)
+        && control.Focus(shown && control is not TextBox ? NavigationMethod.Tab : NavigationMethod.Unspecified);
 
     // The section shown's tab, which takes the keyboard on arrival.
     public TabStripItem? SelectedTab() =>
@@ -187,7 +204,7 @@ public partial class ManuscriptPageView : UserControl
     private void OnGotFocus(object? sender, FocusChangedEventArgs e)
     {
         _lastFocused = e.Source as IInputElement;
-        if (_lastFocused is not null && !ReferenceEquals(_lastFocused, BackLink))
+        if (_lastFocused is not null && !ReferenceEquals(_lastFocused, BackLink) && !(_lastFocused is Visual visual && SaveBar.IsVisualAncestorOf(visual)))
         {
             _workedIn = _lastFocused;
             _workedInShown = e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional;
@@ -208,7 +225,7 @@ public partial class ManuscriptPageView : UserControl
 
             case nameof(ManuscriptEditorViewModel.IsSaving) when _frame is { IsSaving: false }:
                 // After a save: the keyboard stays where it was if that is
-                // still shown, else the selected tab takes it (design 6).
+                // still shown.
                 Dispatcher.UIThread.Post(KeepTheKeyboardShown);
                 break;
         }
@@ -273,9 +290,51 @@ public partial class ManuscriptPageView : UserControl
         field?.Focus(NavigationMethod.Tab);
     }
 
-    // The control that had the keyboard went out of sight (the bar hides
-    // after a save or a discard): Avalonia gives the keyboard to nothing,
-    // so the selected tab takes it (design 6).
+    // The Unsaved changes bar goes after a save or a discard, and also when
+    // the text is as it was saved again.
+    private void OnSaveBarChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property != IsVisibleProperty)
+        {
+            return;
+        }
+
+        _barWentAt = SaveBar.IsVisible ? null : Environment.TickCount64;
+        if (!SaveBar.IsVisible)
+        {
+            Dispatcher.UIThread.Post(KeepTheKeyboardShown);
+        }
+    }
+
+    // VoiceOver puts its cursor on the bar as soon as it shows. When the bar
+    // goes, the cursor falls to the page's first control, the Back link, and
+    // takes the keyboard out of the field with it, where the next Space would
+    // leave the page (heard on macOS on 2026-12-26). Neither a key nor a click
+    // moved the keyboard then, so it goes back, once each time the bar goes.
+    private void OnBackLinkGotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        if (_barWentAt is not { } went || e.NavigationMethod != NavigationMethod.Unspecified
+            || Environment.TickCount64 - went > ReaderMoves.TotalMilliseconds
+            || (e.OldFocusedElement is { } old && !Within(old)))
+        {
+            return;
+        }
+
+        _barWentAt = null;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (BackLink.IsFocused)
+            {
+                GiveTo(_workedIn, _workedInShown);
+            }
+        });
+    }
+
+    // The control that had the keyboard went out of sight or off (the bar's
+    // buttons with a save or a discard): Avalonia gives the keyboard to
+    // nothing. It goes back to that control if it is there again (Save, after
+    // a save that failed), else to the control last worked in, else to the
+    // selected tab (design 6).
     private void KeepTheKeyboardShown()
     {
         if (!IsEffectivelyVisible)
@@ -287,7 +346,7 @@ public partial class ManuscriptPageView : UserControl
         bool lost = focused is null
             ? _lastFocused is not null && Within(_lastFocused)
             : Within(focused) && !focused.IsEffectivelyVisible;
-        if (lost)
+        if (lost && !GiveTo(_lastFocused, shown: true) && !GiveTo(_workedIn, _workedInShown))
         {
             FocusSelectedTab(showFocus: true);
         }

@@ -48,6 +48,15 @@ public sealed class KeyboardReturn
         return s_windows.GetValue(window, static made => new KeyboardReturn(made));
     }
 
+    // The control that had the keyboard last, for the time nothing in the window
+    // has it: a question has closed, and macOS makes this window the active one
+    // only a moment later. Null once that control is gone, hidden or off.
+    public IInputElement? Last =>
+        _last is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } last && ReferenceEquals(TopLevel.GetTopLevel(last), _window) ? last : null;
+
+    // Whether that control showed the keyboard's ring.
+    public bool LastShown => _lastShown;
+
     // The system's save window, and the keyboard back after it.
     public Task<IStorageFile?> SaveFileAsync(FilePickerSaveOptions options) => After(() => SavePicker(options));
 

@@ -338,6 +338,18 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
         }))
         {
             Message = failure;
+            BackToTheList(failure);
+        }
+    }
+
+    // Set Current goes off with what it did, and Delete Version with the last
+    // version: the keyboard goes to the version selected now, or to Add Version
+    // when none is left. After a refusal it stays on the button.
+    private void BackToTheList(string failure)
+    {
+        if (failure.Length == 0)
+        {
+            FocusRequested?.Invoke(this, HasVersions ? "Manuscript.Versions.List" : "Manuscript.Versions.Add");
         }
     }
 
@@ -373,6 +385,7 @@ public sealed partial class VersionsSection : ObservableObject, IManuscriptSecti
         }))
         {
             Message = failure;
+            BackToTheList(failure);
         }
     }
 
