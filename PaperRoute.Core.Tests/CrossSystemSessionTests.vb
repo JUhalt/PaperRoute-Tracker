@@ -26,7 +26,7 @@ Imports ManuscriptPipeline.Services
 ' The tests in the category SameDataEverywhere compare with checked-in
 ' files recorded in UTC with the en-US culture, so they run only on the CI
 ' runners (design 7.3): Windows and Linux judge them, the two Macs report
-' them; Build-ReleaseCandidate.ps1 leaves them out. Each
+' them. Each
 ' attaches what it made to the test results, which is where a missing
 ' golden file or backup is taken from (Fixtures\CrossSystem\README.md).
 ' RootOverride stands in for every default root, so the class does not run
@@ -944,8 +944,7 @@ Public Class CrossSystemSessionTests
                 "and this machine's time zone is " & zone.Id & " (UTC offset " & zone.BaseUtcOffset.ToString() &
                 If(zone.SupportsDaylightSavingTime, ", with daylight saving time", String.Empty) & "). " &
                 "They run on the CI runners (TZ=Etc/UTC on Linux, the UTC windows-latest image). A run that must hold " &
-                "no skipped test leaves them out with --filter ""TestCategory!=" & SameDataEverywhere & """, " &
-                "as Build-ReleaseCandidate.ps1 does.")
+                "no skipped test leaves them out with --filter ""TestCategory!=" & SameDataEverywhere & """.")
 
         End If
 

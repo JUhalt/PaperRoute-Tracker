@@ -56,8 +56,9 @@ Namespace Services
 
     ' The AI assistant as set up in the open Preferences window, for Test
     ' Connection (#96) before Save. It is only held in memory; the gate
-    ' checks every request against it as it does the saved setup.
-    Friend NotInheritable Class AssistantTrial
+    ' checks every request against it as it does the saved setup. The
+    ' Settings page fills it in.
+    Public NotInheritable Class AssistantTrial
 
         Public Property Connection As AssistantConnection
 
@@ -220,8 +221,9 @@ Namespace Services
 
         ' The service a setup names, whether or not it is turned on or
         ' saved (Test Connection tries one before Save, #96); Nothing when
-        ' a compatible server has no usable address or model.
-        Friend Shared Function ConnectionFor(assistant As AssistantSettings) As AssistantConnection
+        ' a compatible server has no usable address or model. The Settings
+        ' page asks it.
+        Public Shared Function ConnectionFor(assistant As AssistantSettings) As AssistantConnection
             If assistant Is Nothing Then Return Nothing
             If assistant.Provider = AssistantProvider.Claude Then
                 Dim claudeModel As String = If(assistant.ClaudeModel, String.Empty).Trim()
@@ -377,7 +379,8 @@ Namespace Services
 
         ' A client of its own for a long download, such as an update package,
         ' or a model's answer; disposing it leaves the shared connections open.
-        Friend Shared Function CreateClient(serviceId As String, timeout As TimeSpan) As HttpClient
+        ' The interface's updater downloads through it, so it is gated too.
+        Public Shared Function CreateClient(serviceId As String, timeout As TimeSpan) As HttpClient
             Require(serviceId)
             SyncLock StateLock
                 Return New HttpClient(New GatedHandler(serviceId, SharedInner()), disposeHandler:=False) With {
@@ -454,7 +457,8 @@ Namespace Services
         End Function
 
 
-        Friend Shared Function KeyStore() As ProtectedKeyStore
+        ' The stored keys; the interface asks it which are there (StoredKeys).
+        Public Shared Function KeyStore() As ProtectedKeyStore
             Return If(KeyStoreFactory IsNot Nothing, KeyStoreFactory(), New ProtectedKeyStore())
         End Function
 

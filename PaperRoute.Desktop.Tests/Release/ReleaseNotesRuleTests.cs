@@ -13,8 +13,8 @@ namespace PaperRoute.Desktop.Tests.Release;
 // the same on every system and is skipped on none, and each rule is run once
 // more on a doctored copy held in memory that must report the fault (its
 // teeth). The supported-systems test was RepositoryDocsTests'
-// TheUpgradeNotesAndSecurityPolicyNameTheSupportedVersions (PaperRoute.Tests,
-// Windows only), moved here when the systems became three.
+// TheUpgradeNotesAndSecurityPolicyNameTheSupportedVersions (the 1.0.x
+// suite, Windows only), moved here when the systems became three.
 [TestClass]
 public sealed partial class ReleaseNotesRuleTests
 {

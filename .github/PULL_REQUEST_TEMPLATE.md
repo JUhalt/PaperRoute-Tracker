@@ -10,10 +10,9 @@ Explain why this change belongs in PaperRoute.
 
 For documentation-only changes, mark build/application checks as not applicable and describe the relevant documentation/link validation.
 
-- [ ] `dotnet restore ManuscriptPipeline.slnx`
-- [ ] `dotnet build ManuscriptPipeline.slnx --configuration Release`
-- [ ] `dotnet test PaperRoute.Tests/PaperRoute.Tests.vbproj --configuration Release --no-build`
+- [ ] `dotnet build PaperRoute.Desktop.slnx --configuration Release`
 - [ ] `dotnet test PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj --configuration Release --no-build`
+- [ ] `dotnet test PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj --configuration Release --no-build`
 - [ ] Relevant manual workflow tested where applicable
 - [ ] Light/Dark/System appearance checked for UI changes where applicable
 - [ ] DPI/resizing behavior checked for UI changes where applicable

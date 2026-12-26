@@ -140,8 +140,7 @@ Public Class RouteMapServiceTests
     End Sub
 
     ' The route from the design mockup, 264 days in all, is
-    ' CoreTestSupport.RouteAnchoringManuscript: the route map's window tests
-    ' in PaperRoute.Tests draw it too.
+    ' CoreTestSupport.RouteAnchoringManuscript.
     Private Shared Function Submitted(journal As String, submittedOn As DateTime, ParamArray decisions As (Decision As EditorialDecision, DecisionDate As DateTime)()) As JournalSubmission
         Dim submission As New JournalSubmission With {.JournalName = journal, .SubmittedDate = submittedOn}
         For Each decision In decisions

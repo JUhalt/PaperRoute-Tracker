@@ -110,6 +110,31 @@ public sealed partial class VelopackUpdatesTests
         Assert.IsTrue(downgrade.IsDowngrade);
     }
 
+    // On Windows a candidate is a separate app beside Stable, and both read
+    // one saved channel. With Stable chosen, the candidate's feed names the
+    // Stable app's package: that is no update of this copy, and nothing of
+    // it is downloaded.
+    [TestMethod]
+    public void AReleaseOfAnotherAppIsNoUpdate()
+    {
+        using var root = new UpdateTestRoot();
+        const string Other = "JUhalt.PaperRouteTracker";
+        var source = new RecordingSource().With(Other, "1.2.0", VelopackAssetType.Full);
+        var updates = new VelopackUpdates(source, AppUpdateChannel.Stable, root.InstalledAt("1.1.0-rc.1"));
+
+        Assert.IsNull(updates.CheckAsync().GetAwaiter().GetResult(), "Another app's release was offered as an update of this one.");
+        Assert.IsEmpty(source.Downloads);
+
+        // The id counts, however its letters are written.
+        var own = new RecordingSource().With(UpdateTestRoot.PackageId.ToUpperInvariant(), "1.2.0", VelopackAssetType.Full);
+        Assert.IsNotNull(new VelopackUpdates(own, AppUpdateChannel.Stable, root.InstalledAt("1.1.0-rc.1")).CheckAsync().GetAwaiter().GetResult(),
+            "This app's own release was not offered.");
+
+        // Teeth: Velopack by itself offers the other app's release.
+        var bare = new UpdateManager(new RecordingSource().With(Other, "1.2.0", VelopackAssetType.Full), updates.Options, root.InstalledAt("1.1.0-rc.1"));
+        Assert.IsNotNull(bare.CheckForUpdatesAsync().GetAwaiter().GetResult(), "Velopack refuses it by itself, so the test shows nothing.");
+    }
+
     // The first copy's whole path but the updater: it finds the newer
     // version, downloads it (a full package here: a delta needs a base
     // package and Velopack's patch tool, which only a packed program has),

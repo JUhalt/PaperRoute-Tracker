@@ -21,7 +21,7 @@ PaperRoute Tracker includes these components, each under the MIT License, on Win
 - System.Security.Cryptography.ProtectedData (keys on Windows)
 - Velopack (installation and updates), with Setup and Update.exe on Windows, UpdateNix on Linux and UpdateMac on macOS
 - Microsoft.Extensions.AI.Abstractions, copyright .NET Foundation and contributors (used by the Anthropic SDK)
-- the .NET runtime (Microsoft.NETCore.App), copyright .NET Foundation and Contributors, which the installed app bundles for its system, and on Windows the 1.0.x app's Microsoft.WindowsDesktop.App
+- the .NET runtime (Microsoft.NETCore.App), copyright .NET Foundation and Contributors, which the installed app bundles for its system
 - on Linux, the AppImage type-2 runtime, with the musl C library
 
 and these, under the Apache License 2.0:

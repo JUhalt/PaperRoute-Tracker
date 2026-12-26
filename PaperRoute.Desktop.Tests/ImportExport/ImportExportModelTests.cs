@@ -323,6 +323,21 @@ public sealed class ImportExportModelTests : StorageCheckedTests
         CollectionAssert.AreEqual(new[] { "inspect backups/chosen.zip" }, declined.Calls, "No restored the backup.");
     }
 
+    // The library a restore replaces, in the question before it (#226): how
+    // many manuscripts it holds, and how many fewer the backup holds, so an
+    // older backup is not restored over newer work unnoticed. A backup with
+    // as many or more says nothing of the kind.
+    [TestMethod]
+    [DataRow(5, "Your library now: 5 manuscripts.", "This backup has 2 fewer manuscripts than your library now.")]
+    [DataRow(4, "Your library now: 4 manuscripts.", "This backup has 1 fewer manuscript than your library now.")]
+    [DataRow(3, "Your library now: 3 manuscripts.", "")]
+    [DataRow(1, "Your library now: 1 manuscript.", "")]
+    [DataRow(0, "Your library now: 0 manuscripts.", "")]
+    public void TheRestoreQuestionSaysWhenTheBackupHoldsFewerManuscripts(int now, string held, string fewer)
+    {
+        var question = new RestoreConfirmationViewModel(new BackupInspection { ManuscriptCount = 3 }, now);
+        Assert.AreEqual(fewer.Length == 0 ? held : held + Environment.NewLine + fewer, question.CurrentLibrary);
+    }
     // A backup that cannot be read says today's words; a failure before the
     // swap says the library was not changed; one during the swap keeps the
     // core's own account (RestoreFailedException).

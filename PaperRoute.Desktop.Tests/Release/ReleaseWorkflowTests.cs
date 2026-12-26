@@ -4,8 +4,8 @@ namespace PaperRoute.Desktop.Tests.Release;
 
 // The release workflow, read as text (release design 2.6, 4 and 5.1, build 22
 // / RW1 and RW2A): a prepare job, then one build job per row of the matrix.
-// RW1 moved the first tests here from PaperRoute.Tests/RepositoryDocsTests.vb,
-// which runs on Windows only, so they run on all four runners; RW2A adds the
+// RW1 moved the first tests here from the 1.0.x suite, which runs on Windows
+// only, so they run on all four runners; RW2A adds the
 // job shape's. Pull requests never run release.yml, and a release tag can be
 // neither moved nor deleted, so a check dropped or moved later would
 // otherwise show only on a real tag, or in a run nobody meant to start. Each

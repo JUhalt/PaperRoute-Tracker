@@ -20,9 +20,9 @@ Imports PaperRoute.Tests.AssistantTestSupport
 ' network or a model. Stored keys are kept by the test platform's key
 ' protector (CorePlatformSetup); what the key store itself does with them
 ' (a key kept with its address, refused for any other) is the same on every
-' system. The tests that go through the Windows app's AssistantRunner, or
-' read the source through the repository root, are AssistantCoreSourceTests
-' in PaperRoute.Tests (core stage 2, batch 3).
+' system. What reads the core's source is AssistantCoreSourceTests; the
+' question before the first use and the words a person sees are
+' AssistantWordsTests, in PaperRoute.Desktop.Tests.
 <TestClass>
 <DoNotParallelize>
 Public Class AssistantCoreTests

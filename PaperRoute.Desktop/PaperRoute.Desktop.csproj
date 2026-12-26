@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The Avalonia Board trial (v1.1): the window, views and styles. Beside the Windows Forms app, never part of it: ManuscriptPipeline.slnx and the release workflow do not build it, and CI fails if the Windows Forms app's deps.json names it. -->
+  <!-- PaperRoute for Windows, Linux and macOS (v1.1): the windows, views and styles, on Avalonia. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>PaperRoute.Desktop</AssemblyName>
-    <!-- Packs ship the program under the name every installed 1.0.x starts, PaperRouteTracker (release design 2.4; Pack-PaperRoute.ps1 passes -p:PaperRouteShipName=true). Builds and tests keep PaperRoute.Desktop until the switch (SW1), because the core still grants its internals to PaperRouteTracker for the Windows Forms app; a command-line -p:AssemblyName would rename every project. TheShippedNameIsPaperRouteTracker checks it. -->
+    <!-- Packs ship the program under the name every installed 1.0.x starts, PaperRouteTracker (release design 2.4; Pack-PaperRoute.ps1 passes -p:PaperRouteShipName=true). Builds and tests keep PaperRoute.Desktop, so that a developer's build is never taken for the installed program; a command-line -p:AssemblyName would rename every project. TheShippedNameIsPaperRouteTracker checks it. -->
     <AssemblyName Condition="'$(PaperRouteShipName)' == 'true'">PaperRouteTracker</AssemblyName>
     <RootNamespace>PaperRoute.Desktop</RootNamespace>
     <Nullable>enable</Nullable>
@@ -13,16 +13,15 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
     <!-- The app's version, the first Preview of v1.1: the same three nodes in PaperRoute.ViewModels, PaperRoute.Core and PaperRoute.Platform, where release.yml checks a tag against them (PreviewVersionTests). About, the Diagnostics report and the updater read it from the built assemblies. -->
-    <Version>1.1.0-preview.2</Version>
+    <Version>1.1.0-rc.1</Version>
     <AssemblyVersion>1.1.0.0</AssemblyVersion>
     <FileVersion>1.1.0.0</FileVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>
-    <AvaloniaResource Include="Assets\**" />
-    <!-- The rail's logo: the Windows Forms app's own file, linked, not copied (Form1.Shell.vb:158-162). -->
-    <AvaloniaResource Include="..\ManuscriptPipeline\Assets\PaperRoute.png" Link="Assets\PaperRoute.png" />
+    <!-- Not the .ico: only the Windows Setup and its shortcuts use it (Pack-PaperRoute.ps1). -->
+    <AvaloniaResource Include="Assets\**" Exclude="Assets\*.ico" />
   </ItemGroup>
 
   <!-- No developer-tools package (AvaloniaUI.DiagnosticsSupport): it needs a paid licence, and the trial leaves it out until the maintainer decides. -->
@@ -31,7 +30,7 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
-    <!-- The updater, at the version ManuscriptPipeline.vbproj and the release workflow's vpk pin: VelopackApp.Build().Run() is Main's first statement (MainCallsVelopackFirst; start-up design G1, build 6). Rule P1 still forbids it in PaperRoute.ViewModels (TrialReferenceTests). -->
+    <!-- The updater, at the version the release matrix pins for vpk: VelopackApp.Build().Run() is Main's first statement (MainCallsVelopackFirst; start-up design G1, build 6). Rule P1 still forbids it in PaperRoute.ViewModels (TrialReferenceTests). -->
     <PackageReference Include="Velopack" Version="1.2.161" />
     <!-- Lock 3 of the trial design (d1 1.3), with the same list as PaperRoute.ViewModels. -->
     <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0">
@@ -49,7 +48,7 @@
     <AssemblyMetadata Include="PaperRoute.BundledRuntime" Value="$(BundledNETCoreAppPackageVersion)" />
   </ItemGroup>
 
-  <!-- The four documents beside the program, as ManuscriptPipeline.vbproj copies them (release design NT1, build 22): the guide under docs, the licence and both notices at the top. TheDesktopOutputShipsTheFourDocuments checks them, and Get-PayloadProblems each row's publish. -->
+  <!-- The four documents beside the program, as the 1.0.x app has them (release design NT1, build 22): the guide under docs, the licence and both notices at the top. TheDesktopOutputShipsTheFourDocuments checks them, and Get-PayloadProblems each row's publish. -->
   <ItemGroup>
     <None Include="..\docs\USER_GUIDE.md" Link="docs\USER_GUIDE.md">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

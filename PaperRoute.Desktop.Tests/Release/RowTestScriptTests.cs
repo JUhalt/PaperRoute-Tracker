@@ -229,8 +229,7 @@ public sealed class RowTestScriptTests
     // although every reported test passed. Also fails when a real
     // run passes dotnet test other arguments or settings than today's line
     // for this system's row, or leaves TZ set after it, or lets the test
-    // run's own output into its result, which a step reads (Windows Build
-    // adds its Passed to the WinForms suite's count). A stand-in for dotnet
+    // run's own output into its result, which a step may read. A stand-in for dotnet
     // (a PowerShell function, which comes before any program of that name)
     // writes each canned results file and exits with the case's code.
     [TestMethod]
@@ -298,8 +297,7 @@ public sealed class RowTestScriptTests
     // row's settings), runs a project it has no settings for, runs a project
     // that is not there, or takes a row the matrix does not list. Each
     // refusal comes before dotnet is called. The project without settings is
-    // a made-up one, not the WinForms suite, so that the release workflow
-    // (RW2) can give that suite its settings here without changing this test.
+    // a made-up one.
     [TestMethod]
     public void TheRowTestScriptRefusesWhatCIDoesNotRun()
     {

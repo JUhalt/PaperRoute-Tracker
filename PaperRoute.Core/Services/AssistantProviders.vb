@@ -64,8 +64,9 @@ Namespace Services
 
     ' What a service said when it refused a request, such as "Your credit
     ' balance is too low": one short line, carried on the failure so the
-    ' window can show the real reason.
-    Friend NotInheritable Class AssistantErrorText
+    ' window can show the real reason. The interface reads it (MessageOf);
+    ' only the providers write it.
+    Public NotInheritable Class AssistantErrorText
 
         Private Const DataKey As String = "PaperRoute.ServiceMessage"
         Private Const MaximumLength As Integer = 240
@@ -76,7 +77,7 @@ Namespace Services
 
         ' {"error":{"message":"..."}} (Anthropic, OpenAI), {"error":"..."}
         ' (Ollama), or {"message":"..."}; "" when the body has none.
-        Public Shared Function FromBody(body As String) As String
+        Friend Shared Function FromBody(body As String) As String
             If String.IsNullOrWhiteSpace(body) Then Return String.Empty
             Try
                 Using document As JsonDocument = JsonDocument.Parse(body)
@@ -97,7 +98,7 @@ Namespace Services
         End Function
 
 
-        Public Shared Function Attach(failure As Exception, message As String) As Exception
+        Friend Shared Function Attach(failure As Exception, message As String) As Exception
             If Not String.IsNullOrEmpty(message) Then failure.Data(DataKey) = message
             Return failure
         End Function
@@ -525,8 +526,8 @@ Namespace Services
     End Class
 
 
-    ' What Test Connection found (#96).
-    Friend NotInheritable Class AssistantTestResult
+    ' What Test Connection found (#96). The Settings page shows it.
+    Public NotInheritable Class AssistantTestResult
 
         Public Property Message As String = String.Empty
 
@@ -545,13 +546,14 @@ Namespace Services
     ' Test Connection in Preferences (#96): checks the AI assistant as set
     ' up in the window, before Save, by asking the service for its models.
     ' It sends no text of the researcher's, only the key if there is one,
-    ' through the gate; a failure is thrown for the window to explain.
-    Friend NotInheritable Class AssistantConnectionTest
+    ' through the gate; a failure is thrown for the window to explain. The
+    ' Settings page runs it.
+    Public NotInheritable Class AssistantConnectionTest
 
         Private Sub New()
         End Sub
 
-        Public Shared ReadOnly Timeout As TimeSpan = TimeSpan.FromSeconds(OnlineAccess.TimeoutSeconds)
+        Friend Shared ReadOnly Timeout As TimeSpan = TimeSpan.FromSeconds(OnlineAccess.TimeoutSeconds)
 
         Private Const MaximumNamesShown As Integer = 5
 

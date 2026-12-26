@@ -13,8 +13,7 @@ Imports ManuscriptPipeline.Services
 ' a temporary root. Everything is fictional. A run with the same size is the
 ' same library every time, so before and after measurements compare like
 ' with like. The example library (ExampleLibraryService) is the small case.
-' Public, in PaperRoute.TestFixtures, so the WinForms tests and the new
-' interface's tests (v1.1) time the same library.
+' Public, so that the interface's tests, in another project, can use it.
 Public NotInheritable Class LargeLibraryFixture
 
     Private Sub New()

@@ -5,8 +5,8 @@ namespace PaperRoute.Desktop.Tests.Parity;
 // The target catalog and the parity map as data (harness design 2.3): two
 // tab-separated files beside this one, copied to the test output.
 // target-surfaces.tsv lists every surface the Avalonia interface will have;
-// parity-map.tsv gives each of the WinForms catalog's 85 keys
-// (PaperRoute.Tests/ViewCatalog.vb) its destination there, or "removed" with
+// parity-map.tsv gives each of the 85 views of the 1.0.x app
+// (old-app-views.tsv) its destination there, or "removed" with
 // the target map's reason. Tabs, because hosted and stage keys hold commas.
 //
 // The reader is strict: a header line, "#" comments, no empty cell except the
@@ -33,10 +33,8 @@ internal sealed class ParityMap
     public const int FirstBuildIssue = 418;
     public const int LastBuildIssue = 439;
 
-    // The WinForms catalog's parts and their sizes (ViewCatalog.vb: Dialogs,
-    // Hosted, Stages). A new WinForms view fails the VB lock
-    // (ParityMapKeyTests.TheParityMapNamesEveryCatalogKeyOnce) until it has a
-    // row, and this table until its count is raised with it.
+    // The parts of the old app's catalog of views and their sizes. Its keys
+    // are fixed in old-app-views.tsv, which OldAppViewsTests holds the map to.
     public static IReadOnlyDictionary<string, int> CatalogParts { get; } =
         new Dictionary<string, int>(StringComparer.Ordinal) { ["dialog"] = 63, ["hosted"] = 12, ["stage"] = 10 };
 

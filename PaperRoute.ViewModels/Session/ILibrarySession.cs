@@ -184,6 +184,11 @@ public interface ILibrarySession : IDisposable
     Task<ImportExport.ArchiveOutcome<RestoreResult>> RestoreAsync(string backupZipPath, CancellationToken cancel) =>
         Task.FromResult(ImportExport.ArchiveOutcome<RestoreResult>.Refused);
 
+    // True from the moment such a replacement has gone through on its worker,
+    // before RestoreAsync's own end has run: a shutdown that waited for the
+    // worker asks it, because what memory holds is then the replaced library.
+    bool LibraryReplaced => false;
+
     // == The journal library's save (#431, build 16, JOURNALS): SaveAuthorLibraryAsync ==
     // Writes AuthorLibrary, the journals in it, as library work (IsWorking,
     // StateChanged, then LibraryChanged). Refused, writing nothing, where the

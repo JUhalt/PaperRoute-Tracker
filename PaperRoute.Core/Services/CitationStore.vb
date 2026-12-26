@@ -30,7 +30,8 @@ Namespace Services
         End Sub
 
 
-        Friend Sub New(dataDirectory As String)
+        ' The snapshot in the folder given: the library session names its own.
+        Public Sub New(dataDirectory As String)
             _path = Path.Combine(dataDirectory, FileName)
             _backupPath = Path.Combine(dataDirectory, "citations.bak")
         End Sub

@@ -531,7 +531,9 @@ Namespace Services
         End Function
 
 
-        Friend Shared Sub RecordProvenance(
+        ' Where the metadata came from, recorded on the draft; the interface
+        ' calls it for a new manuscript made from a DOI.
+        Public Shared Sub RecordProvenance(
             metadata As ManuscriptMetadata,
             suggestion As CrossrefMetadataSuggestion
         )

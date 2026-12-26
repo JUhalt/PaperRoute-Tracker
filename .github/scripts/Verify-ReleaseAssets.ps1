@@ -30,7 +30,7 @@ takes the draft's body and RELEASE_NOTES.md from docs/releases/<version>.md
 for a v tag and from packaging/rehearsal-notes.md for a rehearsal's tag
 (release design 2.6), and attaches the new app's install page,
 docs/guide-v11/installing.md, as INSTALLING.md where today's Windows row
-attaches the Windows Forms USER_GUIDE.md (RW2B). Its evidence records each
+attaches 1.0.x's USER_GUIDE.md (RW2B). Its evidence records each
 row's own package id (a row's previewIdentity on the Preview track).
 #>
 [CmdletBinding(DefaultParameterSetName = 'Windows')]
@@ -93,7 +93,7 @@ if ($Mode -eq 'Verify' -and $ExpectedReleaseId -le 0) { throw 'Verify requires t
 $utf8 = [Text.UTF8Encoding]::new($false)
 # The documents every release attaches beside its packages, by asset name.
 # Every row (RW2B): the new app's install page where today's Windows row has
-# the Windows Forms User Guide.
+# 1.0.x's User Guide.
 $documents = [ordered]@{ 'RELEASE_NOTES.md' = $notesPath }
 if ($rowsMode) {
     $documents['INSTALLING.md'] = Join-Path $repoRoot 'docs/guide-v11/installing.md'

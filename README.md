@@ -17,11 +17,11 @@ PaperRoute Tracker helps researchers manage manuscripts from idea through submis
 ## Current status
 
 - **Stable:** [v1.0.1 — Certification Follow-ups](https://github.com/JUhalt/PaperRoute-Tracker/releases/tag/v1.0.1) is for Windows 11. It is a patch for v1.0.0 on the same app, with what 1.0's certification noted. It fixes six ways to lose people, affiliations or typed text on the manuscript page, or to have unsaved edits written early, each present since v0.9.2 or earlier. It keeps the Schema 9 library, so v1.0.0 can still open a library it has used. It builds on v1.0.0, which is 1.0, the release to trust with your real publication pipeline. It also builds on v0.9.2, which readied PaperRoute for 1.0: your files and your library are harder to lose and easier to recover, and PaperRoute can be worked from the keyboard and with a screen reader throughout. And it builds on v0.9, which helps you decide where a manuscript should go: a journal shortlist for each manuscript, a guide to choosing a journal, journal facts and metrics from open indexes, journals that publish work like yours, your own citations, a teaching example library, packet export with RO-Crate metadata, and optional AI help, all under one local-first rule with a **Work offline** switch. See the [v1.0.1 release notes](docs/releases/1.0.1.md), the [v1.0.0 release notes](docs/releases/1.0.0.md), the [v0.9.2 release notes](docs/releases/0.9.2.md), the [v0.9 release notes](docs/releases/0.9.0.md), and the [user guide](docs/USER_GUIDE.md).
-- **Next:** [v1.1 — macOS and Linux](https://github.com/JUhalt/PaperRoute-Tracker/milestone/15): PaperRoute on macOS and Linux as well as Windows, with everything 1.0 does. [Preview 2](https://github.com/JUhalt/PaperRoute-Tracker/releases/tag/v1.1.0-preview.2) is out for all three. It is for trying out: v1.0.1 stays the Stable version for Windows, the Preview works on the same library, and the imports, most online look-ups and the AI assistant's windows are not in it yet. See [Trying the 1.1 Preview](#trying-the-11-preview-windows-linux-and-macos) below.
+- **Next:** [v1.1 — macOS and Linux](https://github.com/JUhalt/PaperRoute-Tracker/milestone/15): PaperRoute on macOS and Linux as well as Windows, with everything 1.0 does. It is at its release candidate, 1.1.0-rc.1: everything planned for 1.1 is in it, and it is now checked on each system before the Stable 1.1.0. The newest build to try is on the [Releases page](https://github.com/JUhalt/PaperRoute-Tracker/releases), marked **Pre-release**. Until 1.1.0 is out, v1.0.1 stays the Stable version for Windows; the two work on the same library. See [Trying 1.1 before its release](#trying-11-before-its-release-windows-linux-and-macos) below.
 
 v0.9 moves the library to Schema 9, which v0.8 cannot open, so keep a backup made with v0.8 before upgrading. The [upgrade notes](UPGRADE_NOTES.md) explain the save and compatibility boundaries.
 
-**New to PaperRoute?** Start with the [PaperRoute User Guide](https://github.com/JUhalt/PaperRoute-Tracker/blob/v1.0.1/docs/USER_GUIDE.md) for a Quick Start, feature tour, and task-oriented "How do I...?" reference. The 1.1 Preview has [its own guide](docs/guide-v11/index.md), which also opens inside the app with **F1**.
+**New to PaperRoute?** Start with the [PaperRoute User Guide](https://github.com/JUhalt/PaperRoute-Tracker/blob/v1.0.1/docs/USER_GUIDE.md) for a Quick Start, feature tour, and task-oriented "How do I...?" reference. PaperRoute 1.1 has [its own guide](docs/guide-v11/index.md), which also opens inside the app with **F1**.
 
 <p align="center">
   <img src="docs/images/board.png" width="860" alt="The PaperRoute board: pipeline cards with stage, what needs attention, target journal, and each manuscript's route so far (fictional sample data)">
@@ -101,7 +101,7 @@ The [User Guide](docs/USER_GUIDE.md) explains each workflow in detail.
 
 PaperRoute is designed so that its core manuscript-tracking workflow works offline. No PaperRoute account is required, and PaperRoute sends no usage data, telemetry or crash reports; the [privacy policy](PRIVACY.md) lists everything it can contact.
 
-The one request PaperRoute makes by itself is the update check when it starts: it reads the list of PaperRoute releases and sends nothing about you or your library. Every other online feature starts only when you ask: Crossref and ORCID lookups, journal facts from DOAJ and OpenAlex, Find Journals, your citations, and the optional AI assistant. **Settings → Preferences... → Online services** lists each one with the hosts it contacts and exactly what it sends; **Check for updates when PaperRoute starts**, under **Updates** on the same page, turns the startup check off, and **Work offline** stops them all. Lookups are read-only and previewed before anything is applied. The AI assistant is off until you turn it on and shows what it will send, and to whom, before sending. Keys you add, such as an OpenAlex or AI assistant key, are kept by your system for your account (encrypted for your Windows account on Windows, in your login keychain on macOS, in your keyring on Linux) and never stored in settings, backups, exports, or Diagnostics; PaperRoute includes no keys of its own. PaperRoute stores no ORCID password, OAuth token, or client secret, and no publisher credentials.
+The one request PaperRoute makes by itself is the update check when it starts: it reads the list of PaperRoute releases and sends nothing about you or your library. Every other online feature starts only when you ask: Crossref and ORCID lookups, journal facts from DOAJ and OpenAlex, Find Journals, your citations, and the optional AI assistant. **Settings → Preferences... → Online services** (in 1.1, the **Online services** tab of **Settings**) lists each one with the hosts it contacts and exactly what it sends; **Check for updates when PaperRoute starts**, under **Updates** on the same page, turns the startup check off, and **Work offline** stops them all. Lookups are read-only and previewed before anything is applied. The AI assistant is off until you turn it on and shows what it will send, and to whom, before sending. Keys you add, such as an OpenAlex or AI assistant key, are kept by your system for your account (encrypted for your Windows account on Windows, in your login keychain on macOS, in your keyring on Linux) and never stored in settings, backups, exports, or Diagnostics; PaperRoute includes no keys of its own. PaperRoute stores no ORCID password, OAuth token, or client secret, and no publisher credentials.
 
 PaperRoute stores its data on your computer, and copies of your files in `PaperRoute Library` in your Documents folder:
 
@@ -121,23 +121,23 @@ When legacy ManuscriptPipeline storage is migrated, PaperRoute retains the legac
 
 Fresh installations default to the **Stable** update channel. Users who want prereleases of 1.0.x can choose **Preview** under **Settings → Preferences... → Update channel**; that channel never offers 1.1. Use **Settings → Check for Updates...** to check immediately.
 
-### Trying the 1.1 Preview (Windows, Linux and macOS)
+### Trying 1.1 before its release (Windows, Linux and macOS)
 
-A Preview is not a Stable release. It saves to the same library as 1.0.x, so first make a backup in 1.0.x (**Settings → Backup Library...**) and keep it. From the [Preview 2 page](https://github.com/JUhalt/PaperRoute-Tracker/releases/tag/v1.1.0-preview.2), download the file for your system:
+A Preview or a release candidate is not a Stable release. It saves to the same library as 1.0.x, so first make a backup in 1.0.x (**Settings → Backup Library...**) and keep it. On the [Releases page](https://github.com/JUhalt/PaperRoute-Tracker/releases), open the newest 1.1.0 release marked **Pre-release**, and download the file for your system:
 
-- **Windows 11 (x64):** the file ending in `-Setup.exe`. It installs beside 1.0.x as a separate app.
+- **Windows 11 (x64):** the file ending in `-Setup.exe`. It installs beside 1.0.x as a separate app, **PaperRoute Tracker Preview**.
 - **Linux (x64, Ubuntu 24.04 or later):** the file ending in `.AppImage`. Make it executable, then open it.
 - **macOS 15 or later:** the zip with `osx-arm64` in its name for Apple silicon, or `osx-x64` for Intel. Move the app to Applications before you open it.
 
-The files are not signed by a paid certificate, so Windows and macOS ask you to confirm the first time. The [install guide](docs/guide-v11/installing.md) has every step, and the [upgrade notes](UPGRADE_NOTES.md#trying-the-11-preview) say how the Preview and 1.0.x share a library.
+The files are not signed by a paid certificate, so Windows and macOS ask you to confirm the first time. The [install guide](docs/guide-v11/installing.md) has every step, and the [upgrade notes](UPGRADE_NOTES.md#moving-from-v10x-to-v11) say how 1.1 and 1.0.x share a library and what changes for you.
 
 ### Portable CI build
 
-The repository's **CI** workflow still produces a self-contained `PaperRouteTracker-win-x64` artifact for smoke testing. Portable/developer builds intentionally do not perform in-place automatic updates; install PaperRoute using the Setup program to test the updater.
+Each run of the repository's **CI** workflow keeps what it packed for each system as an artifact, for smoke testing: `PaperRoute-Setup-win-x64`, `PaperRoute-packed-linux-x64`, `PaperRoute-packed-osx-arm64-zip` and `PaperRoute-packed-osx-x64-zip`. They are packed under a test identity, not PaperRoute's own, and a developer build from source does not update itself; install a published release to test the updater.
 
 ## Importing existing work
 
-Choose **Import & Export → Import Spreadsheet...**, in 1.0.x on Windows. Preview 2 of 1.1 does not have it yet; it comes with the next Preview on all three systems ([#434](https://github.com/JUhalt/PaperRoute-Tracker/issues/434)).
+Choose **Import & Export → Import Spreadsheet...**. It is in 1.0.x on Windows, and in 1.1 on all three systems from its release candidate 1.1.0-rc.1 on; Preview 1 and Preview 2 do not have it.
 
 PaperRoute uses three import paths automatically:
 
@@ -200,10 +200,9 @@ PaperRoute treats **Published** and **File Drawer** as terminal shelves, while s
 Requirements:
 
 - .NET SDK 10.0.405, which `global.json` pins ([#269](https://github.com/JUhalt/PaperRoute-Tracker/issues/269))
-- For PaperRoute 1.1: Windows, Linux or macOS
-- For the 1.0.x app: Windows, with Visual Studio 2026 or another environment that builds VB.NET Windows Forms projects
+- Windows, Linux or macOS
 
-Clone the repository and build 1.1 on any of the three systems:
+Clone the repository and build it on any of the three systems:
 
 ```powershell
 git clone https://github.com/JUhalt/PaperRoute-Tracker.git
@@ -214,15 +213,14 @@ dotnet run --project PaperRoute.Desktop --configuration Release -- --example
 
 `--example` opens a fictional library; without it, the app opens and saves your own. [CONTRIBUTING.md](CONTRIBUTING.md) says how to switch off the anonymous build data that Avalonia's build package sends.
 
-The 1.0.x app builds on Windows only, with `dotnet build ManuscriptPipeline.slnx --configuration Release`.
+The interface is in `PaperRoute.Desktop` (the windows) and `PaperRoute.ViewModels`, over a core with the data model and the services, `PaperRoute.Core`. The Windows implementations the core asks for, such as the DPAPI key protection, are in a library of their own, `PaperRoute.Platform`, which the app references and the core does not. The core keeps the namespace `ManuscriptPipeline`, PaperRoute's first name.
 
-The internal project/folder name remains `ManuscriptPipeline` for compatibility and to avoid unnecessary namespace churn. The built assembly is `PaperRouteTracker.exe`. The data model and the services that do not draw the interface are in a library beside it, `PaperRoute.Core` (folder `PaperRoute.Core`, built as `PaperRoute.Core.dll`), which the app references; the Windows implementations the core asks for, such as the DPAPI key protection, are in a second library, `PaperRoute.Platform` (built as `PaperRoute.Platform.dll`), which the app references and the core does not. The solution builds all of them. PaperRoute 1.1's interface is in `PaperRoute.Desktop` and `PaperRoute.ViewModels`, over the same core.
+The 1.0.x app, which runs on Windows only, is on the branch [`release/v1.0.x`](https://github.com/JUhalt/PaperRoute-Tracker/tree/release/v1.0.x), with its own building steps. Its patches are made there.
 
 ## Technology
 
 - .NET 10, with the data model and services in Visual Basic .NET
-- 1.0.x, on Windows: Windows Forms, in Visual Basic .NET
-- 1.1, on Windows, Linux and macOS: Avalonia, in C#
+- Avalonia, in C#, for the interface on Windows, Linux and macOS (1.0.x: Windows Forms, on Windows only)
 - ClosedXML for Excel workbook support
 - The Anthropic .NET SDK for the optional AI assistant's Claude requests
 - System.Text.Json for local persistence
@@ -245,7 +243,7 @@ PaperRoute is an independent, open-source project. Its implementation, local-fir
 | **Released** | v0.9.2 — 1.0 Hardening | Recovery, speed, accessibility, display scaling, certification |
 | **Released** | v1.0 — Trusted Research Workflow | "I trust this application with my research workflow." |
 | **Released** | v1.0.1 — Certification Follow-ups | What 1.0's certification noted, fixed on the same app |
-| **Next** | [v1.1 — macOS and Linux](https://github.com/JUhalt/PaperRoute-Tracker/milestone/15) | PaperRoute on macOS and Linux as well as Windows, with everything 1.0 does; [Preview 2](https://github.com/JUhalt/PaperRoute-Tracker/releases/tag/v1.1.0-preview.2) is out |
+| **Next** | [v1.1 — macOS and Linux](https://github.com/JUhalt/PaperRoute-Tracker/milestone/15) | PaperRoute on macOS and Linux as well as Windows, with everything 1.0 does; at its release candidate |
 | **Then** | [v1.2 — Open Science Studies](https://github.com/JUhalt/PaperRoute-Tracker/milestone/16) | Studies, preregistration, materials and data, shared on the open-science site you choose; also date precision and Start Fresh |
 | **Later** | [v1.3 — Publication Intelligence](https://github.com/JUhalt/PaperRoute-Tracker/milestone/18) | Proposed: what your own submission history shows, and File Drawer Revival |
 

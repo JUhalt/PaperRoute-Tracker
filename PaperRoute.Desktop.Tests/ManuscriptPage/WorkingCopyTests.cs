@@ -133,6 +133,64 @@ public sealed partial class WorkingCopyTests : Board.StorageCheckedTests
         Assert.HasCount(1, copy.Delta.TagColors, "The draft's tag colour is not in the delta.");
     }
 
+    // A draft file a person's disk can hold names a person twice, one with
+    // no id, or nothing at all (1.0.x's RecoveryDraftTests): one record joins
+    // the library, and one the save keeps.
+    [TestMethod]
+    public void ADraftsRepeatedAndEmptyPeopleAddOnlyOneRecord()
+    {
+        Manuscript original = Paper();
+        RecoveryDraft draft = Draft(original, title: original.Title);
+        draft.UnsavedLibrary = new RecoveryDraftLibrary
+        {
+            Authors =
+            [
+                new AuthorRecord { Id = Grace, GivenName = "Grace", FamilyName = "Hopper" },
+                new AuthorRecord { Id = Grace, GivenName = "Grace", FamilyName = "Repeated" },
+                new AuthorRecord { Id = Guid.Empty, FamilyName = "No id" },
+                null!,
+            ],
+            Affiliations =
+            [
+                new AffiliationRecord { Id = Institute, Institution = "Example Institute" },
+                new AffiliationRecord { Id = Institute, Institution = "Repeated" },
+                new AffiliationRecord { Id = Guid.Empty, Institution = "No id" },
+                null!,
+            ],
+        };
+        AuthorLibraryData onDisk = Library();
+        int people = onDisk.Authors.Count;
+        int places = onDisk.Affiliations.Count;
+        var copy = new WorkingCopy();
+
+        copy.Load(original, onDisk, draft);
+
+        Assert.AreEqual("Hopper", copy.Delta.Authors.Single().FamilyName);
+        Assert.AreEqual("Example Institute", copy.Delta.Affiliations.Single().Institution);
+        Assert.HasCount(people + 1, copy.Library.Authors);
+        Assert.HasCount(places + 1, copy.Library.Affiliations);
+    }
+
+    // A draft whose three lists are null opens, and adds nothing.
+    [TestMethod]
+    public void ADraftWithNullListsAddsNothing()
+    {
+        Manuscript original = Paper();
+        RecoveryDraft draft = Draft(original, title: original.Title);
+        draft.UnsavedLibrary = new RecoveryDraftLibrary { Authors = null!, Affiliations = null!, TagColors = null! };
+        AuthorLibraryData onDisk = Library();
+        string before = JsonSerializer.Serialize(onDisk);
+        var copy = new WorkingCopy();
+
+        copy.Load(original, onDisk, draft);
+
+        Assert.IsTrue(copy.IsRecovered);
+        Assert.IsEmpty(copy.Delta.Authors);
+        Assert.IsEmpty(copy.Delta.Affiliations);
+        Assert.IsEmpty(copy.Delta.TagColors);
+        Assert.AreEqual(before, JsonSerializer.Serialize(copy.Library));
+    }
+
     // W-5
     [TestMethod]
     [DataRow(TypedField.Title)]

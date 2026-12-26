@@ -13,10 +13,12 @@ using PaperRoute.Desktop.Tests.Errors;
 using PaperRoute.Desktop.Tests.ManuscriptPage;
 using PaperRoute.Desktop.Tests.ManuscriptPage.NewManuscript;
 using PaperRoute.Desktop.Tests.Shell;
+using PaperRoute.Desktop.Tests.Stage;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Board;
 using PaperRoute.ViewModels.Errors;
+using PaperRoute.ViewModels.ImportExport;
 using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.ManuscriptPage.Authors;
 using PaperRoute.ViewModels.ManuscriptPage.Overview;
@@ -735,6 +737,51 @@ public sealed class DraftNoticeTests : StorageCheckedTests
         Assert.IsFalse(File.Exists(MainFile), "A draft stayed after the hand-over.");
         Assert.IsFalse(rig.Drafts.WriteFrom(rig.Page, RecoveryReasons.Shutdown), "A draft was written after the hand-over.");
         Assert.IsFalse(File.Exists(MainFile));
+    }
+
+    // An operating system's shutdown while a restore runs (1.0.x's #116): the
+    // close waits for the restore's worker, and the restore's own end, which
+    // hands over, is still queued on the thread the close blocks. Nothing of
+    // the replaced library reaches the restored one: no draft of the page that
+    // was open, and no retry of a failed save.
+    [TestMethod]
+    public async Task AShutdownDuringARestoreWritesNothingOfTheReplacedLibrary()
+    {
+        LargeLibraryFixture.WriteExample(_root);
+        using var session = new DiskLibrarySession(_data, Path.Combine(_root, "library"), _root, LibraryKind.Example, LargeLibraryFixture.Today);
+        Assert.IsTrue(await session.LoadAsync(CancellationToken.None));
+        string zip = Path.Combine(_root, "out.zip");
+        Assert.AreEqual(ArchiveOutcomeKind.Done, (await session.BackupAsync(zip, CancellationToken.None)).Kind);
+        Manuscript paper = session.Manuscripts.First(item => item.Location == ManuscriptLocation.Pipeline);
+        string title = paper.Title;
+
+        var drafts = new RecoveryDrafts(_data);
+        var shell = new ShellViewModel(session, new BoardViewModel(session, new ManualDebouncer(), new QueuedUiDispatcher()), PageCatalog.Standard, new QueuedUiDispatcher(), new ManualDebouncer(), recovery: drafts);
+        Assert.IsTrue(await shell.Navigator.GoAsync(PageRequest.ManuscriptAt(paper.Id)), "The manuscript page did not show.");
+        var page = (ManuscriptEditorViewModel)shell.Navigator.CurrentPage!;
+        page.Sections.OfType<OverviewSection>().Single().TitleText.Text = "Typed before the restore";
+        Assert.IsTrue(drafts.WriteFrom(page, RecoveryReasons.Error), "The page gave no draft to write.");
+        Directory.CreateDirectory(Path.Combine(_data, "manuscripts.tmp"));
+        Assert.AreEqual(SaveOutcomeKind.Failed, (await session.SaveAsync(CancellationToken.None)).Kind);
+        Directory.Delete(Path.Combine(_data, "manuscripts.tmp"));
+
+        // The restore starts on a thread whose queue does not run, as the
+        // interface thread's does not while the shutdown's close blocks it.
+        var thread = new InterfaceThread();
+        (Task<ArchiveOutcome<RestoreResult>> restore, bool closed) = thread.Enter(() =>
+            (session.RestoreAsync(zip, CancellationToken.None), shell.CloseAsync(CloseKind.Shutdown).IsCompletedSuccessfully));
+
+        Assert.IsTrue(closed, "The shutdown's close did not end at once.");
+        Assert.IsFalse(restore.IsCompleted, "The restore's own end ran: the test no longer plays a blocked interface thread.");
+        Assert.IsTrue(session.LibraryReplaced, "The close did not wait for the restore.");
+        Assert.IsTrue(shell.IsHandingOver);
+        Assert.IsNull(shell.ShutdownRetry, "The replaced library's failed save was tried again.");
+        Assert.IsFalse(File.Exists(MainFile), "A draft of the replaced library's page is in the restored library's folder.");
+        Assert.AreEqual(title, new ManuscriptRepository(_data, Path.Combine(_root, "library")).Load().Single(item => item.Id == paper.Id).Title);
+
+        Assert.IsTrue(thread.RunUntil(() => restore.IsCompleted, TimeSpan.FromSeconds(60)), "The restore's own end did not run.");
+        Assert.AreEqual(ArchiveOutcomeKind.Done, (await restore).Kind);
+        Assert.IsFalse(File.Exists(MainFile), "The restore's end brought the draft back.");
     }
 
     // D2 5.3: a normal close deletes this session's draft and writes none

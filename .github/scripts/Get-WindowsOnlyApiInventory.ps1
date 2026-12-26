@@ -50,9 +50,7 @@
     moved or renamed folder cannot make the report pass by scanning nothing.
 
 .PARAMETER Root
-    The repository root (the folder that holds ManuscriptPipeline\ and
-    PaperRoute.Core\). The Forms and Controls of ManuscriptPipeline\ are read
-    only to learn the app's UI type names.
+    The repository root (the folder that holds PaperRoute.Core\).
 
 .PARAMETER AsMarkdown
     Print the summary tables as Markdown instead of the plain row listing.
@@ -78,10 +76,6 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $Root = (Resolve-Path -LiteralPath $Root).Path.TrimEnd('\', '/')
-$project = Join-Path $Root 'ManuscriptPipeline'
-if (-not (Test-Path -LiteralPath (Join-Path $project 'ManuscriptPipeline.vbproj'))) {
-    throw "No ManuscriptPipeline\ManuscriptPipeline.vbproj under $Root."
-}
 
 $opts = [System.Text.RegularExpressions.RegexOptions]::CultureInvariant
 $ci = $opts -bor [System.Text.RegularExpressions.RegexOptions]::IgnoreCase
@@ -106,14 +100,6 @@ function Static([string[]] $names) {
     return "(?<![\.\w])(?<api>(?:$alt)\.\w+)"
 }
 
-# ---------------------------------------------------------------------------
-# UI-project types (the Forms and Controls folders and the project root files).
-# A Services or Models file that names one cannot move to a library that the
-# UI project references: the reference would be circular.
-# ---------------------------------------------------------------------------
-$typeDecl = Rx '^(?<indent>\s*)(?:(?:Public|Private|Friend|Protected|Partial|NotInheritable|MustInherit|Shadows|Shared)\s+)*(?:Class|Module|Structure|Enum|Interface)\s+(?<name>\w+)'
-$uiFiles = @(Get-ChildItem -LiteralPath (Join-Path $project 'Forms'), (Join-Path $project 'Controls') -Recurse -Filter *.vb) +
-           @(Get-ChildItem -LiteralPath $project -Filter *.vb)
 $coreRoot = Join-Path $Root 'PaperRoute.Core'
 if (-not (Test-Path -LiteralPath (Join-Path $coreRoot 'PaperRoute.Core.vbproj'))) {
     throw "No PaperRoute.Core\PaperRoute.Core.vbproj under $Root."
@@ -132,20 +118,6 @@ if ($coreFiles.Count -lt $minimumCoreFiles) {
     throw "Only $($coreFiles.Count) .vb files found under $coreRoot (at least $minimumCoreFiles expected); the scan would not cover the core."
 }
 
-function DeclaredTypes($files, [int] $maxIndent) {
-    $names = [System.Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
-    foreach ($f in $files) {
-        foreach ($line in [System.IO.File]::ReadLines($f.FullName)) {
-            $m = $typeDecl.Match($line)
-            if ($m.Success -and $m.Groups['indent'].Value.Length -le $maxIndent) { [void]$names.Add($m.Groups['name'].Value) }
-        }
-    }
-    return $names
-}
-$uiTypes = DeclaredTypes $uiFiles 4        # top-level types only; nested types are private to a form
-$coreTypes = DeclaredTypes ($coreFiles.File) 64
-$uiOnly = @($uiTypes | Where-Object { -not $coreTypes.Contains($_) -and $_ -notin @('Program', 'MyApplication') })
-
 # ---------------------------------------------------------------------------
 # Patterns. Target: Code (strings blanked) or Full (strings kept).
 # ---------------------------------------------------------------------------
@@ -163,7 +135,6 @@ Add-Pattern 'imports-drawing'   $dr 'Imports' 'windows-only' 'Imports' (Rx '^\s*
 Add-Pattern 'imports-win32'     'Microsoft.Win32' 'Imports' 'windows-only' 'Imports' (Rx '^\s*Imports\s+(?<api>Microsoft\.Win32(?!\.SafeHandles)(?:\.\w+)*)') 'interface the UI implements'
 Add-Pattern 'imports-safehandles' 'P/Invoke and interop' 'Imports (portable namespace)' 'portable-note' 'Imports' (Rx '^\s*Imports\s+(?<api>Microsoft\.Win32\.SafeHandles)') 'portable (SafeFileHandle exists on every OS)'
 Add-Pattern 'imports-interop'   'P/Invoke and interop' 'Imports' 'needs-reading' 'Imports' (Rx '^\s*Imports\s+(?<api>System\.Runtime\.InteropServices)') 'portable namespace; the rows below say what it is used for'
-Add-Pattern 'imports-ui-project' 'App UI types (split blocker)' 'Imports' 'windows-only' 'Imports' (Rx '^\s*Imports\s+(?<api>ManuscriptPipeline\.(?:Forms|Controls))\b') 'move the caller to the UI project or invert through an interface'
 Add-Pattern 'imports-vb-devices' 'VB My and Microsoft.VisualBasic' 'Imports' 'windows-only' 'Imports' (Rx '^\s*Imports\s+(?<api>Microsoft\.VisualBasic\.(?:Devices|ApplicationServices|MyServices|Logging|FileIO))') 'System.IO / interface'
 Add-Pattern 'imports-other-win' 'Other Windows-only' 'Imports' 'windows-only' 'Imports' (Rx '^\s*Imports\s+(?<api>System\.(?:Management|Speech|DirectoryServices|ServiceProcess|Printing|Windows(?!\.Forms))(?:\.\w+)*|Windows\.\w+(?:\.\w+)*)') 'interface or drop'
 
@@ -276,14 +247,6 @@ Add-Pattern 'le-appendline'  $le 'StringBuilder.AppendLine' 'needs-reading' 'Cod
 Add-Pattern 'le-json'        $le 'JSON WriteIndented' 'needs-reading' 'Code' (Rx '(?<api>\bWriteIndented\s*:?=\s*True)') 'set JsonSerializerOptions.NewLine (or JsonWriterOptions.NewLine) to the Windows value so files stay byte-identical'
 Add-Pattern 'le-explicit'    $le 'Explicit NewLine setting' 'portable-note' 'Code' (Rx '(?<api>\.NewLine\s*=\s*\w+|\bNewLine\s*:=\s*\w+)') 'already fixed'
 
-# --- App UI types (split blocker) -----------------------------------------
-$ua = 'App UI types (split blocker)'
-Add-Pattern 'ui-namespace'   $ua 'Forms / Controls namespace' 'windows-only' 'Code' (Rx '(?<api>\bManuscriptPipeline\.(?:Forms|Controls)\.\w+|(?<![\.\w])(?:Forms|Controls)\.(?!Timer\b)[A-Z]\w+)') 'move the caller to the UI project or invert through an interface'
-if ($uiOnly.Count -gt 0) {
-    $uiAlt = ($uiOnly | ForEach-Object { [regex]::Escape($_) }) -join '|'
-    Add-Pattern 'ui-type'    $ua 'UI-project type' 'windows-only' 'Code' (Rx "(?<![\.\w])(?<api>(?:$uiAlt))\b") 'move the caller to the UI project or invert through an interface'
-}
-
 # ---------------------------------------------------------------------------
 # Line reader
 # ---------------------------------------------------------------------------
@@ -313,6 +276,8 @@ function Split-VbLine([string] $line) {
     return @($full.ToString(), $code.ToString())
 }
 
+# A declaration of a type.
+$typeDecl = Rx '^(?<indent>\s*)(?:(?:Public|Private|Friend|Protected|Partial|NotInheritable|MustInherit|Shadows|Shared)\s+)*(?:Class|Module|Structure|Enum|Interface)\s+(?<name>\w+)'
 $pathContext = Rx '\bPath\.GetFullPath\b|\bGetFullPath\(|DirectorySeparatorChar|\bPath\.GetDirectoryName\b|\bGetTempPath\(|\bPath\.Combine\b'
 
 $rows = [System.Collections.Generic.List[object]]::new()
@@ -465,11 +430,10 @@ $fileSummary = foreach ($f in $fileStats.Keys) {
 # table checked against each package's public documentation (see the reading);
 # a package not in the table is reported as "not in the table".
 $packageSupport = @{
-    'Velopack'  = @{ Platforms = 'Windows, macOS, Linux'; Note = 'Velopack docs (packaging overview) apply to all three; Windows gets Setup.exe, Linux a self-updating .AppImage with no installer, macOS an .app bundle. UpdateService also uses its update UI flow through WinForms dialogs, which stays in the UI.' }
     'ClosedXML' = @{ Platforms = 'Windows, macOS, Linux'; Note = 'nuget.org: targets netstandard2.0 and 2.1; managed dependencies only (DocumentFormat.OpenXml, SixLabors.Fonts, ...). Text measurement for column widths goes through SixLabors.Fonts, so fonts on Linux matter (not checked).' }
     'Anthropic' = @{ Platforms = 'Windows, macOS, Linux'; Note = 'nuget.org: targets netstandard2.0, net8.0, net9.0; managed dependencies only.' }
 }
-$vbproj = [xml](Get-Content -LiteralPath (Join-Path $project 'ManuscriptPipeline.vbproj') -Raw)
+$vbproj = [xml](Get-Content -LiteralPath (Join-Path $coreRoot 'PaperRoute.Core.vbproj') -Raw)
 $packages = @($vbproj.SelectNodes('//PackageReference') | ForEach-Object {
     $s = $packageSupport[$_.Include]
     [pscustomobject]@{
@@ -479,8 +443,6 @@ $packages = @($vbproj.SelectNodes('//PackageReference') | ForEach-Object {
     }
 } | Sort-Object Package)
 $tfm = $vbproj.SelectSingleNode('//TargetFramework').InnerText
-$useWfNode = $vbproj.SelectSingleNode('//UseWindowsForms')
-$useWf = if ($useWfNode) { $useWfNode.InnerText } else { 'false' }
 $globalImports = @($vbproj.SelectNodes('//ItemGroup/Import') | ForEach-Object { $_.GetAttribute('Include') })
 
 $filesWithBlocking = @($fileSummary | Where-Object { $_.WindowsOnly + $_.NeedsReading -gt 0 })
@@ -500,9 +462,9 @@ if ($AsMarkdown) {
     '# Windows-only API inventory: PaperRoute.Core'
     ''
     "Generated by ``Get-WindowsOnlyApiInventory.ps1`` over ``$($coreFiles.Count)`` files ($totalLines lines) in ``PaperRoute.Core`` (not ``bin`` or ``obj``)."
-    $giText = ($globalImports | ForEach-Object { '`' + $_ + '`' }) -join ', '
-    "App project (``ManuscriptPipeline.vbproj``, which references the core): TargetFramework ``$tfm``, UseWindowsForms ``$useWf``, project-wide imports: $giText."
-    'The project-wide imports mean a file can use System.Drawing and System.Windows.Forms types with no Imports line of its own; the patterns therefore match the type names, not only the Imports.'
+    $giText = if ($globalImports.Count -gt 0) { ($globalImports | ForEach-Object { '`' + $_ + '`' }) -join ', ' } else { 'none' }
+    "Core project (``PaperRoute.Core.vbproj``): TargetFramework ``$tfm``, project-wide imports: $giText."
+    'A project-wide import lets a file use a namespace with no Imports line of its own; the patterns therefore match the type names, not only the Imports.'
     ''
     "Rows: **$($rows.Count)** (windows-only $(Count-By $rows { $_.Status -eq 'windows-only' }), needs-reading $(Count-By $rows { $_.Status -eq 'needs-reading' }), portable-note $(Count-By $rows { $_.Status -eq 'portable-note' })). Files with a windows-only or needs-reading row: **$($filesWithBlocking.Count)**; files with none: **$($filesClean.Count)**."
     ''
@@ -524,7 +486,7 @@ if ($AsMarkdown) {
     ''
     (($filesClean | ForEach-Object { [IO.Path]::GetFileName($_.File) }) -join ', ')
     ''
-    '## NuGet packages of the app project'
+    '## NuGet packages of the core project'
     ''
     Md-Table $packages @('Package', 'Version', 'Platforms', 'Note')
     ''

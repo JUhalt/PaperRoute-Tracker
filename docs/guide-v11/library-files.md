@@ -10,7 +10,7 @@ PaperRoute keeps your library on this computer, in the same form on Windows, Lin
 | Linux | `~/.local/share/PaperRoute/` | `PaperRoute Library` in your Documents folder |
 | Mac | `~/Library/Application Support/PaperRoute/` | `~/Documents/PaperRoute Library/` |
 
-**Settings > Diagnostics** shows these folders, and its **Open Data Folder** opens the `data` folder in the first of them. There, `manuscripts.json` holds your manuscripts, and `authors.json` your people, affiliations and journals. Leave both to PaperRoute: do not edit them, and do not keep them in a folder that is synced between computers.
+**Settings > General > Diagnostics** shows these folders, and its **Open Data Folder** opens the `data` folder in the first of them. There, `manuscripts.json` holds your manuscripts, and `authors.json` your people, affiliations and journals. Leave both to PaperRoute: do not edit them, and do not keep them in a folder that is synced between computers.
 
 ### The copies PaperRoute makes
 

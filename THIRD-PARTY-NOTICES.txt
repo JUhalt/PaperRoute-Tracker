@@ -16,12 +16,11 @@ Package names and versions are those restored for
 PaperRoute.Desktop/PaperRoute.Desktop.csproj (dotnet list package
 --include-transitive; its restore graph lists the native files of every
 system) and the .NET runtime and host packs of a self-contained publish for
-each of the four rows of packaging/release-matrix.json. The Windows Forms app
-of 1.0.x, ManuscriptPipeline/ManuscriptPipeline.vbproj, restores a part of
-the same list and bundles the WindowsDesktop runtime pack besides. The
-runtime version each release actually bundled is recorded as RuntimeVersion
-in its Stage-verification.json and candidate-verification.json. Regenerate
-this file when those packages or the bundled runtime change.
+each of the four rows of packaging/release-matrix.json. The runtime version
+each release actually bundled is recorded as RuntimeVersion in its
+Stage-verification.json and candidate-verification.json. Regenerate this file
+when those packages or the bundled runtime change. PaperRoute 1.0.x ships a
+notices file of its own.
 
 
 Components under the MIT License
@@ -165,8 +164,6 @@ https://github.com/dotnet/dotnet, commit
   Microsoft.NETCore.App.Host.osx-x64 10.0.16: macOS
   Microsoft.NETCore.App.Runtime.osx-arm64 10.0.16: macOS
   Microsoft.NETCore.App.Host.osx-arm64 10.0.16: macOS
-  Microsoft.WindowsDesktop.App.Runtime.win-x64 10.0.16: Windows, in the
-  Windows Forms app of 1.0.x only
   The runtime's own third-party notices are reproduced at the end of this
   file.
 

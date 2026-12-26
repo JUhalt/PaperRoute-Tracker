@@ -1,6 +1,6 @@
 Imports System
 
-' What the host (the Windows Forms app, a second interface, a test project)
+' What the host (the interface's start-up, a test project)
 ' supplies before the core is used (core stage 2, design 3.2). Each has a
 ' default that is safe on every system: no key store, no launcher, no file
 ' identity, the system clock, Guid.NewGuid and 1.0.x's settings path. Set once, at start-up, on the

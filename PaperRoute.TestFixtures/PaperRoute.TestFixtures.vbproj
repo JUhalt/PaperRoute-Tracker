@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Test data shared by PaperRoute.Tests and, from v1.1, the new interface's tests: the 500-manuscript library (LargeLibraryFixture) and the Board's sort orders it gives today (SortOrders). No tests here, and nothing the app ships references it. -->
+  <!-- Test data for PaperRoute.Desktop.Tests: the 500-manuscript library (LargeLibraryFixture) and the orders the 1.0.x Board gave it (SortOrders). No tests here, and nothing the app ships references it. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Library</OutputType>

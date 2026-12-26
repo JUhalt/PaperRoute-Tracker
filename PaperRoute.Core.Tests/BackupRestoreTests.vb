@@ -1,5 +1,6 @@
 Imports System
 Imports System.Collections.Generic
+Imports System.Globalization
 Imports System.IO
 Imports System.IO.Compression
 Imports System.Linq
@@ -1065,6 +1066,83 @@ Public Class BackupRestoreTests
     End Sub
 
 
+    ' What the question before a restore says of where a backup came from
+    ' (#115): the date and the version in its backup.json; for a backup of
+    ' PaperRoute 0.9.1 or earlier, which has none, the date its
+    ' backup-info.txt records, with the version not recorded; and neither for
+    ' an archive without both files. A person choosing among old backups has
+    ' only this to go by. (From 1.0.x's BackupRestoreUiTests.)
+    <TestMethod>
+    Public Sub ABackupSaysItsDateAndVersionOrThatTheyWereNotRecorded()
+
+        Dim scenario As RestoreScenario = CreateRestoreScenario()
+        Dim service As New PortableRestoreService(scenario.TargetManaged)
+
+        SetBackupManifest(scenario.BackupPath, BackupManifestJson(StorageMigrationService.CurrentSchemaVersion, createdUtc:="2026-10-12T15:30:00Z", appVersion:="0.9.2"))
+        Assert.AreEqual(OriginText(New DateTime(2026, 10, 12, 15, 30, 0, DateTimeKind.Utc), "0.9.2"), service.InspectBackup(scenario.BackupPath).DescribeOrigin())
+
+        ' The date a backup made now writes is the round-trip form of 0.9.1's.
+        SetBackupManifest(scenario.BackupPath, Nothing)
+        Dim recorded As New DateTimeOffset(2026, 10, 5, 21, 15, 0, TimeSpan.FromHours(-4))
+        Dim replaced As Integer = 0
+        SetBackupInfo(scenario.BackupPath,
+            Function(line)
+                If Not line.StartsWith("Created: ", StringComparison.Ordinal) Then Return line
+                Assert.IsTrue(DateTimeOffset.TryParseExact(line.Substring("Created: ".Length), "O", CultureInfo.InvariantCulture, DateTimeStyles.None, Nothing), line)
+                replaced += 1
+                Return "Created: " & recorded.ToString("O", CultureInfo.InvariantCulture)
+            End Function)
+        Assert.AreEqual(1, replaced, "backup-info.txt says once when the backup was made.")
+
+        Dim old As BackupInspection = service.InspectBackup(scenario.BackupPath)
+        Assert.AreEqual(recorded.UtcDateTime, old.CreatedUtc)
+        Assert.AreEqual(OriginText(recorded.UtcDateTime, "not recorded"), old.DescribeOrigin())
+        Assert.AreEqual(3, old.ManuscriptCount, "What the backup holds is still read.")
+
+        SetBackupInfo(scenario.BackupPath, Nothing)
+        Dim bare As BackupInspection = service.InspectBackup(scenario.BackupPath)
+        Assert.IsNull(bare.CreatedUtc)
+        Assert.AreEqual("Created: not recorded" & Environment.NewLine & "PaperRoute version: not recorded", bare.DescribeOrigin())
+        Assert.AreEqual(3, bare.ManuscriptCount)
+
+    End Sub
+
+
+    ' A backup's origin as a person reads it, in local time.
+    Private Shared Function OriginText(createdUtc As DateTime, version As String) As String
+        Return "Created: " & createdUtc.ToLocalTime().ToString("MMM d, yyyy h:mm tt", CultureInfo.CurrentCulture) &
+            Environment.NewLine & "PaperRoute version: " & version
+    End Function
+
+
+    ' Rewrites each line of an archive's backup-info.txt, or takes the file
+    ' out when no change is given.
+    Private Shared Sub SetBackupInfo(zipPath As String, change As Func(Of String, String))
+
+        Using archive As ZipArchive = ZipFile.Open(zipPath, ZipArchiveMode.Update)
+
+            Dim entry As ZipArchiveEntry = archive.GetEntry("backup-info.txt")
+            Assert.IsNotNull(entry, "The archive has a backup-info.txt.")
+
+            Dim lines As New List(Of String)()
+            Using reader As New StreamReader(entry.Open())
+                While Not reader.EndOfStream
+                    lines.Add(reader.ReadLine())
+                End While
+            End Using
+
+            entry.Delete()
+
+            If change IsNot Nothing Then
+                Using writer As New StreamWriter(archive.CreateEntry("backup-info.txt").Open())
+                    writer.Write(String.Join(vbCrLf, lines.Select(change)))
+                End Using
+            End If
+
+        End Using
+
+    End Sub
+
     ' A backup of a three-manuscript library with reusable authors, saved
     ' citations and a managed file, and a one-manuscript target library with
     ' its own authors, citations and managed file, saved twice so its .bak
@@ -1229,7 +1307,7 @@ Public Class BackupRestoreTests
     ' through, or, given intoFolder, only the move into that folder. The
     ' moves that went through, the waits between tries and the waits with
     ' the library not in its place are recorded; no wait is slept. (The
-    ' copy in PaperRoute.Tests can also hold a file of the library once it
+    ' copy in BackupRestoreSharingTests can also hold a file of the library once it
     ' is set aside, which only Windows refuses to move.)
     Private NotInheritable Class BusyFolderRestoreService
         Inherits PortableRestoreService

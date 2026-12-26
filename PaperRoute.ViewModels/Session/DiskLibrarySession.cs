@@ -1083,6 +1083,12 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             ex => ImportExport.ArchiveOutcome<RestoreResult>.Failed(ex.Message, ex is RestoreFailedException or RestoreFailedAfterCopyException or FirstSaveBackupException));
     }
 
+    // Set by the worker as the restore ends well (RestoreOver); never cleared,
+    // since this session writes nothing more.
+    public bool LibraryReplaced => Volatile.Read(ref _libraryReplaced);
+
+    private bool _libraryReplaced;
+
     // Starts a piece of archive work under the one state, as StartWrite does
     // but for every kind of library: refused at once, with nothing raised,
     // before a load has read the library (or after one that could not, or
@@ -1257,6 +1263,7 @@ public sealed class DiskLibrarySession : ILibrarySession, IManuscriptStore
             throw new RestoreFailedAfterCopyException(FirstSaveBackup.RestoreFailedMessage(failed.Message, copy), failed);
         }
 
+        Volatile.Write(ref _libraryReplaced, true);
         if (copy is not null && string.IsNullOrWhiteSpace(result.EmergencyBackupPath))
         {
             result.EmergencyBackupPath = copy;

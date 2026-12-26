@@ -217,7 +217,7 @@ public static class TrialStartup
             passed &= Report(output, inside, name, path);
         }
 
-        int uses = StorageEnvironment.DefaultRootUses;
+        int uses = StorageEnvironment.DefaultRootUseCount;
         passed &= Report(output, uses == 0, "default roots", $"{uses} default root(s) resolved");
         return passed;
     }

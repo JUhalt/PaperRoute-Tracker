@@ -4,8 +4,7 @@ namespace PaperRoute.ViewModels.Updates;
 
 // The Online services gate for the update source's downloads (#86 in today's
 // app; UpdateService.vb GatedDownloader, :394-433). Velopack's downloader
-// lives in the Desktop, which may name no Friend item of the core (the Friend
-// rule, start-up design 2.1), so the two calls it needs are made here. Every
+// lives in the Desktop; the two calls of the gate it needs are made here. Every
 // request through the client, and every redirect GitHub sends it through, is
 // checked by the gate's handler: refused while Work offline is on or the
 // update check is turned off, and sent only to the update service's GitHub

@@ -65,7 +65,8 @@ public sealed partial class NoticesTests
     // Fails when a package of the Desktop project's restore graph, or a
     // runtime or host pack of a release row, is not named at its version, is
     // named at another version too, or has no single line "<name> <version>:
-    // <systems>" whose systems are those its packages ship it on.
+    // <systems>" whose systems are those its packages ship it on; and when the
+    // notices have such a line for anything else.
     [TestMethod]
     public void TheNoticesNameEveryPackageTheNewAppRestores()
     {
@@ -80,6 +81,10 @@ public sealed partial class NoticesTests
         Assert.IsTrue(packages.Any(package => package.Name == "SkiaSharp.NativeAssets.Linux" && package.Systems.SequenceEqual(["Linux"])), "The restore graph's native files were not read: SkiaSharp.NativeAssets.Linux does not ship on Linux alone.");
         List<string> problems = NamingProblems(notices, packages);
         Assert.IsEmpty(problems, $"{NoticesFile} names what the new app ships, at its version and with its systems: " + string.Join(" ", problems));
+        List<string> extra = UnshippedLines(notices, packages);
+        Assert.IsEmpty(extra, $"{NoticesFile} names packages the new app does not restore: " + string.Join(", ", extra));
+        Assert.AreEqual("Microsoft.WindowsDesktop.App.Runtime.win-x64", UnshippedLines(notices + "\n  Microsoft.WindowsDesktop.App.Runtime.win-x64 10.0.16: Windows\n", packages).Single(),
+            "A package only the 1.0.x app ships is not reported.");
         TestContext.WriteLine($"Read {packages.Count} packages and packs for {string.Join(", ", rids)}; runtime {bundled}.");
         foreach (NamedPackage package in packages)
         {
@@ -339,7 +344,7 @@ public sealed partial class NoticesTests
 
     // What the notices name wrongly, one sentence a package: every mention
     // "<name> <version>" (not part of a longer name) has the package's
-    // version, as the Windows Forms app's ThirdPartyNoticesTests asks, and
+    // version, as 1.0.x's ThirdPartyNoticesTests asks, and
     // exactly one indented line "<name> <version>: <systems>" has its systems.
     internal static List<string> NamingProblems(string notices, IEnumerable<NamedPackage> packages)
     {
@@ -367,6 +372,17 @@ public sealed partial class NoticesTests
         }
 
         return problems;
+    }
+
+    // The packages of the notices' lines "<name> <version>: <systems>" that
+    // are not among those given. A program vpk adds has a line "<name> from
+    // vpk <version>" and is not a package.
+    internal static List<string> UnshippedLines(string notices, IEnumerable<NamedPackage> packages)
+    {
+        HashSet<string> names = [.. packages.Select(package => package.Name)];
+        return [.. Regex.Matches(notices, @"(?m)^[ \t]+(?<name>\S+) \d+(?:\.\d+)+: ")
+            .Select(found => found.Groups["name"].Value)
+            .Where(name => !names.Contains(name))];
     }
 
     // The files the notices reproduce, as the restored packages carry them,

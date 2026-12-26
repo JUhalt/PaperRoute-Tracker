@@ -8,7 +8,7 @@ The Board shows every manuscript as a card on one of three shelves, and what nee
 - **Published**: manuscripts move here when their stage is **Published**.
 - **File Drawer**: work you have set aside. It waits here until you restore it.
 
-One shelf shows at a time, and its tab says how many manuscripts it holds. In a large library, the first time you open **Published** after starting PaperRoute can take a moment while its cards are made. The File Drawer does not delete anything: a filed manuscript keeps its history, submissions, decisions and correspondence.
+One shelf shows at a time, and its tab says how many manuscripts it holds. In a large library, the first time you open **Published** after starting PaperRoute can take a moment while its cards are made ([When something goes wrong](troubleshooting.md#paperroute-is-slow) says how long). The File Drawer does not delete anything: a filed manuscript keeps its history, submissions, decisions and correspondence.
 
 ### Needs attention
 

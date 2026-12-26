@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The Avalonia Board trial (v1.1): the library session, the view models and the Board's rules, in C# over the VB core. No Avalonia reference, so the rules are tested without a window. Nothing the Windows Forms app ships references this project. -->
+  <!-- The interface's library session, view models and rules, in C# over the VB core. No Avalonia reference, so the rules are tested without a window. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Library</OutputType>
@@ -11,7 +11,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
     <!-- The app's version, as PaperRoute.Desktop.csproj states it; About and the Diagnostics report read it from this assembly (AboutSectionViewModel.ProgramVersion). -->
-    <Version>1.1.0-preview.2</Version>
+    <Version>1.1.0-rc.1</Version>
     <AssemblyVersion>1.1.0.0</AssemblyVersion>
     <FileVersion>1.1.0.0</FileVersion>
   </PropertyGroup>

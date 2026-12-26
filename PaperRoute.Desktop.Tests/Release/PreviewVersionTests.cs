@@ -5,6 +5,7 @@ using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Errors;
 using PaperRoute.Desktop.Updates;
 using PaperRoute.ViewModels.Settings.About;
+using Velopack;
 
 namespace PaperRoute.Desktop.Tests.Release;
 
@@ -71,6 +72,21 @@ public sealed class PreviewVersionTests
             string? informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
             Assert.IsTrue(informational == version || informational?.StartsWith(version + "+", StringComparison.Ordinal) == true, $"{assembly.GetName().Name} carries '{informational}'.");
         }
+    }
+
+    // Master carries a 1.1 number (the maintainer's decision of November 21,
+    // 2026), so an installed 1.0.x can update to a build of master. Velopack
+    // compares versions with its own SemanticVersion, the type of a release's
+    // Version, so the order is checked with it. A 1.0.x patch is made on
+    // release/v1.0.x and must never outrank master.
+    [TestMethod]
+    public void TheVersionOrdersAboveEvery1_0ReleaseForTheUpdater()
+    {
+        string text = Stated(DesktopProject, "Version");
+        SemanticVersion version = SemanticVersion.Parse(text);
+
+        Assert.IsTrue(version > SemanticVersion.Parse("1.0.1"), $"{text} must order above v1.0.1 for the updater.");
+        Assert.IsTrue(version.Major > 1 || version.Minor >= 1, $"{text} must order above every 1.0.x patch.");
     }
 
     // A property the project states once, unconditioned, in a PropertyGroup.

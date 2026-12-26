@@ -14,7 +14,8 @@ Namespace Services
 
         ' Where managed files PaperRoute no longer needs wait, under a folder
         ' named for the day they were removed. Nothing empties it before 1.0.
-        Friend Const RemovedFolderName As String =
+        ' The interface's first-save backup leaves this folder out.
+        Public Const RemovedFolderName As String =
             "removed"
 
         Private ReadOnly _rootDirectory As String

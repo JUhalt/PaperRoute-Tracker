@@ -9,7 +9,7 @@ Imports ManuscriptPipeline.Services
 ' 4.4), and the builders now ask it. Each path is checked against today's
 ' expression written out, under a RootOverride, so nothing here reads the
 ' user's folders. The Windows answers themselves are pinned in
-' PaperRoute.Tests' StoragePinTests.
+' StoragePinTests.
 <TestClass>
 Public Class StorageLocationsTests
 
