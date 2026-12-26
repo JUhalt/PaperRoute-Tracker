@@ -101,7 +101,17 @@ public sealed class VelopackUpdates
             throw new InvalidOperationException("No release is built for this system and processor, so no channel can be asked for an update.");
         }
 
-        return _manager.CheckForUpdatesAsync();
+        return OwnUpdateAsync();
+
+        // A release of another app is no update of this one. On Windows a
+        // Preview or candidate is a separate app beside Stable, and both read
+        // one saved channel: with Stable chosen, its feed names the other
+        // app's package, which Velopack would put into this app's folder.
+        async Task<UpdateInfo?> OwnUpdateAsync()
+        {
+            UpdateInfo? found = await _manager.CheckForUpdatesAsync().ConfigureAwait(false);
+            return found is null || string.Equals(found.TargetFullRelease.PackageId, AppId, StringComparison.OrdinalIgnoreCase) ? found : null;
+        }
     }
 
     // Downloads the update: its deltas, applied to the base package, when
