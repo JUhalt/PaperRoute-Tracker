@@ -11,7 +11,7 @@ namespace PaperRoute.ViewModels.Insights;
 public sealed partial class InsightsColumn : ObservableObject
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAscending), nameof(IsDescending), nameof(SortStatus))]
+    [NotifyPropertyChangedFor(nameof(IsAscending), nameof(IsDescending), nameof(SortStatus), nameof(HelpText))]
     private LibrarySort _sort;
 
     internal InsightsColumn(string table, string key, string header, int index, bool isNumber)
@@ -40,7 +40,9 @@ public sealed partial class InsightsColumn : ObservableObject
 
     public bool HasNote => Note.Length > 0;
 
-    public string HelpText => "Sorts the table by " + Header + "." + (Note.Length > 0 ? " " + Note : string.Empty);
+    // The order the table is in, where it is sorted by the column, then what
+    // activating the heading does (#442).
+    public string HelpText => (SortStatus.Length > 0 ? SortStatus + ". " : string.Empty) + "Sorts the table by " + Header + "." + (Note.Length > 0 ? " " + Note : string.Empty);
 
     public bool IsAscending => Sort == LibrarySort.Ascending;
 

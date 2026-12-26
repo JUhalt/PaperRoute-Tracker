@@ -415,8 +415,8 @@ public sealed partial class UpdateOfferViewModel : ObservableObject
         ]));
     }
 
-    private void ShowProgress(UpdateRelease release, string status, int? percent) =>
-        _interactions.Show(new StandingNotice(NoticeKey, ProgressText(release.Version, status, percent), NoticeKind.Info, []));
+    private void ShowProgress(UpdateRelease release, string status, int? percent, bool isNextStep = false) =>
+        _interactions.Show(new StandingNotice(NoticeKey, ProgressText(release.Version, status, percent), NoticeKind.Info, []) { IsNextStep = isNextStep });
 
     // A percent from the updater, on the interface thread: shown while the
     // download runs, once for each new whole percent.
@@ -429,7 +429,7 @@ public sealed partial class UpdateOfferViewModel : ObservableObject
         }
 
         _shownPercent = value;
-        ShowProgress(release, DownloadingText, value);
+        ShowProgress(release, DownloadingText, value, isNextStep: true);
     }
 
     private void Report(bool interactive, string text)

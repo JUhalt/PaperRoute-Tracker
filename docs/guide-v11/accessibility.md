@@ -23,7 +23,11 @@ PaperRoute gives a screen reader these things to read:
 - a route map in words: its totals and its numbered events;
 - the short help of a field, the same words that pointing at it shows.
 
-These names are tested in the program. How the pages sound is a different matter. Listening to them with NVDA on Windows, Orca on Linux and VoiceOver on a Mac is still being done, so this version makes no promise that every page reads well with your screen reader.
+These names are tested in the program. PaperRoute was also listened to with NVDA on Windows and Orca on Ubuntu, but not yet on every page, and VoiceOver on a Mac is still to be checked page by page. What is known not to work yet:
+
+- in a text box, NVDA and Orca read the whole text when you arrive, but say nothing as you move through it with the arrow keys;
+- NVDA does not say the new value when you change a closed drop-down list with the arrow keys. Press **Tab** and **Shift+Tab** to hear it;
+- Orca can pass over a control when you press keys quickly. Wait a moment, or press **Shift+Tab** and **Tab** to hear it.
 
 If something is read wrongly, or not at all, please say so: name the page, your system and your screen reader. [When something goes wrong](troubleshooting.md#report-a-problem) says where.
 

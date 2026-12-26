@@ -72,7 +72,7 @@ public static class LibraryColumns
 public sealed partial class LibraryColumnViewModel : ObservableObject
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSorted), nameof(IsAscending), nameof(IsDescending), nameof(SortStatus))]
+    [NotifyPropertyChangedFor(nameof(IsSorted), nameof(IsAscending), nameof(IsDescending), nameof(SortStatus), nameof(HelpText))]
     private LibrarySort _sort;
 
     internal LibraryColumnViewModel(LibraryColumn column)
@@ -90,8 +90,9 @@ public sealed partial class LibraryColumnViewModel : ObservableObject
 
     public string AutomationId => "Column." + Column;
 
-    // What activating the heading does, for a screen reader.
-    public string HelpText => "Sorts the table by " + Header + ".";
+    // The order the table is in, where it is sorted by the column, and what
+    // activating the heading does, for a screen reader (#442).
+    public string HelpText => (IsSorted ? SortStatus + ". " : string.Empty) + "Sorts the table by " + Header + ".";
 
     // The heading makes room for its sort glyph only while it shows one.
     public bool IsSorted => Sort != LibrarySort.None;

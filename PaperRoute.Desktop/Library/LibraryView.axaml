@@ -3,6 +3,7 @@
              xmlns:lib="using:PaperRoute.ViewModels.Library"
              xmlns:local="using:PaperRoute.Desktop"
              xmlns:view="using:PaperRoute.Desktop.Library"
+             xmlns:shared="using:PaperRoute.Desktop.Shared"
              x:Class="PaperRoute.Desktop.Library.LibraryView"
              x:DataType="lib:LibraryViewModel"
              AutomationProperties.ControlTypeOverride="Group"
@@ -45,6 +46,12 @@
     <!-- Row 1, the page's line (CreatePageFrame, :1263-1270). -->
     <TextBlock x:Name="PageDescription" Grid.Row="1" Classes="library-description" TextWrapping="Wrap"
                Text="{Binding Description}" />
+
+    <!-- What the filter left, for a screen reader alone (#442): a sighted person reads it off the table. -->
+    <shared:SpokenText x:Name="FilterAnnouncement" Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Top"
+                       Text="{Binding FilterAnnouncement}"
+                       AutomationProperties.LiveSetting="Polite"
+                       AutomationProperties.AutomationId="LibraryFilterAnnouncement" />
 
     <!-- Row 2, the view tabs (:1525-1546): Manuscripts (N) and Authors & Affiliations, on one hairline. -->
     <Grid x:Name="ViewBar" Grid.Row="2" Margin="0,0,0,10">

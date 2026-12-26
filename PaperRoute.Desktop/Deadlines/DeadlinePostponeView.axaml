@@ -55,7 +55,7 @@
                                AutomationProperties.AutomationId="Deadlines.PickedDate" />
         </StackPanel>
         <TextBlock x:Name="PickedDateProblem" Classes="deadline-problem"
-                   Text="{Binding PickedTyped.Problem}" IsVisible="{Binding PickedTyped.HasProblem}" />
+                   Text="{Binding PickedTyped.Problem}" IsVisible="{Binding PickedTyped.HasProblem}" AutomationProperties.LiveSetting="Assertive" />
       </StackPanel>
       <TextBlock x:Name="PostponeNote" Classes="deadline-postpone-note" Margin="0,12,0,12" Text="{Binding Note}" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">

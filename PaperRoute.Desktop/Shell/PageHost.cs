@@ -7,6 +7,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop.Shell;
@@ -114,6 +115,7 @@ public sealed class PageHost : Panel
         base.OnPropertyChanged(change);
         if (change.Property == PageProperty)
         {
+            string? before = AutomationProperties.GetName(this);
             if (Page is { } page)
             {
                 AutomationProperties.SetName(this, page.Title);
@@ -123,6 +125,9 @@ public sealed class PageHost : Panel
                 ClearValue(AutomationProperties.NameProperty);
             }
 
+            // Avalonia tells no screen reader of a new name by itself, and
+            // Orca kept the first page's (#442).
+            ControlAutomationPeer.FromElement(this)?.RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, before, AutomationProperties.GetName(this));
             ShowThePage(change.GetOldValue<IPage?>());
         }
     }
@@ -197,6 +202,9 @@ public sealed class PageHost : Panel
 
         if (switched)
         {
+            // Which page opened, each time: the keyboard may stay on the rail,
+            // or land on a tab that is the same for every manuscript (#442).
+            WindowVoice.For(this)?.Say(() => page.OpenedText);
             IInputElement? back = shown is not null && _remembered.Remove(shown, out IInputElement? remembered) ? remembered : null;
             if ((held || landed) && MoveTheKeyboard(shown, back, intoThePage: held, ShowsFocus(focused)))
             {

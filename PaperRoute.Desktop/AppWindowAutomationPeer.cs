@@ -10,12 +10,17 @@ namespace PaperRoute.Desktop;
 // bars, so the group is empty, and it is left out; if Avalonia ever puts
 // something in it (its own title bar's buttons), it is there again, so
 // nothing a person could press is lost.
-public sealed class AppWindowAutomationPeer(Window owner) : WindowAutomationPeer(owner)
+public sealed class AppWindowAutomationPeer : WindowAutomationPeer
 {
     // The class name of Avalonia's group (TopLevelHost.Peers.cs); its type is not public.
     public const string ChromeClass = "WindowChrome";
 
     private AutomationPeer? _chrome;
+
+    // On Linux a window's peer is made as Avalonia's AT-SPI server takes the
+    // window in, which is when Orca can be helped to follow it.
+    public AppWindowAutomationPeer(Window owner)
+        : base(owner) => AtSpiFollower.WindowRead(owner, this);
 
     protected override IReadOnlyList<AutomationPeer>? GetChildrenCore()
     {

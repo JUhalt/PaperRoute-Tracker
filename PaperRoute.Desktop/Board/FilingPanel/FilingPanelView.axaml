@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PaperRoute.ViewModels.Board.Filing"
+             xmlns:shared="using:PaperRoute.Desktop.Shared"
              x:Class="PaperRoute.Desktop.Board.FilingPanel.FilingPanelView"
              x:DataType="vm:FilingPanelViewModel"
              AutomationProperties.AccessibilityView="Raw">
@@ -44,6 +45,7 @@
         <Button x:Name="Move" Grid.Column="2" Classes="primary compact"
                 Content="{x:Static vm:FilingPanelViewModel.MoveText}"
                 Command="{Binding MoveCommand}"
+                shared:WorkingButton.KeepsKeyboard="True"
                 ToolTip.Tip="{Binding MoveToolTip}"
                 ToolTip.ShowOnDisabled="True"
                 AutomationProperties.Name="{x:Static vm:FilingPanelViewModel.MoveText}"
