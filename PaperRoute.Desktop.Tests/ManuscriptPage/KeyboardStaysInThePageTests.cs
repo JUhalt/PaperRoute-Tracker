@@ -133,6 +133,45 @@ public sealed class KeyboardStaysInThePageTests : StorageCheckedTests
             string.Join('\n', found));
     }
 
+    // VoiceOver's own keys hold Control and Option: a move with them is meant and
+    // stays, also right after a letter. Nor does the keyboard go back to a
+    // button: on Discard again, the next Space would throw the changes away.
+    [TestMethod]
+    public void AMoveWithVoiceOversOwnKeysOrFromAButtonStays()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Guid paper = Editable(session);
+
+        List<string> found = Headless.Run(() =>
+        {
+            using PageWindow window = PageWindow.Show(session, paper);
+            ReaderKeyboard.Of(window.Window).Within = TimeSpan.FromMinutes(1);
+            var rows = new List<string>();
+            window.TypeInTitle(" a");
+            Keyboard.Press(window.Window, Key.LeftCtrl, RawInputModifiers.Control);
+            Keyboard.Press(window.Window, Key.LeftAlt, RawInputModifiers.Control | RawInputModifiers.Alt);
+            ReaderMovesTo(window.Part<Button>("BackLink"));
+            rows.Add("Control and Option: " + Place(window));
+
+            window.TypeInTitle("b");
+            Keyboard.Press(window.Window, Key.LeftShift, RawInputModifiers.Shift);
+            ReaderMovesTo(window.Part<Button>("BackLink"));
+            rows.Add("Shift: " + Place(window));
+
+            window.Part<Button>("Discard").Focus(NavigationMethod.Tab);
+            Dispatcher.UIThread.RunJobs();
+            ReaderMovesTo(window.Part<Button>("Save"));
+            rows.Add("from Discard: " + ReferenceEquals(window.Focused, window.Part<Button>("Save")));
+            return rows;
+        });
+
+        Assert.AreEqual(
+            "Control and Option: Manuscript.Back, bar True\n" +
+            "Shift: Manuscript.Title, bar True, 0 selected\n" +
+            "from Discard: True",
+            string.Join('\n', found));
+    }
+
     // No to the question leaves the page. While the question closes nothing in
     // the window has the keyboard, on a Mac until the window is the active one
     // again: the page arrived at takes it when the page left had it, on its

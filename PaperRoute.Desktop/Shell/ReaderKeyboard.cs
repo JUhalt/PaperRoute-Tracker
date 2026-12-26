@@ -20,7 +20,10 @@ namespace PaperRoute.Desktop.Shell;
 // So a move a screen reader makes right after a key, after the app's own move
 // of the keyboard or after a page says it changed (Changed) is taken back, once.
 // A second move, or a later one, is the person's own (VoiceOver's own keys) and
-// stays. On macOS only: no other system's reader moves the keyboard so.
+// stays; so does any move while Control and Option are held, VoiceOver's own
+// keys, and any move away from a button: from Discard to Save, the keyboard put
+// back on Discard would throw the changes away with the next Space.
+// On macOS only: no other system's reader moves the keyboard so.
 //
 // One for each window, as KeyboardReturn is.
 public sealed class ReaderKeyboard
@@ -37,7 +40,7 @@ public sealed class ReaderKeyboard
     {
         _window = window;
         window.AddHandler(InputElement.GotFocusEvent, OnGotFocus, RoutingStrategies.Bubble, handledEventsToo: true);
-        window.AddHandler(InputElement.KeyDownEvent, (_, _) => Changed(), RoutingStrategies.Tunnel, handledEventsToo: true);
+        window.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
     // How long after a key or a change such a move is still taken back; a test
@@ -54,11 +57,35 @@ public sealed class ReaderKeyboard
     // Unsaved changes bar after a slow save.
     public void Changed() => _since = Environment.TickCount64;
 
+    // A key may bring such a move, but not Shift, Control, Option or Command by
+    // itself, and with Control and Option the move that follows is meant.
+    private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        KeyModifiers held = e.KeyModifiers | e.Key switch
+        {
+            Key.LeftCtrl or Key.RightCtrl => KeyModifiers.Control,
+            Key.LeftAlt or Key.RightAlt => KeyModifiers.Alt,
+            _ => KeyModifiers.None,
+        };
+        if (held.HasFlag(KeyModifiers.Control | KeyModifiers.Alt))
+        {
+            _since = null;
+        }
+        else if (e.Key is not (Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt
+            or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin))
+        {
+            Changed();
+        }
+    }
+
     // A reader's move comes through the control's automation peer, whose
-    // SetFocusCore gives it the keyboard; nothing in the event tells.
+    // SetFocusCore gives it the keyboard; nothing in the event tells. The runtime
+    // may take that small method into its caller after many calls, so the call
+    // from macOS itself counts too.
     private static bool IsByAReader() =>
         new StackTrace(fNeedFileInfo: false).GetFrames().Any(frame =>
-            frame.GetMethod() is { Name: "SetFocusCore", DeclaringType: { } type } && typeof(AutomationPeer).IsAssignableFrom(type));
+            frame.GetMethod() is { Name: "SetFocusCore" or "SetFocus", DeclaringType: { } type }
+            && (typeof(AutomationPeer).IsAssignableFrom(type) || type.Namespace == "Avalonia.Native.Interop.Impl"));
 
     private void OnGotFocus(object? sender, FocusChangedEventArgs e)
     {
@@ -69,7 +96,7 @@ public sealed class ReaderKeyboard
 
         bool byAReader = e.NavigationMethod == NavigationMethod.Unspecified && IsByAReader();
         if (byAReader && _since is { } since && Environment.TickCount64 - since <= Within.TotalMilliseconds
-            && _own is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } own
+            && _own is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } own and not Button
             && !ReferenceEquals(own, source) && ReferenceEquals(TopLevel.GetTopLevel(own), _window))
         {
             _since = null;
