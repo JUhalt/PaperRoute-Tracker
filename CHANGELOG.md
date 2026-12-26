@@ -4,6 +4,10 @@ All notable changes to PaperRoute Tracker will be documented here.
 
 ## [Unreleased] — v1.1 macOS and Linux
 
+### Fixed since 1.1.0-rc.1
+
+- **The logo in the side bar** is drawn smoothly. It was shrunk without smoothing and looked ragged ([PR #633](https://github.com/JUhalt/PaperRoute-Tracker/pull/633)).
+
 ### Added since Preview 2
 
 - **DOI & Crossref Metadata** ([#422](https://github.com/JUhalt/PaperRoute-Tracker/issues/422), [#424](https://github.com/JUhalt/PaperRoute-Tracker/issues/424), [PR #617](https://github.com/JUhalt/PaperRoute-Tracker/pull/617)) on a manuscript's Overview: look a DOI up, compare what Crossref has with the manuscript, and apply only what is checked.

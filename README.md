@@ -17,7 +17,7 @@ PaperRoute Tracker helps researchers manage manuscripts from idea through submis
 ## Current status
 
 - **Stable:** [v1.0.1 — Certification Follow-ups](https://github.com/JUhalt/PaperRoute-Tracker/releases/tag/v1.0.1) is for Windows 11. It is a patch for v1.0.0 on the same app, with what 1.0's certification noted. It fixes six ways to lose people, affiliations or typed text on the manuscript page, or to have unsaved edits written early, each present since v0.9.2 or earlier. It keeps the Schema 9 library, so v1.0.0 can still open a library it has used. It builds on v1.0.0, which is 1.0, the release to trust with your real publication pipeline. It also builds on v0.9.2, which readied PaperRoute for 1.0: your files and your library are harder to lose and easier to recover, and PaperRoute can be worked from the keyboard and with a screen reader throughout. And it builds on v0.9, which helps you decide where a manuscript should go: a journal shortlist for each manuscript, a guide to choosing a journal, journal facts and metrics from open indexes, journals that publish work like yours, your own citations, a teaching example library, packet export with RO-Crate metadata, and optional AI help, all under one local-first rule with a **Work offline** switch. See the [v1.0.1 release notes](docs/releases/1.0.1.md), the [v1.0.0 release notes](docs/releases/1.0.0.md), the [v0.9.2 release notes](docs/releases/0.9.2.md), the [v0.9 release notes](docs/releases/0.9.0.md), and the [user guide](docs/USER_GUIDE.md).
-- **Next:** [v1.1 — macOS and Linux](https://github.com/JUhalt/PaperRoute-Tracker/milestone/15): PaperRoute on macOS and Linux as well as Windows, with everything 1.0 does. It is at its release candidate, 1.1.0-rc.1: everything planned for 1.1 is in it, and it is now checked on each system before the Stable 1.1.0. The newest build to try is on the [Releases page](https://github.com/JUhalt/PaperRoute-Tracker/releases), marked **Pre-release**. Until 1.1.0 is out, v1.0.1 stays the Stable version for Windows; the two work on the same library. See [Trying 1.1 before its release](#trying-11-before-its-release-windows-linux-and-macos) below.
+- **Next:** [v1.1 — macOS and Linux](https://github.com/JUhalt/PaperRoute-Tracker/milestone/15): PaperRoute on macOS and Linux as well as Windows, with everything 1.0 does. It is at its release candidate, [1.1.0-rc.1](https://github.com/JUhalt/PaperRoute-Tracker/releases/tag/v1.1.0-rc.1): everything planned for 1.1 is in it, and it is now checked on each system before the Stable 1.1.0. The newest build to try is on the [Releases page](https://github.com/JUhalt/PaperRoute-Tracker/releases), marked **Pre-release**. Until 1.1.0 is out, v1.0.1 stays the Stable version for Windows; the two work on the same library. See [Trying 1.1 before its release](#trying-11-before-its-release-windows-linux-and-macos) below.
 
 v0.9 moves the library to Schema 9, which v0.8 cannot open, so keep a backup made with v0.8 before upgrading. The [upgrade notes](UPGRADE_NOTES.md) explain the save and compatibility boundaries.
 
@@ -26,6 +26,8 @@ v0.9 moves the library to Schema 9, which v0.8 cannot open, so keep a backup mad
 <p align="center">
   <img src="docs/images/board.png" width="860" alt="The PaperRoute board: pipeline cards with stage, what needs attention, target journal, and each manuscript's route so far (fictional sample data)">
 </p>
+
+<p align="center"><em>The pictures on this page show the 1.1.0 release candidate with its example library of made-up manuscripts.</em></p>
 
 ## What PaperRoute does
 
@@ -39,7 +41,7 @@ v0.9 moves the library to Schema 9, which v0.8 cannot open, so keep a backup mad
 - **Work types and colored tags** to sort articles from preprints, posters, and chapters, and to group work your own way.
 
 <p align="center">
-  <img src="docs/images/deadlines.png" width="860" alt="The Deadlines page: overdue, today, next 7 days, later, and undated items, each with its own actions (fictional sample data)">
+  <img src="docs/images/deadlines.png" width="860" alt="The Deadlines page: overdue, today, next 7 days, and later items, each with its own actions (fictional sample data)">
 </p>
 
 ### Learn from your routes
