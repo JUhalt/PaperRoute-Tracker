@@ -50,7 +50,9 @@ internal sealed record SweepFrame(string Subject, string ThemeCase, IReadOnlyLis
 //
 // The subjects are every built target surface (TargetSurfaceCatalog: the
 // Board on the example library, and each state of the start-up windows, at
-// their windows' sizes) and the style gallery (part 2.4).
+// their windows' sizes), the two message windows the target map leaves out,
+// and the style gallery (part 2.4). Parity/ShownViewsTests holds that no view
+// of the app is left out of them.
 // Limits of headless: HeadlessLimits.md
 internal static class Sweep
 {
@@ -68,6 +70,8 @@ internal static class Sweep
     [
         .. TargetSurfaceCatalog.Surfaces.Select(surface =>
             new SweepSubject(surface.Name, surface.Library, surface.Width, surface.Height, surface.Create)),
+        new SweepSubject("Modal/Question", null, Dialogs.MessageSurfaces.Width, Dialogs.MessageSurfaces.Height, _ => Dialogs.MessageSurfaces.Question()),
+        new SweepSubject("Modal/StartupMessage", null, Dialogs.MessageSurfaces.Width, Dialogs.MessageSurfaces.Height, _ => Dialogs.MessageSurfaces.StartupMessage()),
         new SweepSubject("Styles/Gallery", null, StyleGallery.ShownWidth, StyleGallery.ShownHeight, _ => new StyleGallery(), view => ((StyleGallery)view).FocusTheFocusedButton()),
     ];
 

@@ -39,6 +39,8 @@ Each requirement is one row: **Required** or **Optional**, its category (**Gener
 - **Remove** asks "Remove '...' from this reusable journal template?"; **No** is the default and changes nothing. Manuscript readiness profiles keep their saved snapshot of the requirement.
 - **↑** and **↓** move a requirement up or down the list.
 
+With the optional AI assistant on, **Read Author Instructions...** beside **Add Requirement** proposes requirements from the instructions you paste; [AI assistant](assistant.md) says how, and what is sent. The list it gives can be incomplete, so compare it with the journal's instructions. While the assistant is off, the button is not there.
+
 The rows are part of the journal: **Save** writes them with its fields, in the order shown, and **Cancel** drops every change. If a row is still open when you save, PaperRoute keeps it first, as **Enter** would; a requirement with no title stops the save there.
 
 ### Facts and metrics

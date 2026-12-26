@@ -2,6 +2,8 @@ using System.ComponentModel;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using ManuscriptPipeline.Services;
+using PaperRoute.ViewModels.ManuscriptPage.Versions;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Settings.About;
 using PaperRoute.ViewModels.Shell;
@@ -316,7 +318,13 @@ public sealed partial class ReportPanelViewModel : ObservableObject
             {
                 try
                 {
-                    await dialogs.OpenReportPageAsync(path);
+                    // Saved under a program's name, it asks first, as any
+                    // file opened does (FileOpenService, #117).
+                    if (!ProgramFileRule.AsksBeforeOpening(path) ||
+                        await dialogs.AskAsync(new WindowQuestion(VersionTexts.OpenProgramCaption, VersionTexts.OpenProgramQuestion(path), ["_Yes", "_No"], 1, 1)) == 0)
+                    {
+                        await dialogs.OpenReportPageAsync(path);
+                    }
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {

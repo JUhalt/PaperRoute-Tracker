@@ -35,6 +35,17 @@ internal sealed class ReportDialogs : IWindowDialogs
     // Each saved page the panel asked the system to open.
     public List<string> Opened { get; } = [];
 
+    // Each question asked, and its answer: No, as a closed window's.
+    public List<WindowQuestion> Questions { get; } = [];
+
+    public int Answer { get; set; } = 1;
+
+    public Task<int> AskAsync(WindowQuestion question)
+    {
+        Questions.Add(question);
+        return Task.FromResult(Answer);
+    }
+
     public Task<string?> ChooseReportPageAsync(string title, string suggestedName)
     {
         Asked.Add((title, suggestedName));

@@ -108,13 +108,13 @@ public sealed class CrossrefLookupTests : KeyStoreDoubleTests
         (Exception Failure, string Words)[] cases =
         [
             (new HttpRequestException("no route"), "PaperRoute couldn't reach Crossref. Check your internet connection, then try again."),
-            (new HttpRequestException("refused", null, HttpStatusCode.Forbidden), "Crossref refused the request. If you added a key, check it in Settings > Preferences > Online services."),
+            (new HttpRequestException("refused", null, HttpStatusCode.Forbidden), "Crossref refused the request. If you added a key, check it in Settings > Online services."),
             (new HttpRequestException("busy", null, HttpStatusCode.TooManyRequests), "Crossref is busy and asked PaperRoute to wait. Try again in a minute."),
             (new HttpRequestException("down", null, HttpStatusCode.ServiceUnavailable), "Crossref had a problem on its side (HTTP 503). Try again later."),
             (new TaskCanceledException("slow", new TimeoutException()), "Crossref didn't answer in time. Try again later."),
             (new JsonException("'<' is an invalid start of a value."), "Crossref sent an answer PaperRoute could not read. Try again later."),
             (new OnlineServiceBlockedException(OnlineServiceCatalog.Find(OnlineServiceCatalog.Crossref), OnlineBlockReason.WorkOffline),
-                "Work offline is on, so PaperRoute didn't go online. To use DOI lookup (Crossref), turn off Work offline in Settings > Preferences > Online services."),
+                "Work offline is on, so PaperRoute didn't go online. To use DOI lookup (Crossref), turn off Work offline in Settings > Online services."),
         ];
         foreach ((Exception failure, string words) in cases)
         {
@@ -137,7 +137,7 @@ public sealed class CrossrefLookupTests : KeyStoreDoubleTests
         Assert.AreEqual(string.Empty, page.Lookups.CrossrefWhyOff);
         page.OpenCrossref();
         Assert.AreEqual(
-            "Work offline is on, so PaperRoute didn't go online. To use DOI lookup (Crossref), turn off Work offline in Settings > Preferences > Online services.",
+            "Work offline is on, so PaperRoute didn't go online. To use DOI lookup (Crossref), turn off Work offline in Settings > Online services.",
             page.Panel.BlockReason);
         Assert.IsFalse(page.Panel.RunCommand.CanExecute(null));
 
@@ -146,7 +146,7 @@ public sealed class CrossrefLookupTests : KeyStoreDoubleTests
             settings.WorkOffline = false;
             settings.TurnedOff.Add(OnlineServiceCatalog.Crossref);
         });
-        Assert.AreEqual("DOI lookup (Crossref) is turned off in Settings > Preferences > Online services, so PaperRoute didn't go online.", page.Panel.BlockReason);
+        Assert.AreEqual("DOI lookup (Crossref) is turned off in Settings > Online services, so PaperRoute didn't go online.", page.Panel.BlockReason);
         Assert.IsFalse(page.Panel.RunCommand.CanExecute(null));
 
         page.ChangeGate(settings => settings.TurnedOff.Clear());

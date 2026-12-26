@@ -508,7 +508,7 @@ public sealed class CheckForPublicationsStageTests
     [TestMethod]
     public void WorkOfflineTurnedOnDuringACheckStopsIt()
     {
-        const string why = "Work offline is on, so PaperRoute didn't go online. To use Publication check, turn off Work offline in Settings > Preferences > Online services.";
+        const string why = "Work offline is on, so PaperRoute didn't go online. To use Publication check, turn off Work offline in Settings > Online services.";
         var flow = new Flow();
         flow.Source.TitleWaits(Gamma);
         flow.Press(flow.Machine.RunCommand);

@@ -68,6 +68,7 @@ Public Class PlatformServicesTests
         Assert.ThrowsExactly(Of ArgumentNullException)(Sub() PlatformServices.FileIdentity = Nothing)
         Assert.ThrowsExactly(Of ArgumentNullException)(Sub() PlatformServices.Clock = Nothing)
         Assert.ThrowsExactly(Of ArgumentNullException)(Sub() PlatformServices.NewId = Nothing)
+        Assert.ThrowsExactly(Of ArgumentNullException)(Sub() PlatformServices.SettingsPath = Nothing)
 
         Assert.AreSame(CoreTestPlatform.Secrets, PlatformServices.Secrets)
         Assert.AreSame(CoreTestPlatform.Launcher, PlatformServices.Launcher)
@@ -83,6 +84,7 @@ Public Class PlatformServicesTests
         PlatformServices.FileIdentity = New KnownFileIdentity()
         PlatformServices.Clock = New FixedTimeProvider(DateTimeOffset.UnixEpoch)
         PlatformServices.NewId = CoreTestPlatform.CounterIds()
+        PlatformServices.SettingsPath = "Settings"
 
         PlatformServices.ResetForTests(CoreTestPlatform.Secrets, CoreTestPlatform.Launcher)
 
@@ -91,6 +93,7 @@ Public Class PlatformServicesTests
         Assert.AreSame(NoFileIdentity.Instance, PlatformServices.FileIdentity)
         Assert.AreSame(TimeProvider.System, PlatformServices.Clock)
         Assert.AreNotEqual(New Guid("00000001-0000-0000-0000-000000000000"), CoreIds.NewId())
+        Assert.AreEqual("Settings > Preferences", PlatformServices.SettingsPath, "1.0.x's sentences name its Preferences window.")
 
     End Sub
 

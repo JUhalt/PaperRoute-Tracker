@@ -463,11 +463,11 @@ Namespace Services
             Dim name As String = If(service?.Name, "This service")
             Select Case reason
                 Case OnlineBlockReason.WorkOffline
-                    Return "Work offline is on, so PaperRoute didn't go online. To use " & name & ", turn off Work offline in Settings > Preferences > Online services."
+                    Return "Work offline is on, so PaperRoute didn't go online. To use " & name & ", turn off Work offline in " & PlatformServices.SettingsPath & " > Online services."
                 Case OnlineBlockReason.ServiceOff
-                    Return name & " is turned off in Settings > Preferences > Online services, so PaperRoute didn't go online."
+                    Return name & " is turned off in " & PlatformServices.SettingsPath & " > Online services, so PaperRoute didn't go online."
                 Case OnlineBlockReason.NotTurnedOn
-                    Return "The AI assistant is off. To use it, turn it on and choose a service in Settings > Preferences > AI assistant."
+                    Return "The AI assistant is off. To use it, turn it on and choose a service in " & PlatformServices.SettingsPath & " > AI assistant."
                 Case Else
                     Return "PaperRoute stopped a request to " & If(String.IsNullOrWhiteSpace(host), "an unlisted address", host) & ", which isn't listed for " & name & ". Nothing was sent."
             End Select
@@ -496,7 +496,7 @@ Namespace Services
 
             Dim busy As OnlineServiceBusyException = TryCast(ex, OnlineServiceBusyException)
             If busy IsNot Nothing Then
-                Dim keyHint As String = If(HasOpenAlexKey(), String.Empty, " A free OpenAlex key, added in Settings > Preferences > Online services, raises the allowance.")
+                Dim keyHint As String = If(HasOpenAlexKey(), String.Empty, " A free OpenAlex key, added in " & PlatformServices.SettingsPath & " > Online services, raises the allowance.")
                 If busy.DailyAllowanceUsed Then
                     Dim reset As DateTime = CoreClock.UtcNow.Date.AddDays(1)
                     Return serviceName & "'s free daily allowance is used up. It starts again at " &
@@ -514,7 +514,7 @@ Namespace Services
                 If Not status.HasValue Then Return "PaperRoute couldn't reach " & serviceName & ". Check your internet connection, then try again."
                 Dim code As Integer = CInt(status.Value)
                 If code = 429 Then Return serviceName & " is busy and asked PaperRoute to wait. Try again in a minute."
-                If code = 401 OrElse code = 403 Then Return serviceName & " refused the request. If you added a key, check it in Settings > Preferences > Online services."
+                If code = 401 OrElse code = 403 Then Return serviceName & " refused the request. If you added a key, check it in " & PlatformServices.SettingsPath & " > Online services."
                 If code >= 500 Then Return serviceName & " had a problem on its side (HTTP " & code.ToString(Globalization.CultureInfo.InvariantCulture) & "). Try again later."
                 Return serviceName & " answered with an error (HTTP " & code.ToString(Globalization.CultureInfo.InvariantCulture) & ")."
             End If

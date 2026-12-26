@@ -32,4 +32,15 @@ public interface IOnlineServices
     // FailureWords class, whose For takes the service's name and gives null
     // for a failure it has no sentence for, so the real one maps both.
     string DescribeFailure(string? serviceId, Exception error);
+
+    // == The AI assistant (#422, build 7, ASSISTBASE) ==
+    // The assistant as it is set up now, null while it is off or not set up:
+    // its commands show only while there is one, as in 1.0.x.
+    AssistantSetup? CurrentAssistant => null;
+
+    // Why the assistant that is on cannot answer now, for a reason the gate
+    // does not know: no Claude key was added. Null when it can. Asked when a
+    // panel opens and again before Before Sending; the key store is read on a
+    // worker, never on the interface thread.
+    Task<string?> WhyAssistantNotReadyAsync() => Task.FromResult<string?>(null);
 }

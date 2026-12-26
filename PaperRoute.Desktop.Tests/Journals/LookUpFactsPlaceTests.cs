@@ -140,14 +140,14 @@ public sealed class LookUpFactsPlaceTests : KeyStoreDoubleTests
         session.Settings.OnlineServices.WorkOffline = true;
         Assert.IsTrue(await harness.Navigator.Services.Online.SaveSettingsAsync());
         Assert.AreEqual(
-            "Work offline is on, so PaperRoute didn't go online. To use Journal facts (DOAJ and OpenAlex), turn off Work offline in Settings > Preferences > Online services.",
+            "Work offline is on, so PaperRoute didn't go online. To use Journal facts (DOAJ and OpenAlex), turn off Work offline in Settings > Online services.",
             page.LookUpFactsLine);
         Assert.AreEqual(page.LookUpFactsLine, page.LookUpFactsHelp);
         Assert.IsFalse(page.LookUpFactsCommand.CanExecute(null));
         session.Settings.OnlineServices.WorkOffline = false;
         session.Settings.OnlineServices.TurnedOff.Add(OnlineServiceCatalog.JournalFacts);
         Assert.IsTrue(await harness.Navigator.Services.Online.SaveSettingsAsync());
-        Assert.AreEqual("Journal facts (DOAJ and OpenAlex) is turned off in Settings > Preferences > Online services, so PaperRoute didn't go online.", page.LookUpFactsLine);
+        Assert.AreEqual("Journal facts (DOAJ and OpenAlex) is turned off in Settings > Online services, so PaperRoute didn't go online.", page.LookUpFactsLine);
         Assert.IsFalse(page.LookUpFactsCommand.CanExecute(null));
         session.Settings.OnlineServices.TurnedOff.Clear();
         Assert.IsTrue(await harness.Navigator.Services.Online.SaveSettingsAsync());

@@ -114,7 +114,7 @@ public sealed class StageSlotTests
 
         session.Settings.OnlineServices.WorkOffline = true;
         Assert.IsTrue(await gate.SaveSettingsAsync());
-        Assert.AreEqual("Work offline is on, so PaperRoute didn't go online. To use DOI lookup (Crossref), turn off Work offline in Settings > Preferences > Online services.",
+        Assert.AreEqual("Work offline is on, so PaperRoute didn't go online. To use DOI lookup (Crossref), turn off Work offline in Settings > Online services.",
             services.BlockReason(OnlineServiceCatalog.Crossref));
         Assert.AreEqual(1, changes);
 

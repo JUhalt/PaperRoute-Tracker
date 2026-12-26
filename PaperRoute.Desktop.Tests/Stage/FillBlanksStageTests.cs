@@ -188,7 +188,7 @@ public sealed class FillBlanksStageTests
     [TestMethod]
     public void WorkOfflineTurnedOnDuringARunStopsIt()
     {
-        const string why = "Work offline is on, so PaperRoute didn't go online. To use DOI lookup (Crossref), turn off Work offline in Settings > Preferences > Online services.";
+        const string why = "Work offline is on, so PaperRoute didn't go online. To use DOI lookup (Crossref), turn off Work offline in Settings > Online services.";
         var flow = new Flow();
         flow.Crossref.Waits(BetaDoi);
         flow.Press(flow.Machine.RunCommand);

@@ -1,4 +1,5 @@
 using ManuscriptPipeline.Services;
+using PaperRoute.ViewModels.Settings.OnlineAndAssistant;
 
 namespace PaperRoute.ViewModels.Online;
 
@@ -22,7 +23,17 @@ public sealed class CoreOnlineServices : IOnlineServices
         remove => _gate.Changed -= value;
     }
 
-    public string? BlockReason(string serviceId) => _gate.BlockedMessage(serviceId);
+    // An assistant's sentence names this interface's Settings tab (ASSISTBASE).
+    public string? BlockReason(string serviceId)
+    {
+        string? blocked = _gate.BlockedMessage(serviceId);
+        return blocked is not null && AssistantWords.IsAssistant(serviceId) ? SettingsWords.Here(blocked) : blocked;
+    }
+
+    // == The AI assistant (#422, build 7, ASSISTBASE) ==
+    public AssistantSetup? CurrentAssistant => AssistantWords.CurrentSetup();
+
+    public Task<string?> WhyAssistantNotReadyAsync() => AssistantWords.WhyNotReadyAsync();
 
     public bool NeedsBeforeSending(string feature) => OnlineAccess.NeedsConfirmation(feature);
 
@@ -45,6 +56,11 @@ public sealed class CoreOnlineServices : IOnlineServices
     public string DescribeFailure(string? serviceId, Exception error)
     {
         ArgumentNullException.ThrowIfNull(error);
+        if (AssistantWords.IsAssistant(serviceId))
+        {
+            return AssistantWords.Describe(error);
+        }
+
         string name = serviceId switch
         {
             OnlineServiceCatalog.Crossref or OnlineServiceCatalog.PublicationCheck => "Crossref",

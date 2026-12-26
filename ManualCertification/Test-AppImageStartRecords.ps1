@@ -334,7 +334,9 @@ Test-Case 'workflow: each Mac runner restarts the packed bundle, report-only, af
     $at = [array]::IndexOf($names, $name)
     if ($at -lt 0) { return "the job trial-macos has no step '$name'" }
     $wrong = @()
-    if ($names[$at - 1] -cne "Upload the packed Mac row" -or $names[$at + 1] -cne "Show Velopack's log") { $wrong += "the step is not between 'Upload the packed Mac row' and 'Show Velopack''s log'" }
+    # The recovery check from the same bundle comes next (PackedRecoveryTests).
+    $next = 'Restore a damaged library from the packed Mac row and restart'
+    if ($names[$at - 1] -cne "Upload the packed Mac row" -or $names[$at + 1] -cne $next -or $names[$at + 2] -cne "Show Velopack's log") { $wrong += "the step is not between 'Upload the packed Mac row' and '$next', followed by 'Show Velopack''s log'" }
     $step = Get-Step $job $name
     if ($step -notmatch "(?m)^        if: steps\.pack_mac\.outcome == 'success'\s*$") { $wrong += 'it does not run only when the pack step succeeded' }
     if ($step -notmatch '(?m)^        continue-on-error: true\s*$') { $wrong += 'it is not report-only (continue-on-error)' }

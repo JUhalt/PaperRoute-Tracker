@@ -897,7 +897,7 @@ public sealed class CardViewTests : StorageCheckedTests
             Assert.AreEqual(surface.ViewType.FullName, type, $"{surface.Name}: the factory built the view it names.");
             Assert.IsGreaterThan(1, colours, $"{surface.Name}: the view renders.");
             TestContext.WriteLine($"{surface.Name}: {type}, {cards} card views");
-            if (surface.Key == "Page/Board")
+            if (surface.Name == "Page/Board")
             {
                 Assert.AreEqual(5, cards, "The Board shows the example's five Pipeline cards.");
             }

@@ -69,9 +69,9 @@ The check at the start is silent when there is nothing new or when it cannot rea
 - **Warn about revision deadlines** a number of days early, from 1 to 180 (14 at first); and
 - **Treat a rejection as recent for** a number of days, from 1 to 365 (30 at first).
 
-**Reminders & Windows Notifications** (on Linux and macOS, **Reminders & Notifications**):
+**Reminders & Windows Notifications** (on Linux and macOS, **Reminders**):
 
-- **Show a Windows reminder notification when PaperRoute starts** (on Linux and macOS, **Show a reminder notification when PaperRoute starts**), off at first; and
+- **Show a Windows reminder notification when PaperRoute starts** (on Linux and macOS, **Show a reminder notice when PaperRoute starts**), off at first; and
 - **Include upcoming reminders** a number of days ahead, from 0 to 30 (3 at first).
 
 With the first box checked, PaperRoute shows a notice in its own window when it starts and something is due, at most once a day. On Windows, a Windows notification says the same. On Linux and macOS there is no system notification, only the notice in the window. See **The reminder when PaperRoute starts** in [Deadlines](deadlines.md#the-reminder-when-paperroute-starts). The Deadlines page shows everything whether this is on or off.
@@ -123,7 +123,7 @@ The [privacy policy](https://github.com/JUhalt/PaperRoute-Tracker/blob/master/PR
 
 ### AI assistant
 
-You can turn on the optional AI assistant, choose where it runs, add its key, and test the connection before you save. It is off until you turn it on. In this Preview the assistant's own commands are still to come; these settings are the ones PaperRoute 1.0 uses too.
+You can turn on the optional AI assistant, choose where it runs, add its key, and test the connection before you save. It is off until you turn it on. [AI assistant](assistant.md) says what its commands do and what they send. PaperRoute 1.0 uses the same settings.
 
 1. Check **Turn on the AI assistant**. The line under it says what that means: each window shows what it will send before sending, and nothing changes until you accept a suggestion.
 2. Choose where it runs:

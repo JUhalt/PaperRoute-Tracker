@@ -392,6 +392,25 @@ public sealed class UpdateNoticeTests : StorageCheckedTests
         Assert.IsEmpty(offline.Updates.Checks);
     }
 
+    // A copy no release installed names what a person on that system can
+    // take: today's words on Windows, the AppImage on Linux, the zip on a Mac.
+    [TestMethod]
+    public void ACopyNotInstalledNamesTheSystemsOwnDownload()
+    {
+        string start = "Update checking is available in installed PaperRoute builds." + Environment.NewLine + Environment.NewLine;
+        string windows = UpdateOfferViewModel.NotInstalledTextFor(OSPlatform.Windows);
+        string linux = UpdateOfferViewModel.NotInstalledTextFor(OSPlatform.Linux);
+        string mac = UpdateOfferViewModel.NotInstalledTextFor(OSPlatform.OSX);
+
+        Assert.AreEqual(start + "This copy appears to be running from Visual Studio or as a developer build. " +
+            "Install PaperRoute using the Setup program from a GitHub release to test automatic updates.", windows);
+        Assert.AreEqual(start + "This copy appears not to be running from PaperRoute's AppImage. " +
+            "Download the file ending in .AppImage from a GitHub release, make it executable, and open it to get automatic updates.", linux);
+        Assert.AreEqual(start + "This copy appears not to be the PaperRoute Tracker app from a release. " +
+            "Download the zip for your Mac from a GitHub release, move PaperRoute Tracker to Applications, and open it there to get automatic updates.", mac);
+        Assert.AreEqual(OperatingSystem.IsWindows() ? windows : OperatingSystem.IsMacOS() ? mac : linux, UpdateOfferViewModel.NotInstalledText);
+    }
+
     // Nothing in the offer writes the library: on a library that cannot be
     // saved, a snapshot (a person's own library until 1.1.0-preview.1), the
     // offer, Download & Restart and the restart work as on any other.

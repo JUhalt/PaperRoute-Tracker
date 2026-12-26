@@ -34,6 +34,7 @@ public partial class StagePanel : UserControl
     {
         InitializeComponent();
         MacScreenReader.MarkHeading(StageHeading, MacScreenReader.Applies);
+        MacScreenReader.MarkHeading(ConsentHeading, MacScreenReader.Applies);
         DataContextChanged += (_, _) => Follow(DataContext as StageViewModel);
         AddHandler(KeyDownEvent, OnPanelKeyDown, RoutingStrategies.Bubble);
 
@@ -153,6 +154,14 @@ public partial class StagePanel : UserControl
     private Control? FirstInput()
     {
         UpdateLayout();
+
+        // The input an adapter's part names as where a person begins, when it
+        // is not the first one (ASSISTBASE: the box to paste in).
+        if (InputHost.GetVisualDescendants().OfType<Control>().FirstOrDefault(input => input.Classes.Contains("stage-first") && input is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true }) is { } first)
+        {
+            return first;
+        }
+
         if (InputHost.GetVisualDescendants().OfType<StageUseList>().FirstOrDefault(list => list.IsEffectivelyVisible) is { } list
             && RowOf(list, null) is { } row)
         {

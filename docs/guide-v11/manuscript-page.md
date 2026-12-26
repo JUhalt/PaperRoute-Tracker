@@ -97,7 +97,7 @@ A snapshot's file cannot be replaced. Once the manuscript is saved, the copy in 
 
 **Open File** opens the file in the program your system uses for it. If the file is no longer where it was, PaperRoute says so and keeps the version's record.
 
-If the file is a program or script and not a document, PaperRoute asks before it opens it, and **No** is the answer already chosen. Choose **Yes** only if you know the file. PaperRoute recognizes the kinds Windows runs, such as `.exe`, `.bat` and `.js`. It does not ask about a Linux or Mac program or shell script, so look at the file's name before you open one you do not know.
+If the file is a program or script and not a document, PaperRoute asks before it opens it, and **No** is the answer already chosen. Choose **Yes** only if you know the file. PaperRoute recognizes the kinds Windows runs, such as `.exe`, `.bat` and `.js`, on every system. On Linux it also asks about files such as `.desktop`, `.AppImage`, `.sh` and `.deb`, on a Mac about `.command`, `.pkg`, `.dmg` and `.py`, and on both about a script or program that is marked as executable.
 
 #### Delete a version
 

@@ -78,6 +78,10 @@ The guide for PaperRoute 1.1 on Windows, Linux and macOS, one file per page. Eac
 
 - [Submission packets](packets.md)
 
+<!-- == The AI assistant (#422, build 7, ASSISTBASE): assistant.md; each of its panels adds its section there == -->
+
+- [AI assistant](assistant.md)
+
 <!-- == Teaching with PaperRoute (#436): teaching.md == -->
 
 - [Teaching with PaperRoute](teaching.md)

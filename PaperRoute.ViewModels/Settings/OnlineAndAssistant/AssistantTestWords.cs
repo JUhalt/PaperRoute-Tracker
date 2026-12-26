@@ -9,7 +9,8 @@ namespace PaperRoute.ViewModels.Settings.OnlineAndAssistant;
 // AssistantRunner.Describe it ends in (AssistantConsentForm.vb:205-285),
 // which live in the Windows Forms app and not in the core. The words are
 // today's, but for the page's name: today's "Settings > Preferences > AI
-// assistant" is "Settings > AI assistant" here (SettingsWords.Here).
+// assistant" is "Settings > AI assistant" here, as in the core's sentences
+// (PlatformServices.SettingsPath).
 internal static class AssistantTestWords
 {
     public const string WorkOfflineUntilSaved = "Work offline is on until you save, so PaperRoute didn't go online. Save with Work offline turned off, then test again.";
@@ -49,8 +50,9 @@ internal static class AssistantTestWords
         return SettingsWords.Here(Describe(ex, connection));
     }
 
-    // Describe (:205-251) with no ending: a test changes nothing.
-    private static string Describe(Exception ex, AssistantConnection connection)
+    // Describe (:205-251) with no ending: a test changes nothing. A panel's
+    // failed request ends it with its own (Online/AssistantWords, ASSISTBASE).
+    internal static string Describe(Exception ex, AssistantConnection connection)
     {
         bool claude = connection.Provider == AssistantProvider.Claude;
         string name = claude ? "Claude" : "The server";
@@ -100,12 +102,12 @@ internal static class AssistantTestWords
             string codeText = code.ToString(CultureInfo.InvariantCulture);
             if (code is 401 or 403)
             {
-                return name + " didn't accept the key. Check it in Settings > Preferences > AI assistant.";
+                return name + " didn't accept the key. Check it in Settings > AI assistant.";
             }
 
             if (code == 404)
             {
-                return name + " didn't recognize the model or address. Check them in Settings > Preferences > AI assistant.";
+                return name + " didn't recognize the model or address. Check them in Settings > AI assistant.";
             }
 
             if (code is 400 or 413 or 422)
@@ -115,7 +117,7 @@ internal static class AssistantTestWords
                 string said = AssistantErrorText.MessageOf(request);
                 return said.Length > 0
                     ? name + " couldn't accept the request (HTTP " + codeText + "). " + ItSaid(said)
-                    : name + " couldn't accept the request (HTTP " + codeText + "). Check the model in Settings > Preferences > AI assistant, or send less text.";
+                    : name + " couldn't accept the request (HTTP " + codeText + "). Check the model in Settings > AI assistant, or send less text.";
             }
 
             if (code == 529)
@@ -137,13 +139,12 @@ internal static class AssistantTestWords
         "It said: " + reason + (".!?".Contains(reason[^1], StringComparison.Ordinal) ? string.Empty : ".");
 }
 
-// The core's and today's sentences as this page says them: Preferences is
-// the Settings page here, and has no Settings menu above it (the page's
-// SavedNotice does the same for "preferences").
+// The online services' descriptions as this page says them: the core's name
+// Preferences alone ("Test Connection in Preferences"), which is the Settings
+// page here (the page's SavedNotice does the same for "preferences"). A path
+// to a tab comes right from the core (PlatformServices.SettingsPath).
 internal static class SettingsWords
 {
     public static string Here(string? text) =>
-        (text ?? string.Empty)
-            .Replace("Settings > Preferences > ", "Settings > ", StringComparison.Ordinal)
-            .Replace("Preferences", "Settings", StringComparison.Ordinal);
+        (text ?? string.Empty).Replace("Preferences", "Settings", StringComparison.Ordinal);
 }

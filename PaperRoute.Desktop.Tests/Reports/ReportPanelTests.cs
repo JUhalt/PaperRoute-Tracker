@@ -5,7 +5,9 @@ using PaperRoute.Desktop.Tests.ManuscriptPage.NewManuscript;
 using PaperRoute.ViewModels.ManuscriptPage;
 using PaperRoute.ViewModels.ManuscriptPage.Overview;
 using PaperRoute.ViewModels.ManuscriptPage.Route;
+using PaperRoute.ViewModels.ManuscriptPage.Versions;
 using PaperRoute.ViewModels.Reports;
+using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
 using static PaperRoute.Desktop.Tests.Board.Papers;
 
@@ -284,6 +286,29 @@ public sealed class ReportPanelTests : StorageCheckedTests
         Assert.IsTrue(File.Exists(failing.Dialogs.Path));
         CollectionAssert.AreEqual(new[] { "Saved the pipeline report to Not openable.html." }, failing.Desk.Notices);
         Assert.IsNull(failing.Insights.Report);
+    }
+
+    // A report saved under a program's name asks before it is opened, as
+    // 1.0.x's did (FileOpenService.OpenRecordedFile): No leaves it closed,
+    // and it is saved and said either way.
+    [TestMethod]
+    [DataRow(1, 0, DisplayName = "No")]
+    [DataRow(0, 1, DisplayName = "Yes")]
+    public async Task AReportNamedAsAProgramAsksBeforeItOpens(int answer, int opened)
+    {
+        ReportHarness harness = Example();
+        ReportPanelViewModel panel = harness.OpenPipeline();
+        string target = Path.Combine(_root, "Pipeline.cmd");
+        harness.Dialogs.Path = target;
+        harness.Dialogs.Answer = answer;
+
+        await panel.SaveCommand.ExecuteAsync(null);
+
+        WindowQuestion asked = harness.Dialogs.Questions.Single();
+        Assert.AreEqual(("Open a Program?", VersionTexts.OpenProgramQuestion(target)), (asked.Caption, asked.Text));
+        Assert.HasCount(opened, harness.Dialogs.Opened);
+        Assert.IsTrue(File.Exists(target));
+        CollectionAssert.AreEqual(new[] { "Saved the pipeline report to Pipeline.cmd." }, harness.Desk.Notices);
     }
 
     // Cancel in the picker leaves the panel as it was; Cancel in the panel

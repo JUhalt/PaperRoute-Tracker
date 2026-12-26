@@ -39,6 +39,12 @@ internal static class TargetSurfaceCatalog
                 return new BoardView { DataContext = shell.Board };
             }),
 
+        // == Board, the empty library's welcome (#436) ==
+        new TargetSurface("Page/Board", null, typeof(BoardView), _ => Board.WelcomeSurfaces.Board())
+        {
+            State = "welcome",
+        },
+
         // == Board, Move to File Drawer (#423, build 8, FILING): Page/Board/MoveToFileDrawer ==
         // The Board over the example with the filing panel open on its first
         // Pipeline card and a reason typed (board design BD6).
@@ -282,6 +288,11 @@ internal static class TargetSurfaceCatalog
         new TargetSurface("Stage/LookUpFacts", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.LookUpFactsSurfaces.Search) { State = "search", Height = 840 },
         new TargetSurface("Stage/LookUpFacts", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.LookUpFactsSurfaces.Review) { State = "review", Height = Journals.LookUpFactsSurfaces.ReviewHeight },
 
+        // (build 7, ASSISTBASE) Read Author Instructions in the Journals page's detail panel: before the start and its review; and Before Sending, the step every panel of the AI assistant has, as this one shows it.
+        new TargetSurface("Stage/AuthorInstructions", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.AuthorInstructionsSurfaces.Before) { State = "before", Height = 840 },
+        new TargetSurface("Stage/AuthorInstructions", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.AuthorInstructionsSurfaces.Review) { State = "review", Height = Journals.AuthorInstructionsSurfaces.ReviewHeight },
+        new TargetSurface("Stage/BeforeSending", ExampleLibrary, typeof(Desktop.Journals.JournalsView), Journals.AuthorInstructionsSurfaces.Asking) { State = "asking", Height = 840 },
+
         // (build 15, LIBORCID) The ORCID public-profile import beside the selected author in the Library's Authors & Affiliations: before the start, and its review.
         new TargetSurface("Stage/OrcidImport", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), Library.OrcidSurfaces.Before) { State = "before", Height = 840 },
         new TargetSurface("Stage/OrcidImport", ExampleLibrary, typeof(PaperRoute.Desktop.Library.LibraryView), Library.OrcidSurfaces.Review) { State = "review", Height = 840 },
@@ -444,6 +455,16 @@ internal static class TargetSurfaceCatalog
         {
             State = "rail-working-offline",
             Width = Shell.Rail.RailSurfaces.Width,
+        },
+
+        // == The example library's window (#435): Window/ExampleLibrary ==
+        // The whole main window over the example as start-up dresses it: its
+        // banner, with Return to My Library, above the rail, the Board and
+        // the notice strip.
+        new TargetSurface("Window/ExampleLibrary", ExampleLibrary, typeof(Grid), Shell.ExampleWindowSurfaces.Content)
+        {
+            Width = Shell.ExampleWindowSurfaces.Width,
+            Height = Shell.ExampleWindowSurfaces.Height,
         },
 
         // == Modal/DeleteManuscript (#423) ==

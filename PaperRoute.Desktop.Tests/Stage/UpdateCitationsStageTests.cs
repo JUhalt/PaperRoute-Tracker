@@ -291,7 +291,7 @@ public sealed class UpdateCitationsStageTests : KeyStoreDoubleTests
         [
             (new HttpRequestException("No such host is known."), Reach),
             (new HttpRequestException("OpenAlex answered with HTTP 403.", null, HttpStatusCode.Forbidden),
-                "ORCID or OpenAlex refused the request. If you added a key, check it in Settings > Preferences > Online services. Nothing was changed."),
+                "ORCID or OpenAlex refused the request. If you added a key, check it in Settings > Online services. Nothing was changed."),
             (new HttpRequestException("ORCID answered with HTTP 503.", null, HttpStatusCode.ServiceUnavailable),
                 "ORCID or OpenAlex had a problem on its side (HTTP 503). Try again later. Nothing was changed."),
             (new TaskCanceledException("The request was canceled.", new TimeoutException()), "ORCID or OpenAlex didn't answer in time. Try again later. Nothing was changed."),
@@ -299,7 +299,7 @@ public sealed class UpdateCitationsStageTests : KeyStoreDoubleTests
             (new InvalidOperationException("ORCID sent an answer PaperRoute couldn't read. Try again later."), "ORCID sent an answer PaperRoute couldn't read. Try again later. Nothing was changed."),
             (new InvalidOperationException("ORCID did not find a public record for that iD."), "ORCID did not find a public record for that iD. Nothing was changed."),
             (new OnlineServiceBusyException("OpenAlex", TimeSpan.FromSeconds(30), dailyAllowanceUsed: false),
-                "OpenAlex is busy and asked PaperRoute to wait about 30 seconds. A free OpenAlex key, added in Settings > Preferences > Online services, raises the allowance. Nothing was changed."),
+                "OpenAlex is busy and asked PaperRoute to wait about 30 seconds. A free OpenAlex key, added in Settings > Online services, raises the allowance. Nothing was changed."),
         ];
 
         foreach ((Exception failure, string line) in cases)
@@ -345,7 +345,7 @@ public sealed class UpdateCitationsStageTests : KeyStoreDoubleTests
         flow.WaitFor(() => flow.Machine.Step == StageStep.Input, "Work offline did not stop the run.");
         Assert.AreEqual("The update was stopped. Nothing was changed.", flow.Machine.StatusLine);
         Assert.AreEqual(
-            "Work offline is on, so PaperRoute didn't go online. To use Your citations (ORCID and OpenAlex), turn off Work offline in Settings > Preferences > Online services.",
+            "Work offline is on, so PaperRoute didn't go online. To use Your citations (ORCID and OpenAlex), turn off Work offline in Settings > Online services.",
             flow.Machine.BlockReason);
         Assert.IsFalse(flow.Machine.RunCommand.CanExecute(null), "Look Up is on while Work offline is.");
         flow.Source.Release();
@@ -477,9 +477,9 @@ public sealed class UpdateCitationsStageTests : KeyStoreDoubleTests
             (handler => handler.Orcid = _ => CitationsHandler.Json("{\"works\":7}"), "ORCID sent an answer PaperRoute couldn't read. Try again later. Nothing was changed."),
             (handler => handler.Orcid = _ => CitationsHandler.Json("{}", HttpStatusCode.NotFound), "ORCID did not find a public record for that iD. Nothing was changed."),
             (handler => handler.OpenAlex = _ => CitationsHandler.Json("{}", HttpStatusCode.Forbidden),
-                "ORCID or OpenAlex refused the request. If you added a key, check it in Settings > Preferences > Online services. Nothing was changed."),
+                "ORCID or OpenAlex refused the request. If you added a key, check it in Settings > Online services. Nothing was changed."),
             (handler => handler.OpenAlex = _ => CitationsHandler.Json("{\"retryAfter\": 12}", HttpStatusCode.TooManyRequests),
-                "OpenAlex is busy and asked PaperRoute to wait about 12 seconds. A free OpenAlex key, added in Settings > Preferences > Online services, raises the allowance. Nothing was changed."),
+                "OpenAlex is busy and asked PaperRoute to wait about 12 seconds. A free OpenAlex key, added in Settings > Online services, raises the allowance. Nothing was changed."),
             (handler => handler.Orcid = _ => throw new HttpRequestException("No such host is known."), Reach),
         ];
 

@@ -75,7 +75,7 @@ public sealed class PublicationCheckModelTests
 
         session.Settings.OnlineServices.WorkOffline = true;
         Assert.IsTrue(await harness.Navigator.Services.Online.SaveSettingsAsync());
-        Assert.AreEqual("Work offline is on, so PaperRoute didn't go online. To use Publication check, turn off Work offline in Settings > Preferences > Online services.", row.WhyOff);
+        Assert.AreEqual("Work offline is on, so PaperRoute didn't go online. To use Publication check, turn off Work offline in Settings > Online services.", row.WhyOff);
         Assert.IsFalse(row.Command.CanExecute(null));
         row.Command.Execute(null);
         Assert.IsFalse(harness.Page.Stage.IsOpen, "The panel opened while the check may not go online.");
@@ -87,7 +87,7 @@ public sealed class PublicationCheckModelTests
         Assert.IsTrue(row.Command.CanExecute(null), row.WhyOff);
         session.Settings.OnlineServices.TurnedOff.Add(OnlineServiceCatalog.PublicationCheck);
         Assert.IsTrue(await harness.Navigator.Services.Online.SaveSettingsAsync());
-        Assert.AreEqual("Publication check is turned off in Settings > Preferences > Online services, so PaperRoute didn't go online.", row.WhyOff);
+        Assert.AreEqual("Publication check is turned off in Settings > Online services, so PaperRoute didn't go online.", row.WhyOff);
 
         using MemorySession readOnly = Library();
         readOnly.IsReadOnly = true;

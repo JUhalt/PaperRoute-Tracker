@@ -18,10 +18,10 @@ namespace PaperRoute.Desktop.Tests.Startup.MidSession;
 // "--recovery-check" (#421, build 6, LOADFAIL; start-up design RC1): its
 // arguments, its records, and its steps run headless over a folder of its
 // own in the temporary folder, with the core's own recovery service over
-// that folder and a recording relauncher. The switch itself, run from the
-// published program, is a hands-on check on each real system; no test here
-// starts a copy, and none touches a person's library, settings or Documents
-// folder.
+// that folder and a recording relauncher. The switch itself runs from the
+// packed program in build.yml's jobs on each system (PackedRecoveryTests);
+// no test here starts a copy, and none touches a person's library, settings
+// or Documents folder.
 // Limits of headless: HeadlessLimits.md
 [TestClass]
 public sealed class RecoveryCheckTests : StorageCheckedTests

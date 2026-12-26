@@ -1,5 +1,7 @@
 using Avalonia.Headless;
+using ManuscriptPipeline;
 using ManuscriptPipeline.Services;
+using PaperRoute.Desktop.Platform;
 
 // One headless session has one dispatcher thread, and the storage guard is process-wide.
 [assembly: DoNotParallelize]
@@ -39,6 +41,9 @@ public sealed class AssemblySetup
         Directory.CreateDirectory(root);
         s_storageRoot = root;
         StorageEnvironment.RootOverride = root;
+
+        // The core's sentences name the Settings page, as in the app.
+        PlatformServices.SettingsPath = DesktopPlatform.SettingsPath;
 
         // The transitions' watch, before any window is made (Easing; #473).
         Easing.Start();

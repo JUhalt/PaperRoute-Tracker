@@ -120,8 +120,9 @@ public sealed partial class JournalsViewModel
 
     private void ReadLookUpFacts()
     {
-        // The journal left the library (a restore): its panel goes, unsaid.
-        if (Stage.IsOpen && Selected() is null)
+        // The journal left the library (a restore): its panel goes, unsaid. A
+        // new journal, not in it yet, may be reading its author instructions.
+        if (Stage.IsOpen && !IsDetailOpen)
         {
             Stage.Abandon();
         }
@@ -132,6 +133,7 @@ public sealed partial class JournalsViewModel
         }
 
         LookUpFactsCommand.NotifyCanExecuteChanged();
+        ReadReadInstructions();
     }
 
     private void OnOnlineChanged(object? sender, EventArgs e) => ReadLookUpFacts();
