@@ -99,22 +99,25 @@ public partial class NoticeStripView : Border
     }
 
     // The same result a second time changes no text, so the line has nothing
-    // to say; the window's voice says it (#442).
+    // to say; the window's voice says it (#442). A line about to be said says
+    // it itself: a second save within the minute puts the first one's words
+    // back after "Saving your library..." and then gives the same words.
     private void OnGivenAgain(object? sender, EventArgs e)
     {
-        if (_strip is { Status.Length: > 0 } strip)
+        if (!NoticeText.IsSettling && _strip is { Status.Length: > 0 } strip)
         {
             WindowVoice.For(this)?.Say(strip.Status);
         }
     }
 
     // A notice that comes is a new element, of which a screen reader is told
-    // nothing: a page that stayed because of unsaved changes said not why.
+    // nothing: a page that stayed because of unsaved changes said not why. The
+    // next percent of a download is not said.
     private void SayNotices(NotifyCollectionChangedEventArgs e)
     {
         if (e.Action == NotifyCollectionChangedAction.Add && WindowVoice.For(this) is { SaysLines: true } voice)
         {
-            foreach (StandingNotice notice in e.NewItems?.OfType<StandingNotice>() ?? [])
+            foreach (StandingNotice notice in e.NewItems?.OfType<StandingNotice>().Where(notice => !notice.IsNextStep) ?? [])
             {
                 voice.Say(notice.Text, notice.Kind == NoticeKind.Info ? AutomationLiveSetting.Polite : AutomationLiveSetting.Assertive);
             }

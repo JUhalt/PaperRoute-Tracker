@@ -154,13 +154,16 @@ public partial class App : Application
         Shared.SpinnerNames.Register();
         Shared.HeldEnter.Register();
         LinuxScreenReader.Register();
-        Shared.ChosenValue.Register();
     }
 
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            // Here and not in Initialize: the names in the tests' checked-in
+            // trees are every system's.
+            Shared.ChosenValue.Register();
+
             // A Windows contrast theme, at start and whenever it changes
             // (d1 5.2). The window's activation reads it again, for a switch
             // between two contrast themes that Avalonia might not report.

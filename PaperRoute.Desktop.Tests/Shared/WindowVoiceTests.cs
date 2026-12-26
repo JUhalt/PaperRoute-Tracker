@@ -18,6 +18,7 @@ using PaperRoute.Desktop.Tests.Styles;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels.Journals;
 using PaperRoute.ViewModels.ManuscriptPage;
+using PaperRoute.ViewModels.Notices;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Settings;
 using PaperRoute.ViewModels.Shell;
@@ -193,12 +194,13 @@ public sealed partial class WindowVoiceTests : StorageCheckedTests
 
     // Three results in a moment: a reader is told of the last one, once, and
     // not of an older text with it. The same result again changes nothing on
-    // the line, and the voice says it.
+    // the line, and the voice says it. A second save within the minute gives
+    // the same words twice in a moment, and they are said once.
     [TestMethod]
     public void OnlyTheLastStatusIsSaid()
     {
         using DiskLibrarySession session = OpenExample();
-        (string[] status, string[] again, string shown) = Headless.Run(() =>
+        (string[] status, string[] again, string shown, string saves) = Headless.Run(() =>
         {
             using BoardWindow board = BoardWindow.Show(session);
             var line = (StatusLine)NoticeStripViewTests.StatusLine(board.Window);
@@ -219,12 +221,40 @@ public sealed partial class WindowVoiceTests : StorageCheckedTests
             BoardWindow.WaitFor(() => told.Count > 0, s_limit);
             interactions.Notice("Saved locally");
             BoardWindow.WaitFor(() => heard.Count > 0, s_limit);
-            return (told.ToArray(), heard.ToArray(), text);
+            (string[] first, string[] second) = (told.ToArray(), heard.ToArray());
+            interactions.Notice("Saving...");
+            interactions.Notice("Saved locally");
+            interactions.Notice("Saved locally");
+            BoardWindow.WaitFor(() => told.Count > first.Length, s_limit);
+            return (first, second, text, $"the line {told.Count - first.Length}, the voice {heard.Count - second.Length}");
         });
 
         Assert.AreEqual("Saved locally", shown, "The line shows each result at once.");
         CollectionAssert.AreEqual(new[] { "Saved locally" }, status, string.Join(" | ", status));
         CollectionAssert.AreEqual(new[] { "Saved locally" }, again, string.Join(" | ", again));
+        Assert.AreEqual("the line 1, the voice 0", saves, "The second save is said once.");
+    }
+
+    // A notice is said as it comes, and a download's next percent is not.
+    [TestMethod]
+    public void ANoticeIsSaidAndItsNextStepIsNot()
+    {
+        using DiskLibrarySession session = OpenExample();
+        string[] said = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            List<string> heard = Listen(Voice(board.Window));
+            var interactions = (IInteractions)board.Shell;
+            foreach ((string text, bool next) in new[] { ("Downloading... 0%", false), ("Downloading... 1%", true), ("Restarting...", false) })
+            {
+                interactions.Show(new StandingNotice("Update", text, NoticeKind.Info, []) { IsNextStep = next });
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            return heard.ToArray();
+        });
+
+        CollectionAssert.AreEqual(new[] { "Downloading... 0%", "Restarting..." }, said, string.Join(" | ", said));
     }
 
     // Each page says its name as it opens, a manuscript its title, and again
@@ -356,7 +386,9 @@ public sealed partial class WindowVoiceTests : StorageCheckedTests
     }
 
     // On Linux a drop-down list's name carries its value and tells of each
-    // change; a list without a choice, and every list elsewhere, keeps its name.
+    // change; a list without a choice, and every list elsewhere, keeps its
+    // name. The app asks for it as it starts, so that the names other tests
+    // read are the same on every system.
     [TestMethod]
     public void ADropDownListNamesItsValueOnLinux()
     {
@@ -379,7 +411,7 @@ public sealed partial class WindowVoiceTests : StorageCheckedTests
         Assert.AreEqual("Decision", none);
         Assert.AreEqual("Decision, Rejected", first);
         CollectionAssert.AreEqual(new[] { "Decision, Revision" }, told, string.Join(" | ", told));
-        Assert.AreEqual(OperatingSystem.IsLinux() ? "Decision, Rejected" : "Decision", elsewhere);
+        Assert.AreEqual("Decision", elsewhere);
     }
 
     // The names an element's peer tells a reader of, blank ones left out.

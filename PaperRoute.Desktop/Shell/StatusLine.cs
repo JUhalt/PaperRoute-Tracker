@@ -18,6 +18,9 @@ public sealed class StatusLine : TextBlock
 
     private readonly UiThreadDebouncer _settled = new(Dispatcher.UIThread);
 
+    // Whether a change waits to be said.
+    public bool IsSettling { get; private set; }
+
     protected override Type StyleKeyOverride => typeof(TextBlock);
 
     protected override AutomationPeer OnCreateAutomationPeer() => new StatusLineAutomationPeer(this);
@@ -28,13 +31,19 @@ public sealed class StatusLine : TextBlock
         base.OnPropertyChanged(change);
         if (change.Property == TextProperty && ControlAutomationPeer.FromElement(this) is StatusLineAutomationPeer peer)
         {
-            _settled.Restart(Settles, peer.SayIt);
+            IsSettling = true;
+            _settled.Restart(Settles, () =>
+            {
+                IsSettling = false;
+                peer.SayIt();
+            });
         }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _settled.Stop();
+        IsSettling = false;
         base.OnDetachedFromVisualTree(e);
     }
 }
