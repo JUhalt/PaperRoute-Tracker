@@ -10,7 +10,8 @@ namespace PaperRoute.Desktop.Styles;
 //   - FromPlatform, which in the app only AppTheme calls (AppThemeTests
 //     checks it),
 //     reads Avalonia's PlatformColorValues.ContrastPreference
-//     (r2 4.1) and Windows' system colours, and reads both again when Avalonia
+//     (r2 4.1) and Windows' system colours, or off Windows the system's
+//     Light or Dark from the same report, and reads both again when Avalonia
 //     raises ColorValuesChanged or the app calls Refresh (the window's
 //     activation, for a switch between two contrast themes that Avalonia
 //     might not report: not checked on a real Windows contrast theme);
@@ -39,15 +40,25 @@ public sealed class ContrastPreference
 
     public SystemContrastColors Colors { get; private set; }
 
-    // The running platform's preference. The system colours are read only
+    // The running platform's preference. The contrast colours are read only
     // while a contrast theme is on; otherwise they keep the fallback set,
     // which nothing shows.
-    public static ContrastPreference FromPlatform(IPlatformSettings? settings)
+    public static ContrastPreference FromPlatform(IPlatformSettings? settings) => FromPlatform(settings, OperatingSystem.IsWindows());
+
+    // The same for a named system, so that a test can take the path of a
+    // system other than the one it runs on. The contrast preference and the
+    // system's Light or Dark come from one report, and SystemContrastColors.
+    // ReadFor gives the set: Windows' own colours on Windows, elsewhere a
+    // fixed set by Light or Dark (a Mac's Increase contrast; Linux reports
+    // no contrast).
+    public static ContrastPreference FromPlatform(IPlatformSettings? settings, bool isWindows)
     {
         var preference = new ContrastPreference(() =>
         {
-            bool high = settings?.GetColorValues().ContrastPreference == ColorContrastPreference.High;
-            return (high, high ? SystemContrastColors.Read() : SystemContrastColors.Fallback);
+            PlatformColorValues? values = settings?.GetColorValues();
+            bool high = values?.ContrastPreference == ColorContrastPreference.High;
+            bool dark = values?.ThemeVariant == PlatformThemeVariant.Dark;
+            return (high, high ? SystemContrastColors.ReadFor(isWindows, dark) : SystemContrastColors.Fallback);
         });
         if (settings is not null)
         {

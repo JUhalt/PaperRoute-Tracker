@@ -9,8 +9,11 @@ namespace PaperRoute.Desktop.Styles;
 //
 // Read() asks Windows (user32!GetSysColor) on Windows, and off Windows gives a
 // fixed black-on-white set until the Linux theme question is looked at (d1
-// 5.2). Hc1, NightSky, Hcblack and Desert are Windows' four contrast themes,
-// fixed for tests and pictures: their values were read from the theme files
+// 5.2). ReadFor() is what a contrast theme that is on shows: Read() on
+// Windows, and off Windows Hcblack in Dark and that fixed set in Light (a
+// Mac's Increase contrast). Hc1, NightSky, Hcblack and Desert are Windows'
+// four contrast themes, fixed for tests and pictures: their values were read
+// from the theme files
 // (hc1.theme, hc2.theme, hcblack.theme and hcwhite.theme in Windows'
 // "Ease of Access Themes" folder, section [Control Panel\Colors], on
 // 2026-11-27), and R2_TheContrastSetsAreWindowsOwn compares them with those
@@ -97,6 +100,28 @@ public readonly record struct SystemContrastColors(
             Highlight: FromColorRef(NativeMethods.GetSysColor(ColorHighlight)),
             HighlightText: FromColorRef(NativeMethods.GetSysColor(ColorHighlightText)),
             HotTrack: FromColorRef(NativeMethods.GetSysColor(ColorHotLight)));
+    }
+
+    // The colours of a contrast theme that is on (macOS design, MC7). On
+    // Windows, Windows' own, as Read gives them: its contrast theme decides
+    // them, whatever its Light or Dark. Elsewhere a fixed set by the system's
+    // Light or Dark: Hcblack in Dark, the fallback in Light. Off Windows only
+    // a Mac reports a contrast theme (its "Increase contrast", which Avalonia
+    // reports with the system's variant); Linux reports none. That a Mac
+    // takes these sets is that design's question 3, answered on 2026-12-04:
+    // the contrast themes in both, confirmed once the maintainer has seen two
+    // pictures from a real Mac. Keeping the normal Light and Dark instead
+    // would be a change in ContrastPreference.FromPlatform (no contrast
+    // theme off Windows), not here: AppTheme shows a contrast variant for
+    // any set while a contrast theme is on.
+    public static SystemContrastColors ReadFor(bool isWindows, bool isDark)
+    {
+        if (isWindows)
+        {
+            return Read();
+        }
+
+        return isDark ? Hcblack : Fallback;
     }
 
     // A COLORREF is 0x00BBGGRR: red in the low byte (GetRValue, GetGValue,
