@@ -19,6 +19,7 @@ Fixes after v1.1.0. They are published together with v1.2.
 - **A search on the Board of a large library shows its cards sooner** ([#634](https://github.com/JUhalt/PaperRoute-Tracker/issues/634)). A card keeps the dots of its route and only changes their colors, where it made each of them again.
 - **In an open list, the row under the pointer** takes PaperRoute's own color, as in its menus ([#507](https://github.com/JUhalt/PaperRoute-Tracker/issues/507)).
 - **A screen reader says less that you did not ask for** ([#629](https://github.com/JUhalt/PaperRoute-Tracker/issues/629)). Opening a manuscript says its name, no longer also the journal it is linked to. An arrow key in the side bar says a page once, followed by its key. On a Mac, VoiceOver is given the place of each tab, as in "2 of 3".
+- **With VoiceOver on a Mac, Space on a check box or a choice** keeps the keyboard on it ([#629](https://github.com/JUhalt/PaperRoute-Tracker/issues/629)). Before, a page's first change could send the keyboard to Back, where the next Space asked about leaving the page.
 
 ## [1.1.0] - 2026-12-27
 
