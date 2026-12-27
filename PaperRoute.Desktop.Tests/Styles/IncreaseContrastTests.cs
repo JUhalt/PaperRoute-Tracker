@@ -8,8 +8,10 @@ using PaperRoute.Desktop.Styles;
 namespace PaperRoute.Desktop.Tests.Styles;
 
 // A contrast appearance off Windows (macOS design, build 24, MC7). Avalonia
-// reports a Mac's "Increase contrast" as a high contrast preference together
-// with the system's Light or Dark (Avalonia.Native's NativePlatformSettings);
+// can report a Mac's "Increase contrast" as a high contrast preference
+// together with the system's Light or Dark (Avalonia.Native's
+// NativePlatformSettings). On a real Mac (macOS 26.7.3) it reported Light or
+// Dark rightly and no contrast, so the app asks macOS itself as well;
 // Windows reports its contrast themes with their own six colours; Linux
 // reports no contrast. Off Windows the set is Hcblack in Dark and the
 // fallback in Light, as that design's question 3 was answered on 2026-12-04:
@@ -135,6 +137,54 @@ public sealed class IncreaseContrastTests
         }
     }
 
+    // What the real Mac did (pull request 547): Avalonia reports Dark and no
+    // contrast while Increase contrast is on, and raises nothing when it is
+    // turned on or off. The Mac's own answer turns the contrast set on, in
+    // the system's Light or Dark, and it is asked again when the app
+    // refreshes (the window's activation) and at every report.
+    [TestMethod]
+    public void AMacsOwnAnswerCountsWhenAvaloniaReportsNoContrast()
+    {
+        bool? increaseContrast = true;
+        var mac = new FakePlatformSettings(PlatformThemeVariant.Dark, ColorContrastPreference.NoPreference);
+        ContrastPreference preference = ContrastPreference.FromPlatform(mac.Settings, isWindows: false, () => increaseContrast);
+        int changes = 0;
+        preference.Changed += (_, _) => changes++;
+        Assert.IsTrue(preference.IsHigh, "Increase contrast is on, though Avalonia reports none.");
+        Assert.AreEqual(SystemContrastColors.Hcblack, preference.Colors, "Increase contrast in Dark did not give Hcblack.");
+
+        mac.Change(PlatformThemeVariant.Light, ColorContrastPreference.NoPreference);
+        Assert.IsTrue(preference.IsHigh, "The switch to Light turned the contrast set off.");
+        Assert.AreEqual(SystemContrastColors.Fallback, preference.Colors, "The switch to Light did not pick the fallback set.");
+        Assert.AreEqual(1, changes, "The switch to Light is one change.");
+
+        increaseContrast = false;
+        preference.Refresh();
+        Assert.IsFalse(preference.IsHigh, "Increase contrast went off, and the window's activation did not see it.");
+        Assert.AreEqual(2, changes, "Increase contrast going off is one change.");
+
+        increaseContrast = true;
+        preference.Refresh();
+        Assert.IsTrue(preference.IsHigh, "Increase contrast came on, and the window's activation did not see it.");
+        Assert.AreEqual(3, changes, "Increase contrast coming on is one change.");
+
+        // A Mac that could not be asked leaves Avalonia's report to decide.
+        increaseContrast = null;
+        preference.Refresh();
+        Assert.IsFalse(preference.IsHigh, "No answer from macOS is not a contrast theme.");
+        mac.Change(PlatformThemeVariant.Dark, ColorContrastPreference.High);
+        Assert.IsTrue(preference.IsHigh, "Avalonia's own report still counts.");
+    }
+
+    // The reader itself: on a Mac macOS must answer (on or off, whatever this
+    // Mac has set); elsewhere nothing is asked and there is no answer.
+    [TestMethod]
+    public void MacOSAnswersOnAMacAndNothingIsAskedElsewhere()
+    {
+        bool? answer = MacIncreaseContrast.Read();
+        Assert.AreEqual(OperatingSystem.IsMacOS(), answer.HasValue, $"Increase contrast read as {answer?.ToString() ?? "no answer"}.");
+    }
+
     // The person's own Light or Dark and the system's differ. As with a
     // Windows contrast theme, the system's contrast appearance decides what
     // is shown while it is on (AppTheme's rule), and the person's choice is
@@ -207,6 +257,15 @@ public sealed class IncreaseContrastTests
             findings,
             "Found:" + Environment.NewLine + string.Join(Environment.NewLine, findings));
         CollectionAssert.AreEqual(new[] { "Styles/ContrastPreference.cs: reads Windows' contrast colours" }, allowed);
+    }
+
+    // The same for a Mac's own answer.
+    [TestMethod]
+    public void TheOwnerCheckFindsASecondReaderOfAMacsAnswer()
+    {
+        (List<string> findings, _) = ThemeOwnership.Scan([("Shell/NoticeStrip.cs", "bool? on = MacIncreaseContrast.Read();\r\n")]);
+
+        CollectionAssert.AreEqual(new[] { "Shell/NoticeStrip.cs:1: reads a Mac's Increase contrast: bool? on = MacIncreaseContrast.Read();" }, findings);
     }
 
     // A platform that reports what a test tells it, and raises Avalonia's

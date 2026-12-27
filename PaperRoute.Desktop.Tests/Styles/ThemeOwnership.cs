@@ -32,6 +32,9 @@ internal static partial class ThemeOwnership
         // Windows' own system colours and contrast flag, and ReadFor, which
         // reads them on Windows and gives a fixed set elsewhere.
         new("reads Windows' contrast colours", WindowsContrastPattern(), ["Styles/SystemContrastColors.cs", "Styles/ContrastPreference.cs"]),
+
+        // A Mac's own answer about Increase contrast, and its one reader.
+        new("reads a Mac's Increase contrast", MacContrastPattern(), ["Styles/MacIncreaseContrast.cs", "Styles/ContrastPreference.cs"]),
     ];
 
     public static string SourceRoot => Path.Combine(AppContext.BaseDirectory, "Source");
@@ -113,6 +116,9 @@ internal static partial class ThemeOwnership
 
     [GeneratedRegex(@"\bSystemContrastColors\.Read(For)?\s*\(|\bGetSysColor\b|\bSPI_GETHIGHCONTRAST\b")]
     private static partial Regex WindowsContrastPattern();
+
+    [GeneratedRegex(@"\bMacIncreaseContrast\.Read\b|\baccessibilityDisplayShouldIncreaseContrast\b")]
+    private static partial Regex MacContrastPattern();
 
     [GeneratedRegex(@"<!--.*?-->", RegexOptions.Singleline)]
     private static partial Regex XmlCommentPattern();
