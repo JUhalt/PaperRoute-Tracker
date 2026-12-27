@@ -42,7 +42,9 @@ A line by the buttons says what the last one did, or why it could not.
 
 **On Windows**, PaperRoute follows the contrast themes (**Settings > Accessibility > Contrast themes** in Windows). While one is on, PaperRoute uses the theme's colors in place of its own Light or Dark, and stages and tags are told apart by their words and outlines, not by color. Turn a theme on or off, or change to another, while PaperRoute is open: there is no need to restart it. Your choice under **Appearance** comes back when the theme goes off.
 
-**On a Mac and on Linux**, PaperRoute keeps its own colors in this version. On a Mac, **Increase contrast** changes only what macOS draws itself, such as the title bar. The high contrast setting of a Linux desktop changes nothing in PaperRoute. Choose **Light** or **Dark** under **Appearance**, whichever you read best.
+**On a Mac**, turn on **Increase contrast** (**System Settings > Accessibility > Display**) and PaperRoute shows its high contrast colors, dark in Dark and light in Light. If you chose **Light** or **Dark** under **Appearance**, your choice decides which. After you turn **Increase contrast** on or off, the change shows when you go back to the PaperRoute window.
+
+**On Linux**, PaperRoute keeps its own colors, and the high contrast setting of the desktop changes nothing in it. Choose **Light** or **Dark** under **Appearance**, whichever you read best.
 
 **Text size** differs too, and PaperRoute has no text size of its own:
 
