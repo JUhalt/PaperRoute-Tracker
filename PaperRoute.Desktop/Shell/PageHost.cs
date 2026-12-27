@@ -307,6 +307,16 @@ public sealed class PageHost : Panel
         }
     }
 
+    // Whether a control belongs to a page that is out of sight. What changes
+    // there is part of the page when it is shown, not news: opening a second
+    // manuscript said "Linked to ... in the Journal Library" too (#629).
+    public static bool IsOutOfSight(Visual control)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        Visual? view = control.GetSelfAndVisualAncestors().FirstOrDefault(part => part.GetVisualParent() is PageHost);
+        return view is { IsVisible: false };
+    }
+
     private static bool Within(Control view, object? element) =>
         element is Visual visual && (ReferenceEquals(view, visual) || view.IsVisualAncestorOf(visual));
 

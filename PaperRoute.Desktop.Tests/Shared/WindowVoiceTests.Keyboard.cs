@@ -18,6 +18,7 @@ using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels.Board.CardActions;
 using PaperRoute.ViewModels.Errors;
 using PaperRoute.ViewModels.ManuscriptPage;
+using PaperRoute.ViewModels.ManuscriptPage.Overview;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
 using PaperRoute.ViewModels.Startup;
@@ -154,6 +155,35 @@ public sealed partial class WindowVoiceTests
         Assert.AreEqual(string.Empty, atOnce, "Said with the control the keyboard moved to.");
         Assert.AreEqual($"Manuscript: {paper.Title}, Assertive", later);
         Assert.AreEqual("Library, Polite", stayed);
+    }
+
+    // Opening a second manuscript said which journal it is linked to as well:
+    // the line changes while the page is out of sight, and is part of the page.
+    // A link cleared on the page is news, and its line says so itself.
+    [TestMethod]
+    public void ASecondManuscriptSaysItsNameAlone()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript[] papers = LinkedToTwoJournals(session);
+        (string[] said, string line, string[] cleared) = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            Go(board, PageKey.Manuscript, papers[0].Id);
+            Go(board, PageKey.Library);
+            WindowVoice voice = Voice(board.Window);
+            List<string> heard = Listen(voice);
+            Go(board, PageKey.Manuscript, papers[1].Id);
+            (string[] opened, string shown) = (heard.ToArray(), LinkLineOf(board.Window));
+            heard.Clear();
+            List<string> changes = Listen(LinkLine(board.Window));
+            Id<Button>(board.Window, "Manuscript.ClearJournalLink").Command!.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            return (opened, shown, AutomationProperties.GetLiveSetting(LinkLine(board.Window)) == AutomationLiveSetting.Off ? heard.ToArray() : changes.ToArray());
+        });
+
+        Assert.AreEqual($"Linked to {papers[1].TargetJournal} in the Journal Library", line);
+        CollectionAssert.AreEqual(new[] { "Manuscript: " + papers[1].Title }, said, string.Join(" | ", said));
+        CollectionAssert.AreEqual(new[] { OverviewSection.NotLinked }, cleared, string.Join(" | ", cleared));
     }
 
     // An arrow key in a closed list says the new value once; a key that changes

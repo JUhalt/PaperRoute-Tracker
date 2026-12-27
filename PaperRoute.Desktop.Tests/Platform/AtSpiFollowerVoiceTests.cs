@@ -86,6 +86,28 @@ public sealed class AtSpiFollowerVoiceTests : StorageCheckedTests
         Same([$"1 'Manuscript: {paper.Title}'"], opened);
     }
 
+    // The page's lines take the second manuscript's words before the page is
+    // shown: they are the page, and only its name is news (#629).
+    [TestMethod]
+    public void OrcaHearsASecondManuscriptsNameAlone()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript[] papers = Shared.WindowVoiceTests.LinkedToTwoJournals(session);
+        (string[] heard, string line) = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            using var orca = new Orca(board.Window);
+            Go(board, PageKey.Manuscript, papers[0].Id);
+            Go(board, PageKey.Library);
+            orca.Heard(1);
+            Go(board, PageKey.Manuscript, papers[1].Id);
+            return (orca.Heard(1), Shared.WindowVoiceTests.LinkLineOf(board.Window));
+        });
+
+        Assert.AreEqual($"Linked to {papers[1].TargetJournal} in the Journal Library", line);
+        Same([$"1 'Manuscript: {papers[1].Title}'"], heard);
+    }
+
     // The line says the first refusal itself and the voice the next ones, at
     // once each time. A line that changes with the voice asked for the same
     // words is one thing said.

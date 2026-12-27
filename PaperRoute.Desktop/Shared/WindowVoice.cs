@@ -177,7 +177,7 @@ public sealed class WindowVoice : Control
             WindowsReader.IsAboutToHear(line);
         }
 
-        if (line.IsVisible)
+        if (line.IsVisible && !PageHost.IsOutOfSight(line))
         {
             voice.Changed(line);
         }
