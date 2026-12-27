@@ -507,7 +507,7 @@ Offering Stable releases on the Preview channel ([#158](https://github.com/JUhal
 
 Milestone: **[v1.1 — macOS and Linux](https://github.com/JUhalt/PaperRoute-Tracker/milestone/15)**
 
-PaperRoute v1.1.0 was released on December 26, 2026 with the code of the v1.1.0-rc.1 release candidate and one change after it, the logo in the side bar ([PR #633](https://github.com/JUhalt/PaperRoute-Tracker/pull/633)). The maintainer chose a short certification for it: the checks that could lose someone's work ran before the release, and the rest of [the checklist](ManualCertification/v1.1-Certification-Checklist.md) runs after it, with what it finds mended in 1.1.1.
+PaperRoute v1.1.0 was released on December 27, 2026 with the code of the v1.1.0-rc.1 release candidate and two changes after it, where a hint shows ([#638](https://github.com/JUhalt/PaperRoute-Tracker/issues/638)) and the logo in the side bar ([PR #633](https://github.com/JUhalt/PaperRoute-Tracker/pull/633)). The maintainer chose a short certification for it: the checks that could lose someone's work ran before the release, and the rest of [the checklist](ManualCertification/v1.1-Certification-Checklist.md) runs after it, with what it finds mended in 1.1.1.
 
 PaperRoute on Linux and macOS, alongside Windows, with everything 1.0 does and the same library on each. To run on all three, the interface is rebuilt on Avalonia, with the models, services, storage, migrations, and tests carried over; the fewer, calmer surfaces pass goes with the rebuilt interface; and Velopack packages it on three platforms. The migration is decided and planned there, not before 1.0, and 1.0.x on WinForms stays the Stable line until the Avalonia build replaces it.
 

@@ -139,6 +139,7 @@ public partial class App : Application
     // and Settings, then macOS's items, with nothing named Avalonia.
     public override void Initialize()
     {
+        Shell.HintPlacement.Install();
         Name = ProductInfo.ProductName;
         Shell.AppMenu.Give(this, OperatingSystem.IsMacOS(), () => Shell.AppMenu.ShellOf((ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow));
         AvaloniaXamlLoader.Load(this);
