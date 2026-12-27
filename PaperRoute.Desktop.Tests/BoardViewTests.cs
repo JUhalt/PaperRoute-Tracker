@@ -1198,6 +1198,12 @@ internal sealed class BoardWindow : IDisposable
 
     public void Click(Control control)
     {
+        if (AutomationProperties.GetAutomationId(control) == "Rail.Help")
+        {
+            Help.HelpClickTrace.Click(this, (Button)control);
+            return;
+        }
+
         Point centre = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window)
             ?? throw new AssertFailedException($"{control} is not in the window.");
         Window.MouseMove(centre, RawInputModifiers.None);

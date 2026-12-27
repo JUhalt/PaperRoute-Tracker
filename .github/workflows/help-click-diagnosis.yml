@@ -1,0 +1,46 @@
+name: Help click diagnosis
+
+# Diagnosis only, on this branch, never merged: a click on the rail's Help was
+# lost twice on the Intel Mac runner. Packs and publishes nothing.
+on:
+  push:
+    branches:
+      - diag/help-click
+
+permissions:
+  contents: read
+
+jobs:
+  hunt:
+    name: Hunt ${{ matrix.copy }}
+    runs-on: macos-26-intel
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [full-1, full-2, full-3, full-4, loop]
+    env:
+      HELPCLICK_DIR: ${{ github.workspace }}/helpclick
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - run: mkdir -p "$HELPCLICK_DIR"
+      - run: dotnet build PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj -nologo -v q
+      - name: The whole interface test run
+        if: startsWith(matrix.copy, 'full')
+        shell: pwsh
+        run: ./.github/scripts/Invoke-RowTests.ps1 -Project PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj -Rid osx-x64
+      - name: The tests that click Help, for 50 minutes
+        if: matrix.copy == 'loop'
+        run: |
+          end=$(( $(date +%s) + 3000 )); n=0
+          while [ $(date +%s) -lt $end ]; do
+            n=$((n+1))
+            dotnet test PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj --no-build -nologo -v q --filter "FullyQualifiedName~RailHelpOpensAndCloses|FullyQualifiedName~EveryRailPageOpensItsPage|FullyQualifiedName~RailLookWindowTests|FullyQualifiedName~FocusRuleTests" > loop.txt 2>&1 || grep -E "^ *Failed " loop.txt || true
+          done
+          echo "rounds: $n"
+      - name: The clicks that were lost
+        if: always()
+        run: cat "$HELPCLICK_DIR"/*.txt 2>/dev/null || echo "no click on Help was lost"
