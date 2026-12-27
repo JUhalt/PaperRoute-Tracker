@@ -459,6 +459,9 @@ public sealed class StyleFamilyTests
             var card = new Border { Width = 120, Height = 40, Classes = { "card", "interactive" } };
             var window = new Window { Width = 400, Height = 300, Content = new StackPanel { Children = { button, chip, rail, card } } };
             window.Show();
+
+            // A window takes its theme as it is made, and nothing eases until that is done (AppTheme.ThemeChangingClass).
+            Dispatcher.UIThread.RunJobs();
             try
             {
                 string Durations() => string.Join(", ",

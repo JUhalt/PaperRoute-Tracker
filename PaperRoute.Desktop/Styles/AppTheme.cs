@@ -45,6 +45,10 @@ public sealed class AppTheme
     // The class Contrast.axaml's selectors require of the top level.
     public const string ContrastClass = "contrast";
 
+    // The class a top level carries while its theme changes, under which
+    // Contrast.axaml lets nothing ease.
+    public const string ThemeChangingClass = "theme-changing";
+
     private static readonly ConditionalWeakTable<Application, AppTheme> s_themes = new();
 
     private readonly Application _application;
@@ -52,11 +56,20 @@ public sealed class AppTheme
     private ContrastPreference? _contrast;
 
     // Every top level (a window, a popup's root) carries ContrastClass while
-    // it shows a contrast variant: the application's, or one of its own.
+    // it shows a contrast variant: the application's, or one of its own. And
+    // ThemeChangingClass from here, before its parts take the new colours,
+    // until they have them: a desktop can report Dark after the window is
+    // built, and a fill that eased from Light would show it in the first
+    // frame (#553).
     static AppTheme()
     {
         TopLevel.ActualThemeVariantProperty.Changed.AddClassHandler<TopLevel>(
-            (topLevel, _) => topLevel.Classes.Set(ContrastClass, ContrastTheme.IsContrast(topLevel.ActualThemeVariant)));
+            (topLevel, _) =>
+            {
+                topLevel.Classes.Set(ContrastClass, ContrastTheme.IsContrast(topLevel.ActualThemeVariant));
+                topLevel.Classes.Set(ThemeChangingClass, true);
+                Dispatcher.UIThread.Post(() => topLevel.Classes.Set(ThemeChangingClass, false));
+            });
     }
 
     private AppTheme(Application application)
