@@ -29,7 +29,7 @@ namespace PaperRoute.Desktop.Tests.Styles;
 // motion, as it held there: a setter left from a contrast theme holds a brush
 // of the right variant, which identity alone cannot see.
 [TestClass]
-public sealed class WholeWindowThemeTests
+public sealed partial class WholeWindowThemeTests
 {
     private static readonly Dictionary<Type, AvaloniaProperty[]> s_brushProperties = [];
 
