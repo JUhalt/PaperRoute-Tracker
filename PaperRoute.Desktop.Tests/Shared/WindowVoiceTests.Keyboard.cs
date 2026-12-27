@@ -201,6 +201,65 @@ public sealed partial class WindowVoiceTests
             said);
     }
 
+    // An arrow step that opens no page (its page shows already, or the page
+    // left asks and stays) silences no later page: the next one is said.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void APageIsSaidAfterAnArrowStepThatOpenedNone(bool refused)
+    {
+        using DiskLibrarySession session = OpenExample();
+        Guid paper = Editable(session).Id;
+        (string on, int asked, string page, string[] said) = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            var answers = new LeaveAnswers();
+            if (refused)
+            {
+                Go(board, PageKey.Manuscript, paper);
+                ((ManuscriptEditorViewModel)board.Shell.CurrentPage).PageInteractions = answers;
+                Id<TextBox>(board.Window, "Manuscript.Title").Text = "A title not saved";
+                Id<Control>(board.Window, "Rail.Library").Focus(NavigationMethod.Tab);
+            }
+            else
+            {
+                Go(board, PageKey.Library);
+                Id<Control>(board.Window, "Rail.Board").Focus(NavigationMethod.Tab);
+            }
+
+            List<string> heard = Listen(Voice(board.Window));
+            string before = board.Shell.CurrentPage.Title;
+            board.Press(Key.Down);
+            Dispatcher.UIThread.RunJobs();
+            Assert.AreEqual(before, board.Shell.CurrentPage.Title, "The arrow step opened a page.");
+            string item = ControlAutomationPeer.CreatePeerForElement((Control)board.Focused()!).GetName();
+            int asked = answers.Asked;
+
+            answers.Answer = SaveChoice.No;
+            heard.Clear();
+            Go(board, PageKey.Deadlines);
+            return (item, asked, board.Shell.CurrentPage.Title, heard.ToArray());
+        });
+
+        Assert.AreEqual(refused ? "Journals" : "Library", on);
+        Assert.AreEqual(refused ? 1 : 0, asked, "questions on leaving");
+        CollectionAssert.AreEqual(new[] { page }, said);
+    }
+
+    // The question on leaving with unsaved changes, answered by the test.
+    private sealed class LeaveAnswers : IPageInteractions
+    {
+        public int Asked { get; private set; }
+
+        public SaveChoice Answer { get; set; } = SaveChoice.Cancel;
+
+        public Task<SaveChoice> AskToSaveAsync(string title, string hint)
+        {
+            Asked++;
+            return Task.FromResult(Answer);
+        }
+    }
+
     // Opening a second manuscript said which journal it is linked to as well:
     // the line changes while the page is out of sight, and is part of the page.
     // A link cleared on the page is news, and its line says so itself.

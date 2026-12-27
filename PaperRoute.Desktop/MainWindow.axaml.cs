@@ -9,6 +9,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 using PaperRoute.Desktop.Shared;
 using PaperRoute.Desktop.Shell;
 using PaperRoute.ViewModels;
@@ -468,10 +469,10 @@ public partial class MainWindow : Window
     // moves to its item first, so it stays on the rail (shell design 3.1 row
     // 9). Today the six pages are radio buttons in one panel, which the arrows
     // move along, checking each (ContainerControl.ProcessArrowKey).
-    private void OnRailPagesKeyDown(object? sender, KeyEventArgs e)
+    private async void OnRailPagesKeyDown(object? sender, KeyEventArgs e)
     {
-        int step = RailStep(e.Key, e.KeyModifiers);
-        if (step == 0 || e.Source is not Visual source)
+        int move = RailStep(e.Key, e.KeyModifiers);
+        if (move == 0 || e.Source is not Visual source)
         {
             return;
         }
@@ -483,15 +484,36 @@ public partial class MainWindow : Window
             return;
         }
 
-        RadioButton next = items[(at + step + items.Count) % items.Count];
+        RadioButton next = items[(at + move + items.Count) % items.Count];
         next.Focus(NavigationMethod.Directional);
-        if (next.Command is { } open && open.CanExecute(next.CommandParameter))
+        e.Handled = true;
+        if (next.Command is not { } open || !open.CanExecute(next.CommandParameter))
         {
-            PageHost.NamesThePage = next;
-            open.Execute(next.CommandParameter);
+            return;
         }
 
-        e.Handled = true;
+        // For this step alone: one that opens no page, because the page shows
+        // already or the page left refuses, must not leave the next page
+        // that opens unsaid (#629).
+        PageHost.NamesThePage = next;
+        try
+        {
+            if (open is IAsyncRelayCommand step)
+            {
+                await step.ExecuteAsync(next.CommandParameter);
+            }
+            else
+            {
+                open.Execute(next.CommandParameter);
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(PageHost.NamesThePage, next))
+            {
+                PageHost.NamesThePage = null;
+            }
+        }
     }
 
     // The move along the rail an arrow key makes: -1 back, 1 on, 0 none.
