@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -22,7 +23,10 @@ namespace PaperRoute.Desktop.Shell;
 // A second move, or a later one, is the person's own (VoiceOver's own keys) and
 // stays; so does any move while Control and Option are held, VoiceOver's own
 // keys, and any move away from a button: from Discard to Save, the keyboard put
-// back on Discard would throw the changes away with the next Space.
+// back on Discard would throw the changes away with the next Space. A check box
+// or a choice, which Avalonia also makes from its button, is no such button:
+// the next Space only changes it back, and without this the keyboard went from
+// Corresponding author to Back with the page's first change (2026-12-27).
 // On macOS only: no other system's reader moves the keyboard so.
 //
 // One for each window, as KeyboardReturn is.
@@ -96,7 +100,7 @@ public sealed class ReaderKeyboard
 
         bool byAReader = e.NavigationMethod == NavigationMethod.Unspecified && IsByAReader();
         if (byAReader && _since is { } since && Environment.TickCount64 - since <= Within.TotalMilliseconds
-            && _own is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } own and not Button
+            && _own is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } own and (not Button or ToggleButton)
             && !ReferenceEquals(own, source) && ReferenceEquals(TopLevel.GetTopLevel(own), _window))
         {
             _since = null;

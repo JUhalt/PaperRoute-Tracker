@@ -1,6 +1,7 @@
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -170,6 +171,73 @@ public sealed class KeyboardStaysInThePageTests : StorageCheckedTests
             "Shift: Manuscript.Title, bar True, 0 selected\n" +
             "from Discard: True",
             string.Join('\n', found));
+    }
+
+    // Space on a check box or a choice, as the page's first change too, keeps
+    // the keyboard on it when VoiceOver goes elsewhere as the bar comes (heard
+    // on a Mac on 2026-12-27: Corresponding author, and the keyboard was on
+    // Back, where the next Space asked about leaving the page).
+    [TestMethod]
+    public void TheKeyboardComesBackToACheckBoxAndAChoice()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = session.Manuscripts.First(manuscript => manuscript.Location == ManuscriptLocation.Pipeline
+            && manuscript.Authors.Any(author => author.IsCorrespondingAuthor));
+        int row = paper.Authors.FindIndex(author => author.IsCorrespondingAuthor);
+
+        List<string> found = Headless.Run(() =>
+        {
+            var rows = new List<string>();
+            using (PageWindow window = PageWindow.Show(session, paper.Id))
+            {
+                ReaderKeyboard.Of(window.Window).Within = TimeSpan.FromMinutes(1);
+                window.ClickTab("Authors");
+                Button edit = window.View.GetVisualDescendants().OfType<Button>()
+                    .Where(button => button.Name == "EditButton" && button.IsEffectivelyVisible).ElementAt(row);
+                edit.Focus(NavigationMethod.Tab);
+                window.Press(Key.Enter);
+                Press(window, window.Part<CheckBox>("CorrespondingBox"), rows);
+            }
+
+            using (PageWindow window = PageWindow.Show(session, paper.Id))
+            {
+                ReaderKeyboard.Of(window.Window).Within = TimeSpan.FromMinutes(1);
+                window.ClickTab("Versions");
+                PressButton(window, "AddVersion");
+                Press(window, window.Part<RadioButton>("LinkedChoice"), rows);
+            }
+
+            return rows;
+        });
+
+        Assert.AreEqual(
+            "before: Manuscript.Authors.Corresponding, bar False, True\n" +
+            "Space: Manuscript.Authors.Corresponding, bar True, False\n" +
+            "the reader's move: Manuscript.Authors.Corresponding, bar True, False\n" +
+            "Space again: Manuscript.Authors.Corresponding, bar False, True\n" +
+            "before: Manuscript.Versions.Linked, bar False, False\n" +
+            "Space: Manuscript.Versions.Linked, bar True, True\n" +
+            "the reader's move: Manuscript.Versions.Linked, bar True, True\n" +
+            "Space again: Manuscript.Versions.Linked, bar True, True",
+            string.Join('\n', found));
+
+        static void Press(PageWindow window, ToggleButton box, List<string> rows)
+        {
+            box.Focus(NavigationMethod.Tab);
+            Dispatcher.UIThread.RunJobs();
+            Say("before");
+            window.Press(Key.Space);
+            Say("Space");
+            ReaderMovesTo(window.Part<Button>("BackLink"));
+            Say("the reader's move");
+            if (box.IsFocused)
+            {
+                window.Press(Key.Space);
+                Say("Space again");
+            }
+
+            void Say(string step) => rows.Add($"{step}: {Place(window)}, {box.IsChecked}");
+        }
     }
 
     // No to the question leaves the page. While the question closes nothing in
