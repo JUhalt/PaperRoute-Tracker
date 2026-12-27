@@ -41,6 +41,20 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+  <!-- The logo of the ground it stands on (#507): on a dark one its navy parts are a light blue. A contrast theme takes the one of the variant it inherits (ContrastTheme). -->
+  <Styles.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <Bitmap x:Key="RailLogoImage">/Assets/PaperRoute.png</Bitmap>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <Bitmap x:Key="RailLogoImage">/Assets/PaperRoute-dark.png</Bitmap>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Styles.Resources>
+
   <Style Selector="Border.rail-column">
     <Setter Property="Width" Value="208" />
     <Setter Property="Background" Value="{DynamicResource HeaderBackgroundBrush}" />

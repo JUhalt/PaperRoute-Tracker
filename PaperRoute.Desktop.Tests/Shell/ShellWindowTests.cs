@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
@@ -6,6 +7,9 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Data;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PaperRoute.Desktop.Shell;
@@ -81,6 +85,60 @@ public sealed class ShellWindowTests : StorageCheckedTests
             using BoardWindow board = BoardWindow.Show(session);
             return Avalonia.Media.RenderOptions.GetBitmapInterpolationMode(Find<Image>(board.Window, "RailLogo")) == Avalonia.Media.Imaging.BitmapInterpolationMode.MediumQuality;
         }));
+    }
+
+    // The logo in every theme, the window staying open as the theme changes
+    // (#507): its darkest large part, the tenth darkest percent of its solid
+    // pixels, at 3:1 or more on the rail's ground; Light, and a contrast
+    // theme with a light ground, show the original file.
+    [TestMethod]
+    public void TheLogoStandsOutFromTheRailInEveryTheme()
+    {
+        using DiskLibrarySession session = OpenSession();
+        List<string> findings = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            uint[] original = LogoPixels(new Bitmap(AssetLoader.Open(new Uri("avares://PaperRoute.Desktop/Assets/PaperRoute.png"))));
+            using BoardWindow board = BoardWindow.Show(session);
+            foreach (ThemeCase themeCase in ThemeCase.All)
+            {
+                themeCase.Apply(Application.Current!);
+                Color ground = ((ISolidColorBrush)Find<Border>(board.Window, "Rail").Background!).Color;
+                uint[] pixels = LogoPixels((Bitmap)Find<Image>(board.Window, "RailLogo").Source!);
+                Color[] solid = [.. pixels.Where(pixel => pixel >> 24 > 200).Select(Color.FromUInt32).OrderBy(color => Contrast.ContrastRatio(color, Colors.Black))];
+                double ratio = Contrast.ContrastRatio(solid[solid.Length / 10], ground);
+                if (ratio < 3)
+                {
+                    found.Add($"{themeCase}: {solid[solid.Length / 10]} on {ground}, {ratio:0.00}:1.");
+                }
+
+                bool light = Contrast.ContrastRatio(ground, Colors.Black) > Contrast.ContrastRatio(ground, Colors.White);
+                if (pixels.AsSpan().SequenceEqual(original) != light)
+                {
+                    found.Add($"{themeCase}: the {(light ? "dark ground's" : "original")} logo on {ground}.");
+                }
+            }
+
+            return found;
+        });
+        Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
+    }
+
+    private static uint[] LogoPixels(Bitmap logo)
+    {
+        var pixels = new uint[logo.PixelSize.Width * logo.PixelSize.Height];
+        using var copy = new WriteableBitmap(logo.PixelSize, logo.Dpi, PixelFormat.Bgra8888, AlphaFormat.Unpremul);
+        using ILockedFramebuffer frame = copy.Lock();
+        logo.CopyPixels(frame);
+        for (int row = 0; row < logo.PixelSize.Height; row++)
+        {
+            for (int column = 0; column < logo.PixelSize.Width; column++)
+            {
+                pixels[(row * logo.PixelSize.Width) + column] = (uint)Marshal.ReadInt32(frame.Address, (row * frame.RowBytes) + (column * 4));
+            }
+        }
+
+        return pixels;
     }
 
     // Was APressOnAnotherRailItemDoesNothing (d1 1.2), the trial's stub.

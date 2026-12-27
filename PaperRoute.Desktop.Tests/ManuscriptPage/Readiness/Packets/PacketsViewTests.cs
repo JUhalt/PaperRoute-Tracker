@@ -786,6 +786,62 @@ public sealed partial class PacketsViewTests : StorageCheckedTests
         Assert.IsEmpty(Changed(before, FileState(_root)));
     }
 
+    // In 1.0 the fifth file of a packet sat half under the list's own
+    // horizontal scroll bar (issue 334). Here the list is as tall as its
+    // files and has no bar of its own, and the last row comes whole into view.
+    [TestMethod]
+    public void TheLastOfAPacketsFilesIsShownWhole()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = PacketsSurfaces.WithPacket(session);
+        string[] problems = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            using PageWindow window = Show(session, paper, ThemeVariant.Dark, 960, 680);
+            window.Page.Copy.Edit(working =>
+            {
+                List<SubmissionPacketFile> files = working.SubmissionPackets[0].Files;
+                while (files.Count < 8)
+                {
+                    files.Add(new SubmissionPacketFile { Label = $"File {files.Count + 1}, with a long label that says what it shows and which paragraph of the instructions to authors asks for it" });
+                }
+            });
+            window.Settle();
+            ListBox list = window.Part<ListBox>("PacketFileListBox");
+            Assert.AreEqual(8, list.ItemCount);
+            list.BringIntoView();
+            window.Settle();
+            list.ScrollIntoView(7);
+            window.Settle();
+            var last = (ListBoxItem)list.ContainerFromIndex(7)!;
+            last.BringIntoView();
+            window.Settle();
+            foreach (ScrollViewer scroller in list.GetVisualDescendants().OfType<ScrollViewer>().Take(1).Concat(list.GetVisualAncestors().OfType<ScrollViewer>()))
+            {
+                double top = last.TranslatePoint(default, scroller)!.Value.Y;
+                if (top < -0.5 || top + last.Bounds.Height > scroller.Viewport.Height + 0.5)
+                {
+                    found.Add($"The last row is at {top:0.#} to {top + last.Bounds.Height:0.#} of {scroller.Viewport.Height:0.#}.");
+                }
+
+                if (scroller.Extent.Width > scroller.Viewport.Width + 0.5)
+                {
+                    found.Add($"A scroller around the rows scrolls sideways: {scroller.Extent.Width:0.#} of {scroller.Viewport.Width:0.#}.");
+                }
+            }
+
+            ScrollViewer own = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+            if (own.Extent.Height > own.Viewport.Height + 0.5)
+            {
+                found.Add($"The list hides rows: {own.Extent.Height:0.#} of {own.Viewport.Height:0.#}.");
+            }
+
+            return found.ToArray();
+        });
+
+        Assert.IsEmpty(problems, string.Join(" ", problems));
+    }
+
     // At the window's first size and its smallest: the rows wrap inside
     // their lists, and an editor opened by keyboard shows its first field
     // (and its buttons, where there is room) and, once Save stops on it, its

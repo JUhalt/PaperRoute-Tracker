@@ -51,7 +51,7 @@
              the rail's first Tab stop as today's (Form1.Shell.vb:196-208); collapsed, it sits under the logo. -->
         <Grid Margin="0,0,0,18" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto">
           <Image x:Name="RailLogo" Classes="rail-logo" Width="30" Height="30" VerticalAlignment="Center" RenderOptions.BitmapInterpolationMode="MediumQuality"
-                 Source="/Assets/PaperRoute.png"
+                 Source="{DynamicResource RailLogoImage}"
                  ToolTip.Tip="Double-click for About PaperRoute"
                  PointerPressed="OnBrandPressed"
                  AutomationProperties.Name="PaperRoute logo. Double-click for About PaperRoute." />

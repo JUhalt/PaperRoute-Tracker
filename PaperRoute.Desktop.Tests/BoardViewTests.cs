@@ -121,6 +121,21 @@ public sealed class BoardViewTests : StorageCheckedTests
         Assert.AreEqual("Enter: box 3, view model 3, open False/False, renders 2", steps[5], "Enter closes the list, and the Board renders once.");
     }
 
+    [TestMethod]
+    public void ClearLinesUpWithTheStageAndSortBoxes()
+    {
+        using DiskLibrarySession session = OpenExample();
+        string places = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            var boxes = new Control[] { board.Find<ComboBox>("StageFilter"), board.Find<ComboBox>("BoardSort"), board.Find<Button>("ClearFilters") };
+            return string.Join("; ", boxes.Select(box => FormattableString.Invariant($"{box.TranslatePoint(default, board.Window)!.Value.Y:0.##} to {box.TranslatePoint(new Point(0, box.Bounds.Height), board.Window)!.Value.Y:0.##}")).Distinct());
+        });
+
+        // 1.0's Clear hung 5 px below the two boxes (issue 334).
+        Assert.DoesNotContain(";", places, "The stage box, the sort box and Clear are not on one line: " + places);
+    }
+
     // The other half of the finding, on a plain ComboBox with nothing of the
     // trial's: Esc closes the list on the opening choice, forgetting the item
     // the arrows reached. Today's Windows list keeps that item (r1 2.3, 4.3),

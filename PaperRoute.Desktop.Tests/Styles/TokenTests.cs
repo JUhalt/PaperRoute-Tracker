@@ -59,6 +59,10 @@ public sealed partial class TokenTests
         known.UnionWith(themed["Light"]);
         known.UnionWith(ThemeTokens.DerivedKeys);
 
+        // The rail's logo, a picture and no token: Rail.axaml holds one for
+        // each ground (ShellWindowTests.TheLogoStandsOutFromTheRailInEveryTheme).
+        known.Add("RailLogoImage");
+
         var unknown = new List<string>();
         foreach (string file in TokenFile.AllAxamlFiles())
         {
