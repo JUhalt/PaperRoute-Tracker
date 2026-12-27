@@ -1,4 +1,4 @@
-using System.Windows.Input;
+﻿using System.Windows.Input;
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
@@ -7,7 +7,10 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.Desktop.Shell;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Session;
@@ -83,9 +86,17 @@ public partial class MainWindow : Window
         PointerReleasedEvent.AddClassHandler<MainWindow>((window, e) => window.HoldWhileTheLibraryIsBusy(e), RoutingStrategies.Tunnel);
         PointerWheelChangedEvent.AddClassHandler<MainWindow>((window, e) => window.HoldWhileTheLibraryIsBusy(e), RoutingStrategies.Tunnel);
 
-        // One property for both kinds of box. A class handler runs before the
-        // box's binding hands the new text on.
-        TextBox.TextProperty.Changed.AddClassHandler<Control>((box, _) => HoldTextWhileTheLibraryIsBusy(box));
+        // What an input holds, whichever kind it is. A class handler runs
+        // before the input's binding hands the new value on.
+        AvaloniaProperty[] held =
+        [
+            TextBox.TextProperty, ToggleButton.IsCheckedProperty, NumericUpDown.ValueProperty, CalendarDatePicker.SelectedDateProperty,
+            SelectingItemsControl.SelectedItemProperty, SelectingItemsControl.SelectedIndexProperty,
+        ];
+        foreach (AvaloniaProperty property in held)
+        {
+            property.Changed.AddClassHandler<Control>(HoldInputWhileTheLibraryIsBusy);
+        }
     }
 
     public MainWindow()
@@ -340,34 +351,84 @@ public partial class MainWindow : Window
         }
     }
 
-    // Text that a dictation or accessibility tool sets in a box comes by no
-    // key (IValueProvider.SetValue of the box's peer), so the events above
-    // never see it (#636). While the window is held the box takes its text
-    // from its page again at once: a tool's text is refused as a typed letter
-    // is, and text that the page itself set stays, being the same.
-    private static void HoldTextWhileTheLibraryIsBusy(Control box)
+    // What a dictation or accessibility tool sets in a text box, a check box,
+    // a choice, a number box, a date box or a drop-down list comes by no key
+    // and no click (the providers of the input's peer), so the events above
+    // never see it (#636). While the window is held the input takes its value
+    // from its page again at once: a tool's value is refused as a typed letter
+    // is, and a value that the page itself set stays, being the same.
+    private static void HoldInputWhileTheLibraryIsBusy(Control input, AvaloniaPropertyChangedEventArgs change)
     {
-        if (s_puttingTextBack
-            || box is not (TextBox or AutoCompleteBox)
-            || TopLevel.GetTopLevel(box) is not MainWindow { LibraryIsBusy: true })
+        if (s_puttingBack
+            || input is not (TextBox or AutoCompleteBox or ToggleButton or NumericUpDown or CalendarDatePicker or ComboBox)
+            || TopLevel.GetTopLevel(input) is not MainWindow { LibraryIsBusy: true }
+            || LostItsRow(input, change))
         {
             return;
         }
 
-        s_puttingTextBack = true;
+        s_puttingBack = true;
         try
         {
-            BindingOperations.GetBindingExpressionBase(box, TextBox.TextProperty)?.UpdateTarget();
+            switch (input)
+            {
+                // The text field inside a number or a date box has no page of
+                // its own: the box writes it, and knows what it says.
+                case TextBox { TemplatedParent: NumericUpDown number }:
+                    input.SetCurrentValue(TextBox.TextProperty, number.Text);
+                    break;
+                case TextBox { TemplatedParent: TypedDateBox date }:
+                    input.SetCurrentValue(TextBox.TextProperty, date.KeptText);
+                    break;
+                case ComboBox list:
+                    int refused = list.SelectedIndex;
+                    BindingOperations.GetBindingExpressionBase(list, change.Property)?.UpdateTarget();
+                    if (list.SelectedIndex != refused)
+                    {
+                        Dispatcher.UIThread.Post(() => ForgetRow(list, refused), DispatcherPriority.Send);
+                    }
+
+                    break;
+                default:
+                    BindingOperations.GetBindingExpressionBase(input, change.Property)?.UpdateTarget();
+                    break;
+            }
         }
         finally
         {
-            s_puttingTextBack = false;
+            s_puttingBack = false;
         }
     }
 
-    // True while a box takes its page's text again, which changes the text too.
-    private static bool s_puttingTextBack;
+    // A list that takes its old row again while it still tells of the new one
+    // goes on believing that it has the new one: it shows that row's words,
+    // and the same row chosen later is told to nobody. Once it has finished,
+    // it is given the refused row, which it tells nobody of either, and then
+    // its own, which puts its words and its marks right.
+    private static void ForgetRow(ComboBox list, int refused)
+    {
+        s_puttingBack = true;
+        try
+        {
+            int kept = list.SelectedIndex;
+            list.SelectedIndex = refused;
+            list.SelectedIndex = kept;
+        }
+        finally
+        {
+            s_puttingBack = false;
+        }
+    }
 
+    // Whether a drop-down list chooses nothing because its page took the
+    // chosen row away, as it does for a moment while it fills the list anew:
+    // no tool did that, and the page is told of it as ever.
+    private static bool LostItsRow(Control input, AvaloniaPropertyChangedEventArgs change) =>
+        input is ComboBox { SelectedIndex: < 0 } list
+        && !(change.OldValue is int row ? row < list.ItemCount : list.Items.Contains(change.OldValue));
+
+    // True while an input takes its page's value again, a change too.
+    private static bool s_puttingBack;
     // The shell's dialogs open windows this window owns (WindowDialogs); a
     // shell this window no longer shows gets its dialogs back to none.
     private void GiveDialogs(ShellViewModel? shell)
@@ -408,10 +469,10 @@ public partial class MainWindow : Window
     // moves to its item first, so it stays on the rail (shell design 3.1 row
     // 9). Today the six pages are radio buttons in one panel, which the arrows
     // move along, checking each (ContainerControl.ProcessArrowKey).
-    private void OnRailPagesKeyDown(object? sender, KeyEventArgs e)
+    private async void OnRailPagesKeyDown(object? sender, KeyEventArgs e)
     {
-        int step = RailStep(e.Key, e.KeyModifiers);
-        if (step == 0 || e.Source is not Visual source)
+        int move = RailStep(e.Key, e.KeyModifiers);
+        if (move == 0 || e.Source is not Visual source)
         {
             return;
         }
@@ -423,14 +484,36 @@ public partial class MainWindow : Window
             return;
         }
 
-        RadioButton next = items[(at + step + items.Count) % items.Count];
+        RadioButton next = items[(at + move + items.Count) % items.Count];
         next.Focus(NavigationMethod.Directional);
-        if (next.Command is { } open && open.CanExecute(next.CommandParameter))
+        e.Handled = true;
+        if (next.Command is not { } open || !open.CanExecute(next.CommandParameter))
         {
-            open.Execute(next.CommandParameter);
+            return;
         }
 
-        e.Handled = true;
+        // For this step alone: one that opens no page, because the page shows
+        // already or the page left refuses, must not leave the next page
+        // that opens unsaid (#629).
+        PageHost.NamesThePage = next;
+        try
+        {
+            if (open is IAsyncRelayCommand step)
+            {
+                await step.ExecuteAsync(next.CommandParameter);
+            }
+            else
+            {
+                open.Execute(next.CommandParameter);
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(PageHost.NamesThePage, next))
+            {
+                PageHost.NamesThePage = null;
+            }
+        }
     }
 
     // The move along the rail an arrow key makes: -1 back, 1 on, 0 none.

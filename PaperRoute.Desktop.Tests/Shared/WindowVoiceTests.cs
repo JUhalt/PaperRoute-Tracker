@@ -465,6 +465,14 @@ public sealed partial class WindowVoiceTests : StorageCheckedTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    internal static Manuscript[] LinkedToTwoJournals(DiskLibrarySession session) =>
+        [.. session.Manuscripts.Where(manuscript => manuscript.Location == ManuscriptLocation.Pipeline && manuscript.TargetJournalId is not null).DistinctBy(manuscript => manuscript.TargetJournalId).Take(2)];
+
+    internal static string LinkLineOf(Window window) => LinkLine(window).Text ?? string.Empty;
+
+    private static TextBlock LinkLine(Window window) =>
+        window.GetVisualDescendants().OfType<TextBlock>().First(line => line.Name == "LinkLine" && line.IsEffectivelyVisible);
+
     private static Manuscript Editable(DiskLibrarySession session) =>
         session.Manuscripts.First(manuscript => manuscript.Location == ManuscriptLocation.Pipeline && manuscript.CurrentStage is PaperStage.Idea or PaperStage.Draft);
 

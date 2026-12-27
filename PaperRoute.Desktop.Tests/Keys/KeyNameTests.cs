@@ -162,7 +162,7 @@ public sealed class KeyNameTests
         }
 
         shell.DeadlinesItem.Count = 2;
-        Assert.AreEqual("Deadlines (" + names.Page(4) + "), 2 due", shell.DeadlinesItem.HelpText);
+        Assert.AreEqual(names.Page(4) + ", 2 due", shell.DeadlinesItem.HelpText);
         Assert.IsEmpty(found, string.Join(Environment.NewLine, found));
     }
 

@@ -136,7 +136,7 @@ public sealed class RailLookWindowTests : StorageCheckedTests
             {
                 "pill shown True (3), dot shown False",
                 "pill shown False (3), dot shown True in WarningBrush",
-                "Deadlines (Ctrl+4), 3 due",
+                "Ctrl+4, 3 due",
             },
             seen,
             string.Join(Environment.NewLine, seen));

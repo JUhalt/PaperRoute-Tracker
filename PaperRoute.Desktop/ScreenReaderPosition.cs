@@ -4,7 +4,8 @@ namespace PaperRoute.Desktop;
 // answers no PositionInSet or SizeOfSet to UI Automation (its Windows bridge,
 // AutomationNode.GetPropertyValue, has neither), so NVDA and Narrator can say
 // a position only if a text gives it. Orca and VoiceOver count an element's
-// siblings themselves, and would say it twice.
+// siblings themselves, and would say it twice; but VoiceOver was heard to say
+// no position for a tab, which is a radio button there (ShelfTabs.cs, #629).
 public static class ScreenReaderPosition
 {
     // Whether this process says positions in a text.

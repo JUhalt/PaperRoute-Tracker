@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ManuscriptPipeline.Models;
@@ -84,6 +85,28 @@ public sealed class AtSpiFollowerVoiceTests : StorageCheckedTests
         Same(["1 'Sorted ascending by Title.'"], order);
         Same(["1 'No manuscripts match \"zebra\".'"], filter);
         Same([$"1 'Manuscript: {paper.Title}'"], opened);
+    }
+
+    // The page's lines take the second manuscript's words before the page is
+    // shown: they are the page, and only its name is news (#629).
+    [TestMethod]
+    public void OrcaHearsASecondManuscriptsNameAlone()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript[] papers = Shared.WindowVoiceTests.LinkedToTwoJournals(session);
+        (string[] heard, string line) = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            using var orca = new Orca(board.Window);
+            Go(board, PageKey.Manuscript, papers[0].Id);
+            Go(board, PageKey.Library);
+            orca.Heard(1);
+            Go(board, PageKey.Manuscript, papers[1].Id);
+            return (orca.Heard(1), Shared.WindowVoiceTests.LinkLineOf(board.Window));
+        });
+
+        Assert.AreEqual($"Linked to {papers[1].TargetJournal} in the Journal Library", line);
+        Same([$"1 'Manuscript: {papers[1].Title}'"], heard);
     }
 
     // The line says the first refusal itself and the voice the next ones, at
@@ -243,6 +266,43 @@ public sealed class AtSpiFollowerVoiceTests : StorageCheckedTests
         Same(["PropertyChange accessible-name 0 'Decision, Revision' of Decision, Revision", "SelectionChanged 0 of Decision, Revision"], sent);
     }
 
+    // The card that comes to the place of one moved to the File Drawer gets the
+    // keyboard, and Orca is told so once, by its title. It was heard to say
+    // nothing then (#629): if it still does, the cause is not a missing event.
+    [TestMethod]
+    public void OrcaHearsTheNextCardOnceOneIsFiled()
+    {
+        using DiskLibrarySession session = OpenExample();
+        (string next, string[] sent) = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            using var orca = new Orca(board.Window);
+            orca.FollowKeyboard(board.Window);
+            var cards = board.Board.Shelves[0].Cards;
+            string filed = cards[0].Title;
+            string second = cards[1].Title;
+            CardView card = board.Card("PipelineShelf", filed);
+            card.Part<Button>("Title").Focus(NavigationMethod.Tab);
+            Dispatcher.UIThread.RunJobs();
+            card.OpenMoreMenu();
+            Dispatcher.UIThread.RunJobs();
+            MenuItem item = card.MoreMenu.Items.OfType<MenuItem>().Single(entry => ((string?)entry.Header)?.Contains("File Drawer", StringComparison.Ordinal) == true);
+            item.Focus(NavigationMethod.Directional);
+            board.Press(Key.Enter);
+            Assert.IsTrue(BoardWindow.WaitFor(() => card.FilingPanel is { IsKeyboardFocusWithin: true }, s_limit), "The panel did not open with the keyboard in it.");
+            orca.Heard();
+            int before = orca.Signals().Count;
+            board.Press(Key.Enter);
+            Assert.IsTrue(BoardWindow.WaitFor(() => cards.All(left => left.Title != filed), s_limit), "The card did not leave the Pipeline.");
+            Orca.LetSettle();
+            string at = ControlAutomationPeer.CreatePeerForElement((Control)board.Focused()!).GetName();
+            Assert.AreEqual(second, at);
+            return (second, orca.Signals().Skip(before).Where(signal => !signal.StartsWith("BoundsChanged", StringComparison.Ordinal)).ToArray());
+        });
+
+        Same(["StateChanged focused 1 of " + next], [.. sent.Where(signal => signal.StartsWith("StateChanged focused", StringComparison.Ordinal))]);
+    }
+
     private static void Same(string[] expected, string[] heard) =>
         CollectionAssert.AreEqual(expected, heard, string.Join(" | ", heard));
 
@@ -320,6 +380,10 @@ public sealed class AtSpiFollowerVoiceTests : StorageCheckedTests
             control.Focus(NavigationMethod.Tab);
             _follower.KeyboardWentTo(control);
         }
+
+        // Each move of the keyboard, as the class handler takes it on Linux.
+        public void FollowKeyboard(Window window) =>
+            window.AddHandler(InputElement.GotFocusEvent, (_, e) => _follower.KeyboardWentTo((Control)e.Source!), RoutingStrategies.Bubble, handledEventsToo: true);
 
         public IReadOnlyList<string> Signals() => _bus.Signals();
 

@@ -247,13 +247,13 @@ public sealed class AtSpiFollower
     }
 
     // A live line's text changed, or the line came to be shown. One that comes
-    // with its page is part of the page, not a change; a notice (a named
-    // group) is new whenever it comes. What changes before the first window is
+    // with its page, or changes while its page is out of sight, is part of the
+    // page, not a change; a notice (a named group) is new whenever it comes. What changes before the first window is
     // active is said as it stands then. The status line is said once it has
     // settled, so that no older text of it comes after a newer one (StatusLine).
     public void LiveLineChanged(Control line)
     {
-        if (!_isStarted || !_isListenedTo() || (line is TextBlock && !line.IsLoaded))
+        if (!_isStarted || !_isListenedTo() || (line is TextBlock && !line.IsLoaded) || PageHost.IsOutOfSight(line))
         {
             return;
         }
