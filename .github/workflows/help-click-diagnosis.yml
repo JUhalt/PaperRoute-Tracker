@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        copy: [full-1, full-2, full-3, full-4, loop]
+        copy: [full-1, full-2, full-3, loop]
     env:
       HELPCLICK_DIR: ${{ github.workspace }}/helpclick
     steps:
@@ -27,7 +27,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: mkdir -p "$HELPCLICK_DIR"
-      - run: dotnet build PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj -nologo -v q
+      - run: dotnet build PaperRoute.Desktop.slnx --configuration Release -nologo -v q
       - name: The whole interface test run
         if: startsWith(matrix.copy, 'full')
         shell: pwsh
@@ -38,7 +38,7 @@ jobs:
           end=$(( $(date +%s) + 3000 )); n=0
           while [ $(date +%s) -lt $end ]; do
             n=$((n+1))
-            dotnet test PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj --no-build -nologo -v q --filter "FullyQualifiedName~RailHelpOpensAndCloses|FullyQualifiedName~EveryRailPageOpensItsPage|FullyQualifiedName~RailLookWindowTests|FullyQualifiedName~FocusRuleTests" > loop.txt 2>&1 || grep -E "^ *Failed " loop.txt || true
+            dotnet test PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj --configuration Release --no-build -nologo -v q --filter "FullyQualifiedName~RailHelpOpensAndCloses|FullyQualifiedName~EveryRailPageOpensItsPage|FullyQualifiedName~RailLookWindowTests|FullyQualifiedName~FocusRuleTests" > loop.txt 2>&1 || grep -E "^ *Failed " loop.txt || true
           done
           echo "rounds: $n"
       - name: The clicks that were lost
