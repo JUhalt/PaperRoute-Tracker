@@ -132,6 +132,8 @@ A new installation looks for **Stable** versions. To get Previews, choose **Prev
 
 The files are not signed by a paid certificate, so Windows and macOS ask you to confirm the first time. The [install guide](docs/guide-v11/installing.md) has every step, and the [upgrade notes](UPGRADE_NOTES.md#moving-from-v10x-to-v11) say how 1.1 and 1.0.x share a library and what changes for you.
 
+For 1.0.x on Windows, the earlier guide has its own [Installing](docs/USER_GUIDE.md#installing) and [Uninstalling](docs/USER_GUIDE.md#uninstalling) sections.
+
 ### Portable CI build
 
 Each run of the repository's **CI** workflow keeps what it packed for each system as an artifact, for smoke testing: `PaperRoute-Setup-win-x64`, `PaperRoute-packed-linux-x64`, `PaperRoute-packed-osx-arm64-zip` and `PaperRoute-packed-osx-x64-zip`. They are packed under a test identity, not PaperRoute's own, and a developer build from source does not update itself; install a published release to test the updater.
