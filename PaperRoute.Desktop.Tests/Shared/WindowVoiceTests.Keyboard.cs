@@ -157,6 +157,50 @@ public sealed partial class WindowVoiceTests
         Assert.AreEqual("Library, Polite", stayed);
     }
 
+    // An arrow key on the navigation bar moves the keyboard to a page's item,
+    // which says the name, and opens the page: the voice says it no second
+    // time, and the item's help is its key alone. With the keyboard already
+    // there, or on another item, the page that opens is said.
+    [TestMethod]
+    public void AnArrowStepOnTheNavigationBarSaysThePageOnce()
+    {
+        using DiskLibrarySession session = OpenExample();
+        string said = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            List<string> heard = Listen(Voice(board.Window));
+            var steps = new List<string>();
+            void Step(Action move)
+            {
+                heard.Clear();
+                string before = board.Shell.CurrentPage.Title;
+                move();
+                Assert.IsTrue(BoardWindow.WaitFor(() => board.Shell.CurrentPage.Title != before, s_limit), "No other page opened.");
+                Dispatcher.UIThread.RunJobs();
+                var item = (Control)board.Focused()!;
+                steps.Add($"{board.Shell.CurrentPage.Title}, on {ControlAutomationPeer.CreatePeerForElement(item).GetName()} \"{ControlAutomationPeer.CreatePeerForElement(item).GetHelpText()}\": {string.Join(" | ", heard)}");
+            }
+
+            Id<Control>(board.Window, "Rail.Board").Focus(NavigationMethod.Tab);
+            Step(() => board.Press(Key.Down));
+            Step(() => board.Press(Key.Down));
+            Step(() => Go(board, PageKey.Library));
+            Step(() => Go(board, PageKey.Journals));
+            Step(() => board.Press(Key.Up));
+            return string.Join(Environment.NewLine, steps);
+        });
+
+        Assert.AreEqual(
+            string.Join(
+                Environment.NewLine,
+                "Library, on Library \"Ctrl+2\": ",
+                "Journals, on Journals \"Ctrl+3\": ",
+                "Library, on Journals \"Ctrl+3\": Library",
+                "Journals, on Journals \"Ctrl+3\": Journals",
+                "Library, on Library \"Ctrl+2\": "),
+            said);
+    }
+
     // Opening a second manuscript said which journal it is linked to as well:
     // the line changes while the page is out of sight, and is part of the page.
     // A link cleared on the page is news, and its line says so itself.

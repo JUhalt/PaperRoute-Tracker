@@ -427,6 +427,7 @@ public partial class MainWindow : Window
         next.Focus(NavigationMethod.Directional);
         if (next.Command is { } open && open.CanExecute(next.CommandParameter))
         {
+            PageHost.NamesThePage = next;
             open.Execute(next.CommandParameter);
         }
 

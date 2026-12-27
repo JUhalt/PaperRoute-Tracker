@@ -108,10 +108,10 @@ public sealed class RailLookModelTests : StorageCheckedTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "pill True, dot False, \"Deadlines (Ctrl+4), 3 due\"",
-                "pill False, dot True, \"Deadlines (Ctrl+4), 3 due\"",
-                "pill False, dot False, \"\"",
-                "pill True, dot False, \"Deadlines (Ctrl+4), 1 due\"",
+                "pill True, dot False, \"Ctrl+4, 3 due\"",
+                "pill False, dot True, \"Ctrl+4, 3 due\"",
+                "pill False, dot False, \"Ctrl+4\"",
+                "pill True, dot False, \"Ctrl+4, 1 due\"",
             },
             seen,
             string.Join(Environment.NewLine, seen));

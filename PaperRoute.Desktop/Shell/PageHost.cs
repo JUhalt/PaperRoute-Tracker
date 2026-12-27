@@ -68,6 +68,11 @@ public sealed class PageHost : Panel
     // popup with no placement target (none exists yet) is not among them.
     public IReadOnlyCollection<Popup>? OpenPopups { get; set; }
 
+    // The rail's item an arrow key moved the keyboard to as it opens the item's
+    // page: a screen reader says the page's name with the item. For the next
+    // switch alone.
+    public IInputElement? NamesThePage { get; set; }
+
     // Per kept view, the control that had the keyboard when it was hidden,
     // given back once when the view is shown again.
     private readonly Dictionary<Control, IInputElement> _remembered = new(ReferenceEqualityComparer.Instance);
@@ -220,7 +225,13 @@ public sealed class PageHost : Panel
         {
             // Which page opened, each time: the keyboard may stay on the rail,
             // or land on a tab that is the same for every manuscript (#442).
-            WindowVoice.For(this)?.Say(() => page.OpenedText);
+            // Not when the keyboard's own step has just said it (#629).
+            if (focused is null || !ReferenceEquals(focused, NamesThePage))
+            {
+                WindowVoice.For(this)?.Say(() => page.OpenedText);
+            }
+
+            NamesThePage = null;
             IInputElement? back = shown is not null && _remembered.Remove(shown, out IInputElement? remembered) ? remembered : null;
             if ((held || landed) && MoveTheKeyboard(shown, back, intoThePage: held, showsFocus))
             {

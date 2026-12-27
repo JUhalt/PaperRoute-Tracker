@@ -24,28 +24,28 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                   None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
                     None | name="" | help="" | id="" | tabstop=no | tab=-
                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                        RadioButton | name="Board" | help="Board (Ctrl+1)" | id="Rail.Board" | tabstop=yes | tab=2
+                        RadioButton | name="Board" | help="Ctrl+1" | id="Rail.Board" | tabstop=yes | tab=2
                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                             None | name="" | help="" | id="" | tabstop=no | tab=-
                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                 None | name="" | help="" | id="" | tabstop=no | tab=-
                               Text | name="Board" | help="" | id="" | tabstop=no | tab=-
                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                        RadioButton | name="Library" | help="Library (Ctrl+2)" | id="Rail.Library" | tabstop=no | tab=-
+                        RadioButton | name="Library" | help="Ctrl+2" | id="Rail.Library" | tabstop=no | tab=-
                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                             None | name="" | help="" | id="" | tabstop=no | tab=-
                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                 None | name="" | help="" | id="" | tabstop=no | tab=-
                               Text | name="Library" | help="" | id="" | tabstop=no | tab=-
                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                        RadioButton | name="Journals" | help="Journals (Ctrl+3)" | id="Rail.Journals" | tabstop=no | tab=-
+                        RadioButton | name="Journals" | help="Ctrl+3" | id="Rail.Journals" | tabstop=no | tab=-
                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                             None | name="" | help="" | id="" | tabstop=no | tab=-
                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                 None | name="" | help="" | id="" | tabstop=no | tab=-
                               Text | name="Journals" | help="" | id="" | tabstop=no | tab=-
                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                        RadioButton | name="Deadlines" | help="Deadlines (Ctrl+4), 60 due" | id="Rail.Deadlines" | tabstop=no | tab=-
+                        RadioButton | name="Deadlines" | help="Ctrl+4, 60 due" | id="Rail.Deadlines" | tabstop=no | tab=-
                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                             None | name="" | help="" | id="" | tabstop=no | tab=-
                               None | name="" | help="" | id="" | tabstop=no | tab=-
@@ -54,14 +54,14 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                 Text | name="60" | help="" | id="" | tabstop=no | tab=-
                               Text | name="Deadlines" | help="" | id="" | tabstop=no | tab=-
                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                        RadioButton | name="Insights" | help="Insights (Ctrl+5)" | id="Rail.Insights" | tabstop=no | tab=-
+                        RadioButton | name="Insights" | help="Ctrl+5" | id="Rail.Insights" | tabstop=no | tab=-
                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                             None | name="" | help="" | id="" | tabstop=no | tab=-
                               None | name="" | help="" | id="" | tabstop=no | tab=-
                                 None | name="" | help="" | id="" | tabstop=no | tab=-
                               Text | name="Insights" | help="" | id="" | tabstop=no | tab=-
                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                        RadioButton | name="Import & Export" | help="Import & Export (Ctrl+6)" | id="Rail.ImportExport" | tabstop=no | tab=-
+                        RadioButton | name="Import & Export" | help="Ctrl+6" | id="Rail.ImportExport" | tabstop=no | tab=-
                           None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
                             None | name="" | help="" | id="" | tabstop=no | tab=-
                               None | name="" | help="" | id="" | tabstop=no | tab=-
