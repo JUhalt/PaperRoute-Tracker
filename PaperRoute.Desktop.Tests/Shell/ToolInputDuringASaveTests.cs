@@ -113,6 +113,49 @@ public sealed class ToolInputDuringASaveTests : StorageCheckedTests
         Assert.HasCount(8, after, string.Join(Environment.NewLine, after));
     }
 
+    // The same on the page's own type list while the page itself saves (Ctrl+S):
+    // a tool's choice stayed on the page there and was counted as saved, so
+    // closing the window asked nothing.
+    [TestMethod]
+    public void NothingAToolSetIsLostWhenAPageSaveEnds()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = session.Manuscripts.First(manuscript => manuscript.Location == ManuscriptLocation.Pipeline);
+        string[] facts = Headless.Run(() =>
+        {
+            using PageWindow window = PageWindow.Show(session, paper.Id);
+            ComboBox type = window.Part<ComboBox>("TypeBox");
+            var facts = new List<string>();
+            void Fact(string when)
+            {
+                Dispatcher.UIThread.RunJobs();
+                facts.Add($"{when}: {PageWindow.Shown(type)}");
+            }
+
+            window.TypeInTitle(" (typed)");
+            Fact("before");
+            using (var work = new HeldWork(session))
+            {
+                window.Press(Key.S, RawInputModifiers.Control);
+                work.WaitUntilHeld();
+                Dispatcher.UIThread.RunJobs();
+                Assert.IsTrue(window.Board.Shell.IsWindowHeld, "The window is not held while the page saves.");
+                type.SelectedIndex = (type.SelectedIndex + 1) % type.ItemCount;
+                Fact("during");
+                work.Release();
+                window.WaitForSave();
+                window.Settle();
+            }
+
+            Fact("after");
+            facts.Add($"unsaved {window.Page.HasUnsavedWork}");
+            return facts.ToArray();
+        });
+
+        string kept = facts[0]["before: ".Length..];
+        CollectionAssert.AreEqual(new[] { facts[0], "during: " + kept, "after: " + kept, "unsaved False" }, facts, string.Join(Environment.NewLine, facts));
+    }
+
     // A list bound by its row or by its row's place is as good as new after a
     // refused choice: it shows its own row's words, tells its page nothing,
     // and the very row that was refused can be chosen after the save. A tool
