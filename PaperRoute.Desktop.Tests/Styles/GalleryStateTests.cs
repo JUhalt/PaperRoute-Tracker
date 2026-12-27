@@ -92,6 +92,12 @@ public sealed partial class GalleryStateTests
         // hover fill, or the selection under contrast; off in the muted ink.
         new("MenuItemHovered", ":selected", "PART_LayoutRoot", Border.BackgroundProperty, "HoverBackgroundBrush", "AccentBrush"),
         new("MenuItemOff", ":disabled", "PART_HeaderPresenter", ContentPresenter.ForegroundProperty, "MutedTextBrush"),
+
+        // The rows of an open drop-down list (#507): the chosen one on the
+        // app's own accent, not the system's; the selection under contrast.
+        new("ListRowChosen", ":selected", Presenter, ContentPresenter.BackgroundProperty, "AccentMutedBackgroundBrush", "AccentBrush"),
+        new("ListRowHovered", ":pointerover", Presenter, ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "AccentBrush"),
+        new("ListRowChosenHovered", ":pointerover", Presenter, ContentPresenter.BackgroundProperty, "AccentMutedBackgroundBrush", "AccentBrush"),
     ];
 
     // The token brushes a part may hold, to name the one it holds instead.
@@ -372,7 +378,7 @@ public sealed partial class GalleryStateTests
         value is ISolidColorBrush { Color: var c } ? $" (#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2})" : "";
 
     // A specimen named for its state.
-    [GeneratedRegex("(Hovered|Pressed|Focused|Off)$")]
+    [GeneratedRegex("(Hovered|Pressed|Focused|Off|Chosen)$")]
     private static partial Regex StateName();
 
     // One state specimen: its name, the pseudo-class of its state, the part
