@@ -17,6 +17,8 @@
     <AssemblyVersion>1.1.0.0</AssemblyVersion>
     <FileVersion>1.1.0.0</FileVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- .NET's profile-guided recompiling is off: it runs a new process's much-used code in a slower, counting form first, and the first searches, shelf switches and scrolls on the Board took a third to nearly twice as long again for it, with no clear gain later (#634). RuntimeSettingTests holds it, here and in the tests. -->
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
 
   <ItemGroup>
