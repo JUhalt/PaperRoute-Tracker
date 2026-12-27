@@ -69,6 +69,9 @@ public sealed class StorageStepFixtureTests
 
         Assert.IsNotNull(model, "The newer schema stops the storage step.");
         StringAssert.Contains(model.Details, "newer storage schema (10)", "The details say why.");
+        Assert.AreEqual("A newer PaperRoute wrote this library. Update PaperRoute to open it.", model.Heading, "The heading says who wrote the library, and what to do.");
+        StringAssert.Contains(model.Explanation, "Your files were not changed.", "The text says that the files are as they were.");
+        StringAssert.Contains(model.Explanation, "Install the newest PaperRoute", "The text says what to do.");
         Assert.IsFalse(model.OffersPreviousSave, "No previous save is put over a library from a newer PaperRoute.");
         Assert.IsFalse(model.OffersRestore, "No backup is put over a library from a newer PaperRoute.");
         Assert.IsFalse(model.Recovered, "Nothing was recovered.");

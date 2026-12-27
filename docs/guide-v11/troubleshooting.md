@@ -22,7 +22,7 @@ If the previous save can be read, PaperRoute often opens it by itself, with no w
 
 If the window says that another program is using a library file, nothing is damaged. Close that program, then start PaperRoute again. A program that syncs or backs up your files can be the one.
 
-If the window says that the library was created by a newer storage schema, a newer PaperRoute wrote it: install that version. An older one does not change a library it does not understand.
+If the window says that a newer PaperRoute wrote this library, nothing is damaged. Install the newest PaperRoute, then start it again. An older one does not change a library it does not understand.
 
 The same message can come while you work. It then covers the main window until you answer it, and **Close** gives the window back. This happens when PaperRoute cannot read your people, affiliations and journals as a page opens. Nothing is offered then: close PaperRoute and start it again, and the window at start offers what can help. If the message says that another program is using the file, close that program and open the page again. A read-only snapshot whose library cannot be read shows the message too. It says that PaperRoute puts no previous save or backup in place there, and **Close** closes PaperRoute.
 
