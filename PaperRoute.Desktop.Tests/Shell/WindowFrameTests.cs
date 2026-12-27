@@ -153,7 +153,8 @@ public sealed class WindowFrameTests : StorageCheckedTests
     {
         string axaml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Axaml", "MainWindow.axaml"));
         string icon = Regex.Match(axaml, "\\bIcon=\"(?<path>[^\"]+)\"").Groups["path"].Value;
-        string logo = Regex.Match(axaml, "<Image\\b[^>]*\\bSource=\"(?<path>[^\"]+)\"").Groups["path"].Value;
+        string rail = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Axaml", "Styles", "Rail.axaml"));
+        string logo = Regex.Match(rail, "x:Key=\"Light\">\\s*<Bitmap x:Key=\"RailLogoImage\">(?<path>[^<]+)<").Groups["path"].Value;
 
         (bool hasIcon, bool exists) = Headless.Run(() =>
         {
@@ -163,7 +164,7 @@ public sealed class WindowFrameTests : StorageCheckedTests
 
         Assert.IsTrue(hasIcon, "The window has no icon.");
         Assert.AreEqual("/Assets/PaperRoute.png", icon, "The window names the logo as its icon.");
-        Assert.AreEqual(logo, icon, "The icon is the rail's logo.");
+        Assert.AreEqual(logo, icon, "The icon is the rail's logo, as Light shows it.");
         Assert.IsTrue(exists, $"The icon {icon} is not among the app's resources.");
     }
 
