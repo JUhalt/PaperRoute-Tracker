@@ -19,14 +19,11 @@ PaperRoute 1.1 supports Windows 11 on x64 computers; Ubuntu 24.04 or later on x6
 
 Only the 0.9 releases are supported for updating straight to 1.0. An older version's update check offers 1.0 as well: the migration tests cover that update, but no release certification does, so create a backup with **Settings → Backup Library...** first. A 1.1 Preview installs on Windows beside 1.0.x and reads and writes the same Schema 9 library, so make a backup with 1.0.x before you try one. PaperRoute 1.1 opens the library that v0.9.0 to v1.0.1 write and migrates nothing; [Moving from v1.0.x to v1.1](#moving-from-v10x-to-v11) says more.
 
-## Trying 1.1 before its release
+## Coming from a Preview or the release candidate
 
-PaperRoute 1.1 brings PaperRoute to Linux and macOS, alongside Windows, with the same library on each. Previews and release candidates come before the Stable 1.1.0. The release notes of each say what is new in it and what its known limits are.
-
-- **Make a backup with 1.0.x first** (**Settings → Backup Library...**), and keep it until 1.1 is Stable.
-- **On Windows, a Preview or release candidate installs beside 1.0.x**, as a separate app, **PaperRoute Tracker Preview**, in `%LocalAppData%\JUhalt.PaperRouteTracker.Preview`, with its own update channel. It does not update or remove 1.0.x, and 1.0.x is never offered it. Uninstalling it leaves 1.0.x as it was, and your library with what you saved.
+- **A copy on the Preview channel is not offered 1.1.0.** On Linux and macOS, choose **Stable** under **Settings > General > Update channel**, then **Save** and **Check for Updates**, or download 1.1.0.
+- **On Windows, a Preview or the release candidate is a separate app**, **PaperRoute Tracker Preview**, in `%LocalAppData%\JUhalt.PaperRouteTracker.Preview`. Uninstall it first, then choose **Stable** in 1.0.x and check for updates, or run 1.1.0's Setup. Uninstalling it keeps your library with what you saved. Preview 1 and Preview 2 do not know that they are a separate app, so do not accept 1.1.0 in them.
 - **Preview 1 and Preview 2 have a fault in Restore Backup...**: if the computer shuts down or you log out while a restore is running, work that was not saved in the library being replaced can be written into the restored one. It is mended from 1.1.0-rc.1 on, so update before you restore.
-- **When the Stable 1.1.0 is out**, a copy on the **Preview** channel is not offered it. On Linux and macOS, choose **Stable** under **Settings > General > Update channel**, then **Save** and **Check for Updates**. On Windows, uninstall **PaperRoute Tracker Preview** first, then choose **Stable** in 1.0.x and check for updates, or run 1.1.0's Setup. **PaperRoute Tracker Preview** itself is not offered it: it is a separate app. Preview 1 and Preview 2 do not know that yet, so do not accept 1.1.0 in them.
 - The User Guide's [Installing](docs/guide-v11/installing.md) page says which file is yours, what each system shows the first time, and how to go back.
 
 ## Before upgrading
@@ -43,7 +40,7 @@ PaperRoute v1.1 brings PaperRoute to Linux and macOS, alongside Windows. It does
 
 **Backups.** Make one with 1.0.x before you move (**Settings → Backup Library...**), and keep it outside PaperRoute's own folders. Besides that, each 1.1 version makes one backup by itself before its first save to your library: a ZIP named "Before PaperRoute" with that version and the date, in the `backups` folder of the data folder. That first save takes longer. A backup made by 1.0.x restores in 1.1, and 1.1 writes its backups in the same format.
 
-- **On Windows**, a Preview or release candidate installs beside 1.0.x. The Stable 1.1.0 is made to take the place of 1.0.x: it has the same identity and comes on the same **Stable** channel. When these notes were written, that update had not yet been tried from an installed 1.0.x, so have your backup first. The library is not in the folder an update replaces.
+- **On Windows**, 1.1.0 takes the place of 1.0.x: it has the same identity and comes on the same **Stable** channel. No update of an installed 1.0.x was part of the release candidate's checks, so have your backup first. The library is not in the folder an update replaces.
 - **On Linux and macOS** there is no 1.0.x. To bring your library from Windows, make a backup there and choose **Import & Export > Restore Backup...** on the new computer. Your settings and any keys do not travel in a backup, so choose and add those again. Files you linked and did not copy into the PaperRoute Library do not travel either: copy them yourself and choose them again.
 
 **What you find in another place:**

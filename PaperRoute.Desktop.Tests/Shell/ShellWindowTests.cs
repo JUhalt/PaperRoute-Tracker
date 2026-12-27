@@ -70,6 +70,19 @@ public sealed class ShellWindowTests : StorageCheckedTests
         }
     }
 
+    // The picture is 256 pixels wide and shown at 30: without smoothing it
+    // is ragged on an ordinary screen.
+    [TestMethod]
+    public void TheLogoIsDrawnSmoothly()
+    {
+        using DiskLibrarySession session = OpenSession();
+        Assert.IsTrue(Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            return Avalonia.Media.RenderOptions.GetBitmapInterpolationMode(Find<Image>(board.Window, "RailLogo")) == Avalonia.Media.Imaging.BitmapInterpolationMode.MediumQuality;
+        }));
+    }
+
     // Was APressOnAnotherRailItemDoesNothing (d1 1.2), the trial's stub.
     // A click on each of the six rail pages shows that page in the page host,
     // and only it, and checks it in the rail, and only it (3.1 rows 6 and
