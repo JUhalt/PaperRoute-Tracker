@@ -15,6 +15,7 @@ Fixes after v1.1.0. They are published together with v1.2.
 - **The logo in the side bar is whole in the dark themes** ([#507](https://github.com/JUhalt/PaperRoute-Tracker/issues/507)). Its navy parts, which vanished into the dark side bar, are light blue there. In light it is the logo you know.
 - **On the Board, the Clear button** lines up with the stage and sort boxes beside it, and the buttons on **Settings** stand as far apart as everywhere else ([#334](https://github.com/JUhalt/PaperRoute-Tracker/issues/334)).
 - **On a Mac with Increase contrast on,** PaperRoute shows its high contrast colors, dark in Dark and light in Light ([#547](https://github.com/JUhalt/PaperRoute-Tracker/pull/547)). If you chose Light or Dark in Settings, your choice decides which.
+- **A search on the Board of a large library shows its cards sooner** ([#634](https://github.com/JUhalt/PaperRoute-Tracker/issues/634)). A card keeps the dots of its route and only changes their colors, where it made each of them again.
 - **A screen reader says less that you did not ask for** ([#629](https://github.com/JUhalt/PaperRoute-Tracker/issues/629)). Opening a manuscript says its name, no longer also the journal it is linked to. An arrow key in the side bar says a page once, followed by its key. On a Mac, VoiceOver is given the place of each tab, as in "2 of 3".
 
 ## [1.1.0] - 2026-12-27
