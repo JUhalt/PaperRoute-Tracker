@@ -1,7 +1,8 @@
 <!--
   The rules of a Windows contrast theme that a token cannot carry (step 11).
   App.axaml loads this file always, after the families, so its setters win.
-  Every rule holds only inside a top level that carries the class contrast,
+  Every rule (no motion aside, which holds while any theme changes too) holds
+  only inside a top level that carries the class contrast,
   which AppTheme gives each top level exactly while it shows a contrast
   variant: the rules come and go with the variant, template parts included.
   (Adding and removing the file instead left its setters on template parts,
@@ -46,11 +47,11 @@
     <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
   </Style>
 
-  <!-- No motion. -->
-  <Style Selector=":is(TopLevel).contrast Border.card.interactive">
+  <!-- No motion, nor while any theme changes (AppTheme.ThemeChangingClass): its colours show at once. -->
+  <Style Selector=":is(TopLevel).contrast Border.card.interactive, :is(TopLevel).theme-changing Border.card.interactive">
     <Setter Property="Transitions" Value="{x:Null}" />
   </Style>
-  <Style Selector=":is(TopLevel).contrast Button /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ToggleButton /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast RadioButton.rail /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector=":is(TopLevel).contrast Button /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ToggleButton /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast RadioButton.rail /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).theme-changing Button /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).theme-changing ToggleButton /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).theme-changing RadioButton.rail /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Transitions" Value="{x:Null}" />
   </Style>
 

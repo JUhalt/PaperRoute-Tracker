@@ -2,6 +2,17 @@
 
 All notable changes to PaperRoute Tracker will be documented here.
 
+## [Unreleased]
+
+Fixes after v1.1.0. They are published together with v1.2.
+
+### Fixed
+
+- **A library from a newer PaperRoute says so** ([#637](https://github.com/JUhalt/PaperRoute-Tracker/issues/637)). When a newer PaperRoute wrote your library, the window at start says that in its heading and tells you to update PaperRoute. Before, only the technical details said it. Your files are left as they are.
+- **Text from a dictation or accessibility tool is no longer shown and then lost during a save** ([#636](https://github.com/JUhalt/PaperRoute-Tracker/issues/636)). While PaperRoute saves your library, a text box refuses it, as it already refused typing.
+- **Starting in dark, or switching between light and dark,** shows every button and the marked page in the new colors at once ([#553](https://github.com/JUhalt/PaperRoute-Tracker/issues/553)).
+- **Pressing a button in the side bar with the Space key** shows at once, instead of fading in and out ([#472](https://github.com/JUhalt/PaperRoute-Tracker/issues/472)).
+
 ## [1.1.0] - 2026-12-27
 
 PaperRoute v1.1.0, **macOS and Linux**, brings PaperRoute to Linux and macOS, alongside Windows, with the same Schema 9 library on all three. It has the code of the v1.1.0-rc.1 release candidate ([PR #632](https://github.com/JUhalt/PaperRoute-Tracker/pull/632)) and two changes after it: where a hint shows ([#638](https://github.com/JUhalt/PaperRoute-Tracker/issues/638)) and the logo in the side bar ([PR #633](https://github.com/JUhalt/PaperRoute-Tracker/pull/633)).

@@ -97,7 +97,6 @@ public sealed class StartupFailureViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(failure);
         ArgumentNullException.ThrowIfNull(createRecovery);
         ArgumentNullException.ThrowIfNull(questions);
-        Failure = failure;
         _questions = questions;
 
         if (failure.OffersPreviousSave || failure.OffersRestore)
@@ -112,6 +111,12 @@ public sealed class StartupFailureViewModel : ObservableObject
             }
         }
 
+        if (failure.Kind == StartupFailureKind.Storage && Check(recovery => recovery.LibraryIsFromANewerPaperRoute()))
+        {
+            failure = failure.FromANewerPaperRoute();
+        }
+
+        Failure = failure;
         OffersPreviousSave = failure.OffersPreviousSave && Check(recovery => recovery.PreviousSaveIsValid());
         OffersRestore = failure.OffersRestore && Check(recovery => !recovery.LibraryIsFromANewerPaperRoute());
         Details = BuildDetails(failure);

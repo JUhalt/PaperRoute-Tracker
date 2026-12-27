@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform;
@@ -81,6 +82,10 @@ public partial class MainWindow : Window
         PointerPressedEvent.AddClassHandler<MainWindow>((window, e) => window.HoldWhileTheLibraryIsBusy(e), RoutingStrategies.Tunnel);
         PointerReleasedEvent.AddClassHandler<MainWindow>((window, e) => window.HoldWhileTheLibraryIsBusy(e), RoutingStrategies.Tunnel);
         PointerWheelChangedEvent.AddClassHandler<MainWindow>((window, e) => window.HoldWhileTheLibraryIsBusy(e), RoutingStrategies.Tunnel);
+
+        // One property for both kinds of box. A class handler runs before the
+        // box's binding hands the new text on.
+        TextBox.TextProperty.Changed.AddClassHandler<Control>((box, _) => HoldTextWhileTheLibraryIsBusy(box));
     }
 
     public MainWindow()
@@ -334,6 +339,34 @@ public partial class MainWindow : Window
             e.Handled = true;
         }
     }
+
+    // Text that a dictation or accessibility tool sets in a box comes by no
+    // key (IValueProvider.SetValue of the box's peer), so the events above
+    // never see it (#636). While the window is held the box takes its text
+    // from its page again at once: a tool's text is refused as a typed letter
+    // is, and text that the page itself set stays, being the same.
+    private static void HoldTextWhileTheLibraryIsBusy(Control box)
+    {
+        if (s_puttingTextBack
+            || box is not (TextBox or AutoCompleteBox)
+            || TopLevel.GetTopLevel(box) is not MainWindow { LibraryIsBusy: true })
+        {
+            return;
+        }
+
+        s_puttingTextBack = true;
+        try
+        {
+            BindingOperations.GetBindingExpressionBase(box, TextBox.TextProperty)?.UpdateTarget();
+        }
+        finally
+        {
+            s_puttingTextBack = false;
+        }
+    }
+
+    // True while a box takes its page's text again, which changes the text too.
+    private static bool s_puttingTextBack;
 
     // The shell's dialogs open windows this window owns (WindowDialogs); a
     // shell this window no longer shows gets its dialogs back to none.
