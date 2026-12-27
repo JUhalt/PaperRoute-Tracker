@@ -105,9 +105,10 @@ public readonly record struct SystemContrastColors(
     // The colours of a contrast theme that is on (macOS design, MC7). On
     // Windows, Windows' own, as Read gives them: its contrast theme decides
     // them, whatever its Light or Dark. Elsewhere a fixed set by the system's
-    // Light or Dark: Hcblack in Dark, the fallback in Light. Off Windows only
-    // a Mac reports a contrast theme (its "Increase contrast", which Avalonia
-    // reports with the system's variant); Linux reports none. That a Mac
+    // Light or Dark, or the person's own choice of one (ContrastPreference.
+    // ColorsFor): Hcblack in Dark, the fallback in Light. Off Windows only
+    // a Mac has a contrast theme (its "Increase contrast", read by
+    // MacIncreaseContrast); Linux reports none. That a Mac
     // takes these sets is that design's question 3, answered on 2026-12-04:
     // the contrast themes in both, confirmed once the maintainer has seen two
     // pictures from a real Mac. Keeping the normal Light and Dark instead

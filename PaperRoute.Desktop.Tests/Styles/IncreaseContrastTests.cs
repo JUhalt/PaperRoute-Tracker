@@ -1,5 +1,6 @@
 using System.Reflection;
 using Avalonia;
+using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -185,14 +186,14 @@ public sealed class IncreaseContrastTests
         Assert.AreEqual(OperatingSystem.IsMacOS(), answer.HasValue, $"Increase contrast read as {answer?.ToString() ?? "no answer"}.");
     }
 
-    // The person's own Light or Dark and the system's differ. As with a
-    // Windows contrast theme, the system's contrast appearance decides what
-    // is shown while it is on (AppTheme's rule), and the person's choice is
-    // kept underneath: it is shown again when Increase contrast goes off.
-    // Light chosen under a dark system shows Hcblack; Dark chosen under a
-    // light system shows the white set.
+    // The person's own Light or Dark and the system's differ. On a Mac the
+    // system says that contrast is wanted, and the person's choice in
+    // PaperRoute says which set: Light chosen under a dark system shows the
+    // white set, Dark chosen under a light system shows Hcblack, a choice
+    // changed while it is on shows at once, and System takes the Mac's own.
+    // When Increase contrast goes off, the choice is shown as before.
     [TestMethod]
-    public void ThePersonsOwnChoiceReturnsWhenIncreaseContrastGoesOff()
+    public void OnAMacThePersonsOwnChoicePicksTheContrastSet()
     {
         List<string> failures = Headless.Run(() =>
         {
@@ -200,43 +201,63 @@ public sealed class IncreaseContrastTests
             Application app = Application.Current!;
             AppTheme theme = AppTheme.Of(app);
 
-            void Expect(string step, ThemeVariant variant)
+            void Expect(string step, ThemeVariant variant, SystemContrastColors? set)
             {
                 Dispatcher.UIThread.RunJobs();
                 if (app.ActualThemeVariant != variant)
                 {
                     problems.Add($"{step}: the app shows {app.ActualThemeVariant}, not {variant}");
                 }
+
+                IReadOnlyDictionary<string, Color> tokens = set is { } colors ? ContrastTheme.Colors(colors) : new Dictionary<string, Color>();
+                foreach (KeyValuePair<string, Color> token in tokens)
+                {
+                    if (!app.TryGetResource(token.Key, variant, out object? value) || (value as ISolidColorBrush)?.Color != token.Value)
+                    {
+                        problems.Add($"{step}: {token.Key} is {(value as ISolidColorBrush)?.Color}, not {token.Value}");
+                    }
+                }
             }
 
+            bool increaseContrast = true;
             theme.Appearance = Appearance.Light;
-            var mac = new FakePlatformSettings(PlatformThemeVariant.Dark, ColorContrastPreference.High);
-            theme.Follow(ContrastPreference.FromPlatform(mac.Settings, isWindows: false));
-            Expect("Light chosen, the system Dark with Increase contrast", ContrastTheme.HighContrastDark);
-            if (theme.Contrast?.Colors != SystemContrastColors.Hcblack)
-            {
-                problems.Add($"Light chosen, the system Dark with Increase contrast: the set is {theme.Contrast?.Colors}, not Hcblack");
-            }
-
-            mac.Change(PlatformThemeVariant.Dark, ColorContrastPreference.NoPreference);
-            Expect("Increase contrast off, Light chosen", ThemeVariant.Light);
+            var mac = new FakePlatformSettings(PlatformThemeVariant.Dark, ColorContrastPreference.NoPreference);
+            theme.Follow(ContrastPreference.FromPlatform(mac.Settings, isWindows: false, () => increaseContrast));
+            Expect("Light chosen, the Mac Dark with Increase contrast", ContrastTheme.HighContrastLight, SystemContrastColors.Fallback);
 
             theme.Appearance = Appearance.Dark;
-            mac.Change(PlatformThemeVariant.Light, ColorContrastPreference.High);
-            Expect("Dark chosen, the system Light with Increase contrast", ContrastTheme.HighContrastLight);
-            if (theme.Contrast?.Colors != SystemContrastColors.Fallback)
-            {
-                problems.Add($"Dark chosen, the system Light with Increase contrast: the set is {theme.Contrast?.Colors}, not the fallback");
-            }
+            Expect("Dark chosen while it is on", ContrastTheme.HighContrastDark, SystemContrastColors.Hcblack);
 
             mac.Change(PlatformThemeVariant.Light, ColorContrastPreference.NoPreference);
-            Expect("Increase contrast off, Dark chosen", ThemeVariant.Dark);
+            Expect("Dark chosen, the Mac now Light", ContrastTheme.HighContrastDark, SystemContrastColors.Hcblack);
+
+            theme.Appearance = Appearance.System;
+            Expect("System chosen, the Mac Light", ContrastTheme.HighContrastLight, SystemContrastColors.Fallback);
+
+            mac.Change(PlatformThemeVariant.Dark, ColorContrastPreference.NoPreference);
+            Expect("System chosen, the Mac now Dark", ContrastTheme.HighContrastDark, SystemContrastColors.Hcblack);
+
+            theme.Appearance = Appearance.Light;
+            increaseContrast = false;
+            theme.Refresh();
+            Expect("Increase contrast off, Light chosen", ThemeVariant.Light, null);
             return problems;
         });
 
         Assert.IsEmpty(failures, string.Join(Environment.NewLine, failures));
     }
 
+    // Windows is as it was: its contrast theme's colours win over the
+    // person's Light or Dark, whichever they chose.
+    [TestMethod]
+    public void AWindowsContrastThemeStillWinsOverThePersonsChoice()
+    {
+        ContrastPreference windows = ContrastPreference.FromPlatform(new FakePlatformSettings(PlatformThemeVariant.Dark, ColorContrastPreference.High).Settings, isWindows: true);
+        foreach (Appearance chosen in Enum.GetValues<Appearance>())
+        {
+            Assert.AreEqual(SystemContrastColors.Read(), windows.ColorsFor(chosen), $"{chosen} chosen changed the colours of a Windows contrast theme.");
+        }
+    }
     // The owner check's tooth for the new reader: ReadFor reads Windows'
     // colours on Windows, so a call outside the two files allowed to read
     // them is named, as a call of Read is; the same words in a comment are

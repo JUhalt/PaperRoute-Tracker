@@ -24,6 +24,7 @@ namespace PaperRoute.Desktop.Styles;
 public sealed class ContrastPreference
 {
     private readonly Func<(bool IsHigh, SystemContrastColors Colors)>? _read;
+    private readonly bool _setByLightOrDark;
 
     public ContrastPreference(bool isHigh, SystemContrastColors colors)
     {
@@ -31,9 +32,10 @@ public sealed class ContrastPreference
         Colors = colors;
     }
 
-    private ContrastPreference(Func<(bool IsHigh, SystemContrastColors Colors)> read)
+    private ContrastPreference(Func<(bool IsHigh, SystemContrastColors Colors)> read, bool setByLightOrDark)
     {
         _read = read;
+        _setByLightOrDark = setByLightOrDark;
         (IsHigh, Colors) = read();
     }
 
@@ -42,6 +44,15 @@ public sealed class ContrastPreference
     public bool IsHigh { get; private set; }
 
     public SystemContrastColors Colors { get; private set; }
+
+    // The set to show under the appearance a person chose. A Windows contrast
+    // theme is a set of colours, and wins over their Light or Dark. A Mac's
+    // Increase contrast only asks for more contrast, in Light as in Dark, so
+    // there a chosen Light or Dark picks the set, and System takes the Mac's.
+    public SystemContrastColors ColorsFor(Appearance appearance) =>
+        _setByLightOrDark && appearance != Appearance.System
+            ? SystemContrastColors.ReadFor(isWindows: false, isDark: appearance == Appearance.Dark)
+            : Colors;
 
     // The running platform's preference. The contrast colours are read only
     // while a contrast theme is on; otherwise they keep the fallback set,
@@ -64,7 +75,7 @@ public sealed class ContrastPreference
             bool high = values?.ContrastPreference == ColorContrastPreference.High || increaseContrast?.Invoke() == true;
             bool dark = values?.ThemeVariant == PlatformThemeVariant.Dark;
             return (high, high ? SystemContrastColors.ReadFor(isWindows, dark) : SystemContrastColors.Fallback);
-        });
+        }, setByLightOrDark: !isWindows);
         if (settings is not null)
         {
             settings.ColorValuesChanged += (_, _) => preference.Refresh();
