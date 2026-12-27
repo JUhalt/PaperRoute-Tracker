@@ -5,8 +5,8 @@ namespace PaperRoute.Desktop.Tests.Parity;
 // The target catalog and the parity map as data (harness design 2.3): two
 // tab-separated files beside this one, copied to the test output.
 // target-surfaces.tsv lists every surface the Avalonia interface will have;
-// parity-map.tsv gives each of the WinForms catalog's 85 keys
-// (PaperRoute.Tests/ViewCatalog.vb) its destination there, or "removed" with
+// parity-map.tsv gives each of the 85 views of the 1.0.x app
+// (old-app-views.tsv) its destination there, or "removed" with
 // the target map's reason. Tabs, because hosted and stage keys hold commas.
 //
 // The reader is strict: a header line, "#" comments, no empty cell except the
@@ -33,10 +33,8 @@ internal sealed class ParityMap
     public const int FirstBuildIssue = 418;
     public const int LastBuildIssue = 439;
 
-    // The WinForms catalog's parts and their sizes (ViewCatalog.vb: Dialogs,
-    // Hosted, Stages). A new WinForms view fails the VB lock
-    // (ParityMapKeyTests.TheParityMapNamesEveryCatalogKeyOnce) until it has a
-    // row, and this table until its count is raised with it.
+    // The parts of the old app's catalog of views and their sizes. Its keys
+    // are fixed in old-app-views.tsv, which OldAppViewsTests holds the map to.
     public static IReadOnlyDictionary<string, int> CatalogParts { get; } =
         new Dictionary<string, int>(StringComparer.Ordinal) { ["dialog"] = 63, ["hosted"] = 12, ["stage"] = 10 };
 
@@ -181,6 +179,30 @@ internal sealed class ParityMap
             .Where(surface => surface.BuiltBy == issue && surface.State != Built)
             .Select(surface => $"{surface.Where}: {surface.Key} is built by {issue} and still marked \"{surface.State}\".")
             .ToList();
+
+    // The surfaces not built yet must be exactly the named ones, each under
+    // its own build issue and with the reason it waits. A planned surface has
+    // no factory, so no sweep walks it, and this is the only place that says so.
+    public IReadOnlyList<string> PlannedSurfacesThatDifferFrom(IReadOnlyDictionary<string, (string Issue, string Reason)> named)
+    {
+        var findings = new List<string>();
+        foreach (TargetSurfaceRow surface in Surfaces.Where(surface => surface.State != Built))
+        {
+            if (!named.TryGetValue(surface.Key, out (string Issue, string Reason) entry))
+            {
+                findings.Add($"{surface.Where}: {surface.Key} is marked \"{surface.State}\", so no sweep walks it, and it is not named as a surface that waits.");
+            }
+            else if (entry.Issue != surface.BuiltBy)
+            {
+                findings.Add($"{surface.Where}: {surface.Key} is built by {surface.BuiltBy}, but is named as waiting for {entry.Issue}.");
+            }
+        }
+
+        var planned = Surfaces.Where(surface => surface.State != Built).Select(surface => surface.Key).ToHashSet(StringComparer.Ordinal);
+        findings.AddRange(named.Keys.Where(key => !planned.Contains(key)).Select(key => $"{key} is named as a surface that waits, but {SurfacesFile} has no planned row for it."));
+        findings.AddRange(named.Where(pair => string.IsNullOrWhiteSpace(pair.Value.Reason)).Select(pair => $"{pair.Key} is named as a surface that waits, with no reason."));
+        return findings;
+    }
 
     // A surface no view goes to needs a note that says why.
     public IReadOnlyList<string> UnreachedSurfacesWithoutANote()

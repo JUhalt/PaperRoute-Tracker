@@ -16,6 +16,25 @@ internal sealed class FakeOnlineServices : IOnlineServices
 
     public List<string> Kept { get; } = [];
 
+    // == The AI assistant (#422, build 7, ASSISTBASE) ==
+    // Claude, and a server at an address of the documentation's own.
+    public static AssistantSetup Claude { get; } = new("assistant-claude", "Claude at api.anthropic.com", "api.anthropic.com", "https://api.anthropic.com/", "claude-opus-5-5", IsClaude: true, IsOnThisComputer: false);
+
+    public static AssistantSetup Server { get; } = new("assistant-compatible", "the server at models.example", "models.example", "https://models.example/v1", "example-model", IsClaude: false, IsOnThisComputer: false);
+
+    public AssistantSetup? CurrentAssistant { get; set; }
+
+    // Why the assistant is not ready, once Asked has ended.
+    public string? NotReady { get; set; }
+
+    public Task Asked { get; set; } = Task.CompletedTask;
+
+    public async Task<string?> WhyAssistantNotReadyAsync()
+    {
+        await Asked;
+        return NotReady;
+    }
+
     public ConcurrentQueue<int> WordThreads { get; } = new();
 
     public event EventHandler? Changed;

@@ -6,7 +6,12 @@ using PaperRoute.ViewModels.Startup;
 namespace PaperRoute.ViewModels.Session;
 
 // The trial's command line (d1 1.3 Modes), as far as this step builds it:
-//   (none)                     the example
+//   (none)                     the person's own library (start-up design
+//                              question 4; build 6 W1a): read, behind its
+//                              guards (OwnLibraryGuard); the trial's checks
+//                              below that name no library still open the
+//                              example, since no check opens the person's
+//                              library (SessionStart)
 //   --snapshot-from <folder>   a read-only snapshot of the library in <folder>
 //   --today yyyy-MM-dd         the session's day; only with --snapshot-from
 //   --self-check               no window: load, check, exit 0 or 1
@@ -19,10 +24,15 @@ namespace PaperRoute.ViewModels.Session;
 //   --platform-check <file>.json  a real window on the example: try the file
 //                              dialog, the launcher and a restart once each,
 //                              write the outcomes as JSON, exit (step 15)
+//   --skip-file-dialog         with --platform-check only, for CI: leave the
+//                              file dialog out and say so, then try the
+//                              launcher and the restart (macOS design MC2,
+//                              #451: GitHub's hosted Intel Mac never draws
+//                              its file panel). Without it the check waits
+//                              for the dialog as long as a person takes.
 // and the start-up design's first arguments (2.1, 2.4a, 2.4b; build 6, I3):
-//   --example                  the example, as a plain start opens it until
-//                              W1a makes a plain start open the person's own
-//                              library
+//   --example                  the example, in a session of its own that is
+//                              deleted at the end, as today's app opens it
 //   --test-root <folder>       every storage root inside <folder>, an existing
 //                              direct child of the temporary folder named
 //                              PaperRoute-Test- and 8 hex digits (TestRoot)
@@ -53,7 +63,31 @@ namespace PaperRoute.ViewModels.Session;
 //                              the Online services choices the example is
 //                              seeded with, as today's app passes them (#86);
 //                              kept as given, and read by SessionStart
-// "--snapshot" (the real profile, d1 step 14) is not built, and says so.
+// and the release design's update check (2.7; build 22, U1):
+//   --update-check --test-root <folder> --feed <folder> --record <file>.json
+//   --track preview|stable     a check mode with no window and no library: an
+//                              installed copy checks the feed folder for a
+//                              newer version of its own channel, downloads it,
+//                              writes what it did into the record and lets
+//                              Velopack apply it and start the new version
+//                              with --update-check-after (UpdateCheckRules)
+//   --update-check-after       the same arguments: the copy Velopack started
+//                              after the update adds what it is to the record
+// and where a plain start keeps its files (wave 3):
+//   --where-check              no window, no session, nothing created: one
+//                              line for each folder and file a plain start
+//                              would use (the data folder, the library's data
+//                              folder, the lock and id files, the managed
+//                              library folder, the two legacy folders the
+//                              storage step migrates from, the come-forward
+//                              socket, the logs folder), each with what
+//                              decides it, through the functions the real
+//                              start calls (WhereCheck); exit 0, or 1 when the
+//                              system names no home folder. Alone: it goes
+//                              with no other option
+// "--snapshot" (a snapshot of the real profile, d1 step 14) is gone: a plain
+// start opens the real profile itself (W1a), so the trial no longer refuses
+// it by name, and like any word it does not know it is left to Avalonia.
 // "--measure" and "--self-check" do not go together: one opens a window, the
 // other none. "--platform-check" goes with none of "--self-check", "--measure"
 // and "--snapshot-from". "--start-check" goes with none of the trial's modes
@@ -61,20 +95,28 @@ namespace PaperRoute.ViewModels.Session;
 // "--example" chooses the library as "--test-root" and "--snapshot-from" do,
 // so it goes with neither. "--window-check" opens the example's window, so it
 // goes with none of the other modes and neither "--test-root" nor
-// "--snapshot-from", and it needs "--example". Whether the file named may be written is checked after parsing
+// "--snapshot-from", and it needs "--example". "--update-check" and
+// "--update-check-after" go with none of the other modes, nor "--example" or
+// "--snapshot-from", and each needs "--test-root", "--feed", "--record" and
+// "--track", which go with nothing else. Whether the file named may be written is checked after parsing
 // (BoardMeasurementReport.RefusalFor for "--measure", PlatformCheckReport.RefusalFor
 // for "--platform-check", StartCheck.RefusalFor for "--start-check",
-// WindowCheck.RefusalFor for "--window-check"), and the
+// WindowCheck.RefusalFor for "--window-check", UpdateCheckRules.RefusalFor for
+// the update check's feed and record), and the
 // test root by TestRoot.RefusalFor, before any session starts.
+// "--recovery-check" (RecoveryCheck; #421, build 6, LOADFAIL) makes, damages
+// and restores a library of its own, so it needs "--test-root" and goes with
+// no other mode, nor "--example" or "--snapshot-from"; its record is checked
+// after parsing by RecoveryCheck.RefusalFor.
 // Arguments the trial does not know are left to Avalonia, as before.
 // Parsing reads no file and calls nothing in the core.
 public sealed class TrialOptions
 {
     public const string SnapshotFromArgument = "--snapshot-from";
     public const string TodayArgument = "--today";
-    public const string SnapshotArgument = "--snapshot";
     public const string MeasureArgument = "--measure";
     public const string PlatformCheckArgument = "--platform-check";
+    public const string SkipFileDialogArgument = "--skip-file-dialog";
     public const string AfterIdleArgument = "--after-idle";
     // The core's own word, which today's app opens the example with; a
     // constant, so naming it calls nothing in the core.
@@ -84,6 +126,14 @@ public sealed class TrialOptions
     public const string ActionArgument = "--action";
     public const string RestartedByArgument = HandOver.RestartedByArgument;
     public const string WindowCheckArgument = "--window-check";
+    public const string UpdateCheckArgument = "--update-check";
+    public const string UpdateCheckAfterArgument = "--update-check-after";
+    public const string FeedArgument = "--feed";
+    public const string RecordArgument = "--record";
+    public const string TrackArgument = "--track";
+    public const string WhereCheckArgument = "--where-check";
+    // == The recovery check (#421, build 6, LOADFAIL) ==
+    public const string RecoveryCheckArgument = "--recovery-check";
     public const string TodayFormat = "yyyy-MM-dd";
 
     private readonly List<string> _online = [];
@@ -92,7 +142,7 @@ public sealed class TrialOptions
     {
     }
 
-    // The folder named after --snapshot-from, or null for the example.
+    // The folder named after --snapshot-from, or null for none.
     public string? SnapshotFrom { get; private set; }
 
     // The day after --today, or null for the computer's date.
@@ -108,6 +158,9 @@ public sealed class TrialOptions
 
     // The JSON file named after --platform-check, or null.
     public string? PlatformCheckFile { get; private set; }
+
+    // --skip-file-dialog: the platform check leaves its file dialog out.
+    public bool SkipFileDialog { get; private set; }
 
     // --example: the example library, by name.
     public bool Example { get; private set; }
@@ -127,6 +180,28 @@ public sealed class TrialOptions
 
     // The JSON record named after --window-check, or null.
     public string? WindowCheckFile { get; private set; }
+
+    // --update-check: the first copy of the update check.
+    public bool UpdateCheck { get; private set; }
+
+    // --update-check-after: the copy Velopack started after the update.
+    public bool UpdateCheckAfter { get; private set; }
+
+    // The folder named after --feed, or null.
+    public string? Feed { get; private set; }
+
+    // The JSON record named after --record, or null.
+    public string? UpdateRecordFile { get; private set; }
+
+    // The track named after --track, or null.
+    public AppUpdateChannel? Track { get; private set; }
+
+    // --where-check: print where a plain start keeps its files, and stop.
+    public bool WhereCheck { get; private set; }
+
+    // == The recovery check (#421, build 6, LOADFAIL) ==
+    // The JSON record named after --recovery-check, or null.
+    public string? RecoveryCheckFile { get; private set; }
 
     // "--work-offline" and "--services-off=..." as given, in order: the
     // example's Online services choices, which SessionStart reads through the
@@ -148,12 +223,6 @@ public sealed class TrialOptions
             if (Is(argument, TrialStartup.SelfCheckArgument))
             {
                 parsed.SelfCheck = true;
-            }
-            else if (Is(argument, SnapshotArgument))
-            {
-                error = "\"--snapshot\" (a copy of your own PaperRoute library) is not part of this trial build. " +
-                    "Use \"--snapshot-from <folder>\" with a library folder made for testing.";
-                return false;
             }
             else if (Is(argument, SnapshotFromArgument))
             {
@@ -245,6 +314,10 @@ public sealed class TrialOptions
 
                 parsed.PlatformCheckFile = args[++index];
             }
+            else if (Is(argument, SkipFileDialogArgument))
+            {
+                parsed.SkipFileDialog = true;
+            }
             else if (Is(argument, ExampleArgument))
             {
                 parsed.Example = true;
@@ -333,11 +406,103 @@ public sealed class TrialOptions
 
                 parsed.WindowCheckFile = args[++index];
             }
+            else if (Is(argument, UpdateCheckArgument))
+            {
+                parsed.UpdateCheck = true;
+            }
+            else if (Is(argument, UpdateCheckAfterArgument))
+            {
+                parsed.UpdateCheckAfter = true;
+            }
+            else if (Is(argument, FeedArgument))
+            {
+                if (parsed.Feed is not null)
+                {
+                    error = "\"--feed\" is given twice.";
+                    return false;
+                }
+
+                if (!HasValue(args, index))
+                {
+                    error = "\"--feed\" needs the full path of the folder that holds the update feed after it.";
+                    return false;
+                }
+
+                parsed.Feed = args[++index];
+            }
+            else if (Is(argument, RecordArgument))
+            {
+                if (parsed.UpdateRecordFile is not null)
+                {
+                    error = "\"--record\" is given twice.";
+                    return false;
+                }
+
+                if (!HasValue(args, index))
+                {
+                    error = "\"--record\" needs the full path of the JSON file to write after it.";
+                    return false;
+                }
+
+                parsed.UpdateRecordFile = args[++index];
+            }
+            else if (Is(argument, TrackArgument))
+            {
+                if (parsed.Track is not null)
+                {
+                    error = "\"--track\" is given twice.";
+                    return false;
+                }
+
+                AppUpdateChannel? track = index + 1 < args.Count ? TrackNamed(args[index + 1]) : null;
+                if (track is null)
+                {
+                    error = "\"--track\" needs preview or stable after it.";
+                    return false;
+                }
+
+                parsed.Track = track;
+                index++;
+            }
+            else if (Is(argument, WhereCheckArgument))
+            {
+                parsed.WhereCheck = true;
+            }
+            else if (Is(argument, RecoveryCheckArgument))
+            {
+                // == The recovery check (#421, build 6, LOADFAIL) ==
+                if (parsed.RecoveryCheckFile is not null)
+                {
+                    error = "\"--recovery-check\" is given twice.";
+                    return false;
+                }
+
+                if (!HasValue(args, index))
+                {
+                    error = "\"--recovery-check\" needs the full path of the JSON file to write after it.";
+                    return false;
+                }
+
+                parsed.RecoveryCheckFile = args[++index];
+            }
             else if (Is(argument, ExampleLibraryService.WorkOfflineArgument) ||
                 argument.StartsWith(ExampleLibraryService.ServicesOffArgument, StringComparison.OrdinalIgnoreCase))
             {
                 parsed._online.Add(argument);
             }
+        }
+
+        if (parsed.WhereCheck && OthersThanWhereCheck(parsed))
+        {
+            error = "\"--where-check\" prints where a plain start keeps its files and starts nothing: give it alone.";
+            return false;
+        }
+
+        // == The recovery check (#421, build 6, LOADFAIL) ==
+        if (RecoveryCheckRefusal(parsed) is { } recoveryError)
+        {
+            error = recoveryError;
+            return false;
         }
 
         if (parsed.WindowCheckFile is not null &&
@@ -356,6 +521,12 @@ public sealed class TrialOptions
         if (parsed.WindowCheckFile is not null && !parsed.Example)
         {
             error = "\"--window-check\" needs \"--example\": it never opens your own library.";
+            return false;
+        }
+
+        if (UpdateCheckRefusal(parsed) is { } updateError)
+        {
+            error = updateError;
             return false;
         }
 
@@ -395,6 +566,12 @@ public sealed class TrialOptions
             return false;
         }
 
+        if (parsed.SkipFileDialog && parsed.PlatformCheckFile is null)
+        {
+            error = "\"--skip-file-dialog\" is accepted only with \"--platform-check\".";
+            return false;
+        }
+
         if (parsed.StartCheckFile is null)
         {
             if (parsed.Action is not null)
@@ -403,9 +580,9 @@ public sealed class TrialOptions
                 return false;
             }
 
-            if (parsed.TestRoot is not null)
+            if (parsed.TestRoot is not null && !parsed.UpdateCheck && !parsed.UpdateCheckAfter && parsed.RecoveryCheckFile is null)
             {
-                error = "\"--test-root\" is accepted only with \"--start-check\" in this build.";
+                error = "\"--test-root\" is accepted only with \"--start-check\", \"--update-check\", \"--update-check-after\" or \"--recovery-check\" in this build.";
                 return false;
             }
         }
@@ -441,6 +618,89 @@ public sealed class TrialOptions
         error = null;
         return true;
     }
+
+    // == The recovery check (#421, build 6, LOADFAIL) ==
+    // Why the recovery check's arguments cannot run together, or null. The
+    // check damages the library it opens, so it never opens a person's own,
+    // the example or a snapshot: it needs a test root, where it makes that
+    // library itself, and it goes with no other mode.
+    private static string? RecoveryCheckRefusal(TrialOptions parsed)
+    {
+        if (parsed.RecoveryCheckFile is null)
+        {
+            return null;
+        }
+
+        if (parsed.WhereCheck || parsed.SelfCheck || parsed.MeasureFile is not null || parsed.PlatformCheckFile is not null ||
+            parsed.StartCheckFile is not null || parsed.Action is not null || parsed.WindowCheckFile is not null ||
+            parsed.UpdateCheck || parsed.UpdateCheckAfter || parsed.SnapshotFrom is not null || parsed.Example)
+        {
+            return "\"--recovery-check\" makes a library of its own, damages it and restores it: leave out every other check, " +
+                "\"--example\" and \"--snapshot-from\".";
+        }
+
+        return parsed.TestRoot is null
+            ? "\"--recovery-check\" needs \"--test-root <folder>\": it never opens your own library."
+            : null;
+    }
+
+    // Whether any option but --where-check was given.
+    private static bool OthersThanWhereCheck(TrialOptions parsed) =>
+        parsed.SelfCheck || parsed.SnapshotFrom is not null || parsed.Today is not null || parsed.MeasureFile is not null ||
+        parsed.AfterIdle is not null || parsed.PlatformCheckFile is not null || parsed.SkipFileDialog || parsed.Example ||
+        parsed.TestRoot is not null || parsed.StartCheckFile is not null || parsed.Action is not null || parsed.RestartedBy is not null ||
+        parsed.WindowCheckFile is not null || parsed.UpdateCheck || parsed.UpdateCheckAfter || parsed.Feed is not null ||
+        parsed.UpdateRecordFile is not null || parsed.Track is not null || parsed._online.Count > 0;
+
+    // Why the update check's arguments cannot run together, or null. The
+    // check never opens a library or a window (release design 2.7): it names
+    // a test root, and the folders it reads and the record it writes must lie
+    // in that root (UpdateCheckRules.RefusalFor, after parsing). Both of its
+    // copies take the same four arguments, so that the copy Velopack starts
+    // after the update stays in the same test root.
+    private static string? UpdateCheckRefusal(TrialOptions parsed)
+    {
+        if (!parsed.UpdateCheck && !parsed.UpdateCheckAfter)
+        {
+            return parsed.Feed is not null || parsed.UpdateRecordFile is not null || parsed.Track is not null
+                ? "\"--feed\", \"--record\" and \"--track\" are accepted only with \"--update-check\" or \"--update-check-after\"."
+                : null;
+        }
+
+        string mode = parsed.UpdateCheck ? UpdateCheckArgument : UpdateCheckAfterArgument;
+        if (parsed.UpdateCheck && parsed.UpdateCheckAfter)
+        {
+            return "\"--update-check\" starts the update check and \"--update-check-after\" is its copy after the update: give one or the other.";
+        }
+
+        if (parsed.SelfCheck || parsed.MeasureFile is not null || parsed.PlatformCheckFile is not null || parsed.StartCheckFile is not null ||
+            parsed.WindowCheckFile is not null || parsed.SnapshotFrom is not null || parsed.Example || parsed.Action is not null)
+        {
+            return $"\"{mode}\" runs its own check with no window and no library: leave out \"--self-check\", \"--measure\", " +
+                "\"--platform-check\", \"--start-check\", \"--action\", \"--window-check\", \"--example\" and \"--snapshot-from\".";
+        }
+
+        if (parsed.TestRoot is null)
+        {
+            return $"\"{mode}\" needs \"--test-root <folder>\": it never opens your own library, and its feed and record lie in the test root.";
+        }
+
+        if (parsed.Feed is null || parsed.UpdateRecordFile is null || parsed.Track is null)
+        {
+            return $"\"{mode}\" needs \"--feed <folder>\", \"--record <file>.json\" and \"--track preview\" or \"--track stable\".";
+        }
+
+        return null;
+    }
+
+    // The track a word names: preview or stable, as the release matrix names
+    // the tracks; null for any other word.
+    private static AppUpdateChannel? TrackNamed(string? word) => word?.Trim().ToLowerInvariant() switch
+    {
+        "preview" => AppUpdateChannel.Preview,
+        "stable" => AppUpdateChannel.Stable,
+        _ => null,
+    };
 
     // True when a value follows args[index]: not blank, and not another argument.
     private static bool HasValue(IReadOnlyList<string> args, int index) =>

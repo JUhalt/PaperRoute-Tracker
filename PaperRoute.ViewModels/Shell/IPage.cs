@@ -8,6 +8,9 @@ public interface IPage
     // The page host's accessible name.
     string Title { get; }
 
+    // What a screen reader hears each time the page has opened (#442).
+    string OpenedText => Title;
+
     // Each time the page becomes the current one, with the request that made
     // it so: for the manuscript page, its manuscript and section. Also called
     // alone when another section of the manuscript shown is asked for. It

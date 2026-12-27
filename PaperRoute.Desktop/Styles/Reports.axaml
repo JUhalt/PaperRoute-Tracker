@@ -1,0 +1,232 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- The rules of the report panel (#433, build 18, REPORT) alone: the Pipeline Report on the Insights page and the Route Report in the manuscript page's Route section. The shared families (Button, Card, Inputs) come first; brushes only as DynamicResource tokens. Every rule names a report- class, so no page is styled from this file. -->
+
+  <!-- The panel fills the page under its header, as today's window filled its own (ReportForm.vb:28-58: 14 px inside). -->
+  <Style Selector="Border.report-panel">
+    <Setter Property="Padding" Value="0,4,0,0" />
+  </Style>
+  <Style Selector="TextBlock.report-panel-title">
+    <Setter Property="FontSize" Value="{DynamicResource BrandFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,0,0,10" />
+  </Style>
+
+  <!-- The Pipeline Report's side: 280 wide, 12 px from the preview (ReportForm.vb:43, 61-100). -->
+  <Style Selector="Grid.report-side">
+    <Setter Property="Width" Value="280" />
+    <Setter Property="Margin" Value="0,0,12,0" />
+  </Style>
+  <Style Selector="TextBlock.report-include">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,0,0,6" />
+  </Style>
+
+  <!-- The manuscripts to check: as the version list draws its rows, the card's fill, the row the keyboard is on in the accent's muted fill; under a contrast theme the selection pair. -->
+  <Style Selector="ListBox.report-choices">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="120" />
+  </Style>
+  <Style Selector="ListBox.report-choices ListBoxItem">
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource AccentSecondaryBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ListBox.report-choices ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, ListBox.report-choices ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.report-choices ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="ListBox.report-choices ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.report-choices ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.report-choices ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, ListBox.report-choices ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentMutedBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast ListBox.report-choices ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.report-choices ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.report-choices ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter, :is(TopLevel).contrast ListBox.report-choices ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast ListBox.report-choices ListBoxItem:selected">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource PrimaryTextBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+
+  <!-- The check boxes: as the pages' (the window text in every state; under a contrast theme the frame too, R9). -->
+  <Style Selector="CheckBox.report-choice">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="CheckBox.report-choice:checked, CheckBox.report-choice:unchecked">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast CheckBox.report-choice /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.report-choice:checked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.report-choice:unchecked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.report-choice:pointerover /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.report-choice:checked:pointerover /template/ Border#NormalRectangle">
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <!-- On the row the keyboard is on under a contrast theme, the box's words and frame take the selection's text colour; after the rules above, so these win. -->
+  <Style Selector=":is(TopLevel).contrast ListBox.report-choices ListBoxItem:selected CheckBox.report-choice, :is(TopLevel).contrast ListBox.report-choices ListBoxItem:selected CheckBox.report-choice:checked, :is(TopLevel).contrast ListBox.report-choices ListBoxItem:selected CheckBox.report-choice:unchecked">
+    <Setter Property="Foreground" Value="{DynamicResource OnAccentTextBrush}" />
+  </Style>
+  <Style Selector=":is(TopLevel).contrast ListBox.report-choices ListBoxItem:selected CheckBox.report-choice /template/ Border#NormalRectangle, :is(TopLevel).contrast ListBox.report-choices ListBoxItem:selected CheckBox.report-choice:checked /template/ Border#NormalRectangle, :is(TopLevel).contrast ListBox.report-choices ListBoxItem:selected CheckBox.report-choice:unchecked /template/ Border#NormalRectangle">
+    <Setter Property="BorderBrush" Value="{DynamicResource OnAccentTextBrush}" />
+  </Style>
+  <Style Selector="CheckBox.report-deadlines">
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
+  <Style Selector="CheckBox.report-open">
+    <Setter Property="Margin" Value="0,0,14,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.report-note">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,10,0,0" />
+  </Style>
+
+  <!-- The preview: the report as a page, on the card's fill in a 1 px frame (ReportForm.vb:102-115). The keyboard's ring is the frame's own, 2 px. -->
+  <Style Selector="Border.report-preview-frame">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="MinHeight" Value="160" />
+  </Style>
+  <Style Selector="ScrollViewer.report-preview">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource AccentSecondaryBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector=":is(TopLevel).contrast ScrollViewer.report-preview">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderThickness="2" BorderBrush="{DynamicResource PrimaryTextBrush}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ItemsControl.report-page">
+    <Setter Property="Margin" Value="20,16" />
+    <Setter Property="MaxWidth" Value="960" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+
+  <!-- The report's title, and its parts' headings in the accent as the saved page's are. -->
+  <Style Selector="TextBlock.report-heading">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,16,0,6" />
+  </Style>
+  <Style Selector="TextBlock.report-heading.title">
+    <Setter Property="FontSize" Value="{DynamicResource PageTitleFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,0,0,2" />
+  </Style>
+
+  <!-- A line: the line under the title and the foot's notes in SecondaryText, a line of the report in the window text. -->
+  <Style Selector="TextBlock.report-line">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,4,0,4" />
+  </Style>
+  <Style Selector="TextBlock.report-line.meta">
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <Style Selector="TextBlock.report-line.note">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Margin" Value="0,10,0,0" />
+  </Style>
+
+  <!-- The Route Report's figures: the term over its value, side by side, wrapping. -->
+  <Style Selector="ItemsControl.report-summary">
+    <Setter Property="Margin" Value="0,4,0,4" />
+  </Style>
+  <Style Selector="Border.report-figure">
+    <Setter Property="Margin" Value="0,0,28,8" />
+  </Style>
+  <Style Selector="TextBlock.report-term">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.report-value">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+
+  <!-- A table: the headings on the header's fill, a line under every row. -->
+  <Style Selector=":is(Grid).report-table">
+    <Setter Property="Margin" Value="0,0,0,6" />
+  </Style>
+  <Style Selector="Border.report-heading-row">
+    <Setter Property="Background" Value="{DynamicResource HeaderBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="Border.report-row">
+    <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="TextBlock.report-th">
+    <Setter Property="FontSize" Value="{DynamicResource MetaFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="8,6" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+  </Style>
+  <Style Selector="TextBlock.report-td">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="8,6" />
+  </Style>
+  <Style Selector="TextBlock.report-td.title">
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="TextBlock.report-th.number, TextBlock.report-td.number">
+    <Setter Property="TextAlignment" Value="Right" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+
+  <!-- Under the preview: a file that could not be written, and the busy line. -->
+  <Style Selector="TextBlock.report-problem">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,10,0,0" />
+  </Style>
+  <Style Selector="TextBlock.report-busy">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,10,0,0" />
+  </Style>
+
+  <!-- The buttons at the right, 12 px under the preview, 8 px apart (ReportForm.vb:117-132). -->
+  <Style Selector="WrapPanel.report-buttons">
+    <Setter Property="Margin" Value="0,12,0,0" />
+  </Style>
+  <Style Selector="WrapPanel.report-buttons > Button">
+    <Setter Property="Margin" Value="8,0,0,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+</Styles>

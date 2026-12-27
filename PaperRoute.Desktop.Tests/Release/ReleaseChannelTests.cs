@@ -8,11 +8,12 @@ namespace PaperRoute.Desktop.Tests.Release;
 
 // The release matrix and the channel table, tied together (release design
 // 2.2, 2.3 and 5.1, build 22 / MT1): a channel name cannot differ between
-// packaging/release-matrix.json, which the release workflow will read from
-// RW2 on, and
+// packaging/release-matrix.json, which the release workflow reads, and
 // ReleaseChannels, which names the channel the new app asks its updates for.
-// Windows keeps the names today's app and today's release.yml use, so every
-// installed 1.0.x keeps its feed (the maintainer's answer R3). Each test reads
+// Windows keeps today's Stable channel, so the final 1.1.0 updates every
+// installed 1.0.x in place; its Preview has a channel and an identity of its
+// own, so it installs beside 1.0.x (this replaces the answer R3; the
+// maintainer confirmed it on December 11, 2026). Each test reads
 // files and pure functions only, so it runs the same on every system and is
 // skipped on none. Where a check could pass by reading nothing, it is run
 // once more on a doctored copy and must then report the fault (its teeth).
@@ -58,47 +59,51 @@ public sealed partial class ReleaseChannelTests
             "A row missing from the matrix is not reported.");
     }
 
-    // Fails when Windows x64 is not exactly "stable" / "preview": in the
-    // table, in the matrix, in every --channel of today's release.yml, and in
-    // today's WinForms app (UpdateService.ChannelName).
+    // Fails when Windows x64's Stable channel is not the 1.0.x app's "stable"
+    // (in the table and the matrix), or its Preview channel is that app's
+    // Preview channel. Both names are out in every installed 1.0.x copy, so
+    // they are fixed here (UpdateService.ChannelName): the v1.1 Preview on
+    // Windows installs beside 1.0.x, so a 1.0.x Preview copy must never be
+    // offered it, and it must never be offered a 1.0.x Preview.
     [TestMethod]
-    public void WindowsKeepsTodaysChannelNames()
+    public void WindowsKeepsStableAndGivesThePreviewAChannelOfItsOwn()
     {
+        ReleaseMatrixRow windows = ReleaseMatrix.Load().Rows.Single(row => row.Rid == "win-x64");
         Assert.AreEqual("stable", ReleaseChannels.For(OSPlatform.Windows, Architecture.X64, AppUpdateChannel.Stable),
             "The new app on Windows must ask for today's Stable channel, or every installed 1.0.x Stable copy loses its feed.");
-        Assert.AreEqual("preview", ReleaseChannels.For(OSPlatform.Windows, Architecture.X64, AppUpdateChannel.Preview),
-            "The new app on Windows must ask for today's Preview channel (the maintainer's answer R3: Preview is shared).");
-
-        ReleaseMatrixRow windows = ReleaseMatrix.Load().Rows.Single(row => row.Rid == "win-x64");
         Assert.AreEqual("stable", windows.Stable, $"{ReleaseMatrix.RelativePath}: win-x64's Stable channel is not today's.");
-        Assert.AreEqual("preview", windows.Preview, $"{ReleaseMatrix.RelativePath}: win-x64's Preview channel is not today's.");
 
-        string workflow = ReleaseMatrix.ReadRepositoryFile(".github/workflows/release.yml");
-        List<string> found = [];
-        List<string> problems = ReleaseWorkflowChannelProblems(workflow, windows.Stable, windows.Preview, found);
-        Assert.IsEmpty(problems, "release.yml packs, downloads or uploads another channel than the matrix's Windows row: " + string.Join(" ", problems));
-        Assert.IsGreaterThanOrEqualTo(3, found.Count, "release.yml was not read: fewer than three --channel options were found.");
-        TestContext.WriteLine("release.yml's channels: " + string.Join("; ", found));
-
-        // Teeth: a literal channel and the metadata step's choice, each
-        // renamed, are reported.
-        Assert.IsTrue(workflow.Contains("--channel stable", StringComparison.Ordinal), "release.yml has no literal --channel stable to doctor.");
-        Assert.IsNotEmpty(ReleaseWorkflowChannelProblems(workflow.Replace("--channel stable", "--channel win-stable", StringComparison.Ordinal), "stable", "preview", []),
-            "A renamed literal --channel in release.yml is not reported.");
-        Assert.IsNotEmpty(ReleaseWorkflowChannelProblems(workflow.Replace("{ 'preview' }", "{ 'win-preview' }", StringComparison.Ordinal), "stable", "preview", []),
-            "A renamed channel in release.yml's metadata step is not reported.");
-
-        // Today's WinForms app names the same two (it leaves master at the
-        // switch, SW1, and this check goes with it).
-        string updateService = ReleaseMatrix.ReadRepositoryFile("ManuscriptPipeline/Services/UpdateService.vb");
-        Match channelName = WinFormsChannelName().Match(updateService);
-        Assert.IsTrue(channelName.Success, "UpdateService.ChannelName no longer reads \"If channel = AppUpdateChannel.Preview Then Return ... End If Return ...\".");
-        Assert.IsFalse(WinFormsChannelName().IsMatch(updateService.Replace("Function ChannelName(", "Function OtherName(", StringComparison.Ordinal)),
-            "The ChannelName reader matches another function than ChannelName.");
-        Assert.AreEqual(windows.Preview, channelName.Groups["preview"].Value, "Today's WinForms app asks for another Preview channel than the matrix's Windows row.");
-        Assert.AreEqual(windows.Stable, channelName.Groups["stable"].Value, "Today's WinForms app asks for another Stable channel than the matrix's Windows row.");
+        const string oldPreview = "preview";
+        Assert.AreEqual(windows.Preview, ReleaseChannels.For(OSPlatform.Windows, Architecture.X64, AppUpdateChannel.Preview),
+            "The new app on Windows asks for another Preview channel than the matrix's Windows row.");
+        Assert.AreNotEqual(oldPreview, windows.Preview,
+            $"{ReleaseMatrix.RelativePath}: the Windows Preview reads 1.0.x's Preview channel, so a 1.0.x Preview copy would be offered a package it cannot take.");
+        TestContext.WriteLine($"Windows: Stable \"{windows.Stable}\" (as 1.0.x), Preview \"{windows.Preview}\" (1.0.x: \"{oldPreview}\").");
     }
 
+    // Fails when the Windows row has no Preview identity of its own, when it
+    // shares a package id or title with the release or rehearsal identity
+    // (so its Setup would install over 1.0.x or a test build), or when a
+    // Linux or macOS row has one (they keep their identity on both tracks).
+    [TestMethod]
+    public void TheWindowsPreviewInstallsBesideTheRelease()
+    {
+        ReleaseMatrix matrix = ReleaseMatrix.Load();
+        Assert.IsEmpty(PreviewIdentityProblems(matrix), string.Join(" ", PreviewIdentityProblems(matrix)));
+        ReleaseIdentity preview = matrix.Rows.Single(row => row.Rid == "win-x64").PreviewIdentity!;
+        Assert.AreEqual("JUhalt.PaperRouteTracker.Preview", preview.PackId, "The Windows Preview's package id, and so its %LocalAppData% folder and Apps entry key, is not the one asked for.");
+        Assert.AreEqual(ProductInfo.ProductName + " Preview", preview.Title, "The Windows Preview's name in the Start menu and installed apps is not the product's name and \"Preview\".");
+        TestContext.WriteLine($"Windows Preview: {preview.PackId}, \"{preview.Title}\"; Stable: {matrix.Release.PackId}, \"{matrix.Release.Title}\".");
+
+        // Teeth: the release id on the Windows Preview, no Preview identity,
+        // and one on Linux are each reported.
+        ReleaseMatrix Doctor(string rid, ReleaseIdentity? identity) =>
+            matrix with { Rows = [.. matrix.Rows.Select(row => row.Rid == rid ? row with { PreviewIdentity = identity } : row)] };
+        Assert.IsNotEmpty(PreviewIdentityProblems(Doctor("win-x64", preview with { PackId = matrix.Release.PackId })), "A Windows Preview under the release id is not reported.");
+        Assert.IsNotEmpty(PreviewIdentityProblems(Doctor("win-x64", preview with { Title = matrix.Rehearsal.Title })), "A Windows Preview under the rehearsal title is not reported.");
+        Assert.IsNotEmpty(PreviewIdentityProblems(Doctor("win-x64", null)), "A Windows row without a Preview identity is not reported.");
+        Assert.IsNotEmpty(PreviewIdentityProblems(Doctor("linux-x64", preview)), "A Linux row with a Preview identity is not reported.");
+    }
     // Fails when two rows or tracks share a name, or a name fails Velopack's
     // id rule.
     [TestMethod]
@@ -205,9 +210,8 @@ public sealed partial class ReleaseChannelTests
     }
 
     // Fails when the release id is not JUhalt.PaperRouteTracker, the title
-    // not ProductInfo.ProductName, the program not PaperRouteTracker, or the
-    // identity differs from release.yml's vpk pack line (until the release
-    // workflow reads the matrix).
+    // not ProductInfo.ProductName, or the program not PaperRouteTracker.
+    // release.yml names none of them (TheReleaseWorkflowTakesItsRowsFromTheMatrix).
     [TestMethod]
     public void TheReleaseIdentityKeepsTodaysNames()
     {
@@ -217,12 +221,7 @@ public sealed partial class ReleaseChannelTests
         Assert.AreEqual("PaperRouteTracker", matrix.Program, "The main program keeps today's name, which the Start menu shortcuts of 1.0.x start.");
         Assert.AreEqual("io.github.juhalt.PaperRouteTracker", matrix.Release.BundleId,
             "The macOS bundle id is permanent (the maintainer's answer R6 (a)).");
-
-        string workflow = ReleaseMatrix.ReadRepositoryFile(".github/workflows/release.yml");
-        Assert.AreEqual(matrix.Release.PackId, PackOption(workflow, "packId"), "release.yml's --packId is not the matrix's release id.");
-        Assert.AreEqual(matrix.Release.Title, PackOption(workflow, "packTitle"), "release.yml's --packTitle is not the matrix's release title.");
-        Assert.AreEqual(matrix.PackAuthors, PackOption(workflow, "packAuthors"), "release.yml's --packAuthors is not the matrix's packAuthors.");
-        Assert.AreEqual(matrix.Program + ".exe", PackOption(workflow, "mainExe"), "release.yml's --mainExe is not the matrix's program.");
+        Assert.AreEqual("Joshua Uhalt", matrix.PackAuthors, "The publisher every installed 1.0.x and WinGet name.");
     }
 
     // Fails when the rehearsal id, title or bundle id equals the release
@@ -306,61 +305,11 @@ public sealed partial class ReleaseChannelTests
         return problems;
     }
 
-    // Every --channel of release.yml against the Windows row's two names: a
-    // literal channel must match the track its step's condition names, and
-    // the metadata step's choice must give Preview to a pre-release tag and
-    // Stable to the rest. Each option found is added to found.
-    private static List<string> ReleaseWorkflowChannelProblems(string workflow, string stable, string preview, List<string> found)
-    {
-        List<string> problems = [];
-        MatchCollection choices = MetadataChannelChoice().Matches(workflow);
-        if (choices.Count != 1)
-        {
-            problems.Add($"release.yml has {choices.Count} lines \"$channel = if ($isPrerelease) {{ '…' }} else {{ '…' }}\", not one.");
-        }
-        else
-        {
-            found.Add($"metadata step: pre-release '{choices[0].Groups["pre"].Value}', otherwise '{choices[0].Groups["other"].Value}'");
-            if (choices[0].Groups["pre"].Value != preview || choices[0].Groups["other"].Value != stable)
-            {
-                problems.Add($"The metadata step chooses '{choices[0].Groups["pre"].Value}' and '{choices[0].Groups["other"].Value}', not '{preview}' and '{stable}'.");
-            }
-        }
-
-        foreach (string step in Regex.Split(workflow, @"(?m)^(?=\s*- name: )"))
-        {
-            string name = Regex.Match(step, @"^\s*- name: (.+)$", RegexOptions.Multiline).Groups[1].Value.Trim();
-            string condition = Regex.Match(step, @"^\s+if: (.+)$", RegexOptions.Multiline).Groups[1].Value;
-            foreach (Match option in Regex.Matches(step, @"--channel\s+(""[^""]*""|\S+)"))
-            {
-                string value = option.Groups[1].Value.Trim('"');
-                found.Add($"{name}: {value}");
-                if (value == "${{ steps.meta.outputs.channel }}")
-                {
-                    continue;
-                }
-
-                string? expected =
-                    condition.Contains("is_prerelease == 'true'", StringComparison.Ordinal) ? preview :
-                    condition.Contains("is_prerelease != 'true'", StringComparison.Ordinal) ? stable : null;
-                if (expected is null)
-                {
-                    problems.Add($"\"{name}\" sets --channel {value} without a condition on is_prerelease, so its track is unknown.");
-                }
-                else if (value != expected)
-                {
-                    problems.Add($"\"{name}\" sets --channel {value}, not {expected}.");
-                }
-            }
-        }
-
-        return problems;
-    }
-
     // Every row whose runner is not the one build.yml uses for its RID, or
     // not the runner of a trial job. A job pairs a runner with a RID by a
     // literal runs-on and a literal --runtime, or by a matrix entry that names
-    // both runner and rid. Each pair found is added to found.
+    // both runner and rid; a trial job also by the -Rid it gives the row-test
+    // and pack scripts. Each pair found is added to found.
     private static List<string> RunnerProblems(string workflow, IReadOnlyList<ReleaseMatrixRow> rows, List<string> found)
     {
         List<(string Rid, string Runner)> pairs = [];
@@ -376,10 +325,11 @@ public sealed partial class ReleaseChannelTests
             else if (!job.RunsOn.Contains("${{", StringComparison.Ordinal))
             {
                 pairs.AddRange(job.LiteralRuntimes.Select(rid => (rid, job.RunsOn)));
+                pairs.AddRange(IsTrial(job) ? job.LiteralRows.Select(rid => (rid, job.RunsOn)) : []);
                 jobRunners.Add(job.RunsOn);
             }
 
-            if (job.Name.StartsWith("Avalonia Board trial", StringComparison.Ordinal))
+            if (IsTrial(job))
             {
                 trialRunners.UnionWith(jobRunners);
             }
@@ -410,11 +360,13 @@ public sealed partial class ReleaseChannelTests
         return problems;
     }
 
-    private sealed record WorkflowJob(string Name, string RunsOn, IReadOnlyList<string> LiteralRuntimes, IReadOnlyList<(string Rid, string Runner)> MatrixPairs);
+    private static bool IsTrial(WorkflowJob job) => job.Name.StartsWith("Avalonia Board trial", StringComparison.Ordinal);
+
+    private sealed record WorkflowJob(string Name, string RunsOn, IReadOnlyList<string> LiteralRuntimes, IReadOnlyList<string> LiteralRows, IReadOnlyList<(string Rid, string Runner)> MatrixPairs);
 
     // build.yml's jobs, read by lines: each job is a two-space key under
-    // "jobs:", with its name, runs-on, literal --runtime values and matrix
-    // include entries. Comment lines are left out.
+    // "jobs:", with its name, runs-on, literal --runtime and -Rid values and
+    // matrix include entries. Comment lines are left out.
     private static List<WorkflowJob> Jobs(string workflow)
     {
         string[] lines = [.. workflow.Split('\n').Where(line => !line.TrimStart().StartsWith('#'))];
@@ -427,7 +379,7 @@ public sealed partial class ReleaseChannelTests
             string[] body = lines[(heads[i] + 1)..(i + 1 < heads.Count ? heads[i + 1] : lines.Length)];
             string Key(string key) => body.Select(line => Regex.Match(line, $"^    {key}: (.+)$")).FirstOrDefault(match => match.Success)?.Groups[1].Value.Trim() ?? "";
             string text = string.Join('\n', body);
-            List<string> runtimes = [.. Regex.Matches(text, @"--runtime\s+([A-Za-z0-9.-]+)(?=\s|$)").Select(match => match.Groups[1].Value)];
+            List<string> Values(string option) => [.. Regex.Matches(text, @"(?<=\s)" + option + @"\s+([A-Za-z0-9.-]+)(?=\s|$)").Select(match => match.Groups[1].Value)];
 
             List<(string, string)> matrixPairs = [];
             int include = Array.FindIndex(body, line => line.Trim() == "include:");
@@ -459,19 +411,51 @@ public sealed partial class ReleaseChannelTests
                     .Select(entry => (entry["rid"], entry["runner"])));
             }
 
-            jobs.Add(new WorkflowJob(Key("name"), Key("runs-on"), runtimes, matrixPairs));
+            jobs.Add(new WorkflowJob(Key("name"), Key("runs-on"), Values("--runtime"), Values("-Rid"), matrixPairs));
         }
 
         return jobs;
     }
 
-    // The value release.yml's vpk pack step gives an option, without its
-    // quotes; the option appears exactly once.
-    private static string PackOption(string workflow, string name)
+    // What is wrong with the rows' Preview identities: the Windows row needs
+    // one, apart from the release and rehearsal identities (package id and
+    // title, case ignored as on Windows); no other row may have one.
+    private static List<string> PreviewIdentityProblems(ReleaseMatrix matrix)
     {
-        MatchCollection matches = Regex.Matches(workflow, "--" + name + @" +(""[^""]*""|\S+)");
-        Assert.HasCount(1, matches, $"release.yml sets --{name} {matches.Count} times, not once.");
-        return matches[0].Groups[1].Value.Trim('"');
+        List<string> problems = [];
+        foreach (ReleaseMatrixRow row in matrix.Rows)
+        {
+            if (row.Rid != "win-x64")
+            {
+                if (row.PreviewIdentity is not null)
+                {
+                    problems.Add($"{row.Rid} has a Preview identity; only the Windows Preview installs beside 1.0.x.");
+                }
+
+                continue;
+            }
+
+            if (row.PreviewIdentity is not ReleaseIdentity preview)
+            {
+                problems.Add("win-x64 has no Preview identity, so the v1.1 Preview's Setup would install over 1.0.x.");
+                continue;
+            }
+
+            foreach ((string name, ReleaseIdentity other) in new[] { ("release", matrix.Release), ("rehearsal", matrix.Rehearsal) })
+            {
+                if (string.Equals(preview.PackId, other.PackId, StringComparison.OrdinalIgnoreCase))
+                {
+                    problems.Add($"win-x64's Preview package id is the {name} identity's, {other.PackId}.");
+                }
+
+                if (string.Equals(preview.Title, other.Title, StringComparison.OrdinalIgnoreCase))
+                {
+                    problems.Add($"win-x64's Preview title is the {name} identity's, \"{other.Title}\".");
+                }
+            }
+        }
+
+        return problems;
     }
 
     // The system and process architecture a RID names.
@@ -505,12 +489,6 @@ public sealed partial class ReleaseChannelTests
 
     [GeneratedRegex(@"^[\w\.-]*$")]
     private static partial Regex VelopackIdRule();
-
-    [GeneratedRegex(@"\$channel\s*=\s*if\s*\(\s*\$isPrerelease\s*\)\s*\{\s*'(?<pre>[^']*)'\s*\}\s*else\s*\{\s*'(?<other>[^']*)'\s*\}")]
-    private static partial Regex MetadataChannelChoice();
-
-    [GeneratedRegex(@"Function ChannelName\((?:(?!End Function)[\s\S])*?If channel = AppUpdateChannel\.Preview Then\s*Return ""(?<preview>[^""]*)""\s*End If\s*Return ""(?<stable>[^""]*)""")]
-    private static partial Regex WinFormsChannelName();
 
     [GeneratedRegex(@"^  [A-Za-z0-9_-]+:\s*$")]
     private static partial Regex JobHead();

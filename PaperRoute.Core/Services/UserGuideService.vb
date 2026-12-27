@@ -16,10 +16,9 @@ Namespace Services
         End Sub
 
 
-        ' The guide's link for a version; the running version's link, which
-        ' needs the app's version and installed flag, is
-        ' UpdateService.GitHubGuideUrl.
-        Friend Shared Function GitHubGuideUrlFor(
+        ' The guide's link for a version, or master's for a development build.
+        ' The interface's Help makes its pages' links from it.
+        Public Shared Function GitHubGuideUrlFor(
             version As String,
             developmentBuild As Boolean
         ) As String

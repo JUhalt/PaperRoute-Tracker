@@ -20,11 +20,20 @@
 #     with no list and no text that says nothing among its parts (the route
 #     dots and an empty "+0" were offered);
 #   - the application named as the product, not "Avalonia Application".
+#
+# A second judge (Test-ApplicationMenuKeys) holds the application menu's keys
+# that a hands-on check of the Preview read on a Mac: Settings... is
+# Command-Comma, Hide Others Option-Command-H (Avalonia 12.1.6 gives it
+# Option-Command-Q; AppMenu.cs puts it right), and Quit stays Command-Q.
 
 # The elements, depth first, as tab-separated lines: "application" with the
 # process's name and its accessibility title (what VoiceOver says when it
-# comes to the front), then one "element" line each, then "end" with the count
-# and the seconds taken. A line "error" says why nothing more could be read.
+# comes to the front), then one "menuitem" line for each item of the
+# application menu (the menu bar's second item; the first is Apple's) with
+# the menu's name, the item's name, its key and its modifiers as macOS gives
+# them, then one "element" line each, then "end" with the count and the
+# seconds taken. A line "error" says why nothing more, or no menu, could be
+# read.
 $AccessibilityTreeScript = @'
 function clean(v) { return String(v === undefined || v === null ? '' : v).replace(/[\t\r\n]+/g, ' '); }
 function run(argv) {
@@ -38,6 +47,20 @@ function run(argv) {
     var appTitle = '';
     try { appTitle = p.attributes.byName('AXTitle').value(); } catch (e) { }
     out.push(['application', p.name(), appTitle].map(clean).join('\t'));
+    try {
+        var bar = p.menuBars[0].menuBarItems();
+        if (bar.length < 2) { out.push('error\tthe menu bar has no application menu'); }
+        else {
+            var menuName = bar[1].name(), items = bar[1].menus[0].menuItems();
+            for (var m = 0; m < items.length; m++) {
+                var itemName = '', key = '', modifiers = '';
+                try { itemName = items[m].name(); } catch (e) { }
+                try { key = items[m].attributes.byName('AXMenuItemCmdChar').value(); } catch (e) { }
+                try { modifiers = items[m].attributes.byName('AXMenuItemCmdModifiers').value(); } catch (e) { }
+                out.push(['menuitem', menuName, itemName, key, modifiers].map(clean).join('\t'));
+            }
+        }
+    } catch (e) { out.push('error\tthe application menu: ' + clean(e.message)); }
     var wins = p.windows.whose({ subrole: 'AXStandardWindow' });
     if (wins.length === 0) wins = p.windows;
     if (wins.length === 0) { out.push('error\tthe process has no window'); return out.join('\n'); }
@@ -87,12 +110,15 @@ function Get-ProductName([string] $RepoRoot) {
     $match.Groups[1].Value
 }
 
-# The script's lines as a tree: Application (Process, Title), Elements (each
-# with Index, Depth, Parent, Role, Subrole, RoleDescription, Title, Name,
-# Description, Value, Selected, Id), Count and Seconds from its "end" line,
-# Errors, and Unread (lines that could not be read, kept, never dropped).
+# The script's lines as a tree: Application (Process, Title), Menu (the
+# application menu's items, each with Menu, Name, Key, Modifiers), Elements
+# (each with Index, Depth, Parent, Role, Subrole, RoleDescription, Title,
+# Name, Description, Value, Selected, Id), Count and Seconds from its "end"
+# line, Errors, and Unread (lines that could not be read, kept, never
+# dropped).
 function ConvertFrom-AccessibilityTreeLines([string[]] $Lines) {
     $elements = [System.Collections.Generic.List[object]]::new()
+    $menu = [System.Collections.Generic.List[object]]::new()
     $unread = [System.Collections.Generic.List[string]]::new()
     $errors = [System.Collections.Generic.List[string]]::new()
     $application = $null
@@ -115,6 +141,9 @@ function ConvertFrom-AccessibilityTreeLines([string[]] $Lines) {
         elseif ($cells[0] -eq 'application' -and $cells.Count -ge 3) {
             $application = [pscustomobject]@{ Process = $cells[1]; Title = $cells[2] }
         }
+        elseif ($cells[0] -eq 'menuitem' -and $cells.Count -ge 5) {
+            $menu.Add([pscustomobject]@{ Menu = $cells[1]; Name = $cells[2]; Key = $cells[3]; Modifiers = $cells[4] })
+        }
         elseif ($cells[0] -eq 'end' -and $cells.Count -ge 3) {
             $count = [int] $cells[1]
             $seconds = $cells[2]
@@ -123,7 +152,7 @@ function ConvertFrom-AccessibilityTreeLines([string[]] $Lines) {
         else { $unread.Add("$line") }
     }
     [pscustomobject]@{
-        Application = $application; Elements = @($elements); Count = $count; Seconds = $seconds
+        Application = $application; Menu = @($menu); Elements = @($elements); Count = $count; Seconds = $seconds
         Errors = @($errors); Unread = @($unread)
     }
 }
@@ -138,10 +167,16 @@ function Format-AccessibilityElement($Element) {
     " | name=$(Format-AccessibilityValue $Element.Name) | value=$(Format-AccessibilityValue $Element.Value)$selected | id=$(Format-AccessibilityValue $Element.Id)"
 }
 
-# The whole text tree: the application, the elements, the count, and any line
-# not read.
+# One line of the text tree for an item of the application menu.
+function Format-AccessibilityMenuItem($Item) {
+    "menu item: $(Format-AccessibilityValue $Item.Menu) > $(Format-AccessibilityValue $Item.Name) | key=$(Format-AccessibilityValue $Item.Key) | modifiers=$(Format-AccessibilityValue $Item.Modifiers)"
+}
+
+# The whole text tree: the application, its menu's items, the elements, the
+# count, and any line not read.
 function Format-AccessibilityTree($Tree) {
     if ($Tree.Application) { "application: process $(Format-AccessibilityValue $Tree.Application.Process), title $(Format-AccessibilityValue $Tree.Application.Title)" }
+    foreach ($item in $Tree.Menu) { Format-AccessibilityMenuItem $item }
     foreach ($element in $Tree.Elements) { Format-AccessibilityElement $element }
     if ($null -ne $Tree.Count) { "# $($Tree.Count) elements, read in $($Tree.Seconds) s" }
     foreach ($e in $Tree.Errors) { "# could not read: $e" }
@@ -266,6 +301,29 @@ function Test-BoardAccessibility($Tree, [string] $ProductName) {
         }
     }
     @($checks)
+}
+
+# The keys of the application menu that a hands-on check of the Preview read
+# on a Mac, as macOS gives them: the key (AXMenuItemCmdChar, a letter as a
+# capital) and the modifiers (AXMenuItemCmdModifiers: 0 is Command alone, and
+# 1 adds Shift, 2 Option, 4 Control; 8 is no Command). One record per item
+# (Check, Passed, Detail), as Test-BoardAccessibility gives them.
+$ApplicationMenuKeys = @(
+    [pscustomobject]@{ Item = 'Settings...'; Key = ','; Modifiers = '0'; Says = 'Command-Comma' }
+    [pscustomobject]@{ Item = 'Hide Others'; Key = 'H'; Modifiers = '2'; Says = 'Option-Command-H' }
+    [pscustomobject]@{ Item = 'Quit'; Key = 'Q'; Modifiers = '0'; Says = 'Command-Q' }
+)
+function Test-ApplicationMenuKeys($Tree) {
+    $items = @($Tree.Menu)
+    $menuName = if ($items.Count -gt 0) { $items[0].Menu } else { '' }
+    foreach ($want in $ApplicationMenuKeys) {
+        $item = @($items | Where-Object { $_.Name -ceq $want.Item }) | Select-Object -First 1
+        $passed = $null -ne $item -and $item.Key -eq $want.Key -and $item.Modifiers -eq $want.Modifiers
+        $detail = if ($items.Count -eq 0) { "no application menu was read$(if (@($Tree.Errors).Count -gt 0) { ": $(@($Tree.Errors) -join '; ')" })" }
+        elseif ($null -eq $item) { "no item '$($want.Item)' among the $($items.Count) items of '$menuName'" }
+        else { "'$($item.Name)' in '$($item.Menu)': key '$($item.Key)', modifiers '$($item.Modifiers)'; wanted '$($want.Key)', '$($want.Modifiers)'" }
+        [pscustomobject]@{ Check = "the application menu's $($want.Item) is $($want.Says)"; Passed = $passed; Detail = $detail }
+    }
 }
 
 # Clicks the close button of the trial's main window, as a person would (the

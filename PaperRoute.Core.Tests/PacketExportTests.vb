@@ -19,8 +19,7 @@ Imports ManuscriptPipeline.Services
 ' with the core's default file identity, which knows none, so the packet's
 ' own files are recognised by path (PacketExportPathOnlyTests). The tests
 ' that need Windows (a file held open by another program, and the packet's
-' own file reached by another spelling) are PacketExportWindowsTests in
-' PaperRoute.Tests (core stage 2, batch 3).
+' own file reached by another spelling) are PacketExportWindowsTests.
 <TestClass>
 <DoNotParallelize>
 Public Class PacketExportTests

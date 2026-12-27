@@ -432,7 +432,7 @@ follows. This is one way that worked, not the only one.
   replaced over time, so a later download will not match these figures.
 - **F2.** The AppDir held the published folder under `usr/bin`, and three files at its top
   level: `AppRun`, `paperroute-board-trial.desktop` and `paperroute-board-trial.png` (the
-  repository's `ManuscriptPipeline/Assets/PaperRoute.png` under the name the `.desktop` file
+  repository's `PaperRoute.Desktop/Assets/PaperRoute.png` under the name the `.desktop` file
   gives as its icon). 239 files, 126 MB.
 
   `AppRun` (made executable with `chmod +x`):
@@ -483,7 +483,7 @@ An AppImage is made from a folder (an "AppDir"). It holds:
 - a file named `AppRun` that starts `usr/bin/PaperRoute.Desktop` with the arguments it was
   given;
 - a `.desktop` file that names the program;
-- an icon (the repository's `ManuscriptPipeline/Assets/PaperRoute.png` can serve).
+- an icon (the repository's `PaperRoute.Desktop/Assets/PaperRoute.png` can serve).
 
 **Not tried here.** The exact layout that `appimagetool` accepts was not checked.
 

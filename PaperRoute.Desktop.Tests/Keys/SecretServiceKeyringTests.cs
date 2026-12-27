@@ -372,7 +372,9 @@ public sealed class SecretServiceKeyringTests
         IFileIdentity fileIdentity = PlatformServices.FileIdentity;
         try
         {
+            PlatformServices.SettingsPath = "Settings > Preferences";
             register.Invoke(null, null);
+            Assert.AreEqual("Settings", PlatformServices.SettingsPath, "The core's sentences still name 1.0.x's Preferences window.");
             string today = PlatformServices.Secrets.GetType().Name;
             if (OperatingSystem.IsWindows())
             {
@@ -415,6 +417,7 @@ public sealed class SecretServiceKeyringTests
             PlatformServices.Secrets = secrets;
             PlatformServices.Launcher = launcher;
             PlatformServices.FileIdentity = fileIdentity;
+            PlatformServices.SettingsPath = DesktopPlatform.SettingsPath;
         }
     }
 

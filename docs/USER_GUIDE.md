@@ -283,9 +283,10 @@ An author record can contain:
 - suffix;
 - preferred/display name;
 - ORCID iD;
-- notes;
-- reusable affiliations; and
+- notes; and
 - the **Me** mark (check **This is me** when you edit the author).
+
+Affiliations are a list of their own, on the **Affiliations** tab. An author record does not hold them: you choose each author's affiliations on the manuscript, so the same person can have different affiliations on different papers.
 
 A manuscript stores its own author order. Reordering authors on one manuscript does not reorder them everywhere else.
 

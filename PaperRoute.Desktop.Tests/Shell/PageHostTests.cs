@@ -20,7 +20,9 @@ namespace PaperRoute.Desktop.Tests.Shell;
 // Board sits in the page host, to the right of the rail and above the notice
 // strip, as today's page area does (Form1.vb:336-371, 647-674); the host is
 // the window's one Main landmark, named by the page it shows; and Tab goes
-// through the rail, then the page, then the strip. Each test builds the
+// through the rail, then the page, then the strip. Pages other than the
+// Board are the tests' own stand-ins (StandInPages), so building a page
+// changes none of these tests. Each test builds the
 // example in a temporary folder of its own, under the assembly's storage
 // guard.
 [TestClass]
@@ -93,8 +95,8 @@ public sealed class PageHostTests : StorageCheckedTests
     // The page host is the Main landmark (section 6), the window's only one,
     // on the element and on its automation peer, with the automation id
     // PageHost, and its name is the shown page's title: the Board's, and
-    // another page's when the navigator shows that page (here the Library's
-    // stand-in), whose view is then the one the host shows, the Board's
+    // another page's when the navigator shows that page (here a Library
+    // stand-in of the test's own, StandInPages), whose view is then the one the host shows, the Board's
     // hidden (B6b).
     [TestMethod]
     public void ThePageHostIsTheMainLandmarkNamedByThePage()
@@ -103,7 +105,7 @@ public sealed class PageHostTests : StorageCheckedTests
 
         (AutomationLandmarkType? landmark, AutomationLandmarkType? peerLandmark, int mains, string id, string board, string other, string otherShown) = Headless.Run(() =>
         {
-            using BoardWindow window = BoardWindow.Show(session, ThemeVariant.Light);
+            using BoardWindow window = BoardWindow.Show(session, ThemeVariant.Light, catalog: StandInPages.Catalog());
             PageHost host = Find<PageHost>(window.Window, "PageHost");
             AutomationPeer peer = ControlAutomationPeer.CreatePeerForElement(host);
             int count = window.Window.GetVisualDescendants().OfType<Control>()
@@ -140,7 +142,7 @@ public sealed class PageHostTests : StorageCheckedTests
 
         (bool boardFirst, string start, string away, bool hostAway, bool boardAgain, string changes) = Headless.Run(() =>
         {
-            using BoardWindow window = BoardWindow.Show(session, ThemeVariant.Light);
+            using BoardWindow window = BoardWindow.Show(session, ThemeVariant.Light, catalog: StandInPages.Catalog());
             ShellViewModel shell = window.Shell;
             PageHost host = Find<PageHost>(window.Window, "PageHost");
             var changed = new List<string>();
@@ -189,8 +191,10 @@ public sealed class PageHostTests : StorageCheckedTests
 
     // Tab from the window's start goes through the rail's stops, then the
     // page's, then the strip's, and never back (section 6; the guide's Tab
-    // route, 5.2). The strip holds no stop until its notices have buttons
-    // (B11), so the test puts one button in it, standing for those.
+    // route, 5.2). The strip's real notice buttons come after the page in
+    // NoticeStripViewTests.TheStripsButtonsComeAfterThePageInTabOrder (B11);
+    // this test keeps a stand-in button in the strip, so that it pins the
+    // window's layout order alone, whatever the notices do.
     [TestMethod]
     public void TheTabOrderIsRailThenPageThenStrip()
     {
@@ -228,7 +232,7 @@ public sealed class PageHostTests : StorageCheckedTests
         });
 
         Assert.AreEqual("rail, page, strip", order, $"The regions Tab goes through, in order ({stops} stops).");
-        Assert.AreEqual("Rail.Board", first, "Tab first reaches the rail's Board item.");
+        Assert.AreEqual("Rail.Toggle", first, "Tab first reaches the rail's Collapse navigation, as today's (Form1.Shell.vb:206-208; #420, build 5, RAILLOOK).");
         Assert.AreEqual("StripButton", last, "Tab last reaches the strip's button.");
     }
 

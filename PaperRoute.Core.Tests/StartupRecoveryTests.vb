@@ -134,6 +134,29 @@ Public Class StartupRecoveryTests
     End Sub
 
 
+    ' A library file that reads is not damage: start-up stopped at the marker
+    ' alone, and the previous save would only roll the library back. It is not
+    ' offered, and asking anyway changes nothing, so the newest save is still
+    ' the library. (From 1.0.x's StartupTests.)
+    <TestMethod>
+    Public Sub AReadableLibrary_IsNotOfferedThePreviousSaveAndNothingChanges()
+
+        Dim repository As ManuscriptRepository = SaveTwice("The previous save")
+        repository.Save(New List(Of Manuscript) From {New Manuscript With {.Title = "The newest save"}})
+        StringAssert.Contains(File.ReadAllText(Path.Combine(_data, "manuscripts.bak")), "The previous save", "The two files hold different saves.")
+        File.WriteAllText(_schema, String.Empty)
+        Dim before As Dictionary(Of String, Byte()) = SnapshotData()
+
+        Dim recovery As New StartupRecoveryService(repository, _library, _schema)
+        Assert.IsFalse(recovery.PreviousSaveIsValid(), "Not offered.")
+
+        Dim failure As InvalidOperationException = Assert.ThrowsExactly(Of InvalidOperationException)(Sub() recovery.UsePreviousSave())
+        StringAssert.Contains(failure.Message, "can be read")
+        AssertSameData(before, "Nothing was changed.")
+        Assert.AreEqual("The newest save", repository.Load().Single().Title)
+
+    End Sub
+
     ' A readable marker at or below the current version is left as it is:
     ' the next start's upgrade runs from there over the recovered primary,
     ' instead of being skipped by a stamped marker.

@@ -31,10 +31,13 @@ public sealed class R8Tests : StorageCheckedTests
         "MenuItem#MenuItemOff",
     ];
 
+    public static IEnumerable<object[]> CaseRows => ThemeCase.Rows(ThemeCase.All);
+
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
-    public void R8_DisabledTextHasThreeToOne()
+    [DynamicData(nameof(CaseRows))]
+    public void R8_DisabledTextHasThreeToOne(string caseName)
     {
         CollectionAssert.IsSubsetOf(
             TargetSurfaceCatalog.Surfaces.Select(surface => surface.Name).ToList(),
@@ -42,29 +45,25 @@ public sealed class R8Tests : StorageCheckedTests
             "The sweep shows every built target surface.");
 
         IReadOnlyList<KnownFailure> known = KnownFailures.Load();
-        var findings = new List<Finding>();
-        foreach (ThemeCase themeCase in ThemeCase.All)
+        ThemeCase themeCase = ThemeCase.Named(caseName);
+        var texts = new List<DrawnText>();
+        foreach (SweepSubject subject in Sweep.Subjects)
         {
-            var texts = new List<DrawnText>();
-            foreach (SweepSubject subject in Sweep.Subjects)
-            {
-                SweepFrame read = Sweep.Read(subject, themeCase, TestContext);
-                TestContext.WriteLine($"{themeCase}: {subject.Name}: {read.DisabledTexts.Count} disabled texts measured, {read.HiddenDisabledTexts} partly hidden and left out.");
-                texts.AddRange(read.DisabledTexts);
-            }
-
-            foreach (string specimen in s_offSpecimens)
-            {
-                Assert.IsTrue(
-                    texts.Any(text => text.Subject == "Styles/Gallery" && text.Element.Contains("/" + specimen + "/", StringComparison.Ordinal)),
-                    $"{themeCase}: the gallery's {specimen} has no disabled text measured.");
-            }
-
-            string path = Write(Pictures.Directory(), themeCase.Name, texts);
-            TestContext.WriteLine($"Measured values saved: {path}");
-            findings.AddRange(Rules.R8(texts).Where(finding => !KnownFailures.Lists(known, finding)));
+            SweepFrame read = Sweep.Read(subject, themeCase, TestContext);
+            TestContext.WriteLine($"{themeCase}: {subject.Name}: {read.DisabledTexts.Count} disabled texts measured, {read.HiddenDisabledTexts} partly hidden and left out.");
+            texts.AddRange(read.DisabledTexts);
         }
 
+        foreach (string specimen in s_offSpecimens)
+        {
+            Assert.IsTrue(
+                texts.Any(text => text.Subject == "Styles/Gallery" && text.Element.Contains("/" + specimen + "/", StringComparison.Ordinal)),
+                $"{themeCase}: the gallery's {specimen} has no disabled text measured.");
+        }
+
+        string path = Write(Pictures.Directory(), themeCase.Name, texts);
+        TestContext.WriteLine($"Measured values saved: {path}");
+        List<Finding> findings = [.. Rules.R8(texts).Where(finding => !KnownFailures.Lists(known, finding))];
         Assert.IsEmpty(findings, "R8, disabled text under 3:1:" + Environment.NewLine + string.Join(Environment.NewLine, findings));
     }
 

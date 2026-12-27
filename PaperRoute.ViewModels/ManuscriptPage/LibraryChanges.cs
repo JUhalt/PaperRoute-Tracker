@@ -22,14 +22,26 @@ public sealed class LibraryChanges
     // Puts the delta into a library: each record whose id the library lacks
     // (the library's own record wins, today's draft rule,
     // EditManuscriptForm.vb:3030-3081), and each tag colour through
-    // WorkTypeService.SetColor (:3083-3095).
+    // WorkTypeService.SetColor (:3083-3095). A person added with "This is
+    // me" is the only one marked so: as today's Add Author
+    // (AuthorLibraryForm.vb:536-545), IsMe is cleared on every other person
+    // of the library, the delta's own earlier ones included.
     public void ApplyTo(AuthorLibraryData library)
     {
         ArgumentNullException.ThrowIfNull(library);
         library.Authors ??= [];
         library.Affiliations ??= [];
         library.Journals ??= [];
+        HashSet<Guid> held = library.Authors.OfType<AuthorRecord>().Select(author => author.Id).ToHashSet();
         AddMissing(library.Authors, Authors, author => author.Id);
+        if (Authors.OfType<AuthorRecord>().LastOrDefault(author => author.IsMe && !held.Contains(author.Id)) is { } me)
+        {
+            foreach (AuthorRecord other in library.Authors.OfType<AuthorRecord>().Where(author => !ReferenceEquals(author, me) && author.Id != me.Id))
+            {
+                other.IsMe = false;
+            }
+        }
+
         AddMissing(library.Affiliations, Affiliations, affiliation => affiliation.Id);
         AddMissing(library.Journals, Journals, journal => journal.Id);
         foreach (TagColor entry in TagColors.OfType<TagColor>())

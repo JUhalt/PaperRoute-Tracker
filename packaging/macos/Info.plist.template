@@ -19,6 +19,10 @@
   NSAppleEventsUsageDescription: vpk's entitlements ask for Apple events, and
   Velopack asks for an administrator's password through osascript when an update
   cannot write where the app is.
+
+  NSDocumentsFolderUsageDescription: macOS asks once before an app reads
+  ~/Documents, where a person may keep a library, and shows this sentence
+  (macOS design, RD (a)).
 -->
 <plist version="1.0">
 <dict>
@@ -54,5 +58,7 @@
 	<string>15.0</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>PaperRoute Tracker uses this only to ask for your password when an update needs it.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>PaperRoute Tracker opens your library when you keep it in your Documents folder.</string>
 </dict>
 </plist>

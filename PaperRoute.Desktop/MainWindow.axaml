@@ -3,6 +3,7 @@
         xmlns:vm="using:PaperRoute.ViewModels"
         xmlns:local="using:PaperRoute.Desktop"
         xmlns:shell="using:PaperRoute.Desktop.Shell"
+        xmlns:shared="using:PaperRoute.Desktop.Shared"
         x:Class="PaperRoute.Desktop.MainWindow"
         x:DataType="vm:ShellViewModel"
         Title="{Binding WindowTitle, FallbackValue='PaperRoute Tracker'}"
@@ -20,31 +21,52 @@
     the start and 960x680 at the least, both capped to the screen's working
     area when the window is made (MainWindow.axaml.cs), centred, and the
     rail's logo as its icon.
-    The parts are declared in the order of the tree and of Tab (shell design
-    6; B6a): banner, rail (brand, pages, then Online, Settings and Help), the
-    page, then the strip. A grid places them where today's window has them.
+    The parts are declared in the order of the tree (shell design 6; B6a):
+    banner, rail (brand, pages, then Online, Settings and Help), the page,
+    then the strip. A grid places them where today's window has them. Tab
+    goes rail, page, strip, then the banner: each part is a Local Tab group
+    with its TabIndex below, as a TabIndex counts only between groups. Today's
+    window adds the banner after the shell (Form1.vb:673), so the example's
+    "Return to My Library" is its last Tab stop, never its first.
   -->
-  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,*,Auto">
+  <!-- The third column is the Help panel's, empty until it opens beside the page (#435, build 20, HELP; Help\MainWindow.Help.cs). -->
+  <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,*,Auto">
 
-    <Border x:Name="Banner" Grid.ColumnSpan="2" Classes="banner"
+    <Border x:Name="Banner" Grid.ColumnSpan="3" Classes="banner" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="3"
+            IsVisible="{Binding ShowsBanner, FallbackValue=True}"
             AutomationProperties.AutomationId="Banner"
             AutomationProperties.Name="{Binding BannerName}"
             AutomationProperties.LandmarkType="Banner">
       <TextBlock x:Name="BannerText" Margin="0,4" Text="{Binding BannerText}" />
     </Border>
 
-    <Border x:Name="Rail" Grid.Row="1" Grid.RowSpan="2" Classes="rail-column">
+    <!-- == The rail's collapse and Online button (#420, build 5, RAILLOOK): the class "collapsed", the toggle, the dot, the tones and the Online menu ==
+         Collapsed, the rail is 60 wide and shows its icons only (Form1.Shell.vb:312-361; Styles\Rail.axaml). -->
+    <Border x:Name="Rail" Grid.Row="1" Grid.RowSpan="2" Classes="rail-column" Classes.collapsed="{Binding IsRailCollapsed}" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="0">
       <Grid RowDefinitions="Auto,*,Auto">
 
-        <!-- Brand: the logo, the name, the tagline and the library summary (Form1.Shell.vb:139-213). -->
-        <Grid Margin="0,0,0,18" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
-          <Image Grid.RowSpan="3" Width="30" Height="30" Margin="5,0,8,0" VerticalAlignment="Center"
+        <!-- Brand: the logo, the name, the tagline and the library summary (Form1.Shell.vb:139-213).
+             The logo and the name, double-clicked, open About (Form1.Shell.vb:158-177); the logo has today's name and tooltip.
+             The name is read as its text, as a text block's is. Beside the name, the control that collapses the rail,
+             the rail's first Tab stop as today's (Form1.Shell.vb:196-208); collapsed, it sits under the logo. -->
+        <Grid Margin="0,0,0,18" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto">
+          <Image x:Name="RailLogo" Classes="rail-logo" Width="30" Height="30" VerticalAlignment="Center" RenderOptions.BitmapInterpolationMode="MediumQuality"
                  Source="/Assets/PaperRoute.png"
-                 AutomationProperties.Name="PaperRoute logo" />
-          <TextBlock Grid.Column="1" Classes="rail-brand" Text="PaperRoute" />
-          <TextBlock Grid.Column="1" Grid.Row="1" Margin="0,1,0,0" Classes="rail-tagline" Text="{Binding Tagline}" />
-          <TextBlock x:Name="RailSummary" Grid.Column="1" Grid.Row="2" Margin="0,2,0,0" Classes="rail-summary"
-                     Text="{Binding RailSummary}" IsVisible="{Binding RailSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                 ToolTip.Tip="Double-click for About PaperRoute"
+                 PointerPressed="OnBrandPressed"
+                 AutomationProperties.Name="PaperRoute logo. Double-click for About PaperRoute." />
+          <TextBlock x:Name="RailBrand" Grid.Column="1" Classes="rail-brand" Text="PaperRoute"
+                     PointerPressed="OnBrandPressed" />
+          <Button x:Name="RailToggle" Classes="rail rail-toggle"
+                  Command="{Binding ToggleRailCommand}"
+                  ToolTip.Tip="{Binding RailToggleName}"
+                  AutomationProperties.AutomationId="Rail.Toggle"
+                  AutomationProperties.Name="{Binding RailToggleName}">
+            <Path Classes="rail-glyph" Data="{Binding RailToggleGlyph, Converter={x:Static local:RailGlyphs.ToGeometry}}" />
+          </Button>
+          <TextBlock Grid.Column="1" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,1,0,0" Classes="rail-tagline" Text="{Binding Tagline}" />
+          <TextBlock x:Name="RailSummary" Grid.Column="1" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,2,0,0" Classes="rail-summary"
+                     Text="{Binding RailSummary}" IsVisible="{Binding ShowsRailSummary}" />
         </Grid>
 
         <!-- Pages: one radio group, as today's RailButtons are (Controls\RailItems.vb:231-234), and one Tab stop, the checked page's (shell design 6). -->
@@ -62,8 +84,11 @@
                            AutomationProperties.Name="{Binding AccessibleName}"
                            AutomationProperties.HelpText="{Binding HelpText}">
                 <DockPanel>
-                  <Path DockPanel.Dock="Left" Classes="rail-glyph" Data="{Binding Glyph, Converter={x:Static local:RailGlyphs.ToGeometry}}" />
-                  <Border DockPanel.Dock="Right" Classes="pill warning count rail-badge" IsVisible="{Binding HasCount}">
+                  <Panel DockPanel.Dock="Left" Classes="rail-icon">
+                    <Path Classes="rail-glyph" Data="{Binding Glyph, Converter={x:Static local:RailGlyphs.ToGeometry}}" />
+                    <Ellipse Classes="rail-dot" IsVisible="{Binding ShowsCountDot}" />
+                  </Panel>
+                  <Border DockPanel.Dock="Right" Classes="pill warning count rail-badge" IsVisible="{Binding ShowsCountPill}">
                     <TextBlock Text="{Binding CountText}" />
                   </Border>
                   <TextBlock Classes="rail-label" Text="{Binding Label}" />
@@ -73,14 +98,17 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <!-- Commands at the foot: Online, Settings, Help, under a rule (Form1.Shell.vb:255-301). -->
+        <!-- Commands at the foot: Online, Settings, Help, under a rule (Form1.Shell.vb:255-301).
+             Settings is drawn current while its page shows, by whatever way it was opened (shell design 6, class "current").
+             A press on Online opens its menu: Work Offline, and Online Services... (Shell\RailCommandButton.cs). -->
         <StackPanel Grid.Row="2">
           <Border Classes="rail-rule" />
-          <ItemsControl x:Name="RailCommands" ItemsSource="{Binding RailCommands}">
+          <ItemsControl x:Name="RailCommands" AutomationProperties.Name="Settings and help" ItemsSource="{Binding RailCommands}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:RailItemViewModel">
-                <Button Classes="rail"
+                <shell:RailCommandButton Classes="rail" Classes.current="{Binding IsCurrent}" Classes.success="{Binding IsSuccessTone}" Classes.info="{Binding IsInfoTone}"
                         Command="{Binding Command}"
+                        Menu="{Binding Menu}"
                         ToolTip.Tip="{Binding ToolTip}"
                         AutomationProperties.AutomationId="{Binding AutomationId}"
                         AutomationProperties.Name="{Binding AccessibleName}"
@@ -89,7 +117,7 @@
                     <Path Classes="rail-glyph" Data="{Binding Glyph, Converter={x:Static local:RailGlyphs.ToGeometry}}" />
                     <TextBlock Classes="rail-label" Text="{Binding Label}" />
                   </DockPanel>
-                </Button>
+                </shell:RailCommandButton>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -99,18 +127,17 @@
     </Border>
 
     <!-- The page host (shell design B6a, B6b): the Main landmark, named by the page shown; the Board's view is declared here, every other page's is made by the host. -->
-    <shell:PageHost x:Name="PageHost" Grid.Row="1" Grid.Column="1"
+    <shell:PageHost x:Name="PageHost" Grid.Row="1" Grid.Column="1" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1"
                     AutomationProperties.AutomationId="PageHost"
                     Page="{Binding CurrentPage}">
       <local:BoardView x:Name="BoardView" DataContext="{Binding Board}" />
     </shell:PageHost>
 
-    <!-- The status line under the page (Form1.vb:42-43, 647-664): read out as it changes, without taking focus. -->
-    <Border x:Name="NoticeStrip" Grid.Row="2" Grid.Column="1" Classes="notice-strip">
-      <TextBlock x:Name="NoticeText" Text="{Binding Notice}" TextTrimming="CharacterEllipsis"
-                 AutomationProperties.AutomationId="Notice"
-                 AutomationProperties.LiveSetting="Polite" />
-    </Border>
+    <!-- The notice strip under the page (shell design B11): the notices that stay, then the status line (Form1.vb:42-43, 647-664), read out as they change, without taking focus. -->
+    <shell:NoticeStripView x:Name="NoticeStrip" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2" DataContext="{Binding NoticeStrip}" />
+
+    <!-- What the window says to a screen reader without moving the keyboard: lines that come to show, notices, the page that opened (#442; Shared/WindowVoice.cs). It draws nothing. -->
+    <shared:WindowVoice x:Name="Voice" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Bottom" AutomationProperties.AutomationId="Voice" />
 
   </Grid>
 </Window>

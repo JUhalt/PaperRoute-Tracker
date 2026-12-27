@@ -1,12 +1,15 @@
 using System.Windows.Input;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia.VisualTree;
 using PaperRoute.Desktop.Shell;
 using PaperRoute.ViewModels;
+using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop;
@@ -26,7 +29,9 @@ namespace PaperRoute.Desktop;
 // through the shell's close step (ShellViewModel.CloseAsync). The arrow keys
 // move along the rail's pages here, and the page host is told which rail
 // item takes the keyboard from a page with no stop and which popups are
-// open, to close a page's with it (shell design B8).
+// open, to close a page's with it (shell design B8). While library work
+// runs, input waits and an ordinary close is refused (library save window
+// design SV3a and SV3b, #422 and #423).
 public partial class MainWindow : Window
 {
     // Today's dialogs keep this many pixels of the working area free around
@@ -57,23 +62,70 @@ public partial class MainWindow : Window
     // (B8). A popup with no placement target (none exists yet) is not kept.
     private readonly HashSet<Popup> _openPopups = [];
 
+    // While library work runs (library save window design W-2), keys, clicks
+    // and the wheel wait, as today's window disabled with EnableWindow did
+    // (Form1.LibraryWork.vb RunLibraryWork): each is marked handled on its
+    // way down, at the window, before any other handler of the window or of
+    // a control under it acts on it. Nothing greys, no control is added and
+    // the keyboard stays where it was; an input during the wait is dropped,
+    // not replayed. Class handlers, with the tunnel named, so that they run
+    // when the route reaches the window, before the window's own handlers
+    // (ShelfView's Tab handler among them). The window's keys are held by
+    // their commands (HeldWhileAMenuIsOpen), as key bindings act before any
+    // KeyDown handler.
+    static MainWindow()
+    {
+        KeyDownEvent.AddClassHandler<MainWindow>((window, e) => window.HoldWhileTheLibraryIsBusy(e), RoutingStrategies.Tunnel);
+        KeyUpEvent.AddClassHandler<MainWindow>((window, e) => window.HoldWhileTheLibraryIsBusy(e), RoutingStrategies.Tunnel);
+        TextInputEvent.AddClassHandler<MainWindow>((window, e) => window.HoldWhileTheLibraryIsBusy(e), RoutingStrategies.Tunnel);
+        PointerPressedEvent.AddClassHandler<MainWindow>((window, e) => window.HoldWhileTheLibraryIsBusy(e), RoutingStrategies.Tunnel);
+        PointerReleasedEvent.AddClassHandler<MainWindow>((window, e) => window.HoldWhileTheLibraryIsBusy(e), RoutingStrategies.Tunnel);
+        PointerWheelChangedEvent.AddClassHandler<MainWindow>((window, e) => window.HoldWhileTheLibraryIsBusy(e), RoutingStrategies.Tunnel);
+    }
+
     public MainWindow()
     {
         InitializeComponent();
+
+        // == The Mac's menu bar (#439, build 24, MACMENU): Shell/MainWindow.MenuBar.cs ==
+        GiveMenuBar(OperatingSystem.IsMacOS());
+
+        // A window this one owns (a question, Delete) that refuses its close
+        // never holds this one open: a shutdown must not be held up (design
+        // W-6). Owned windows still close with this one.
+        ClosingBehavior = WindowClosingBehavior.OwnerWindowOnly;
         _requestedStart = new Size(Width, Height);
         _requestedMinimum = new Size(MinWidth, MinHeight);
         FitToScreen();
         _menuWatch = Popup.IsOpenProperty.Changed.AddClassHandler<Popup>((popup, _) => OnPopupOpenChanged(popup));
         RailPages.AddHandler(KeyDownEvent, OnRailPagesKeyDown);
+
         PageHost.RailStop = () => RailPageButtons().FirstOrDefault(item => item.IsTabStop);
         PageHost.OpenPopups = _openPopups;
+        // When a notice button takes away the last notice button, the keyboard
+        // goes to the page's first stop, else to the rail's (shell design 3.2
+        // and 6; the strip handles the other cases).
+        NoticeStrip.NoStopLeft = () =>
+            (PageHost.Children.FirstOrDefault(page => page.IsVisible) is { } shown ? global::Avalonia.Input.FocusManager.FindFirstFocusableElement(shown) : null)
+            ?? RailPageButtons().FirstOrDefault(item => item.IsTabStop);
         DataContextChanged += (_, _) =>
         {
             var shell = DataContext as ShellViewModel;
             PageHost.Keeps = shell is null ? null : shell.Keeps;
             BindKeys(shell);
+            GiveDialogs(shell);
+            FollowHelp(shell);
+            MenuBar?.Fill(shell);
         };
+
+        // == The Help panel (#435, build 20, HELP): Help/MainWindow.Help.cs ==
+        WatchForHelp();
+
+        // == The recovery panel (#421, build 6, LOADFAIL): Startup/MidSession/MainWindow.Recovery.cs ==
+        WatchForRecovery();
     }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new AppWindowAutomationPeer(this);
 
     // The start size and the minimum for a working area of a screen, in its
     // pixels at its scaling, as today's Form1.StartSizes (Form1.vb:249-280):
@@ -113,22 +165,54 @@ public partial class MainWindow : Window
     }
 
     // Which close the shell is asked about: the operating system's shutdown
-    // or log-off, or any other (shell design 3.1 row 5). A close the
-    // application's lifetime asks for is an ordinary one until start-up
-    // (#421) gives it a use of its own.
-    public static CloseKind KindOf(WindowCloseReason reason) =>
-        reason == WindowCloseReason.OSShutdown ? CloseKind.Shutdown : CloseKind.Ordinary;
+    // or log-off, or any other (shell design 3.1 row 5; library save window
+    // design W-5). OSShutdown is a shutdown everywhere. On Windows a close
+    // the platform asks for as ApplicationShutdown (not the program's own)
+    // is a session end too: a log-off, a Restart Manager close or a forced
+    // end arrive so (Win32Platform's WM_QUERYENDSESSION with a non-zero
+    // lParam), and today's window took each as CloseReason.WindowsShutDown,
+    // so a log-off waits for a save and asks nothing. A close the program's
+    // lifetime asks for (its Shutdown or TryShutdown, programmatic) stays
+    // ordinary, for start-up (#421) to mark; so does every close on macOS
+    // and Linux but OSShutdown.
+    public static CloseKind KindOf(WindowCloseReason reason, bool isProgrammatic, bool onWindows) =>
+        reason == WindowCloseReason.OSShutdown
+        || (onWindows && reason == WindowCloseReason.ApplicationShutdown && !isProgrammatic)
+            ? CloseKind.Shutdown
+            : CloseKind.Ordinary;
+
+    // The line a shutdown close writes to standard error (design W-9): the
+    // only sign that a real session end reached this path, as the app keeps
+    // no log file. The reason, then what a save the close ended and the
+    // close's retry of a failed save ended in (Saved, Failed, Refused or
+    // none); no message and no path.
+    public static string ShutdownLine(WindowCloseReason reason, SaveOutcomeKind? endedSave = null, SaveOutcomeKind? retry = null) =>
+        "PaperRoute closed for the system's session end (" + reason + "). The save it ended: " + (endedSave?.ToString() ?? "none") +
+        ". Its retry of a failed save: " + (retry?.ToString() ?? "none") + ".";
 
     // An operating-system shutdown goes through at once, once running library
-    // work has ended. Any other close is held while the shell's step runs
-    // (the page asked, a running load cancelled and awaited) and made again
-    // when it says yes; a step that answers at once decides this close.
+    // work has ended and a failed save has been tried once more, and says so
+    // on standard error. Any other close is held while the shell's step runs
+    // (refused at once while a save runs; the page asked, a running load
+    // cancelled and awaited, a save started meanwhile waited for, and after a
+    // failed save "Save again before closing?" asked in the owned question
+    // window, WindowDialogs) and made again when it says yes; a step that
+    // answers at once decides this close. A shutdown while the question
+    // shows closes the question with this window, which answers Cancel.
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
+
+        // == The recovery panel (#421, build 6, LOADFAIL): a close while it shows is its Close ==
+        if (!_closeAllowed && RecoveryTakesTheClose(e))
+        {
+            base.OnClosing(e);
+            return;
+        }
+
         if (!_closeAllowed && DataContext is ShellViewModel shell)
         {
-            CloseKind kind = KindOf(e.CloseReason);
+            CloseKind kind = KindOf(e.CloseReason, e.IsProgrammatic, OperatingSystem.IsWindows());
             if (_closePending && kind == CloseKind.Ordinary)
             {
                 e.Cancel = true;
@@ -146,6 +230,11 @@ public partial class MainWindow : Window
                 {
                     e.Cancel = true;
                 }
+
+                if (kind == CloseKind.Shutdown)
+                {
+                    Console.Error.WriteLine(ShutdownLine(e.CloseReason, shell.ShutdownEndedSave, shell.ShutdownRetry));
+                }
             }
         }
 
@@ -155,6 +244,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _closed = true;
+        MenuBar?.Dispose();
         _menuWatch.Dispose();
         _openMenus.Clear();
         _openPopups.Clear();
@@ -175,7 +265,9 @@ public partial class MainWindow : Window
             _closePending = false;
         }
 
-        if (close && !_closed)
+        // A save started after the step's last check (design W-4) drops the
+        // close, as a refusal: the busy line says what runs.
+        if (close && !_closed && DataContext is not ShellViewModel { Busy.IsLibraryBusy: true })
         {
             _closeAllowed = true;
             try
@@ -231,6 +323,37 @@ public partial class MainWindow : Window
         Height = start.Height;
     }
 
+    // Whether the window is held now, read live at each event: while library
+    // work runs, and while an update installs (ShellViewModel.IsWindowHeld).
+    private bool LibraryIsBusy => DataContext is ShellViewModel { IsWindowHeld: true };
+
+    private void HoldWhileTheLibraryIsBusy(RoutedEventArgs e)
+    {
+        if (LibraryIsBusy)
+        {
+            e.Handled = true;
+        }
+    }
+
+    // The shell's dialogs open windows this window owns (WindowDialogs); a
+    // shell this window no longer shows gets its dialogs back to none.
+    private void GiveDialogs(ShellViewModel? shell)
+    {
+        if (_dialogsGiven is { } previous && !ReferenceEquals(previous, shell) && previous.WindowDialogs is WindowDialogs { } mine && ReferenceEquals(mine.Owner, this))
+        {
+            previous.WindowDialogs = null;
+        }
+
+        _dialogsGiven = shell;
+        if (shell is not null)
+        {
+            shell.WindowDialogs = new WindowDialogs(this);
+        }
+    }
+
+    // The shell this window gave its dialogs to.
+    private ShellViewModel? _dialogsGiven;
+
     private void BindKeys(ShellViewModel? shell)
     {
         KeyBindings.Clear();
@@ -241,7 +364,8 @@ public partial class MainWindow : Window
 
         foreach (KeyBinding binding in ShellKeys.BindingsFor(shell))
         {
-            binding.Command = new HeldWhileAMenuIsOpen(binding.Command ?? throw new InvalidOperationException("The key map made a binding with no command."), _openMenus);
+            // == The recovery panel (#421, build 6, LOADFAIL): the window's keys do nothing while it shows (RecoveryShows) ==
+            binding.Command = Held(binding.Command ?? throw new InvalidOperationException("The key map made a binding with no command."));
             KeyBindings.Add(binding);
         }
     }
@@ -284,6 +408,25 @@ public partial class MainWindow : Window
         _ => 0,
     };
 
+    // The rail's logo or name, double-clicked, opens About (Form1.Shell.vb:164,
+    // 177; target map row 34): the shell's own move to Settings, tab General,
+    // with the About section open, as the Mac's application menu asks it.
+    // The second press of a left double-click, not the toolkit's double-tap
+    // gesture, which comes even when the library's wait has held the presses
+    // (design W-2), as the Library's and the Route's double-clicks do.
+    private void OnBrandPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.ClickCount % 2 == 0
+            && sender is Visual part
+            && e.GetCurrentPoint(part).Properties.IsLeftButtonPressed
+            && DataContext is ShellViewModel shell
+            && shell.OpenAboutCommand.CanExecute(null))
+        {
+            shell.OpenAboutCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
     // The rail's six page items, in order.
     private List<RadioButton> RailPageButtons() => [.. RailPages.GetVisualDescendants().OfType<RadioButton>()];
 
@@ -304,12 +447,16 @@ public partial class MainWindow : Window
             _openPopups.Remove(popup);
             _openMenus.Remove(popup);
         }
+
+        // A Mac's menu bar greys what the window's keys would not do now.
+        MenuBar?.Refresh();
     }
 
     // A window key's command, which cannot run while a menu of the window is
     // open: the key binding then leaves the key to the control that has the
-    // keyboard.
-    private sealed class HeldWhileAMenuIsOpen(ICommand command, IReadOnlyCollection<Popup> openMenus) : ICommand
+    // keyboard. Nor while library work runs (design W-2), read live: the key
+    // then reaches the window's tunnel handler, which drops it.
+    private sealed class HeldWhileAMenuIsOpen(ICommand command, IReadOnlyCollection<Popup> openMenus, Func<bool> libraryIsBusy) : ICommand
     {
         public event EventHandler? CanExecuteChanged
         {
@@ -317,7 +464,7 @@ public partial class MainWindow : Window
             remove => command.CanExecuteChanged -= value;
         }
 
-        public bool CanExecute(object? parameter) => openMenus.Count == 0 && command.CanExecute(parameter);
+        public bool CanExecute(object? parameter) => openMenus.Count == 0 && !libraryIsBusy() && command.CanExecute(parameter);
 
         public void Execute(object? parameter) => command.Execute(parameter);
     }

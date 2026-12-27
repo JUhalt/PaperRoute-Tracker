@@ -1,6 +1,8 @@
+using Avalonia.Controls;
 using Avalonia.Threading;
 using ManuscriptPipeline;
 using ManuscriptPipeline.Services;
+using PaperRoute.ViewModels.Reminders;
 
 namespace PaperRoute.Desktop.Platform;
 
@@ -20,8 +22,13 @@ public static class DesktopPlatform
     // never asked. W1a passes false for the person's own library.
     public static void Register() => Register(isolatedSession: true);
 
+    // Where the core's sentences send a person for a setting: 1.0.x's
+    // "Settings > Preferences" is the Settings page here, with the same tabs.
+    public const string SettingsPath = "Settings";
+
     public static void Register(bool isolatedSession)
     {
+        PlatformServices.SettingsPath = SettingsPath;
         if (OperatingSystem.IsWindows())
         {
             WindowsPlatform.Register();
@@ -44,4 +51,15 @@ public static class DesktopPlatform
     // changes this, and its test, when the own library opens.
     public static ISecretProtector MacSecrets(Func<bool> isInterfaceThread) =>
         MacKeychain.SecretsFor(isolatedSession: true, isInterfaceThread);
+
+    // == Start-up reminder (#432, build 17, STARTREMINDER): the system notification ==
+    // The system notification over the main window (INotifier, the target
+    // map's row 97): on Windows today's balloon without Windows Forms
+    // (WindowsNotifier), over the window's handle; on Linux and macOS none,
+    // and the reminder shows in the notice strip only.
+    public static INotifier? NotifierFor(Window window, bool isWindows)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        return isWindows ? new WindowsNotifier(() => window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero) : null;
+    }
 }

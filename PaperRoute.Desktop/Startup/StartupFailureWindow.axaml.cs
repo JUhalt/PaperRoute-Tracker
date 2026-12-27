@@ -1,4 +1,6 @@
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using PaperRoute.ViewModels.Shell;
 using PaperRoute.ViewModels.Startup;
 
 namespace PaperRoute.Desktop.Startup;
@@ -25,6 +27,7 @@ public partial class StartupFailureWindow : Window
     public StartupFailureWindow()
     {
         InitializeComponent();
+        Shell.AccessKeyLetters.Follow(this);
         View.CloseRequested += (_, _) => Close();
     }
 
@@ -39,6 +42,8 @@ public partial class StartupFailureWindow : Window
         Width = model.OffersPreviousSave || model.OffersRestore ? WidthWithOffers : WidthWithoutOffers;
         View.OpenActions = openActions ?? new LauncherOpenActions(this);
     }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new AppWindowAutomationPeer(this);
 
     // Done once the window has closed: true when the person put the previous
     // save or a backup in place, so the storage step runs again; false when
@@ -72,9 +77,10 @@ public partial class StartupFailureWindow : Window
         ArgumentNullException.ThrowIfNull(e);
         if (_model is { CanClose: false })
         {
-            if (e.CloseReason == WindowCloseReason.OSShutdown)
+            if (MainWindow.KindOf(e.CloseReason, e.IsProgrammatic, OperatingSystem.IsWindows()) == CloseKind.Shutdown)
             {
-                // As today: the shutdown waits on this thread; the wait ends
+                // As today: the shutdown, or on Windows a log-off (library
+                // save window design W-5), waits on this thread; the wait ends
                 // on the worker when the work ends, and never throws.
                 _model.WaitForWorkAsync().GetAwaiter().GetResult();
             }

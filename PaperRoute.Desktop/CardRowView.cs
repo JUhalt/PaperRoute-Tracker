@@ -41,6 +41,9 @@ public sealed class CardRowView : Panel
     // The row shown, or null while the list keeps this view for reuse.
     public CardRowViewModel? Row => _row;
 
+    // Called each time the view has been given its cards (CardRowList).
+    internal Action? Filled { get; init; }
+
     // The list (CardRowList) gives the view a row to show: the view follows
     // it and gives each card view its card, where the card changed.
     public void Show(CardRowViewModel? row)
@@ -133,6 +136,7 @@ public sealed class CardRowView : Panel
 
         Margin = new Thickness(0, 0, 0, _row is { IsLast: false } ? ShelfViewModel.CardGap : 0);
         InvalidateMeasure();
+        Filled?.Invoke();
     }
 
     private void TakeOutFocused(int slot, CardView view, CardViewModel? card, bool render)

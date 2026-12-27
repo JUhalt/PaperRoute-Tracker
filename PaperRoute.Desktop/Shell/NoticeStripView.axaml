@@ -1,0 +1,67 @@
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:notices="using:PaperRoute.ViewModels.Notices"
+        xmlns:shell="using:PaperRoute.Desktop.Shell"
+        x:Class="PaperRoute.Desktop.Shell.NoticeStripView"
+        x:DataType="notices:NoticeStripViewModel"
+        Classes="notice-strip"
+        AutomationProperties.Name="Notices"
+        AutomationProperties.LandmarkType="ContentInfo">
+  <!--
+    The notice strip under the page (shell design 2.4 and 6; B11): the
+    notices that stay, above the status line, Failure first, then Warning,
+    then Info, the newest first within a kind (the model keeps that order).
+    Each is a polite group named by its text, with its buttons named by their
+    labels; the status line stays the polite text it was (Form1.vb:42-43,
+    647-664), and where the window cuts it, its tooltip has the whole of it,
+    as its name for a screen reader does (#587). A screen reader hears the status
+    line once it has settled (StatusLine.cs), and a notice as it comes, or comes
+    again, from the window's voice (#442). Nothing here takes the keyboard: the strip is declared after
+    the page, so its buttons come after the page's stops in Tab order. With
+    no notice that stays, the list is hidden and out of the tree.
+  -->
+  <StackPanel>
+    <ItemsControl x:Name="StandingNotices" AutomationProperties.Name="Notices" ItemsSource="{Binding StandingNotices}"
+                  IsVisible="{Binding !!StandingNotices.Count}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="notices:StandingNotice">
+          <Border Classes="notice"
+                  Classes.failure="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static notices:NoticeKind.Failure}}"
+                  Classes.warning="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static notices:NoticeKind.Warning}}"
+                  Classes.info="{Binding Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static notices:NoticeKind.Info}}"
+                  AutomationProperties.AutomationId="{Binding Key, StringFormat='Notice.{0}'}"
+                  AutomationProperties.Name="{Binding Text}"
+                  AutomationProperties.ControlTypeOverride="Group"
+                  AutomationProperties.AccessibilityView="Control"
+                  AutomationProperties.LiveSetting="Polite">
+            <DockPanel>
+              <ItemsControl AutomationProperties.AccessibilityView="Raw" DockPanel.Dock="Right" ItemsSource="{Binding Actions}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="8" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="notices:NoticeAction">
+                    <Button Classes="compact" Content="{Binding Label}" Command="{Binding Command}"
+                            AutomationProperties.Name="{Binding AccessibleName}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="notice-text" Text="{Binding Text}" />
+            </DockPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <shell:StatusLine x:Name="NoticeText" Classes="notice-status" Text="{Binding Status}" TextTrimming="CharacterEllipsis"
+               ToolTip.ServiceEnabled="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+               AutomationProperties.AutomationId="Notice"
+               AutomationProperties.LiveSetting="Polite">
+      <!-- A text block, not the text itself: a plain text would become the line's help too, and a screen reader would say the status twice. -->
+      <ToolTip.Tip>
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+      </ToolTip.Tip>
+    </shell:StatusLine>
+  </StackPanel>
+</Border>

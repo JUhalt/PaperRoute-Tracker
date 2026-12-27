@@ -25,8 +25,9 @@ Namespace Services
         End Sub
 
 
-        ' For tests: settings in a folder of their own.
-        Friend Sub New(directory As String)
+        ' Settings in the folder given: the library session names its own, and
+        ' tests theirs.
+        Public Sub New(directory As String)
 
             _settingsDirectory = directory
             _settingsPath = Path.Combine(_settingsDirectory, "settings.json")

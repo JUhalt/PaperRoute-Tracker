@@ -14,7 +14,9 @@
 # the example window opens and, asked to close, ends with exit code 0; and, when
 # a test library is given, the timed run in the real window ends by itself and
 # writes its rows. The timings themselves and the platform check are recorded,
-# never judged. Without -RequireWindow the script always ends with 0.
+# never judged. Without -RequireWindow the script always ends with 0. The
+# example window's X11 class, xprop's WM_CLASS line, is kept in
+# window-class.txt and recorded, never judged here.
 #
 # -Library must be the 500-manuscript TEST library that the manual test
 # WriteLargeLibraryForMeasurement writes: a folder whose path ends with
@@ -42,6 +44,10 @@ $ErrorActionPreference = 'Continue'
 $MainTitle = '^PaperRoute Tracker( - |$)'
 $DialogTitle = 'platform check: choose any file'
 $LibraryEnding = 'TestResults/v11-trial/large-500'
+# The example window's WM_CLASS line, as xprop prints it, in a file of its own
+# (release design 2.7, build 22 / PK1c). The Linux trial job judges the packed
+# AppImage's (Test-WindowClass.ps1); this script only records it.
+$WindowClassFile = 'window-class.txt'
 
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Out = (Resolve-Path -LiteralPath $Out).Path
@@ -66,6 +72,13 @@ function Find-Windows([string] $pattern) {
     @(Invoke-Tool 'xdotool' @('search', '--onlyvisible', '--name', $pattern) | Where-Object { $_ -match '^\d+$' })
 }
 
+# The WM_CLASS line among xprop's output lines, as it prints it:
+# WM_CLASS(STRING) = "<instance>", "<class>". None when the window has no class
+# ("WM_CLASS:  not found.") or xprop gave nothing.
+function Select-WindowClassLine([string[]] $lines) {
+    @($lines | Where-Object { $_ -cmatch '^WM_CLASS\(STRING\) = ".*", ".*"$' } | Select-Object -First 1)
+}
+
 function Save-Screen([string] $name) {
     $file = Join-Path $Out $name
     Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
@@ -73,17 +86,24 @@ function Save-Screen([string] $name) {
     return (Test-Path -LiteralPath $file)
 }
 
-# Starts the trial with its terminal lines kept in two files.
-function Start-Trial([string] $tag, [string[]] $arguments) {
-    $parameters = @{
-        FilePath               = $Program
-        PassThru               = $true
-        RedirectStandardOutput = (Join-Path $Out "$tag-stdout.txt")
-        RedirectStandardError  = (Join-Path $Out "$tag-stderr.txt")
-    }
-    if ($arguments.Count -gt 0) { $parameters.ArgumentList = $arguments }
-    Start-Process @parameters
+# Starts a program with its terminal lines kept in <tag>-stdout.txt and
+# <tag>-stderr.txt. The shell opens the two files and then becomes the program, so
+# the process returned is the program's own. Start-Process -RedirectStandardError
+# would read the lines inside this PowerShell instead, and end it with "Cannot write
+# to a closed TextWriter" when a program that one started, such as the browser of
+# the platform check, writes a line after its parent has ended.
+function Start-Logged([string] $tag, [string] $file, [string[]] $arguments) {
+    $start = [Diagnostics.ProcessStartInfo]::new('/bin/sh')
+    $start.UseShellExecute = $false
+    $start.WorkingDirectory = (Get-Location -PSProvider FileSystem).ProviderPath
+    $words = @('-c', 'out=$1; err=$2; shift 2; exec "$@" >"$out" 2>"$err"', 'sh',
+        (Join-Path $Out "$tag-stdout.txt"), (Join-Path $Out "$tag-stderr.txt"), $file) + @($arguments)
+    foreach ($word in $words) { $start.ArgumentList.Add($word) }
+    [Diagnostics.Process]::Start($start)
 }
+
+# Starts the trial.
+function Start-Trial([string] $tag, [string[]] $arguments) { Start-Logged $tag $Program $arguments }
 
 function Wait-Exit($process, [int] $seconds) {
     if ($null -eq $process) { return $true }
@@ -179,8 +199,10 @@ try {
     if ($env:WAYLAND_DISPLAY) { Note 'WAYLAND_DISPLAY' 'was set on this machine; removed for these runs' }
     $env:WAYLAND_DISPLAY = $null
     $env:GDK_BACKEND = 'x11'
-    $xvfb = Start-Process -FilePath 'Xvfb' -ArgumentList @($Display, '-screen', '0', '1920x1080x24', '-nolisten', 'tcp') -PassThru `
-        -RedirectStandardOutput (Join-Path $Out 'xvfb-stdout.txt') -RedirectStandardError (Join-Path $Out 'xvfb-stderr.txt')
+    # -noreset: without it Xvfb starts over whenever its last client leaves, as the
+    # xdpyinfo below does, and a window manager started at that moment cannot open
+    # the display.
+    $xvfb = Start-Logged 'xvfb' 'Xvfb' @($Display, '-screen', '0', '1920x1080x24', '-nolisten', 'tcp', '-noreset')
     $env:DISPLAY = $Display
     $ready = $false
     foreach ($try in 1..40) {
@@ -191,14 +213,15 @@ try {
     if ($ready -and $xvfb.HasExited) { $ready = $false }
     Note 'virtual display' $(if ($ready) { "ready at $Display, 1920x1080" } else { 'did not come up' })
     if (-not $ready) { throw 'the virtual display did not come up' }
-    $manager = Start-Process -FilePath 'openbox' -PassThru `
-        -RedirectStandardOutput (Join-Path $Out 'openbox-stdout.txt') -RedirectStandardError (Join-Path $Out 'openbox-stderr.txt')
+    $manager = Start-Logged 'openbox' 'openbox' @()
     $managerReady = $false
     foreach ($try in 1..40) {
         if ((Invoke-Tool 'wmctrl' @('-m')).Count -gt 0) { $managerReady = $true; break }
         Start-Sleep -Milliseconds 250
     }
     Note 'window manager' $(if ($managerReady) { 'openbox running' } else { 'openbox did not answer' })
+    # A close request goes through the window manager: without one, the window stays open.
+    if (-not $managerReady) { $failures.Add('the window manager did not come up (see openbox-stdout.txt)') }
     Note 'session type' $(if ($env:XDG_SESSION_TYPE) { $env:XDG_SESSION_TYPE } else { 'not set (no desktop session: X11 under Xvfb)' })
 
     # --- the self-check: no window
@@ -215,9 +238,10 @@ try {
     $last = @(Get-Content -LiteralPath (Join-Path $Out 'self-check-stdout.txt') -ErrorAction SilentlyContinue | Where-Object { $_.Trim() } | Select-Object -Last 1)
     if ($last.Count -gt 0) { Note 'self-check last line' $last[0] }
 
-    # --- the example library in a real window
+    # --- the example library in a real window. A plain start opens the
+    # person's own library, an empty profile on a runner: the example is named.
     $watch = [Diagnostics.Stopwatch]::StartNew()
-    $trial = Start-Trial 'example' @()
+    $trial = Start-Trial 'example' @('--example')
     $ids = @()
     while ($watch.Elapsed.TotalSeconds -lt 90 -and -not $trial.HasExited) {
         $ids = @(Find-Windows $MainTitle)
@@ -232,6 +256,15 @@ try {
         if ($titles.Count -gt 0) { Note 'example window title' ($titles -join '; ') }
         $geometry = @($ids | ForEach-Object { Invoke-Tool 'xdotool' @('getwindowgeometry', "$_") } | Where-Object { $_ -match 'Geometry' } | Select-Object -First 1)
         if ($geometry.Count -gt 0) { Note 'example window size' ($geometry[0].Trim() -replace '^Geometry:\s*', '') }
+        Remove-Item -LiteralPath (Join-Path $Out $WindowClassFile) -ErrorAction SilentlyContinue
+        $classLines = @($ids | ForEach-Object { Select-WindowClassLine @(Invoke-Tool 'xprop' @('-id', "$_", 'WM_CLASS')) } | Select-Object -First 1)
+        $xpropVersion = @(Invoke-Tool 'xprop' @('-version'))
+        Note 'xprop' $(if ($xpropVersion.Count -gt 0) { $xpropVersion -join ' ' } else { 'gave no version (see tools-stderr.txt)' })
+        if ($classLines.Count -gt 0) {
+            Set-Content -LiteralPath (Join-Path $Out $WindowClassFile) -Value $classLines[0] -Encoding utf8NoBOM
+            Note 'example window class (xprop WM_CLASS)' "$($classLines[0]), kept in $WindowClassFile"
+        }
+        else { Note 'example window class (xprop WM_CLASS)' "not read, so $WindowClassFile was not written (see tools-stderr.txt)" }
         Note 'picture of the example window' $(if (Save-Screen 'example-window.png') { 'example-window.png' } else { 'not taken' })
         Close-MainWindow
         if (Wait-Exit $trial 30) {

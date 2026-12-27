@@ -1,0 +1,166 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shortlist="using:PaperRoute.ViewModels.ManuscriptPage.Overview.Shortlist"
+             xmlns:views="using:PaperRoute.Desktop.ManuscriptPage.Overview.Shortlist"
+             xmlns:lookupsvm="using:PaperRoute.ViewModels.ManuscriptPage.Overview.Lookups"
+             xmlns:lookups="using:PaperRoute.Desktop.ManuscriptPage.Overview.Lookups"
+             xmlns:adapters="using:PaperRoute.ViewModels.Stage.Adapters"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Overview.Shortlist.JournalShortlistCard"
+             x:DataType="shortlist:JournalShortlist">
+  <!--
+    The Overview's Journal shortlist card (#424, build 9, SHORTLIST;
+    EditManuscriptForm.vb:1805-1922, Controls\JournalShortlistList.vb): the
+    offer of the next journal on the accent's muted fill, then one row per
+    journal in the person's order (its place and status, its name struck out
+    once ruled out, its details, its facts and its evidence; Edit... and the
+    more menu), the empty text, the editor of Add Journal..., Add Journal...
+    and, while the library cannot be written now, why. A row's editor opens
+    under the row. The keys (Esc, Enter, the menu key, a double-click) are
+    the view's code (JournalShortlistCard.axaml.cs).
+    Find Journals... (#422, build 7, FINDDOI) stands between Add Journal...
+    and the link, as today, with why it is off under the buttons and its
+    Stage panel under them. "How to choose a journal" opens the Help panel
+    at that topic.
+  -->
+  <Border x:Name="ShortlistCard" Classes="card titled">
+    <StackPanel>
+      <TextBlock Classes="card-title" Text="{x:Static shortlist:ShortlistTexts.CardTitle}" AutomationProperties.HeadingLevel="2" />
+
+      <Border x:Name="ShortlistOffer" Classes="shortlist-offer" IsVisible="{Binding HasOffer}">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock x:Name="ShortlistOfferText" Grid.Column="0" Classes="shortlist-offer-text"
+                     Text="{Binding OfferText}"
+                     AutomationProperties.LiveSetting="Polite" />
+          <Button x:Name="ShortlistOfferButton" Grid.Column="1" VerticalAlignment="Center"
+                  Content="{x:Static shortlist:ShortlistTexts.OfferButtonText}"
+                  Command="{Binding TakeOfferCommand}"
+                  ToolTip.Tip="{Binding WhyWaits}"
+                  ToolTip.ServiceEnabled="{Binding WhyWaits, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding OfferHelp}"
+                  AutomationProperties.AutomationId="Manuscript.Shortlist.Offer" />
+        </Grid>
+      </Border>
+
+      <ItemsControl x:Name="ShortlistRows" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}"
+                    AutomationProperties.Name="{x:Static shortlist:ShortlistTexts.ListName}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="shortlist:ShortlistRow">
+            <Border Classes="shortlist-row" AutomationProperties.Name="{Binding AutomationName}">
+              <StackPanel>
+                <Grid Classes="shortlist-row-header" ColumnDefinitions="Auto,*,Auto,Auto">
+                  <TextBlock x:Name="ShortlistStatus" Grid.Column="0" Classes="shortlist-status"
+                             Classes.preferred="{Binding IsPreferred}"
+                             Classes.ruled-out="{Binding IsRuledOut}"
+                             Text="{Binding StatusText}" />
+                  <StackPanel Grid.Column="1" Classes="shortlist-text">
+                    <TextBlock x:Name="ShortlistName" Classes="shortlist-name"
+                               Classes.ruled-out="{Binding IsRuledOut}"
+                               Text="{Binding JournalName}" />
+                    <TextBlock x:Name="ShortlistDetails" Classes="shortlist-details"
+                               Classes.ruled-out="{Binding IsRuledOut}"
+                               Text="{Binding DetailsText}"
+                               IsVisible="{Binding HasDetails}" />
+                    <TextBlock x:Name="ShortlistFacts" Classes="shortlist-facts"
+                               Text="{Binding FactsText}"
+                               IsVisible="{Binding HasFacts}" />
+                    <TextBlock x:Name="ShortlistEvidence" Classes="shortlist-facts"
+                               Text="{Binding EvidenceText}"
+                               IsVisible="{Binding HasEvidence}"
+                               ToolTip.Tip="{Binding EvidenceTip}" />
+                  </StackPanel>
+                  <Button x:Name="EditButton" Grid.Column="2" Classes="compact" Margin="8,0,0,0" VerticalAlignment="Top"
+                          Content="{x:Static shortlist:ShortlistTexts.EditText}"
+                          Command="{Binding EditCommand}"
+                          ToolTip.Tip="{Binding WhyOff}"
+                          ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                          ToolTip.ShowOnDisabled="True"
+                          AutomationProperties.Name="{Binding EditName}"
+                          AutomationProperties.HelpText="{Binding WhyOff}"
+                          AutomationProperties.AutomationId="Manuscript.Shortlist.Edit" />
+                  <Button x:Name="MoreButton" Grid.Column="3" Classes="quiet icon" Content="&#xB7;&#xB7;&#xB7;" Margin="4,0,0,0"
+                          VerticalAlignment="Top"
+                          IsEnabled="{Binding CanAct}"
+                          ToolTip.Tip="{Binding MoreTip}"
+                          ToolTip.ShowOnDisabled="True"
+                          AutomationProperties.Name="{Binding MoreName}"
+                          AutomationProperties.HelpText="{Binding WhyOff}"
+                          AutomationProperties.AutomationId="Manuscript.Shortlist.More">
+                    <Button.Flyout>
+                      <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuItem x:Name="MakeTargetItem" Header="{x:Static shortlist:ShortlistTexts.MakeTargetText}" Command="{Binding MakeTargetCommand}"
+                                  AutomationProperties.AutomationId="Manuscript.Shortlist.MakeTarget" />
+                        <MenuItem x:Name="MoveUpItem" Header="{x:Static shortlist:ShortlistTexts.MoveUpText}" Command="{Binding MoveUpCommand}"
+                                  AutomationProperties.AutomationId="Manuscript.Shortlist.MoveUp" />
+                        <MenuItem x:Name="MoveDownItem" Header="{x:Static shortlist:ShortlistTexts.MoveDownText}" Command="{Binding MoveDownCommand}"
+                                  AutomationProperties.AutomationId="Manuscript.Shortlist.MoveDown" />
+                        <Separator />
+                        <MenuItem x:Name="RemoveItem" Header="{x:Static shortlist:ShortlistTexts.RemoveText}" Command="{Binding RemoveCommand}"
+                                  AutomationProperties.AutomationId="Manuscript.Shortlist.Remove" />
+                      </MenuFlyout>
+                    </Button.Flyout>
+                  </Button>
+                </Grid>
+
+                <ContentControl x:Name="EditorHost" Content="{Binding Editor}" IsVisible="{Binding IsEditing}">
+                  <ContentControl.ContentTemplate>
+                    <DataTemplate x:DataType="shortlist:CandidateEditor">
+                      <views:CandidateEditorView />
+                    </DataTemplate>
+                  </ContentControl.ContentTemplate>
+                </ContentControl>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <TextBlock x:Name="ShortlistEmpty" Classes="shortlist-empty"
+                 Text="{x:Static shortlist:ShortlistTexts.EmptyText}"
+                 IsVisible="{Binding IsEmpty}" />
+
+      <ContentControl x:Name="NewEditorHost" Content="{Binding NewEditor}" IsVisible="{Binding IsAdding}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="shortlist:CandidateEditor">
+            <views:CandidateEditorView />
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+
+      <!-- == Find Journals... and its panel (#422, build 7, FINDDOI; EditManuscriptForm.vb:1887-1910) == -->
+      <WrapPanel x:Name="ShortlistActions" Classes="overview-actions" Margin="0,10,0,0">
+        <Button x:Name="AddJournalButton"
+                Content="{x:Static shortlist:ShortlistTexts.AddText}"
+                Command="{Binding AddCommand}"
+                ToolTip.Tip="{Binding WhyWaits}"
+                ToolTip.ServiceEnabled="{Binding WhyWaits, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.HelpText="{Binding WhyWaits}"
+                AutomationProperties.AutomationId="Manuscript.Shortlist.Add" />
+        <Button x:Name="FindJournalsButton"
+                Content="{x:Static adapters:FindJournalsStage.OpenText}"
+                Command="{Binding Lookups.OpenFindJournalsCommand}"
+                IsVisible="{Binding Lookups.ShowsFindJournals}"
+                ToolTip.Tip="{Binding Lookups.FindJournalsTip}"
+                ToolTip.ShowOnDisabled="True"
+                AutomationProperties.HelpText="{Binding Lookups.FindJournalsHelp}"
+                AutomationProperties.AutomationId="{x:Static lookupsvm:OverviewLookups.FindJournalsOpener}" />
+        <Button x:Name="ShortlistGuideLink" Classes="link guide-link"
+                Content="{x:Static shortlist:ShortlistTexts.GuideText}"
+                Command="{Binding ShowGuideCommand}"
+                AutomationProperties.ControlTypeOverride="Hyperlink"
+                AutomationProperties.AutomationId="Manuscript.Shortlist.Guide" />
+      </WrapPanel>
+      <TextBlock x:Name="ShortlistWhyOff" Classes="overview-link-line"
+                 Text="{Binding WhyOff}"
+                 IsVisible="{Binding HasWhyOff}" />
+      <!-- A disabled button shows no reason of its own, so the reason is a line (EditManuscriptForm.vb:1903-1908). -->
+      <TextBlock x:Name="FindJournalsWhyOff" Classes="overview-link-line"
+                 Text="{Binding Lookups.FindJournalsLine}"
+                 IsVisible="{Binding Lookups.HasFindJournalsLine}" />
+      <Panel x:Name="FindJournalsPanelHost" IsVisible="{Binding Lookups.IsFindJournalsOpen}">
+        <lookups:LookupPanel x:Name="FindJournalsPanel" DataContext="{Binding Lookups.FindJournalsPanel}" />
+      </Panel>
+    </StackPanel>
+  </Border>
+</UserControl>

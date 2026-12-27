@@ -7,7 +7,7 @@ namespace PaperRoute.ViewModels.ManuscriptPage;
 // design, 2.2). Nothing else sees it until a save succeeds. It is built anew
 // for the new interface: today's edit window keeps the same state in a
 // private class (EditManuscriptForm.vb:20-64, RecordState), which stays as it
-// is, and the spike's RecordState (Spikes/) stays until the spike's tests move.
+// is in the Windows Forms app; nothing here shares code with it.
 //
 // One working copy serves a page host and is loaded record after record, as
 // today's kept editor is (LoadRecord). Edit is the one way to change the
@@ -187,6 +187,193 @@ public sealed class WorkingCopy
         Delta.ApplyTo(Library);
         OnChanged();
         return true;
+    }
+
+    // The page's own library records (EditLibrary, the delta and Library)
+    // are the one editable copy of the author and journal library that the
+    // sections share: a new person or affiliation (Authors), a journal added
+    // inline (Overview's chooser). Save writes the delta into the author file
+    // first, then the manuscripts (IManuscriptStore); Discard and a No on
+    // leaving drop it. A build that needs more of this door adds it under its
+    // own line.
+
+    // == Authors: new person and affiliation in place (#424, build 9, AUTHORS) ==
+
+    // == Recovery drafts: a draft's copy and its offer (#424, build 9, DRAFTS) ==
+    // The copy as a recovery draft (build 9's design R1; today's
+    // EditManuscriptForm.RecoveryCopy and RecoveryLibrary, :616-647 and
+    // :3002-3025): a clone of Working with the pending input given put in as
+    // typed, the title trimmed (the saved title when none is typed), the
+    // target journal's text trimmed and its link kept by today's rule, the
+    // File Drawer reason trimmed while filed; the held stage is left out, as
+    // Save completes it. The page's people, affiliations and tag colours go
+    // with it, and typed records too; journals cannot (the core's draft
+    // holds none), so a link to a journal only the page has made falls back
+    // to the text. Nothing here changes the copy.
+    public RecoveryDraft ToRecoveryDraft(Guid id, string reason, DateTime writtenAtUtc, Action<Manuscript>? pending = null, LibraryChanges? typed = null)
+    {
+        Manuscript draft = ManuscriptCloneService.CloneManuscript(Working);
+        pending?.Invoke(draft);
+        draft.Id = id;
+        draft.Title = ManuscriptRules.IsTitleMissing(draft.Title) ? (Original?.Title ?? string.Empty).Trim() : draft.Title.Trim();
+        string journalText = (draft.TargetJournal ?? string.Empty).Trim();
+        Guid? link = ManuscriptRules.TargetJournalIdFor(draft.TargetJournalId, Stamps.TargetJournal, journalText, Library.Journals);
+        draft.TargetJournalId = link is Guid kept && Delta.Journals.OfType<JournalRecord>().Any(journal => journal.Id == kept) ? null : link;
+        draft.TargetJournal = journalText;
+        if (draft.Location == ManuscriptLocation.FileDrawer)
+        {
+            draft.FileDrawerReason = (draft.FileDrawerReason ?? string.Empty).Trim();
+        }
+
+        return new RecoveryDraft
+        {
+            ManuscriptId = id,
+            WrittenAtUtc = writtenAtUtc,
+            Reason = reason ?? string.Empty,
+            Manuscript = draft,
+            UnsavedLibrary = ToRecoveryLibrary(typed),
+        };
+    }
+
+    // The draft's library: the delta's people, affiliations and tag colours,
+    // then the typed records given; null when there are none (the shape of a
+    // 1.0.0 draft, L-3).
+    public RecoveryDraftLibrary? ToRecoveryLibrary(LibraryChanges? typed = null)
+    {
+        List<AuthorRecord> authors = [.. Delta.Authors.OfType<AuthorRecord>(), .. typed?.Authors.OfType<AuthorRecord>() ?? Enumerable.Empty<AuthorRecord>()];
+        List<AffiliationRecord> affiliations = [.. Delta.Affiliations.OfType<AffiliationRecord>(), .. typed?.Affiliations.OfType<AffiliationRecord>() ?? Enumerable.Empty<AffiliationRecord>()];
+        List<TagColor> colors = [.. Delta.TagColors.OfType<TagColor>(), .. typed?.TagColors.OfType<TagColor>() ?? Enumerable.Empty<TagColor>()];
+        return authors.Count == 0 && affiliations.Count == 0 && colors.Count == 0
+            ? null
+            : new RecoveryDraftLibrary { Authors = authors, Affiliations = affiliations, TagColors = colors };
+    }
+
+    // == Versions: managed copies waiting for Save (#426, build 11, VERSIONS) ==
+
+    // == Submissions: a submission recorded or edited inline (#427, build 12, SUBMISSIONS) ==
+
+    // == Overview: a journal added inline from the chooser (#424, build 9, OVERVIEW) ==
+    // A journal chosen from the Journal Library as the target journal: its
+    // name and id through the edit door, and the name as the text the link is
+    // made under (Stamps.TargetJournal), so typing that name back keeps the
+    // link and other text drops it at Save (TargetJournalIdFor, C-6), as
+    // today's chooser writes the box and the link together
+    // (ManuscriptLinksForm.vb:653-659). A journal added inline joins the
+    // delta first (EditLibrary). Refused, changing nothing, while frozen.
+    public bool ChooseTargetJournal(JournalRecord journal)
+    {
+        ArgumentNullException.ThrowIfNull(journal);
+        if (IsFrozen)
+        {
+            return Refuse("a journal choice");
+        }
+
+        string name = (journal.Name ?? string.Empty).Trim();
+        Stamps = Stamps with { TargetJournal = name };
+        return Edit(working =>
+        {
+            working.TargetJournal = name;
+            working.TargetJournalId = journal.Id;
+        });
+    }
+
+    // == Journal shortlist: Make Target Journal (#424, build 9, SHORTLIST) ==
+    // The shortlisted journal of that id made the target journal
+    // (JournalShortlistService.MakeTarget): its name and its library link,
+    // and the name as the text the link is made under (Stamps.TargetJournal),
+    // as today's MakeShortlistTarget writes the box and its shown value
+    // together (EditManuscriptForm.vb:2129-2136). Nothing else changes.
+    // Refused, changing nothing, while frozen or for an id not on the list.
+    public bool MakeShortlistTarget(Guid candidateId)
+    {
+        if (IsFrozen)
+        {
+            return Refuse("a target journal from the shortlist");
+        }
+
+        if ((Working.JournalShortlist ?? []).FirstOrDefault(item => item is not null && item.Id == candidateId) is not { } candidate)
+        {
+            return false;
+        }
+
+        Stamps = Stamps with { TargetJournal = (candidate.JournalName ?? string.Empty).Trim() };
+        return Edit(working => JournalShortlistService.MakeTarget(working, working.JournalShortlist.First(item => item is not null && item.Id == candidateId)));
+    }
+
+    // == New manuscript: StartNew and IsNew (#425, build 10, NEWMS) ==
+
+    // A new manuscript the library does not hold yet (Add Manuscript,
+    // AddManuscriptForm.vb): StartNew was the last start, which alone leaves
+    // Original null once a start has run (Token). Load and Discard set
+    // Original, and Adopt after the first save, so either ends it. No state
+    // of its own, so nothing here escapes the unsaved check.
+    public bool IsNew => Original is null && Token > 0;
+
+    // Starts a new manuscript under the id given, as today's Add Manuscript
+    // dialog opens (AddManuscriptForm.vb:88-160): an empty title and target
+    // journal, Draft, in the Pipeline. The library is a fresh read of the
+    // author file, which becomes Library. The baseline is taken here, so an
+    // untouched new page has nothing unsaved and is left without a question.
+    public void StartNew(Guid id, AuthorLibraryData libraryOnDisk)
+    {
+        ArgumentNullException.ThrowIfNull(libraryOnDisk);
+        if (IsFrozen)
+        {
+            throw new InvalidOperationException("No new manuscript can start while a save writes this one.");
+        }
+
+        Original = null;
+        Working = new Manuscript
+        {
+            Id = id,
+            Title = string.Empty,
+            TargetJournal = string.Empty,
+            CurrentStage = PaperStage.Draft,
+            Location = ManuscriptLocation.Pipeline,
+        };
+        Delta = new LibraryChanges();
+        Library = libraryOnDisk;
+        IsRecovered = false;
+        Baseline = Snapshot();
+        HeldStage = null;
+        Stamps = HeldValues.Of(Working);
+        Loaded = TypedValues.Of(Working);
+        Token++;
+        OnChanged();
+    }
+
+    // What a new manuscript's first save adds to its candidate, as today's
+    // AddManuscript does (AddManuscriptForm.vb:427-450): the Pipeline, the
+    // stage entered now, and one history event at the starting stage, stamped
+    // as created. Only for a new manuscript's candidate; nothing else.
+    public static void StampNew(Manuscript candidate, DateTime now)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+        candidate.Location = ManuscriptLocation.Pipeline;
+        candidate.StageEnteredDate = now;
+        var added = new HistoryEvent
+        {
+            EventDate = now,
+            Stage = candidate.CurrentStage,
+            Note = AddedNote,
+        };
+        ChronologyProvenanceService.StampCreated(added);
+        candidate.History.Add(added);
+    }
+
+    // The created event's note (AddManuscriptForm.vb:441).
+    public const string AddedNote = "Manuscript added to PaperRoute.";
+
+    // After a new manuscript's first save: the session's record, which the
+    // save added, becomes Original, so the next save is an ordinary one and
+    // IsNew is false. A record with another id changes nothing.
+    public void Adopt(Manuscript stored)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+        if (IsNew && stored.Id == Working.Id)
+        {
+            Original = stored;
+        }
     }
 
     // Something is unsaved: a held stage, a page-made library record, or a

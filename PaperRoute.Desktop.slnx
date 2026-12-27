@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj" />
   <Project Path="PaperRoute.Core/PaperRoute.Core.vbproj" />
   <Project Path="PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj" />
   <Project Path="PaperRoute.Desktop/PaperRoute.Desktop.csproj" />

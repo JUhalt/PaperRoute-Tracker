@@ -1,0 +1,149 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shared="using:PaperRoute.ViewModels.Shared"
+             x:Class="PaperRoute.Desktop.Shared.JournalChooserView"
+             x:DataType="shared:JournalChooserViewModel">
+  <!--
+    The Journal Library chooser (build 9's design J1; target map row 72):
+    today's Choose Journal window (JournalPickerForm.vb) as a panel under a
+    journal field, and its inline Add a journal form (map row 73). The search
+    takes the keyboard when it opens; Down moves into the list, Enter
+    chooses, Esc closes and gives the keyboard back to the button that opened
+    it (JournalChooserView.axaml.cs). Its view model's one entry point is
+    JournalChooserViewModel.Over; a field shows this view under it while
+    IsOpen, its DataContext the chooser.
+  -->
+  <Border x:Name="ChooserPanel" Classes="journal-chooser"
+          AutomationProperties.Name="Journal Library"
+          AutomationProperties.AutomationId="JournalChooser">
+    <StackPanel Spacing="8">
+
+      <!-- The list, as today's window (JournalPickerForm.vb:46-160). -->
+      <StackPanel x:Name="ListPart" Spacing="8" IsVisible="{Binding !IsAdding}">
+        <TextBox x:Name="SearchBox"
+                 Text="{Binding SearchText, Mode=TwoWay}"
+                 PlaceholderText="{x:Static shared:JournalChooserViewModel.SearchPlaceholder}"
+                 AutomationProperties.Name="{x:Static shared:JournalChooserViewModel.SearchName}"
+                 AutomationProperties.AutomationId="JournalChooser.Search" />
+        <ListBox x:Name="JournalList" Classes="journal-chooser-list"
+                 ItemsSource="{Binding Matches}"
+                 SelectedItem="{Binding SelectedMatch, Mode=TwoWay}"
+                 SelectionMode="Single"
+                 MaxHeight="240"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 AutomationProperties.Name="{x:Static shared:JournalChooserViewModel.ListName}"
+                 AutomationProperties.AutomationId="JournalChooser.List">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem" x:DataType="shared:JournalChoice">
+              <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="shared:JournalChoice">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Classes="journal-chooser-name" Text="{Binding Name}" />
+                <TextBlock Classes="journal-chooser-publisher" Text="{Binding Publisher}" IsVisible="{Binding HasPublisher}" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock x:Name="ListLine" Classes="journal-chooser-line"
+                   Text="{Binding ListLine}"
+                   IsVisible="{Binding HasListLine}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button x:Name="ChooseJournal" Classes="primary"
+                  Content="{x:Static shared:JournalChooserViewModel.ChooseText}"
+                  Command="{Binding ChooseCommand}"
+                  ToolTip.Tip="{Binding ChooseHint}"
+                  ToolTip.ServiceEnabled="{Binding ChooseHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding ChooseHint}"
+                  AutomationProperties.AutomationId="JournalChooser.Choose" />
+          <Button x:Name="StartAdding"
+                  Content="{x:Static shared:JournalChooserViewModel.AddText}"
+                  Command="{Binding StartAddingCommand}"
+                  ToolTip.Tip="{Binding WhyOff}"
+                  ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.HelpText="{Binding WhyOff}"
+                  AutomationProperties.AutomationId="JournalChooser.StartAdding" />
+          <Button x:Name="CancelChooser"
+                  Content="{x:Static shared:JournalChooserViewModel.CancelText}"
+                  Command="{Binding CloseCommand}"
+                  AutomationProperties.AutomationId="JournalChooser.Cancel" />
+        </StackPanel>
+      </StackPanel>
+
+      <!-- Add a journal (map row 73): today's Edit journal checks for its three fields (JournalEditForm.vb:1073-1144). -->
+      <StackPanel x:Name="AddPart" Spacing="6" IsVisible="{Binding IsAdding}">
+        <TextBlock x:Name="AddHeading" Classes="journal-chooser-heading"
+                   Text="{x:Static shared:JournalChooserViewModel.AddText}"
+                   AutomationProperties.HeadingLevel="3" />
+        <TextBlock x:Name="EmptyLibrary" Classes="journal-chooser-line"
+                   Text="{x:Static shared:JournalChooserViewModel.EmptyLibraryLine}"
+                   IsVisible="{Binding IsLibraryEmpty}" />
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
+          <TextBlock x:Name="NameLabel" Grid.Row="0" Grid.Column="0" Classes="journal-chooser-label"
+                     Text="{x:Static shared:JournalChooserViewModel.NameLabel}" />
+          <StackPanel Grid.Row="0" Grid.Column="1" Classes="journal-chooser-field">
+            <TextBox x:Name="NewName"
+                     Text="{Binding NewName, Mode=TwoWay}"
+                     AutomationProperties.Name="{x:Static shared:JournalChooserViewModel.NameLabel}"
+                     AutomationProperties.HelpText="{Binding NameProblem}"
+                     AutomationProperties.LabeledBy="{Binding #NameLabel}"
+                     AutomationProperties.AutomationId="JournalChooser.JournalName" />
+            <TextBlock x:Name="NameProblem" Classes="journal-chooser-problem"
+                       Text="{Binding NameProblem}"
+                       IsVisible="{Binding HasNameProblem}"
+                       AutomationProperties.LiveSetting="Assertive" />
+          </StackPanel>
+          <TextBlock x:Name="IssnsLabel" Grid.Row="1" Grid.Column="0" Classes="journal-chooser-label"
+                     Text="{x:Static shared:JournalChooserViewModel.IssnsLabel}" />
+          <StackPanel Grid.Row="1" Grid.Column="1" Classes="journal-chooser-field">
+            <TextBox x:Name="NewIssns"
+                     Text="{Binding NewIssns, Mode=TwoWay}"
+                     AutomationProperties.Name="{x:Static shared:JournalChooserViewModel.IssnsLabel}"
+                     AutomationProperties.HelpText="{Binding IssnsProblem}"
+                     AutomationProperties.LabeledBy="{Binding #IssnsLabel}"
+                     AutomationProperties.AutomationId="JournalChooser.JournalIssns" />
+            <TextBlock x:Name="IssnsProblem" Classes="journal-chooser-problem"
+                       Text="{Binding IssnsProblem}"
+                       IsVisible="{Binding HasIssnsProblem}"
+                       AutomationProperties.LiveSetting="Assertive" />
+          </StackPanel>
+          <TextBlock x:Name="PortalLabel" Grid.Row="2" Grid.Column="0" Classes="journal-chooser-label"
+                     Text="{x:Static shared:JournalChooserViewModel.PortalLabel}" />
+          <StackPanel Grid.Row="2" Grid.Column="1" Classes="journal-chooser-field">
+            <TextBox x:Name="NewPortal"
+                     Text="{Binding NewPortal, Mode=TwoWay}"
+                     AutomationProperties.Name="{x:Static shared:JournalChooserViewModel.PortalLabel}"
+                     AutomationProperties.HelpText="{Binding PortalProblem}"
+                     AutomationProperties.LabeledBy="{Binding #PortalLabel}"
+                     AutomationProperties.AutomationId="JournalChooser.JournalPortal" />
+            <TextBlock x:Name="PortalProblem" Classes="journal-chooser-problem"
+                       Text="{Binding PortalProblem}"
+                       IsVisible="{Binding HasPortalProblem}"
+                       AutomationProperties.LiveSetting="Assertive" />
+          </StackPanel>
+        </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button x:Name="AddJournal" Classes="primary"
+                  Content="{x:Static shared:JournalChooserViewModel.AddButtonText}"
+                  Command="{Binding AddCommand}"
+                  ToolTip.Tip="{Binding WhyOff}"
+                  ToolTip.ServiceEnabled="{Binding WhyOff, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.Name="{x:Static shared:JournalChooserViewModel.AddText}"
+                  AutomationProperties.HelpText="{Binding WhyOff}"
+                  AutomationProperties.AutomationId="JournalChooser.Add" />
+          <Button x:Name="CancelAdding"
+                  Content="{x:Static shared:JournalChooserViewModel.CancelText}"
+                  Command="{Binding CancelAddingCommand}"
+                  AutomationProperties.AutomationId="JournalChooser.CancelAdding" />
+        </StackPanel>
+      </StackPanel>
+
+    </StackPanel>
+  </Border>
+</UserControl>

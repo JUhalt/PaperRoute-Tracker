@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:rm="using:PaperRoute.ViewModels.Deadlines.Reminders"
+             xmlns:sys="using:System"
+             x:Class="PaperRoute.Desktop.Deadlines.Reminders.MarkPublishedView"
+             x:DataType="rm:MarkPublishedViewModel"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
+  <!--
+    Mark Published, the row's publication result expanded (target map 5b,
+    row 46), in today's window's order (Forms\MarkPublishedForm.vb:18-118):
+    the question in bold, the match, "PaperRoute will:" and each change
+    beside its bullet, so a line that wraps goes on under its text (#258),
+    the line that recorded work is left as it is, then Cancel and Mark
+    Published. Esc is Cancel and Enter Mark Published, as the window's
+    CancelButton and AcceptButton were (MarkPublishedView.axaml.cs).
+  -->
+  <StackPanel x:Name="Marking"
+              AutomationProperties.Name="{Binding Name}"
+              AutomationProperties.ControlTypeOverride="Group"
+              AutomationProperties.AccessibilityView="Control">
+    <TextBlock x:Name="MarkHeading" Classes="deadline-postpone-heading" Margin="0,0,0,10" TextWrapping="Wrap" Text="{Binding Heading}" />
+    <TextBlock x:Name="MarkMatch" Classes="deadline-postpone-note" Margin="0,0,0,12" Text="{Binding Description}" />
+    <TextBlock x:Name="MarkWillChange" Classes="deadline-postpone-note" Margin="0,0,0,4" Text="{Binding WillChange}" />
+    <ItemsControl x:Name="MarkChanges" ItemsSource="{Binding Changes}" Focusable="False" IsTabStop="False"
+                  AutomationProperties.Name="{Binding WillChange}"
+                  AutomationProperties.ControlTypeOverride="List">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="sys:String">
+          <Grid ColumnDefinitions="Auto,*" Margin="8,0,0,4"
+                AutomationProperties.Name="{Binding}"
+                AutomationProperties.ControlTypeOverride="ListItem"
+                AutomationProperties.AccessibilityView="Control">
+            <TextBlock Classes="deadline-postpone-note" Margin="0,0,6,0" Text="•" AutomationProperties.AccessibilityView="Raw" />
+            <TextBlock Grid.Column="1" Classes="deadline-postpone-note" Text="{Binding}" />
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock x:Name="MarkLeftAsRecorded" Classes="deadline-muted-note" Margin="0,8,0,14" Text="{Binding LeftAsRecorded}" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button x:Name="MarkCancel" Content="{Binding CancelText}" Command="{Binding CancelCommand}"
+              AutomationProperties.AutomationId="Deadlines.MarkCancel" />
+      <Button x:Name="MarkPublish" Classes="primary" Content="{Binding MarkText}" Command="{Binding MarkCommand}"
+              ToolTip.Tip="{Binding Tip}"
+              ToolTip.ShowOnDisabled="True"
+              AutomationProperties.Name="{Binding MarkText}"
+              AutomationProperties.HelpText="{Binding WhyOff}"
+              AutomationProperties.AutomationId="Deadlines.MarkPublish" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

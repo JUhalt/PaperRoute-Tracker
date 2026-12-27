@@ -56,8 +56,9 @@ Namespace Services
 
     ' The AI assistant as set up in the open Preferences window, for Test
     ' Connection (#96) before Save. It is only held in memory; the gate
-    ' checks every request against it as it does the saved setup.
-    Friend NotInheritable Class AssistantTrial
+    ' checks every request against it as it does the saved setup. The
+    ' Settings page fills it in.
+    Public NotInheritable Class AssistantTrial
 
         Public Property Connection As AssistantConnection
 
@@ -220,8 +221,9 @@ Namespace Services
 
         ' The service a setup names, whether or not it is turned on or
         ' saved (Test Connection tries one before Save, #96); Nothing when
-        ' a compatible server has no usable address or model.
-        Friend Shared Function ConnectionFor(assistant As AssistantSettings) As AssistantConnection
+        ' a compatible server has no usable address or model. The Settings
+        ' page asks it.
+        Public Shared Function ConnectionFor(assistant As AssistantSettings) As AssistantConnection
             If assistant Is Nothing Then Return Nothing
             If assistant.Provider = AssistantProvider.Claude Then
                 Dim claudeModel As String = If(assistant.ClaudeModel, String.Empty).Trim()
@@ -377,7 +379,8 @@ Namespace Services
 
         ' A client of its own for a long download, such as an update package,
         ' or a model's answer; disposing it leaves the shared connections open.
-        Friend Shared Function CreateClient(serviceId As String, timeout As TimeSpan) As HttpClient
+        ' The interface's updater downloads through it, so it is gated too.
+        Public Shared Function CreateClient(serviceId As String, timeout As TimeSpan) As HttpClient
             Require(serviceId)
             SyncLock StateLock
                 Return New HttpClient(New GatedHandler(serviceId, SharedInner()), disposeHandler:=False) With {
@@ -454,7 +457,8 @@ Namespace Services
         End Function
 
 
-        Friend Shared Function KeyStore() As ProtectedKeyStore
+        ' The stored keys; the interface asks it which are there (StoredKeys).
+        Public Shared Function KeyStore() As ProtectedKeyStore
             Return If(KeyStoreFactory IsNot Nothing, KeyStoreFactory(), New ProtectedKeyStore())
         End Function
 
@@ -463,11 +467,11 @@ Namespace Services
             Dim name As String = If(service?.Name, "This service")
             Select Case reason
                 Case OnlineBlockReason.WorkOffline
-                    Return "Work offline is on, so PaperRoute didn't go online. To use " & name & ", turn off Work offline in Settings > Preferences > Online services."
+                    Return "Work offline is on, so PaperRoute didn't go online. To use " & name & ", turn off Work offline in " & PlatformServices.SettingsPath & " > Online services."
                 Case OnlineBlockReason.ServiceOff
-                    Return name & " is turned off in Settings > Preferences > Online services, so PaperRoute didn't go online."
+                    Return name & " is turned off in " & PlatformServices.SettingsPath & " > Online services, so PaperRoute didn't go online."
                 Case OnlineBlockReason.NotTurnedOn
-                    Return "The AI assistant is off. To use it, turn it on and choose a service in Settings > Preferences > AI assistant."
+                    Return "The AI assistant is off. To use it, turn it on and choose a service in " & PlatformServices.SettingsPath & " > AI assistant."
                 Case Else
                     Return "PaperRoute stopped a request to " & If(String.IsNullOrWhiteSpace(host), "an unlisted address", host) & ", which isn't listed for " & name & ". Nothing was sent."
             End Select
@@ -496,7 +500,7 @@ Namespace Services
 
             Dim busy As OnlineServiceBusyException = TryCast(ex, OnlineServiceBusyException)
             If busy IsNot Nothing Then
-                Dim keyHint As String = If(HasOpenAlexKey(), String.Empty, " A free OpenAlex key, added in Settings > Preferences > Online services, raises the allowance.")
+                Dim keyHint As String = If(HasOpenAlexKey(), String.Empty, " A free OpenAlex key, added in " & PlatformServices.SettingsPath & " > Online services, raises the allowance.")
                 If busy.DailyAllowanceUsed Then
                     Dim reset As DateTime = CoreClock.UtcNow.Date.AddDays(1)
                     Return serviceName & "'s free daily allowance is used up. It starts again at " &
@@ -514,7 +518,7 @@ Namespace Services
                 If Not status.HasValue Then Return "PaperRoute couldn't reach " & serviceName & ". Check your internet connection, then try again."
                 Dim code As Integer = CInt(status.Value)
                 If code = 429 Then Return serviceName & " is busy and asked PaperRoute to wait. Try again in a minute."
-                If code = 401 OrElse code = 403 Then Return serviceName & " refused the request. If you added a key, check it in Settings > Preferences > Online services."
+                If code = 401 OrElse code = 403 Then Return serviceName & " refused the request. If you added a key, check it in " & PlatformServices.SettingsPath & " > Online services."
                 If code >= 500 Then Return serviceName & " had a problem on its side (HTTP " & code.ToString(Globalization.CultureInfo.InvariantCulture) & "). Try again later."
                 Return serviceName & " answered with an error (HTTP " & code.ToString(Globalization.CultureInfo.InvariantCulture) & ")."
             End If

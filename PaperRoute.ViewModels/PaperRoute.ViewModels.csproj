@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The Avalonia Board trial (v1.1): the library session, the view models and the Board's rules, in C# over the VB core. No Avalonia reference, so the rules are tested without a window. Nothing the Windows Forms app ships references this project. -->
+  <!-- The interface's library session, view models and rules, in C# over the VB core. No Avalonia reference, so the rules are tested without a window. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Library</OutputType>
@@ -10,8 +10,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
-    <!-- A trial version, so no trial file can claim the app's version. -->
-    <Version>0.1.0-trial</Version>
+    <!-- The app's version, as PaperRoute.Desktop.csproj states it; About and the Diagnostics report read it from this assembly (AboutSectionViewModel.ProgramVersion). -->
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
   </PropertyGroup>
 
   <!-- The shelves draw rows of N only (d1 4.4 option (b)). The every-card build that ShelfOption=a once selected was removed once rows of N was confirmed (2026-11-27), so a build still given the property stops here instead of quietly building rows of N. -->
@@ -39,6 +41,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PaperRoute.Core\PaperRoute.Core.vbproj" />
+  </ItemGroup>
+
+  <!-- The User Guide the Help panel shows (#435, build 20, HELP; Help\Guide.cs): the 1.1 guide's own pages, embedded as they are, so there is one copy to write. A new page needs no line here; GuideTests fails when one is missing from index.md. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\docs\guide-v11\*.md" LogicalName="guide-v11/%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 
 </Project>

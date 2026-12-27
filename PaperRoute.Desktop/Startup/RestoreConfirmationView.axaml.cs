@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using PaperRoute.ViewModels.Startup;
 
 namespace PaperRoute.Desktop.Startup;
 
@@ -17,10 +18,32 @@ public partial class RestoreConfirmationView : UserControl
     // Yes (true) or No (false) was pressed; No is also Esc.
     public event EventHandler<bool>? Answered;
 
-    // The first focus (start-up design 6): No, shown focused.
-    public void FocusFirst() => No.Focus(NavigationMethod.Tab);
+    // The first focus (start-up design 6): No, shown focused; on the main
+    // window's route (#434), the RESTORE box, which must be typed in first.
+    public void FocusFirst()
+    {
+        if (DataContext is RestoreConfirmationViewModel { RequiresTypedWord: true })
+        {
+            TypedWord.Focus(NavigationMethod.Tab);
+            return;
+        }
 
-    private void OnYes(object? sender, RoutedEventArgs e) => Answered?.Invoke(this, true);
+        No.Focus(NavigationMethod.Tab);
+    }
+
+    // Yes answers only once the model allows it: on the main window's route,
+    // with RESTORE typed; otherwise the model says why beside the box, which
+    // takes the keyboard back.
+    private void OnYes(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is RestoreConfirmationViewModel confirmation && !confirmation.TryConfirm())
+        {
+            TypedWord.Focus(NavigationMethod.Tab);
+            return;
+        }
+
+        Answered?.Invoke(this, true);
+    }
 
     private void OnNo(object? sender, RoutedEventArgs e) => Answered?.Invoke(this, false);
 }

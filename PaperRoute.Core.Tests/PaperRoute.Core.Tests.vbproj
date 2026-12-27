@@ -1,39 +1,34 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The tests of PaperRoute.Core that need no Windows (core stage 2, v1.1): plain net10.0, so they run on Linux and macOS as well as Windows. The tests that need Windows Forms or another Windows-only part stay in PaperRoute.Tests; no test is in both (NoTestFileIsInBothTestProjects). -->
+  <!-- The tests of PaperRoute.Core and PaperRoute.Platform (v1.1): plain net10.0, so they run on Linux and macOS as well as Windows, with no window. What only Windows does (DPAPI, its launcher, a file another program holds) begins with a check for Windows, because a row fails on a skipped test. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>PaperRoute.Core.Tests</AssemblyName>
-    <!-- The same namespace as PaperRoute.Tests, so a moved file needs no edit. -->
+    <!-- The namespace of PaperRoute 1.0.x's tests (PaperRoute.Tests on release/v1.0.x), so a file that came from there needed no edit. -->
     <RootNamespace>PaperRoute.Tests</RootNamespace>
     <IsTestProject>true</IsTestProject>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Equal to PaperRoute.Tests.vbproj's; the two move together. -->
+    <!-- Equal to PaperRoute.Desktop.Tests.csproj's; the two move together. -->
     <PackageReference Include="MSTest" Version="4.5.3" />
     <PackageReference Include="ClosedXML" Version="0.105.1" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\PaperRoute.Core\PaperRoute.Core.vbproj" />
+    <ProjectReference Include="..\PaperRoute.Platform\PaperRoute.Platform.vbproj" />
   </ItemGroup>
 
-  <!-- Shared with PaperRoute.Tests, linked so one file serves both projects. They hold no test methods. -->
+  <!-- Fixtures copied as they are. CrossSystem holds CrossSystemSessionTests' recorded files (core stage 2, step 14): the golden hash list and the backups made on Windows, on Linux and on both Mac runners, each taken from a CI run's test results; .gitattributes keeps git from changing their bytes. The others are recorded answers of the services (Citations, JournalFacts, JournalSuggestions) and the schema 4 library. -->
   <ItemGroup>
-    <Compile Include="..\PaperRoute.Tests\CoreTestSupport.vb" Link="Shared\CoreTestSupport.vb" />
-    <Compile Include="..\PaperRoute.Tests\CertificationFixture.vb" Link="Shared\CertificationFixture.vb" />
-    <!-- The letter, answers, settings and capturing network the assistant tests share (AssistantCoreTests, batch 3). -->
-    <Compile Include="..\PaperRoute.Tests\AssistantTestSupport.vb" Link="Shared\AssistantTestSupport.vb" />
-    <!-- The synthetic documents HiddenMetadataTests reads (batch 2); PacketExportTests (batch 3) uses them too. -->
-    <Compile Include="..\PaperRoute.Tests\PacketExportFixtures.vb" Link="Shared\PacketExportFixtures.vb" />
-    <None Include="..\PaperRoute.Tests\Fixtures\Schema4Representative\**\*" Link="Fixtures\Schema4Representative\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- CrossSystemSessionTests' recorded files (core stage 2, step 14): the golden hash list and the backups made on Windows, on Linux and on both Mac runners, each taken from a CI run's test results. Copied as they are; .gitattributes keeps git from changing their bytes. -->
+  <!-- The User Guide where the program has it, for UserGuideServiceTests. -->
   <ItemGroup>
-    <None Include="Fixtures\CrossSystem\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\docs\USER_GUIDE.md" Link="docs\USER_GUIDE.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

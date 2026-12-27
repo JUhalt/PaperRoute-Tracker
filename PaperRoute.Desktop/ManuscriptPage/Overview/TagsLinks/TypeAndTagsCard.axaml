@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:tagslinks="using:PaperRoute.ViewModels.ManuscriptPage.Overview.TagsLinks"
+             xmlns:views="using:PaperRoute.Desktop.ManuscriptPage.Overview.TagsLinks"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Overview.TagsLinks.TypeAndTagsCard"
+             x:DataType="tagslinks:TypeAndTags">
+  <!--
+    The Overview's Type and tags card (#424, build 9, TAGSLINKS;
+    EditManuscriptForm.vb:2245-2292, Controls\TagChips.vb): the kind of work
+    in a list, then the tags as chips with the box that adds one under them
+    and, while the library cannot be written now, why. The box's keys (Enter,
+    a comma, a semicolon, Backspace when empty) and leaving it are the view's
+    code (TypeAndTagsCard.axaml.cs); a chip's menu and keys are the chip's
+    (TagChipView).
+  -->
+  <Border x:Name="TypeAndTagsPanel" Classes="card titled">
+    <StackPanel>
+      <TextBlock Classes="card-title" Text="{x:Static tagslinks:TagsLinksTexts.TypeCardTitle}" AutomationProperties.HeadingLevel="2" />
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+
+        <TextBlock x:Name="TypeLabel" Grid.Row="0" Grid.Column="0" Classes="overview-label"
+                   Text="{x:Static tagslinks:TagsLinksTexts.TypeLabel}" />
+        <StackPanel Grid.Row="0" Grid.Column="1" Classes="overview-field">
+          <ComboBox x:Name="TypeBox" MinWidth="240" HorizontalAlignment="Left"
+                    ItemsSource="{x:Static tagslinks:TypeAndTags.Types}"
+                    SelectedItem="{Binding SelectedType, Mode=TwoWay}"
+                    IsEnabled="{Binding IsEditable}"
+                    AutomationProperties.Name="{x:Static tagslinks:TagsLinksTexts.TypeName}"
+                    AutomationProperties.LabeledBy="{Binding #TypeLabel}"
+                    AutomationProperties.AutomationId="Manuscript.WorkType">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="tagslinks:WorkTypeChoice">
+                <TextBlock Text="{Binding Name}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+
+        <TextBlock x:Name="TagsLabel" Grid.Row="1" Grid.Column="0" Classes="overview-label"
+                   Text="{x:Static tagslinks:TagsLinksTexts.TagsLabel}" />
+        <StackPanel Grid.Row="1" Grid.Column="1" Classes="overview-field">
+          <ItemsControl x:Name="TagChips" ItemsSource="{Binding Tags}" IsVisible="{Binding HasTags}"
+                        Focusable="False" IsTabStop="False"
+                        AutomationProperties.Name="{x:Static tagslinks:TagsLinksTexts.TagsLabel}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="tagslinks:TagChip">
+                <views:TagChipView />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <AutoCompleteBox x:Name="TagBox" Classes="tag-box"
+                           ItemsSource="{Binding Suggestions}"
+                           Text="{Binding TagText, Mode=TwoWay}"
+                           FilterMode="StartsWith"
+                           IsTextCompletionEnabled="True"
+                           PlaceholderText="{x:Static tagslinks:TagsLinksTexts.TagBoxName}"
+                           IsEnabled="{Binding IsEditable}"
+                           AutomationProperties.Name="{x:Static tagslinks:TagsLinksTexts.TagBoxName}"
+                           AutomationProperties.HelpText="{x:Static tagslinks:TagsLinksTexts.TagBoxHelp}"
+                           AutomationProperties.AutomationId="Manuscript.Tags.Add" />
+        </StackPanel>
+
+      </Grid>
+      <TextBlock x:Name="TagsWhyOff" Classes="overview-link-line"
+                 Text="{Binding WhyOff}"
+                 IsVisible="{Binding HasWhyOff}" />
+    </StackPanel>
+  </Border>
+</UserControl>

@@ -378,6 +378,73 @@ Test-Case 'CI script: the waits fit inside the workflow step''s time limit' {
     $wrong -join '; '
 }
 
+# --- MC2 (#451): the file dialog left out on the hosted Intel runner only
+Test-Case 'skipped dialog: the Intel row skips the dialog and says why (IntelRowSkipsTheDialogAndSaysWhy)' {
+    $wrong = @()
+    $record = '{ "tried": false, "ok": null, "detail": "Left out on this runner: its file panel never draws (#451).", "milliseconds": 0 }' | ConvertFrom-Json
+    $said = Get-SkippedDialogProblem -FileDialog $record
+    if ($said) { $wrong += "the program's own record of a left-out dialog is refused: $said" }
+    # The program writes the same words (PlatformCheck.SkippedDialogDetail).
+    $source = Get-Content -LiteralPath (Join-Path $repoRoot 'PaperRoute.ViewModels/Platform/PlatformCheck.cs') -Raw
+    $constant = [regex]::Match($source, '(?m)^\s*public const string SkippedDialogDetail = "([^"]*)";\s*$')
+    if (-not $constant.Success) { $wrong += 'PlatformCheck.cs has no SkippedDialogDetail' }
+    elseif ($constant.Groups[1].Value -cne $SkippedDialogDetail) { $wrong += "PlatformCheck.cs says '$($constant.Groups[1].Value)', the script looks for '$SkippedDialogDetail'" }
+    # The script passes the option only with its switch, and judges the record then.
+    $part = [regex]::Match($show, "(?s)'PlatformCheck' \{.*").Value
+    foreach ($line in "if (`$SkipFileDialog) { `$checkArguments += '--skip-file-dialog' }", '$answered = [bool] $SkipFileDialog',
+        '$skipProblem = Get-SkippedDialogProblem -FileDialog $platform.fileDialog', 'if ($skipProblem) { $failures.Add($skipProblem) }') {
+        if (-not $part.Contains($line, [StringComparison]::Ordinal)) { $wrong += "the platform check part lacks: $line" }
+    }
+    $wrong -join '; '
+}
+Test-Case 'skipped dialog: a dialog that was tried, judged, missing or said otherwise is reported' {
+    $cases = [ordered]@{
+        'tried and cancelled' = '{ "tried": true, "ok": true, "detail": "The file dialog opened and came back with nothing chosen (cancelled)." }'
+        'not tried but judged' = '{ "tried": false, "ok": false, "detail": "Left out on this runner: its file panel never draws (#451)." }'
+        'another detail' = '{ "tried": false, "ok": null, "detail": "Avalonia reports no file dialog on this system." }'
+        'no tried field' = '{ "ok": null, "detail": "Left out on this runner: its file panel never draws (#451)." }'
+    }
+    $wrong = foreach ($name in $cases.Keys) {
+        if (-not (Get-SkippedDialogProblem -FileDialog ($cases[$name] | ConvertFrom-Json))) { "$name is not reported" }
+    }
+    if (-not (Get-SkippedDialogProblem -FileDialog $null)) { $wrong += 'a missing record is not reported' }
+    $wrong -join '; '
+}
+Test-Case 'without the switch a missing panel still fails (WithoutTheSwitchAMissingPanelFails)' {
+    # Without -SkipFileDialog the dialog is waited for, answered and judged
+    # as before: a panel that never comes leaves the check running, and the
+    # part fails on its limit. The order is held by the line-for-line case.
+    $part = [regex]::Match($show, "(?s)'PlatformCheck' \{.*").Value
+    $wrong = @()
+    foreach ($line in 'if (-not $trial.HasExited) {', '$failures.Add("the platform check did not end by itself within $PlatformCheckLimit s")') {
+        if (-not $part.Contains($line, [StringComparison]::Ordinal)) { $wrong += "the platform check part lacks: $line" }
+    }
+    if ($show -notmatch '(?m)^if \(\$SkipFileDialog -and \$Part -cne ''PlatformCheck''\) \{') { $wrong += 'the script takes -SkipFileDialog with another part' }
+    $wrong -join '; '
+}
+Test-Case 'workflow: only the Intel row skips the dialog, in its trial step and its packed start' {
+    $yaml = Get-Content -LiteralPath $Workflow -Raw
+    $job = [regex]::Match($yaml, "(?ms)^  trial-macos:\r?\n(.*?)(?=^  [a-z][a-z-]*:\r?\n|\z)").Groups[1].Value
+    $wrong = @()
+    $rows = @([regex]::Matches($job, '(?ms)^          - machine: (?<machine>[^\r\n]+)\r?\n(?<body>(?:^            [^\r\n]*\r?\n)+)'))
+    if ($rows.Count -ne 2) { $wrong += "trial-macos's matrix has $($rows.Count) rows, not two" }
+    foreach ($row in $rows) {
+        $value = [regex]::Match($row.Groups['body'].Value, '(?m)^            skipFileDialog: (\w+)\s*$')
+        $want = if ($row.Groups['body'].Value -match '(?m)^            runner: macos-26-intel\s*$') { 'true' } else { 'false' }
+        if (-not $value.Success -or $value.Groups[1].Value -cne $want) { $wrong += "the $($row.Groups['machine'].Value.Trim()) row's skipFileDialog is not $want" }
+    }
+    # Every start of a platform check in the job: the trial's, the packed
+    # row's, and the update rehearsal's two packs, which start the packed
+    # program too.
+    $calls = [ordered]@{ 'Run the platform check' = 1; 'Pack the Mac row and start it in a window' = 1; 'Update N-1 to N in place from a local feed' = 2 }
+    foreach ($stepName in $calls.Keys) {
+        $step = [regex]::Match($job, "(?ms)^      - name: $([regex]::Escape($stepName))\r?\n(.*?)(?=^      - name: |\z)").Groups[1].Value
+        $passed = [regex]::Matches($step, '-SkipFileDialog:\$\$\{\{ matrix\.skipFileDialog \}\}').Count
+        if ($passed -ne $calls[$stepName]) { $wrong += "the step '$stepName' passes -SkipFileDialog from the matrix $passed times, not $($calls[$stepName])" }
+    }
+    $wrong -join '; '
+}
+
 Test-Case 'workflow: the Windows Build job runs these tests' {
     $yaml = Get-Content -LiteralPath $Workflow -Raw
     $job = [regex]::Match($yaml, "(?ms)^  build:\r?\n(.*?)(?=^  [a-z][a-z-]*:\r?\n|\z)").Groups[1].Value

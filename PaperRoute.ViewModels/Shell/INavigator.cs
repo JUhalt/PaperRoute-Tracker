@@ -42,4 +42,11 @@ public interface INavigator
     Task<bool> GoBackAsync();
 
     Task<bool> GoForwardAsync();
+
+    // The page the navigator keeps for this key (a kept row of the catalog),
+    // made now if no visit has made it yet, and not shown; null for a page
+    // made afresh on each visit, or one the catalog does not hold. Settings
+    // shows Import & Export's Backup and Restore rows through it, so both
+    // pages run the same commands.
+    IPage? KeptPage(PageKey key);
 }

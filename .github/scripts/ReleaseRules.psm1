@@ -19,8 +19,11 @@ and only through the codesign the caller passes in. A broken rule throws a
 message that starts with the rule's name, "Rule '<name>':", and names the input
 that broke it.
 
-ManualCertification/Test-PackRules.ps1 checks every function, with no network
-and no vpk. The packing script, .github/scripts/Pack-PaperRoute.ps1, imports it.
+ManualCertification/Test-PackRules.ps1 checks every function but
+Get-ReleaseRunAssets, which ManualCertification/Test-ReleaseAssetVerifier.ps1
+checks, with no network and no vpk. The packing script,
+.github/scripts/Pack-PaperRoute.ps1, and the release asset verifier,
+.github/scripts/Verify-ReleaseAssets.ps1, import it.
 #>
 Set-StrictMode -Version Latest
 Add-Type -AssemblyName System.Reflection.Metadata
@@ -74,8 +77,11 @@ $script:NativeFiles = @{
 $script:MachOMagic = @('FEEDFACE', 'FEEDFACF', 'CEFAEDFE', 'CFFAEDFE', 'CAFEBABE', 'BEBAFECA', 'CAFEBABF', 'BFBAFECA')
 
 # The files vpk 1.2.161 leaves out when it copies a pack folder into a package,
-# as its PackageBuilder's pattern says (case ignored); see Test-VpkLeavesOut.
-$script:VpkLeavesOut = '.*[\\\/]createdump.*|.*\.vshost\..*|.*\.nupkg$'
+# as its PackageBuilder's pattern says (case ignored), and its pack option
+# --exclude by default ('.*\.pdb', vpk.dll; a Windows publish holds the native
+# libSkiaSharp.pdb and libHarfBuzzSharp.pdb, which a local pack of win-x64 on
+# 2026-12-10 left out); see Test-VpkLeavesOut.
+$script:VpkLeavesOut = '.*[\\\/]createdump.*|.*\.vshost\..*|.*\.nupkg$|.*\.pdb'
 
 # How a Mac row is signed (release design 2.5.1): ad hoc (identity "-", no
 # certificate), with vpk sealing the finished bundle the way it does by
@@ -95,13 +101,14 @@ $script:MacSigningArguments = @('--signAppIdentity', '-')
 # The keys a Mac bundle's Info.plist must hold (release design 4, PK2):
 # vpk's own writer's keys (PlistWriter), Apple's CFBundleInfoDictionaryVersion,
 # and LSMinimumSystemVersion and NSAppleEventsUsageDescription, which vpk's
-# writer leaves out.
+# writer leaves out, and NSDocumentsFolderUsageDescription, which macOS shows
+# when the app first opens a library under ~/Documents (macOS design, RD (a)).
 $script:InfoPlistKeys = @(
     'CFBundleInfoDictionaryVersion', 'CFBundleName', 'CFBundleDisplayName',
     'CFBundleExecutable', 'CFBundleIdentifier', 'CFBundlePackageType', 'CFBundleSignature',
     'CFBundleShortVersionString', 'CFBundleVersion', 'CFBundleIconFile', 'NSPrincipalClass',
     'NSHighResolutionCapable', 'LSApplicationCategoryType', 'NSHumanReadableCopyright',
-    'LSMinimumSystemVersion', 'NSAppleEventsUsageDescription')
+    'LSMinimumSystemVersion', 'NSAppleEventsUsageDescription', 'NSDocumentsFolderUsageDescription')
 
 function New-RuleError([string] $Rule, [string] $Message) {
     return [InvalidOperationException]::new("Rule '$Rule': $Message")
@@ -184,6 +191,16 @@ function ConvertFrom-ReleaseMatrix {
         foreach ($key in 'forbidden', 'packArgs') { [void] (Get-MatrixList $row $key "$Source, row '$rid',") }
         if ($seen.ContainsKey($rid)) { throw (New-RuleError 'matrix shape' "$Source lists the row '$rid' twice.") }
         $seen[$rid] = $true
+        $previewIdentity = $row.PSObject.Properties['previewIdentity']
+        if ($null -ne $previewIdentity) {
+            foreach ($key in 'packId', 'title') { [void] (Get-MatrixText $previewIdentity.Value $key "$Source, row '$rid', previewIdentity,") }
+            foreach ($name in $script:Identities) {
+                $other = $identities.Value.PSObject.Properties[$name].Value
+                if ($previewIdentity.Value.packId -ceq $other.packId -or $previewIdentity.Value.title -ceq $other.title) {
+                    throw (New-RuleError 'matrix shape' "$Source, row '$rid': its previewIdentity has the $name identity's packId or title; it must install beside that identity, not over it.")
+                }
+            }
+        }
     }
     return $matrix
 }
@@ -247,15 +264,32 @@ function Get-ReleaseRow {
 <#
 .SYNOPSIS
 The identity a pack uses: release (the real one) or rehearsal (test packs).
+
+.DESCRIPTION
+With -Rid and -Track, a row's previewIdentity replaces the release identity's
+packId and title on the Preview track (the bundle id stays the release's): the
+Windows Preview of 1.1 installs beside an installed 1.0.x, never over it. The
+rehearsal identity and the Stable track are never replaced.
 #>
 function Get-ReleaseIdentity {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)] [object] $Matrix,
-        [Parameter(Mandatory)] [string] $Identity
+        [Parameter(Mandatory)] [string] $Identity,
+        [string] $Rid,
+        [string] $Track
     )
     Confirm-Choice 'known identity' 'identity' $Identity $script:Identities
-    return $Matrix.identities.PSObject.Properties[$Identity].Value
+    $values = $Matrix.identities.PSObject.Properties[$Identity].Value
+    if ($Identity -cne 'release' -or -not $Rid -or $Track -cne 'preview') { return $values }
+    $row = Get-ReleaseRow -Matrix $Matrix -Rid $Rid
+    $previewIdentity = $row.PSObject.Properties['previewIdentity']
+    if ($null -eq $previewIdentity) { return $values }
+    return [pscustomobject] @{
+        packId   = [string] $previewIdentity.Value.packId
+        title    = [string] $previewIdentity.Value.title
+        bundleId = [string] $values.bundleId
+    }
 }
 
 <#
@@ -415,7 +449,7 @@ function Get-ExpectedAssets {
     Confirm-ReleaseVersion -Version $Version -Track $Track
     $row = Get-ReleaseRow -Matrix $Matrix -Rid $Rid
     $system = Get-ReleaseSystem -Rid $Rid
-    $id = (Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity).packId
+    $id = (Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity -Rid $Rid -Track $Track).packId
     $channel = Get-ReleaseChannel -Matrix $Matrix -Rid $Rid -Track $Track
     if ($channel -ceq $script:DefaultChannels[$system]) {
         throw (New-RuleError 'channel suffix' "Row '$Rid' uses '$channel', Velopack's default channel on $system, where $($script:DefaultChannelEffects[$system]); no row may use a system's default channel.")
@@ -515,7 +549,7 @@ function Get-PackArguments {
     Confirm-ReleaseVersion -Version $Version -Track $Track
     $row = Get-ReleaseRow -Matrix $Matrix -Rid $Rid
     $system = Get-ReleaseSystem -Rid $Rid
-    $identityValues = Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity
+    $identityValues = Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity -Rid $Rid -Track $Track
     $channel = Get-ReleaseChannel -Matrix $Matrix -Rid $Rid -Track $Track
     $iconExtension = [IO.Path]::GetExtension($Icon)
     if ($iconExtension -cne $script:IconExtensions[$system]) {
@@ -586,7 +620,7 @@ function ConvertTo-InfoPlist {
     if ([IO.Path]::GetExtension($iconName) -cne $script:IconExtensions['macOS']) {
         throw (New-RuleError 'icon kind' "A macOS bundle's CFBundleIconFile is an '.icns' file, not '$IconFile'.")
     }
-    $identityValues = Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity
+    $identityValues = Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity -Rid $Rid -Track (Get-ReleaseTrack -Version $Version)
     $values = [ordered] @{
         title        = [string] $identityValues.title
         bundleId     = [string] $identityValues.bundleId
@@ -823,7 +857,7 @@ the assembly and file version A.B.C.0 of the version and an informational
 version that is the version (with Source Link's "+commit" allowed);
 PaperRoute.Platform.dll; no PaperRoute.Desktop.dll, the development name, which
 would mean the publish missed the shipped name; and the row's native files.
-The four documents and the runtime notices come with NT1.
+The four documents through Get-NoticeFileProblems (NT1); the runtime's notices at Stage (Verify-ReleaseAssets.ps1).
 #>
 function Get-PayloadProblems {
     [CmdletBinding()]
@@ -861,6 +895,10 @@ function Get-PayloadProblems {
     foreach ($native in Get-ExpectedNativeFiles -Rid $Rid) {
         if (-not (Test-Path -LiteralPath (Join-Path $Directory $native) -PathType Leaf)) { $problems.Add("The native file '$native' is missing.") }
     }
+
+    # == The notice files every publish carries (#437, build 22, NT1) ==
+    foreach ($problem in Get-NoticeFileProblems -Directory $Directory) { $problems.Add($problem) }
+
     return $problems.ToArray()
 }
 
@@ -872,7 +910,8 @@ When vpk copies the pack folder into a package (the AppImage's usr/bin, a Mac
 bundle's Contents/MacOS), it skips every file whose path matches the pattern
 its PackageBuilder holds, ".*[\\\/]createdump.*|.*\.vshost\..*|.*\.nupkg$",
 compiled with RegexOptions.IgnoreCase | Compiled (read from Velopack.Packaging.dll
-1.2.161; LinuxPackCommandRunner copies with that filter on). A self-contained
+1.2.161; LinuxPackCommandRunner copies with that filter on), and every file
+its --exclude option matches, by default ".*\.pdb" (vpk.dll 1.2.161). A self-contained
 publish holds createdump, the runtime's crash dump tool, so an AppImage never
 does. The path is the file's path from the publish folder, with / or \; it is
 matched as a path below a folder, as vpk matches the full path.
@@ -923,6 +962,565 @@ function Compare-PackedPayload {
     return [pscustomobject] @{ Problems = $problems.ToArray(); LeftOut = $leftOut.ToArray() }
 }
 
+<#
+.SYNOPSIS
+What a Windows row's full package lacks or carries wrong, as a list of
+sentences (release design 2.4, step 8, build 22 / PK3).
+.DESCRIPTION
+The full package is a zip whose lib/app/ folder Setup installs as current\:
+it must hold every published file vpk keeps, byte for byte, and none of those
+it leaves out (Compare-PackedPayload); the main program; and Velopack's own
+files beside them: Squirrel.exe (the copy of Update.exe an update brings with
+it) and sq.version, which names the package id and the version. Files only
+the package has (the execution stub) are not judged. A local pack of win-x64
+with vpk 1.2.161 on 2026-12-10 held exactly that. Returns Problems, LeftOut
+(the published files vpk left out) and Kept (how many it kept). Reads the
+package and the publish; changes nothing.
+#>
+function Get-WindowsPackageProblems {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [string] $FullPackage,
+        [Parameter(Mandatory)] [string] $PublishDirectory,
+        [Parameter(Mandatory)] [string] $PackId,
+        [Parameter(Mandatory)] [string] $Version,
+        [Parameter(Mandatory)] [string] $MainExe
+    )
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $problems = [Collections.Generic.List[string]]::new()
+    $published = [hashtable]::new([StringComparer]::Ordinal)
+    foreach ($file in Get-ChildItem -LiteralPath $PublishDirectory -Recurse -File) {
+        $published[([IO.Path]::GetRelativePath($PublishDirectory, $file.FullName) -replace '\\', '/')] = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+    $packed = [hashtable]::new([StringComparer]::Ordinal)
+    $manifest = $null
+    $zip = [IO.Compression.ZipFile]::OpenRead($FullPackage)
+    try {
+        foreach ($entry in $zip.Entries) {
+            $name = $entry.FullName -replace '\\', '/'
+            if (-not $name.StartsWith('lib/app/', [StringComparison]::Ordinal) -or $name.EndsWith('/', [StringComparison]::Ordinal)) { continue }
+            $relative = $name.Substring('lib/app/'.Length)
+            $stream = $entry.Open()
+            try {
+                $buffer = [IO.MemoryStream]::new()
+                $stream.CopyTo($buffer)
+                $bytes = $buffer.ToArray()
+            } finally { $stream.Dispose() }
+            $packed[$relative] = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+            if ($relative -ceq 'sq.version') { $manifest = [Text.Encoding]::UTF8.GetString($bytes) }
+        }
+    } finally { $zip.Dispose() }
+    $comparison = Compare-PackedPayload -Published $published -Packed $packed
+    if ($comparison.Problems.Count -gt 0) {
+        $problems.Add("The full package's lib/app does not hold the publish as vpk packs it: $(@($comparison.Problems | Select-Object -First 10) -join ', ')$(if ($comparison.Problems.Count -gt 10) { ", and $($comparison.Problems.Count - 10) more" }).")
+    }
+    if (-not $packed.ContainsKey($MainExe)) { $problems.Add("The full package has no lib/app/$MainExe, the program Setup installs as current\$MainExe.") }
+    if (-not $packed.ContainsKey('Squirrel.exe')) { $problems.Add("The full package has no lib/app/Squirrel.exe, the copy of Velopack's Update.exe that an update brings.") }
+    if ($null -eq $manifest) {
+        $problems.Add('The full package has no lib/app/sq.version, so Velopack could not tell what is installed.')
+    } else {
+        foreach ($text in "<id>$PackId</id>", "<version>$Version</version>") {
+            if (-not $manifest.Contains($text, [StringComparison]::Ordinal)) { $problems.Add("The full package's lib/app/sq.version lacks '$text'.") }
+        }
+    }
+    return [pscustomobject] @{
+        Problems = $problems.ToArray()
+        LeftOut  = $comparison.LeftOut
+        Kept     = $published.Count - $comparison.LeftOut.Count
+    }
+}
+
+<#
+.SYNOPSIS
+The packing script's steps before its packed start, in order, for a row: the
+steps a CI job judges when the packed start is report-only.
+.DESCRIPTION
+Every row: publish, payload checks, self-check of the publish; a Mac row then
+icon, ad hoc signing and Info.plist; every row: pack, packed checks and packed
+signature checks. The test WindowsRowTests.TheJudgedStepsAreThePackingScriptsStepsBeforeItsStart
+holds the list to the script.
+#>
+function Get-StepsBeforeThePackedStart {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] [string] $Rid)
+    $steps = [Collections.Generic.List[string]]::new()
+    $steps.AddRange([string[]] @('publish', 'payload checks', 'self-check of the publish'))
+    if ((Get-ReleaseSystem -Rid $Rid) -ceq 'macOS') { $steps.AddRange([string[]] @('icon', 'ad hoc signing', 'Info.plist')) }
+    $steps.AddRange([string[]] @('pack', 'packed checks', 'packed signature checks'))
+    return $steps.ToArray()
+}
+
+<#
+.SYNOPSIS
+The judgement of a row record when the row's packed start is report-only
+(the Windows row, build 22 / PK3: its Setup is installed, started and
+removed report-only until three green runs).
+.DESCRIPTION
+Takes the record row-<rid>.json as ConvertFrom-Json reads it, or $null when
+the script wrote none. Problems, which fail the job: no record, a record of
+another row, or a step before the packed start (Get-StepsBeforeThePackedStart)
+that failed or never ran. Notes, which are only reported: the step from the
+packed start on that failed, with its message, or a record that does not say
+it passed and names no failed step (the script ran out of time in a later
+step). Passed is true when there is no problem.
+#>
+function Get-PackRecordVerdict {
+    [CmdletBinding()]
+    param(
+        [AllowNull()] [object] $Record,
+        [Parameter(Mandatory)] [string] $Rid
+    )
+    $judged = Get-StepsBeforeThePackedStart -Rid $Rid
+    $problems = [Collections.Generic.List[string]]::new()
+    $notes = [Collections.Generic.List[string]]::new()
+    $field = {
+        param([object] $Object, [string] $Name)
+        if ($Object -isnot [Management.Automation.PSCustomObject]) { return $null }
+        $property = $Object.PSObject.Properties[$Name]
+        if ($null -eq $property) { return $null }
+        return $property.Value
+    }
+    if ($Record -isnot [Management.Automation.PSCustomObject]) {
+        $problems.Add("There is no row record row-$Rid.json: the packing script stopped before it wrote one, so not even its publish is known.")
+    } elseif ([string] (& $field $Record 'row') -cne $Rid) {
+        $problems.Add("The row record is of the row '$(& $field $Record 'row')', not '$Rid'.")
+    } else {
+        $checks = & $field $Record 'checks'
+        $failedStep = [string] (& $field $Record 'failedStep')
+        $failed = @($judged | Where-Object { $null -ne (& $field $checks $_) -and -not ([string] (& $field $checks $_)).StartsWith('passed', [StringComparison]::Ordinal) })
+        foreach ($step in $failed) { $problems.Add("The step '$step' $(& $field $checks $step)") }
+        if ($failed.Count -eq 0) {
+            foreach ($step in @($judged | Where-Object { $null -eq (& $field $checks $_) })) {
+                $problems.Add("The step '$step' never ran$(if ($failedStep) { ": the script stopped at '$failedStep'" })$(if (-not $failedStep) { ': the script ended before it' }).")
+            }
+        }
+        if ($problems.Count -eq 0 -and (& $field $Record 'passed') -ne $true) {
+            $notes.Add($(if ($failedStep) { "The step '$failedStep' $(& $field $checks $failedStep)" } else { 'The record does not say the row passed, and names no failed step: the script ended inside a step after the packed checks, at its time limit or by a crash.' }))
+        }
+    }
+    return [pscustomobject] @{ Passed = ($problems.Count -eq 0); Problems = $problems.ToArray(); Notes = $notes.ToArray() }
+}
+
+# A text value of a row record, or the rule 'row record' broken.
+function Get-RecordText([object] $Record, [string] $Key, [string] $Where) {
+    $property = if ($Record -is [Management.Automation.PSCustomObject]) { $Record.PSObject.Properties[$Key] } else { $null }
+    if ($null -eq $property -or $property.Value -isnot [string] -or [string]::IsNullOrWhiteSpace($property.Value)) {
+        throw (New-RuleError 'row record' "$Where has no text value '$Key'.")
+    }
+    return $property.Value
+}
+
+<#
+.SYNOPSIS
+The assets one release run uploads for every row (build 22 / VF1), read from the
+row records the packing script wrote, each record checked against the matrix.
+.DESCRIPTION
+A record is a row-<rid>.json of .github/scripts/Pack-PaperRoute.ps1, read with
+ConvertFrom-Json; its fields are read, not worked out again. The run holds one
+passed record for each row of the matrix and for no other, all of one version
+and one bundled .NET runtime, all packed with the given identity, each for its
+row's channel on the version's track. A row's files, as its record names them,
+are its assets: exactly one file like the row's download, none like a pattern
+the row forbids, exactly one full package, at most one delta package and the
+feed of its channel, and nothing else: the names Get-ExpectedAssets gives, and
+the delta package when the record has one. No name is listed twice, in a row
+or across rows (case ignored, as on Windows).
+
+The tag is 'v' and the version for packs made in release mode with the
+release identity (a tag run, which publishes), or 'rehearsal-<run number>' for
+packs made in rehearsal mode whose version is that run's, '<A.B.C>-rehearsal.<n>'
+on the Preview track or '<A.B>.<n>' on the Stable one (release design 2.6); the
+release name is 'PaperRoute Tracker <tag>', as today's release.yml names a
+release.
+
+Returns the version, the track, whether the release is a pre-release, the
+bundled runtime's version, the identity's package id, the rows (each with its
+runtime identifier, channel, feed, its own package id (a row's previewIdentity
+on the Preview track), packages and files; a file with its Name, Bytes and
+Sha256) and Names, every row's files in ordinal order.
+#>
+function Get-ReleaseRunAssets {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $Matrix,
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Records,
+        [Parameter(Mandatory)] [string] $Identity,
+        [Parameter(Mandatory)] [string] $Tag,
+        [Parameter(Mandatory)] [string] $ReleaseName
+    )
+    [void] (Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity)
+    $byRow = [Collections.Generic.Dictionary[string, object]]::new([StringComparer]::Ordinal)
+    foreach ($record in $Records) {
+        $rid = Get-RecordText $record 'row' 'A row record'
+        [void] (Get-ReleaseRow -Matrix $Matrix -Rid $rid)
+        if ($byRow.ContainsKey($rid)) { throw (New-RuleError 'one record per row' "The run has two records for the row '$rid'.") }
+        $byRow[$rid] = $record
+    }
+    foreach ($row in $Matrix.rows) {
+        if (-not $byRow.ContainsKey([string] $row.rid)) {
+            throw (New-RuleError 'every row' "The run has no record for the row '$($row.rid)', so its channel would be missing from the draft; a release carries every row of the matrix.")
+        }
+    }
+
+    $version = $null
+    $runtime = $null
+    $first = $null
+    foreach ($row in $Matrix.rows) {
+        $rid = [string] $row.rid
+        $record = $byRow[$rid]
+        $where = "The record of row '$rid'"
+        $passed = $record.PSObject.Properties['passed']
+        if ($null -eq $passed -or $passed.Value -isnot [bool] -or -not $passed.Value) {
+            $failedStep = $record.PSObject.Properties['failedStep']
+            $failedText = if ($null -ne $failedStep -and $failedStep.Value) { "'$($failedStep.Value)'" } else { 'none named' }
+            throw (New-RuleError 'passed pack' "$where does not say that its pack passed (failed step: $failedText); a release takes only a pack whose every check passed.")
+        }
+        $rowVersion = Get-RecordText $record 'version' $where
+        $bundled = Get-RecordText $record 'bundledRuntime' $where
+        $match = [regex]::Match($bundled, '(?:^|,\s*)Microsoft\.NETCore\.App (?<version>[^\s,]+)')
+        if (-not $match.Success) { throw (New-RuleError 'row record' "$where names no Microsoft.NETCore.App in its bundled runtime '$bundled'.") }
+        if ($null -eq $first) {
+            $first = $rid
+            $version = $rowVersion
+            $runtime = $match.Groups['version'].Value
+        } elseif ($rowVersion -cne $version) {
+            throw (New-RuleError 'one version' "Row '$rid' has the version '$rowVersion', row '$first' '$version'; every row of a release has one version.")
+        } elseif ($match.Groups['version'].Value -cne $runtime) {
+            throw (New-RuleError 'one runtime' "Row '$rid' bundles .NET runtime $($match.Groups['version'].Value), row '$first' $runtime; every row of a release bundles one runtime, the one its notices name.")
+        }
+    }
+    $track = Get-ReleaseTrack -Version $version
+    # Each row's identity on this track: a row's previewIdentity replaces the
+    # release identity's packId and title on the Preview track.
+    $packIds = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::Ordinal)
+    foreach ($row in $Matrix.rows) {
+        $rid = [string] $row.rid
+        $record = $byRow[$rid]
+        $where = "The record of row '$rid'"
+        $identityValues = Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity -Rid $rid -Track $track
+        $recordIdentity = Get-RecordText $record 'identity' $where
+        $packId = Get-RecordText $record 'packId' $where
+        $title = Get-RecordText $record 'title' $where
+        if ($recordIdentity -cne $Identity -or $packId -cne $identityValues.packId -or $title -cne $identityValues.title) {
+            throw (New-RuleError 'identity' "Row '$rid' was packed with the $recordIdentity identity ($packId, '$title'), but this draft is verified as the $Identity identity ($($identityValues.packId), '$($identityValues.title)').")
+        }
+        $packIds[$rid] = $identityValues.packId
+    }
+
+    if ($Tag -cmatch '^v') {
+        if ($Tag -cne "v$version") { throw (New-RuleError 'tag' "The tag '$Tag' is not 'v' and the rows' version '$version'.") }
+        if ($Identity -cne 'release') { throw (New-RuleError 'tag' "The tag '$Tag' is published, so its packs carry the release identity; this run carries the $Identity identity.") }
+        $mode = 'release'
+        $modeRule = "the release tag '$Tag' publishes only packs made in release mode"
+    } elseif ($Tag -cmatch '^rehearsal-(?<run>[1-9][0-9]*)$') {
+        # A rehearsal's version carries its run number (release design 2.6):
+        # <A.B.C>-rehearsal.<n> on the Preview track, <A.B>.<n> on the Stable
+        # one, so packs of another run are not verified under this run's tag.
+        $runNumber = [string] $Matches.run
+        $parts = Split-ReleaseVersion $version
+        $ofTheRun = if ($track -ceq 'preview') { $parts.Label -ceq "rehearsal.$runNumber" } else { [string] $parts.Numbers[2] -ceq $runNumber }
+        if (-not $ofTheRun) {
+            $form = if ($track -ceq 'preview') { "<A.B.C>-rehearsal.$runNumber on the Preview track" } else { "<A.B>.$runNumber on the Stable track" }
+            throw (New-RuleError 'tag' "The rehearsal tag '$Tag' is run $runNumber, but the rows' version '$version' is not that run's ($form, release design 2.6).")
+        }
+        $mode = 'rehearsal'
+        $modeRule = "the rehearsal tag '$Tag' takes only packs made in rehearsal mode"
+    } else {
+        throw (New-RuleError 'tag' "'$Tag' is neither a release tag, 'v<version>', nor a rehearsal's, 'rehearsal-<run number>'.")
+    }
+    foreach ($row in $Matrix.rows) {
+        $recordMode = Get-RecordText $byRow[[string] $row.rid] 'mode' "The record of row '$($row.rid)'"
+        if ($recordMode -cne $mode) { throw (New-RuleError 'tag' "Row '$($row.rid)' was packed in $recordMode mode, but $modeRule.") }
+    }
+    if ($ReleaseName -cne "PaperRoute Tracker $Tag") {
+        throw (New-RuleError 'release name' "The release name '$ReleaseName' is not 'PaperRoute Tracker $Tag'.")
+    }
+
+    $owners = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $rows = [Collections.Generic.List[object]]::new()
+    foreach ($row in $Matrix.rows) {
+        $rid = [string] $row.rid
+        $record = $byRow[$rid]
+        $where = "The record of row '$rid'"
+        $channel = Get-ReleaseChannel -Matrix $Matrix -Rid $rid -Track $track
+        $recordChannel = Get-RecordText $record 'channel' $where
+        if ($recordChannel -cne $channel) {
+            throw (New-RuleError 'channel' "Row '$rid' was packed for the channel '$recordChannel', but the matrix gives the row '$channel' on the $track track.")
+        }
+        $listed = $record.PSObject.Properties['files']
+        if ($null -eq $listed -or $listed.Value -isnot [array] -or $listed.Value.Count -eq 0) {
+            throw (New-RuleError 'row record' "$where lists no files.")
+        }
+        $files = [Collections.Generic.List[object]]::new()
+        foreach ($file in $listed.Value) {
+            $name = Get-RecordText $file 'name' "A file of $($where.Substring(0, 1).ToLowerInvariant() + $where.Substring(1))"
+            $bytes = if ($file.PSObject.Properties['bytes']) { $file.bytes } else { $null }
+            $sha256 = if ($file.PSObject.Properties['sha256']) { $file.sha256 } else { $null }
+            if (($bytes -isnot [int] -and $bytes -isnot [long]) -or $bytes -le 0 -or $sha256 -isnot [string] -or $sha256 -cnotmatch '^[0-9A-Fa-f]{64}$') {
+                throw (New-RuleError 'row record' "$where gives '$name' no size above zero or no SHA-256.")
+            }
+            if ($name -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') {
+                throw (New-RuleError 'safe name' "Row '$rid' names '$name', which is not a safe asset name.")
+            }
+            if ($owners.ContainsKey($name)) {
+                $other = if ($owners[$name] -ceq $rid) { 'twice' } else { "and row '$($owners[$name])' lists it too" }
+                throw (New-RuleError 'unique names' "Row '$rid' lists '$name' $other; every asset of a release has a name of its own (case ignored, as on Windows).")
+            }
+            $owners[$name] = $rid
+            $files.Add([pscustomobject] @{ Name = $name; Bytes = [long] $bytes; Sha256 = $sha256.ToLowerInvariant() })
+        }
+        $names = @($files | ForEach-Object Name)
+        foreach ($name in $names) {
+            foreach ($pattern in @($row.forbidden)) {
+                if ($name -clike $pattern) { throw (New-RuleError 'forbidden name' "Row '$rid' holds '$name', which the row forbids ('$pattern').") }
+            }
+        }
+        $downloads = @($names | Where-Object { $_ -clike $row.download })
+        if ($downloads.Count -ne 1) {
+            throw (New-RuleError 'one download' "Row '$rid' has $($downloads.Count) files like '$($row.download)' ($($downloads -join ', ')); its download is exactly one.")
+        }
+        $fulls = @($names | Where-Object { $_ -clike '*-full.nupkg' })
+        if ($fulls.Count -ne 1) {
+            throw (New-RuleError 'one full package' "Row '$rid' has $($fulls.Count) full packages ($($fulls -join ', ')); its channel has exactly one.")
+        }
+        $deltas = @($names | Where-Object { $_ -clike '*-delta.nupkg' })
+        if ($deltas.Count -gt 1) {
+            throw (New-RuleError 'one delta package' "Row '$rid' has $($deltas.Count) delta packages ($($deltas -join ', ')); its channel has at most one.")
+        }
+        $feed = "releases.$channel.json"
+        $feeds = @($names | Where-Object { $_ -clike 'releases.*.json' })
+        if ($feeds.Count -ne 1 -or $feeds[0] -cne $feed) {
+            throw (New-RuleError 'feed' "Row '$rid' has the feeds ($($feeds -join ', ')); its one feed is '$feed', its channel's.")
+        }
+        # Get-ExpectedAssets names a delta package only for a given base,
+        # which a row record does not name; the delta the record lists is the
+        # full package's name with -delta.
+        $expected = @(Get-ExpectedAssets -Matrix $Matrix -Rid $rid -Identity $Identity -Track $track -Version $version)
+        if ($deltas.Count -eq 1) { $expected += @($expected | Where-Object { $_ -clike '*-full.nupkg' }) -creplace '-full\.nupkg$', '-delta.nupkg' }
+        foreach ($name in $names) {
+            if ($name -cnotin $expected) { throw (New-RuleError 'expected assets' "Row '$rid' names '$name', which is not one of the row's assets ($($expected -join ', ')).") }
+        }
+        foreach ($name in $expected) {
+            if ($name -cnotin $names) { throw (New-RuleError 'expected assets' "Row '$rid' lacks '$name', one of the row's assets.") }
+        }
+        $rows.Add([pscustomobject] @{ Rid = $rid; Channel = $channel; Feed = $feed; PackId = $packIds[$rid]; Packages = @($fulls + $deltas); Files = $files.ToArray() })
+    }
+    [string[]] $allNames = @($owners.Keys)
+    [Array]::Sort($allNames, [StringComparer]::Ordinal)
+    return [pscustomobject] @{
+        Version        = $version
+        Track          = $track
+        Prerelease     = $track -ceq 'preview'
+        RuntimeVersion = $runtime
+        PackId         = (Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity).packId
+        Rows           = $rows.ToArray()
+        Names          = $allNames
+    }
+}
+
+# == The release's jobs after the build job (#437, RW2B): their functions above Export-ModuleMember ==
+
+# The four functions below serve release.yml's build and release jobs.
+# ManualCertification/Test-ReleaseAssetVerifier.ps1 checks them, as it checks
+# Get-ReleaseRunAssets; Test-PackRules.ps1 does not.
+
+<#
+.SYNOPSIS
+The arguments of the release job's vpk upload github for one row (release
+design 2.6): never published (--publish false), the first row into a new
+draft (--merge false), every other row into that draft (--merge true), each
+under the tag and the release name from prepare, on the row's own channel.
+.DESCRIPTION
+The caller runs "dnx vpk --version <the matrix's velopack> upload github <these>
+--token <token>". The tag is a release tag, v<version>, or a rehearsal's,
+rehearsal-<run number>, and the release name is "PaperRoute Tracker <tag>".
+#>
+function Get-VpkUploadArguments {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $Matrix,
+        [Parameter(Mandatory)] [string] $Rid,
+        [Parameter(Mandatory)] [string] $Track,
+        [Parameter(Mandatory)] [string] $Repository,
+        [Parameter(Mandatory)] [string] $OutputDirectory,
+        [Parameter(Mandatory)] [string] $Tag,
+        [Parameter(Mandatory)] [string] $ReleaseName,
+        [Parameter(Mandatory)] [string] $Commit,
+        [switch] $First
+    )
+    if ($Repository -cnotmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
+        throw (New-RuleError 'repository' "'$Repository' is not an owner/name repository.")
+    }
+    if ($Tag -cnotmatch '^(?:v\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?|rehearsal-[1-9][0-9]*)$') {
+        throw (New-RuleError 'tag' "'$Tag' is neither a release tag, 'v<version>', nor a rehearsal's, 'rehearsal-<run number>'.")
+    }
+    if ($ReleaseName -cne "PaperRoute Tracker $Tag") {
+        throw (New-RuleError 'release name' "The release name '$ReleaseName' is not 'PaperRoute Tracker $Tag'.")
+    }
+    if ($Commit -cnotmatch '^[0-9a-f]{40}$') {
+        throw (New-RuleError 'commit' "'$Commit' is not a full commit id.")
+    }
+    $channel = Get-ReleaseChannel -Matrix $Matrix -Rid $Rid -Track $Track
+    $merge = if ($First) { 'false' } else { 'true' }
+    $arguments = @('--repoUrl', "https://github.com/$Repository", '--channel', $channel,
+        '--outputDir', $OutputDirectory, '--publish', 'false')
+    if ($Track -ceq 'preview') { $arguments += @('--pre', 'true') }
+    return [string[]] ($arguments + @('--merge', $merge, '--releaseName', $ReleaseName, '--tag', $Tag, '--targetCommitish', $Commit))
+}
+
+<#
+.SYNOPSIS
+Of the file names of a release, the full packages a row's pack may take as
+delta bases: the identity's package id on the row's channel, a version lower
+than the run's and not below 1.1.0-0 (Test-DeltaBase).
+.DESCRIPTION
+Everything else is dropped: the feed and the other files, a package of another
+id (the Windows Preview's id beside the release id) or of another channel, a
+delta package, a 1.0.x or WinForms base, and a version not lower than the
+run's. Returns the names to keep, in ordinal order (call it inside @()); none
+means a full package only.
+#>
+function Select-DeltaBaseName {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $Matrix,
+        [Parameter(Mandatory)] [string] $Rid,
+        [Parameter(Mandatory)] [string] $Identity,
+        [Parameter(Mandatory)] [string] $Track,
+        [Parameter(Mandatory)] [string] $Version,
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [string[]] $FileName
+    )
+    Confirm-ReleaseVersion -Version $Version -Track $Track
+    $packId = (Get-ReleaseIdentity -Matrix $Matrix -Identity $Identity -Rid $Rid -Track $Track).packId
+    $channel = Get-ReleaseChannel -Matrix $Matrix -Rid $Rid -Track $Track
+    $prefix = "$packId-"
+    $suffix = "-$channel-full.nupkg"
+    $kept = [Collections.Generic.List[string]]::new()
+    foreach ($name in $FileName) {
+        if ($name.Length -le $prefix.Length + $suffix.Length -or
+            -not $name.StartsWith($prefix, [StringComparison]::Ordinal) -or -not $name.EndsWith($suffix, [StringComparison]::Ordinal)) { continue }
+        $baseVersion = $name.Substring($prefix.Length, $name.Length - $prefix.Length - $suffix.Length)
+        try {
+            $allowed = (Test-DeltaBase -BaseVersion $baseVersion) -and (Compare-ReleaseVersion -Left $baseVersion -Right $Version) -lt 0
+        } catch {
+            $allowed = $false
+        }
+        if ($allowed) { $kept.Add($name) }
+    }
+    [string[]] $names = $kept.ToArray()
+    [Array]::Sort($names, [StringComparer]::Ordinal)
+    return $names
+}
+
+<#
+.SYNOPSIS
+The published full package the next delta of a row starts from, or nothing when
+its channel has no earlier one: the newest that Select-DeltaBaseName allows,
+from GitHub's list of releases.
+.DESCRIPTION
+Release is that list, every page of it, as release.yml's build job reads it. A
+draft's packages are never taken. The package is one of the release identity on
+the row's own channel, which the matrix gives, also in a rehearsal-identity
+run, which only tries the download. Returns the release's Tag, the package's
+Name and Version, and the Sha256 GitHub gives for it (empty when it gives none).
+#>
+function Get-PublishedDeltaBase {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $Matrix,
+        [Parameter(Mandatory)] [string] $Rid,
+        [Parameter(Mandatory)] [string] $Track,
+        [Parameter(Mandatory)] [string] $Version,
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Release
+    )
+    $before = (Get-ReleaseIdentity -Matrix $Matrix -Identity release -Rid $Rid -Track $Track).packId + '-'
+    $after = "-$(Get-ReleaseChannel -Matrix $Matrix -Rid $Rid -Track $Track)-full.nupkg"
+    $best = $null
+    foreach ($item in $Release) {
+        if ($null -eq $item -or [bool] $item.draft) { continue }
+        [string[]] $names = @($item.assets | Where-Object { $null -ne $_ } | ForEach-Object { [string] $_.name })
+        foreach ($name in @(Select-DeltaBaseName -Matrix $Matrix -Rid $Rid -Identity release -Track $Track -Version $Version -FileName $names)) {
+            $found = $name.Substring($before.Length, $name.Length - $before.Length - $after.Length)
+            if ($null -ne $best -and (Compare-ReleaseVersion -Left $found -Right $best.Version) -le 0) { continue }
+            $asset = @($item.assets | Where-Object { [string] $_.name -ceq $name })[0]
+            $digest = if ($asset.PSObject.Properties['digest']) { [string] $asset.digest } else { '' }
+            $best = [pscustomobject] @{
+                Tag = [string] $item.tag_name; Name = $name; Version = $found
+                Sha256 = $(if ($digest -cmatch '^sha256:([0-9a-fA-F]{64})$') { $Matches[1] } else { '' })
+            }
+        }
+    }
+    return $best
+}
+
+<#
+.SYNOPSIS
+The id of the one draft that carries the tag, from GitHub's list of releases
+(release design 2.6, the critic's S11).
+.DESCRIPTION
+The release job reads it right after the first upload, by the unique
+v<version> or rehearsal-<run number> tag, and again after every upload, when
+it must be the same id. Throws unless exactly one release carries the tag and
+it is a draft.
+#>
+function Get-DraftId {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Release,
+        [Parameter(Mandatory)] [string] $Tag
+    )
+    $carrying = @($Release | Where-Object { $null -ne $_ -and [string] $_.tag_name -ceq $Tag })
+    if ($carrying.Count -ne 1) {
+        $ids = @($carrying | ForEach-Object { [string] $_.id }) -join ', '
+        throw (New-RuleError 'one draft' "$($carrying.Count) releases carry the tag '$Tag'$(if ($ids) { " ($ids)" }); a run uploads into exactly one draft.")
+    }
+    if (-not [bool] $carrying[0].draft) {
+        throw (New-RuleError 'one draft' "The release that carries the tag '$Tag' ($($carrying[0].id)) is not a draft; the run uploads only into its own draft.")
+    }
+    $id = [long] $carrying[0].id
+    if ($id -le 0) { throw (New-RuleError 'one draft' "The draft that carries the tag '$Tag' has no id.") }
+    return $id
+}
+
+# == The notice files (#437, build 22, NT1): their functions above Export-ModuleMember ==
+
+# The four documents every publish carries beside the program, by their path
+# in the publish: the Desktop project copies them there (NT1).
+$script:NoticeFiles = @('LICENSE.txt', 'NOTICE.md', 'THIRD-PARTY-NOTICES.txt', 'docs/USER_GUIDE.md')
+
+<#
+.SYNOPSIS
+What a publish lacks of the four documents, or carries changed, as a list of
+sentences; an empty list when it holds them all (release design NT1).
+.DESCRIPTION
+LICENSE.txt, NOTICE.md, THIRD-PARTY-NOTICES.txt and docs/USER_GUIDE.md must
+each be in the folder and not be empty. Given -RepositoryRoot, each must also
+hold the same bytes as the repository's own copy. Get-PayloadProblems calls it
+without, so a row's payload check reads only the publish.
+#>
+function Get-NoticeFileProblems {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [string] $Directory,
+        [string] $RepositoryRoot
+    )
+    $problems = [Collections.Generic.List[string]]::new()
+    foreach ($name in $script:NoticeFiles) {
+        $path = Join-Path $Directory $name
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { $problems.Add("The document '$name' is missing."); continue }
+        $bytes = [IO.File]::ReadAllBytes($path)
+        if ($bytes.Length -eq 0) { $problems.Add("The document '$name' is empty."); continue }
+        if ($RepositoryRoot) {
+            $source = Join-Path $RepositoryRoot $name
+            if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { $problems.Add("The repository has no '$name' to compare with."); continue }
+            if (-not [Linq.Enumerable]::SequenceEqual([byte[]] $bytes, [byte[]] [IO.File]::ReadAllBytes($source))) {
+                $problems.Add("The document '$name' differs from the repository's.")
+            }
+        }
+    }
+    return $problems.ToArray()
+}
+
 Export-ModuleMember -Function @(
     'ConvertFrom-ReleaseMatrix', 'Read-ReleaseMatrix',
     'Get-ReleaseSystem', 'Get-HostSystem', 'Get-ReleaseRow', 'Get-ReleaseIdentity', 'Get-ReleaseChannel',
@@ -932,5 +1530,14 @@ Export-ModuleMember -Function @(
     'Confirm-PackHost', 'Get-PackArguments',
     'Test-MachOHeader',
     'Read-AssemblyVersions', 'Get-PayloadProblems',
-    'Test-VpkLeavesOut', 'Compare-PackedPayload',
-    'ConvertTo-InfoPlist', 'Read-InfoPlist', 'Invoke-AdHocSigning')
+    'Test-VpkLeavesOut', 'Compare-PackedPayload', 'Get-WindowsPackageProblems',
+    'Get-StepsBeforeThePackedStart', 'Get-PackRecordVerdict',
+    'Get-ReleaseRunAssets',
+    'ConvertTo-InfoPlist', 'Read-InfoPlist', 'Invoke-AdHocSigning'
+
+    # == The release's jobs after the build job (#437, RW2B): their functions, on lines of their own ==
+    'Get-VpkUploadArguments', 'Select-DeltaBaseName', 'Get-PublishedDeltaBase', 'Get-DraftId'
+
+    # == The notice files (#437, build 22, NT1): their functions, on lines of their own ==
+    'Get-NoticeFileProblems'
+)

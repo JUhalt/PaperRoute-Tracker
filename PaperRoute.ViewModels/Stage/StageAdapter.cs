@@ -25,9 +25,15 @@ public abstract class StageAdapter<TSnapshot, TResult> : IStageAdapter
 
     public virtual bool HasDefaultButton => true;
 
+    public virtual bool InputHasDefaultButton => HasDefaultButton;
+
+    public virtual bool AppliesDuringSideRun => false;
+
     public virtual SelectAction? Select => null;
 
     public virtual object? InputPart => null;
+
+    public virtual string RunLabel => Texts.RunLabel;
 
     public event EventHandler? InputChanged;
 
@@ -35,11 +41,15 @@ public abstract class StageAdapter<TSnapshot, TResult> : IStageAdapter
 
     public abstract string WhatIsSent();
 
+    public virtual string WhatIsSent(TSnapshot snapshot) => WhatIsSent();
+
     public abstract TSnapshot TakeSnapshot();
 
     public abstract Task<TResult> RunAsync(TSnapshot snapshot, StageRunContext run);
 
     public abstract StageReview ReviewOf(TResult result);
+
+    public virtual string? InputNeeded(TResult result) => null;
 
     public abstract Task<StageOutcome> ApplyAsync(StageReview review);
 
@@ -48,6 +58,8 @@ public abstract class StageAdapter<TSnapshot, TResult> : IStageAdapter
 
     object IStageAdapter.TakeSnapshot() => TakeSnapshot();
 
+    string IStageAdapter.WhatIsSent(object snapshot) => WhatIsSent((TSnapshot)snapshot);
+
     async Task<object> IStageAdapter.RunAsync(StageRunContext run)
     {
         ArgumentNullException.ThrowIfNull(run);
@@ -55,6 +67,8 @@ public abstract class StageAdapter<TSnapshot, TResult> : IStageAdapter
     }
 
     StageReview IStageAdapter.ReviewOf(object result) => ReviewOf((TResult)result);
+
+    string? IStageAdapter.InputNeeded(object result) => InputNeeded((TResult)result);
 
     // For the input part: the input changed, so the machine checks it again.
     protected void OnInputChanged() => InputChanged?.Invoke(this, EventArgs.Empty);

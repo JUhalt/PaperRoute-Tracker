@@ -11,20 +11,27 @@ public enum NoticeKind
     Failure,
 }
 
-// A button on a standing notice: its label names it (shell design 6).
+// A button on a standing notice: its label names it (shell design 6), unless
+// a fuller name is given for a screen reader, where the label alone would not
+// say what it acts on (the kept-changes notices: "Open the kept changes to
+// '<title>'", start-up design D2's table).
 public sealed record NoticeAction
 {
-    public NoticeAction(string label, ICommand command)
+    public NoticeAction(string label, ICommand command, string? accessibleName = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(label);
         ArgumentNullException.ThrowIfNull(command);
         Label = label;
         Command = command;
+        AccessibleName = string.IsNullOrWhiteSpace(accessibleName) ? label : accessibleName;
     }
 
     public string Label { get; }
 
     public ICommand Command { get; }
+
+    // The button's automation name: the label, or the fuller name given.
+    public string AccessibleName { get; }
 }
 
 // A notice that stays in the notice strip until it is withdrawn (shell design
@@ -54,4 +61,8 @@ public sealed record StandingNotice
     public NoticeKind Kind { get; }
 
     public IReadOnlyList<NoticeAction> Actions { get; }
+
+    // The next step of work whose notice stands already, such as a download's
+    // next percent: it is shown, and a screen reader is not told of it (#442).
+    public bool IsNextStep { get; init; }
 }

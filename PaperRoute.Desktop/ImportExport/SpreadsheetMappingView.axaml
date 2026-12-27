@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ie="using:PaperRoute.ViewModels.ImportExport"
+             x:Class="PaperRoute.Desktop.ImportExport.SpreadsheetMappingView"
+             x:DataType="ie:SpreadsheetMapping"
+             IsVisible="{Binding IsShown}"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
+  <!--
+    Map Spreadsheet Columns (#434, build 19, IMPORTSHEET), 1.0.x's window
+    (Forms\ExcelMappingForm.vb) as the input part of the import's panel, in
+    its order: the worksheet and its header row with Auto-map and Clear
+    mappings beside them; the columns, each with its examples and the field it
+    is mapped to; and the line that says how far the mapping is. The panel's
+    own buttons, Import Mapped Data and Cancel, come under it.
+  -->
+  <StackPanel Classes="stage-part">
+    <WrapPanel Classes="stage-buttons">
+      <TextBlock x:Name="WorksheetLabel" Classes="importexport-label" Text="{x:Static ie:SpreadsheetMapping.WorksheetLabel}" />
+      <ComboBox x:Name="WorksheetBox" Classes="importexport-map-sheet"
+                ItemsSource="{Binding Worksheets}"
+                SelectedItem="{Binding Worksheet, Mode=TwoWay}"
+                AutomationProperties.Name="{x:Static ie:SpreadsheetMapping.WorksheetLabel}"
+                AutomationProperties.LabeledBy="{Binding #WorksheetLabel}"
+                AutomationProperties.AutomationId="Spreadsheet.Worksheet" />
+      <TextBlock x:Name="HeaderRowLabel" Classes="importexport-label" Text="{x:Static ie:SpreadsheetMapping.HeaderRowLabel}" />
+      <!-- A row typed outside the range is brought into it, as 1.0.x's box did. -->
+      <NumericUpDown x:Name="HeaderRowBox" Classes="importexport-map-row"
+                     Value="{Binding HeaderRow, Mode=TwoWay}"
+                     Minimum="1" Maximum="100"
+                     Increment="1" FormatString="0" ParsingNumberStyle="Integer" ClipValueToMinMax="True"
+                     AutomationProperties.Name="{x:Static ie:SpreadsheetMapping.HeaderRowLabel}"
+                     AutomationProperties.LabeledBy="{Binding #HeaderRowLabel}"
+                     AutomationProperties.AutomationId="Spreadsheet.HeaderRow" />
+      <Button x:Name="AutoMapButton"
+              Content="{x:Static ie:SpreadsheetMapping.AutoMapText}"
+              Command="{Binding AutoMapCommand}"
+              AutomationProperties.AutomationId="Spreadsheet.AutoMap" />
+      <Button x:Name="ClearButton"
+              Content="{x:Static ie:SpreadsheetMapping.ClearText}"
+              Command="{Binding ClearMappingsCommand}"
+              AutomationProperties.AutomationId="Spreadsheet.ClearMappings" />
+    </WrapPanel>
+    <Border Classes="importexport-list-frame" IsVisible="{Binding HasColumns}">
+      <StackPanel>
+        <!-- The three headings; each box is named with its own column for a screen reader. -->
+        <Grid Classes="importexport-map-column" ColumnDefinitions="2*,3*,Auto">
+          <TextBlock Grid.Column="0" Classes="stage-label" Text="{x:Static ie:SpreadsheetMapping.SourceColumnLabel}" />
+          <TextBlock Grid.Column="1" Classes="stage-label importexport-map-words" Text="{x:Static ie:SpreadsheetMapping.ExamplesLabel}" />
+          <TextBlock Grid.Column="2" Classes="stage-label importexport-map-field" Text="{x:Static ie:SpreadsheetMapping.MapToLabel}" />
+        </Grid>
+        <ScrollViewer x:Name="ColumnsScroller" Classes="importexport-map-scroller">
+          <ItemsControl x:Name="ColumnList" ItemsSource="{Binding Columns}"
+                        AutomationProperties.Name="{x:Static ie:SpreadsheetMapping.ColumnsName}"
+                        AutomationProperties.AutomationId="Spreadsheet.Columns">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="ie:SpreadsheetColumn">
+                <Grid Classes="importexport-map-column" ColumnDefinitions="2*,3*,Auto">
+                  <TextBlock Grid.Column="0" Classes="stage-text" VerticalAlignment="Center" Text="{Binding Name}" />
+                  <TextBlock Grid.Column="1" Classes="stage-meta importexport-map-words" VerticalAlignment="Center" Text="{Binding Examples}" />
+                  <ComboBox Grid.Column="2" Classes="importexport-map-field"
+                            ItemsSource="{x:Static ie:SpreadsheetMapping.FieldNames}"
+                            SelectedItem="{Binding Field, Mode=TwoWay}"
+                            AutomationProperties.Name="{Binding FieldName}"
+                            AutomationProperties.HelpText="{Binding FieldHelp}"
+                            AutomationProperties.AutomationId="Spreadsheet.Field" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </StackPanel>
+    </Border>
+    <TextBlock x:Name="NoColumns" Classes="stage-meta" Text="{Binding NoColumnsLine}" IsVisible="{Binding HasNoColumns}" />
+    <TextBlock x:Name="MappingSummary" Classes="stage-meta" Text="{Binding SummaryLine}"
+               AutomationProperties.LiveSetting="Polite"
+               AutomationProperties.AutomationId="Spreadsheet.Summary" />
+  </StackPanel>
+</UserControl>

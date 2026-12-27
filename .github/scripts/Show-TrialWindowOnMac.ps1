@@ -17,7 +17,9 @@
 #   -Part Measure        --snapshot-from the 500 test library and --measure in
 #                        the real window; the timings are recorded, never judged
 #   -Part PlatformCheck  --platform-check: the file dialog (answered with
-#                        Escape), the launcher, a second copy; recorded
+#                        Escape), the launcher, a second copy; recorded.
+#                        With -SkipFileDialog (the hosted Intel runner, #451)
+#                        the dialog is left out and that record is judged
 #
 # Every outcome is recorded in <Out>/<part>.md and in the step summary. The
 # script ends with exit code 1 when its part did not work, and 0 when it did.
@@ -41,10 +43,21 @@ param(
     [Parameter(Mandatory)] [string] $Out,
     [Parameter(Mandatory)] [ValidateSet('Window', 'Measure', 'PlatformCheck')] [string] $Part,
     # The 500 test library for -Part Measure.
-    [string] $Library
+    [string] $Library,
+    # With -Part PlatformCheck only, on GitHub's hosted Intel Mac only (the
+    # job's matrix value skipFileDialog; macOS design MC2, #451): the program
+    # is started with --skip-file-dialog, so no dialog is waited for, answered
+    # or gathered evidence of; the program's own record of the left-out
+    # dialog is judged instead (Get-SkippedDialogProblem), and the launcher
+    # and the restart are reached.
+    [switch] $SkipFileDialog
 )
 
 $ErrorActionPreference = 'Continue'
+if ($SkipFileDialog -and $Part -cne 'PlatformCheck') {
+    Write-Host "::warning title=Board trial on macOS::-SkipFileDialog goes with -Part PlatformCheck only, not -Part $Part."
+    exit 1
+}
 # The main window's title starts with this and goes on with " - <library>".
 $MainTitle = '^PaperRoute Tracker( - |$)'
 $LibraryEnding = 'TestResults/v11-trial/large-500'
@@ -346,7 +359,9 @@ try {
             Note 'program signature' $(if ($script:ToolExitCode -eq 0) { 'valid' } else { "not valid (codesign exit code $script:ToolExitCode; see the tools log)" })
 
             $watch = [Diagnostics.Stopwatch]::StartNew()
-            $trial = Start-Trial 'example' @()
+            # A plain start opens the person's own library, an empty profile
+            # on a runner: the example is named.
+            $trial = Start-Trial 'example' @('--example')
             $windows = @(Wait-MainWindow $trial 90)
             $opened = $windows.Count -gt 0
             Note 'windows listed by' $(if ($script:WindowSource) { $script:WindowSource } else { 'nothing: neither System Events nor the window server answered' })
@@ -429,9 +444,13 @@ try {
             $longer = $false
             $platformFile = Join-Path $Out 'platform-check-macos.json'
             Remove-Item -LiteralPath $platformFile -ErrorAction SilentlyContinue
-            $trial = Start-Trial 'platform' @('--platform-check', $platformFile)
+            $checkArguments = @('--platform-check', $platformFile)
+            if ($SkipFileDialog) { $checkArguments += '--skip-file-dialog' }
+            $trial = Start-Trial 'platform' $checkArguments
             $watch = [Diagnostics.Stopwatch]::StartNew()
-            $answered = $false
+            # A dialog left out (MC2, #451) is never waited for.
+            $answered = [bool] $SkipFileDialog
+            if ($SkipFileDialog) { Note 'file dialog' 'left out on this runner (#451): the program was started with --skip-file-dialog' }
             while ($watch.Elapsed.TotalSeconds -lt $PlatformCheckLimit -and -not $trial.HasExited) {
                 if (-not $answered) {
                     # The dialog is a second window of the process, or a sheet on its
@@ -475,6 +494,10 @@ try {
                     foreach ($step in 'fileDialog', 'launcher', 'restart') {
                         $result = $platform.$step
                         if ($null -ne $result) { Note "platform check $step" "tried $($result.tried), ok $(if ($null -eq $result.ok) { 'null' } else { $result.ok }): $($result.detail)" }
+                    }
+                    if ($SkipFileDialog) {
+                        $skipProblem = Get-SkippedDialogProblem -FileDialog $platform.fileDialog
+                        if ($skipProblem) { $failures.Add($skipProblem) }
                     }
                     foreach ($name in 'operatingSystem', 'runtimeIdentifier', 'renderScaling', 'themeVariant') {
                         Note "platform check $name" $(if ($null -eq $platform.$name) { 'null' } else { $platform.$name })

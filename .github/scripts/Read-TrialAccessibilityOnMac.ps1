@@ -1,8 +1,8 @@
 # Shows the Board trial's example library in a real window on a macOS CI
 # runner, writes what macOS accessibility is told about that window as a text
-# tree, and judges the Board's part of it (#478; MacAccessibilityTree.ps1 says
-# what is judged and why). No screen reader runs: the tree is what VoiceOver
-# would read from.
+# tree, and judges the Board's part of it (#478) and the keys of the
+# application menu (MacAccessibilityTree.ps1 says what is judged and why). No
+# screen reader runs: the tree is what VoiceOver would read from.
 #
 # Files in -Out: accessibility-tree.txt (the tree), accessibility.md (the
 # facts and the checks, also added to the step summary) and the trial's
@@ -29,10 +29,12 @@ $ErrorActionPreference = 'Continue'
 # the last look for the window and the close (each one tool, at most
 # $EvidenceToolTimeout), they fit inside the workflow step's limit, which
 # Test-MacAccessibilityTree.ps1 checks. A read of the whole window took 29 s
-# on a 2015 Intel Mac (261 elements).
+# on a 2015 Intel Mac (261 elements). On GitHub's Intel runner one took 79 s
+# (367 elements), and in the next run two reads were stopped at 90 s each, so
+# a read gets three times the longest one seen.
 $WindowWait = 90
 $SettleWait = 5
-$TreeReadLimit = 90
+$TreeReadLimit = 240
 $SecondReadWait = 10
 $CloseWait = 30
 
@@ -68,8 +70,9 @@ try {
     & chmod +x $Program 2>$null
     Note 'program' (Split-Path -Leaf $Program)
 
-    # The example library, as the window step opens it.
-    $trial = Start-Process -FilePath $Program -PassThru `
+    # The example library, as the window step opens it (a plain start opens
+    # the person's own library, an empty profile on a runner).
+    $trial = Start-Process -FilePath $Program -ArgumentList '--example' -PassThru `
         -RedirectStandardOutput (Join-Path $Out 'accessibility-stdout.txt') `
         -RedirectStandardError (Join-Path $Out 'accessibility-stderr.txt')
     $watch = [Diagnostics.Stopwatch]::StartNew()
@@ -111,6 +114,7 @@ try {
     Note 'tree file' "accessibility-tree.txt, $((Get-Item -LiteralPath $treeFile).Length) bytes, $($tree.Elements.Count) elements"
 
     $checks = @(Test-BoardAccessibility $tree $productName)
+    $checks += @(Test-ApplicationMenuKeys $tree)
     foreach ($check in $checks) {
         Write-Host ('{0}  {1}: {2}' -f $(if ($check.Passed) { 'PASS' } else { 'FAIL' }), $check.Check, $check.Detail)
         if (-not $check.Passed) { $failures.Add("check failed: $($check.Check)") }

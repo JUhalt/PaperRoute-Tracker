@@ -1,0 +1,120 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Readiness.Packets"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Readiness.Packets.PacketFileEditorView"
+             x:DataType="vm:PacketFileEditor">
+  <!--
+    Add / Edit Packet File (SubmissionPacketFileEditForm.vb) in place of the
+    packet's files (#428, build 13, PACKETS; target map row 83): the heading,
+    1.0.x's intro, its fields in its order (File role, Storage, Label, Local
+    file with Browse..., Notes), the core's refusal under the file, then
+    Cancel and the button that keeps the file. Enter keeps it and Esc
+    cancels it, as the window's buttons did (PacketFileEditorView.axaml.cs).
+  -->
+  <StackPanel x:Name="PacketFileEditorPanel">
+    <TextBlock x:Name="PacketFileHeading" Classes="submissions-heading" Text="{Binding Heading}"
+               AutomationProperties.HeadingLevel="4" />
+    <TextBlock x:Name="PacketFileIntro" Classes="submissions-info" Text="{Binding Intro}" />
+    <Grid x:Name="PacketFileFields" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+
+      <TextBlock x:Name="PacketFileRoleBoxLabel" Grid.Row="0" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:PacketTexts.RoleLabel}" />
+      <StackPanel Grid.Row="0" Grid.Column="1" Classes="submissions-field">
+        <ComboBox x:Name="PacketFileRoleBox" HorizontalAlignment="Stretch"
+                  ItemsSource="{Binding Roles}"
+                  SelectedItem="{Binding SelectedRole, Mode=TwoWay}"
+                  AutomationProperties.Name="{x:Static vm:PacketTexts.RoleLabel}"
+                  AutomationProperties.LabeledBy="{Binding #PacketFileRoleBoxLabel}"
+                  AutomationProperties.AutomationId="Manuscript.Packets.FileRole">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:PacketRoleChoice">
+              <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
+
+      <TextBlock x:Name="PacketFileStorageBoxLabel" Grid.Row="1" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:PacketTexts.StorageLabel}" />
+      <StackPanel Grid.Row="1" Grid.Column="1" Classes="submissions-field">
+        <ComboBox x:Name="PacketFileStorageBox" HorizontalAlignment="Stretch"
+                  ItemsSource="{Binding Storages}"
+                  SelectedItem="{Binding SelectedStorage, Mode=TwoWay}"
+                  IsEnabled="{Binding IsNew}"
+                  AutomationProperties.Name="{x:Static vm:PacketTexts.StorageLabel}"
+                  AutomationProperties.LabeledBy="{Binding #PacketFileStorageBoxLabel}"
+                  AutomationProperties.AutomationId="Manuscript.Packets.FileStorage">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:PacketStorageChoice">
+              <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
+
+      <TextBlock x:Name="PacketFileLabelLabel" Grid.Row="2" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:PacketTexts.LabelLabel}" />
+      <StackPanel Grid.Row="2" Grid.Column="1" Classes="submissions-field">
+        <TextBox x:Name="PacketFileLabelBox"
+                 Text="{Binding Label, Mode=TwoWay}"
+                 PlaceholderText="{x:Static vm:PacketTexts.LabelPrompt}"
+                 AutomationProperties.Name="{x:Static vm:PacketTexts.LabelLabel}"
+                 AutomationProperties.LabeledBy="{Binding #PacketFileLabelLabel}"
+                 AutomationProperties.AutomationId="Manuscript.Packets.FileLabel" />
+      </StackPanel>
+
+      <TextBlock x:Name="PacketFilePathLabel" Grid.Row="3" Grid.Column="0" Classes="submissions-label"
+                 Text="{x:Static vm:PacketTexts.FileLabel}" />
+      <StackPanel Grid.Row="3" Grid.Column="1" Classes="submissions-field">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBox x:Name="PacketFilePathBox" Grid.Column="0"
+                   IsReadOnly="True"
+                   Text="{Binding LocalFile, Mode=OneWay}"
+                   AutomationProperties.Name="{x:Static vm:PacketTexts.FileLabel}"
+                   AutomationProperties.LabeledBy="{Binding #PacketFilePathLabel}"
+                   AutomationProperties.HelpText="{Binding FileProblem}"
+                   AutomationProperties.AutomationId="Manuscript.Packets.FilePath" />
+          <Button x:Name="PacketFileBrowse" Grid.Column="1" Margin="8,0,0,0"
+                  Content="{x:Static vm:PacketTexts.Browse}"
+                  Command="{Binding BrowseCommand}"
+                  ToolTip.Tip="{Binding WhyNoWrite}"
+                  ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  ToolTip.ShowOnDisabled="True"
+                  AutomationProperties.Name="{x:Static vm:PacketTexts.BrowseName}"
+                  AutomationProperties.HelpText="{Binding WhyNoWrite}"
+                  AutomationProperties.AutomationId="Manuscript.Packets.FileBrowse" />
+        </Grid>
+        <TextBlock x:Name="PacketFileProblem" Classes="submissions-problem"
+                   Text="{Binding FileProblem}"
+                   IsVisible="{Binding HasFileProblem}"
+                   AutomationProperties.LiveSetting="Assertive" />
+      </StackPanel>
+
+      <TextBlock x:Name="PacketFileNotesLabel" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2" Classes="submissions-notes-label"
+                 Text="{x:Static vm:PacketTexts.NotesLabel}" />
+      <TextBox x:Name="PacketFileNotesBox" Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" Classes="submissions-notes"
+               Text="{Binding Notes, Mode=TwoWay}"
+               PlaceholderText="{x:Static vm:PacketTexts.FileNotesPrompt}"
+               AcceptsReturn="True"
+               TextWrapping="Wrap"
+               AutomationProperties.Name="{x:Static vm:PacketTexts.NotesLabel}"
+               AutomationProperties.LabeledBy="{Binding #PacketFileNotesLabel}"
+               AutomationProperties.AutomationId="Manuscript.Packets.FileNotes" />
+    </Grid>
+
+    <StackPanel Classes="submissions-editor-buttons">
+      <Button x:Name="PacketFileEditorCancel" Content="{x:Static vm:PacketTexts.Cancel}" Command="{Binding CancelCommand}"
+              AutomationProperties.AutomationId="Manuscript.Packets.PacketFileEditorCancel" />
+      <Button x:Name="PacketFileEditorSave" Classes="primary" Content="{Binding SaveText}" Command="{Binding SaveCommand}"
+              ToolTip.Tip="{Binding WhyNoWrite}"
+              ToolTip.ServiceEnabled="{Binding WhyNoWrite, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+              ToolTip.ShowOnDisabled="True"
+              AutomationProperties.HelpText="{Binding UnfinishedProblem}"
+              AutomationProperties.AutomationId="Manuscript.Readiness.Packets.FileEditor" />
+    </StackPanel>
+    <TextBlock x:Name="PacketFileEditorUnfinished" Classes="submissions-problem"
+               Text="{Binding UnfinishedProblem}"
+               IsVisible="{Binding HasUnfinishedProblem}"
+               AutomationProperties.LiveSetting="Assertive" />
+  </StackPanel>
+</UserControl>

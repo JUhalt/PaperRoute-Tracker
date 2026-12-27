@@ -1,5 +1,5 @@
-using System.Text.RegularExpressions;
 using ManuscriptPipeline.Services;
+using PaperRoute.Desktop.Tests.Parity;
 using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Startup;
 
@@ -11,7 +11,7 @@ namespace PaperRoute.Desktop.Tests.Startup;
 // (RecordingStartupQuestions), and the storage step's loop. No window is
 // built here: the window and the panel come with F2 and W2.
 [TestClass]
-public sealed partial class StartupFailureModelTests
+public sealed class StartupFailureModelTests
 {
     private static readonly TimeSpan s_limit = TimeSpan.FromSeconds(60);
 
@@ -19,28 +19,36 @@ public sealed partial class StartupFailureModelTests
     private static readonly string s_schemaPath = Path.Combine(Path.GetTempPath(), "no such data root", "data", "schema.json");
 
     // Each kind's heading and explanation, the title, and every fixed text
-    // the model says, against the string literals of today's
-    // StartupFailureForm.vb (copied to the test output as text). The changes
+    // the model says, against the words of the 1.0.x app's
+    // StartupFailureForm.vb (OldAppWords; the four pairs are written here,
+    // because which words belong together is part of the rule). The changes
     // of 3.2 are not texts the model holds: the status lines carry today's
     // message-box words.
     [TestMethod]
     public void StartupFailureTextsMatchTodays()
     {
-        string path = Path.Combine(AppContext.BaseDirectory, "Startup", "StartupFailureForm.vb");
-        Assert.IsTrue(File.Exists(path), $"{path} was not copied to the test output.");
-        string source = File.ReadAllText(path);
+        string[] literals = OldAppWords.Of("StartupFailureForm.vb");
         var cause = new InvalidDataException("The test's failure.");
         var problems = new List<string>();
 
-        foreach ((string factory, StartupFailure failure) in new[]
+        foreach ((string factory, StartupFailure failure, string heading, string explanation) in new[]
         {
-            ("ForStorage", StartupFailure.ForStorage(cause, s_schemaPath)),
-            ("ForManuscriptLibrary", StartupFailure.ForManuscriptLibrary(cause, s_schemaPath)),
-            ("ForLibraryInUse", StartupFailure.ForLibraryInUse(cause, s_schemaPath)),
-            ("ForAuthorLibrary", StartupFailure.ForAuthorLibrary(cause, s_schemaPath)),
+            ("ForStorage", StartupFailure.ForStorage(cause, s_schemaPath),
+                "PaperRoute could not prepare its local storage.",
+                "The storage format could not be verified, so PaperRoute closed rather than open or rewrite data in an unknown format. Existing files were left in place wherever possible."),
+            ("ForManuscriptLibrary", StartupFailure.ForManuscriptLibrary(cause, s_schemaPath),
+                "PaperRoute could not read your manuscript library.",
+                "The library file could not be read, and no safety backup could be recovered. PaperRoute closed rather than continue with an empty library. Your files were not overwritten."),
+            ("ForLibraryInUse", StartupFailure.ForLibraryInUse(cause, s_schemaPath),
+                "PaperRoute could not open a library file that another program is using.",
+                "This is not a sign of damage. PaperRoute stopped before reading the file or turning to its backup, so nothing was read, recovered or changed. Close the program that has the file open, then start PaperRoute again."),
+            ("ForAuthorLibrary", StartupFailure.ForAuthorLibrary(cause, s_schemaPath),
+                "PaperRoute could not read the reusable author library.",
+                "PaperRoute closed rather than continue with uncertain author metadata. Your files were not changed."),
         })
         {
-            (string heading, string explanation) = TodaysWords(source, factory);
+            CollectionAssert.Contains(literals, heading);
+            CollectionAssert.Contains(literals, explanation);
             if (failure.Heading != heading)
             {
                 problems.Add($"{factory}'s heading is \"{failure.Heading}\"; today's is \"{heading}\".");
@@ -52,7 +60,6 @@ public sealed partial class StartupFailureModelTests
             }
         }
 
-        string[] literals = Literals(source);
         foreach ((string name, string text) in new[]
         {
             (nameof(StartupFailureViewModel.TitleText), StartupFailureViewModel.TitleText),
@@ -584,29 +591,7 @@ public sealed partial class StartupFailureModelTests
         }
     }
 
-    // A factory's heading and explanation in today's source: the first two
-    // string literals after "Return New StartupFailure(" in the factory.
-    private static (string Heading, string Explanation) TodaysWords(string source, string factory)
-    {
-        int start = source.IndexOf("Public Shared Function " + factory + "(", StringComparison.Ordinal);
-        Assert.IsGreaterThanOrEqualTo(0, start, $"StartupFailureForm.vb has no {factory}.");
-        int body = source.IndexOf("Return New StartupFailure(", start, StringComparison.Ordinal);
-        Assert.IsGreaterThan(start, body, $"{factory} builds no StartupFailure.");
-        string[] found = [.. VbLiteral().Matches(source[body..]).Take(2).Select(match => Unquote(match.Value))];
-        Assert.HasCount(2, found, $"{factory} gives no heading and explanation.");
-        return (found[0], found[1]);
-    }
-
-    private static string[] Literals(string source) =>
-        [.. VbLiteral().Matches(source).Select(match => Unquote(match.Value))];
-
-    private static string Unquote(string literal) => literal[1..^1].Replace("\"\"", "\"", StringComparison.Ordinal);
-
     private static T Run<T>(Task<T> work) => work.WaitAsync(s_limit).GetAwaiter().GetResult();
 
     private static void Run(Task work) => work.WaitAsync(s_limit).GetAwaiter().GetResult();
-
-    // A VB string literal: quotes around text in which a quote is doubled.
-    [GeneratedRegex("\"(?:[^\"]|\"\")*\"")]
-    private static partial Regex VbLiteral();
 }

@@ -1,0 +1,207 @@
+name: Minimum systems
+run-name: "Minimum systems • ${{ github.event_name == 'pull_request' && format('PR #{0}', github.event.pull_request.number) || github.ref_name }}"
+
+# The oldest systems UPGRADE_NOTES.md and README.md name for PaperRoute 1.1:
+# Ubuntu 24.04, and macOS 15 on Apple silicon and on Intel. build.yml's jobs
+# run on newer ones: on December 25, 2026 (run 51833408969) their logs said
+# Ubuntu 26.04.1 for ubuntu-latest and macOS 26.7.3 for macos-26 and
+# macos-26-intel, so no row here repeats one of theirs. MinimumSystemsTests
+# holds the rows to the documents' words and to build.yml's runners.
+#
+# Each row builds the app, runs the core's tests and the interface tests whose
+# outcome can depend on the system's version, packs the row as a release does
+# (Pack-PaperRoute.ps1, the rehearsal identity), which opens the packed
+# program's window, and then restarts it and runs the recovery check from the
+# package. Every step judges: a failed one fails its row. A row packs on the
+# minimum system itself; the packages of a release are packed on the newer
+# runners of packaging/release-matrix.json, and starting one of those here is
+# not done yet.
+#
+# It has a file of its own because it does not run for every push: GitHub
+# gives a free account five macOS runners at once, and build.yml takes two of
+# them. It runs
+#   - by hand, on any branch or tag: "Run workflow" on the Actions page, or
+#     gh workflow run minimum-systems.yml --ref <branch or tag>
+#     (GitHub offers that once this file is on the default branch);
+#   - for a pull request that changes what a package is made of or how it is
+#     started: the paths below. GitHub compares the whole pull request with its
+#     base, so every push to such a pull request starts it again, also a push
+#     that touches none of the paths; the new run cancels the older one.
+# Start it by hand on the commit of a release candidate before its tag.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - master
+    paths:
+      - .github/workflows/minimum-systems.yml
+      - .github/scripts/Assert-MinimumSystem.ps1
+      - .github/scripts/Invoke-RowTests.ps1
+      - .github/scripts/MacWindowEvidence.ps1
+      - .github/scripts/Pack-PaperRoute.ps1
+      - .github/scripts/ReleaseRules.psm1
+      - .github/scripts/Show-TrialWindowOnLinux.ps1
+      - .github/scripts/Show-TrialWindowOnMac.ps1
+      - .github/scripts/Test-AppImageStart.ps1
+      - .github/scripts/Test-PackedRecovery.ps1
+      - packaging/**
+      - global.json
+      - PaperRoute.Core/PaperRoute.Core.vbproj
+      - PaperRoute.Desktop/PaperRoute.Desktop.csproj
+      - PaperRoute.Platform/PaperRoute.Platform.vbproj
+      - PaperRoute.ViewModels/PaperRoute.ViewModels.csproj
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  minimum:
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
+    # More than the steps' limits added up (152 minutes), so that a step that
+    # runs out of time fails on its own limit and names itself. The slowest
+    # row, Intel, should need well under an hour.
+    timeout-minutes: 160
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Ubuntu 24.04
+            runner: ubuntu-24.04
+            rid: linux-x64
+            minimum: "24.04"
+            # The packed program opens windows, so it runs under a virtual display.
+            display: xvfb-run -a
+            skipFileDialog: false
+          - system: macOS 15 (Apple silicon)
+            runner: macos-15
+            rid: osx-arm64
+            minimum: "15"
+            display: ""
+            skipFileDialog: false
+          - system: macOS 15 (Intel)
+            runner: macos-15-intel
+            rid: osx-x64
+            minimum: "15"
+            display: ""
+            # GitHub's hosted Intel Mac never draws the file panel (#451), as
+            # in build.yml's Intel row.
+            skipFileDialog: true
+    env:
+      # Avalonia.BuildServices reports build telemetry unless this is set.
+      AVALONIA_TELEMETRY_OPTOUT: "1"
+
+    steps:
+      - name: Check out repository
+        timeout-minutes: 5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The version the runner itself gives, in the log and in the summary. A
+      # label GitHub moves to a newer system would otherwise turn this row into
+      # a copy of one of build.yml's without a word.
+      - name: Check that the runner is the stated minimum system
+        timeout-minutes: 1
+        shell: pwsh
+        run: ./.github/scripts/Assert-MinimumSystem.ps1 -Minimum "${{ matrix.minimum }}"
+
+      - name: Set up .NET 10
+        timeout-minutes: 10
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore dependencies
+        timeout-minutes: 10
+        run: |
+          dotnet restore PaperRoute.Desktop.slnx
+          dotnet restore PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj
+
+      - name: Build Release
+        id: build
+        timeout-minutes: 20
+        run: |
+          dotnet build PaperRoute.Desktop.slnx --configuration Release --no-restore
+          dotnet build PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj --configuration Release --no-restore
+
+      # From here on a step runs also when an earlier one failed, so that one
+      # run shows everything that does not work on this system; the row fails
+      # all the same.
+      - name: Run core tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 20
+        shell: pwsh
+        run: ./.github/scripts/Invoke-RowTests.ps1 -Project PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj -Rid ${{ matrix.rid }}
+
+      # Not the whole interface suite: build.yml runs it on four rows, and it
+      # takes up to an hour on the hosted Intel Mac. The script's $systemNames
+      # list says which tests these are and why.
+      - name: Run the interface tests that depend on the system
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 30
+        shell: pwsh
+        run: ./.github/scripts/Invoke-RowTests.ps1 -Project PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj -Rid ${{ matrix.rid }} -SystemTests
+
+      # The same packages as in build.yml's Linux trial job.
+      - name: Install the tools to pack and start the AppImage
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os == 'Linux' }}
+        timeout-minutes: 10
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends squashfs-tools fuse3 xvfb openbox xdotool wmctrl x11-utils x11-xserver-utils imagemagick
+          dpkg-query -W squashfs-tools fuse3 xvfb openbox xdotool wmctrl x11-utils x11-xserver-utils imagemagick libc6
+
+      # Publishes, packs and checks the row, then starts the packed program:
+      # its self-check, the example library in a real window, the platform
+      # check. It never meets a real install (the rehearsal identity).
+      - name: Pack the row and start it in a window
+        id: pack
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 25
+        shell: pwsh
+        env:
+          TZ: Etc/UTC
+          LANG: en_US.UTF-8
+        run: |
+          ./.github/scripts/Pack-PaperRoute.ps1 -Rid ${{ matrix.rid }} -Mode ci -Identity rehearsal -Track preview `
+              -Version "1.1.0-ci.$env:GITHUB_RUN_NUMBER" -OutputDirectory "$env:GITHUB_WORKSPACE/artifacts/packed-${{ matrix.rid }}" -SkipFileDialog:$${{ matrix.skipFileDialog }}
+
+      # A restart of the packed program and, on Linux, the example library in
+      # a window xdotool must see. The script words a Mac's failures as
+      # warnings, as build.yml's reporting step wants them; it ends with exit
+      # code 1 all the same, which fails this row.
+      - name: Restart the packed program
+        if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
+        timeout-minutes: 5
+        env:
+          TZ: Etc/UTC
+          LANG: en_US.UTF-8
+        run: ${{ matrix.display }} pwsh -NoProfile -File ./.github/scripts/Test-AppImageStart.ps1 -PackedRow "$GITHUB_WORKSPACE/artifacts/packed-${{ matrix.rid }}" -Out "$GITHUB_WORKSPACE/TestResults/restart"
+
+      # The recovery check (#421), as build.yml runs it on the newer systems.
+      - name: Restore a damaged library from the packed program and restart
+        if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
+        timeout-minutes: 6
+        env:
+          TZ: Etc/UTC
+          LANG: en_US.UTF-8
+        run: ${{ matrix.display }} pwsh -NoProfile -File ./.github/scripts/Test-PackedRecovery.ps1 -PackedRow "$GITHUB_WORKSPACE/artifacts/packed-${{ matrix.rid }}" -Out "$GITHUB_WORKSPACE/TestResults/recovery"
+
+      # The records, the window's pictures and the programs' logs; not the
+      # package, which nobody should install from here.
+      - name: Upload the results
+        if: always()
+        timeout-minutes: 10
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PaperRoute-minimum-${{ matrix.runner }}
+          path: |
+            TestResults/
+            artifacts/packed-${{ matrix.rid }}/row-${{ matrix.rid }}.json
+            artifacts/packed-${{ matrix.rid }}/window/
+            artifacts/packed-${{ matrix.rid }}/logs/
+          if-no-files-found: warn
+          retention-days: 14

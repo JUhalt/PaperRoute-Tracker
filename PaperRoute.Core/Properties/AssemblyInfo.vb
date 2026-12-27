@@ -1,10 +1,8 @@
 Imports System.Runtime.CompilerServices
 
+' Test projects only. What the interface uses of the core is Public, so no
+' program that ships depends on a friend grant (CoreGrantTests,
+' NoFriendUseIsLeftForRelease in PaperRoute.Desktop.Tests).
 <Assembly: InternalsVisibleTo("PaperRoute.Core.Tests")>
 <Assembly: InternalsVisibleTo("PaperRoute.Desktop.Tests")>
-<Assembly: InternalsVisibleTo("PaperRoute.DisplayEvidence")>
 <Assembly: InternalsVisibleTo("PaperRoute.TestFixtures")>
-<Assembly: InternalsVisibleTo("PaperRoute.Tests")>
-<Assembly: InternalsVisibleTo("PaperRoute.V04Demo")>
-<Assembly: InternalsVisibleTo("PaperRoute.ViewModels")>
-<Assembly: InternalsVisibleTo("PaperRouteTracker")>

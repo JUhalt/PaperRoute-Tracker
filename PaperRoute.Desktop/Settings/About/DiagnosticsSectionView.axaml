@@ -1,0 +1,63 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:about="using:PaperRoute.ViewModels.Settings.About"
+             x:Class="PaperRoute.Desktop.Settings.About.DiagnosticsSectionView"
+             x:DataType="about:DiagnosticsSectionViewModel">
+  <!--
+    Settings' Diagnostics section (#435, build 20, ABOUTDIAG): today's
+    Diagnostics window (DiagnosticsForm.vb:45-176) on the General tab. Its line
+    says what the report is (the help line's first sentence); Show opens
+    today's content under it: the help line's second sentence, so the first
+    is not said twice, the read-only report in the technical font (no
+    wrapping, both scroll bars, opening with nothing selected), then Open Data Folder, Save Report... and Copy Report
+    at the right in today's order, and the note line that says what the last
+    of them did. The view gives the model the window's clipboard, save picker
+    and launcher (WindowAboutPlatform) unless a test gave one.
+  -->
+  <StackPanel>
+    <Grid Classes="about-head" ColumnDefinitions="*,Auto">
+      <StackPanel Grid.Column="0" VerticalAlignment="Center">
+        <TextBlock x:Name="DiagnosticsTitle" Classes="about-title"
+                   Text="{x:Static about:DiagnosticsSectionViewModel.Title}"
+                   AutomationProperties.HeadingLevel="2" />
+        <TextBlock x:Name="DiagnosticsSummary" Classes="about-summary"
+                   Text="{x:Static about:DiagnosticsSectionViewModel.Summary}" />
+      </StackPanel>
+      <Button x:Name="DiagnosticsToggle" Grid.Column="1" Classes="about-toggle"
+              Content="{Binding ShowText}"
+              Command="{Binding ToggleCommand}"
+              AutomationProperties.AutomationId="Settings.Diagnostics.Show"
+              AutomationProperties.Name="{Binding ShowName}" />
+    </Grid>
+
+    <StackPanel x:Name="DiagnosticsBody" Classes="about-body" IsVisible="{Binding IsOpen}">
+      <TextBlock Classes="about-text about-secondary"
+                 Text="{x:Static about:DiagnosticsSectionViewModel.PrivacyText}" />
+      <TextBox x:Name="DiagnosticsReportBox" Classes="diagnostics-report"
+               IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+               ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"
+               Text="{Binding ReportText, Mode=OneWay}"
+               AutomationProperties.AutomationId="Settings.Diagnostics.Report"
+               AutomationProperties.Name="{x:Static about:DiagnosticsSectionViewModel.ReportName}" />
+      <StackPanel Classes="diagnostics-buttons">
+        <Button x:Name="OpenDataFolderButton"
+                Content="{x:Static about:DiagnosticsSectionViewModel.OpenDataFolderText}"
+                Command="{Binding OpenDataFolderCommand}"
+                AutomationProperties.AutomationId="Settings.Diagnostics.OpenDataFolder" />
+        <Button x:Name="SaveReportButton"
+                Content="{x:Static about:DiagnosticsSectionViewModel.SaveReportText}"
+                Command="{Binding SaveReportCommand}"
+                AutomationProperties.AutomationId="Settings.Diagnostics.SaveReport" />
+        <Button x:Name="CopyReportButton"
+                Content="{x:Static about:DiagnosticsSectionViewModel.CopyReportText}"
+                Command="{Binding CopyReportCommand}"
+                AutomationProperties.AutomationId="Settings.Diagnostics.CopyReport" />
+      </StackPanel>
+      <TextBlock x:Name="DiagnosticsNote" Classes="about-note"
+                 Text="{Binding Note}"
+                 IsVisible="{Binding HasNote}"
+                 AutomationProperties.AutomationId="Settings.Diagnostics.Note"
+                 AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

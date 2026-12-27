@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:about="using:PaperRoute.ViewModels.Settings.About"
+             x:Class="PaperRoute.Desktop.Settings.About.AboutSectionView"
+             x:DataType="about:AboutSectionViewModel">
+  <!--
+    Settings' About section (#435, build 20, ABOUTDIAG): today's About
+    PaperRoute window (AboutForm.vb:24-170) on the General tab. Its line names
+    the version and the licence; Show opens today's whole content under it, in
+    today's order: the name, the tagline, the version, the description and its
+    motto, the licence, and Copy Version Info, whose result is said on the
+    note line beside it. The view gives the model the window's clipboard
+    (WindowAboutPlatform) unless a test gave one.
+  -->
+  <StackPanel>
+    <Grid Classes="about-head" ColumnDefinitions="*,Auto">
+      <StackPanel Grid.Column="0" VerticalAlignment="Center">
+        <TextBlock x:Name="AboutTitle" Classes="about-title"
+                   Text="{x:Static about:AboutSectionViewModel.Title}"
+                   AutomationProperties.HeadingLevel="2" />
+        <TextBlock x:Name="AboutSummary" Classes="about-summary"
+                   Text="{Binding Summary}"
+                   AutomationProperties.AutomationId="Settings.About.Summary" />
+      </StackPanel>
+      <Button x:Name="AboutToggle" Grid.Column="1" Classes="about-toggle"
+              Content="{Binding ShowText}"
+              Command="{Binding ToggleCommand}"
+              AutomationProperties.AutomationId="Settings.About.Show"
+              AutomationProperties.Name="{Binding ShowName}" />
+    </Grid>
+
+    <StackPanel x:Name="AboutBody" Classes="about-body" IsVisible="{Binding IsOpen}">
+      <TextBlock x:Name="AboutProduct" Classes="about-product"
+                 Text="{x:Static about:AboutSectionViewModel.ProductHeading}" />
+      <TextBlock Classes="about-text about-secondary"
+                 Text="{x:Static about:AboutSectionViewModel.Tagline}" />
+      <TextBlock x:Name="AboutVersion" Classes="about-text about-version"
+                 Text="{Binding VersionLine}"
+                 AutomationProperties.AutomationId="Settings.About.Version" />
+      <TextBlock Classes="about-text"
+                 Text="{x:Static about:AboutSectionViewModel.Description}" />
+      <TextBlock x:Name="AboutLicense" Classes="about-text about-secondary"
+                 Text="{Binding LicenseText}"
+                 AutomationProperties.AutomationId="Settings.About.License" />
+      <StackPanel Classes="about-actions">
+        <Button x:Name="CopyVersionInfoButton"
+                Content="{x:Static about:AboutSectionViewModel.CopyVersionInfoText}"
+                Command="{Binding CopyVersionInfoCommand}"
+                AutomationProperties.AutomationId="Settings.About.CopyVersionInfo" />
+        <TextBlock x:Name="AboutNote" Classes="about-note"
+                   Text="{Binding Note}"
+                   IsVisible="{Binding HasNote}"
+                   AutomationProperties.AutomationId="Settings.About.Note"
+                   AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

@@ -36,6 +36,10 @@ namespace PaperRoute.ViewModels.Recovery;
 // 8. A discarded draft is no longer offered, but its file stays until
 //    PaperRoute closes (DeleteThisSessionsDraft), so Undo can bring it back;
 //    after a crash it is offered again.
+// 9. A session's drafts end at a normal close and at a hand-off (End): every
+//    file it owns is deleted, and nothing is written after (#424, build 9).
+// 10. A manuscript the library no longer holds (a delete) takes this
+//    session's opened or written draft of it along (LibraryHolds).
 // Two drafts of one manuscript (1.0.x can write the main slot while a waiting
 // slot holds the same manuscript): the newer is offered first, the older
 // stays untouched and is offered once the newer is adopted or discarded.
@@ -53,6 +57,7 @@ public sealed class RecoveryDrafts : IRecoveryDrafts
     private readonly HashSet<Guid> _savedThisSession = [];
     private Func<Guid, Task<bool>>? _open;
     private long _discards;
+    private bool _ended;
 
     // libraryDataFolder: the library's data folder, the one whose recovery
     // folder holds the main slot (StorageLocations.LibraryDataFolder() for a
@@ -81,6 +86,22 @@ public sealed class RecoveryDrafts : IRecoveryDrafts
 
         // Discarded in this session: no longer offered, deleted at close.
         Discarded,
+    }
+
+    // What is offered may have changed: an offer came, went, or its text
+    // changed (rule 6). Raised on the caller's thread, after the change.
+    public event EventHandler? OffersChanged;
+
+    // Rule 9: the session's drafts have ended; nothing more is written.
+    public bool HasEnded
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _ended;
+            }
+        }
     }
 
     // Rule 6's sentence.
@@ -146,6 +167,8 @@ public sealed class RecoveryDrafts : IRecoveryDrafts
                 }
             }
         }
+
+        RaiseOffersChanged();
     }
 
     // What opens a manuscript when its offer is taken (the shell registers
@@ -157,6 +180,22 @@ public sealed class RecoveryDrafts : IRecoveryDrafts
         {
             _open = open;
         }
+
+        RaiseOffersChanged();
+    }
+
+    // Open on an offer: the registered opener shows the manuscript, and the
+    // page then adopts the draft (it asks before every load). False when
+    // nothing is offered for it, or the opener refused (library work runs).
+    public Task<bool> OpenAsync(Guid manuscriptId)
+    {
+        Func<Guid, Task<bool>>? open;
+        lock (_gate)
+        {
+            open = _open is not null && NewestPending(manuscriptId) is not null ? _open : null;
+        }
+
+        return open is null ? Task.FromResult(false) : open(manuscriptId);
     }
 
     public RecoveryDraft? PendingDraftFor(Guid manuscriptId)
@@ -169,12 +208,19 @@ public sealed class RecoveryDrafts : IRecoveryDrafts
 
     public void Adopt(Guid manuscriptId)
     {
+        bool adopted = false;
         lock (_gate)
         {
             if (NewestPending(manuscriptId) is { } kept)
             {
                 kept.Holder = Holder.Adopted;
+                adopted = true;
             }
+        }
+
+        if (adopted)
+        {
+            RaiseOffersChanged();
         }
     }
 
@@ -185,6 +231,8 @@ public sealed class RecoveryDrafts : IRecoveryDrafts
             _savedThisSession.Add(manuscriptId);
             DeleteLive(manuscriptId);
         }
+
+        RaiseOffersChanged();
     }
 
     public void PageDiscarded(Guid manuscriptId)
@@ -210,8 +258,10 @@ public sealed class RecoveryDrafts : IRecoveryDrafts
 
             kept.Holder = Holder.Discarded;
             kept.DiscardOrder = ++_discards;
-            return true;
         }
+
+        RaiseOffersChanged();
+        return true;
     }
 
     // Undo of a Discard: the manuscript's last discarded draft waits for an
@@ -227,8 +277,61 @@ public sealed class RecoveryDrafts : IRecoveryDrafts
             }
 
             kept.Holder = Holder.Earlier;
-            return true;
         }
+
+        RaiseOffersChanged();
+        return true;
+    }
+
+    // Rule 10: the manuscripts the library holds now, after it changed. This
+    // session's opened or written draft of a manuscript it held and no longer
+    // holds (deleted, from the page or a card) is deleted with it, as today's
+    // page left after a delete drops its draft (Form1.Shell.vb:833-838); a
+    // draft nobody answered stays, unoffered (rule 5). Nothing happens before
+    // the start's read (ReadAtStart).
+    public void LibraryHolds(IReadOnlyCollection<Guid> manuscriptIds)
+    {
+        ArgumentNullException.ThrowIfNull(manuscriptIds);
+        bool changed;
+        lock (_gate)
+        {
+            if (_open is null)
+            {
+                return;
+            }
+
+            var now = new HashSet<Guid>(manuscriptIds);
+            List<Guid> gone = [.. _library.Where(id => !now.Contains(id))];
+            foreach (Guid id in gone)
+            {
+                DeleteLive(id);
+            }
+
+            changed = gone.Count > 0 || now.Any(id => !_library.Contains(id));
+            _library.Clear();
+            _library.UnionWith(now);
+        }
+
+        if (changed)
+        {
+            RaiseOffersChanged();
+        }
+    }
+
+    // Rule 9: a normal close, or a hand-off to another copy (a restore, an
+    // update). Every file this session owns is deleted (written, adopted,
+    // discarded: Undo ends here), and nothing more is written or offered.
+    // A draft an earlier session kept and nobody answered stays.
+    public void End()
+    {
+        lock (_gate)
+        {
+            _ended = true;
+            _open = null;
+        }
+
+        DeleteThisSessionsDraft();
+        RaiseOffersChanged();
     }
 
     // Keeps the current page's unsaved work, when there is no one to ask (a
@@ -266,6 +369,12 @@ public sealed class RecoveryDrafts : IRecoveryDrafts
 
         lock (_gate)
         {
+            if (_ended)
+            {
+                Log("the session's drafts have ended (a close or a hand-off); nothing was written.");
+                return false;
+            }
+
             try
             {
                 string folder = SlotFor(draft.ManuscriptId);
@@ -416,6 +525,8 @@ public sealed class RecoveryDrafts : IRecoveryDrafts
     }
 
     private static void Log(string message) => Trace.TraceWarning("Recovery drafts: " + message);
+
+    private void RaiseOffersChanged() => OffersChanged?.Invoke(this, EventArgs.Empty);
 
     // The core's draft store, called here and nowhere else (start-up design
     // 2.5, lifted-bans.txt): each call reads, writes or deletes the one draft

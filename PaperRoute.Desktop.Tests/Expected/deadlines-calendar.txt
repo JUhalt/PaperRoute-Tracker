@@ -1,0 +1,31 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//PaperRoute//Reminder Calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:PaperRoute Reminders
+BEGIN:VEVENT
+UID:paperroute-submissionfollowup-22222222222222222222222222222222@paperroute.local
+DTSTAMP:20261016T143000Z
+DTSTART;VALUE=DATE:20261012
+SUMMARY:Submission follow-up: Journal of Tests - Waiting paper
+DESCRIPTION:Manuscript: Waiting paper\nReminder type: Follow-up\nJournal: Journal of Tests\nNotes: Follow up on the journal submission if no editorial decision has been recorded.\nCreated by PaperRoute.
+CATEGORIES:PaperRoute
+END:VEVENT
+BEGIN:VEVENT
+UID:paperroute-custom-11111111111111111111111111111111@paperroute.local
+DTSTAMP:20261016T143000Z
+DTSTART;VALUE=DATE:20261016
+SUMMARY:Draft the cover letter - Letter paper
+DESCRIPTION:Manuscript: Letter paper\nReminder type: Custom\nNotes: Ask Sam\, then send\nCreated by PaperRoute.
+CATEGORIES:PaperRoute
+END:VEVENT
+BEGIN:VEVENT
+UID:paperroute-custom-44444444444444444444444444444444@paperroute.local
+DTSTAMP:20261016T143000Z
+DTSTART;VALUE=DATE:20261019
+SUMMARY:Outline the pilot study - pilot paper
+DESCRIPTION:Manuscript: pilot paper\nReminder type: Custom\nCreated by PaperRoute.
+CATEGORIES:PaperRoute
+END:VEVENT
+END:VCALENDAR

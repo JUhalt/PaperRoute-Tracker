@@ -127,7 +127,7 @@ public sealed class OnlineGateTests
         }
 
         Assert.AreEqual(0, inner.Requests, "The inner handler saw a request: a turned-off service went online.");
-        const string Why = "DOI lookup (Crossref) is turned off in Settings > Preferences > Online services, so PaperRoute didn't go online.";
+        const string Why = "DOI lookup (Crossref) is turned off in Settings > Online services, so PaperRoute didn't go online.";
         Assert.AreEqual(Why, gate.BlockedMessage(Crossref), "The gate does not say why Crossref cannot be used in today's words.");
         Assert.IsInstanceOfType<OnlineServiceBlockedException>(failure, "The lookup was not refused by the gate.");
         Assert.AreEqual(Why, FailureWords.For(failure!, "Crossref"), "The refused lookup does not read as the gate's reason.");

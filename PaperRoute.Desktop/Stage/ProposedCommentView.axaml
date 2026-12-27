@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ad="using:PaperRoute.ViewModels.Stage.Adapters"
+             x:Class="PaperRoute.Desktop.Stage.ProposedCommentView"
+             x:DataType="ad:ProposedComment"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
+  <!--
+    The selected comment of Read Decision Letter's review (#422, build 7,
+    ASSISTLETTERS), under the list: the reviewer, which 1.0.x edited in the
+    grid (Forms\DecisionLetterForm.vb:525-530), the comment (:484-492), and
+    the letter as sent with the comment's words selected (:378-392, 850-880).
+  -->
+  <StackPanel Classes="stage-part">
+    <TextBlock Classes="stage-label" Text="{x:Static ad:ProposedComment.ReviewerLabel}" />
+    <TextBox x:Name="LetterReviewerBox"
+             Text="{Binding Reviewer, Mode=TwoWay}"
+             MaxLength="{x:Static ad:ProposedComment.LongestReviewer}"
+             AutomationProperties.Name="{x:Static ad:ProposedComment.ReviewerLabel}"
+             AutomationProperties.HelpText="{Binding Status}"
+             AutomationProperties.AutomationId="DecisionLetter.Reviewer" />
+    <Label x:Name="LetterCommentLabel" Classes="stage-key-label"
+           Content="{x:Static ad:ProposedComment.CommentLabel}"
+           Target="{Binding #LetterCommentBox}"
+           AutomationProperties.AccessibilityView="Raw" />
+    <TextBox x:Name="LetterCommentBox" Classes="stage-text-box"
+             Text="{Binding Text, Mode=TwoWay}"
+             AcceptsReturn="True" AcceptsTab="False" TextWrapping="Wrap"
+             AutomationProperties.Name="{x:Static ad:ProposedComment.CommentName}"
+             AutomationProperties.HelpText="{Binding Status}"
+             AutomationProperties.AutomationId="DecisionLetter.Comment" />
+    <TextBlock Classes="stage-label" Text="{x:Static ad:ProposedComment.LetterLabel}" />
+    <TextBox x:Name="LetterSourceBox" Classes="stage-text-box stage-sent" IsReadOnly="True" TextWrapping="Wrap"
+             ClearSelectionOnLostFocus="False"
+             Text="{Binding Letter, Mode=OneWay}"
+             AutomationProperties.Name="{x:Static ad:ProposedComment.LetterName}"
+             AutomationProperties.AutomationId="DecisionLetter.Source" />
+  </StackPanel>
+</UserControl>

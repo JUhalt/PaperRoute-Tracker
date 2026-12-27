@@ -48,6 +48,15 @@ Namespace Services
         End Sub
 
 
+        ' The library in the two folders given: the library session names its
+        ' own.
+        Public Sub New(dataDirectory As String, managedLibraryRoot As String)
+
+            Me.New(dataDirectory, managedLibraryRoot, Nothing, Nothing)
+
+        End Sub
+
+
         ' openFile stands in for the file system in tests (#111).
         Friend Sub New(
             dataDirectory As String,
@@ -1079,11 +1088,6 @@ Namespace Services
                 _dataDirectory
             )
 
-            ' Finish pending managed-library copies first.
-            _managedLibrary.CommitManagedCopies(
-                manuscripts
-            )
-
             Dim tempFilePath As String =
                 Path.Combine(
                     _dataDirectory,
@@ -1096,7 +1100,20 @@ Namespace Services
             Dim packetDeletionTransaction As ManagedPacketDeletionService.ManagedPacketDeletionTransaction =
                 Nothing
 
+            ' The managed copies this save made, until the library file
+            ' that names them replaces the old one: a save that fails
+            ' before then takes them back, so no copy is left behind
+            ' that no record names (#426, build 11).
+            Dim copies As ManagedLibraryService.ManagedCopyCommit =
+                Nothing
+
             Try
+
+                ' Finish pending managed-library copies first.
+                copies =
+                    _managedLibrary.CommitManagedCopiesForSave(
+                        manuscripts
+                    )
 
                 ' Managed version directories removed from the working model
                 ' are moved into reversible staging before authoritative JSON
@@ -1176,6 +1193,12 @@ Namespace Services
 
                 End If
 
+                Dim notCopied As IReadOnlyList(Of String) =
+                    copies?.NotCopied
+
+                copies =
+                    Nothing
+
                 ' The saved library is now the authority, so it is the next
                 ' save's baseline, together with the folders left in place
                 ' this time, which the next save tries again.
@@ -1186,6 +1209,15 @@ Namespace Services
                 KeepFoldersLeftInPlace(
                     deletionTransaction,
                     packetDeletionTransaction
+                )
+
+                KeepFoldersStillPointedAt(
+                    deletionTransaction,
+                    packetDeletionTransaction
+                )
+
+                WarnOfFilesNotCopied(
+                    notCopied
                 )
 
                 packetDeletionTransaction.Commit()
@@ -1225,6 +1257,10 @@ Namespace Services
 
                     End Try
 
+                End If
+
+                If copies IsNot Nothing Then
+                    copies.Rollback()
                 End If
 
                 If rollbackFailures.Count > 0 Then
@@ -1275,6 +1311,70 @@ Namespace Services
                 End If
 
             End Try
+
+        End Sub
+
+
+        ' Folders a sweep left because a record still points into them stay
+        ' in the baseline, so the save after the last such record goes moves
+        ' them. Nothing is wrong, so nothing is said.
+        Private Sub KeepFoldersStillPointedAt(
+            versionTransaction As ManagedLibraryService.ManagedVersionDeletionTransaction,
+            packetTransaction As ManagedPacketDeletionService.ManagedPacketDeletionTransaction
+        )
+
+            For Each kept In versionTransaction.KeptVersions
+                AddBaselineVersion(kept.ManuscriptId, kept.VersionId)
+            Next
+
+            For Each kept In packetTransaction.KeptFolders
+                AddBaselinePacketFile(kept.ManuscriptId, kept.PacketId, kept.PacketFileId)
+            Next
+
+            For Each kept In versionTransaction.KeptCorrespondence
+
+                ' The version sweep walks its own baseline for deleted
+                ' manuscripts, so the manuscript has a place in both.
+                If Not _baselineVersions.ContainsKey(kept.ManuscriptId) Then
+                    _baselineVersions(kept.ManuscriptId) = New HashSet(Of Guid)()
+                End If
+
+                If Not _baselineCorrespondence.ContainsKey(kept.ManuscriptId) Then
+                    _baselineCorrespondence(kept.ManuscriptId) = New HashSet(Of (SubmissionId As Guid, ItemId As Guid))()
+                End If
+
+                _baselineCorrespondence(kept.ManuscriptId).Add((kept.SubmissionId, kept.ItemId))
+
+            Next
+
+        End Sub
+
+
+        ' A file already in the Library that could not be copied into its
+        ' record's own folder (#582): the save went through, and the status
+        ' line names it, since Backup Library refuses until it is there.
+        Private Sub WarnOfFilesNotCopied(
+            filePaths As IReadOnlyList(Of String)
+        )
+
+            If filePaths Is Nothing OrElse filePaths.Count = 0 Then
+                Return
+            End If
+
+            Dim warning As String =
+                If(
+                    filePaths.Count = 1,
+                    "A file in the PaperRoute Library could not be copied for the record that names it, so the next save tries again: ",
+                    filePaths.Count.ToString() & " files in the PaperRoute Library could not be copied for the records that name them, so the next save tries again: "
+                ) &
+                String.Join("; ", filePaths)
+
+            _lastSaveWarning =
+                If(
+                    _lastSaveWarning.Length = 0,
+                    warning,
+                    _lastSaveWarning & ". " & warning
+                )
 
         End Sub
 

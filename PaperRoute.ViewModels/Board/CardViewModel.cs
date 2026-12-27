@@ -12,9 +12,10 @@ namespace PaperRoute.ViewModels.Board;
 // The core's reference types carry no null information, so every string
 // and list read from the manuscript goes through ?? here (d1 3.5).
 //
-// Its commands (d1 3.3) go through the Board that made it: Open and View
-// route give the trial's notices (d1 1.2), and a click on the tag strip
-// puts the first tag in the search box, as today (Form1.vb:3285-3289).
+// Its commands (d1 3.3) go through the Board that made it: Open opens its
+// manuscript and View route its Route section (shell design B10), and a
+// click on the tag strip puts the first tag in the search box, as today
+// (Form1.vb:3285-3289).
 public sealed partial class CardViewModel : ObservableObject
 {
     private readonly BoardViewModel _board;
@@ -153,7 +154,8 @@ public sealed partial class CardViewModel : ObservableObject
     // "Card.<id>.<occurrence>", then ".Title", ".More" and ".Route".
     public string AutomationKey { get; }
 
-    // The ⋯ menu (Form1.vb BuildCardMenu :3488-3549), every item off (d1 1.2).
+    // The ⋯ menu (Form1.vb BuildCardMenu :3488-3549); each item acts through
+    // CanAct and ActAsync (CardActions/CardViewModel.CardActions.cs).
     public IReadOnlyList<CardMenuItemViewModel> MenuItems { get; }
 
     // A click on the card's body or its title, Enter or bare Space on the

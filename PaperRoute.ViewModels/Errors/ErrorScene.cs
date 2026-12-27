@@ -1,0 +1,35 @@
+using PaperRoute.ViewModels.ManuscriptPage;
+using PaperRoute.ViewModels.Recovery;
+using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Shell;
+
+namespace PaperRoute.ViewModels.Errors;
+
+// What the error path reads of the app when an error comes (build 6 E1): the
+// library session, the page shown and the library's data folder, whose
+// recovery folder holds the drafts (today Path.GetDirectoryName of the
+// library file, Form1.RecoveryDraft.vb:33-38). Each may be missing: an error
+// can come before the library is open or after the window has closed.
+// Drafts is the shell's one RecoveryDrafts (ShellServices.Recovery), when
+// the shell has one; the error path writes through it, so the page and the
+// shutdown see the same drafts (#424, build 9, DRAFTS).
+public sealed record ErrorScene(ILibrarySession? Session, IPage? Page, string? LibraryDataFolder, RecoveryDrafts? Drafts = null)
+{
+    // Nothing open: no session, no page, nowhere to write a draft.
+    public static ErrorScene None { get; } = new(null, null, null);
+
+    // Today's test (Form1.ManuscriptPage.vb:1315): the page has unsaved edits,
+    // or a library save failed since the last good one.
+    public bool HasUnsavedChanges => Page is IPageGuard { HasUnsavedWork: true } || Session is { SaveFailed: true };
+
+    // What can give the page's unsaved work as a draft: the page itself, the
+    // manuscript page being a draft source since #424's R1 (build 9, DRAFTS),
+    // and nothing on any other page, which holds no unsaved edits.
+    public IDraftSource? DraftSource => Page as IDraftSource;
+
+    // A draft is written only into the data folder of a library this build
+    // may save (the example, and a person's own library since 1.1.0-preview.1
+    // lifted its guard, OwnLibraryGuard): a draft is a file PaperRoute 1.0.x
+    // reads and offers at its next start. A snapshot is written nothing.
+    public bool MayWriteDraft => Session is { IsReadOnly: false } && !string.IsNullOrWhiteSpace(LibraryDataFolder);
+}

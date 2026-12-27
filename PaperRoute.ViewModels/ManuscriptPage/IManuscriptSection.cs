@@ -57,6 +57,17 @@ public interface IManuscriptSection
     // pending, because it writes the working copy as edited (D11).
     bool HasPendingInput();
 
+    // Pending input that Save does not keep: an open editor's or form's, with
+    // text its own button has not kept yet. Save stops at it (Problems), and
+    // the bar says so instead of promising to keep it. PendingChanged is
+    // raised when this begins or ends too. A section none of whose input
+    // stops Save so keeps this default.
+    bool HasUnkeptInput() => false;
+
+    // A date typed on the page itself, in no editor, that is no date. Save
+    // stops at it (Problems), and the bar asks for it.
+    bool HasRefusedDate() => false;
+
     // Pending input began or ended.
     event EventHandler? PendingChanged;
 
@@ -71,4 +82,12 @@ public interface IManuscriptSection
 
     // Inline checks that stop Save, incomplete pending input included.
     IReadOnlyList<FieldProblem> Problems();
+
+    // == Route: a waypoint's section (#429, build 14, ROUTE) ==
+    // Shows what a Route waypoint refers to, once the frame has shown this
+    // section (ManuscriptEditorViewModel.ShowWaypointAsync), as today's page
+    // selects a waypoint's version or submission (EditManuscriptForm.vb:
+    // 895-951): true when the section selected it. A section with nothing to
+    // select keeps this default, so the section itself is what shows.
+    bool TryShow(ManuscriptRouteWaypoint waypoint) => false;
 }

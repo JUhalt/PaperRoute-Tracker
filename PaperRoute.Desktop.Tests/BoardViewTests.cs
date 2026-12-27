@@ -17,6 +17,7 @@ using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels;
 using PaperRoute.ViewModels.Board;
 using PaperRoute.ViewModels.Session;
+using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop.Tests;
 
@@ -380,7 +381,7 @@ public sealed class BoardViewTests : StorageCheckedTests
 
     // K5. Ports DashboardShelfLayoutTests.vb:274
     // AttentionChipsTakeFocusAndFilterFromTheKeyboard: the chips are tab
-    // stops after the search box (Add is disabled in the trial); Enter
+    // stops after the search box and Add Manuscript, as today's; Enter
     // applies a chip's filter and Space clears it again.
     [TestMethod]
     public void K5_AttentionChipsTakeFocusAndFilterFromTheKeyboard()
@@ -392,6 +393,7 @@ public sealed class BoardViewTests : StorageCheckedTests
             using BoardWindow board = BoardWindow.Show(session);
             board.Find<TextBox>("SearchBox").Focus(NavigationMethod.Tab);
             board.Press(Key.Tab);
+            board.Press(Key.Tab); // NEWMS (#425): Add Manuscript, on since #425, is the stop after the search box
             string firstStop = AutomationProperties.GetAutomationId(board.Focused() as Control ?? board.Window) ?? string.Empty;
 
             Button chip = board.Chip(AttentionFilter.MissingTargetJournal);
@@ -405,7 +407,7 @@ public sealed class BoardViewTests : StorageCheckedTests
             return (firstStop, active, tabAfterEnter, shownAfterEnter, help, !chip.Classes.Contains("active"), board.Board.Shelves[0].TabText);
         });
 
-        Assert.AreEqual("Chip.RevisionDueSoon", firstStop, "Tab from the search box reaches the first chip shown (the overdue chip has no count).");
+        Assert.AreEqual("Chip.RevisionDueSoon", firstStop, "Tab from Add Manuscript reaches the first chip shown (the overdue chip has no count).");
         Assert.IsTrue(active, "Enter applies the chip's filter.");
         Assert.AreEqual("Pipeline (1 of 5)", tabAfterEnter, "Only the manuscript with no target journal shows.");
         Assert.AreEqual("Pipeline 1 of 5", shownAfterEnter, "The tab draws the name and the bare count.");
@@ -599,9 +601,9 @@ public sealed class BoardViewTests : StorageCheckedTests
         Expect("Search.PlaceholderOpacity", "1");
         Expect("Search.PlaceholderInk", "MutedTextBrush");
         Expect("Add.Name", "Add Manuscript");
-        Expect("Add.Tip", RailItemViewModel.NotInTrial);
-        Expect("Add.Help", RailItemViewModel.NotInTrial);
-        Expect("Add.Enabled", "False");
+        Expect("Add.Tip", string.Empty); // NEWMS (#425): on over the example, with no tooltip, as today's
+        Expect("Add.Help", string.Empty);
+        Expect("Add.Enabled", "True");
         Expect("Add.TipWhenOff", "True");
         Expect("Deadlines.Name", "View in Deadlines");
         Expect("Deadlines.Help", "Opens the Deadlines page (Ctrl+4).");
@@ -655,26 +657,23 @@ public sealed class BoardViewTests : StorageCheckedTests
 
     // Was ViewInDeadlinesGivesANoticeAndAddDoesNothing (d1 1.2), the trial's
     // notice. View in Deadlines, pressed with Enter, opens the Deadlines page
-    // (Form1.vb:507; shell design B6b) and gives no notice; Add is disabled
-    // and a press on it does nothing.
+    // (Form1.vb:507; shell design B6b) and gives no notice. Add Manuscript
+    // opens the new-manuscript page since #425 (NewManuscriptViewTests).
     [TestMethod]
-    public void ViewInDeadlinesOpensDeadlinesAndAddDoesNothing()
+    public void ViewInDeadlinesOpensDeadlines()
     {
         using DiskLibrarySession session = OpenExample();
 
-        (string beforeAdd, string afterAdd, string page, string afterDeadlines) = Headless.Run(() =>
+        (string beforeAdd, string page, string afterDeadlines) = Headless.Run(() =>
         {
             using BoardWindow board = BoardWindow.Show(session);
             string beforeAdd = board.Shell.Notice;
-            board.Click(board.Find<Button>("AddButton"));
-            string afterAdd = board.Shell.Notice;
             board.Find<Button>("ViewDeadlines").Focus(NavigationMethod.Tab);
             board.Press(Key.Enter);
-            return (beforeAdd, afterAdd, board.Shell.Navigator.Current?.Page.Name ?? "nothing", board.Shell.Notice);
+            return (beforeAdd, board.Shell.Navigator.Current?.Page.Name ?? "nothing", board.Shell.Notice);
         });
 
         Assert.AreEqual("Loaded 7 manuscripts from local storage.", beforeAdd);
-        Assert.AreEqual(beforeAdd, afterAdd, "A press on the disabled Add gives no notice.");
         Assert.AreEqual("Deadlines", page, "View in Deadlines did not open the Deadlines page.");
         Assert.AreEqual(beforeAdd, afterDeadlines, "View in Deadlines gave a notice.");
     }
@@ -682,14 +681,16 @@ public sealed class BoardViewTests : StorageCheckedTests
     // The search box (r1 2.4) through the real TextBox: typing reaches the
     // view model at once, each key restarts the app's 200 ms wait
     // (Form1.vb BoardSearchTextChanged), and the Board renders once, the
-    // wait after the last key.
+    // wait after the last key. A run in which the machine stalled for longer
+    // than the wait shows nothing either way, so it is done again, twice at
+    // most: one such stall, of 201 ms, failed a run on GitHub.
     [TestMethod]
     public void TypingInTheSearchBoxRendersOnceAfterTheWait()
     {
         using DiskLibrarySession session = OpenExample();
         var gap = TimeSpan.FromMilliseconds(120);
 
-        (string text, int beforeLastKey, long lastKeyAt, int afterWait, long waited, string tab, string keys, long longest) = Headless.Run(() =>
+        (string Text, int BeforeLastKey, long LastKeyAt, int AfterWait, long Waited, string Tab, string Keys, long Longest) TypeThreeKeys() => Headless.Run(() =>
         {
             using BoardWindow board = BoardWindow.Show(session);
             board.Find<TextBox>("SearchBox").Focus(NavigationMethod.Tab);
@@ -754,6 +755,13 @@ public sealed class BoardViewTests : StorageCheckedTests
             return (board.Board.SearchText, beforeLastKey, lastKeyAt, board.Board.RenderCount - start, waited, board.Board.Shelves[0].TabText, keys, longest);
         });
 
+        (string text, int beforeLastKey, long lastKeyAt, int afterWait, long waited, string tab, string keys, long longest) = TypeThreeKeys();
+        for (int again = 1; again < 3 && longest >= (long)BoardViewModel.SearchDelay.TotalMilliseconds; again++)
+        {
+            TestContext.WriteLine($"The runner stalled for {longest} ms ({keys}): typed again.");
+            (text, beforeLastKey, lastKeyAt, afterWait, waited, tab, keys, longest) = TypeThreeKeys();
+        }
+
         TestContext.WriteLine($"{keys}. Longest from one key's start to the next key's end: {longest} ms.");
         TestContext.WriteLine($"Last key {lastKeyAt} ms after the first; the render came {waited} ms after the last key.");
         Assert.AreEqual("mem", text, "The typed text reached the view model.");
@@ -761,7 +769,7 @@ public sealed class BoardViewTests : StorageCheckedTests
         Assert.IsLessThan(
             (long)BoardViewModel.SearchDelay.TotalMilliseconds,
             longest,
-            $"The runner stalled: {longest} ms passed from one key's start to the next key's end, more than the app's wait, so this run cannot show that a key restarts it ({keys}).");
+            $"The runner stalled three times: {longest} ms passed from one key's start to the next key's end, more than the app's wait, so this run cannot show that a key restarts it ({keys}).");
         Assert.AreEqual(0, beforeLastKey, $"No render {lastKeyAt} ms after the first key: each key restarts the wait.");
         Assert.AreEqual(1, afterWait, "One render after the wait, for three keys.");
 
@@ -811,9 +819,10 @@ public sealed class BoardViewTests : StorageCheckedTests
     // H1. Ports ManuscriptPageTests.vb:1020 and :1075: an empty library opens
     // on the welcome, not on the Board, until the first manuscript; the
     // welcome links to the Quick Start; the example link is left out of the
-    // example window (Form1.Welcome.vb:215). Import Existing Work opens
-    // Import & Export (shell design B6b); in the trial the welcome's other
-    // buttons give notices and Add is disabled (d1 1.2).
+    // example window (Form1.Welcome.vb:215). Import Existing Work, and the
+    // BibTeX or RIS and Spreadsheet chips, open Import & Export (shell design
+    // B6b); Read the Quick Start opens Help at that topic (#435), and Add is
+    // disabled (d1 1.2).
     [TestMethod]
     public void H1_AnEmptyLibraryShowsTheWelcomeUntilTheFirstManuscript()
     {
@@ -841,15 +850,27 @@ public sealed class BoardViewTests : StorageCheckedTests
             facts["Ways"] = AutomationProperties.GetName(ways) ?? string.Empty;
             facts["WayHelp"] = string.Join(" | ", ways.GetVisualDescendants().OfType<Button>().Select(way => AutomationProperties.GetHelpText(way)));
             facts["Privacy"] = welcome.FindControl<Border>("PrivacyNote")!.IsEffectivelyVisible.ToString();
+            facts["PrivacyText"] = (welcome.FindControl<Border>("PrivacyNote")!.Child as TextBlock)?.Text ?? "no text";
 
+            string before = board.Shell.Notice;
             quickStart.Focus(NavigationMethod.Tab);
             board.Press(Key.Enter);
-            facts["QuickStartNotice"] = board.Shell.Notice;
+            facts["QuickStartTopic"] = board.Shell.Help.IsOpen + " " + board.Shell.Help.Topic?.Title;
+            facts["QuickStartNotice"] = (board.Shell.Notice == before).ToString();
             board.Click(welcome.FindControl<Button>("WelcomeImport")!);
             facts["ImportPage"] = board.Shell.Navigator.Current?.Page.Name ?? "nothing";
-            facts["ImportNotice"] = board.Shell.Notice;
+            facts["ImportNotice"] = (board.Shell.Notice == before).ToString();
             Assert.IsTrue(board.Shell.Navigator.GoBackAsync().GetAwaiter().GetResult(), "Back did not return to the Board.");
             Dispatcher.UIThread.RunJobs();
+
+            // The BibTeX or RIS and Spreadsheet chips open Import & Export too.
+            foreach (string chip in new[] { "WelcomeBibliography", "WelcomeSpreadsheet" })
+            {
+                board.Click(welcome.FindControl<Button>(chip)!);
+                facts[chip] = board.Shell.Navigator.Current?.Page.Name ?? "nothing";
+                Assert.IsTrue(board.Shell.Navigator.GoBackAsync().GetAwaiter().GetResult(), "Back did not return to the Board.");
+                Dispatcher.UIThread.RunJobs();
+            }
 
             // The first manuscript: the Board replaces the welcome.
             session.Library.Add(Papers.Paper("First paper"));
@@ -873,12 +894,25 @@ public sealed class BoardViewTests : StorageCheckedTests
         Expect("Ways", "Ways to start");
         Expect("WayHelp", "Start by importing: Paste a title page | Start by importing: ORCID works | Start by importing: BibTeX or RIS | Start by importing: Spreadsheet");
         Expect("Privacy", "True");
-        Expect("QuickStartNotice", "The User Guide" + BoardViewModel.NotInTrialSuffix);
+
+        // The privacy promise names the switch of the update check where this
+        // interface has it (Settings, General tab, Updates; SettingsPageView's
+        // CheckAtStartBox), not today's Preferences.
+        Expect("PrivacyText", "PaperRoute keeps your library on this computer. No account is needed, and your library is never uploaded. The one request PaperRoute makes by itself is a check for updates when it starts; it sends nothing about you, and you can turn it off under Updates on the General tab of Settings.");
+        // Read the Quick Start opens Help at that topic (#435), and gives no notice.
+        Expect("QuickStartTopic", "True Quick Start");
+        Expect("QuickStartNotice", "True");
 
         // Import Existing Work opens Import & Export (Form1.Welcome.vb:104-107;
         // shell design B6b) and gives no notice of its own.
         Expect("ImportPage", "ImportExport");
-        Expect("ImportNotice", "The User Guide" + BoardViewModel.NotInTrialSuffix);
+        Expect("ImportNotice", "True");
+
+        // The BibTeX or RIS and Spreadsheet chips start today's imports
+        // (Form1.Welcome.vb:126-127) on Import & Export; a library that cannot
+        // be saved, as this one, shows the page alone.
+        Expect("WelcomeBibliography", "ImportExport");
+        Expect("WelcomeSpreadsheet", "ImportExport");
         Expect("WelcomeAfter", "False");
         Expect("BoardAfter", "True");
     }
@@ -1053,10 +1087,11 @@ internal sealed class BoardWindow : IDisposable
 
     // The app's own shell (App.CreateShell: the DispatcherTimer search wait
     // and the posted flush), over a library loaded already: the Board renders
-    // once here, as the load's LibraryChanged would.
-    public static BoardWindow Show(ILibrarySession session, ThemeVariant? variant = null, double width = 1280, double height = 800)
+    // once here, as the load's LibraryChanged would. The pages are the
+    // standard catalog's unless a test gives its own (Shell/StandInPages).
+    public static BoardWindow Show(ILibrarySession session, ThemeVariant? variant = null, double width = 1280, double height = 800, PageCatalog? catalog = null)
     {
-        ShellViewModel shell = App.CreateShell(session);
+        ShellViewModel shell = App.CreateShell(session, catalog ?? PageCatalog.Standard);
         shell.Board.Render();
         if (!string.IsNullOrEmpty(session.StartupNotice))
         {
@@ -1171,5 +1206,16 @@ internal sealed class BoardWindow : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
-    public void Dispose() => Window.Close();
+    // A window that holds unsaved edits asks about them and stays open, as it
+    // should for a person. The test is over, so it goes without its shell, which
+    // is what asks; left open, it stays in memory for the rest of the run (#600).
+    public void Dispose()
+    {
+        Window.Close();
+        if (Window.IsVisible)
+        {
+            Window.DataContext = null;
+            Window.Close();
+        }
+    }
 }

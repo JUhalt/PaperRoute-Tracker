@@ -1,0 +1,94 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:help="using:PaperRoute.ViewModels.Help"
+             xmlns:local="using:PaperRoute.Desktop.Help"
+             x:Class="PaperRoute.Desktop.Help.HelpPanelView"
+             x:DataType="help:HelpPanelViewModel"
+             AutomationProperties.AutomationId="Help"
+             AutomationProperties.Name="{x:Static help:HelpPanelViewModel.PanelTitle}"
+             AutomationProperties.LandmarkType="Complementary"
+             AutomationProperties.AccessibilityView="Control">
+  <!--
+    The Help panel (#435, build 20, HELP; target map row 55): 1.0.x's User
+    Guide window (HelpForm.vb) in a panel at the right of the page. From the
+    top: its name and Close; Back and Topics; Find, as in the window; the line
+    that says which match is shown; the topic; and the window's footer, Open
+    Guide on GitHub and the example library. The topic is one Tab stop that
+    the arrow keys scroll, and its links are the stops after it. The keys and
+    where the panel scrolls are the view's code (HelpPanelView.axaml.cs);
+    where it stands in the window is the window's (MainWindow.Help.cs).
+  -->
+  <Border x:Name="HelpFrame" Classes="help-panel">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+
+      <DockPanel Classes="help-title-row">
+        <Button x:Name="HelpClose" DockPanel.Dock="Right" Classes="compact"
+                Content="{x:Static help:HelpPanelViewModel.CloseText}"
+                Command="{Binding CloseCommand}"
+                AutomationProperties.Name="Close Help"
+                AutomationProperties.AutomationId="Help.Close" />
+        <TextBlock x:Name="HelpTitle" Classes="help-title"
+                   Text="{x:Static help:HelpPanelViewModel.PanelTitle}"
+                   AutomationProperties.HeadingLevel="1" />
+      </DockPanel>
+
+      <StackPanel Grid.Row="1" Classes="help-moves">
+        <Button x:Name="HelpBack" Classes="compact"
+                Content="{x:Static help:HelpPanelViewModel.BackText}"
+                Command="{Binding BackCommand}"
+                AutomationProperties.HelpText="Goes back to the topic you read before."
+                AutomationProperties.AutomationId="Help.Back" />
+        <Button x:Name="HelpTopics" Classes="compact"
+                Content="{x:Static help:HelpPanelViewModel.TopicsText}"
+                Command="{Binding TopicsCommand}"
+                AutomationProperties.HelpText="Lists every topic of the guide."
+                AutomationProperties.AutomationId="Help.Topics" />
+      </StackPanel>
+
+      <Grid Grid.Row="2" Classes="help-search" ColumnDefinitions="Auto,*,Auto">
+        <TextBlock x:Name="HelpFindLabel" Classes="help-label"
+                   Text="{x:Static help:HelpPanelViewModel.FindLabel}" />
+        <TextBox x:Name="HelpFindBox" Grid.Column="1"
+                 Text="{Binding FindText}"
+                 PlaceholderText="{x:Static help:HelpPanelViewModel.FindPlaceholder}"
+                 AutomationProperties.Name="Find in the guide"
+                 AutomationProperties.LabeledBy="{Binding #HelpFindLabel}"
+                 AutomationProperties.AutomationId="Help.Find" />
+        <Button x:Name="HelpFindNext" Grid.Column="2" Classes="help-find-next"
+                Content="{x:Static help:HelpPanelViewModel.FindNextText}"
+                Command="{Binding FindNextCommand}"
+                AutomationProperties.AutomationId="Help.FindNext" />
+      </Grid>
+
+      <TextBlock x:Name="HelpLine" Grid.Row="3" Classes="help-line"
+                 Text="{Binding Line}"
+                 IsVisible="{Binding HasLine}"
+                 AutomationProperties.AutomationId="Help.Line"
+                 AutomationProperties.LiveSetting="Polite" />
+
+      <ScrollViewer x:Name="HelpReading" Grid.Row="4" Classes="help-reading"
+                    Focusable="True"
+                    HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                    AutomationProperties.Name="{Binding Topic.Title}"
+                    AutomationProperties.ControlTypeOverride="Document"
+                    AutomationProperties.AutomationId="Help.Reading">
+        <local:GuideTopicView x:Name="HelpTopic" />
+      </ScrollViewer>
+
+      <WrapPanel Grid.Row="5" Classes="help-foot">
+        <Button x:Name="HelpGitHub" Classes="link help-foot-link"
+                Content="{x:Static help:HelpPanelViewModel.GitHubText}"
+                Command="{Binding OpenOnGitHubCommand}"
+                AutomationProperties.ControlTypeOverride="Hyperlink"
+                AutomationProperties.HelpText="Opens this topic in your browser."
+                AutomationProperties.AutomationId="Help.GitHub" />
+        <Button x:Name="HelpExample" Classes="link help-foot-link"
+                Content="{x:Static help:HelpPanelViewModel.ExampleText}"
+                Command="{Binding OpenExampleCommand}"
+                IsVisible="{Binding ShowsExample}"
+                AutomationProperties.HelpText="{x:Static help:HelpPanelViewModel.ExampleHelp}"
+                AutomationProperties.AutomationId="Help.Example" />
+      </WrapPanel>
+    </Grid>
+  </Border>
+</UserControl>

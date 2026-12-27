@@ -23,11 +23,12 @@ namespace PaperRoute.Desktop.Tests.Shell;
 // the arrow keys along the rail. Today's rows are KeyboardAccessTests.vb's
 // EnteringAPageExpected (:1586-1616).
 //
-// Five pages and Settings are pages being built, with no stop. So that the
-// rules are also shown on pages that have stops, most tests swap Library,
-// Journals and Insights for test pages whose views (a button, then a text
-// box) the test puts in the page host, which shows a page's view when it has
-// one (PageHost).
+// The tests run over pages of their own (StandInPages), so building a page
+// changes none of them: every page but the Board is a page being built, with
+// no stop, and so that the rules are also shown on pages that have stops,
+// most tests swap Library, Journals and Insights for test pages whose views
+// (a button, then a text box) the test puts in the page host, which shows a
+// page's view when it has one (PageHost).
 //
 // The last three tests settle what a hands-on pass in a GNOME session (an
 // Ubuntu guest) found on 2026-11-28: a card's menu left drawn over the next
@@ -98,6 +99,39 @@ public sealed class FocusRuleTests : StorageCheckedTests
                 "Ctrl+1 from Library.Second: page Board, keyboard on BoardSearch",
                 "Ctrl+3 from a card's title: page Journals, keyboard on Journals.First",
                 "Ctrl+5 from Journals.Second: page Insights, keyboard on Insights.First",
+            ],
+            rows);
+    }
+
+    // The first shortcut after a start, before any key or click has given a
+    // control the keyboard, puts it on the page's first stop, and the next
+    // letter arrives there (#629, heard with NVDA and Orca on 2026-12-26).
+    [TestMethod]
+    public void TheFirstShortcutAfterAStartPutsTheKeyboardInThePage()
+    {
+        using DiskLibrarySession session = OpenSession();
+
+        List<string> rows = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            foreach ((string name, Key key) in new[] { ("Ctrl+2", Key.D2), ("Ctrl+3", Key.D3), ("Ctrl+4", Key.D4) })
+            {
+                using ShellWindow window = ShellWindow.WithTestPages(session);
+                window.Window.FocusManager!.Focus(null);
+                string before = Id(window.Window.FocusManager.GetFocusedElement() as Control);
+                window.Press(key, RawInputModifiers.Control);
+                var after = window.Window.FocusManager.GetFocusedElement() as Control;
+                found.Add($"{name} from {before}: keyboard on {Id(after)}, ring {after?.Classes.Contains(":focus-visible")}");
+            }
+
+            return found;
+        });
+
+        AssertRows(
+            [
+                "Ctrl+2 from nothing: keyboard on Library.First, ring True",
+                "Ctrl+3 from nothing: keyboard on Journals.First, ring True",
+                "Ctrl+4 from nothing: keyboard on Rail.Deadlines, ring True",
             ],
             rows);
     }
@@ -462,7 +496,7 @@ public sealed class FocusRuleTests : StorageCheckedTests
 
         List<string> rows = Headless.Run(() =>
         {
-            using BoardWindow board = BoardWindow.Show(session, variant);
+            using BoardWindow board = BoardWindow.Show(session, variant, catalog: StandInPages.Catalog());
             var found = new List<string>();
             var leaves = new (string Name, Action Leave)[]
             {
@@ -520,7 +554,8 @@ public sealed class FocusRuleTests : StorageCheckedTests
     // the foot's are buttons, which Space and Enter press. The GNOME pass of
     // 2026-11-28 thought Space did not press the foot's buttons; it was made
     // blind through a virtual machine's keyboard. Each item is pressed while
-    // another page shows, so that its press shows.
+    // another page shows, so that its press shows. Online's press opens its
+    // menu, and no page; Esc gives the keyboard back (OnlineMenuTests).
     [TestMethod]
     public void SpaceAndEnterOpenARailPageAndPressAFootButton()
     {
@@ -528,7 +563,7 @@ public sealed class FocusRuleTests : StorageCheckedTests
 
         List<string> rows = Headless.Run(() =>
         {
-            using ShellWindow window = ShellWindow.Show(session, PageCatalog.Standard, []);
+            using ShellWindow window = ShellWindow.Show(session, StandInPages.Catalog(), []);
             var found = new List<string>();
             foreach ((string name, Key key) in new[] { ("Space", Key.Space), ("Enter", Key.Enter) })
             {
@@ -541,7 +576,20 @@ public sealed class FocusRuleTests : StorageCheckedTests
                     window.Press(key);
                     PageRequest? shown = window.Shell.Navigator.Current;
                     found.Add($"{name} on {item}: page {shown?.Page.Name}{(shown?.Section is { } section ? " at " + section : string.Empty)}, " +
-                              $"{window.Shell.Navigator.BackHistory.Count - recorded} recorded, notice \"{window.Shell.Notice}\"");
+                              $"{window.Shell.Navigator.BackHistory.Count - recorded} recorded, notice \"{window.Shell.Notice}\"" +
+                              (item is "Rail.Online" or "Rail.Help" ? ", keyboard on " + window.KeyboardOn : string.Empty));
+                    if (item == "Rail.Online")
+                    {
+                        window.Press(Key.Escape);
+                        found.Add($"Esc after {name}: keyboard on {window.KeyboardOn}");
+                    }
+
+                    // Help opens beside the page (#435); Esc closes it and gives the keyboard back.
+                    if (item == "Rail.Help")
+                    {
+                        window.Press(Key.Escape);
+                        found.Add($"Esc after {name}: Help open {window.Shell.Help.IsOpen}, keyboard on {window.KeyboardOn}");
+                    }
                 }
             }
 
@@ -557,46 +605,52 @@ public sealed class FocusRuleTests : StorageCheckedTests
                 expected.Add($"{name} on Rail.{page}: page {page}, 1 recorded, notice \"Before the press.\"");
             }
 
-            expected.Add($"{name} on Rail.Online: page Settings at {ShellViewModel.OnlineSection}, 1 recorded, notice \"Before the press.\"");
+            expected.Add($"{name} on Rail.Online: page Board, 0 recorded, notice \"Before the press.\", keyboard on Rail.Online.WorkOffline");
+            expected.Add($"Esc after {name}: keyboard on Rail.Online");
             expected.Add($"{name} on Rail.Settings: page Settings, 1 recorded, notice \"Before the press.\"");
-            expected.Add($"{name} on Rail.Help: page Board, 0 recorded, notice \"{ShellViewModel.HelpNotice}\"");
+            expected.Add($"{name} on Rail.Help: page Board, 0 recorded, notice \"Before the press.\", keyboard on Help.Reading");
+            expected.Add($"Esc after {name}: Help open False, keyboard on Rail.Help");
         }
 
         AssertRows(expected, rows);
     }
 
-    // Shift+Tab from the rail's page stop goes to the window's last stop, the
-    // last one Tab reaches in the Board (the GNOME pass of 2026-11-28 saw the
-    // last card's More button). That is today's order with two of its parts
-    // not built yet: today the rail's Collapse navigation comes before its
-    // pages (Form1.Shell.vb:206-208, 303-305), so Shift+Tab from the Board's
-    // item goes there first, and the example banner's "Return to My Library"
-    // is the window's last stop (Form1.vb:666-673). The collapse toggle comes
-    // with B12, and the banner's button with #421.
+    // Shift+Tab from the rail's page stop goes to the rail's Collapse
+    // navigation, which comes before its pages as today's
+    // (Form1.Shell.vb:206-208, 303-305; #420, build 5, RAILLOOK), and Shift+Tab
+    // from it goes to the window's last stop, the last one Tab reaches in the
+    // Board (the GNOME pass of 2026-11-28 saw the last card's More button).
+    // That is today's order with one of its parts not built yet: the example
+    // banner's "Return to My Library" is the window's last stop
+    // (Form1.vb:666-673), which comes with #421.
     [TestMethod]
     public void ShiftTabFromTheRailsPageStopGoesToTheWindowsLastStop()
     {
         using DiskLibrarySession session = OpenSession();
 
-        (string last, string shiftTab, bool inBoard) = Headless.Run(() =>
+        (string last, string fromPages, string shiftTab, bool inBoard) = Headless.Run(() =>
         {
             using BoardWindow board = BoardWindow.Show(session);
+            Control toggle = ById(board.Window, "Rail.Toggle");
             Control rail = ById(board.Window, "Rail.Board");
-            rail.Focus(NavigationMethod.Tab);
+            toggle.Focus(NavigationMethod.Tab);
             Dispatcher.UIThread.RunJobs();
             IReadOnlyList<Control> stops = FocusWalk.Tab(board.Window, AccessibilityTreeTests.ExampleTabLimit);
-            int railAt = stops.ToList().IndexOf(rail);
-            Assert.IsGreaterThan(0, railAt, $"Tab did not come round to the rail's page stop within {AccessibilityTreeTests.ExampleTabLimit} stops.");
-            Control lastStop = stops[railAt - 1];
+            int toggleAt = stops.ToList().IndexOf(toggle);
+            Assert.IsGreaterThan(0, toggleAt, $"Tab did not come round to the rail's first stop within {AccessibilityTreeTests.ExampleTabLimit} stops.");
+            Control lastStop = stops[toggleAt - 1];
             rail.Focus(NavigationMethod.Tab);
             Dispatcher.UIThread.RunJobs();
             board.Press(Key.Tab, RawInputModifiers.Shift);
-            return (Id(lastStop), Id(board.Focused() as Control), board.View.IsVisualAncestorOf(lastStop));
+            string fromRail = Id(board.Focused() as Control);
+            board.Press(Key.Tab, RawInputModifiers.Shift);
+            return (Id(lastStop), fromRail, Id(board.Focused() as Control), board.View.IsVisualAncestorOf(lastStop));
         });
 
         TestContext.WriteLine($"The window's last stop: {last}");
+        Assert.AreEqual("Rail.Toggle", fromPages, "Shift+Tab from the rail's page stop.");
         Assert.IsTrue(inBoard, $"The window's last stop, {last}, is not in the Board.");
-        Assert.AreEqual(last, shiftTab, "Shift+Tab from the rail's page stop.");
+        Assert.AreEqual(last, shiftTab, "Shift+Tab from the rail's Collapse navigation.");
     }
 
     private static void AssertRows(IReadOnlyList<string> expected, IReadOnlyList<string> actual) =>
@@ -651,13 +705,13 @@ public sealed class FocusRuleTests : StorageCheckedTests
 
         public string Checked => string.Join(", ", Shell.RailPages.Where(item => item.IsSelected).Select(item => item.Label));
 
-        // The standard catalog with Library, Journals and Insights as test
+        // The tests' stand-ins with Library, Journals and Insights as test
         // pages, each with two stops: "<page>.First", a button, then
-        // "<page>.Second", a text box.
+        // "<page>.Second", a text box; the other pages have no stop.
         public static ShellWindow WithTestPages(ILibrarySession session)
         {
             Dictionary<PageKey, FakePage> pages = new[] { PageKey.Library, PageKey.Journals, PageKey.Insights }.ToDictionary(key => key, key => new FakePage(key));
-            var catalog = new PageCatalog(PageCatalog.Standard.Rows.Select(row => pages.TryGetValue(row.Key, out FakePage? page) ? row with { Make = _ => page } : row));
+            PageCatalog catalog = StandInPages.With(pages.ToDictionary(page => page.Key, page => (IPage)page.Value));
             return Show(session, catalog, pages.Values);
         }
 

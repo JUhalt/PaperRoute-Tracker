@@ -23,11 +23,14 @@ internal sealed class MemorySession : ILibrarySession
 
     public List<Manuscript> Library { get; }
 
-    public LibraryKind Kind => LibraryKind.Example;
+    // The example's unless a test names another kind.
+    public LibraryKind Kind { get; set; } = LibraryKind.Example;
 
     public LibrarySnapshot? Snapshot => null;
 
-    public bool IsReadOnly => true;
+    // Read-only, as nothing here writes, unless a test says otherwise to show
+    // a control that writes when the read-only rule (LibraryWrites) allows it.
+    public bool IsReadOnly { get; set; } = true;
 
     public DateTime Today { get; set; }
 
@@ -53,6 +56,10 @@ internal sealed class MemorySession : ILibrarySession
 
     public void RaiseChanged() => LibraryChanged?.Invoke(this, EventArgs.Empty);
 
+    // How many handlers listen to LibraryChanged: a page that is left must
+    // not stay among them (IPage.Hidden).
+    public int ChangedHandlers => LibraryChanged?.GetInvocationList().Length ?? 0;
+
     public Task<bool> LoadAsync(CancellationToken cancel)
     {
         RaiseChanged();
@@ -60,22 +67,191 @@ internal sealed class MemorySession : ILibrarySession
     }
 
     // Nothing is written: the library and its settings live in memory only.
-    public Task<bool> SaveSettingsAsync() => Task.FromResult(false);
+    // What a settings save answers: refused unless a test lets it succeed.
+    public bool SavesSettings { get; set; }
 
-    public bool IsWorking => false;
+    public Task<bool> SaveSettingsAsync() => Task.FromResult(SavesSettings);
+
+    // A library save runs: set by a test that shows what a page does then.
+    // Setting it raises nothing; SetWorking also raises StateChanged, as a
+    // real save's start and end do, so LibraryBusy and the pages hear it.
+    public bool IsWorking { get; set; }
 
     public bool SaveFailed => false;
 
-    // Never raised: nothing here saves.
-    public event EventHandler? StateChanged
+    // Raised only by SetWorking: nothing here saves on its own.
+    public event EventHandler? StateChanged;
+
+    public void SetWorking(bool working)
     {
-        add { }
-        remove { }
+        IsWorking = working;
+        StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public Task<SaveOutcome> SaveAsync(CancellationToken cancel) => Task.FromResult(SaveOutcome.Refused);
+    // The read-only rule's two cases in one call (LibraryWrites): a library
+    // that may be written and is idle, or one that may not.
+    public MemorySession Writable(bool writable = true)
+    {
+        IsReadOnly = !writable;
+        return this;
+    }
+
+    // What a library save answers when the read-only rule lets it run (not
+    // IsReadOnly, not IsWorking): Refused unless a test names another, so a
+    // test of a writer sees its Saved, Failed or Refused path; and how many
+    // saves were asked for, refused ones included.
+    public SaveOutcome SaveAnswer { get; set; } = SaveOutcome.Refused;
+
+    public int SavesAsked { get; private set; }
+
+    public Task<SaveOutcome> SaveAsync(CancellationToken cancel)
+    {
+        SavesAsked++;
+        return Task.FromResult(IsReadOnly || IsWorking ? SaveOutcome.Refused : SaveAnswer);
+    }
 
     public bool WaitForWork() => false;
+
+    // A build that adds a session member its tests need here adds it under
+    // its own line.
+
+    // == Finishing the library's work at shutdown (#422, build 7, SAVEEND) ==
+
+    // == Deleting a manuscript record (#423, build 8, CARDMENU) ==
+    // What a delete answers when the rule lets it run: Saved removes the
+    // record (by reference) from the list; the records asked for, in order.
+    public PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveResult DeleteAnswer { get; set; } = PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveResult.Saved;
+
+    public List<Manuscript> DeletesAsked { get; } = [];
+
+    public Task<PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveResult> DeleteManuscriptRecordAsync(Manuscript record, CancellationToken cancel)
+    {
+        DeletesAsked.Add(record);
+        if (IsReadOnly || IsWorking || !Library.Any(item => ReferenceEquals(item, record)))
+        {
+            return Task.FromResult(PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveResult.Refused);
+        }
+
+        if (DeleteAnswer.Outcome == PaperRoute.ViewModels.ManuscriptPage.ManuscriptSaveOutcome.Saved)
+        {
+            Library.RemoveAll(item => ReferenceEquals(item, record));
+            RaiseChanged();
+        }
+
+        return Task.FromResult(DeleteAnswer);
+    }
+
+    // == New manuscript (#425, build 10, NEWMS) ==
+
+    // == Move to File Drawer and Restore to Pipeline (#423, build 8, FILING) ==
+
+    // == The journal library's save (#431, build 16, JOURNALS) ==
+    // Answers as SaveAsync does (SaveAnswer when the rule lets it run, else
+    // Refused) and counts its own asks; nothing is written.
+    public int AuthorLibrarySavesAsked { get; private set; }
+
+    // What a save waits for before it answers, for a test of the page while
+    // its save runs; none answers at once.
+    public Task? AuthorLibrarySaveWaitsFor { get; set; }
+
+    public async Task<SaveOutcome> SaveAuthorLibraryAsync(CancellationToken cancel)
+    {
+        AuthorLibrarySavesAsked++;
+        if (IsReadOnly || IsWorking)
+        {
+            return SaveOutcome.Refused;
+        }
+
+        if (AuthorLibrarySaveWaitsFor is { } wait)
+        {
+            await wait;
+        }
+
+        return SaveAnswer;
+    }
+
+    // == Your Citations (#433, build 18, CITATIONS) ==
+    // The saved figures, held in memory: what a read answers, and what a
+    // save answers when the rule lets it run (SaveAnswer; Saved keeps the
+    // snapshot and raises LibraryChanged, as the real save's end does), with
+    // every snapshot asked for, refused ones included.
+    public SavedCitations Citations { get; set; } = SavedCitations.None;
+
+    public List<CitationSnapshot> CitationSavesAsked { get; } = [];
+
+    public int CitationReads { get; private set; }
+
+    public SavedCitations ReadCitations()
+    {
+        CitationReads++;
+        return Citations;
+    }
+
+    public Task<SaveOutcome> SaveCitationsAsync(CitationSnapshot snapshot, CancellationToken cancel)
+    {
+        CitationSavesAsked.Add(snapshot);
+        if (IsReadOnly || IsWorking)
+        {
+            return Task.FromResult(SaveOutcome.Refused);
+        }
+
+        if (SaveAnswer.Kind == SaveOutcomeKind.Saved)
+        {
+            Citations = new SavedCitations(snapshot, Unreadable: false);
+            RaiseChanged();
+        }
+
+        return Task.FromResult(SaveAnswer);
+    }
+
+    // == Postpone and Mark Done (#432, build 17, DEADLINES) ==
+
+    // == Backup and Restore (#434, build 19, IEBACKUP) ==
+
+    // As DiskLibrarySession says it: a person's own library and the example
+    // may be replaced by a backup; nothing is ever written here.
+    public bool CanRestore => Kind is LibraryKind.Own or LibraryKind.Example;
+
+    // == An import's one write (#434, build 19, IMPORTBIB) ==
+    // Answers as SaveAsync does (SaveAnswer when the rule lets it run, else
+    // Refused) and keeps what each ask brought; Saved adds the manuscripts to
+    // the list and the people to the author library, as the real session
+    // publishes them, and names ImportCopiesFolder. Nothing is written.
+    public List<(IReadOnlyList<Manuscript> Manuscripts, IReadOnlyList<AuthorRecord> People)> ImportsAsked { get; } = [];
+
+    public string ImportCopiesFolder { get; set; } = "data/backups";
+
+    // What an import alone answers, for a test whose two saves end
+    // differently (LIBORCID: the works, then the author library); null for
+    // SaveAnswer.
+    public SaveOutcome? ImportAnswer { get; set; }
+
+    public Task<PaperRoute.ViewModels.ImportExport.ImportOutcome> ImportAsync(
+        IReadOnlyList<Manuscript> manuscripts,
+        PaperRoute.ViewModels.ManuscriptPage.LibraryChanges people,
+        CancellationToken cancel)
+    {
+        ImportsAsked.Add(([.. manuscripts], [.. people.Authors]));
+        if (IsReadOnly || IsWorking || manuscripts.Count == 0)
+        {
+            return Task.FromResult(PaperRoute.ViewModels.ImportExport.ImportOutcome.Refused);
+        }
+
+        SaveOutcome answer = ImportAnswer ?? SaveAnswer;
+        if (answer.Kind == SaveOutcomeKind.Saved)
+        {
+            Library.AddRange(manuscripts);
+            if (AuthorLibrary is { } authors)
+            {
+                people.ApplyTo(authors);
+                AuthorLibrary = authors;
+            }
+
+            RaiseChanged();
+        }
+
+        return Task.FromResult(new PaperRoute.ViewModels.ImportExport.ImportOutcome(answer, answer.Kind == SaveOutcomeKind.Refused ? string.Empty : ImportCopiesFolder));
+    }
 
     public void Dispose()
     {

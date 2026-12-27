@@ -12,7 +12,10 @@ script's lines, the text tree, and the judge: a tree as the change of #478
 should give passes every check, and trees as #478 found them on a real Mac
 (the Board's view of role "unknown", the shelf tabs as table rows, "Board" as
 plain text, a card with a list and "+0" inside, "Avalonia Application") each
-fail the check that holds them, for the reason given. It also reads as text
+fail the check that holds them, for the reason given. The application menu's
+keys are judged the same way: the menu the change should give passes, and
+the menu as a hands-on check of the Preview read it (Settings... with no key,
+Hide Others Option-Command-Q) fails, as a Quit changed would. It also reads as text
 the tree script, Read-TrialAccessibilityOnMac.ps1, build.yml and the
 checked-in tree of the headless tests: the ids the judge looks for are there,
 the script's waits fit inside its workflow step's limit, the step only
@@ -54,11 +57,27 @@ $cardTitle = 'Example: retrieval practice in an introductory statistics course'
 function E([int] $Depth, [string] $Role, [string] $Subrole = '', [string] $RoleDescription = '', [string] $Title = '', [string] $Value = '', [string] $Id = '', [string] $Selected = '') {
     "element`t$Depth`t$Role`t$Subrole`t$RoleDescription`t$Title`t$Title`t`t$Value`t$Selected`t$Id"
 }
+# An item of the application menu, "" for a separator, as macOS gives it.
+function M([string] $Name, [string] $Key = '', [string] $Modifiers = '0') {
+    "menuitem`t$product`t$Name`t$Key`t$Modifiers"
+}
 
-# The window as the change of #478 should give it on macOS.
+# The window as the change of #478 should give it on macOS, and the
+# application menu as AppMenu.cs should give it.
 function Get-GoodTree {
     @(
         "application`tPaperRoute.Desktop`t$product"
+        M 'About PaperRoute Tracker'
+        M ''
+        M 'Settings...' ',' '0'
+        M ''
+        M 'Services'
+        M ''
+        M 'Hide PaperRoute Tracker' 'H' '0'
+        M 'Hide Others' 'H' '2'
+        M 'Show All'
+        M ''
+        M 'Quit' 'Q' '0'
         E 0 'AXWindow' 'AXStandardWindow' 'standard window' 'PaperRoute Tracker - Example Library'
         E 1 'AXGroup' 'AXUnknown' 'group' 'WindowChrome' '' 'AvaloniaWindowChrome'
         E 1 'AXGroup' 'AXUnknown' 'group'
@@ -103,12 +122,13 @@ function Get-GoodTree {
     )
 }
 
-# The good tree with lines changed: each key is the id (or "application") of a
-# line to replace, each value its new line or lines ('' drops it).
+# The good tree with lines changed: each key is the id (or "application", or
+# "menu:" and a menu item's name) of a line to replace, each value its new
+# line or lines ('' drops it).
 function Get-Tree([hashtable] $Changes) {
     foreach ($line in Get-GoodTree) {
         $cells = $line -split "`t"
-        $id = if ($cells[0] -eq 'application') { 'application' } elseif ($cells[0] -eq 'element') { $cells[10] } else { '' }
+        $id = if ($cells[0] -eq 'application') { 'application' } elseif ($cells[0] -eq 'element') { $cells[10] } elseif ($cells[0] -eq 'menuitem' -and $cells[2]) { "menu:$($cells[2])" } else { '' }
         if ($id -and $Changes.ContainsKey($id)) { foreach ($new in @($Changes[$id])) { if ($new) { $new } } }
         else { $line }
     }
@@ -125,6 +145,12 @@ function Test-Fails($Tree, [string] $Like, [string] $Reason) {
     $check = Get-Check $Tree $Like
     if ($check.Passed) { return "it passed: $($check.Detail)" }
     if ($check.Detail -notmatch $Reason) { "it failed for another reason: $($check.Detail)" }
+}
+
+# The application menu's key checks of a tree, each as "passed" or "FAILED"
+# with its detail.
+function Get-MenuChecks($Tree) {
+    @(Test-ApplicationMenuKeys (ConvertFrom-AccessibilityTreeLines @($Tree)) | ForEach-Object { "$($_.Check): $(if ($_.Passed) { 'passed' } else { 'FAILED' }) ($($_.Detail))" })
 }
 
 # --- reading the script's lines
@@ -156,6 +182,19 @@ Test-Case 'text tree: indented by depth, with role, subrole, role description, t
     if ($text[-1] -ne '# 42 elements, read in 3.1 s') { $wrong += "last line: $($text[-1])" }
     $quoted = Format-AccessibilityElement ([pscustomobject]@{ Depth = 0; Role = 'AXStaticText'; Subrole = ''; RoleDescription = 'text'; Title = ''; Name = 'say "hi"'; Value = ''; Selected = '1'; Id = '' })
     if ($quoted -ne 'AXStaticText | roledesc="text" | title="" | name="say \"hi\"" | value="" | selected=1 | id=""') { $wrong += "quotes and selected: $quoted" }
+    $wrong -join '; '
+}
+Test-Case 'read: the application menu''s items, each with its menu, name, key and modifiers, the separators too, and in the text tree' {
+    $tree = ConvertFrom-AccessibilityTreeLines @(Get-GoodTree)
+    $wrong = @()
+    if ($tree.Menu.Count -ne 11) { $wrong += "$($tree.Menu.Count) menu items, not 11" }
+    $settings = @($tree.Menu | Where-Object Name -eq 'Settings...')
+    if ($settings.Count -ne 1 -or $settings[0].Menu -ne $product -or $settings[0].Key -ne ',' -or $settings[0].Modifiers -ne '0') { $wrong += "Settings...: $($settings | ConvertTo-Json -Compress)" }
+    $separators = @($tree.Menu | Where-Object { -not $_.Name }).Count
+    if ($separators -ne 4) { $wrong += "$separators separators, not the menu's 4" }
+    if ($tree.Unread.Count -ne 0) { $wrong += "not read: $($tree.Unread -join '; ')" }
+    $text = @(Format-AccessibilityTree $tree)
+    if ($text[3] -ne "menu item: `"$product`" > `"Settings...`" | key=`",`" | modifiers=`"0`"") { $wrong += "the text tree's Settings line: $($text[3])" }
     $wrong -join '; '
 }
 
@@ -243,6 +282,42 @@ Test-Case 'teeth: the whole window as #478 read it fails four checks and passes 
     if ($passed.Count -gt 0) { "passed: $($passed -join ', ')" }
 }
 
+# --- the application menu's keys
+Test-Case 'judge: the application menu the change should give passes its three key checks' {
+    $checks = @(Get-MenuChecks (Get-GoodTree))
+    $want = @(
+        "the application menu's Settings... is Command-Comma: passed ('Settings...' in '$product': key ',', modifiers '0'; wanted ',', '0')"
+        "the application menu's Hide Others is Option-Command-H: passed ('Hide Others' in '$product': key 'H', modifiers '2'; wanted 'H', '2')"
+        "the application menu's Quit is Command-Q: passed ('Quit' in '$product': key 'Q', modifiers '0'; wanted 'Q', '0')"
+    )
+    if (($checks -join "`n") -cne ($want -join "`n")) { $checks -join ' / ' }
+}
+Test-Case 'teeth: the menu as the Preview gave it (Settings... with no key, Hide Others Option-Command-Q) fails those two, and Quit passes' {
+    $checks = @(Get-MenuChecks (Get-Tree @{ 'menu:Settings...' = (M 'Settings...'); 'menu:Hide Others' = (M 'Hide Others' 'Q' '2') }))
+    $wrong = @()
+    if ($checks.Count -ne 3) { return "$($checks.Count) checks, not 3" }
+    if ($checks[0] -notmatch "^the application menu's Settings\.\.\. is Command-Comma: FAILED \('Settings\.\.\.' in '$product': key '', modifiers '0'") { $wrong += $checks[0] }
+    if ($checks[1] -notmatch "^the application menu's Hide Others is Option-Command-H: FAILED \('Hide Others' in '$product': key 'Q', modifiers '2'") { $wrong += $checks[1] }
+    if ($checks[2] -notmatch "^the application menu's Quit is Command-Q: passed") { $wrong += $checks[2] }
+    $wrong -join ' / '
+}
+Test-Case 'teeth: a Quit with another key, with none, or gone fails the Quit check' {
+    $other = @(Get-MenuChecks (Get-Tree @{ 'menu:Quit' = (M 'Quit' 'Q' '2') }))[2]
+    $none = @(Get-MenuChecks (Get-Tree @{ 'menu:Quit' = (M 'Quit') }))[2]
+    $gone = @(Get-MenuChecks (Get-Tree @{ 'menu:Quit' = '' }))[2]
+    $wrong = @()
+    if ($other -notmatch "Quit is Command-Q: FAILED .*key 'Q', modifiers '2'") { $wrong += $other }
+    if ($none -notmatch "Quit is Command-Q: FAILED .*key '', modifiers '0'") { $wrong += $none }
+    if ($gone -notmatch "Quit is Command-Q: FAILED \(no item 'Quit' among the 10 items of '$product'\)") { $wrong += $gone }
+    $wrong -join ' / '
+}
+Test-Case 'teeth: no application menu read fails all three, giving the reason' {
+    $lines = @(Get-GoodTree | Where-Object { $_ -notmatch '^menuitem\t' }) + "error`tthe application menu: Can't get object."
+    $checks = @(Get-MenuChecks $lines)
+    $failed = @($checks | Where-Object { $_ -match ": FAILED \(no application menu was read: the application menu: Can't get object\.\)$" })
+    if ($checks.Count -ne 3 -or $failed.Count -ne 3) { $checks -join ' / ' }
+}
+
 # --- the product's name, read from the core
 Test-Case 'product name: read from ProductInfo.vb, and a file without it is refused' {
     $name = Get-ProductName $repoRoot
@@ -272,7 +347,12 @@ Test-Case 'tree script: the lines that make the tree are there' {
         "try { id = el.attributes.byName('AXIdentifier').value(); } catch (e) { }",
         "out.push(['element', depth, q.role, q.subrole, q.roleDescription, q.title, q.name, q.accessibilityDescription, q.value, selected, id].map(clean).join('\t'));",
         "try { kids = el.uiElements(); } catch (e) { }",
-        "out.push(['end', count, ((Date.now() - t0) / 1000).toFixed(1)].join('\t'));"
+        "out.push(['end', count, ((Date.now() - t0) / 1000).toFixed(1)].join('\t'));",
+        "var menuName = bar[1].name(), items = bar[1].menus[0].menuItems();",
+        "try { key = items[m].attributes.byName('AXMenuItemCmdChar').value(); } catch (e) { }",
+        "try { modifiers = items[m].attributes.byName('AXMenuItemCmdModifiers').value(); } catch (e) { }",
+        "out.push(['menuitem', menuName, itemName, key, modifiers].map(clean).join('\t'));",
+        "} catch (e) { out.push('error\tthe application menu: ' + clean(e.message)); }"
     )
 }
 Test-Case 'tree script: its arguments are the script, the process and the depth, for JavaScript' {
@@ -293,12 +373,13 @@ function Get-Number([string] $Name) {
     if (-not $match.Success) { throw "Read-TrialAccessibilityOnMac.ps1 sets no `$$Name" }
     [int] $match.Groups[1].Value
 }
-Test-Case 'CI script: it uses the judge, writes the tree and the checks, and fails when a check fails' {
+Test-Case 'CI script: it uses both judges, writes the tree and the checks, and fails when a check fails' {
     Test-ScriptLines $read @(
         ". (Join-Path `$PSScriptRoot 'MacAccessibilityTree.ps1')",
         "`$read = Invoke-EvidenceTool 'osascript' (Get-AccessibilityTreeArguments `$treeScript `$trial.Id) -TimeoutSeconds `$TreeReadLimit",
         "Format-AccessibilityTree `$tree | Set-Content -LiteralPath `$treeFile -Encoding utf8NoBOM",
         "`$checks = @(Test-BoardAccessibility `$tree `$productName)",
+        "`$checks += @(Test-ApplicationMenuKeys `$tree)",
         'if (-not $check.Passed) { $failures.Add("check failed: $($check.Check)") }',
         "if (`$null -eq `$tree -or `$tree.Elements.Count -eq 0) { throw 'the accessibility tree could not be read' }",
         'exit 1'

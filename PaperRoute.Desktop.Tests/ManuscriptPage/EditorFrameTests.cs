@@ -146,7 +146,7 @@ public sealed class EditorFrameTests : StorageCheckedTests
         Assert.IsTrue(page.Frame.HasUnsavedWork, "After a failed save the page counts as saved.");
         Assert.IsTrue(page.Frame.ShowsSaveBar);
         Assert.AreEqual(ManuscriptEditorViewModel.SaveFailedHint, page.Frame.SaveBarHint);
-        CollectionAssert.AreEqual(new[] { DiskFull }, page.Notices.Notices, "The failure's message was not given.");
+        CollectionAssert.AreEqual(new[] { PaperRoute.ViewModels.Shell.LibrarySaveReport.CouldNotSave(DiskFull) }, page.Notices.Notices, "The failure's line was not given.");
         Assert.AreEqual("A Study of Tests", page.Frame.Header!.Title, "The header shows what failed to save.");
         Assert.IsFalse(page.Frame.Copy.IsFrozen, "The working copy stayed frozen.");
         Assert.IsFalse(page.Frame.IsSaving);

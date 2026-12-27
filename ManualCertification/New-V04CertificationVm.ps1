@@ -44,7 +44,7 @@ if ($SourceVmId -eq [guid]::Empty -or $CleanSnapshotId -eq [guid]::Empty) {
 }
 $repositoryRoot = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $artifactRoot = [IO.Path]::Combine($repositoryRoot, 'artifacts')
-$vmBaseDirectory = [IO.Path]::Combine($repositoryRoot, 'PaperRoute.Tests', 'TestResults', 'VirtualMachines')
+$vmBaseDirectory = [IO.Path]::Combine($repositoryRoot, 'TestResults', 'VirtualMachines')
 $vmDirectory = [IO.Path]::Combine($vmBaseDirectory, $VmName)
 $outputDirectory = [IO.Path]::Combine($vmDirectory, 'CertificationOutput')
 $minimumFreeBytes = 20GB # Conservative working headroom; linked disks can grow further.

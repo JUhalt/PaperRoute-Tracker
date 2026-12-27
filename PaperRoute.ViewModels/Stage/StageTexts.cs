@@ -6,6 +6,8 @@ namespace PaperRoute.ViewModels.Stage;
 // line.
 public sealed record StageTexts
 {
+    private readonly string? _backName;
+
     public StageTexts(string title, string runLabel, string stopped, string stoppedEarly, string nothingFound, Func<int, string> applyLabel, string backLabel)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
@@ -45,4 +47,28 @@ public sealed record StageTexts
 
     // Back's label: "Back", or "Draft Again", "Read Again", "Try Again".
     public string BackLabel { get; }
+
+    // Back's name for a screen reader, where its label is short: "Read the
+    // instructions again" for "Read Again" (ASSISTBASE); else the label.
+    public string BackName
+    {
+        get => _backName ?? BackLabel;
+        init => _backName = value;
+    }
+
+    // What the panel does, above its input, as today's window said it; empty
+    // for none.
+    public string Lead { get; init; } = string.Empty;
+
+    // The line above a review that has rows ("Uncheck anything you do not
+    // want..."); empty for none.
+    public string ReviewLead { get; init; } = string.Empty;
+
+    // The close button's label, today's window's: "Close" or "Cancel".
+    public string CloseLabel { get; init; } = StageViewModel.CloseText;
+
+    // The review list's label and its name for a screen reader, today's
+    // window's (design 6.3): "Changes to make" unless the adapter names
+    // another, as Update from OpenAlex names "Works found" (#433, CITATIONS).
+    public string ReviewListName { get; init; } = StageViewModel.ReviewListName;
 }

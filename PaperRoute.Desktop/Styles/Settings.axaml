@@ -1,0 +1,312 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- The rules of the Settings page (#435) alone. The shared families (Button, Card, Pill, Chip, Tabs, Inputs; page-title) come first; brushes only as DynamicResource tokens. -->
+
+  <!-- The strip sits on the hairline of the page's tabs; each tab's content starts a step below it. -->
+  <Style Selector="TabControl.settings-tabs">
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="ScrollViewer.settings-scroller">
+    <Setter Property="Margin" Value="0,12,0,0" />
+    <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+  </Style>
+
+  <!-- A tab's cards, one under the other, as today's group boxes stood (SettingsForm.vb:219-305), at most as wide as today's window. -->
+  <Style Selector="StackPanel.settings-tab">
+    <!-- The scroll bar's room, which a narrow window's cards would reach under. -->
+    <Setter Property="Margin" Value="0,0,16,0" />
+    <Setter Property="MaxWidth" Value="760" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Spacing" Value="10" />
+  </Style>
+  <Style Selector="Border.settings-card">
+    <Setter Property="MinWidth" Value="640" />
+  </Style>
+
+  <!-- A row: the words, the box and the unit, as AddSettingRow's grid (:1756-1793). -->
+  <Style Selector="Grid.settings-row">
+    <Setter Property="Margin" Value="0,3" />
+  </Style>
+  <Style Selector="TextBlock.settings-label">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,0,8,0" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.settings-suffix">
+    <Setter Property="Margin" Value="8,0,0,0" />
+  </Style>
+  <!-- The box's own text box takes its text colour from the box (Fluent's template), so the box carries the token. -->
+  <Style Selector="NumericUpDown.settings-number">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="MinHeight" Value="{DynamicResource ControlMinHeight}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ComboBox.settings-channel">
+    <Setter Property="MinWidth" Value="190" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- A value Save refuses, named beside its box. -->
+  <Style Selector="TextBlock.settings-problem">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="12,0,0,0" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <!-- Today's grey help lines (SystemColors.GrayText). -->
+  <Style Selector="TextBlock.settings-help">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,6,0,0" />
+  </Style>
+
+  <!-- == Backup Library... and Restore Backup... (#435, build 20) == -->
+  <!-- The two buttons side by side at the line's right, as About's Show is, Backup first, as 1.0.x's Settings menu listed them. -->
+  <Style Selector="StackPanel.settings-keepitsafe">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="10" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- The radio buttons and check boxes: the page's text in its own ink, in every state. -->
+  <Style Selector="RadioButton.settings-choice, CheckBox.settings-choice">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Margin" Value="0,2" />
+  </Style>
+  <Style Selector="RadioButton.settings-choice:checked, CheckBox.settings-choice:checked, RadioButton.settings-choice:unchecked, CheckBox.settings-choice:unchecked">
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+
+  <!-- Under a contrast theme a check box's frame is the window text, as Contrast.axaml outlines a control: Fluent's checked frame, the highlight colour, is under 3:1 on the card in some contrast themes (R9). -->
+  <Style Selector=":is(TopLevel).contrast CheckBox.settings-choice /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.settings-choice:checked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.settings-choice:unchecked /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.settings-choice:pointerover /template/ Border#NormalRectangle, :is(TopLevel).contrast CheckBox.settings-choice:checked:pointerover /template/ Border#NormalRectangle">
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+
+  <!-- Save and Cancel, at the right under the tabs; Save last, as today's (FlowDirection.RightToLeft, :311-342). -->
+  <Style Selector="StackPanel.settings-buttons">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Spacing" Value="10" />
+    <Setter Property="Margin" Value="0,10,0,0" />
+  </Style>
+  <Style Selector="StackPanel.settings-buttons > Button">
+    <Setter Property="MinWidth" Value="95" />
+  </Style>
+
+  <!-- == About and Diagnostics (#435, build 20, ABOUTDIAG) == -->
+  <!-- One card, two sections; each a line (its title, what it holds, Show) over today's window's content, shown when opened. -->
+  <Style Selector="StackPanel.about-sections">
+    <Setter Property="Spacing" Value="10" />
+  </Style>
+  <Style Selector="TextBlock.about-title">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.about-summary">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,2,12,0" />
+  </Style>
+  <Style Selector="Button.about-toggle">
+    <Setter Property="MinWidth" Value="72" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.about-body">
+    <Setter Property="Spacing" Value="6" />
+    <Setter Property="Margin" Value="0,10,0,0" />
+  </Style>
+  <!-- Today's name in the accent, large and bold (AboutForm.vb:79-85). -->
+  <Style Selector="TextBlock.about-product">
+    <Setter Property="FontSize" Value="{DynamicResource PageTitleFontSize}" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="TextBlock.about-text">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="TextBlock.about-secondary">
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.about-version">
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="StackPanel.about-actions">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="12" />
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+  <!-- What the last Copy, Save or Open Data Folder did (today's message boxes). -->
+  <Style Selector="TextBlock.about-note">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- Today's report box: read-only, no wrapping, scrolling both ways, about as tall as today's window left it, in today's monospace (the technical font), so its columns line up. -->
+  <Style Selector="TextBox.diagnostics-report">
+    <Setter Property="Height" Value="260" />
+    <Setter Property="FontFamily" Value="{DynamicResource TechnicalFontFamily}" />
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+  </Style>
+  <Style Selector="StackPanel.diagnostics-buttons">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Spacing" Value="10" />
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+
+  <!-- == Online services and AI assistant (#435, build 20, SETTINGSONLINE) == -->
+  <!-- Each tab is one of today's cards (SettingsForm.vb:744-1160), over it the line that says why nothing changed here is saved. -->
+  <Style Selector="StackPanel.settings-tab-part">
+    <Setter Property="Spacing" Value="10" />
+  </Style>
+  <Style Selector="TextBlock.settings-why-not">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <!-- Settings that could not be read: today's warning line on the Online services card (:798-808), over the tabs. -->
+  <Style Selector="TextBlock.settings-unreadable">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <Style Selector="TextBlock.settings-intro">
+    <Setter Property="Margin" Value="0,0,0,8" />
+  </Style>
+  <!-- Today's bold lines: Work offline, Turn on the AI assistant, OpenAlex key. -->
+  <Style Selector="CheckBox.settings-strong">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.settings-strong">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.settings-part-title">
+    <Setter Property="Margin" Value="0,14,0,4" />
+  </Style>
+  <!-- A line under a check box or a name, set in under its words as today's (Padding 22, :822). -->
+  <Style Selector="TextBlock.settings-under-choice">
+    <Setter Property="Margin" Value="28,0,0,4" />
+  </Style>
+  <!-- A choice that is off is quieter, as today's greyed controls were. -->
+  <Style Selector="CheckBox.settings-choice:disabled, RadioButton.settings-choice:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+  <Style Selector="CheckBox.settings-choice:disabled /template/ ContentPresenter#PART_ContentPresenter, RadioButton.settings-choice:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+
+  <!-- The services, one row each: the switch with the name, the button that opens what it contacts, sends and when, and the assistant's state. -->
+  <Style Selector="ItemsControl.online-services">
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
+  <Style Selector="TextBlock.online-service-name">
+    <Setter Property="Margin" Value="28,8,8,8" />
+  </Style>
+  <Style Selector="Button.online-service-toggle">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.online-service-state">
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- A key's row: whether a key is added, then Add or Replace, then Remove (KeyRow, :1692-1740). -->
+  <Style Selector="StackPanel.key-row">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="10" />
+  </Style>
+  <Style Selector="TextBlock.key-status">
+    <Setter Property="MinWidth" Value="90" />
+  </Style>
+  <!-- Today's Add Key window as a panel under the row: a frame of its own inside the card. -->
+  <Style Selector="Border.key-panel">
+    <Setter Property="Margin" Value="0,8,0,4" />
+    <Setter Property="Padding" Value="12,10" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlRadius}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="MaxWidth" Value="540" />
+  </Style>
+  <Style Selector="StackPanel.key-panel-body">
+    <Setter Property="Spacing" Value="6" />
+  </Style>
+  <Style Selector="TextBlock.key-panel-title">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.key-panel-text">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="CheckBox.key-show">
+    <Setter Property="Margin" Value="10,0,0,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.key-hint">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="StackPanel.key-buttons">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="10" />
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+
+  <!-- AI assistant: each service's fields set in under its radio button (Padding 22, :1011-1093); a label of the service not in use is quieter. -->
+  <Style Selector="RadioButton.assistant-provider">
+    <Setter Property="Margin" Value="0,10,0,2" />
+  </Style>
+  <Style Selector="StackPanel.assistant-section">
+    <Setter Property="Margin" Value="28,0,0,0" />
+  </Style>
+  <Style Selector="TextBlock.settings-label.inactive">
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.assistant-key-label">
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="0,7,8,0" />
+  </Style>
+  <Style Selector="ComboBox.assistant-models">
+    <Setter Property="Margin" Value="8,0,0,0" />
+    <Setter Property="MinWidth" Value="190" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.assistant-link">
+    <Setter Property="Margin" Value="0,4,0,0" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="TextBlock.assistant-check">
+    <Setter Property="Margin" Value="0,0,0,2" />
+  </Style>
+  <Style Selector="StackPanel.assistant-actions">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="10" />
+    <Setter Property="Margin" Value="0,14,0,0" />
+  </Style>
+  <!-- What Test Connection found (:1108-1120), in the warning ink when it is one, as the address's problem is (:1273-1278). -->
+  <Style Selector="TextBlock.assistant-result">
+    <Setter Property="FontSize" Value="{DynamicResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,6,0,0" />
+  </Style>
+  <Style Selector="TextBlock.assistant-result.warning, TextBlock.assistant-check.warning">
+    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+  </Style>
+
+</Styles>

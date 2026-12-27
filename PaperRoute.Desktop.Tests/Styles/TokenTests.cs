@@ -187,6 +187,7 @@ public sealed partial class TokenTests
         ("LinkFocusRadius", "4"),
         ("RailItemRadius", "7"),
         ("PillIconRadius", "7"),
+        ("ControlEndRadius", "0,7,7,0"),
         ("SpaceXs", "4"),
         ("SpaceSm", "8"),
         ("SpaceMd", "12"),
@@ -210,6 +211,7 @@ public sealed partial class TokenTests
         ("CardTitleLineHeight", "18"),
         ("CardTitleHeight", "36"),
         ("ControlContentThemeFontSize", "13"),
+        ("TechnicalFontFamily", "Consolas, Menlo, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace"),
         ("HoverDuration", "0:0:0.1"),
     ];
 

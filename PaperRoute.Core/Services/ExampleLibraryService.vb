@@ -47,7 +47,9 @@ Namespace Services
         End Sub
 
 
-        Friend Shared Function OnlineArguments(online As OnlineServicesSettings) As List(Of String)
+        ' The arguments that carry those choices; the interface builds its own
+        ' launch with them.
+        Public Shared Function OnlineArguments(online As OnlineServicesSettings) As List(Of String)
             Dim result As New List(Of String)()
             If online Is Nothing Then Return result
             If online.WorkOffline Then result.Add(WorkOfflineArgument)
@@ -57,7 +59,8 @@ Namespace Services
         End Function
 
 
-        Friend Shared Function OnlineSettingsFrom(args As String()) As OnlineServicesSettings
+        ' And back, in the new process.
+        Public Shared Function OnlineSettingsFrom(args As String()) As OnlineServicesSettings
             Dim settings As New OnlineServicesSettings()
             For Each item As String In If(args, Array.Empty(Of String)())
                 If String.Equals(item, WorkOfflineArgument, StringComparison.OrdinalIgnoreCase) Then settings.WorkOffline = True
@@ -76,8 +79,9 @@ Namespace Services
 
 
         ' Must run before any storage root is resolved: every PaperRoute
-        ' folder, settings included, then lives in the session folder.
-        Friend Shared Sub StartSession()
+        ' folder, settings included, then lives in the session folder. The
+        ' interface's start-up calls it.
+        Public Shared Sub StartSession()
             Dim root As String = Path.Combine(Path.GetTempPath(), "PaperRoute-Example-" & Guid.NewGuid().ToString("N"))
             StorageEnvironment.ConfigureIsolatedSessionRoot(root)
             _sessionRoot = root
@@ -85,8 +89,9 @@ Namespace Services
 
 
         ' Writes the example, and the Online services choices it was opened
-        ' with, into the session's fresh storage.
-        Friend Shared Sub Seed(today As DateTime, Optional online As OnlineServicesSettings = Nothing)
+        ' with, into the session's fresh storage, and nowhere else: it throws
+        ' when no session was started. The interface's start-up calls it.
+        Public Shared Sub Seed(today As DateTime, Optional online As OnlineServicesSettings = Nothing)
             If Not IsActive Then Throw New InvalidOperationException("The example library is written only into its own session.")
             Dim example = Create(today)
             Dim authors As New AuthorLibraryRepository()
@@ -100,7 +105,8 @@ Namespace Services
         End Sub
 
 
-        Friend Shared Sub EndSession()
+        ' Deletes the session's folder as the app closes.
+        Public Shared Sub EndSession()
             If _sessionRoot Is Nothing Then Return
             Try
                 If Directory.Exists(_sessionRoot) Then Directory.Delete(_sessionRoot, True)

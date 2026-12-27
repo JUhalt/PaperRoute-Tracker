@@ -17,14 +17,15 @@ public enum ManuscriptSaveOutcome
 // design, 2.2): Saved, Refused, or Failed with the message to show and
 // whether the author file was written before the failure (2.5, session step
 // 6), so the page's own records are on disk and the next save has none to
-// add.
+// add. A save that went through may carry a warning (2.5 session step 5).
 public sealed record ManuscriptSaveResult
 {
-    private ManuscriptSaveResult(ManuscriptSaveOutcome outcome, string message, bool authorLibraryWritten)
+    private ManuscriptSaveResult(ManuscriptSaveOutcome outcome, string message, bool authorLibraryWritten, string warning = "")
     {
         Outcome = outcome;
         Message = message;
         AuthorLibraryWritten = authorLibraryWritten;
+        Warning = warning;
     }
 
     public static ManuscriptSaveResult Saved { get; } = new(ManuscriptSaveOutcome.Saved, string.Empty, authorLibraryWritten: false);
@@ -37,6 +38,18 @@ public sealed record ManuscriptSaveResult
     public string Message { get; }
 
     public bool AuthorLibraryWritten { get; }
+
+    // Empty unless Saved with the repository's warning (LastSaveWarning): the
+    // library was written, but a file in use kept a managed folder in place.
+    // It goes after "Saved locally - h:mm tt" in the notice (2.5 step 5;
+    // today Form1.vb:1623-1639); the next save tries the folder again.
+    public string Warning { get; }
+
+    // Saved, with the save's warning when it has one.
+    public static ManuscriptSaveResult SavedWith(string? warning) =>
+        string.IsNullOrWhiteSpace(warning)
+            ? Saved
+            : new(ManuscriptSaveOutcome.Saved, string.Empty, authorLibraryWritten: false, warning);
 
     public static ManuscriptSaveResult Failed(string message, bool authorLibraryWritten)
     {

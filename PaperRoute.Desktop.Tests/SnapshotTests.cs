@@ -122,16 +122,17 @@ public sealed class SnapshotTests : StorageCheckedTests
     {
         string probe = "trial-refusal-probe-" + Guid.NewGuid().ToString("N");
 
-        // A system that reports no Documents folder (a Linux CI runner) has no
-        // default managed-library folder to refuse, as in DefaultStorageRoots.
+        // Each parent asked for without the check that it exists, as
+        // DefaultStorageRoots asks (#413): a runner whose Documents folder is
+        // not made yet still has the default managed-library folder refused.
         var sources = new List<string>();
-        string localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
         if (!string.IsNullOrEmpty(localData))
         {
             sources.Add(Path.Combine(localData, "PaperRoute", probe));
         }
 
-        string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify);
         if (!string.IsNullOrEmpty(documents))
         {
             sources.Add(Path.Combine(documents, "PaperRoute Library", probe));
@@ -156,17 +157,13 @@ public sealed class SnapshotTests : StorageCheckedTests
         }
     }
 
-    // "--snapshot" (the real profile, d1 step 14) is not built; "--today"
-    // without "--snapshot-from" is refused (d1 1.3 Modes). Neither opens anything.
+    // "--today" without "--snapshot-from" is refused (d1 1.3 Modes), and opens
+    // nothing. ("--snapshot", the real profile's snapshot of d1 step 14, is
+    // gone: a plain start opens the real profile itself, build 6 W1a.)
     [TestMethod]
-    public void TheRealProfileModeAndALoneTodayAreRefused()
+    public void ALoneTodayIsRefused()
     {
         string[] sessionsBefore = TrialSessionFolders();
-
-        SessionStartupProcessTests.SelfCheckRun snapshot = SessionStartupProcessTests.RunTrial("--snapshot", "--self-check");
-        Assert.AreEqual(2, snapshot.ExitCode, snapshot.Describe());
-        StringAssert.Contains(snapshot.Errors, "\"--snapshot\" (a copy of your own PaperRoute library) is not part of this trial build.", snapshot.Describe());
-        Assert.IsEmpty(snapshot.Lines, snapshot.Describe());
 
         SessionStartupProcessTests.SelfCheckRun today = SessionStartupProcessTests.RunTrial("--today", "2026-10-16", "--self-check");
         Assert.AreEqual(2, today.ExitCode, today.Describe());
@@ -343,11 +340,12 @@ public sealed class SnapshotTests : StorageCheckedTests
         CollectionAssert.AreEqual(before, SourceState(profile), "Nothing in the refused folder changed.");
 
         // The default roots: the data folder under the local data folder and
-        // the managed library under Documents, each only when the system
-        // reports that parent (a Linux CI runner reports no Documents folder).
+        // the managed library under Documents, each parent asked for without
+        // the check that it exists (#413), so a runner whose Documents folder
+        // is not made yet has that root refused too.
         IReadOnlyList<string> defaults = ReadOnlySnapshot.DefaultStorageRoots();
-        string localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        string localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+        string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify);
         var expected = new List<string>();
         if (!string.IsNullOrEmpty(localData))
         {
@@ -401,7 +399,6 @@ public sealed class SnapshotTests : StorageCheckedTests
         Assert.IsTrue(check.SelfCheck);
         Assert.IsNull(check.SnapshotFrom);
 
-        AssertRefused(["--snapshot"], "\"--snapshot\" (a copy of your own PaperRoute library) is not part of this trial build.");
         AssertRefused(["--today", "2026-10-16"], "\"--today\" is accepted only with \"--snapshot-from\".");
         AssertRefused(["--snapshot-from"], "\"--snapshot-from\" needs the folder of a library after it.");
         AssertRefused(["--snapshot-from", "--self-check"], "\"--snapshot-from\" needs the folder of a library after it.");

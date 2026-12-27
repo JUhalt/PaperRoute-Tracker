@@ -2,6 +2,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PaperRoute.Desktop.Styles;
@@ -74,6 +77,46 @@ public sealed class EasingTests
 
         Assert.IsTrue(File.Exists(outcome), "The picture was refused: " + outcome);
         Assert.IsTrue(hovered, "Once waited steady, the face does not hold the hovered token's brush.");
+    }
+
+    // The pointer rests over a button that something covers, as a menu or a
+    // panel does, and the cover goes: the button is found under the pointer
+    // only when a frame is drawn, and its hover eases from there. The wait
+    // draws that frame itself, so the picture, whose own frames come after
+    // it, starts no easing.
+    [TestMethod]
+    public void AHoverFoundOnlyWhenAFrameIsDrawnIsWaitedFor()
+    {
+        (bool before, bool after) = Headless.Run(() =>
+        {
+            ThemeCase.Light.Apply(Application.Current!);
+            var button = new Button { Content = "+ Add Manuscript", Classes = { "primary" } };
+            var cover = new Border { Background = Brushes.White };
+            var window = new Window { Width = 300, Height = 120, Content = new Panel { Children = { button, cover } } };
+            window.Show();
+            try
+            {
+                Dispatcher.UIThread.RunJobs();
+                Point centre = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)
+                    ?? throw new AssertFailedException("The button has no place in the window.");
+                window.MouseMove(centre, RawInputModifiers.None);
+                Easing.WaitUntilSteady(window);
+                bool covered = button.IsPointerOver;
+                cover.IsVisible = false;
+
+                Easing.WaitUntilSteady(window);
+
+                Pictures.Save(window, "easing-uncovered-button-light", TestContext);
+                return (covered, button.IsPointerOver);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.IsFalse(before, "The cover did not hide the button from the pointer, so this run tests nothing.");
+        Assert.IsTrue(after, "The button was not found under the pointer, so this run tests nothing.");
     }
 
     // Shows a primary button, hovers it, runs the step, and saves the

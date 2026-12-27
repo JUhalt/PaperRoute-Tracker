@@ -1,6 +1,6 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PaperRoute.ViewModels.Keys;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
 
@@ -13,11 +13,12 @@ namespace PaperRoute.ViewModels.Board;
 // today become LibraryChanged and the filter changes here.
 //
 // The cards' commands (step 9) are here, as d1 3.3 lists them: opening a card
-// and viewing its route give the trial's notices (d1 1.2), and the tag strip
-// puts a card's first tag in the search. View in Deadlines and the welcome's
-// two page links open their pages (shell design B6b); the welcome's other
-// buttons and links give the trial's notices. A shelf
-// is realized (its cards made by the view) when it is first shown (d1 4.4).
+// opens its manuscript and View route opens it at its Route section (shell
+// design B10), and the tag strip puts a card's first tag in the search. View
+// in Deadlines and the welcome's page links open their pages (shell
+// design B6b); its Read the Quick Start opens the Help panel (#435).
+// A shelf is realized (its cards made by the view) when it is first
+// shown (d1 4.4).
 // It is a page (shell design 2.3): titled, kept, and never refusing a leave.
 public sealed partial class BoardViewModel : ObservableObject, IPage
 {
@@ -96,6 +97,21 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
     [ObservableProperty]
     private int _deadlinesDueCount;
 
+    // What the last chip press, search or stage filter did, for a screen
+    // reader, which said nothing of it (#442): "Filter applied: 1 revision due
+    // soon. Pipeline 1 of 5, Published 0 of 1, File Drawer 0 of 1." The view
+    // tells it once, as it changes. Empty after a render for any other reason,
+    // so the next press is a change again, whatever it says.
+    [ObservableProperty]
+    private string _filterAnnouncement = string.Empty;
+
+    // A chip was pressed and no render has shown it yet: a render held while
+    // the library works is the one after (Render).
+    private bool _chipPressed;
+
+    // The search and the stage the last render showed.
+    private (string Query, PaperStage? Stage)? _searchShown;
+
     // Renders so far; tests read it.
     [ObservableProperty]
     private int _renderCount;
@@ -132,12 +148,14 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
         SelectedShelf.IsRealized = true;
 
         _session.LibraryChanged += OnLibraryChanged;
+
+        // Library work began or ended: the Board's commands that write are
+        // told (WriteStateChanged), each build's in its own part.
+        _session.StateChanged += (_, _) => WriteStateChanged();
     }
 
-    // Opening a card and viewing its route (d1 1.2), with the card's title.
-    public const string OpenNoticeFormat = "Opening a manuscript is not part of the trial: {0}.";
-
-    public const string RouteNoticeFormat = "Viewing the route is not part of the trial: {0}.";
+    // The manuscript page's section View route opens (shell design B10).
+    public const string RouteSection = "Route";
 
     // Raised when a card is opened (its body, its title, Enter or bare Space
     // on the title); today the manuscript page opens (Form1.vb:3352-3372).
@@ -150,7 +168,27 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
 
     public void RequestSearchFocus() => SearchFocusRequested?.Invoke(this, EventArgs.Empty);
 
-    // The end of every notice a control the trial leaves out gives.
+    // The names of the shortcuts the Board's texts give (macOS design MC4a):
+    // the shell's, which sets them before the window shows; the PC's names
+    // until then.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SearchName), nameof(ViewDeadlinesToolTip), nameof(ViewDeadlinesHelp))]
+    private ShortcutNames _shortcutNames = ShortcutNames.Pc;
+
+    // The search box's tooltip and name, "Search the board (Ctrl+F)" as today.
+    public string SearchName => "Search the board (" + ShortcutNames.Search + ")";
+
+    // View in Deadlines' tooltip and description, naming Deadlines' digit
+    // as today: "Open Deadlines (Ctrl+4)", "Opens the Deadlines page (Ctrl+4)."
+    public string ViewDeadlinesToolTip => "Open Deadlines (" + ShortcutNames.Page(DeadlinesDigit) + ")";
+
+    public string ViewDeadlinesHelp => "Opens the Deadlines page (" + ShortcutNames.Page(DeadlinesDigit) + ").";
+
+    // Deadlines' digit in the page catalog (PageCatalog.Standard).
+    private const int DeadlinesDigit = 4;
+
+    // The end of the notice a control the trial leaves out gives: now only
+    // the example link with no relauncher (OpenExample), which the app always gives.
     public const string NotInTrialSuffix = " is not part of the trial.";
 
     // The seven sort texts (Form1.vb:546-552).
@@ -160,9 +198,10 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
     // shell is made, and then a notice is dropped.
     public IInteractions? Interactions { get; set; }
 
-    // The one way to switch pages (shell design 2.2), which View in Deadlines
-    // and the welcome's page links take. Null until the shell is made, and
-    // then a link does nothing.
+    // The one way to switch pages (shell design 2.2), which a card, View
+    // route, View in Deadlines and the welcome's page links take. Null until
+    // the shell is made, and then they move nothing (a card still raises
+    // OpenRequested).
     public INavigator? Navigator { get; set; }
 
     // The page host's name while the Board is shown.
@@ -289,7 +328,29 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
         ManuscriptCount = library.Count;
         DeadlinesDueCount = DeadlineService.CountDueNow(all, today);
         RenderCount++;
+        FilingRendered();
+        bool searched = _searchShown is { } last && last != (query, stage);
+        _searchShown = (query, stage);
+        FilterAnnouncement = _chipPressed ? DescribeChipPress() : searched ? DescribeSearch() : string.Empty;
+        _chipPressed = false;
     }
+
+    // The chip pressed, or that its filter is off, and each shelf's count as
+    // its tab now shows it.
+    private string DescribeChipPress()
+    {
+        ChipViewModel? active = Chips.FirstOrDefault(chip => chip.Filter == ActiveFilter);
+        return (active is null ? "Filter cleared. " : "Filter applied: " + active.Text + ". ") + DescribeCounts();
+    }
+
+    // What a search or a stage left: the line the shelf shows when that is
+    // nothing, and each shelf's count.
+    private string DescribeSearch() =>
+        (_searchShown is { Query.Length: 0, Stage: null } && ActiveFilter == AttentionFilter.None ? "Filter cleared. "
+            : SelectedShelf.EmptyMessage is { } none ? none + " " : string.Empty) + DescribeCounts();
+
+    private string DescribeCounts() =>
+        string.Join(", ", Shelves.Select(shelf => shelf.TabName + " " + shelf.TabCount)) + ".";
 
     // The attention snapshot this render made for a record.
     internal ManuscriptAttentionSnapshot SnapshotOf(Manuscript manuscript) =>
@@ -311,6 +372,7 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
         }
 
         ActiveFilter = ActiveFilter == chip.Filter ? AttentionFilter.None : chip.Filter;
+        _chipPressed = true;
         Render();
     }
 
@@ -342,6 +404,8 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
 
     // The welcome's links to a page (Form1.Welcome.vb:104-107, 241-243):
     // Import Existing Work opens Import & Export, ORCID works the Library.
+    // The BibTeX or RIS and Spreadsheet chips start today's imports
+    // (:126-127) on Import & Export (ImportBibliography, ImportSpreadsheet).
     [RelayCommand]
     private async Task OpenPageAsync(PageKey? page)
     {
@@ -351,9 +415,23 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
         }
     }
 
-    // A card opened (d1 1.2): OpenRequested, and the notice. Nothing else.
+    // == The welcome's ORCID works (#430, build 15, LIBORCID) ==
+    // Today's OpenOrcidWorks (Form1.Welcome.vb:241-250): the Library on its
+    // Authors & Affiliations view, with the line that says what to do there.
     [RelayCommand]
-    private void OpenCard(CardViewModel? card)
+    private async Task OpenOrcidWorksAsync()
+    {
+        if (Navigator is { } navigator)
+        {
+            await navigator.GoAsync(Library.LibraryViewModel.OrcidWorksRequest);
+        }
+    }
+
+    // A card opened: OpenRequested, then its manuscript's page (today's
+    // OpenManuscript, Form1.ManuscriptPage.vb:96-127; shell design B10),
+    // through the navigator as every page is.
+    [RelayCommand]
+    private async Task OpenCardAsync(CardViewModel? card)
     {
         if (card is null)
         {
@@ -361,16 +439,20 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
         }
 
         OpenRequested?.Invoke(this, card);
-        Interactions?.Notice(string.Format(CultureInfo.CurrentCulture, OpenNoticeFormat, card.Title));
+        if (Navigator is { } navigator)
+        {
+            await navigator.GoAsync(new PageRequest(PageKey.Manuscript, card.Id));
+        }
     }
 
-    // "View route →" (d1 1.2): the notice only.
+    // "View route →": the card's manuscript at its Route section (shell
+    // design B10). Not an open: OpenRequested is not raised.
     [RelayCommand]
-    private void ViewRoute(CardViewModel? card)
+    private async Task ViewRouteAsync(CardViewModel? card)
     {
-        if (card is not null)
+        if (card is not null && Navigator is { } navigator)
         {
-            Interactions?.Notice(string.Format(CultureInfo.CurrentCulture, RouteNoticeFormat, card.Title));
+            await navigator.GoAsync(new PageRequest(PageKey.Manuscript, card.Id, RouteSection));
         }
     }
 
@@ -400,9 +482,13 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
         shown.IsRealized = true;
     }
 
-    // The welcome's buttons and links (d1 1.2): "<subject> is not part of the
-    // trial." The view names the subject: "Import & Export", "The Library".
+    // The welcome's Read the Quick Start (Form1.Welcome.vb:183-193, 224-228)
+    // opens Help at the Quick Start.
     [RelayCommand]
+    private void ReadQuickStart() => Interactions?.ShowHelp(Help.HelpPlaces.QuickStart);
+
+    // The example link's notice when no relauncher is given (d1 1.2):
+    // "<subject> is not part of the trial."
     private void NotInTrial(string? subject)
     {
         if (!string.IsNullOrWhiteSpace(subject))
@@ -435,6 +521,31 @@ public sealed partial class BoardViewModel : ObservableObject, IPage
 
     // The example link's subject in the trial's notice, as the view named it.
     public const string ExampleLinkSubject = "Opening the example library";
+
+    // Each build of this wave puts its members under its own line; a write
+    // follows the read-only rule (LibraryWrites.MayWriteNow, WhyNotNow).
+
+    // The session's state changed (library work began or ended, or a save
+    // failed): each build's part tells its commands that write. A part with
+    // no such method is left out.
+    private void WriteStateChanged()
+    {
+        CardActionsWriteStateChanged();
+        AddManuscriptWriteStateChanged();
+        FilingWriteStateChanged();
+    }
+
+    // == Card actions: the More menu, Open, View Route, Delete Manuscript... (#423, build 8, CARDMENU) ==
+    partial void CardActionsWriteStateChanged();
+
+    // == Add Manuscript, on the Board and on the welcome (#425, build 10, NEWMS) ==
+    partial void AddManuscriptWriteStateChanged();
+
+    // == Move to File Drawer and Restore to Pipeline (#423, build 8, FILING) ==
+    partial void FilingWriteStateChanged();
+
+    // After each render: the open filing panel follows its card's slot, or closes.
+    partial void FilingRendered();
 
     // Form1.vb BoardSearchTextChanged (:1890-1902): each change restarts the
     // wait; the render runs when it ends (BoardSearchDebounceElapsed).

@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PaperRoute.ViewModels.ManuscriptPage.Readiness.Letters"
+             xmlns:ad="using:PaperRoute.ViewModels.Stage.Adapters"
+             xmlns:stage="using:PaperRoute.Desktop.Stage"
+             xmlns:local="using:PaperRoute.Desktop.ManuscriptPage.Readiness.Letters"
+             x:Class="PaperRoute.Desktop.ManuscriptPage.Readiness.Letters.CoverLetterView"
+             x:DataType="vm:CoverLetterDrafting"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
+  <!--
+    Draft Cover Letter... on the first card of Readiness & Packets (#422,
+    build 7, ASSISTCOVER; target map row 89): 1.0.x's button
+    (EditManuscriptForm.Readiness.vb), shown only while the AI assistant is
+    on, why it is off, and under it the Stage panel with the letter's own two
+    parts. The keyboard is the code's (CoverLetterView.axaml.cs).
+  -->
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="ad:CoverLetterInput">
+      <local:CoverLetterInputView />
+    </DataTemplate>
+    <DataTemplate DataType="ad:CoverLetterDraft">
+      <local:CoverLetterDraftView />
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <StackPanel IsVisible="{Binding IsShown}">
+    <WrapPanel Classes="overview-actions">
+      <Button x:Name="DraftCoverLetter"
+              Content="{x:Static vm:CoverLetterDrafting.OpenText}"
+              Command="{Binding OpenCommand}"
+              ToolTip.Tip="{Binding WhyOff}"
+              ToolTip.ServiceEnabled="{Binding HasWhyOff}"
+              ToolTip.ShowOnDisabled="True"
+              AutomationProperties.HelpText="{Binding WhyOff}"
+              AutomationProperties.AutomationId="{x:Static vm:CoverLetterDrafting.Opener}" />
+    </WrapPanel>
+    <TextBlock x:Name="CoverLetterWhyOff" Classes="authors-info"
+               Text="{Binding WhyOff}"
+               IsVisible="{Binding HasWhyOff}"
+               AutomationProperties.LiveSetting="Polite" />
+    <Panel x:Name="CoverLetterPanelHost" IsVisible="{Binding IsOpen}">
+      <stage:StagePanel x:Name="CoverLetterPanel" DataContext="{Binding Panel}" />
+    </Panel>
+  </StackPanel>
+</UserControl>

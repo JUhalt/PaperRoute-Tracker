@@ -15,9 +15,10 @@ public static class NoWindowMessages
     // The box's title: the app cannot start, as the failure window says.
     public const string Title = "PaperRoute could not start";
 
-    // The form this system gets.
+    // The form this system gets; on Linux, where a window can be shown, the
+    // window too (WindowedMessages; #421, build 6, ERRORS).
     public static Action<string> ForThisSystem() =>
-        For(OperatingSystem.IsWindows(), ShowBox, Console.Error);
+        Errors.WindowedMessages.ForThisProcess(For(OperatingSystem.IsWindows(), ShowBox, Console.Error));
 
     // The form for a system, Windows or not: the box, or the line on error.
     public static Action<string> For(bool windows, Action<string> box, TextWriter error)

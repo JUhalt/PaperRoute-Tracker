@@ -1,0 +1,44 @@
+using PaperRoute.ViewModels.ManuscriptPage.Readiness;
+using PaperRoute.ViewModels.ManuscriptPage.Readiness.Packets;
+
+namespace PaperRoute.ViewModels.ManuscriptPage;
+
+// The frame's side of the Readiness & Packets section (#428, build 13, READINESS).
+public sealed partial class ManuscriptEditorViewModel
+{
+    // == Check Files, Record Fingerprint and the packet export (PACKETCHECK) ==
+
+    private PacketsList? PacketsPart => Sections?.OfType<ReadinessSection>().FirstOrDefault()?.Packets;
+
+    // A packet's files are being read, or a packet exported.
+    private bool IsReadingPacket => PacketsPart?.IsWorking == true;
+
+    // Before the page is left: that work is stopped and its end waited for,
+    // an unfinished .zip deleted, before the page asks anything.
+    private async Task<bool> StopPacketAndLeaveAsync()
+    {
+        await (PacketsPart?.StopWorkAsync() ?? Task.CompletedTask);
+        return await CanLeaveAsync();
+    }
+
+    // The page was left in a way that asks nothing.
+    private void StopPacket() => PacketsPart?.StopWork();
+
+    internal void NotePacketExport(string text) => _interactions.Notice(text);
+
+    // The section shown with the packets of a version, a readiness profile
+    // or a submission: the Versions section's Submission Packets... and a
+    // submission's View Submission Packets... (SubmissionWorkflowRequest).
+    internal void ShowPackets(PacketScope scope)
+    {
+        if (ShowSection(ManuscriptSectionKeys.Readiness))
+        {
+            Sections.OfType<ReadinessSection>().First().Packets.Show(scope);
+        }
+    }
+
+    // The Readiness & Packets section, for a preparation row opened from the
+    // Deadlines page (EditManuscriptForm.vb ShowReadinessAndPackets): true
+    // when the page has it.
+    public bool ShowReadinessAndPackets() => ShowSection(ManuscriptSectionKeys.Readiness);
+}

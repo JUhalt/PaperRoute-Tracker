@@ -23,15 +23,6 @@ public sealed partial class PackScriptTests
     private const string SignatureLine = "Invoke-Step 'packed signature checks' {";
     private const string VerdictLine = "Invoke-Step 'signature verdict' {";
 
-    // Files that may still hold a pack call until the pull requests that move
-    // them onto the packing script (CS1: the candidate script; RW2: the
-    // release workflow). A file that no longer packs must leave the list.
-    private static readonly string[] ShrinkingAllowList =
-    [
-        ".github/workflows/release.yml",
-        "ManualCertification/Build-ReleaseCandidate.ps1",
-    ];
-
     // Files that still sign ad hoc by hand, each with the one pull request
     // that moves it onto Invoke-AdHocSigning in ReleaseRules.psm1 (release
     // design 2.5.1, step 1). PK2 left build.yml's step "Sign the published
@@ -45,20 +36,12 @@ public sealed partial class PackScriptTests
         (".github/workflows/build.yml", "build 6 / A1"),
     ];
 
-    // The scripts v0.4 and v0.5 were certified with, kept as records
-    // (Build-ReleaseCandidate.ps1 says so). They pack with that time's vpk,
-    // and each accepts only its own release's version, so neither can pack a
-    // new release; the exemption holds only while that rule stands.
-    private static readonly (string Path, string VersionRule)[] HistoricalScripts =
-    [
-        ("ManualCertification/Build-V04ReleaseCandidate.ps1", @"[ValidatePattern('^0\.4\.0"),
-        ("ManualCertification/Build-V05ReleaseCandidate.ps1", @"[ValidatePattern('^0\.5\.0"),
-    ];
-
     // The packing script's parameters as the release design names them, and
-    // the dry run and host stand-in its tests use: none can skip a step.
+    // the dry run and host stand-in its tests use, and SkipFileDialog (macOS
+    // design MC2, #451), which only leaves the file dialog out of the Mac
+    // platform check's window call and skips no step: none can skip a step.
     private static readonly string[] PackScriptParameters =
-        ["Rid", "Mode", "Identity", "Track", "Version", "OutputDirectory", "ReleaseNotes", "PublishDirectory", "DryRun", "HostSystem"];
+        ["Rid", "Mode", "Identity", "Track", "Version", "OutputDirectory", "ReleaseNotes", "PublishDirectory", "DryRun", "HostSystem", "SkipFileDialog"];
 
     private static readonly string[] ScriptExtensions = [".yml", ".yaml", ".ps1", ".psm1", ".sh", ".cmd", ".bat"];
     private static readonly string[] ProjectExtensions = [".csproj", ".vbproj", ".fsproj", ".props", ".targets"];
@@ -120,9 +103,31 @@ public sealed partial class PackScriptTests
             script, matrix.Program, buildFiles), "A project of after the switch that sets the name back in a conditional group is not reported.");
     }
 
-    // Fails when a vpk pack call appears outside Pack-PaperRoute.ps1 and the
-    // shrinking allow list, when the packing script does not hold exactly one,
-    // or when a file on the allow list no longer packs.
+    // A plain start opens a person's own library (start-up design W1a; build
+    // 6), on a runner an empty profile that shows the welcome, so every script
+    // start that expects the example's window names "--example": the window
+    // scripts' example starts, which the packed AppImage and the packed bundle
+    // go through too, and the Mac's accessibility read. Fails when one of
+    // them starts the program without it.
+    [TestMethod]
+    public void EveryScriptedExampleWindowNamesTheExample()
+    {
+        (string Script, string Start)[] starts =
+        [
+            (".github/scripts/Show-TrialWindowOnLinux.ps1", "$trial = Start-Trial 'example' @('--example')"),
+            (".github/scripts/Show-TrialWindowOnMac.ps1", "$trial = Start-Trial 'example' @('--example')"),
+            (".github/scripts/Read-TrialAccessibilityOnMac.ps1", "$trial = Start-Process -FilePath $Program -ArgumentList '--example' -PassThru"),
+        ];
+        foreach ((string script, string start) in starts)
+        {
+            string text = ReleaseMatrix.ReadRepositoryFile(script);
+            Assert.Contains(start, text, $"{script} does not start the example with --example.");
+            Assert.IsFalse(NoArgumentStart().IsMatch(text), $"{script} starts the program with no arguments, which opens the runner's own empty profile.");
+        }
+    }
+
+    // Fails when a vpk pack call appears outside Pack-PaperRoute.ps1, or when
+    // the packing script does not hold exactly one.
     [TestMethod]
     public void OnlyThePackScriptPacks()
     {
@@ -133,9 +138,8 @@ public sealed partial class PackScriptTests
         TestContext.WriteLine($"Read {scripts.Count} scripts and workflows. Files that pack: " + string.Join(", ", PackingFiles(scripts)));
 
         // Teeth: a pack call added to build.yml, as a command or as an
-        // argument list in a new script, is reported, and a comment is not; a
-        // file that leaves the allow list's work, an empty packing script and
-        // a historical script that accepts any version are reported.
+        // argument list in a new script, is reported, and a comment is not; an
+        // empty packing script is reported.
         const string BuildYml = ".github/workflows/build.yml";
         Assert.IsTrue(scripts.ContainsKey(BuildYml), "build.yml was not read.");
         Assert.IsTrue(PackingProblems(With(scripts, BuildYml, scripts[BuildYml] + "\n          dnx vpk --version 1.2.161 pack --packId X\n"))
@@ -144,12 +148,7 @@ public sealed partial class PackScriptTests
             .Any(problem => problem.Contains("New-Pack.ps1", StringComparison.Ordinal)), "A pack argument list in a new script is not reported.");
         Assert.IsEmpty(PackingProblems(With(scripts, BuildYml, scripts[BuildYml] + "\n      # dnx vpk --version 1.2.161 pack\n")),
             "A comment that names a pack is reported as a pack.");
-        Assert.IsTrue(PackingProblems(With(scripts, ShrinkingAllowList[1], "Write-Host 'This script packs through Pack-PaperRoute.ps1 now.'\n"))
-            .Any(problem => problem.Contains(ShrinkingAllowList[1], StringComparison.Ordinal)), "A file on the allow list that no longer packs is not reported.");
         Assert.IsNotEmpty(PackingProblems(With(scripts, PackScript, "Write-Host 'nothing'\n")), "A packing script that does not pack is not reported.");
-        Assert.IsNotEmpty(PackingProblems(With(scripts, HistoricalScripts[1].Path, scripts[HistoricalScripts[1].Path]
-            .Replace(HistoricalScripts[1].VersionRule, @"[ValidatePattern('^\d+\.\d+\.\d+", StringComparison.Ordinal))),
-            "A historical script that accepts any version is not reported.");
     }
 
     // Fails when a project references Velopack at another version than the
@@ -166,20 +165,21 @@ public sealed partial class PackScriptTests
             string.Join(" ", problems));
         TestContext.WriteLine("Found: " + string.Join("; ", found));
 
-        // Teeth: another version in release.yml, a call with no version, a
+        // Teeth: a call in release.yml with another version, a call with no version, a
         // variable with another version, another version in the packing
-        // script and in the Desktop project are each reported.
+        // script and in the Desktop project are each reported; a variable with
+        // the right one is not.
         const string ReleaseYml = ".github/workflows/release.yml";
-        const string Candidate = "ManualCertification/Build-ReleaseCandidate.ps1";
-        string pinned = "--version " + matrix.Velopack;
-        Assert.IsTrue(scripts[ReleaseYml].Contains(pinned, StringComparison.Ordinal), "release.yml has no pinned vpk call to doctor.");
-        Assert.IsTrue(scripts[Candidate].Contains($"$velopackVersion = '{matrix.Velopack}'", StringComparison.Ordinal), "The candidate script has no version variable to doctor.");
+        const string NewScript = "ManualCertification/New-Download.ps1";
+        string FromAVariable(string version) => $"$velopackVersion = '{version}'\ndnx vpk --version $velopackVersion download github --channel x\n";
+        Assert.IsTrue(scripts.ContainsKey(ReleaseYml), "release.yml was not read.");
+        Assert.IsEmpty(PinProblems(With(scripts, NewScript, FromAVariable(matrix.Velopack)), projects, matrix.Velopack, []), "A variable with the matrix's version is reported.");
         Assert.IsTrue(projects[DesktopProject].Contains($"Include=\"Velopack\" Version=\"{matrix.Velopack}\"", StringComparison.Ordinal), "The Desktop project has no Velopack reference to doctor.");
         (string What, Dictionary<string, string> Scripts, Dictionary<string, string> Projects)[] faults =
         [
-            ("another version in release.yml", With(scripts, ReleaseYml, scripts[ReleaseYml].Replace(pinned, "--version 1.2.160", StringComparison.Ordinal)), projects),
+            ("another version in release.yml", With(scripts, ReleaseYml, scripts[ReleaseYml] + "\n          dnx vpk --version 1.2.160 download github --channel x\n"), projects),
             ("a vpk call with no version", With(scripts, ReleaseYml, scripts[ReleaseYml] + "\n          dnx vpk download github --channel x\n"), projects),
-            ("another version in a variable", With(scripts, Candidate, scripts[Candidate].Replace($"$velopackVersion = '{matrix.Velopack}'", "$velopackVersion = '1.2.160'", StringComparison.Ordinal)), projects),
+            ("another version in a variable", With(scripts, NewScript, FromAVariable("1.2.160")), projects),
             ("a literal version in the packing script", With(scripts, PackScript, scripts[PackScript].Replace("'--version', $velopack,", "'--version', '1.2.160',", StringComparison.Ordinal)), projects),
             ("another version in the Desktop project", scripts, With(projects, DesktopProject, projects[DesktopProject].Replace($"Include=\"Velopack\" Version=\"{matrix.Velopack}\"", "Include=\"Velopack\" Version=\"1.2.160\"", StringComparison.Ordinal))),
         ];
@@ -238,6 +238,10 @@ public sealed partial class PackScriptTests
             ("a Linux window call that does not require the window", script.Replace(", '-RequireWindow'))", "))", StringComparison.Ordinal)),
             ("Mac window calls without the example window", script.Replace(MacParts, "    foreach ($part in 'PlatformCheck') {", StringComparison.Ordinal)),
             ("Mac window calls on the publish instead of the packed bundle", script.Replace("'-Program', $bundle,", "'-Program', $publishDirectory,", StringComparison.Ordinal)),
+            ("a skipped file dialog on every Mac part", script.Replace("$SkipFileDialog -and $part -ceq 'PlatformCheck'", "$SkipFileDialog", StringComparison.Ordinal)),
+            ("a skipped file dialog whatever the switch says", script.Replace("$SkipFileDialog -and $part -ceq 'PlatformCheck'", "$part -ceq 'PlatformCheck'", StringComparison.Ordinal)),
+            ("a Windows window call on the publish instead of the installed program", script.Replace("'Show-TrialWindowOnWindows.ps1'), '-Program', $packedProgram,", "'Show-TrialWindowOnWindows.ps1'), '-Program', $publishDirectory,", StringComparison.Ordinal)),
+            ("a Windows row started from its publish", script.Replace("{ Join-Path $installRoot 'current' $programFile }", "{ Join-Path $publishDirectory $programFile }", StringComparison.Ordinal)),
             ("a window loop over nothing", script.Replace(windowBlock, windowBlock.Replace(Loop, "    foreach ($windowCall in @()) {", StringComparison.Ordinal), StringComparison.Ordinal)),
             ("window calls cleared before the steps", script.Replace("\nif ($DryRun) {", "\n$windowCalls.Clear()\nif ($DryRun) {", StringComparison.Ordinal)),
             ("a parameter that could skip it", script.Replace("    [switch] $DryRun,", "    [switch] $DryRun,\n    [switch] $SkipWindow,", StringComparison.Ordinal)),
@@ -583,37 +587,20 @@ public sealed partial class PackScriptTests
             problems.Add($"{PackScript} holds {own} pack calls, not one.");
         }
 
-        foreach (string file in packing.Where(file => file != PackScript && !ShrinkingAllowList.Contains(file) && HistoricalScripts.All(old => old.Path != file)))
+        foreach (string file in packing.Where(file => file != PackScript))
         {
             problems.Add($"{file} packs with vpk itself; it must call {PackScript}.");
-        }
-
-        foreach (string file in ShrinkingAllowList.Where(file => !packing.Contains(file)))
-        {
-            problems.Add($"{file} no longer packs, so it leaves the allow list in PackScriptTests.");
-        }
-
-        foreach ((string path, string rule) in HistoricalScripts)
-        {
-            if (!scripts.TryGetValue(path, out string? text))
-            {
-                problems.Add($"{path} is gone, so it leaves the historical list in PackScriptTests.");
-            }
-            else if (!text.Contains(rule, StringComparison.Ordinal))
-            {
-                problems.Add($"{path} no longer holds \"{rule}\", so it could pack a new release with an old vpk.");
-            }
         }
 
         return problems;
     }
 
-    // Every vpk call that does not run the matrix's version (outside the
-    // historical scripts), and every Velopack package reference at another.
+    // Every vpk call that does not run the matrix's version, and every
+    // Velopack package reference at another.
     private static List<string> PinProblems(Dictionary<string, string> scripts, Dictionary<string, string> projects, string pin, List<string> found)
     {
         List<string> problems = [];
-        List<VpkCall> calls = [.. scripts.Where(file => HistoricalScripts.All(old => old.Path != file.Key)).SelectMany(file => VpkCalls(file.Key, file.Value))];
+        List<VpkCall> calls = [.. scripts.SelectMany(file => VpkCalls(file.Key, file.Value))];
         foreach (VpkCall call in calls)
         {
             if (call.Version is null)
@@ -782,6 +769,16 @@ public sealed partial class PackScriptTests
         if (!MacWindowCall().IsMatch(script) || !script.Contains("\n    foreach ($part in 'Window', 'PlatformCheck') {\n", StringComparison.Ordinal))
         {
             problems.Add("The packing script has no window calls of Show-TrialWindowOnMac.ps1 on the packed bundle ($bundle) for both its example window and its platform check.");
+        }
+
+        if (!MacDialogSwitch().IsMatch(script) || script.Split("$dialogSwitch").Length != 3)
+        {
+            problems.Add("The packing script's -SkipFileDialog does not reach the Mac platform check's window call only, through one $dialogSwitch (#451).");
+        }
+
+        if (!WindowsWindowCall().IsMatch(script) || !WindowsPackedProgram().IsMatch(script))
+        {
+            problems.Add("The packing script has no window call of Show-TrialWindowOnWindows.ps1 on the program Setup installed ($packedProgram, current\\ under the install root).");
         }
 
         string block = Block(script, lines[steps[window].Line]);
@@ -1115,6 +1112,11 @@ public sealed partial class PackScriptTests
     [GeneratedRegex(@"['""]vpk['""]\s*,\s*(?:['""]--version['""]\s*,\s*(?<version>[^,\s]+)\s*,\s*)?['""](?<verb>[A-Za-z][\w-]*)['""]")]
     private static partial Regex VpkArgumentList();
 
+    // A start with no arguments in the window scripts: Start-Trial with an
+    // empty list, or Start-Process on the program with no -ArgumentList.
+    [GeneratedRegex(@"Start-Trial '\w+' @\(\)|Start-Process -FilePath \$Program -PassThru")]
+    private static partial Regex NoArgumentStart();
+
     [GeneratedRegex(@"^\$\w+\.velopack$")]
     private static partial Regex MatrixRead();
 
@@ -1135,8 +1137,21 @@ public sealed partial class PackScriptTests
     [GeneratedRegex(@"(?m)^\s*\$windowCalls\.Add\(\[string\[\]\] @\('-NoProfile', '-File', \(Join-Path \$PSScriptRoot 'Show-TrialWindowOnLinux\.ps1'\), '-Program', \$download, '-Out', \$windowDirectory, '-RequireWindow'\)\)\s*$")]
     private static partial Regex LinuxWindowCall();
 
-    [GeneratedRegex(@"(?m)^\s*\$windowCalls\.Add\(\[string\[\]\] @\('-NoProfile', '-File', \(Join-Path \$PSScriptRoot 'Show-TrialWindowOnMac\.ps1'\), '-Part', \$part, '-Program', \$bundle, '-Out', \$windowDirectory\)\)\s*$")]
+    [GeneratedRegex(@"(?m)^\s*\$windowCalls\.Add\(\[string\[\]\] \(@\('-NoProfile', '-File', \(Join-Path \$PSScriptRoot 'Show-TrialWindowOnMac\.ps1'\), '-Part', \$part, '-Program', \$bundle, '-Out', \$windowDirectory\) \+ \$dialogSwitch\)\)\s*$")]
     private static partial Regex MacWindowCall();
+
+    // The Mac platform check's only extra: -SkipFileDialog (MC2, #451), for
+    // the PlatformCheck part and only with the switch.
+    [GeneratedRegex(@"(?m)^\s*\$dialogSwitch = if \(\$SkipFileDialog -and \$part -ceq 'PlatformCheck'\) \{ @\('-SkipFileDialog'\) \} else \{ @\(\) \}\s*$")]
+    private static partial Regex MacDialogSwitch();
+
+    // PK3: the Windows window script on the program Setup installed.
+    [GeneratedRegex(@"(?m)^\s*\$windowCalls\.Add\(\[string\[\]\] @\('-NoProfile', '-File', \(Join-Path \$PSScriptRoot 'Show-TrialWindowOnWindows\.ps1'\), '-Program', \$packedProgram, '-Out', \$windowDirectory\)\)\s*$")]
+    private static partial Regex WindowsWindowCall();
+
+    // PK3: the installed program is current\<program>.exe under the install root.
+    [GeneratedRegex(@"(?m)^\$packedProgram = .*elseif \(\$system -ceq 'Windows'\) \{ Join-Path \$installRoot 'current' \$programFile \}")]
+    private static partial Regex WindowsPackedProgram();
 
     // A PowerShell keyword that leaves a script block or the script, where a
     // statement starts: at the start of a line or after "{" or ";".

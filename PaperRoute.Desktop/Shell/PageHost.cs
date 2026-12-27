@@ -7,6 +7,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.ViewModels.Shell;
 
 namespace PaperRoute.Desktop.Shell;
@@ -90,6 +91,12 @@ public sealed class PageHost : Panel
         base.OnAttachedToVisualTree(e);
         _topLevel = TopLevel.GetTopLevel(this);
         _topLevel?.AddHandler(GotFocusEvent, OnFocusMoved, handledEventsToo: true);
+        if (_topLevel is not null)
+        {
+            // Follows the keyboard from now on (ShowThePage asks it).
+            _ = KeyboardReturn.Of(_topLevel);
+            _ = ReaderKeyboard.Of(_topLevel);
+        }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -114,6 +121,7 @@ public sealed class PageHost : Panel
         base.OnPropertyChanged(change);
         if (change.Property == PageProperty)
         {
+            string? before = AutomationProperties.GetName(this);
             if (Page is { } page)
             {
                 AutomationProperties.SetName(this, page.Title);
@@ -123,6 +131,9 @@ public sealed class PageHost : Panel
                 ClearValue(AutomationProperties.NameProperty);
             }
 
+            // Avalonia tells no screen reader of a new name by itself, and
+            // Orca kept the first page's (#442).
+            ControlAutomationPeer.FromElement(this)?.RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, before, AutomationProperties.GetName(this));
             ShowThePage(change.GetOldValue<IPage?>());
         }
     }
@@ -164,6 +175,14 @@ public sealed class PageHost : Panel
 
         bool switched = left is not null && !ReferenceEquals(left, page);
         IInputElement? focused = switched ? TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() : null;
+        bool showsFocus = focused is null || ShowsFocus(focused);
+        if (switched && focused is null && TopLevel.GetTopLevel(this) is { } window && KeyboardReturn.Of(window) is { Last: { } last } keyboard)
+        {
+            // Left by an answer to the page's question: on macOS nothing has the
+            // keyboard yet, so what had it before the question counts.
+            (focused, showsFocus) = (last, keyboard.LastShown);
+        }
+
         bool held = false;
         bool landed = false;
         if (switched)
@@ -175,7 +194,9 @@ public sealed class PageHost : Panel
                 _remembered[holder] = focused!;
             }
 
-            held = holder is not null;
+            // Before the first key or click of a start nothing has the keyboard.
+            // The page takes it then too, or what is typed next goes nowhere (#629).
+            held = holder is not null || focused is null;
             landed = !held && focused is not null && ReferenceEquals(focused, _landed);
             foreach (Control view in leaving)
             {
@@ -197,8 +218,11 @@ public sealed class PageHost : Panel
 
         if (switched)
         {
+            // Which page opened, each time: the keyboard may stay on the rail,
+            // or land on a tab that is the same for every manuscript (#442).
+            WindowVoice.For(this)?.Say(() => page.OpenedText);
             IInputElement? back = shown is not null && _remembered.Remove(shown, out IInputElement? remembered) ? remembered : null;
-            if ((held || landed) && MoveTheKeyboard(shown, back, intoThePage: held, ShowsFocus(focused)))
+            if ((held || landed) && MoveTheKeyboard(shown, back, intoThePage: held, showsFocus))
             {
                 _landed = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
             }
@@ -231,7 +255,9 @@ public sealed class PageHost : Panel
     // The keyboard to the page shown, which the page left had (shell design
     // 3.2; Form1.Shell.vb SwitchPage, :644-651): to the control of the page
     // shown that had it when the page was last left, if it can still take it
-    // (today the Board's ReturnFocusToBoard, #213); else to the page's first
+    // (today the Board's ReturnFocusToBoard, #213); else, where that control
+    // is gone, to the place the page's view names (IKeyboardReturn, a Stage
+    // panel whose step changed meanwhile); else to the page's first
     // stop (FocusPageShown); else, for a page with no stop, to the rail
     // (RailStop). With the keyboard not in the page left but still where the
     // last switch put it (not intoThePage), a page's first stop does not take
@@ -250,6 +276,10 @@ public sealed class PageHost : Panel
             if (back is not null && Within(shown, back) && back.Focusable && back.IsEffectivelyEnabled && back.IsEffectivelyVisible)
             {
                 target = back;
+            }
+            else if (back is not null && shown is IKeyboardReturn { KeyboardPlace: { } place })
+            {
+                target = place;
             }
             else if (FocusManager.FindFirstFocusableElement(shown) is { } first)
             {

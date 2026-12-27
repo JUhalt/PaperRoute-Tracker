@@ -69,6 +69,21 @@ internal sealed class FakeStartupSteps : IStartupSteps
         return Mode;
     }
 
+    // A mode that only answers (--where-check): its exit code, recorded as
+    // "answer"; null, and nothing recorded, for every other start.
+    public int? Answer { get; set; }
+
+    public int? AnswerWithoutStarting()
+    {
+        if (Answer is null)
+        {
+            return null;
+        }
+
+        Record("answer");
+        return Answer;
+    }
+
     public void RegisterPlatform() => Record("platform");
 
     public void BeginSession() => Record("session");

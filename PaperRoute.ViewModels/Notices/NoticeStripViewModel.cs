@@ -30,9 +30,22 @@ public sealed class NoticeStripViewModel : ObservableObject
     // In the order they show, top first.
     public ReadOnlyObservableCollection<StandingNotice> StandingNotices { get; }
 
+    // A result that is the one the line shows already: nothing changes on the
+    // screen, and a screen reader is told of it all the same (#442).
+    public event EventHandler? GivenAgain;
+
     // A result replaces the status line; null becomes empty, as the trial's
     // shell had it. Standing notices are left as they are.
-    public void Notice(string? text) => Status = text ?? string.Empty;
+    public void Notice(string? text)
+    {
+        string result = text ?? string.Empty;
+        bool again = result == Status;
+        Status = result;
+        if (again)
+        {
+            GivenAgain?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     // Shows a notice that stays. One already shown under the same key goes,
     // and the new one goes in as the newest of its kind, above the others of

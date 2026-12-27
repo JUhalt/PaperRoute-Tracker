@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
+using PaperRoute.ViewModels.Help;
 using PaperRoute.ViewModels.Platform;
 
 namespace PaperRoute.ViewModels.Startup;
@@ -61,6 +62,7 @@ public sealed class StartupFailureViewModel : ObservableObject
     // DiagnosticsForm.vb:411), now said in the status line (start-up design
     // 3.2 row 26; StartupFailureWindowTests compares them).
     internal const string GuideLinkText = "Recovering your library (User Guide)";
+    internal const string GuideLinkMarked = "Recovering your library (User _Guide)";
     internal const string DetailsCopied = "The details were copied to the clipboard.";
     internal const string CouldNotCopy = "PaperRoute could not copy the details.";
     internal const string CouldNotOpenTheDataFolder = "PaperRoute could not open the data folder.";
@@ -72,9 +74,11 @@ public sealed class StartupFailureViewModel : ObservableObject
     internal const string CouldNotOpenTheGuideLink = "PaperRoute could not open the guide link.";
     internal const string ChoosingABackup = "Choosing a backup...";
 
-    // The section of the guide the link opens (UpdateService.RecoveringYourLibraryUrl
-    // today): the heading "Recovering your library" of docs/USER_GUIDE.md.
-    internal const string RecoveringYourLibraryFragment = "#recovering-your-library";
+    // The section of the guide the link opens: the heading "PaperRoute could
+    // not start" of docs/guide-v11/troubleshooting.md, which tells of this
+    // window (today: "Recovering your library" of the 1.0 guide).
+    internal const string GuideFile = "troubleshooting.md";
+    internal const string GuideFragment = "#paperroute-could-not-start";
 
     // The System section of Copy Details (new: no counterpart today).
     internal const string SystemHeading = "System:";
@@ -115,14 +119,15 @@ public sealed class StartupFailureViewModel : ObservableObject
 
     public string Title => TitleText;
 
-    // The guide link's words and address. The address is today's rule for a
-    // copy that Setup did not install, master's guide (UpdateService.GitHubGuideUrl),
-    // read from the core rather than copied: the new app is never installed by
-    // Setup yet (#437 brings its packages), so it has no version's guide to open.
+    // The guide link's words and address: the newest version's page on
+    // GitHub, as Help's Open Guide on GitHub.
     public string GuideLink => GuideLinkText;
 
+    // The link with its access key marked.
+    public string GuideLinkLabel => GuideLinkMarked;
+
     public static Uri GuideAddress { get; } =
-        new(UserGuideService.GitHubGuideUrlFor(string.Empty, developmentBuild: true) + RecoveringYourLibraryFragment);
+        new(HelpPanelViewModel.GitHubAddress(GuideFile) + GuideFragment);
 
     public StartupFailure Failure { get; }
 
@@ -163,16 +168,103 @@ public sealed class StartupFailureViewModel : ObservableObject
             if (SetProperty(ref _recovered, value))
             {
                 OnPropertyChanged(nameof(CanRecover));
+                OnPropertyChanged(nameof(CloseButtonText));
             }
         }
     }
+
+    // The window's close button: Close, and once a recovery has put a library
+    // in place Open PaperRoute, since closing then goes on to the library
+    // (the maintainer's decision b of 2026-12-04; build 6 W1a).
+    internal const string CloseText = "Close";
+    internal const string OpenPaperRouteText = "Open PaperRoute";
+
+    public string CloseButtonText => Recovered ? OpenPaperRouteText : CloseText;
 
     // Whether a recovery may begin: not once one succeeded or the view
     // closed, and not while a restore is under way, its picker and its
     // confirmation included. The window stays usable while the picker waits
     // (start-up design 3.2 row 28: on one runner such a picker never
     // returned, #451), so Close works then, but the offers are turned off.
-    public bool CanRecover => !_restoring && !Recovered && !_closed;
+    public bool CanRecover => !_restoring && !Recovered && !_closed && WhyNot.Length == 0;
+
+    // == The recovery panel over the main window (#421, build 6, LOADFAIL) ==
+
+    // Why nothing may be put right now, for the panel over the main window
+    // (ShellViewModel.RecoveryPanel): on a library that may not be written to
+    // nothing is offered at all, and this says so with the read-only rule's
+    // line (LibraryWrites.WhyReadOnly); while library work runs the offers
+    // are off with the busy line (LibraryWrites.WhyNotNow). Empty when a
+    // recovery may begin, and always in the window before start-up, which
+    // gives none. Read again when the session's state changes (WritesChanged).
+    public Func<string>? WhyNotNow { get; init; }
+
+    public string WhyNot => WhyNotNow?.Invoke() ?? string.Empty;
+
+    public void WritesChanged()
+    {
+        OnPropertyChanged(nameof(WhyNot));
+        OnPropertyChanged(nameof(CanRecover));
+    }
+
+    // New words. Today the owned window kept the main window from closing
+    // while it showed (StartupFailureForm.vb:750-773); the panel is part of
+    // the main window, so a close refused while its work runs says why
+    // (start-up design 3.2 row 25). And while the copy that opens the
+    // recovered library starts, which today's Application.Restart did without
+    // a word.
+    internal const string StillWorking = "PaperRoute is still working on your library.";
+    internal const string Restarting = "Restarting PaperRoute...";
+
+    // A person's close of the main window while the panel's work runs: the
+    // status line says why it did not close.
+    public void RefuseClose()
+    {
+        if (IsWorking)
+        {
+            Status = StillWorking;
+        }
+    }
+
+    // The restart after a recovery over the main window (today's
+    // RestartOnTheLibraryOnDisk, Form1.vb:1574-1584): while the copy that
+    // opens the recovered library starts, the panel works, so its buttons are
+    // off and a close is refused. restart answers null once that copy waits
+    // for the library, and this copy then ends; else why it could not start,
+    // which the status line then says, and the panel stays. True when it
+    // handed over.
+    public async Task<bool> RestartAsync(Func<Task<string?>> restart)
+    {
+        ArgumentNullException.ThrowIfNull(restart);
+        if (!Recovered || IsWorking)
+        {
+            return false;
+        }
+
+        IsWorking = true;
+        Status = Restarting;
+        string? whyNot;
+        try
+        {
+            whyNot = await restart();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            whyNot = ex.Message;
+        }
+        finally
+        {
+            IsWorking = false;
+        }
+
+        if (whyNot is null)
+        {
+            return true;
+        }
+
+        Status = whyNot;
+        return false;
+    }
 
     // The status line: the work in hand, or what the last recovery did or why it failed.
     public string Status

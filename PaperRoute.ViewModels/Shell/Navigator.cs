@@ -1,4 +1,6 @@
+using PaperRoute.ViewModels.Keys;
 using PaperRoute.ViewModels.Online;
+using PaperRoute.ViewModels.Recovery;
 using PaperRoute.ViewModels.Session;
 
 namespace PaperRoute.ViewModels.Shell;
@@ -20,15 +22,18 @@ public sealed class Navigator : INavigator
     // Shown. Another move is refused meanwhile.
     private bool _moving;
 
-    public Navigator(PageCatalog catalog, ILibrarySession session, IInteractions interactions, IUiDispatcher dispatcher, IDebouncer debouncer)
+    // The shortcut names are the PC's unless the shell gives others (macOS
+    // design MC4a).
+    public Navigator(PageCatalog catalog, ILibrarySession session, IInteractions interactions, IUiDispatcher dispatcher, IDebouncer debouncer, ShortcutNames? shortcutNames = null, RecoveryDrafts? recovery = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(session);
         _catalog = catalog;
         _session = session;
-        // The one gate of the app (Stage panel design 2.6): made here, where
-        // the services every page is given are made, from the same session.
-        Services = new ShellServices(session, interactions, this, dispatcher, debouncer, new OnlineGate(session));
+        // The one gate of the app (Stage panel design 2.6) and the one busy
+        // flag: made here, where the services every page is given are made,
+        // from the same session.
+        Services = new ShellServices(session, interactions, this, dispatcher, debouncer, new OnlineGate(session), shortcutNames ?? ShortcutNames.Pc, new LibraryBusy(session), recovery);
     }
 
     private enum Move
@@ -58,16 +63,23 @@ public sealed class Navigator : INavigator
 
     public PageKey Origin { get; private set; } = PageKey.Board;
 
+    // Whatever else holds the window, read live: the shell's update while it
+    // installs. Every move is refused then, as while library work runs.
+    public Func<bool>? Held { get; set; }
+
     public PageRequest? BackTarget => _back.FirstOrDefault(IsHeld);
 
     // Whether the page is one the navigator made and keeps, to show again on
     // the next visit; false for a page made afresh on each visit.
     public bool Keeps(IPage page) => _kept.ContainsValue(page);
 
+    // Refused at once, with no text, while library work runs (library save
+    // window design W-3): today's window was disabled then, so no page could
+    // change (Form1.LibraryWork.vb RunLibraryWork).
     public async Task<bool> GoAsync(PageRequest request, bool recordHistory = true)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (_moving)
+        if (_moving || _session.IsWorking || Held?.Invoke() == true)
         {
             return false;
         }
@@ -100,13 +112,21 @@ public sealed class Navigator : INavigator
 
     public Task<bool> GoForwardAsync() => WalkAsync(_forward, _back);
 
+    public IPage? KeptPage(PageKey key)
+    {
+        PageCatalogRow? row = _catalog.Rows.FirstOrDefault(candidate => candidate.Key == key);
+        return row is { Kept: true } ? PageFor(row) : null;
+    }
+
     // Back or Forward: the first entry still held is taken, the entries
     // skipped on the way (manuscripts since deleted) go with it, and the
     // page left goes on the other stack. A refusal leaves both as they were.
     // Today's GoBack, GoForward and PopExisting (Form1.Shell.vb:777-821).
+    // Refused first while library work runs, before the stacks are read
+    // against the library's manuscripts, which a save is changing.
     private async Task<bool> WalkAsync(Stack<PageRequest> from, Stack<PageRequest> to)
     {
-        if (_moving)
+        if (_moving || _session.IsWorking || Held?.Invoke() == true)
         {
             return false;
         }
@@ -183,6 +203,15 @@ public sealed class Navigator : INavigator
         if (leaving is not null && !await leaving.CanLeaveAsync())
         {
             return Move.Refused;
+        }
+
+        // A save started during the page's question (its own Save among the
+        // answers) is waited for, and the move goes on only right after a
+        // check, in this turn, that no work runs (design W-3). With nothing
+        // running nothing is awaited, so the first move ends at once.
+        while (_session.IsWorking)
+        {
+            await LibraryWork.WhenIdleAsync(_session);
         }
 
         // The page is made before the page left is hidden, so a factory that

@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ad="using:PaperRoute.ViewModels.Stage.Adapters"
+             xmlns:rs="using:PaperRoute.ViewModels.ManuscriptPage.Submissions.Responses"
+             x:Class="PaperRoute.Desktop.Stage.LetterFindingsView"
+             x:DataType="ad:LetterFindings"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
+  <!--
+    What Read Decision Letter found, above the comments (#422, build 7,
+    ASSISTLETTERS; Forms\DecisionLetterForm.vb:415-485): the decision, the
+    letter's sentences and the dates for a new decision; which decision the
+    comments belong to, for one already recorded; then their revision round.
+  -->
+  <StackPanel Classes="stage-part">
+    <TextBlock x:Name="LetterOrigin" Classes="stage-text" Text="{Binding Origin}" IsVisible="{Binding HasOrigin}" />
+    <TextBlock x:Name="LetterDecision" Classes="stage-label" Text="{Binding Decision}" IsVisible="{Binding ShowsDecision}"
+               AutomationProperties.AutomationId="DecisionLetter.Decision" />
+    <TextBlock x:Name="LetterDetails" Classes="stage-meta" Text="{Binding Details}" IsVisible="{Binding ShowsDecision}"
+               AutomationProperties.AutomationId="DecisionLetter.Details" />
+    <StackPanel Classes="stage-part" IsVisible="{Binding ChoosesDecision}">
+      <Label x:Name="LetterDecisionLabel" Classes="stage-key-label"
+             Content="{x:Static ad:LetterFindings.DecisionLabel}"
+             Target="{Binding #LetterDecisionBox}"
+             AutomationProperties.AccessibilityView="Raw" />
+      <ComboBox x:Name="LetterDecisionBox" HorizontalAlignment="Stretch"
+                ItemsSource="{Binding Decisions}"
+                SelectedItem="{Binding SelectedDecision, Mode=TwoWay}"
+                AutomationProperties.Name="{x:Static ad:LetterFindings.DecisionName}"
+                AutomationProperties.AutomationId="DecisionLetter.RecordedDecision">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="rs:ResponseDecisionChoice">
+            <TextBlock Text="{Binding Label}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </StackPanel>
+    <Label x:Name="LetterRoundLabel" Classes="stage-key-label"
+           Content="{x:Static ad:LetterFindings.RoundLabel}"
+           Target="{Binding #LetterRoundBox}"
+           AutomationProperties.AccessibilityView="Raw" />
+    <NumericUpDown x:Name="LetterRoundBox" Width="120" HorizontalAlignment="Left"
+                   Value="{Binding Round, Mode=TwoWay}"
+                   Minimum="{x:Static ad:LetterFindings.FirstRound}" Maximum="{x:Static ad:LetterFindings.LastRound}" Increment="1" FormatString="0"
+                   AutomationProperties.Name="{x:Static ad:LetterFindings.RoundName}"
+                   AutomationProperties.AutomationId="DecisionLetter.Round" />
+    <TextBlock x:Name="LetterCutShort" Classes="stage-problem" Text="{x:Static ad:LetterFindings.CutShort}" IsVisible="{Binding IsCutShort}"
+               AutomationProperties.LiveSetting="Polite" />
+    <!-- With no comments: the letter, which the selected comment shows else. -->
+    <StackPanel Classes="stage-part" IsVisible="{Binding HasLetter}">
+      <TextBlock Classes="stage-label" Text="{x:Static ad:ProposedComment.LetterLabel}" />
+      <TextBox x:Name="LetterWholeBox" Classes="stage-text-box stage-sent" IsReadOnly="True" TextWrapping="Wrap"
+               Text="{Binding Letter, Mode=OneWay}"
+               AutomationProperties.Name="{x:Static ad:ProposedComment.LetterName}"
+               AutomationProperties.AutomationId="DecisionLetter.WholeLetter" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

@@ -4,7 +4,9 @@ using System.Text.RegularExpressions;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using ManuscriptPipeline.Models;
+using PaperRoute.Desktop.Shared;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.TestFixtures;
@@ -25,6 +27,11 @@ namespace PaperRoute.Desktop.Tests;
 // The fixtures' manuscript ids are new on each write, so a card's id in an
 // automation id is written as its title and occurrence.
 //
+// An element that knows its place among its fellows (a card, a shelf tab) has
+// it at the end of its line: Windows says it in the help text and the other
+// systems count for themselves (ScreenReaderPosition), so the help text is
+// written without it, and one file holds every system.
+//
 // When the text differs, the test writes what it found beside the pictures
 // (<name>.actual.txt) and names the first line that differs. A change that
 // means to alter the tree replaces the expected file with that text, and says
@@ -37,9 +44,10 @@ public sealed class AccessibilityTreeTests : StorageCheckedTests
     // compares its trees with the same checked-in files), so they are read
     // from here and cannot drift apart.
     internal const int ExampleTabLimit = 120;
-    // The rail's four stops (its one page stop, then Online, Settings and
-    // Help, live since the shell's B6b) and the same 39 stops of the page.
-    internal const int FiveHundredTabLimit = 43;
+    // The rail's five stops (Collapse navigation since #420's RAILLOOK, its
+    // one page stop, then Online, Settings and Help, live since the shell's
+    // B6b) and the same 39 stops of the page.
+    internal const int FiveHundredTabLimit = 44;
 
     private static readonly Regex s_cardKey = new("Card\\.[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\.[0-9]+", RegexOptions.CultureInvariant);
 
@@ -149,6 +157,12 @@ public sealed class AccessibilityTreeTests : StorageCheckedTests
     {
         public static string Describe(BoardWindow board, int limit)
         {
+            // What a filter left is said a moment after it shows (SpokenText), on
+            // the real clock: a tree taken before that has no line for it.
+            Assert.IsTrue(
+                BoardWindow.WaitFor(() => board.Window.GetVisualDescendants().OfType<SpokenText>().All(text => text.Said == (text.Text ?? string.Empty)), TimeSpan.FromSeconds(20)),
+                "What the Board says did not settle.");
+
             var keys = board.Board.Shelves.SelectMany(shelf => shelf.Cards)
                 .GroupBy(card => card.AutomationKey)
                 .ToDictionary(group => group.Key, group => group.First());
@@ -197,13 +211,21 @@ public sealed class AccessibilityTreeTests : StorageCheckedTests
                     }
                 }
 
+                // macOS alone is told a card is a group (CardItemAutomationPeer).
+                if (peer is CardItemAutomationPeer && MacScreenReader.Applies && type == AutomationControlType.Group)
+                {
+                    type = AutomationControlType.ListItem;
+                }
+
+                var placed = peer as IPositionInSet;
                 text.Append(new string(' ', depth * 2))
                     .Append(type)
                     .Append(" | name=\"").Append(Clean(peer.GetName())).Append('"')
-                    .Append(" | help=\"").Append(Clean(peer.GetHelpText())).Append('"')
+                    .Append(" | help=\"").Append(Clean(placed?.Description ?? peer.GetHelpText())).Append('"')
                     .Append(" | id=\"").Append(Clean(peer.GetAutomationId())).Append('"')
                     .Append(" | tabstop=").Append(tabStop ? "yes" : "no")
                     .Append(" | tab=").Append(place)
+                    .Append(placed is null ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" | position={placed.PositionInSet} of {placed.SizeOfSet}"))
                     .Append('\n');
             }
 

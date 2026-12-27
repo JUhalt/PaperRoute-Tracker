@@ -69,3 +69,74 @@ SystemControlFocusVisualSecondaryBrush	AdornerLayer.xaml:15
 ToolTipBackground	ToolTip.xaml:24
 ToolTipBorderBrush	ToolTip.xaml:25
 ToolTipForeground	ToolTip.xaml:23
+# The keys below follow the build item of #587, read from the same tag: the keys that draw in the system's accent colour,
+# or that frame the same parts in Fluent's own greys, in CheckBox.xaml, RadioButton.xaml, ComboBoxItem.xaml,
+# AutoCompleteBox.xaml, CalendarDayButton.xaml, CalendarButton.xaml, ProgressBar.xaml, TextBox.xaml and
+# SelectableTextBlock.xaml, and the accent colours themselves, which SystemAccentColors.cs (one folder up, in Accents/)
+# takes from the desktop's setting. A ticked box's fill and frame at rest are one key.
+AutoCompleteBoxSuggestionsListBackground	AutoCompleteBox.xaml:65
+AutoCompleteBoxSuggestionsListBorderBrush	AutoCompleteBox.xaml:64
+CalendarViewSelectedBorderBrush	CalendarDayButton.xaml:66, CalendarButton.xaml:69
+CalendarViewSelectedHoverBorderBrush	CalendarDayButton.xaml:69
+CalendarViewSelectedPressedBorderBrush	CalendarDayButton.xaml:72
+CalendarViewTodayForeground	CalendarDayButton.xaml:88, CalendarButton.xaml:73
+CheckBoxCheckBackgroundFillChecked	CheckBox.xaml:147, CheckBox.xaml:148
+CheckBoxCheckBackgroundFillCheckedDisabled	CheckBox.xaml:213
+CheckBoxCheckBackgroundFillCheckedPointerOver	CheckBox.xaml:171
+CheckBoxCheckBackgroundFillCheckedPressed	CheckBox.xaml:192
+CheckBoxCheckBackgroundFillIndeterminate	CheckBox.xaml:230
+CheckBoxCheckBackgroundFillIndeterminateDisabled	CheckBox.xaml:295
+CheckBoxCheckBackgroundFillIndeterminatePointerOver	CheckBox.xaml:253
+CheckBoxCheckBackgroundFillIndeterminatePressed	CheckBox.xaml:274
+CheckBoxCheckBackgroundFillUncheckedPressed	CheckBox.xaml:111
+CheckBoxCheckBackgroundStrokeCheckedDisabled	CheckBox.xaml:212
+CheckBoxCheckBackgroundStrokeCheckedPointerOver	CheckBox.xaml:170
+CheckBoxCheckBackgroundStrokeCheckedPressed	CheckBox.xaml:191
+CheckBoxCheckBackgroundStrokeIndeterminate	CheckBox.xaml:229
+CheckBoxCheckBackgroundStrokeIndeterminateDisabled	CheckBox.xaml:294
+CheckBoxCheckBackgroundStrokeIndeterminatePointerOver	CheckBox.xaml:252
+CheckBoxCheckBackgroundStrokeIndeterminatePressed	CheckBox.xaml:273
+CheckBoxCheckBackgroundStrokeUnchecked	CheckBox.xaml:41
+CheckBoxCheckBackgroundStrokeUncheckedDisabled	CheckBox.xaml:131
+CheckBoxCheckBackgroundStrokeUncheckedPointerOver	CheckBox.xaml:89
+CheckBoxCheckBackgroundStrokeUncheckedPressed	CheckBox.xaml:110
+CheckBoxCheckGlyphForegroundChecked	CheckBox.xaml:152
+CheckBoxCheckGlyphForegroundCheckedDisabled	CheckBox.xaml:217
+CheckBoxCheckGlyphForegroundCheckedPointerOver	CheckBox.xaml:175
+CheckBoxCheckGlyphForegroundCheckedPressed	CheckBox.xaml:196
+CheckBoxCheckGlyphForegroundIndeterminate	CheckBox.xaml:234
+CheckBoxCheckGlyphForegroundIndeterminateDisabled	CheckBox.xaml:299
+CheckBoxCheckGlyphForegroundIndeterminatePointerOver	CheckBox.xaml:257
+CheckBoxCheckGlyphForegroundIndeterminatePressed	CheckBox.xaml:278
+ComboBoxItemBackgroundSelected	ComboBoxItem.xaml:63
+ComboBoxItemBackgroundSelectedPointerOver	ComboBoxItem.xaml:75
+ComboBoxItemBackgroundSelectedPressed	ComboBoxItem.xaml:81
+ComboBoxItemForegroundSelected	ComboBoxItem.xaml:65
+ComboBoxItemForegroundSelectedPointerOver	ComboBoxItem.xaml:77
+ComboBoxItemForegroundSelectedPressed	ComboBoxItem.xaml:83
+RadioButtonCheckGlyphFill	RadioButton.xaml:60
+RadioButtonCheckGlyphFillDisabled	RadioButton.xaml:157
+RadioButtonCheckGlyphFillPointerOver	RadioButton.xaml:106
+RadioButtonCheckGlyphFillPressed	RadioButton.xaml:132
+RadioButtonOuterEllipseCheckedFill	RadioButton.xaml:50
+RadioButtonOuterEllipseCheckedFillDisabled	RadioButton.xaml:153
+RadioButtonOuterEllipseCheckedFillPointerOver	RadioButton.xaml:101
+RadioButtonOuterEllipseCheckedFillPressed	RadioButton.xaml:127
+RadioButtonOuterEllipseCheckedStroke	RadioButton.xaml:52
+RadioButtonOuterEllipseCheckedStrokeDisabled	RadioButton.xaml:152
+RadioButtonOuterEllipseCheckedStrokePointerOver	RadioButton.xaml:100
+RadioButtonOuterEllipseCheckedStrokePressed	RadioButton.xaml:126
+RadioButtonOuterEllipseFillPressed	RadioButton.xaml:122
+RadioButtonOuterEllipseStroke	RadioButton.xaml:42
+RadioButtonOuterEllipseStrokeDisabled	RadioButton.xaml:147
+RadioButtonOuterEllipseStrokePointerOver	RadioButton.xaml:95
+RadioButtonOuterEllipseStrokePressed	RadioButton.xaml:121
+SystemAccentColor	CalendarDayButton.xaml:78, CalendarButton.xaml:65
+SystemAccentColorDark1	CalendarDayButton.xaml:82, CalendarButton.xaml:79
+SystemAccentColorDark2	CalendarDayButton.xaml:85, CalendarButton.xaml:59
+SystemAccentColorDark3	SystemAccentColors.cs
+SystemAccentColorLight1	SystemAccentColors.cs
+SystemAccentColorLight2	SystemAccentColors.cs
+SystemAccentColorLight3	SystemAccentColors.cs
+SystemControlHighlightAccentBrush	ProgressBar.xaml:29
+TextControlSelectionHighlightColor	TextBox.xaml:101, SelectableTextBlock.xaml:14

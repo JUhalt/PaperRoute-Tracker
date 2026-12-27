@@ -53,6 +53,14 @@ Namespace Services
         End Function
 
 
+        ' A key file is there, whether or not its key can be read now: a
+        ' locked keyring, or a folder copied from another account, leaves a
+        ' file that HasKey says holds no key. Reads nothing.
+        Public Function HasFile(name As String) As Boolean
+            Return IO.File.Exists(PathFor(name))
+        End Function
+
+
         ' The key, or Nothing when none is stored or it cannot be decrypted
         ' (for example, after copying the folder to another account).
         Public Function Load(name As String) As String
@@ -144,7 +152,9 @@ Namespace Services
 
 
         Private Function PathFor(name As String) As String
-            If String.IsNullOrWhiteSpace(name) OrElse name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 Then Throw New ArgumentException("A key name is required.", NameOf(name))
+            ' Both kinds of slash on every system: a backslash is no separator
+            ' on Linux and macOS, so only Windows would refuse it by itself.
+            If String.IsNullOrWhiteSpace(name) OrElse name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 OrElse name.IndexOfAny({"/"c, "\"c}) >= 0 Then Throw New ArgumentException("A key name is required.", NameOf(name))
             Return Path.Combine(_directory, name & ".key")
         End Function
 

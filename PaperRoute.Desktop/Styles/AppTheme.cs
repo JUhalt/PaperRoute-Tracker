@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using ManuscriptPipeline.Models;
 
 namespace PaperRoute.Desktop.Styles;
 
@@ -37,9 +38,8 @@ public enum Appearance
 // exactly while it shows a contrast variant (set here, as the variant
 // changes). Adding and removing the file left its setters on template parts
 // after a contrast theme went off; WholeWindowThemeTests' round trips show
-// that the class leaves nothing behind. Reading the stored appearance waits for the issue that
-// opens real libraries or the Settings page (issue 20); until then the app
-// runs at System.
+// that the class leaves nothing behind. The stored appearance comes in through
+// TakeStored.
 public sealed class AppTheme
 {
     // The class Contrast.axaml's selectors require of the top level.
@@ -84,6 +84,22 @@ public sealed class AppTheme
             }
         }
     }
+
+    // The appearance a library's settings store (AppSettings.Appearance,
+    // default System), taken by the one way both a start and a settings save
+    // apply it: at a person's start before the main window shows, the own
+    // library's or the example's (ApplicationEvents.vb:15-22), and after a
+    // save that changed it (SettingsForm). Settings that could not be read
+    // give System.
+    public void TakeStored(AppAppearance? stored) => Appearance = AppearanceOf(stored);
+
+    // The stored appearance as the theme names it.
+    public static Appearance AppearanceOf(AppAppearance? stored) => stored switch
+    {
+        AppAppearance.Light => Appearance.Light,
+        AppAppearance.Dark => Appearance.Dark,
+        _ => Appearance.System,
+    };
 
     // The contrast preference followed, if any.
     public ContrastPreference? Contrast => _contrast;

@@ -1,0 +1,762 @@
+# The words of the windows of the 1.0.x app that a test here compares with, as data: each string literal of the files named
+# that holds a letter or a symbol such as a check mark, in the order they are written, once per file. They were read from
+# that app's source when it left this code for the branch release/v1.0.x, so the list is fixed and never grows. The twelve
+# literals that hold a long dash are left out: no test asks for them.
+# Read by Parity/OldAppWords.cs. A space at the end of a line is part of the word.
+#
+# Columns, separated by one tab: file (its name only), word
+file	word
+ApplicationEvents.vb	main window
+ApplicationEvents.vb	an error ended the session
+ApplicationEvents.vb	PaperRoute ran into a problem and has to close.
+ApplicationEvents.vb	PaperRoute
+DiagnosticsForm.vb	PaperRoute Diagnostics
+DiagnosticsForm.vb	Segoe UI
+DiagnosticsForm.vb	Diagnostics
+DiagnosticsForm.vb	Safe technical information for troubleshooting. Manuscript titles, notes, reviewer comments, and document contents are not included.
+DiagnosticsForm.vb	Diagnostics report
+DiagnosticsForm.vb	Consolas
+DiagnosticsForm.vb	Close
+DiagnosticsForm.vb	Copy Report
+DiagnosticsForm.vb	Save Report...
+DiagnosticsForm.vb	Open Data Folder
+DiagnosticsForm.vb	None
+DiagnosticsForm.vb	Off
+DiagnosticsForm.vb	^[A-Za-z0-9._:@-]{1,100}$
+DiagnosticsForm.vb	claude-opus-5-5
+DiagnosticsForm.vb	On (Claude, 
+DiagnosticsForm.vb	On (OpenAI-compatible server, not set up)
+DiagnosticsForm.vb	On (OpenAI-compatible server on this computer)
+DiagnosticsForm.vb	On (OpenAI-compatible server elsewhere, https)
+DiagnosticsForm.vb	AI assistant: 
+DiagnosticsForm.vb	Claude key: 
+DiagnosticsForm.vb	Added
+DiagnosticsForm.vb	Not added
+DiagnosticsForm.vb	Server key: 
+DiagnosticsForm.vb	Version: 
+DiagnosticsForm.vb	Update channel: 
+DiagnosticsForm.vb	Installed build: 
+DiagnosticsForm.vb	Yes
+DiagnosticsForm.vb	No (developer/portable)
+DiagnosticsForm.vb	Storage profile: 
+DiagnosticsForm.vb	Automatic update checks: 
+DiagnosticsForm.vb	On
+DiagnosticsForm.vb	Work offline: 
+DiagnosticsForm.vb	Online services turned off: 
+DiagnosticsForm.vb	OpenAlex key: 
+DiagnosticsForm.vb	Storage schema: 
+DiagnosticsForm.vb	OS: 
+DiagnosticsForm.vb	Architecture: 
+DiagnosticsForm.vb	Process architecture: 
+DiagnosticsForm.vb	Runtime: 
+DiagnosticsForm.vb	64-bit process: 
+DiagnosticsForm.vb	Executable: 
+DiagnosticsForm.vb	Data file: 
+DiagnosticsForm.vb	Backup file: 
+DiagnosticsForm.vb	Pre-import copies: 
+DiagnosticsForm.vb	Recovery folder: 
+DiagnosticsForm.vb	Reusable metadata library: 
+DiagnosticsForm.vb	Reusable metadata backup: 
+DiagnosticsForm.vb	Managed library: 
+DiagnosticsForm.vb	Removed files: 
+DiagnosticsForm.vb	Last error report: 
+DiagnosticsForm.vb	Legacy data retained: 
+DiagnosticsForm.vb	No
+DiagnosticsForm.vb	Legacy library retained: 
+DiagnosticsForm.vb	Could not be read
+DiagnosticsForm.vb	The diagnostic report was copied to the clipboard.
+DiagnosticsForm.vb	PaperRoute could not copy the diagnostic report.
+DiagnosticsForm.vb	Diagnostics Error
+DiagnosticsForm.vb	Save PaperRoute Diagnostic Report
+DiagnosticsForm.vb	Text files (*.txt)|*.txt|All files (*.*)|*.*
+DiagnosticsForm.vb	txt
+DiagnosticsForm.vb	PaperRoute_Diagnostics_
+DiagnosticsForm.vb	yyyy-MM-dd_HHmm
+DiagnosticsForm.vb	.txt
+DiagnosticsForm.vb	The diagnostic report was saved successfully.
+DiagnosticsForm.vb	PaperRoute could not save the diagnostic report.
+DiagnosticsForm.vb	PaperRoute could not open the data folder.
+EditManuscriptForm.Readiness.vb	Submission Readiness...
+EditManuscriptForm.Readiness.vb	Submission Packets...
+EditManuscriptForm.Readiness.vb	Journal-specific checklists and the exact files you prepare for each submission. 
+EditManuscriptForm.Readiness.vb	Each opens in its own window; what you keep there stays with this manuscript's other unsaved changes until you save.
+EditManuscriptForm.Readiness.vb	Draft Cover Letter...
+EditManuscriptForm.Readiness.vb	No readiness checklist yet. Start one from the target journal in Submission Readiness.
+EditManuscriptForm.Readiness.vb	 readiness checklist.
+EditManuscriptForm.Readiness.vb	 readiness checklists.
+EditManuscriptForm.Readiness.vb	No submission packets yet.
+EditManuscriptForm.Readiness.vb	 packet
+EditManuscriptForm.Readiness.vb	 packets
+EditManuscriptForm.Readiness.vb	 linked to a recorded submission.
+EditManuscriptForm.vb	No authors yet. Add Author picks people from your reusable library; Manage Library creates new ones.
+EditManuscriptForm.vb	No submissions yet.
+EditManuscriptForm.vb	Target journal notes
+EditManuscriptForm.vb	 checklist item
+EditManuscriptForm.vb	 checklist items
+EditManuscriptForm.vb	 in the Journal Library; open Submission Readiness on the Readiness & Packets tab to work through them.
+EditManuscriptForm.vb	Notes for 
+EditManuscriptForm.vb	Readiness & Packets
+EditManuscriptForm.vb	Manuscript
+EditManuscriptForm.vb	Manuscript Details
+EditManuscriptForm.vb	Segoe UI
+EditManuscriptForm.vb	Title
+EditManuscriptForm.vb	Target journal
+EditManuscriptForm.vb	Current stage
+EditManuscriptForm.vb	Set / Edit...
+EditManuscriptForm.vb	Revision deadline
+EditManuscriptForm.vb	DOI && Crossref Metadata...
+EditManuscriptForm.vb	Metadata
+EditManuscriptForm.vb	Journal, Preprint && Links...
+EditManuscriptForm.vb	Links
+EditManuscriptForm.vb	File Drawer
+EditManuscriptForm.vb	File Drawer reason
+EditManuscriptForm.vb	Filed on
+EditManuscriptForm.vb	Reason
+EditManuscriptForm.vb	Authors
+EditManuscriptForm.vb	Manage Library
+EditManuscriptForm.vb	Add Author
+EditManuscriptForm.vb	Edit
+EditManuscriptForm.vb	Remove
+EditManuscriptForm.vb	↑
+EditManuscriptForm.vb	Move author up
+EditManuscriptForm.vb	↓
+EditManuscriptForm.vb	Move author down
+EditManuscriptForm.vb	Journal Submissions
+EditManuscriptForm.vb	Record Submission...
+EditManuscriptForm.vb	Edit the selected submission's journal, dates, and portal
+EditManuscriptForm.vb	Delete
+EditManuscriptForm.vb	Delete the selected submission
+EditManuscriptForm.vb	Journal submissions
+EditManuscriptForm.vb	Delete Manuscript
+EditManuscriptForm.vb	Save && Close
+EditManuscriptForm.vb	Cancel
+EditManuscriptForm.vb	Manuscript sections
+EditManuscriptForm.vb	Overview
+EditManuscriptForm.vb	Versions
+EditManuscriptForm.vb	Submissions
+EditManuscriptForm.vb	Journal shortlist
+EditManuscriptForm.vb	Shortlisted journals
+EditManuscriptForm.vb	Add the journals you are considering for this manuscript, in your order of preference, with your reasons. 
+EditManuscriptForm.vb	If a submission is rejected, PaperRoute offers the next one. 
+EditManuscriptForm.vb	Not sure where to start? Find Journals... looks for journals that recently published work like this, using keywords you review first.
+EditManuscriptForm.vb	Add Journal...
+EditManuscriptForm.vb	Find Journals...
+EditManuscriptForm.vb	Find journals that recently published articles mentioning keywords you review, using OpenAlex, an open index.
+EditManuscriptForm.vb	How to choose a journal
+EditManuscriptForm.vb	Choosing a Journal
+EditManuscriptForm.vb	Desk rejected by 
+EditManuscriptForm.vb	Withdrawn from 
+EditManuscriptForm.vb	Rejected by 
+EditManuscriptForm.vb	 on 
+EditManuscriptForm.vb	MMM d, yyyy
+EditManuscriptForm.vb	. Next on your shortlist: 
+EditManuscriptForm.vb	Make It the Target Journal
+EditManuscriptForm.vb	Keywords: 
+EditManuscriptForm.vb	 AND 
+EditManuscriptForm.vb	 OR 
+EditManuscriptForm.vb	For example: 
+EditManuscriptForm.vb	  ·  
+EditManuscriptForm.vb	Find Journals
+EditManuscriptForm.vb	Submitted 
+EditManuscriptForm.vb	, last 
+EditManuscriptForm.vb	In your Journal Library
+EditManuscriptForm.vb	Added 1 journal
+EditManuscriptForm.vb	Added 
+EditManuscriptForm.vb	 journals
+EditManuscriptForm.vb	 to the shortlist as Considering. Save the manuscript page to keep 
+EditManuscriptForm.vb	it.
+EditManuscriptForm.vb	them.
+EditManuscriptForm.vb	Type and tags
+EditManuscriptForm.vb	Type of work
+EditManuscriptForm.vb	Type
+EditManuscriptForm.vb	Tags
+EditManuscriptForm.vb	MMMM d, yyyy
+EditManuscriptForm.vb	Date not recorded
+EditManuscriptForm.vb	Available when stage is Revision
+EditManuscriptForm.vb	Edit...
+EditManuscriptForm.vb	 (legacy record)
+EditManuscriptForm.vb	Not set
+EditManuscriptForm.vb	Revision deadlines belong to an editorial decision.
+EditManuscriptForm.vb	Add the journal submission first, then use Revision deadline > Set / Edit to record the decision and its deadline.
+EditManuscriptForm.vb	Journal Submission Required
+EditManuscriptForm.vb	No authors assigned yet. Use Add Author to build the manuscript author list.
+EditManuscriptForm.vb	 structured author.
+EditManuscriptForm.vb	 structured authors.
+EditManuscriptForm.vb	 Order is manuscript-specific.
+EditManuscriptForm.vb	[Missing author record]
+EditManuscriptForm.vb	  •  Me
+EditManuscriptForm.vb	  •  Corresponding
+EditManuscriptForm.vb	Every author in the reusable library is already assigned to this manuscript.
+EditManuscriptForm.vb	No Additional Authors
+EditManuscriptForm.vb	No journal submissions recorded. Record one when you send the manuscript to a journal.
+EditManuscriptForm.vb	Select a submission to see its decisions, reviewer responses, and correspondence.
+EditManuscriptForm.vb	 - Notes
+EditManuscriptForm.vb	 - Portal
+EditManuscriptForm.vb	 - Follow-up 
+EditManuscriptForm.vb	MMM d
+EditManuscriptForm.vb	 decision
+EditManuscriptForm.vb	 decisions
+EditManuscriptForm.vb	 file
+EditManuscriptForm.vb	 files
+EditManuscriptForm.vb	Record a submission when you send this manuscript to a journal. 
+EditManuscriptForm.vb	Its editorial decisions, reviewer responses, and correspondence then appear here.
+EditManuscriptForm.vb	Awaiting decision  
+EditManuscriptForm.vb	  follow up 
+EditManuscriptForm.vb	Awaiting decision
+EditManuscriptForm.vb	Submission Used by Packet
+EditManuscriptForm.vb	This submission is linked to a Submission Packet. Open Submission Packets and unlink or delete the packet before deleting this submission.
+EditManuscriptForm.vb	Delete Journal Submission
+EditManuscriptForm.vb	 editorial decision
+EditManuscriptForm.vb	 editorial decisions
+EditManuscriptForm.vb	 item
+EditManuscriptForm.vb	 items
+EditManuscriptForm.vb	 from Correspondence & Files
+EditManuscriptForm.vb	 reviewer comment with its drafted response
+EditManuscriptForm.vb	 reviewer comments with their drafted responses
+EditManuscriptForm.vb	Delete the submission to '
+EditManuscriptForm.vb	' (submitted 
+EditManuscriptForm.vb	This also removes 
+EditManuscriptForm.vb	 and 
+EditManuscriptForm.vb	The manuscript's stage may change to match the submissions left. 
+EditManuscriptForm.vb	Discarding the manuscript's unsaved changes leaves the saved library unchanged.
+EditManuscriptForm.vb	PaperRoute ties 
+EditManuscriptForm.vb	 to an active Journal Submission record.
+EditManuscriptForm.vb	Record the submission details now?
+EditManuscriptForm.vb	Submission Details Required
+EditManuscriptForm.vb	This stage requires an editorial decision 
+EditManuscriptForm.vb	attached to a Journal Submission.
+EditManuscriptForm.vb	Record the submission first?
+EditManuscriptForm.vb	Submission Required
+EditManuscriptForm.vb	Revision is driven by a Major Revision, 
+EditManuscriptForm.vb	Minor Revision, or Revise & Resubmit decision.
+EditManuscriptForm.vb	 requires an Accepted editorial decision.
+EditManuscriptForm.vb	Open the latest submission to record or edit 
+EditManuscriptForm.vb	the editorial decision now?
+EditManuscriptForm.vb	Editorial Decision Required
+EditManuscriptForm.vb	PaperRoute did not find 
+EditManuscriptForm.vb	, so the current stage was not changed.
+EditManuscriptForm.vb	Stage Not Changed
+EditManuscriptForm.vb	Under Review
+EditManuscriptForm.vb	In Press
+EditManuscriptForm.vb	Please enter a manuscript title.
+EditManuscriptForm.vb	Title Required
+EditManuscriptForm.vb	Stage changed from 
+EditManuscriptForm.vb	 to 
+EditManuscriptForm.vb	File Drawer reason cleared.
+EditManuscriptForm.vb	File Drawer reason added. Reason: 
+EditManuscriptForm.vb	File Drawer reason updated. Reason: 
+ManuscriptReadinessForm.vb	Submission Readiness
+ManuscriptReadinessForm.vb	Segoe UI
+ManuscriptReadinessForm.vb	Track journal-specific requirements for this manuscript. Readiness is advisory: 
+ManuscriptReadinessForm.vb	you can record a real submission with unresolved or missing requirements.
+ManuscriptReadinessForm.vb	Journal profile:
+ManuscriptReadinessForm.vb	New from Journal...
+ManuscriptReadinessForm.vb	Add New Template Requirements
+ManuscriptReadinessForm.vb	Delete Profile
+ManuscriptReadinessForm.vb	Help: 
+ManuscriptReadinessForm.vb	Readiness requirements
+ManuscriptReadinessForm.vb	Selected readiness requirement details
+ManuscriptReadinessForm.vb	Mark Complete
+ManuscriptReadinessForm.vb	Not Applicable
+ManuscriptReadinessForm.vb	Reset
+ManuscriptReadinessForm.vb	Notes...
+ManuscriptReadinessForm.vb	Save && Close
+ManuscriptReadinessForm.vb	Cancel
+ManuscriptReadinessForm.vb	(Unnamed journal)
+ManuscriptReadinessForm.vb	  •  Current target
+ManuscriptReadinessForm.vb	No readiness profile yet. Choose New from Journal to begin.
+ManuscriptReadinessForm.vb	Readiness profiles are journal-specific snapshots. They do not create submission records.
+ManuscriptReadinessForm.vb	This journal profile currently has no checklist requirements.
+ManuscriptReadinessForm.vb	✓
+ManuscriptReadinessForm.vb	N/A
+ManuscriptReadinessForm.vb	○
+ManuscriptReadinessForm.vb	Required
+ManuscriptReadinessForm.vb	Optional
+ManuscriptReadinessForm.vb	General
+ManuscriptReadinessForm.vb	  •  
+ManuscriptReadinessForm.vb	  •  AI suggestion
+ManuscriptReadinessForm.vb	Includes requirements found by the AI assistant. It can miss some, so check the journal's instructions.
+ManuscriptReadinessForm.vb	Required items resolved
+ManuscriptReadinessForm.vb	Needs attention
+ManuscriptReadinessForm.vb	Required: 
+ManuscriptReadinessForm.vb	 resolved (
+ManuscriptReadinessForm.vb	 complete, 
+ManuscriptReadinessForm.vb	 N/A)
+ManuscriptReadinessForm.vb	   •   Optional: 
+ManuscriptReadinessForm.vb	 resolved
+ManuscriptReadinessForm.vb	   •   
+ManuscriptReadinessForm.vb	No additional instructions.
+ManuscriptReadinessForm.vb	No manuscript-specific notes.
+ManuscriptReadinessForm.vb	Notes: 
+ManuscriptReadinessForm.vb	The reusable Journal Library is empty. Add a journal there first, then return to Submission Readiness.
+ManuscriptReadinessForm.vb	Journal Library Required
+ManuscriptReadinessForm.vb	A readiness profile for this journal already exists. PaperRoute selected the existing profile instead of creating a duplicate.
+ManuscriptReadinessForm.vb	Readiness Profile Already Exists
+ManuscriptReadinessForm.vb	This readiness snapshot is no longer linked to a reusable journal, so PaperRoute cannot check it for newly added requirements.
+ManuscriptReadinessForm.vb	Reusable Journal Not Linked
+ManuscriptReadinessForm.vb	The reusable journal record is no longer available. The existing readiness snapshot remains valid, but it cannot be refreshed from the template.
+ManuscriptReadinessForm.vb	Reusable Journal Not Found
+ManuscriptReadinessForm.vb	No new requirements were found. Existing snapshot text and statuses were left unchanged.
+ManuscriptReadinessForm.vb	Checklist Is Current
+ManuscriptReadinessForm.vb	 new requirement was added
+ManuscriptReadinessForm.vb	 new requirements were added
+ManuscriptReadinessForm.vb	 from the journal template. Existing readiness items were not rewritten.
+ManuscriptReadinessForm.vb	New Requirements Added
+ManuscriptReadinessForm.vb	Delete the readiness profile for '
+ManuscriptReadinessForm.vb	This removes the manuscript-specific checklist snapshot. It does not change the manuscript stage or delete the reusable journal template.
+ManuscriptReadinessForm.vb	Delete Readiness Profile
+ManuscriptReadinessForm.vb	Readiness Profile Is In Use
+ManuscriptReadinessForm.Workflow.vb	Save && View Packets
+ManuscriptReadinessForm.Workflow.vb	Open Submission Portal
+ManuscriptReadinessForm.Workflow.vb	Save && Go To...
+ManuscriptReadinessForm.Workflow.vb	Save readiness and navigate
+ManuscriptReadinessForm.Workflow.vb	Save && Return to Manuscript
+ManuscriptReadinessForm.Workflow.vb	Open selected journal submission portal
+ManuscriptReadinessForm.Workflow.vb	PaperRoute could not open the submission portal.
+ManuscriptReadinessForm.Workflow.vb	Submission Portal
+ManuscriptVersionHistoryControl.vb	No versions yet. Add Version records which file was which: a working draft, the submitted snapshot, or a revision.
+ManuscriptVersionHistoryControl.vb	Version History
+ManuscriptVersionHistoryControl.vb	Add Version
+ManuscriptVersionHistoryControl.vb	Submission Packets...
+ManuscriptVersionHistoryControl.vb	View packets for selected version
+ManuscriptVersionHistoryControl.vb	Edit Details
+ManuscriptVersionHistoryControl.vb	Open File
+ManuscriptVersionHistoryControl.vb	Set Current
+ManuscriptVersionHistoryControl.vb	Delete Version
+ManuscriptVersionHistoryControl.vb	Version records are optional; a manuscript is complete without them.
+ManuscriptVersionHistoryControl.vb	 version.
+ManuscriptVersionHistoryControl.vb	 versions, oldest to newest.
+ManuscriptVersionHistoryControl.vb	 Library copies are immutable once the manuscript is saved.
+ManuscriptVersionHistoryControl.vb	MMM d, yyyy
+ManuscriptVersionHistoryControl.vb	(unlabeled version)
+ManuscriptVersionHistoryControl.vb	   [CURRENT]
+ManuscriptVersionHistoryControl.vb	   • metadata only
+ManuscriptVersionHistoryControl.vb	   • PaperRoute Library
+ManuscriptVersionHistoryControl.vb	   • pending Library copy
+ManuscriptVersionHistoryControl.vb	   • linked file
+ManuscriptVersionHistoryControl.vb	Select a version to view its file, workflow links, notes, and provenance.
+ManuscriptVersionHistoryControl.vb	Version date: 
+ManuscriptVersionHistoryControl.vb	MMMM d, yyyy
+ManuscriptVersionHistoryControl.vb	Current: 
+ManuscriptVersionHistoryControl.vb	Yes
+ManuscriptVersionHistoryControl.vb	No
+ManuscriptVersionHistoryControl.vb	Recorded in PaperRoute: 
+ManuscriptVersionHistoryControl.vb	not available for this legacy record
+ManuscriptVersionHistoryControl.vb	Last edited: 
+ManuscriptVersionHistoryControl.vb	no later metadata edits recorded
+ManuscriptVersionHistoryControl.vb	Notes:
+ManuscriptVersionHistoryControl.vb	No notes were recorded.
+ManuscriptVersionHistoryControl.vb	Storage: Metadata only
+ManuscriptVersionHistoryControl.vb	File: No file attached
+ManuscriptVersionHistoryControl.vb	Storage: PaperRoute Library immutable snapshot
+ManuscriptVersionHistoryControl.vb	Managed snapshot: 
+ManuscriptVersionHistoryControl.vb	Storage: Will copy into the PaperRoute Library when you Save & Close
+ManuscriptVersionHistoryControl.vb	Source selected for snapshot: 
+ManuscriptVersionHistoryControl.vb	Storage: Linked to original file
+ManuscriptVersionHistoryControl.vb	Linked file: 
+ManuscriptVersionHistoryControl.vb	   [FILE NOT FOUND]
+ManuscriptVersionHistoryControl.vb	Submission link on version: Historical link is unresolved
+ManuscriptVersionHistoryControl.vb	Submission link on version: 
+ManuscriptVersionHistoryControl.vb	(journal not named)
+ManuscriptVersionHistoryControl.vb	Submission link on version: None
+ManuscriptVersionHistoryControl.vb	Submission packets: 
+ManuscriptVersionHistoryControl.vb	 linked to recorded submissions)
+ManuscriptVersionHistoryControl.vb	Use Submission Packets to view each preparation or submission association.
+ManuscriptVersionHistoryControl.vb	Decision: Historical link is unresolved
+ManuscriptVersionHistoryControl.vb	Decision: 
+ManuscriptVersionHistoryControl.vb	Decision: None
+ManuscriptVersionHistoryControl.vb	Revision round: 
+ManuscriptVersionHistoryControl.vb	Revision round: Not specified
+ManuscriptVersionHistoryControl.vb	PaperRoute could not add this manuscript version.
+ManuscriptVersionHistoryControl.vb	Version Not Added
+ManuscriptVersionHistoryControl.vb	PaperRoute could not update this manuscript version.
+ManuscriptVersionHistoryControl.vb	Version Not Updated
+ManuscriptVersionHistoryControl.vb	Delete the version '
+ManuscriptVersionHistoryControl.vb	' from this manuscript's Version History?
+ManuscriptVersionHistoryControl.vb	Its snapshot 
+ManuscriptVersionHistoryControl.vb	The linked original file will NOT be deleted.
+ManuscriptVersionHistoryControl.vb	This removes the metadata-only version record.
+ManuscriptVersionHistoryControl.vb	Discarding the manuscript's unsaved changes leaves the saved library unchanged.
+ManuscriptVersionHistoryControl.vb	This is the current version. PaperRoute will make the newest remaining version current, or clear Current Version if none remain.
+ManuscriptVersionHistoryControl.vb	Delete Manuscript Version?
+ManuscriptVersionHistoryControl.vb	PaperRoute could not delete this manuscript version.
+ManuscriptVersionHistoryControl.vb	Version Not Deleted
+ManuscriptVersionHistoryControl.vb	Current Version Not Changed
+ManuscriptVersionHistoryControl.vb	The version file could not be found.
+ManuscriptVersionHistoryControl.vb	The historical version record is still preserved.
+ManuscriptVersionHistoryControl.vb	Version File Not Found
+ManuscriptVersionHistoryControl.vb	PaperRoute could not open this file.
+ManuscriptVersionHistoryControl.vb	Could Not Open Version File
+ManuscriptVersionHistoryControl.vb	MMM d, yyyy h:mm tt
+ManuscriptVersionHistoryControl.vb	Desk Rejected
+ManuscriptVersionHistoryControl.vb	Rejected After Review
+ManuscriptVersionHistoryControl.vb	Major Revision
+ManuscriptVersionHistoryControl.vb	Minor Revision
+ManuscriptVersionHistoryControl.vb	Revise & Resubmit
+ReadinessItemNotesForm.vb	Readiness Notes
+ReadinessItemNotesForm.vb	Segoe UI
+ReadinessItemNotesForm.vb	Requirement instructions
+ReadinessItemNotesForm.vb	Add manuscript-specific notes for this requirement.
+ReadinessItemNotesForm.vb	Manuscript-specific notes
+ReadinessItemNotesForm.vb	Save Notes
+ReadinessItemNotesForm.vb	Cancel
+StartupFailureForm.vb	PaperRoute could not prepare its local storage.
+StartupFailureForm.vb	The storage format could not be verified, so PaperRoute closed rather than open or rewrite data in an unknown format. Existing files were left in place wherever possible.
+StartupFailureForm.vb	PaperRoute could not read your manuscript library.
+StartupFailureForm.vb	The library file could not be read, and no safety backup could be recovered. PaperRoute closed rather than continue with an empty library. Your files were not overwritten.
+StartupFailureForm.vb	PaperRoute could not open a library file that another program is using.
+StartupFailureForm.vb	This is not a sign of damage. PaperRoute stopped before reading the file or turning to its backup, so nothing was read, recovered or changed. Close the program that has the file open, then start PaperRoute again.
+StartupFailureForm.vb	PaperRoute could not read the reusable author library.
+StartupFailureForm.vb	PaperRoute closed rather than continue with uncertain author metadata. Your files were not changed.
+StartupFailureForm.vb	PaperRoute could not start
+StartupFailureForm.vb	Segoe UI
+StartupFailureForm.vb	Technical details
+StartupFailureForm.vb	Consolas
+StartupFailureForm.vb	Recovering your library (User Guide)
+StartupFailureForm.vb	Close
+StartupFailureForm.vb	Copy Details
+StartupFailureForm.vb	Open Data Folder
+StartupFailureForm.vb	Restore From Backup...
+StartupFailureForm.vb	Use the Previous Save
+StartupFailureForm.vb	File:   
+StartupFailureForm.vb	Folder: 
+StartupFailureForm.vb	Error: 
+StartupFailureForm.vb	Because: 
+StartupFailureForm.vb	Error details:
+StartupFailureForm.vb	The details were copied to the clipboard.
+StartupFailureForm.vb	PaperRoute could not copy the details.
+StartupFailureForm.vb	PaperRoute put the previous save in place of your library file
+StartupFailureForm.vb	 and kept the file it replaced at 
+StartupFailureForm.vb	Reading the backup...
+StartupFailureForm.vb	This backup could not be validated. Nothing was changed.
+StartupFailureForm.vb	Restore From Backup
+StartupFailureForm.vb	Restoring the backup...
+StartupFailureForm.vb	PaperRoute restored 
+StartupFailureForm.vb	 manuscript
+StartupFailureForm.vb	 manuscripts
+StartupFailureForm.vb	 from the backup
+StartupFailureForm.vb	 and kept your library files from before the restore at 
+StartupFailureForm.vb	Restore this backup?
+StartupFailureForm.vb	Manuscripts: 
+StartupFailureForm.vb	Submissions: 
+StartupFailureForm.vb	Managed files: 
+StartupFailureForm.vb	This replaces your library files and the PaperRoute Library folder. A ZIP of them as they are now goes into the backups folder first.
+StartupFailureForm.vb	PaperRoute backup (*.zip)|*.zip|ZIP archives (*.zip)|*.zip
+StartupFailureForm.vb	Library Recovered
+StartupFailureForm.vb	Open User Guide
+SubmissionDetailsForm.vb	No decisions yet. Choose + Add Decision when the journal responds.
+SubmissionDetailsForm.vb	No letters or files yet. Keep the journal's letters, the reviews, and your revised files with this submission: + Add Item, Link Files..., or drag files here.
+SubmissionDetailsForm.vb	Submission Details
+SubmissionDetailsForm.vb	Segoe UI
+SubmissionDetailsForm.vb	Submission
+SubmissionDetailsForm.vb	Journal
+SubmissionDetailsForm.vb	Not recorded
+SubmissionDetailsForm.vb	Journal manuscript ID
+SubmissionDetailsForm.vb	Submitted
+SubmissionDetailsForm.vb	MMMM d, yyyy
+SubmissionDetailsForm.vb	Not set
+SubmissionDetailsForm.vb	Follow-up
+SubmissionDetailsForm.vb	Publisher portal
+SubmissionDetailsForm.vb	Open Publisher Portal
+SubmissionDetailsForm.vb	Submission Notes
+SubmissionDetailsForm.vb	No submission notes were recorded.
+SubmissionDetailsForm.vb	Submission notes
+SubmissionDetailsForm.vb	Editorial History
+SubmissionDetailsForm.vb	Correspondence && Files
+SubmissionDetailsForm.vb	Close
+SubmissionDetailsForm.vb	Reviewer Responses...
+SubmissionDetailsForm.vb	Reviewer responses for this submission
+SubmissionDetailsForm.vb	View Submission Packets...
+SubmissionDetailsForm.vb	View packets for this submission
+SubmissionDetailsForm.vb	Reviewer Responses
+SubmissionDetailsForm.vb	Manuscript ID 
+SubmissionDetailsForm.vb	Submitted 
+SubmissionDetailsForm.vb	Follow up 
+SubmissionDetailsForm.vb	Open Portal
+SubmissionDetailsForm.vb	Open the publisher portal
+SubmissionDetailsForm.vb	Xg
+SubmissionDetailsForm.vb	The publisher portal could not be opened.
+SubmissionDetailsForm.vb	Edit Decision
+SubmissionDetailsForm.vb	Delete Decision
+SubmissionDetailsForm.vb	+ Add Decision
+SubmissionDetailsForm.vb	Read Decision Letter...
+SubmissionDetailsForm.vb	Read a decision letter with the AI assistant
+SubmissionDetailsForm.vb	Editorial history
+SubmissionDetailsForm.vb	Selected decision details
+SubmissionDetailsForm.vb	No editorial decisions recorded yet.
+SubmissionDetailsForm.vb	No editorial decisions recorded.
+SubmissionDetailsForm.vb	Select a decision to view, edit, or delete it.
+SubmissionDetailsForm.vb	Select a decision to view its details.
+SubmissionDetailsForm.vb	MMM d, yyyy
+SubmissionDetailsForm.vb	Decision: 
+SubmissionDetailsForm.vb	Date: 
+SubmissionDetailsForm.vb	Revision deadline: 
+SubmissionDetailsForm.vb	Workflow effect: 
+SubmissionDetailsForm.vb	Notes:
+SubmissionDetailsForm.vb	No decision notes were recorded.
+SubmissionDetailsForm.vb	Read Decision Letter
+SubmissionDetailsForm.vb	Check Reviewer Comments
+SubmissionDetailsForm.vb	Decision Has Reviewer Responses
+SubmissionDetailsForm.vb	Delete this editorial decision?
+SubmissionDetailsForm.vb	This may change the manuscript's rejection count.
+SubmissionDetailsForm.vb	Delete Editorial Decision
+SubmissionDetailsForm.vb	Open File
+SubmissionDetailsForm.vb	Open Source
+SubmissionDetailsForm.vb	Edit
+SubmissionDetailsForm.vb	Remove
+SubmissionDetailsForm.vb	Link Files...
+SubmissionDetailsForm.vb	Copy to Library...
+SubmissionDetailsForm.vb	+ Add Item
+SubmissionDetailsForm.vb	Correspondence and files
+SubmissionDetailsForm.vb	Selected item details
+SubmissionDetailsForm.vb	Drag files here, link files, or add a detailed item.
+SubmissionDetailsForm.vb	Dropped and quick-linked files stay in their original location.
+SubmissionDetailsForm.vb	Select an item to open, edit, or remove it.
+SubmissionDetailsForm.vb	Select an item to view its details.
+SubmissionDetailsForm.vb	 - LIBRARY
+SubmissionDetailsForm.vb	 - LIBRARY COPY PENDING
+SubmissionDetailsForm.vb	 - LINKED
+SubmissionDetailsForm.vb	 - FILE MISSING
+SubmissionDetailsForm.vb	Type: 
+SubmissionDetailsForm.vb	Title: 
+SubmissionDetailsForm.vb	Storage: PaperRoute Library
+SubmissionDetailsForm.vb	Storage: Will copy to PaperRoute Library when saved
+SubmissionDetailsForm.vb	Storage: Linked to original file
+SubmissionDetailsForm.vb	File: 
+SubmissionDetailsForm.vb	  [FILE NOT FOUND]
+SubmissionDetailsForm.vb	Source: 
+SubmissionDetailsForm.vb	No notes were recorded.
+SubmissionDetailsForm.vb	Link files to this submission
+SubmissionDetailsForm.vb	All files|*.*
+SubmissionDetailsForm.vb	Copy files into the PaperRoute Library
+SubmissionDetailsForm.vb	How should PaperRoute handle the dropped 
+SubmissionDetailsForm.vb	file?
+SubmissionDetailsForm.vb	files?
+SubmissionDetailsForm.vb	Add Files
+SubmissionDetailsForm.vb	No new files were added. The selected files were either unavailable or already attached.
+SubmissionDetailsForm.vb	No Files Added
+SubmissionDetailsForm.vb	 file added. 
+SubmissionDetailsForm.vb	 files added. 
+SubmissionDetailsForm.vb	 file was skipped.
+SubmissionDetailsForm.vb	 files were skipped.
+SubmissionDetailsForm.vb	Files Added
+SubmissionDetailsForm.vb	Remove '
+SubmissionDetailsForm.vb	' from this submission?
+SubmissionDetailsForm.vb	The correspondence record will be removed. The original file will not be deleted.
+SubmissionDetailsForm.vb	Remove Correspondence
+SubmissionDetailsForm.vb	The linked file could not be found.
+SubmissionDetailsForm.vb	Use Edit to point this record to the file's new location.
+SubmissionDetailsForm.vb	File Not Found
+SubmissionDetailsForm.vb	The file could not be opened.
+SubmissionDetailsForm.vb	The source URL could not be opened.
+SubmissionDetailsForm.vb	Open Error
+SubmissionDetailsForm.vb	If this is the latest workflow event, the manuscript is in Revision.
+SubmissionDetailsForm.vb	If this is the latest workflow event, the manuscript is Accepted.
+SubmissionDetailsForm.vb	This closes the submission and returns the manuscript to Draft for rerouting unless a later workflow event exists.
+SubmissionDetailsForm.vb	Withdrawn closes this submission and returns the manuscript to Draft for rerouting unless a later workflow event exists.
+SubmissionDetailsForm.vb	No lifecycle change is associated with this decision.
+SubmissionDetailsForm.vb	Rejected
+SubmissionDetailsForm.vb	Desk Rejected
+SubmissionDetailsForm.vb	Rejected After Review
+SubmissionDetailsForm.vb	Major Revision
+SubmissionDetailsForm.vb	Minor Revision
+SubmissionDetailsForm.vb	Revise and Resubmit
+SubmissionDetailsForm.vb	Accepted
+SubmissionDetailsForm.vb	Withdrawn
+SubmissionDetailsForm.vb	None
+SubmissionDetailsForm.vb	Decision Letter
+SubmissionDetailsForm.vb	Reviewer Comments
+SubmissionDetailsForm.vb	Editor Email
+SubmissionDetailsForm.vb	Cover Letter
+SubmissionDetailsForm.vb	Response to Reviewers
+SubmissionDetailsForm.vb	Revised Manuscript
+SubmissionDetailsForm.vb	Acceptance Letter
+SubmissionDetailsForm.vb	Portal Snapshot
+SubmissionDetailsForm.vb	Other
+SubmissionPacketEditForm.vb	New Submission Packet
+SubmissionPacketEditForm.vb	Edit Submission Packet
+SubmissionPacketEditForm.vb	Segoe UI
+SubmissionPacketEditForm.vb	A Submission Packet is a preparation record tied to one exact Version History snapshot. 
+SubmissionPacketEditForm.vb	It may exist before the manuscript is actually submitted. Linking a real journal submission is optional.
+SubmissionPacketEditForm.vb	e.g., Initial submission packet
+SubmissionPacketEditForm.vb	Packet name
+SubmissionPacketEditForm.vb	Exact manuscript version
+SubmissionPacketEditForm.vb	Readiness profile
+SubmissionPacketEditForm.vb	Real journal submission
+SubmissionPacketEditForm.vb	0 = not associated with a revision round
+SubmissionPacketEditForm.vb	Revision round
+SubmissionPacketEditForm.vb	Optional preparation notes
+SubmissionPacketEditForm.vb	Notes
+SubmissionPacketEditForm.vb	Create Packet
+SubmissionPacketEditForm.vb	Save Changes
+SubmissionPacketEditForm.vb	Cancel
+SubmissionPacketEditForm.vb	(No readiness profile)
+SubmissionPacketEditForm.vb	(Unnamed readiness profile)
+SubmissionPacketEditForm.vb	(Not yet submitted)
+SubmissionPacketEditForm.vb	(Unnamed journal)
+SubmissionPacketEditForm.vb	MMM d, yyyy
+SubmissionPacketEditForm.vb	Submission packet
+SubmissionPacketEditForm.vb	Create at least one Version History record before creating a Submission Packet.
+SubmissionPacketEditForm.vb	Exact Manuscript Version Required
+SubmissionPacketEditForm.vb	Check Submission Packet
+SubmissionPacketEditForm.vb	(Unlabeled version)
+SubmissionPacketFileEditForm.vb	Add Packet File
+SubmissionPacketFileEditForm.vb	Edit Packet File
+SubmissionPacketFileEditForm.vb	Segoe UI
+SubmissionPacketFileEditForm.vb	Choose whether PaperRoute should keep only metadata, link to an external file, or copy a snapshot into the PaperRoute Library. External linked files are never deleted by PaperRoute.
+SubmissionPacketFileEditForm.vb	A packet file keeps the storage and local file it was added with. You can edit its role, label, and notes; choose Add File... to use a different file or storage.
+SubmissionPacketFileEditForm.vb	File role
+SubmissionPacketFileEditForm.vb	Storage
+SubmissionPacketFileEditForm.vb	Optional display label
+SubmissionPacketFileEditForm.vb	Label
+SubmissionPacketFileEditForm.vb	Browse...
+SubmissionPacketFileEditForm.vb	Local file
+SubmissionPacketFileEditForm.vb	Optional notes
+SubmissionPacketFileEditForm.vb	Notes
+SubmissionPacketFileEditForm.vb	Add File
+SubmissionPacketFileEditForm.vb	Save Changes
+SubmissionPacketFileEditForm.vb	Cancel
+SubmissionPacketFileEditForm.vb	Metadata only
+SubmissionPacketFileEditForm.vb	Link external file
+SubmissionPacketFileEditForm.vb	Copy to PaperRoute Library
+SubmissionPacketFileEditForm.vb	Choose Submission Packet file
+SubmissionPacketFileEditForm.vb	All files (*.*)|*.*
+SubmissionPacketFileEditForm.vb	Check Packet File
+SubmissionPacketVaultForm.vb	Submission Packet Vault
+SubmissionPacketVaultForm.vb	Segoe UI
+SubmissionPacketVaultForm.vb	Assemble the files for an exact manuscript version. Preparing a packet does not record a submission. 
+SubmissionPacketVaultForm.vb	Keep managed copies, link external files, or track file metadata.
+SubmissionPacketVaultForm.vb	Check Files
+SubmissionPacketVaultForm.vb	Check files in selected packet
+SubmissionPacketVaultForm.vb	Packet integrity summary
+SubmissionPacketVaultForm.vb	Choose Save & Close here, then save the manuscript to keep these changes. 
+SubmissionPacketVaultForm.vb	Linked external files are never deleted.
+SubmissionPacketVaultForm.vb	Save && Close
+SubmissionPacketVaultForm.vb	Cancel
+SubmissionPacketVaultForm.vb	Submission packets
+SubmissionPacketVaultForm.vb	Selected packet details
+SubmissionPacketVaultForm.vb	New Packet...
+SubmissionPacketVaultForm.vb	Edit
+SubmissionPacketVaultForm.vb	Delete
+SubmissionPacketVaultForm.vb	Export Packet...
+SubmissionPacketVaultForm.vb	Export selected packet as a zip file
+SubmissionPacketVaultForm.vb	Packet Files
+SubmissionPacketVaultForm.vb	Selected file details
+SubmissionPacketVaultForm.vb	Add File...
+SubmissionPacketVaultForm.vb	Remove
+SubmissionPacketVaultForm.vb	Open
+SubmissionPacketVaultForm.vb	Record Fingerprint
+SubmissionPacketVaultForm.vb	Record or replace selected file fingerprint
+SubmissionPacketVaultForm.vb	No packets match this scope. Create a packet or choose Show all packets.
+SubmissionPacketVaultForm.vb	No packet yet. Create one from an exact Version History snapshot.
+SubmissionPacketVaultForm.vb	No journal yet
+SubmissionPacketVaultForm.vb	Submission packet
+SubmissionPacketVaultForm.vb	  •  
+SubmissionPacketVaultForm.vb	Select or create a packet first.
+SubmissionPacketVaultForm.vb	This packet has no file records yet.
+SubmissionPacketVaultForm.vb	(Unlabeled file)
+SubmissionPacketVaultForm.vb	Linked
+SubmissionPacketVaultForm.vb	Managed
+SubmissionPacketVaultForm.vb	Managed (pending)
+SubmissionPacketVaultForm.vb	Metadata
+SubmissionPacketVaultForm.vb	Notes: 
+SubmissionPacketVaultForm.vb	Replace Fingerprint...
+SubmissionPacketVaultForm.vb	Create a Version History record first. A Submission Packet must identify the exact manuscript snapshot being prepared.
+SubmissionPacketVaultForm.vb	Version History Required
+SubmissionPacketVaultForm.vb	Delete '
+SubmissionPacketVaultForm.vb	' from this manuscript?
+SubmissionPacketVaultForm.vb	Its managed file 
+SubmissionPacketVaultForm.vb	Each of its 
+SubmissionPacketVaultForm.vb	 managed files 
+SubmissionPacketVaultForm.vb	 Discarding the manuscript's changes leaves the stored files intact.
+SubmissionPacketVaultForm.vb	Delete Submission Packet
+SubmissionPacketVaultForm.vb	Remove '
+SubmissionPacketVaultForm.vb	' from this Submission Packet?
+SubmissionPacketVaultForm.vb	Its snapshot 
+SubmissionPacketVaultForm.vb	 The original source file, if one still exists elsewhere, is never deleted.
+SubmissionPacketVaultForm.vb	The external source file will not be deleted.
+SubmissionPacketVaultForm.vb	Remove Packet File
+SubmissionPacketVaultForm.vb	PaperRoute cannot find this file at the recorded path:
+SubmissionPacketVaultForm.vb	Packet File Not Found
+SubmissionPacketVaultForm.vb	PaperRoute could not open the file.
+SubmissionPacketVaultForm.vb	Open Packet File
+SubmissionPacketVaultForm.vb	Metadata only
+SubmissionPacketVaultForm.vb	No fingerprint
+SubmissionPacketVaultForm.vb	Not checked
+SubmissionPacketVaultForm.vb	Missing
+SubmissionPacketVaultForm.vb	Unavailable
+SubmissionPacketVaultForm.vb	Unchanged
+SubmissionPacketVaultForm.vb	Changed
+SubmissionPacketVaultForm.vb	Status: 
+SubmissionPacketVaultForm.vb	Last checked: 
+SubmissionPacketVaultForm.vb	MMM d, yyyy h:mm tt
+SubmissionPacketVaultForm.vb	Saved SHA-256: 
+SubmissionPacketVaultForm.vb	Fingerprint recorded: 
+SubmissionPacketVaultForm.vb	Observed SHA-256: 
+SubmissionPacketVaultForm.vb	Results reflect the last observation. Check Files again after editing a file.
+SubmissionPacketVaultForm.vb	Select a packet with files to check.
+SubmissionPacketVaultForm.vb	Last observation: 
+SubmissionPacketVaultForm.vb	 · 
+SubmissionPacketVaultForm.vb	Replace the saved fingerprint for '
+SubmissionPacketVaultForm.vb	' with the file's current contents?
+SubmissionPacketVaultForm.vb	Future checks will use the new fingerprint. The previous comparison point will be lost when you save these changes. 
+SubmissionPacketVaultForm.vb	To preserve the earlier submitted file, keep its packet record and add a new file record instead.
+SubmissionPacketVaultForm.vb	Replace File Fingerprint
+SubmissionPacketVaultForm.vb	Recording fingerprint locally...
+SubmissionPacketVaultForm.vb	Checking files locally...
+SubmissionPacketVaultForm.vb	PaperRoute could not finish this integrity operation.
+SubmissionPacketVaultForm.vb	File Integrity
+SubmissionPacketVaultForm.Workflow.vb	Submission Packets
+SubmissionPacketVaultForm.Workflow.vb	Packet workflow scope
+SubmissionPacketVaultForm.Workflow.vb	Show all packets
+SubmissionPacketVaultForm.Workflow.vb	Show all manuscript packets
+SubmissionPacketVaultForm.Workflow.vb	Showing all manuscript packets.
+SubmissionPacketVaultForm.Workflow.vb	this readiness profile
+SubmissionPacketVaultForm.Workflow.vb	this actual submission
+SubmissionPacketVaultForm.Workflow.vb	this exact version
+SubmissionPacketVaultForm.Workflow.vb	Showing packets linked to 
+SubmissionPacketVaultForm.Workflow.vb	 and 
+SubmissionPacketVaultForm.Workflow.vb	Save && Go To...
+SubmissionPacketVaultForm.Workflow.vb	Save packet changes and go to related record
+SubmissionPacketVaultForm.Workflow.vb	Manuscript Overview
+SubmissionPacketVaultForm.Workflow.vb	Exact Version
+SubmissionPacketVaultForm.Workflow.vb	Readiness
+SubmissionPacketVaultForm.Workflow.vb	Actual Submission
+SubmissionPacketVaultForm.Workflow.vb	Record Submission...
+SubmissionPacketVaultForm.Workflow.vb	Version: 
+SubmissionPacketVaultForm.Workflow.vb	(Missing version)
+SubmissionPacketVaultForm.Workflow.vb	MMM d, yyyy
+SubmissionPacketVaultForm.Workflow.vb	(Unlabeled version)
+SubmissionPacketVaultForm.Workflow.vb	Journal: 
+SubmissionPacketVaultForm.Workflow.vb	(Not recorded)
+SubmissionPacketVaultForm.Workflow.vb	Readiness: 
+SubmissionPacketVaultForm.Workflow.vb	(Missing profile)
+SubmissionPacketVaultForm.Workflow.vb	(Unnamed readiness profile)
+SubmissionPacketVaultForm.Workflow.vb	Readiness: no linked profile
+SubmissionPacketVaultForm.Workflow.vb	Actual submission: (Missing record)
+SubmissionPacketVaultForm.Workflow.vb	Actual submission: 
+SubmissionPacketVaultForm.Workflow.vb	(Unnamed journal)
+SubmissionPacketVaultForm.Workflow.vb	Manuscript number: 
+SubmissionPacketVaultForm.Workflow.vb	Actual submission: none linked; this packet only records preparation
+SubmissionPacketVaultForm.Workflow.vb	Revision round: 
+SubmissionPacketVaultForm.Workflow.vb	(Not linked to a round)
+SubmissionPacketVaultForm.Workflow.vb	 file record
+SubmissionPacketVaultForm.Workflow.vb	 file records
+SubmissionPacketVaultForm.Workflow.vb	Notes: 
+UnexpectedErrorForm.vb	PaperRoute
+UnexpectedErrorForm.vb	Segoe UI
+UnexpectedErrorForm.vb	PaperRoute ran into a problem
+UnexpectedErrorForm.vb	An unexpected error occurred.
+UnexpectedErrorForm.vb	There are unsaved changes. Keep Working returns to the window so you can save them.
+UnexpectedErrorForm.vb	Nothing is waiting to be saved.
+UnexpectedErrorForm.vb	Copy Details
+UnexpectedErrorForm.vb	Open Log Folder
+UnexpectedErrorForm.vb	Keep Working
+UnexpectedErrorForm.vb	Close PaperRoute
+UnexpectedErrorForm.vb	PaperRoute Tracker 
+UnexpectedErrorForm.vb	Reported 
+UnexpectedErrorForm.vb	yyyy-MM-dd HH:mm:ss
+UnexpectedErrorForm.vb	logs
+UnexpectedErrorForm.vb	Details copied.
+UnexpectedErrorForm.vb	The clipboard is busy; try Copy Details again.
+UnexpectedErrorForm.vb	PaperRoute could not open 

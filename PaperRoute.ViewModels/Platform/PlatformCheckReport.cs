@@ -29,8 +29,8 @@ public sealed record PlatformFacts(
     string ContrastPreference)
 {
     // Which trial ran, so a JSON sent back weeks later can be matched to its
-    // commit: the program's version as it was built ("0.1.0-trial+" and the
-    // commit's hash) and its configuration ("Release" or "Debug", the word
+    // commit: the program's version as it was built ("1.1.0-preview.1+" and
+    // the commit's hash) and its configuration ("Release" or "Debug", the word
     // "--measure" writes). Null when the caller does not know them.
     public string? TrialVersion { get; init; }
 

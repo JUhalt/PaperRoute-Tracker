@@ -29,6 +29,16 @@ public sealed partial class StageViewModel : ObservableObject
 
     public const string ApplyingText = "Applying...";
 
+    // Before the reason of a run the gate stopped (Work offline turned on, or
+    // the service turned off, while it ran) that keeps what it found.
+    public const string StoppedEarlyStart = "Stopped early: ";
+
+    // The review's list, as today's windows name it (FillBlanksForm.vb:254).
+    public const string ReviewListName = "Changes to make";
+
+    // The close button once a run has found nothing to use.
+    public const string CloseText = "Close";
+
     public static readonly TimeSpan ApplyingHintDelay = TimeSpan.FromMilliseconds(200);
 
     private readonly IStageAdapter _adapter;
@@ -50,13 +60,27 @@ public sealed partial class StageViewModel : ObservableObject
     // The snapshot taken when Run was pressed, while Before Sending asks.
     private object? _waitingSnapshot;
 
+    // The assistant Before Sending names: asked for one service, a send never
+    // goes to another (ASSISTBASE).
+    private AssistantSetup? _askedFor;
+
+    // Asking whether the assistant can answer, before Before Sending.
+    private bool _isAskingReadiness;
+
     // Keeping "Don't ask again" before the run starts.
     private bool _sending;
+
+    // Why the gate stopped the run that is stopping; empty when the person did.
+    private string _stoppedBecause = string.Empty;
 
     private DateTimeOffset _startStamp;
     private bool _hidden;
 
+    // The review shown came from a run that was stopped early.
+    private bool _reviewStoppedEarly;
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInput), nameof(IsConsent), nameof(IsRunning), nameof(IsReview))]
     private StageStep _step = StageStep.Input;
 
     [ObservableProperty]
@@ -82,6 +106,7 @@ public sealed partial class StageViewModel : ObservableObject
     private bool _isSideRunning;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRows), nameof(IsApplyShown))]
     private StageReview? _review;
 
     // "3 of 7 selected": the checked rows of the rows that can be used.
@@ -100,15 +125,25 @@ public sealed partial class StageViewModel : ObservableObject
     private bool _isInputBlocked;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ElapsedText))]
     private TimeSpan _elapsed;
 
     // Before Sending's "Don't ask again" box.
     [ObservableProperty]
     private bool _dontAskAgain;
 
+    // What Before Sending shows while it asks; null in every other step.
+    [ObservableProperty]
+    private BeforeSending? _asked;
+
     // The row a row action came from: the keyboard goes back to it.
     [ObservableProperty]
     private UseRow? _returnRow;
+
+    // The review row the keyboard is on, set by the panel's list: an adapter
+    // that shows a row's own part (UseRow.Detail) reads it (#422, FINDDOI).
+    [ObservableProperty]
+    private UseRow? _selectedRow;
 
     public StageViewModel(IStageAdapter adapter, IOnlineServices services, ITicker ticker, IDebouncer applyingHint)
     {
@@ -129,6 +164,10 @@ public sealed partial class StageViewModel : ObservableObject
         ReadBlock();
         ReadInput();
         Refresh();
+        if (_adapter.AssistantFeature is not null && BlockReason.Length == 0)
+        {
+            _ = SayWhyNotReadyAsync();
+        }
     }
 
     // The panel closed: after a successful Apply (with its notice), Close
@@ -139,10 +178,56 @@ public sealed partial class StageViewModel : ObservableObject
 
     public StageTexts Texts => _adapter.Texts;
 
+    // == What the panel's view shows (StagePanel, ST5) ==
+    // Which part of the panel shows. An apply keeps the review in sight.
+    public bool IsInput => Step == StageStep.Input;
+
+    public bool IsConsent => Step == StageStep.Consent;
+
+    public bool IsRunning => Step == StageStep.Running;
+
+    public bool IsReview => Step is StageStep.Review or StageStep.Applying;
+
+    // The review has rows: without one there is nothing to select or apply.
+    public bool HasRows => Review is { Rows.Count: > 0 };
+
+    // Apply shows: the review has rows, or its apply does something without
+    // one (StageReview.AppliesWithNothingChecked).
+    public bool IsApplyShown => HasRows || Review is { AppliesWithNothingChecked: true };
+
+    // Back from a review: always while it has rows; with none, only when it
+    // says why (its extra part, or a run stopped or ended early), so that the
+    // person can try again. With nothing to try again, Close is the one button, as today
+    // (FillBlanksForm.vb:263-274).
+    public bool CanGoBack => HasRows || Review is { ExtraPart: not null } or { EndedEarly: true } || _reviewStoppedEarly;
+
+    // What the panel does, above its input; the review's own line above its
+    // rows; nothing in Before Sending, which says its own.
+    public string Lead => IsReview ? (HasRows ? Texts.ReviewLead : string.Empty) : IsConsent ? string.Empty : Texts.Lead;
+
+    // The step Input shows because a run asked the person for something
+    // (IStageAdapter.InputNeeded): the keyboard goes to the input, not to Run.
+    public bool AsksForInput { get; private set; }
+
+    // Run's label now: some adapters count what is chosen.
+    public string RunLabel => _adapter.RunLabel;
+
+    // The close button's: the adapter's, or "Close" when there is nothing to apply.
+    public string CloseLabel => IsReview && !IsApplyShown ? CloseText : Texts.CloseLabel;
+
+    // What Run will send, and to whom, for the input as it is now; empty for
+    // a stage that sends nothing.
+    public string WhatIsSent => _adapter.WhatIsSent();
+
+    public string WhatIsSentName => "What " + Texts.RunLabel + " will send";
+
+    // "Elapsed: 0:05", or with hours "1:02:03".
+    public string ElapsedText => "Elapsed: " + Elapsed.ToString(Elapsed.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture);
+
     public bool CanRun =>
         IsOpen && Step == StageStep.Input && !IsSideRunning && BlockReason.Length == 0 && InputProblems.Count == 0;
 
-    private bool CanSend => IsOpen && Step == StageStep.Consent && !_sending && BlockReason.Length == 0;
+    private bool CanSend => IsOpen && Step == StageStep.Consent && Asked is not null && !_sending && BlockReason.Length == 0;
 
     private bool InConsent => IsOpen && Step == StageStep.Consent && !_sending;
 
@@ -155,7 +240,8 @@ public sealed partial class StageViewModel : ObservableObject
 
     private bool ReviewShown => IsOpen && Step is StageStep.Review or StageStep.Applying && Review is not null;
 
-    private bool CanApply => ReviewShown && !IsSideRunning && CheckedCount > 0;
+    private bool CanApply => ReviewShown && (!IsSideRunning || _adapter.AppliesDuringSideRun)
+        && (CheckedCount > 0 || Review is { AppliesWithNothingChecked: true });
 
     private bool CanSelect => ReviewShown && _adapter.Select is not null;
 
@@ -169,26 +255,80 @@ public sealed partial class StageViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanRun))]
     private void Run()
     {
+        if (_isAskingReadiness || !MayRunNow())
+        {
+            return;
+        }
+
+        if (_adapter.AssistantFeature is { } feature)
+        {
+            _ = RunAssistantAsync(feature);
+            return;
+        }
+
+        StartRun(_adapter.TakeSnapshot());
+    }
+
+    private bool MayRunNow()
+    {
         ReadInput();
         ReadBlock();
-        if (!CanRun)
+        Refresh();
+        return CanRun;
+    }
+
+    // An assistant's run (ASSISTBASE): a missing key is said now, before
+    // anything is asked (AssistantRunner.Unavailable). The key store answers
+    // on a worker, so the panel is read again after it.
+    private async Task RunAssistantAsync(string feature)
+    {
+        string? why;
+        _isAskingReadiness = true;
+        try
         {
-            Refresh();
+            why = await _services.WhyAssistantNotReadyAsync();
+        }
+        finally
+        {
+            _isAskingReadiness = false;
+        }
+
+        if (!IsOpen || Step != StageStep.Input || !MayRunNow())
+        {
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(why))
+        {
+            StatusLine = why;
             return;
         }
 
         object snapshot = _adapter.TakeSnapshot();
-        if (_adapter.AssistantFeature is { } feature && _services.NeedsBeforeSending(feature))
+        if (!_services.NeedsBeforeSending(feature))
         {
-            _waitingSnapshot = snapshot;
-            DontAskAgain = false;
-            StatusLine = string.Empty;
-            Step = StageStep.Consent;
-            Refresh();
+            StartRun(snapshot);
             return;
         }
 
-        StartRun(snapshot);
+        _waitingSnapshot = snapshot;
+        _askedFor = _services.CurrentAssistant;
+        DontAskAgain = false;
+        Asked = BeforeSending.For(feature, _adapter.WhatIsSent(snapshot), _askedFor);
+        StatusLine = Asked.Intro;
+        Step = StageStep.Consent;
+        Refresh();
+    }
+
+    // As the panel opens: why the assistant could not answer, as 1.0.x said
+    // before its window opened (JournalEditForm.vb:866).
+    private async Task SayWhyNotReadyAsync()
+    {
+        string? why = await _services.WhyAssistantNotReadyAsync();
+        if (!string.IsNullOrEmpty(why) && IsOpen && Step == StageStep.Input && StatusLine.Length == 0)
+        {
+            StatusLine = why;
+        }
     }
 
     // Before Sending's Send: "Don't ask again" is kept only now, and only
@@ -207,7 +347,7 @@ public sealed partial class StageViewModel : ObservableObject
             return;
         }
 
-        _waitingSnapshot = null;
+        StopAsking();
         StartRun(snapshot);
     }
 
@@ -215,20 +355,40 @@ public sealed partial class StageViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(InConsent))]
     private void CancelBeforeSending()
     {
-        if (!InConsent)
+        if (InConsent)
         {
-            return;
+            LeaveBeforeSending();
         }
+    }
 
-        _waitingSnapshot = null;
-        DontAskAgain = false;
+    // Back to Input with nothing sent, the input as it was: the person's
+    // Cancel, or an assistant blocked, turned off or changed while it asked.
+    private void LeaveBeforeSending()
+    {
+        StopAsking();
+        StatusLine = BeforeSending.NothingWasSent;
         Step = StageStep.Input;
         Refresh();
+    }
+
+    private void StopAsking()
+    {
+        _waitingSnapshot = null;
+        _askedFor = null;
+        Asked = null;
+        DontAskAgain = false;
     }
 
     // Rule 4. A side run stops as a discarding run does.
     [RelayCommand(CanExecute = nameof(CanStop))]
     private void Stop()
+    {
+        StopRunning(string.Empty);
+    }
+
+    // Stop, pressed by the person (because is empty) or by the gate, whose
+    // reason because is.
+    private void StopRunning(string because)
     {
         if (IsSideRunning)
         {
@@ -245,6 +405,7 @@ public sealed partial class StageViewModel : ObservableObject
             return;
         }
 
+        _stoppedBecause = because;
         _cancel?.Cancel();
         if (_adapter.Stop == StopKind.KeepFound)
         {
@@ -270,6 +431,7 @@ public sealed partial class StageViewModel : ObservableObject
             return;
         }
 
+        CancelSideRun(); // only an adapter that AppliesDuringSideRun has one here
         StageReview review = Review!;
         _ = WaitForChangeAsync(() => _adapter.ApplyAsync(review), closesWhenDone: true, row: null);
     }
@@ -315,11 +477,15 @@ public sealed partial class StageViewModel : ObservableObject
         }
 
         Func<UseRow, bool>? filter = _adapter.Select?.Filter;
-        foreach (UseRow row in Review!.Rows)
+        foreach (UseRow row in InScope(Review!.Rows))
         {
             row.IsChecked = row.CanUse && (filter is null || filter(row));
         }
     }
+
+    // The rows Select all and Select none act on: the adapter's scope, else all (LIBORCID).
+    private IEnumerable<UseRow> InScope(IReadOnlyList<UseRow> rows) =>
+        _adapter.Select?.Scope is { } scope ? rows.Where(scope) : rows;
 
     [RelayCommand(CanExecute = nameof(CanSelect))]
     private void SelectNone()
@@ -329,7 +495,7 @@ public sealed partial class StageViewModel : ObservableObject
             return;
         }
 
-        foreach (UseRow row in Review!.Rows)
+        foreach (UseRow row in InScope(Review!.Rows))
         {
             row.IsChecked = false;
         }
@@ -427,7 +593,7 @@ public sealed partial class StageViewModel : ObservableObject
         _cancel?.Cancel();
         _live = 0;
         CancelSideRun();
-        _waitingSnapshot = null;
+        StopAsking();
         if (IsOpen)
         {
             Shut(null);
@@ -463,6 +629,8 @@ public sealed partial class StageViewModel : ObservableObject
         var cancel = new CancellationTokenSource();
         _cancel = cancel;
         IsStopping = false;
+        _stoppedBecause = string.Empty;
+        AsksForInput = false;
         StatusLine = string.Empty;
         DropReview();
         Step = StageStep.Running;
@@ -505,6 +673,18 @@ public sealed partial class StageViewModel : ObservableObject
         StageReview review;
         try
         {
+            // The run found that it needs something from the person first.
+            if (_adapter.InputNeeded(end.Result!) is { } line)
+            {
+                AsksForInput = true;
+                StatusLine = line;
+                ReadInput();
+                ReadBlock();
+                Step = StageStep.Input;
+                Refresh();
+                return;
+            }
+
             review = _adapter.ReviewOf(end.Result!);
         }
         catch
@@ -628,6 +808,7 @@ public sealed partial class StageViewModel : ObservableObject
         finally
         {
             _sending = false;
+            Refresh();
         }
 
         if (!IsOpen || Step != StageStep.Consent || !ReferenceEquals(_waitingSnapshot, snapshot))
@@ -636,15 +817,14 @@ public sealed partial class StageViewModel : ObservableObject
             return;
         }
 
-        _waitingSnapshot = null;
         ReadBlock();
-        if (BlockReason.Length > 0)
+        if (BlockReason.Length > 0 || _services.CurrentAssistant != _askedFor)
         {
-            Step = StageStep.Input;
-            Refresh();
+            LeaveBeforeSending();
             return;
         }
 
+        StopAsking();
         StartRun(snapshot);
     }
 
@@ -665,9 +845,21 @@ public sealed partial class StageViewModel : ObservableObject
             row.PropertyChanged += OnRowChanged;
         }
 
+        _reviewStoppedEarly = stoppedEarly;
         Review = review;
         Step = StageStep.Review;
-        StatusLine = stoppedEarly ? Texts.StoppedEarly : review.Rows.Count == 0 ? Texts.NothingFound : string.Empty;
+        string line = review.Line ?? (review.Rows.Count == 0 && !stoppedEarly ? Texts.NothingFound : string.Empty);
+        string stopped = !stoppedEarly ? string.Empty : _stoppedBecause.Length > 0 ? StoppedEarlyStart + _stoppedBecause : Texts.StoppedEarly;
+
+        // A run refused by the gate just before the gate's own change arrived
+        // here has said the same reason in its line already.
+        if (_stoppedBecause.Length > 0 && line.Contains(_stoppedBecause, StringComparison.Ordinal))
+        {
+            stopped = string.Empty;
+        }
+
+        review.StoppedLine = stopped;
+        StatusLine = string.Join(" ", new[] { stopped, line }.Where(text => text.Length > 0));
         UpdateCounts();
         Refresh();
     }
@@ -686,6 +878,7 @@ public sealed partial class StageViewModel : ObservableObject
 
         Review = null;
         ReturnRow = null;
+        SelectedRow = null;
         SelectionLine = string.Empty;
         ApplyLabel = string.Empty;
         SummaryLine = string.Empty;
@@ -747,10 +940,27 @@ public sealed partial class StageViewModel : ObservableObject
         }
     }
 
+    // A gate that no longer allows the service stops the run going on (or the
+    // side run), as the person's Stop does: the request on its way is given
+    // up, and what was found is kept or dropped by the adapter's rule, with
+    // the gate's reason in its place.
     private void OnServicesChanged(object? sender, EventArgs e)
     {
         ReadBlock();
+        if (_adapter.AssistantFeature is not null)
+        {
+            ReadInput(); // it names the service it would send to
+        }
+
         Refresh();
+        if (InConsent && (BlockReason.Length > 0 || _services.CurrentAssistant != _askedFor))
+        {
+            LeaveBeforeSending();
+        }
+        else if (BlockReason.Length > 0)
+        {
+            StopRunning(BlockReason);
+        }
     }
 
     private void OnInputChanged(object? sender, EventArgs e)
@@ -762,11 +972,19 @@ public sealed partial class StageViewModel : ObservableObject
     private void ReadBlock() =>
         BlockReason = _adapter.ServiceId is { } serviceId ? _services.BlockReason(serviceId) ?? string.Empty : string.Empty;
 
-    private void ReadInput() => InputProblems = _adapter.CheckInput();
+    private void ReadInput()
+    {
+        InputProblems = _adapter.CheckInput();
+        OnPropertyChanged(nameof(RunLabel));
+        OnPropertyChanged(nameof(WhatIsSent));
+    }
 
     private void Refresh()
     {
         OnPropertyChanged(nameof(CanRun));
+        OnPropertyChanged(nameof(CanGoBack));
+        OnPropertyChanged(nameof(Lead));
+        OnPropertyChanged(nameof(CloseLabel));
         RunCommand.NotifyCanExecuteChanged();
         SendCommand.NotifyCanExecuteChanged();
         CancelBeforeSendingCommand.NotifyCanExecuteChanged();

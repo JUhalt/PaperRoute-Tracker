@@ -8,6 +8,9 @@ namespace PaperRoute.Desktop.Styles;
 // Fluent's menus, tooltips, scroll bars and focus visuals draw in
 // PaperRoute's colours in every theme, as the maintainer chose on
 // 2026-11-28 (question 6, "all themes"), so a card's menu matches the card.
+// Since #587 the parts Fluent draws in the system's accent colour are here
+// too: check boxes, radio buttons, selected text, a drop-down's chosen item
+// and the calendar, so a desktop's accent setting changes nothing in the app.
 //
 // One row for every colour key of fluent-colour-keys.txt (beside this file),
 // the keys Fluent 12.1.6 reads in those parts: the token it takes, or "same
@@ -113,6 +116,89 @@ public static class FluentBridge
         Brush("ToolTipBackground", "CardBackgroundBrush"),
         Brush("ToolTipBorderBrush", "CardBorderBrush"),
         Brush("ToolTipForeground", "PrimaryTextBrush"),
+
+        // The system's accent colour and its shades (SystemAccentColors),
+        // which Fluent takes from the person's desktop: PaperRoute's own
+        // accent on every system, so that setting never shows in the app.
+        Colour("SystemAccentColor", "AccentBrush"),
+        Colour("SystemAccentColorDark1", "AccentBrush"),
+        Colour("SystemAccentColorDark2", "AccentBrush"),
+        Colour("SystemAccentColorDark3", "AccentBrush"),
+        Colour("SystemAccentColorLight1", "AccentBrush"),
+        Colour("SystemAccentColorLight2", "AccentBrush"),
+        Colour("SystemAccentColorLight3", "AccentBrush"),
+        Brush("SystemControlHighlightAccentBrush", "AccentBrush"),
+        Brush("TextControlSelectionHighlightColor", "AccentBrush"),
+
+        // A check box: framed in the secondary text colour while empty, and
+        // filled with the accent, its mark in the text on it, once ticked or
+        // mixed; under contrast its frame is the window's text (R9).
+        Brush("CheckBoxCheckBackgroundFillChecked", "AccentBrush"),
+        Brush("CheckBoxCheckBackgroundFillCheckedDisabled", "MutedTextBrush"),
+        Brush("CheckBoxCheckBackgroundFillCheckedPointerOver", "AccentBrush"),
+        Brush("CheckBoxCheckBackgroundFillCheckedPressed", "AccentBrush"),
+        Brush("CheckBoxCheckBackgroundFillIndeterminate", "AccentBrush"),
+        Brush("CheckBoxCheckBackgroundFillIndeterminateDisabled", "MutedTextBrush"),
+        Brush("CheckBoxCheckBackgroundFillIndeterminatePointerOver", "AccentBrush"),
+        Brush("CheckBoxCheckBackgroundFillIndeterminatePressed", "AccentBrush"),
+        Brush("CheckBoxCheckBackgroundFillUncheckedPressed", "HoverBackgroundBrush"),
+        Brush("CheckBoxCheckBackgroundStrokeCheckedDisabled", "MutedTextBrush"),
+        Brush("CheckBoxCheckBackgroundStrokeCheckedPointerOver", "AccentBrush", "PrimaryTextBrush"),
+        Brush("CheckBoxCheckBackgroundStrokeCheckedPressed", "AccentBrush", "PrimaryTextBrush"),
+        Brush("CheckBoxCheckBackgroundStrokeIndeterminate", "AccentBrush", "PrimaryTextBrush"),
+        Brush("CheckBoxCheckBackgroundStrokeIndeterminateDisabled", "MutedTextBrush"),
+        Brush("CheckBoxCheckBackgroundStrokeIndeterminatePointerOver", "AccentBrush", "PrimaryTextBrush"),
+        Brush("CheckBoxCheckBackgroundStrokeIndeterminatePressed", "AccentBrush", "PrimaryTextBrush"),
+        Brush("CheckBoxCheckBackgroundStrokeUnchecked", "SecondaryTextBrush", "PrimaryTextBrush"),
+        Brush("CheckBoxCheckBackgroundStrokeUncheckedDisabled", "MutedTextBrush"),
+        Brush("CheckBoxCheckBackgroundStrokeUncheckedPointerOver", "SecondaryTextBrush", "PrimaryTextBrush"),
+        Brush("CheckBoxCheckBackgroundStrokeUncheckedPressed", "SecondaryTextBrush", "PrimaryTextBrush"),
+        Brush("CheckBoxCheckGlyphForegroundChecked", "OnAccentTextBrush"),
+        Brush("CheckBoxCheckGlyphForegroundCheckedDisabled", "CardBackgroundBrush"),
+        Brush("CheckBoxCheckGlyphForegroundCheckedPointerOver", "OnAccentTextBrush"),
+        Brush("CheckBoxCheckGlyphForegroundCheckedPressed", "OnAccentTextBrush"),
+        Brush("CheckBoxCheckGlyphForegroundIndeterminate", "OnAccentTextBrush"),
+        Brush("CheckBoxCheckGlyphForegroundIndeterminateDisabled", "CardBackgroundBrush"),
+        Brush("CheckBoxCheckGlyphForegroundIndeterminatePointerOver", "OnAccentTextBrush"),
+        Brush("CheckBoxCheckGlyphForegroundIndeterminatePressed", "OnAccentTextBrush"),
+
+        // A radio button, as a check box.
+        Brush("RadioButtonCheckGlyphFill", "OnAccentTextBrush"),
+        Brush("RadioButtonCheckGlyphFillDisabled", "CardBackgroundBrush"),
+        Brush("RadioButtonCheckGlyphFillPointerOver", "OnAccentTextBrush"),
+        Brush("RadioButtonCheckGlyphFillPressed", "OnAccentTextBrush"),
+        Brush("RadioButtonOuterEllipseCheckedFill", "AccentBrush"),
+        Brush("RadioButtonOuterEllipseCheckedFillDisabled", "MutedTextBrush"),
+        Brush("RadioButtonOuterEllipseCheckedFillPointerOver", "AccentBrush"),
+        Brush("RadioButtonOuterEllipseCheckedFillPressed", "AccentBrush"),
+        Brush("RadioButtonOuterEllipseCheckedStroke", "AccentBrush", "PrimaryTextBrush"),
+        Brush("RadioButtonOuterEllipseCheckedStrokeDisabled", "MutedTextBrush"),
+        Brush("RadioButtonOuterEllipseCheckedStrokePointerOver", "AccentBrush", "PrimaryTextBrush"),
+        Brush("RadioButtonOuterEllipseCheckedStrokePressed", "AccentBrush", "PrimaryTextBrush"),
+        Brush("RadioButtonOuterEllipseFillPressed", "HoverBackgroundBrush"),
+        Brush("RadioButtonOuterEllipseStroke", "SecondaryTextBrush", "PrimaryTextBrush"),
+        Brush("RadioButtonOuterEllipseStrokeDisabled", "MutedTextBrush"),
+        Brush("RadioButtonOuterEllipseStrokePointerOver", "SecondaryTextBrush", "PrimaryTextBrush"),
+        Brush("RadioButtonOuterEllipseStrokePressed", "SecondaryTextBrush", "PrimaryTextBrush"),
+
+        // The chosen item of an open drop-down list, as a chosen row; under
+        // contrast the selection pair, as the rules of Contrast.axaml have it.
+        Brush("ComboBoxItemBackgroundSelected", "AccentMutedBackgroundBrush", "AccentBrush"),
+        Brush("ComboBoxItemBackgroundSelectedPointerOver", "AccentMutedBackgroundBrush", "AccentBrush"),
+        Brush("ComboBoxItemBackgroundSelectedPressed", "AccentMutedBackgroundBrush", "AccentBrush"),
+        Brush("ComboBoxItemForegroundSelected", "PrimaryTextBrush", "OnAccentTextBrush"),
+        Brush("ComboBoxItemForegroundSelectedPointerOver", "PrimaryTextBrush", "OnAccentTextBrush"),
+        Brush("ComboBoxItemForegroundSelectedPressed", "PrimaryTextBrush", "OnAccentTextBrush"),
+
+        // The list of suggestions under a text box, as a drop-down list.
+        Brush("AutoCompleteBoxSuggestionsListBackground", "CardBackgroundBrush"),
+        Brush("AutoCompleteBoxSuggestionsListBorderBrush", "CardBorderBrush"),
+
+        // The date box's calendar: today and the chosen day.
+        Brush("CalendarViewSelectedBorderBrush", "AccentBrush"),
+        Brush("CalendarViewSelectedHoverBorderBrush", "AccentBrush"),
+        Brush("CalendarViewSelectedPressedBorderBrush", "AccentBrush"),
+        Brush("CalendarViewTodayForeground", "OnAccentTextBrush"),
     ];
 
     // Writes every row into each theme dictionary of Tokens.axaml (found

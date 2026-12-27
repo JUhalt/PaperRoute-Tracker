@@ -39,15 +39,31 @@ public interface IStageAdapter
     // OnlyCheckForPublicationsRecordsOnArrival fails for any other adapter.
     bool RecordsOnArrival { get; }
 
-    // False for ORCID's review and the spreadsheet mapping, which have no
-    // default button today (read by the panel, ST5).
+    // False for ORCID's review, which has no default button today (read by
+    // the panel, ST5).
     bool HasDefaultButton { get; }
+
+    // == Import Spreadsheet (#434, build 19, IMPORTSHEET) ==
+    // Whether Enter in the Input step runs. The spreadsheet's column mapping
+    // has no default button (ExcelMappingForm.vb), and the review after it has one.
+    bool InputHasDefaultButton => HasDefaultButton;
+
+    // == Find Journals (#422, build 7, FINDDOI) ==
+    // True for Find Journals alone: Add to Shortlist stays on while a
+    // journal's examples are read, as today (RefreshAddButton,
+    // JournalSuggestionsForm.vb:563-569), and pressing it gives them up.
+    bool AppliesDuringSideRun => false;
 
     // Null, or the select-all and select-none labels and filter (rule 14).
     SelectAction? Select { get; }
 
-    // The adapter's input part, for its view; null for none.
+    // The adapter's input part, for its view (a StageListInput, or a part of
+    // its own with a data template); null for none.
     object? InputPart { get; }
+
+    // Run's label for the input as it is now ("Look Up 3 Manuscripts"); the
+    // texts' own unless the adapter counts. Read again on InputChanged.
+    string RunLabel { get; }
 
     // Raised on the interface thread when the input changed, so the machine
     // checks it again.
@@ -59,6 +75,11 @@ public interface IStageAdapter
     // "What <Run label> will send": read only, shown in Input.
     string WhatIsSent();
 
+    // == Before Sending (#422, build 7, ASSISTBASE) ==
+    // Exactly what the run of this snapshot sends, for Before Sending: read
+    // from the snapshot, so nothing changed since can differ from it.
+    string WhatIsSent(object snapshot) => WhatIsSent();
+
     // On the interface thread when Run is pressed: copies of everything the
     // run needs (records through ManuscriptCloneService.CloneManuscript,
     // plain values for the rest). Rule 12.
@@ -69,6 +90,13 @@ public interface IStageAdapter
 
     // On the interface thread, with the result RunAsync returned.
     StageReview ReviewOf(object result);
+
+    // == Import Spreadsheet (#434, build 19, IMPORTSHEET) ==
+    // On the interface thread, before ReviewOf: the panel's line when the run
+    // found that it needs something from the person first, which the adapter's
+    // input part now asks for (a workbook whose columns must be mapped); the
+    // panel then goes to Input, not to a review. Null for every other run.
+    string? InputNeeded(object result) => null;
 
     // On the interface thread, through its door only; only when the person
     // presses Apply (rule 5).

@@ -11,7 +11,7 @@ Sections 1 to 8 keep the numbers that the code's comments cite as "busy-PC desig
 Built (the pull request that adds this document):
 
 - The thread clock, the new per-row figures, the run's `conditions`, the failure message (sections 1 to 4 and 8). `PaperRoute.Desktop/Measurement/ThreadClock.cs`, `RunConditions.cs`, `BoardMeasurement.cs`, `WindowMeasurement.cs`, and `PaperRoute.ViewModels/Measurement/BoardMeasurementReport.cs`.
-- The quiet-PC line at the end of the Windows Forms timing tests' failure messages (`PaperRoute.Tests/ResponsivenessBudgetTests.vb`).
+- The quiet-PC line at the end of the Windows Forms timing tests' failure messages (`PaperRoute.Tests/ResponsivenessBudgetTests.vb`, with the 1.0.x app on the branch `release/v1.0.x`).
 - `ManualCertification/Measure-BoardPairs.ps1`, the comparison of section 5 and the verdict lines of section 7, with its check on canned measurements, `ManualCertification/Test-BoardPairs.ps1`, which the trial's Windows CI job runs.
 - `ManualCertification/Start-BoardTrialLoad.ps1`, the known load of section 6.
 
@@ -275,7 +275,7 @@ Timing tests need a quiet PC. Close other programs and run the test again before
 
 The message states measured evidence. It never names a cause.
 
-The Windows Forms timing tests (`ResponsivenessBudgetTests.vb`) end their two failure messages with the same last line. They have no thread clock and no load reading to quote, so the line is all they add.
+The Windows Forms timing tests (`ResponsivenessBudgetTests.vb`, on the branch `release/v1.0.x`) end their two failure messages with the same last line. They have no thread clock and no load reading to quote, so the line is all they add.
 
 ## 9 Running a comparison
 

@@ -4,6 +4,8 @@ using Avalonia;
 using ManuscriptPipeline;
 using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Platform;
+using PaperRoute.Desktop.Startup.OwnLibrary;
+using PaperRoute.Desktop.Updates;
 using PaperRoute.ViewModels.Measurement;
 using PaperRoute.ViewModels.Platform;
 using PaperRoute.ViewModels.Session;
@@ -13,15 +15,18 @@ namespace PaperRoute.Desktop.Startup;
 
 // Start-up's real steps 1 to 7 (start-up design 2.4, build 6 I3), which
 // StartupSequence calls in today's order after Velopack in Program.Main. It
-// names no Friend item of the core: what needs the core's friend grant is in
-// the view models (SessionStart). W1a adds the steps the app runs inside its
-// window (8 to 13).
+// does not decide where the core's storage lies: that is in the view models
+// (SessionStart; CoreGrantTests). A person's start goes on inside the app,
+// which runs steps 8 to 13 (WindowStartup, DesktopWindowStartup; W1a).
 //
-// The trial's modes run as before (d1 1.3 Modes). With none, the app opens a
-// real window on the example ("--example" says so by name), or with
-// "--snapshot-from <folder>" a read-only copy of the library in that folder
+// The trial's modes run as before (d1 1.3 Modes). With none, the app opens
+// the person's own library, which it saves since 1.1.0-preview.1 lifted its
+// guard (OwnLibraryGuard); "--example" opens the example, in a session of its own;
+// with "--snapshot-from <folder>" a read-only copy of the library in that folder
 // (step 11b), refused before anything is read when the folder is, or lies
 // inside, one of the real profile's storage folders.
+// "--where-check" opens no window and starts nothing: it prints where a plain
+// start keeps its files and exits 0 (WhereCheck).
 // "--self-check" opens no window: it prints what step 0's OpenSSL probe
 // answered, loads the session, checks where storage went, ends the session
 // and exits 0 or 1.
@@ -55,6 +60,7 @@ public sealed class DesktopStartupSteps : IStartupSteps
     private TrialOptions? _options;
     private ILibrarySession? _session;
     private IInstanceHold? _hold;
+    private DiskLibrarySession? _ownSession;
 
     // The real forms: this system's single instance, the protector
     // DesktopPlatform registered, this system's no-window message and the
@@ -142,6 +148,17 @@ public sealed class DesktopStartupSteps : IStartupSteps
             return Refuse(windowRefusal);
         }
 
+        if (UpdateCheckRules.RefusalFor(options) is { } updateRefusal)
+        {
+            return Refuse(updateRefusal);
+        }
+
+        // == The recovery check (#421, build 6, LOADFAIL) ==
+        if (RecoveryCheck.RecordFileOf(options) is { } recoveryFile && RecoveryCheck.RefusalFor(recoveryFile) is { } recoveryRefusal)
+        {
+            return Refuse(recoveryRefusal);
+        }
+
         _args = [.. args];
         _options = options;
         return ModeOf(options);
@@ -149,17 +166,23 @@ public sealed class DesktopStartupSteps : IStartupSteps
 
     // A check mode runs a fixed task with no person and exits with a code
     // (StartupMode): the trial's three, which stay (the design's defaults,
-    // section 1), the start check and the window check. So a second copy in any of them exits 3, never 0,
+    // section 1), the start check, the window check and both copies of the update check. So a second copy in any of them exits 3, never 0,
     // which a caller such as the platform check would read as a pass.
     // A plain start, "--example" and "--snapshot-from" are a person's.
     public static StartupMode ModeOf(TrialOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         return options.SelfCheck || options.MeasureFile is not null || options.PlatformCheckFile is not null || options.StartCheckFile is not null ||
-            options.WindowCheckFile is not null
+            options.WindowCheckFile is not null || options.UpdateCheck || options.UpdateCheckAfter || options.WhereCheck ||
+            options.RecoveryCheckFile is not null
             ? StartupMode.Check
             : StartupMode.Person;
     }
+
+    // 1b "answer": "--where-check" prints where a plain start keeps its
+    // files, through this class's own data-root step, and starts nothing
+    // (WhereCheck); every other start goes on.
+    public int? AnswerWithoutStarting() => Options.WhereCheck ? WhereCheck.Run(FindDataRoot, Console.Out) : null;
 
     // 2 "platform".
     public void RegisterPlatform() => DesktopPlatform.Register();
@@ -178,11 +201,18 @@ public sealed class DesktopStartupSteps : IStartupSteps
     // anywhere in the process and for a faulted task nobody awaited
     // (Program.vb:56-62). In this build the root is the example's session or
     // a test root, inside the temporary folder.
+    //
+    // == Unexpected errors: the report, and SIGTERM as a shutdown (#421, build 6, ERRORS): this method ==
     public void HookErrorReports()
     {
         var reports = new ErrorReportService(VersionText);
         AppDomain.CurrentDomain.UnhandledException += reports.OnUnhandledException;
         TaskScheduler.UnobservedTaskException += reports.OnUnobservedTaskException;
+
+        // From here a SIGTERM on Linux and macOS closes a person's window as a
+        // shutdown once it shows (Errors.ShutdownSignals); before it shows, and
+        // in every check mode, the process ends as before.
+        Errors.ShutdownSignals.ListenForThisProcess();
     }
 
     // 6 "single-instance". Null when another copy holds the library. An
@@ -243,6 +273,48 @@ public sealed class DesktopStartupSteps : IStartupSteps
             return RunTheStartCheck(options, record);
         }
 
+        // The update check (release design 2.7; build 22, U1): "--update-check"
+        // with "--test-root", "--feed", "--record" and "--track", and
+        // "--update-check-after", the copy Velopack starts after the update
+        // with the same four. Like the start check it needs a test root, so
+        // step 3 began no library session, and it opens no window: an
+        // installed copy checks the feed folder (VelopackUpdates, which never
+        // reaches the network), downloads, writes its record and hands the
+        // update to Velopack's updater (UpdateCheckRun), which starts the new
+        // version in the same test root; a copy Velopack did not install
+        // writes so and exits 2.
+        if (options.UpdateCheck || options.UpdateCheckAfter)
+        {
+            return UpdateCheckRun.Run(options, VelopackUpdates.FromFolder(options.Feed!, options.Track!.Value), Console.Out);
+        }
+
+        // == The recovery check (#421, build 6, LOADFAIL) ==
+        // "--recovery-check" with "--test-root": like the start check it
+        // began no library session at step 3. Its first copy makes a library
+        // in the test root, damages it and opens the real window on it, where
+        // the recovery panel restores a backup and restarts; the restarted
+        // copy reads the restored library with no window (RecoveryCheckRun).
+        if (options.RecoveryCheckFile is { } recoveryRecord)
+        {
+            IInstanceHold recoveryHold = _hold ?? throw new InvalidOperationException("The recovery check holds no library.");
+            return MidSession.RecoveryCheckRun.Run(options, recoveryRecord, recoveryHold, _instances, _args);
+        }
+
+        // == The update offer's source for a person's start (#435, build 20, UPDATENOTICE) ==
+
+        if (SessionStart.OpensTheOwnLibrary(options) || (options.Example && ModeOf(options) == StartupMode.Person))
+        {
+            // A person's start, the own library or the example (build 6
+            // W1a): the app runs start-up's window steps 8 to 13 with this
+            // copy's hold, and opens the own library only once the storage
+            // step has passed.
+            IInstanceHold hold = _hold ?? throw new InvalidOperationException("A person's start holds no library.");
+            App? app = null;
+            int code = Program.Configure(AppBuilder.Configure(() => app = new App(new PersonStart(_session, hold)))).StartWithClassicDesktopLifetime(_args);
+            _ownSession = app?.PersonWindowSteps?.Session is DiskLibrarySession { Kind: LibraryKind.Own } own ? own : null;
+            return code;
+        }
+
         ILibrarySession session = _session ?? throw new InvalidOperationException("Start-up began no library session.");
         if (options.SelfCheck)
         {
@@ -265,14 +337,20 @@ public sealed class DesktopStartupSteps : IStartupSteps
 
         if (options.PlatformCheckFile is { } platformFile)
         {
-            return Program.Configure(AppBuilder.Configure(() => new App(session, platformFile, platformCheck: true))).StartWithClassicDesktopLifetime(_args);
+            return Program.Configure(AppBuilder.Configure(() => new App(session, platformFile, platformCheck: true, options.SkipFileDialog))).StartWithClassicDesktopLifetime(_args);
         }
 
         return Program.Configure(AppBuilder.Configure(() => new App(session))).StartWithClassicDesktopLifetime(_args);
     }
 
-    // The end, "end-session".
-    public void EndSession() => SessionStart.End(_session);
+    // The end, "end-session": the person's own library too, once the app
+    // has opened it.
+    public void EndSession()
+    {
+        SessionStart.EndLibrary(_ownSession);
+        _ownSession = null;
+        SessionStart.End(_session);
+    }
 
     // "no-window-message".
     public void NoWindowMessage(string text) => _noWindowMessage(text);

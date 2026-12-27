@@ -462,7 +462,8 @@ Namespace Services
         End Function
 
 
-        Friend Shared Function SafeManuscriptTitle(
+        ' A title to show, never empty; the interface's messages use it too.
+        Public Shared Function SafeManuscriptTitle(
             manuscript As Manuscript
         ) As String
 

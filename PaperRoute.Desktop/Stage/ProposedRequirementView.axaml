@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ad="using:PaperRoute.ViewModels.Stage.Adapters"
+             x:Class="PaperRoute.Desktop.Stage.ProposedRequirementView"
+             x:DataType="ad:ProposedRequirement"
+             AutomationProperties.ControlTypeOverride="Group"
+             AutomationProperties.AccessibilityView="Raw">
+  <!--
+    The selected requirement of Read Author Instructions' review (#422, build
+    7, ASSISTBASE), under the list: its columns that 1.0.x edited in the grid
+    (Forms\AuthorInstructionsForm.vb:430-505), then where it is in the text,
+    and the instructions as sent with its words selected (:345-425).
+  -->
+  <StackPanel Classes="stage-part">
+    <TextBlock x:Name="RequirementHeading" Classes="stage-label" Text="{x:Static ad:ProposedRequirement.Heading}" />
+    <TextBlock Classes="stage-text" Text="{x:Static ad:ProposedRequirement.TitleLabel}" />
+    <TextBox x:Name="RequirementBox"
+             Text="{Binding Title, Mode=TwoWay}"
+             MaxLength="{x:Static ad:ProposedRequirement.LongestTitle}"
+             TextWrapping="Wrap"
+             AutomationProperties.Name="{x:Static ad:ProposedRequirement.TitleLabel}"
+             AutomationProperties.HelpText="{Binding Status}"
+             AutomationProperties.AutomationId="AuthorInstructions.Requirement" />
+    <TextBlock Classes="stage-text" Text="{x:Static ad:ProposedRequirement.CategoryLabel}" />
+    <TextBox x:Name="CategoryBox"
+             Text="{Binding Category, Mode=TwoWay}"
+             MaxLength="{x:Static ad:ProposedRequirement.LongestCategory}"
+             AutomationProperties.Name="{x:Static ad:ProposedRequirement.CategoryLabel}"
+             AutomationProperties.AutomationId="AuthorInstructions.Category" />
+    <CheckBox x:Name="RequiredBox" Classes="use"
+              Content="{x:Static ad:ProposedRequirement.RequiredText}"
+              IsChecked="{Binding IsRequired, Mode=TwoWay}"
+              AutomationProperties.AutomationId="AuthorInstructions.Required" />
+    <TextBlock Classes="stage-label" Text="{x:Static ad:ProposedRequirement.QuoteLabel}" />
+    <TextBox x:Name="QuoteBox" Classes="stage-text-box" IsReadOnly="True" TextWrapping="Wrap"
+             Text="{Binding Quote, Mode=OneWay}"
+             AutomationProperties.Name="{x:Static ad:ProposedRequirement.QuoteName}"
+             AutomationProperties.AutomationId="AuthorInstructions.Quote" />
+    <TextBlock Classes="stage-label" Text="{x:Static ad:ProposedRequirement.SourceLabel}" />
+    <TextBox x:Name="SourceBox" Classes="stage-text-box" IsReadOnly="True" TextWrapping="Wrap"
+             ClearSelectionOnLostFocus="False"
+             Text="{Binding Source, Mode=OneWay}"
+             AutomationProperties.Name="{x:Static ad:ProposedRequirement.SourceName}"
+             AutomationProperties.AutomationId="AuthorInstructions.Source" />
+  </StackPanel>
+</UserControl>

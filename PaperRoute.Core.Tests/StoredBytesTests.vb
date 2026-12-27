@@ -107,10 +107,13 @@ Public Class StoredBytesTests
     <TestMethod>
     Public Sub StoredLineBreakIsWhatWindowsWritesToday()
 
-        Assert.AreEqual(vbCrLf, ManuscriptPipeline.StoredText.NewLine)
+        ' Compared as the text it is: a constant against a constant is always
+        ' true to the compiler.
+        Dim stored As String = String.Concat(ManuscriptPipeline.StoredText.NewLine.Select(Function(mark) AscW(mark).ToString() & " "))
+        Assert.AreEqual("13 10 ", stored)
 
         If OperatingSystem.IsWindows() Then
-            Assert.AreEqual(Environment.NewLine, ManuscriptPipeline.StoredText.NewLine)
+            Assert.AreEqual(ManuscriptPipeline.StoredText.NewLine, Environment.NewLine)
         End If
 
     End Sub

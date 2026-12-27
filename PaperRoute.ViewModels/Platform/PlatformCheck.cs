@@ -45,6 +45,13 @@ public sealed class PlatformCheck
     public const string DialogFailedDetail =
         "The file dialog failed. Only the exception's type is kept: its message is left out, because it may name a file that was chosen.";
 
+    // The dialog's outcome with "--skip-file-dialog" (macOS design MC2,
+    // #451): CI passes it only on GitHub's hosted Intel Mac, whose file
+    // panel never draws, so that the launcher and the restart are reached
+    // there. No dialog is asked for, so none is left open behind the check.
+    // .github/scripts/MacWindowEvidence.ps1 holds the same words.
+    public const string SkippedDialogDetail = "Left out on this runner: its file panel never draws (#451).";
+
     // The names of the steps, as the JSON names their objects.
     public const string DialogStep = "fileDialog";
     public const string LauncherStep = "launcher";
@@ -65,6 +72,7 @@ public sealed class PlatformCheck
     private readonly PrivacyScrubber _scrubber;
     private readonly Action<string> _say;
     private readonly TimeSpan _restartLimit;
+    private readonly bool _skipFileDialog;
     private readonly object _gate = new();
     private readonly Stopwatch _stepClock = new();
 
@@ -76,7 +84,10 @@ public sealed class PlatformCheck
     private bool _abandoned;
     private string? _abandonedStop;
 
-    public PlatformCheck(IPlatformActions actions, RelaunchTarget restart, PrivacyScrubber scrubber, Action<string> say, TimeSpan restartLimit)
+    // skipFileDialog is "--skip-file-dialog": the dialog is not asked for and
+    // its outcome says so (SkippedDialogDetail); the launcher and the restart
+    // run as without it.
+    public PlatformCheck(IPlatformActions actions, RelaunchTarget restart, PrivacyScrubber scrubber, Action<string> say, TimeSpan restartLimit, bool skipFileDialog = false)
     {
         ArgumentNullException.ThrowIfNull(actions);
         ArgumentNullException.ThrowIfNull(restart);
@@ -87,6 +98,7 @@ public sealed class PlatformCheck
         _scrubber = scrubber;
         _say = say;
         _restartLimit = restartLimit;
+        _skipFileDialog = skipFileDialog;
     }
 
     // The step being tried now (DialogStep, LauncherStep or RestartStep), or
@@ -241,6 +253,11 @@ public sealed class PlatformCheck
 
     private async Task<CheckOutcome> TryDialogAsync()
     {
+        if (_skipFileDialog)
+        {
+            return new CheckOutcome(false, null, SkippedDialogDetail, 0);
+        }
+
         if (!_actions.CanOpenFileDialog)
         {
             return new CheckOutcome(false, false,

@@ -1,6 +1,5 @@
 # tree
 Window | name="Restore this backup?" | help="Created: not recorded\nPaperRoute version: 1.0.1\nManuscripts: 7\nSubmissions: 12\nManaged files: 9\nThis replaces your library files and the PaperRoute Library folder. A ZIP of them as they are now goes into the backups folder first." | id="" | tabstop=no | tab=-
-  Group | name="WindowChrome" | help="" | id="AvaloniaWindowChrome" | tabstop=no | tab=-
   Custom | name="" | help="" | id="View" | tabstop=no | tab=-
     Text | name="Created: not recorded\nPaperRoute version: 1.0.1" | help="" | id="Origin" | tabstop=no | tab=-
     Text | name="Manuscripts: 7" | help="" | id="Manuscripts" | tabstop=no | tab=-

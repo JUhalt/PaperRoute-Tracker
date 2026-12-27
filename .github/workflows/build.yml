@@ -24,9 +24,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # What every pull request must pass first, in one short job: no known
+  # vulnerability in what PaperRoute ships, the release and packing scripts'
+  # own tests, no Windows-only API in the core, a build of the whole solution
+  # and the core's tests on Windows.
   build:
     name: Windows Build
     runs-on: windows-latest
+    env:
+      # Avalonia.BuildServices reports build telemetry unless this is set.
+      AVALONIA_TELEMETRY_OPTOUT: "1"
 
     steps:
       - name: Check out repository
@@ -40,16 +47,17 @@ jobs:
           global-json-file: global.json
 
       - name: Restore dependencies
-        run: dotnet restore ManuscriptPipeline.slnx
+        run: dotnet restore PaperRoute.Desktop.slnx
 
-      # PaperRoute bundles the .NET runtime and three packages, so a security
+      # PaperRoute bundles the .NET runtime and its packages, so a security
       # fix reaches users only through a release; this run goes red on any
-      # known advisory, direct or transitive (#144). A finding, a problem
-      # fetching the data, or a failed command all fail the step.
+      # known advisory, direct or transitive (#144), in any project of the
+      # solution. A finding, a problem fetching the data, or a failed command
+      # all fail the step.
       - name: Check packages for known vulnerabilities
         shell: pwsh
         run: |
-          $report = dotnet list ManuscriptPipeline.slnx package --vulnerable --include-transitive --format json
+          $report = dotnet list PaperRoute.Desktop.slnx package --vulnerable --include-transitive --format json
           $exitCode = $LASTEXITCODE
           $report | Write-Host
           if ($exitCode -ne 0) { throw "dotnet list package --vulnerable failed with exit code $exitCode." }
@@ -69,6 +77,13 @@ jobs:
       - name: Test the release tag checks
         shell: pwsh
         run: ./ManualCertification/Test-ReleaseTagChecks.ps1 -RunName ci
+
+      # Build 22 / U1: the judging part of the update rehearsal, over canned
+      # records (one that passes, one per fault), so that a change to it is
+      # caught here and not first on the Linux job's real update.
+      - name: Test the update rehearsal's judgement
+        shell: pwsh
+        run: ./.github/scripts/Test-UpdateRehearsal.ps1 -SelfTest
 
       - name: Verify release asset checks with synthetic fixtures
         shell: pwsh
@@ -126,69 +141,15 @@ jobs:
 
       - name: Build Release
         id: build-release
-        run: dotnet build ManuscriptPipeline.slnx --configuration Release --no-restore
+        run: dotnet build PaperRoute.Desktop.slnx --configuration Release --no-restore
 
-      - name: Build disposable workflow demo
-        run: dotnet build ManualCertification/V04Demo/PaperRoute.V04Demo.csproj --configuration Release
-
-      - name: Build display evidence tool
-        run: dotnet build ManualCertification/DisplayEvidence/PaperRoute.DisplayEvidence.vbproj --configuration Release
-
-      - name: Give the runner a 1920x1080 display
-        # The tests size windows for the certified screens (#93), and the
-        # runner's session starts at 1024x768. The script logs the size it
-        # got; a display that cannot take it changes nothing.
-        shell: pwsh
-        continue-on-error: true
-        run: ./.github/scripts/Set-RunnerDisplay.ps1
-      - name: Run automated tests
-        shell: pwsh
-        # The runner is disposable, so the file-dialog tests, which leave
-        # Explorer's view state under HKCU, run here too (#196). The
-        # OnScreen tests need an unlocked desktop in use, so certification
-        # runs them by hand. Every other test must pass, none skipped or
-        # inconclusive, as the release workflow requires: a skipped test
-        # fails here, on its pull request, not at release time.
-        env:
-          PAPERROUTE_FILE_DIALOG_TESTS: "1"
-        run: |
-          dotnet test PaperRoute.Tests/PaperRoute.Tests.vbproj --configuration Release --no-build `
-              --filter 'TestCategory!=OnScreen' `
-              --logger 'trx;LogFileName=PaperRoute.Tests.trx' --results-directory "$env:GITHUB_WORKSPACE/TestResults"
-          if ($LASTEXITCODE -ne 0) { throw 'The automated test run failed.' }
-          $trx = [xml]::new()
-          $trx.XmlResolver = $null
-          $trx.Load((Join-Path $env:GITHUB_WORKSPACE 'TestResults/PaperRoute.Tests.trx'))
-          $counters = $trx.SelectSingleNode('//*[local-name()="ResultSummary"]/*[local-name()="Counters"]')
-          if ($null -eq $counters -or [int] $counters.GetAttribute('total') -lt 1 -or
-              [int] $counters.GetAttribute('passed') -ne [int] $counters.GetAttribute('total')) {
-              throw 'Tests must all pass, with none skipped or inconclusive.'
-          }
-          "PaperRoute.Tests: $($counters.GetAttribute('passed')) passed; none skipped." >> $env:GITHUB_STEP_SUMMARY
-
-      # The core's own tests (core stage 2): the same rule, every test passes
-      # and none is skipped, run and judged by the row-test script with the
-      # Windows row's settings (build 22 / RT1). It runs whenever the build
-      # did, so a failure in the step above still leaves this project's
-      # results to read, and the job fails if either step fails. The summary
-      # adds the two counts.
+      # The core's own tests: every test passes and none is skipped, run and
+      # judged by the row-test script with the Windows row's settings (build 22 /
+      # RT1), which also writes the counts to the job summary.
       - name: Run core tests
         if: ${{ !cancelled() && steps.build-release.outcome == 'success' }}
         shell: pwsh
-        run: |
-          $core = ./.github/scripts/Invoke-RowTests.ps1 -Project PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj -Rid win-x64
-          $path = Join-Path $env:GITHUB_WORKSPACE 'TestResults/PaperRoute.Tests.trx'
-          if (Test-Path -LiteralPath $path) {
-              $trx = [xml]::new()
-              $trx.XmlResolver = $null
-              $trx.Load($path)
-              $counters = $trx.SelectSingleNode('//*[local-name()="ResultSummary"]/*[local-name()="Counters"]')
-              if ($null -ne $counters -and [int] $counters.GetAttribute('total') -ge 1 -and
-                  [int] $counters.GetAttribute('passed') -eq [int] $counters.GetAttribute('total')) {
-                  $winForms = [int] $counters.GetAttribute('passed')
-                  "Tests: $($winForms + $core.Passed) passed in the two projects ($winForms + $($core.Passed)); none skipped." >> $env:GITHUB_STEP_SUMMARY
-              }
-          }
+        run: ./.github/scripts/Invoke-RowTests.ps1 -Project PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj -Rid win-x64
 
       - name: Upload test results
         if: always()
@@ -201,48 +162,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Publish Windows x64
-        run: >
-          dotnet publish
-          ManuscriptPipeline/ManuscriptPipeline.vbproj
-          --configuration Release
-          --runtime win-x64
-          --self-contained true
-          -p:PublishSingleFile=true
-          -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:DebugType=None
-          -p:PublishDir=${{ github.workspace }}/publish/win-x64/
-
-      # The Avalonia Board trial (v1.1) lives beside the Windows Forms app and
-      # must never ship inside it. The app's dependency list, from the build
-      # and from the publish above (single-file, so the list is bundled and
-      # only the copies in bin are readable), must not name the trial.
-      - name: Check the Windows Forms app carries no Avalonia trial
-        shell: pwsh
-        run: |
-          $roots = @('ManuscriptPipeline/bin/Release', 'publish/win-x64') | Where-Object { Test-Path -LiteralPath $_ }
-          $depsFiles = @($roots | ForEach-Object { Get-ChildItem -LiteralPath $_ -Recurse -File -Filter 'PaperRouteTracker.deps.json' })
-          if ($depsFiles.Count -eq 0) { throw 'No PaperRouteTracker.deps.json was found, so the trial guard had nothing to check.' }
-          $names = @('Avalonia', 'PaperRoute.Desktop', 'PaperRoute.ViewModels')
-          $hits = @(foreach ($file in $depsFiles) {
-              $text = Get-Content -LiteralPath $file.FullName -Raw
-              foreach ($name in $names) {
-                  if ($text.IndexOf($name, [StringComparison]::OrdinalIgnoreCase) -ge 0) { "$($file.FullName) names $name" }
-              }
-          })
-          if ($hits.Count -gt 0) { throw "The Windows Forms app's dependency list carries the Avalonia trial: $($hits -join '; ')." }
-          Write-Host "No Avalonia trial assembly in: $(($depsFiles | ForEach-Object { $_.FullName }) -join ', ')."
-
-      - name: Upload Windows build
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: PaperRouteTracker-win-x64
-          path: publish/win-x64/
-          if-no-files-found: error
-          retention-days: 14
-
-  # The Avalonia Board trial (v1.1): its own solution, so the release
-  # workflow, which builds ManuscriptPipeline.slnx, never restores or ships it.
+  # The interface's tests on Windows, and the packed program's start. The scan
+  # for known vulnerabilities is the Windows Build job's, over the same solution.
   trial:
     name: Avalonia Board trial (Windows)
     runs-on: windows-latest
@@ -250,8 +171,12 @@ jobs:
     # minutes. The limit leaves room for a slow runner: on green runs of
     # December 4, 2026 the test step alone took between 10 and 16 minutes for
     # the same 1038 tests, and a run whose step needed more than 17 minutes
-    # was cancelled by the limit of 20 this job had until then.
-    timeout-minutes: 40
+    # was cancelled by the limit of 20 this job had until then. Those 40
+    # minutes, plus the limits of the steps that have one added up (62
+    # minutes: PK3's pack and packed start 25, its judgement 1, the packed
+    # recovery check 6 and U1's update rehearsal 30), so that a step that runs
+    # out of time fails on its own limit and names itself.
+    timeout-minutes: 102
     env:
       # Avalonia.BuildServices reports build telemetry unless this is set.
       AVALONIA_TELEMETRY_OPTOUT: "1"
@@ -267,25 +192,6 @@ jobs:
 
       - name: Restore dependencies
         run: dotnet restore PaperRoute.Desktop.slnx
-
-      # The same scan as the Windows build's (#144), over Avalonia's package graph.
-      - name: Check packages for known vulnerabilities
-        shell: pwsh
-        run: |
-          $report = dotnet list PaperRoute.Desktop.slnx package --vulnerable --include-transitive --format json
-          $exitCode = $LASTEXITCODE
-          $report | Write-Host
-          if ($exitCode -ne 0) { throw "dotnet list package --vulnerable failed with exit code $exitCode." }
-          $scan = ($report | Out-String) | ConvertFrom-Json
-          $problems = @(if ($null -ne $scan.PSObject.Properties['problems']) { $scan.problems })
-          if ($problems.Count -gt 0) { throw 'The vulnerability scan reported a problem; see its output above.' }
-          $findings = @($scan.projects | ForEach-Object { if ($null -ne $_.PSObject.Properties['frameworks']) { $_.frameworks } } |
-              ForEach-Object { @($_.topLevelPackages) + @($_.transitivePackages) } |
-              Where-Object { $null -ne $_ -and $null -ne $_.PSObject.Properties['vulnerabilities'] -and @($_.vulnerabilities).Count -gt 0 })
-          if ($findings.Count -gt 0) {
-              throw "Known vulnerabilities in: $(($findings | ForEach-Object { "$($_.id) $($_.resolvedVersion)" } | Sort-Object -Unique) -join ', ')."
-          }
-          Write-Host 'No known vulnerabilities in the restored package graph.'
 
       # The merge rule for Board timing comparisons (Measure-BoardPairs.ps1),
       # checked on canned measurements: no build and no run of the trial.
@@ -315,6 +221,143 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # Build 22 / PK3: the Windows row packed as a release packs it (the
+      # rehearsal identity, the .ico, --noPortable true, so the Setup is the
+      # one download), with the payload and feed checks. Then, report-only
+      # until it has run green three times: Setup --silent installs it under
+      # %LOCALAPPDATA%\<package id>, the installed program runs --self-check,
+      # its window (--window-check) and --platform-check
+      # (Show-TrialWindowOnWindows.ps1), Velopack's log is copied into logs/
+      # (its place is recorded, for PRIVACY.md), and Update.exe --uninstall
+      # --silent removes it. The step itself never fails the job; the next
+      # one judges the record's steps up to the packed signature checks.
+      - name: Pack the Windows row, install it and start it in a window
+        id: pack_windows
+        continue-on-error: true
+        timeout-minutes: 25
+        shell: pwsh
+        run: |
+          ./.github/scripts/Pack-PaperRoute.ps1 -Rid win-x64 -Mode ci -Identity rehearsal -Track preview `
+              -Version "1.1.0-ci.$env:GITHUB_RUN_NUMBER" -OutputDirectory "$env:GITHUB_WORKSPACE/artifacts/packed-win-x64"
+
+      # Judged: the steps before the packed start (Get-PackRecordVerdict in
+      # ReleaseRules.psm1): the publish, its payload and self-check, the pack
+      # and the packed checks. A failure from the packed start on is written
+      # as a warning.
+      - name: Judge the packed Windows row up to its start
+        if: always() && steps.pack_windows.outcome != 'skipped'
+        timeout-minutes: 1
+        shell: pwsh
+        run: |
+          Import-Module ./.github/scripts/ReleaseRules.psm1
+          $path = "$env:GITHUB_WORKSPACE/artifacts/packed-win-x64/row-win-x64.json"
+          $record = if (Test-Path -LiteralPath $path -PathType Leaf) { Get-Content -LiteralPath $path -Raw | ConvertFrom-Json } else { $null }
+          $verdict = Get-PackRecordVerdict -Record $record -Rid win-x64
+          foreach ($note in $verdict.Notes) { Write-Host "::warning title=Packed Windows row (report-only)::$note" }
+          foreach ($problem in $verdict.Problems) { Write-Host "::error title=Packed Windows row::$problem" }
+          if (-not $verdict.Passed) { exit 1 }
+          Write-Host "The steps up to the packed start passed; the pack step's outcome: ${{ steps.pack_windows.outcome }}."
+
+      # #421's last box on Windows: the program the pack published makes and
+      # damages a library of its own in a test root, restores a backup in the
+      # recovery panel of its real main window and presses Open PaperRoute; the
+      # restarted copy must run on the restored library.
+      # Test-PackedRecovery.ps1 judges both records field by field, each must
+      # say startedFrom "process path", and the step fails the job. The records
+      # go up with the packed row below, in recovery/.
+      - name: Restore a damaged library from the published Windows row and restart
+        if: steps.pack_windows.outcome != 'skipped'
+        timeout-minutes: 6
+        shell: pwsh
+        run: ./.github/scripts/Test-PackedRecovery.ps1 -Program "$env:GITHUB_WORKSPACE/artifacts/packed-win-x64/publish/win-x64/PaperRouteTracker.exe" -Out "$env:GITHUB_WORKSPACE/artifacts/packed-win-x64/recovery"
+
+      # The Setup, kept 14 days, so that a person can install this build.
+      - name: Keep the Windows Setup
+        if: always() && steps.pack_windows.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PaperRoute-Setup-win-x64
+          path: artifacts/packed-win-x64/releases/*-Setup.exe
+          if-no-files-found: warn
+          retention-days: 14
+
+      # Also when a check failed: the record names the failed step; the
+      # window's notes, the programs' output, the install's record and
+      # Velopack's log (logs/velopack-windows-*) show why.
+      - name: Upload the packed Windows row
+        if: always() && steps.pack_windows.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PaperRoute-packed-win-x64
+          path: |
+            artifacts/packed-win-x64/releases/
+            artifacts/packed-win-x64/row-win-x64.json
+            artifacts/packed-win-x64/window/
+            artifacts/packed-win-x64/logs/
+            artifacts/packed-win-x64/recovery/
+          if-no-files-found: warn
+          retention-days: 14
+
+      # Build 22 / U1 on Windows, report-only: the publish above packed twice
+      # more, as N-1 = 1.1.0-ci.<run>.1 and N = ….2 with N-1's full package
+      # as its delta base, N into a feed folder in a test root. N-1's Setup
+      # installs it, and Test-UpdateRehearsal.ps1 starts the installed program
+      # with --update-check and waits up to 120 s for the copy Velopack starts
+      # after the update: it must be version N by Velopack, started from the
+      # same current\PaperRouteTracker.exe, after a delta. Then Update.exe
+      # removes it.
+      - name: Update N-1 to N in place from a local feed on Windows (report-only)
+        if: steps.pack_windows.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          Import-Module ./.github/scripts/ReleaseRules.psm1
+          $matrix = Read-ReleaseMatrix
+          $id = (Get-ReleaseIdentity -Matrix $matrix -Identity rehearsal -Rid win-x64 -Track preview).packId
+          $channel = Get-ReleaseChannel -Matrix $matrix -Rid win-x64 -Track preview
+          $older = "1.1.0-ci.$env:GITHUB_RUN_NUMBER.1"
+          $newer = "1.1.0-ci.$env:GITHUB_RUN_NUMBER.2"
+          $publish = "$env:GITHUB_WORKSPACE/artifacts/packed-win-x64/publish/win-x64"
+          $work = "$env:GITHUB_WORKSPACE/artifacts/update-win-x64"
+          $root = Join-Path ([IO.Path]::GetTempPath()) ('PaperRoute-Test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+          New-Item -ItemType Directory -Path $root, $work | Out-Null
+          ./.github/scripts/Pack-PaperRoute.ps1 -Rid win-x64 -Mode ci -Identity rehearsal -Track preview `
+              -Version $older -OutputDirectory "$work/older" -PublishDirectory $publish
+          New-Item -ItemType Directory -Path "$root/newer/releases" | Out-Null
+          Copy-Item -LiteralPath "$work/older/releases/$id-$older-$channel-full.nupkg" -Destination "$root/newer/releases/"
+          ./.github/scripts/Pack-PaperRoute.ps1 -Rid win-x64 -Mode ci -Identity rehearsal -Track preview `
+              -Version $newer -OutputDirectory "$root/newer" -PublishDirectory $publish
+          $installRoot = Join-Path $env:LOCALAPPDATA $id
+          $setup = [Diagnostics.Process]::Start("$work/older/releases/$id-$channel-Setup.exe", '--silent')
+          if (-not $setup.WaitForExit(300000)) { throw "N-1's Setup did not end within 300 s." }
+          if ($setup.ExitCode -ne 0) { throw "N-1's Setup ended with exit code $($setup.ExitCode)." }
+          Start-Sleep -Seconds 10
+          Get-Process | Where-Object { $p = try { $_.Path } catch { $null }; $p -and $p.StartsWith("$installRoot\", [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { $_.Kill($true) }
+          $code = 1
+          try {
+              ./.github/scripts/Test-UpdateRehearsal.ps1 -Program "$installRoot\current\PaperRouteTracker.exe" -Feed "$root/newer/releases" `
+                  -TestRoot $root -Version $newer -Out "$work/rehearsal" -WaitSeconds 120 -ReportOnly
+              $code = $LASTEXITCODE
+          } finally {
+              Get-ChildItem -LiteralPath $installRoot -Filter 'velopack*.log' -File -ErrorAction SilentlyContinue | Copy-Item -Destination "$work/rehearsal/" -ErrorAction SilentlyContinue
+              $uninstall = [Diagnostics.Process]::Start("$installRoot\Update.exe", '--uninstall --silent')
+              if (-not $uninstall.WaitForExit(300000)) { Write-Host '::warning title=Update rehearsal on Windows::Update.exe --uninstall --silent did not end within 300 s.' }
+              else { Write-Host "Update.exe --uninstall --silent: exit code $($uninstall.ExitCode)." }
+          }
+          exit $code
+
+      - name: Upload the Windows update rehearsal
+        if: always() && steps.pack_windows.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PaperRoute-update-win-x64
+          path: |
+            artifacts/update-win-x64/rehearsal/
+            artifacts/update-win-x64/older/row-win-x64.json
+            artifacts/update-win-x64/older/logs/
+          if-no-files-found: warn
+          retention-days: 14
   # The same trial on Ubuntu, judged as the Windows job is: the build must
   # succeed, and every trial test must pass, none skipped or inconclusive;
   # tests marked Manual are run by hand only. The timing rows are held here
@@ -327,7 +370,14 @@ jobs:
   trial-linux:
     name: Avalonia Board trial (Linux)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The limits of the steps that have one added up (52 minutes: the apt
+    # tools 10, the pack 12, the OpenSSL probe 1, PK1c's window class check 1,
+    # the packed start 5, the packed recovery check 6, Velopack's log 2 and
+    # U1's update rehearsal 15), plus 48 for the build and the trial tests,
+    # which have none and took 34 minutes on December 25, 2026 (run
+    # 51833408969), so that a step that runs out of time fails on its own
+    # limit and names itself.
+    timeout-minutes: 100
     env:
       # Avalonia.BuildServices reports build telemetry unless this is set.
       AVALONIA_TELEMETRY_OPTOUT: "1"
@@ -454,6 +504,25 @@ jobs:
           tar -czf artifacts/packed-linux-x64-download/paperroute-packed-linux-x64.tar.gz -C artifacts/packed-linux-x64 "${kept[@]}"
           tar -tzvf artifacts/packed-linux-x64-download/paperroute-packed-linux-x64.tar.gz
 
+      # The packed window's X11 class (release design 2.7, build 22 / PK1c).
+      # Inside an AppImage the app sets its class to the package id, the
+      # StartupWMClass of the desktop entry vpk writes, so an installed copy of
+      # that entry (in an applications folder, as the install guide will give)
+      # ties the window to it. GNOME does not read the entry inside the
+      # AppImage itself. The pack's window
+      # start kept xprop's WM_CLASS line of the packed window in
+      # window/window-class.txt; its class must be the rehearsal id of the
+      # matrix. A missing file fails as well. The pack's own checks do not
+      # judge it yet, so release packs do not either; a later pull request may
+      # move it there.
+      - name: Check the packed window's class
+        if: steps.pack_linux.outcome == 'success'
+        timeout-minutes: 1
+        shell: pwsh
+        run: |
+          $expected = (Get-Content -LiteralPath packaging/release-matrix.json -Raw | ConvertFrom-Json).identities.rehearsal.packId
+          ./.github/scripts/Test-WindowClass.ps1 -ClassFile "$env:GITHUB_WORKSPACE/artifacts/packed-linux-x64/window/window-class.txt" -Expected $expected
+
       # Also when a check failed: the record names the failed step, and the
       # window's pictures and the programs' logs show why.
       - name: Upload the packed Linux row
@@ -494,6 +563,24 @@ jobs:
           LANG: en_US.UTF-8
         run: xvfb-run -a pwsh -NoProfile -File ./.github/scripts/Test-AppImageStart.ps1 -PackedRow "$GITHUB_WORKSPACE/artifacts/packed-linux-x64" -Out "$GITHUB_WORKSPACE/TestResults/appimage-start"
 
+      # #421's last box: a restart after a restore works from the AppImage
+      # too. The packed AppImage, started once under xvfb-run, makes and
+      # damages a library of its own in a test root, restores a backup in the
+      # recovery panel of its real main window and presses Open PaperRoute; the
+      # restarted copy, which starts from the AppImage again, must run on the
+      # restored library. Test-PackedRecovery.ps1 judges both records field by
+      # field, each must say startedFrom APPIMAGE, and prints them; the step
+      # fails the job. It runs also when the step above failed, so that one run
+      # shows both. The records are in TestResults/recovery, which the upload
+      # below carries.
+      - name: Restore a damaged library from the packed AppImage and restart
+        if: ${{ !cancelled() && steps.pack_linux.outcome == 'success' }}
+        timeout-minutes: 6
+        env:
+          TZ: Etc/UTC
+          LANG: en_US.UTF-8
+        run: xvfb-run -a pwsh -NoProfile -File ./.github/scripts/Test-PackedRecovery.ps1 -PackedRow "$GITHUB_WORKSPACE/artifacts/packed-linux-x64" -Out "$GITHUB_WORKSPACE/TestResults/recovery"
+
       # Report-only, until start-up G1's read is done: the end of Velopack's
       # own log, which the tests' child processes write outside the results,
       # printed here and copied into the artifact. It never fails the job.
@@ -503,6 +590,99 @@ jobs:
         timeout-minutes: 2
         shell: pwsh
         run: ./.github/scripts/Show-VelopackLog.ps1 -Out "$env:GITHUB_WORKSPACE/TestResults/velopack"
+
+      # Build 22 / U1: an install updates itself in place (release design
+      # 2.7 and section 5, Line 2's "now" half). The packing script packs the
+      # publish above twice more, as N-1 = 1.1.0-ci.<run>.1 and N = ….2, N
+      # with N-1's full package as its delta base, into a feed folder in a
+      # test root (a direct child of the temporary folder named
+      # PaperRoute-Test- and 8 hex digits). Velopack's packages folder for the
+      # rehearsal id holds N-1's full package only, as on a copy that has
+      # updated before, so that the delta can be applied. Test-UpdateRehearsal.ps1
+      # starts N-1's AppImage, copied into the test root, with --update-check
+      # under xvfb-run -a and waits up to 120 s for the copy Velopack starts
+      # after the update. It passes when that copy is version N by Velopack,
+      # started from the AppImage file at the same path, a delta was applied,
+      # and the file's hash now equals N's AppImage. This step judges.
+      - name: Update N-1 to N in place from a local feed
+        id: update_linux
+        if: steps.pack_linux.outcome == 'success'
+        timeout-minutes: 15
+        shell: pwsh
+        env:
+          TZ: Etc/UTC
+          LANG: en_US.UTF-8
+        run: |
+          $id = 'JUhalt.PaperRouteTracker.Rehearsal'
+          $channel = 'linux-x64-preview'
+          $older = "1.1.0-ci.$env:GITHUB_RUN_NUMBER.1"
+          $newer = "1.1.0-ci.$env:GITHUB_RUN_NUMBER.2"
+          $publish = "$env:GITHUB_WORKSPACE/artifacts/packed-linux-x64/publish/linux-x64"
+          $work = "$env:GITHUB_WORKSPACE/artifacts/update-linux-x64"
+          $root = Join-Path ([IO.Path]::GetTempPath()) ('PaperRoute-Test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+          New-Item -ItemType Directory -Path $root, $work | Out-Null
+          "UPDATE_TEST_ROOT=$root" >> $env:GITHUB_ENV
+          ./.github/scripts/Pack-PaperRoute.ps1 -Rid linux-x64 -Mode ci -Identity rehearsal -Track preview `
+              -Version $older -OutputDirectory "$work/older" -PublishDirectory $publish
+          $olderFull = "$work/older/releases/$id-$older-$channel-full.nupkg"
+          New-Item -ItemType Directory -Path "$root/newer/releases" | Out-Null
+          Copy-Item -LiteralPath $olderFull -Destination "$root/newer/releases/"
+          ./.github/scripts/Pack-PaperRoute.ps1 -Rid linux-x64 -Mode ci -Identity rehearsal -Track preview `
+              -Version $newer -OutputDirectory "$root/newer" -PublishDirectory $publish
+          New-Item -ItemType Directory -Path "$work/n-minus-1" | Out-Null
+          Copy-Item -LiteralPath "$work/older/releases/$id-$channel.AppImage" -Destination "$work/n-minus-1/"
+          $program = "$root/$id-$channel.AppImage"
+          Copy-Item -LiteralPath "$work/older/releases/$id-$channel.AppImage" -Destination $program
+          chmod +x $program
+          $packages = "/var/tmp/velopack/$id/packages"
+          Remove-Item -LiteralPath $packages -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $packages | Out-Null
+          Copy-Item -LiteralPath $olderFull -Destination "$packages/"
+          # The AppImage runs as the row's pack found it can: mounted, or
+          # extracted when the runner cannot mount it.
+          $row = Get-Content -LiteralPath "$env:GITHUB_WORKSPACE/artifacts/packed-linux-x64/row-linux-x64.json" -Raw | ConvertFrom-Json
+          if ("$($row.packedStart.appImageRun)" -like 'extracted*') { $env:APPIMAGE_EXTRACT_AND_RUN = '1' }
+          ./.github/scripts/Test-UpdateRehearsal.ps1 -Program $program -NewProgram "$root/newer/releases/$id-$channel.AppImage" `
+              -Feed "$root/newer/releases" -TestRoot $root -Version $newer -Out "$work/rehearsal" -WaitSeconds 120
+          $code = $LASTEXITCODE
+          Copy-Item -LiteralPath "/tmp/velopack_$id.log" -Destination "$work/rehearsal/" -ErrorAction SilentlyContinue
+          exit $code
+
+      # N-1's AppImage, the feed folder (N's full and delta packages, N-1's
+      # full package and the feed files) and the records, in a tar file that
+      # keeps the mark that makes the AppImage runnable; also after a failure,
+      # with whatever the step made.
+      - name: Keep the update rehearsal as a download
+        if: always() && steps.update_linux.outcome != 'skipped'
+        run: |
+          mkdir -p artifacts/update-linux-x64-download
+          # Absolute, because tar takes each -C after the first from the folder
+          # the one before it went to.
+          work="$PWD/artifacts/update-linux-x64"
+          set --
+          for item in n-minus-1 rehearsal; do
+            if [ -e "$work/$item" ]; then set -- "$@" -C "$work" "$item"; else echo "Not kept, because the step did not make it: $item"; fi
+          done
+          if [ -n "${UPDATE_TEST_ROOT:-}" ] && [ -d "$UPDATE_TEST_ROOT/newer/releases" ]; then
+            set -- "$@" -C "$UPDATE_TEST_ROOT/newer" releases
+          else
+            echo "Not kept, because the step did not make it: the feed folder"
+          fi
+          if [ "$#" -eq 0 ]; then
+            echo "::warning title=Update rehearsal::The step made no files to keep."
+            exit 0
+          fi
+          tar -czf artifacts/update-linux-x64-download/paperroute-update-linux-x64.tar.gz "$@"
+          tar -tzvf artifacts/update-linux-x64-download/paperroute-update-linux-x64.tar.gz
+
+      - name: Upload the update rehearsal
+        if: always() && steps.update_linux.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PaperRoute-update-linux-x64
+          path: artifacts/update-linux-x64-download/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload trial test results
         if: always()
@@ -614,9 +794,8 @@ jobs:
 
   # The core and its own tests on Linux (core stage 2). Strict since the
   # stage's step 13: a windows-only row in the core's inventory, or a core
-  # test that does not pass here, fails the job. The solution cannot build
-  # here (it holds the net10.0-windows app), so the job builds the core
-  # test project, which builds the core through its reference.
+  # test that does not pass here, fails the job. It needs only the core test
+  # project, which builds the core through its reference.
   core-linux:
     name: Core on Linux
     runs-on: ubuntu-latest
@@ -651,6 +830,16 @@ jobs:
         shell: pwsh
         run: ./ManualCertification/Test-PackRules.ps1
 
+      # Build 22 / VF1: the release asset verifier's self-test on Ubuntu, as in
+      # the Windows Build job: today's one Windows row, and one draft of every
+      # row of the matrix from row records, with synthetic files and a local
+      # stand-in for gh (no network, nothing run). It prints the PowerShell
+      # that ran it, each case and the count, and fails on a failed case or on
+      # fewer cases than it defines.
+      - name: Verify release asset checks with synthetic fixtures
+        shell: pwsh
+        run: ./ManualCertification/Test-ReleaseAssetVerifier.ps1 -RunName ci
+
       - name: Restore the core tests
         run: dotnet restore PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj
 
@@ -674,19 +863,20 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # REPORT-ONLY until the maintainer has read its first runs: the Board trial
-  # and the core on macOS (build 24, #439). Nothing had been built or run on
-  # macOS before this job, so its first runs show what differs there.
+  # The Board trial and the core on macOS (build 24, #439).
   #
-  # How it never fails a pull request: every step has continue-on-error: true,
-  # so a step that fails, or runs out of its own time limit (timeout-minutes),
-  # is marked in the summary file as "did not work" and the job still ends
-  # green. The steps' limits add up to less than the job's, so a hang is caught
-  # by a step's limit and the summary and the upload still run. Problems are
-  # written as warnings, never as errors. No other job needs this one, and it
-  # must not be made a required check, so a macOS failure can never block a
-  # merge. When the first runs have been read, the maintainer decides which
-  # steps start to judge, as the Linux trial job does now.
+  # What it judges: the build, the core tests, the interface tests and, when
+  # the Mac row was packed, the recovery check from the packed app (#421).
+  # Every test must have run and passed; a run that was cut off counts as
+  # failed, which a green job used to hide. The judging is the job's last step,
+  # so the summary and the results are kept whatever it says.
+  #
+  # Every other step only reports: each has continue-on-error: true, so a step
+  # that fails, or runs out of its own time limit (timeout-minutes), is marked
+  # in the summary file as "did not work" and its problems are written as
+  # warnings. The steps' limits add up to less than the job's, so a hang is
+  # caught by a step's limit and the summary, the upload and the judging still
+  # run.
   #
   # Two machines, both standard GitHub-hosted runners, free for public
   # repositories (docs.github.com, "GitHub-hosted runners", read 2026-11-27):
@@ -697,9 +887,10 @@ jobs:
   trial-macos:
     name: Avalonia Board trial (macOS, ${{ matrix.machine }})
     runs-on: ${{ matrix.runner }}
-    # More than the steps' limits added up (227 minutes), so that a step that
-    # runs out of time is recorded and the job goes on to its summary.
-    timeout-minutes: 230
+    # More than the steps' limits added up (359 minutes), so that a step that
+    # runs out of time is recorded and the job goes on to its summary. 360 is
+    # the most a GitHub-hosted runner allows.
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix:
@@ -708,10 +899,15 @@ jobs:
             runner: macos-26
             rid: osx-arm64
             slug: arm64
+            skipFileDialog: false
           - machine: Intel
             runner: macos-26-intel
             rid: osx-x64
             slug: x64
+            # GitHub's hosted Intel Mac never draws the file panel (#451):
+            # its platform checks leave the dialog out and say so (macOS
+            # design MC2), so they reach the launcher and the restart.
+            skipFileDialog: true
     env:
       # Avalonia.BuildServices reports build telemetry unless this is set.
       AVALONIA_TELEMETRY_OPTOUT: "1"
@@ -766,8 +962,8 @@ jobs:
         timeout-minutes: 15
         run: dotnet build PaperRoute.Desktop.slnx --configuration Release --no-restore
 
-      # The trial's solution does not hold the core's tests; this builds them
-      # and, through its reference, the core.
+      # The core's tests and, through their reference, the core, built on their
+      # own, so that they run also when the interface does not build.
       - name: Build the core tests
         id: core_build
         if: steps.dotnet.outcome == 'success'
@@ -775,8 +971,9 @@ jobs:
         timeout-minutes: 10
         run: dotnet build PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj --configuration Release
 
-      # Counted, never judged here: passed, failed, skipped, and the names of
-      # the tests that do not pass, in the job summary and in core-tests.md.
+      # Counted here and judged by the last step: passed, failed, skipped, and
+      # the names of the tests that do not pass, in the job summary and in
+      # core-tests.md.
       # The step is marked "did not work" unless every test passes.
       - name: Run core tests
         id: core_tests
@@ -790,7 +987,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           $results = Join-Path $env:OUT 'tests'
-          dotnet test PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj --configuration Release --no-build --blame-hang-timeout 5m `
+          dotnet test PaperRoute.Core.Tests/PaperRoute.Core.Tests.vbproj --configuration Release --no-build --blame-hang-timeout 5m --blame-hang-dump-type mini `
               --logger 'trx;LogFileName=PaperRoute.Core.Tests.trx' --results-directory $results
           $exitCode = $LASTEXITCODE
           $path = Join-Path $results 'PaperRoute.Core.Tests.trx'
@@ -826,19 +1023,24 @@ jobs:
           $lines | Set-Content -LiteralPath (Join-Path $env:OUT 'core-tests.md') -Encoding utf8
           $lines | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
           if ($total -lt 1 -or $passed -ne $total -or $exitCode -ne 0) {
-              "::warning title=Core on macOS ($env:MACHINE, report-only)::$($lines[0])"
+              "::warning title=Core on macOS ($env:MACHINE)::$($lines[0])"
               exit 1
           }
           exit 0
 
       # Headless tests (Avalonia.Headless with Skia), all but those marked
       # Manual, counted as the core's are. The view tests' pictures go into
-      # the artifact.
+      # the artifact. The time limit leaves room for a slow Intel runner and
+      # for a suite that grows with every page: 2472 tests took 32 minutes on
+      # one, and a run of some more was cut off at 35 without a result. 3122
+      # tests take 50 minutes there and took 81 on a slow one. A test that
+      # hangs is stopped after 5 minutes by --blame-hang-timeout. Its dump is a
+      # small one: a full one of 11 GB once kept every result from being kept.
       - name: Run trial tests
         id: trial_tests
         if: steps.build.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 90
         shell: pwsh
         env:
           PAPERROUTE_TRIAL_PICTURES: ${{ github.workspace }}/TestResults/macos/pictures
@@ -847,7 +1049,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           $results = Join-Path $env:OUT 'tests'
-          dotnet test PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj --configuration Release --no-build --blame-hang-timeout 5m `
+          dotnet test PaperRoute.Desktop.Tests/PaperRoute.Desktop.Tests.csproj --configuration Release --no-build --blame-hang-timeout 5m --blame-hang-dump-type mini `
               --filter 'TestCategory!=Manual' `
               --logger 'trx;LogFileName=PaperRoute.Desktop.Tests.trx' --results-directory $results
           $exitCode = $LASTEXITCODE
@@ -884,7 +1086,7 @@ jobs:
           $lines | Set-Content -LiteralPath (Join-Path $env:OUT 'trial-tests.md') -Encoding utf8
           $lines | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
           if ($total -lt 1 -or $passed -ne $total -or $exitCode -ne 0) {
-              "::warning title=Board trial on macOS ($env:MACHINE, report-only)::$($lines[0])"
+              "::warning title=Interface tests on macOS ($env:MACHINE)::$($lines[0])"
               exit 1
           }
           exit 0
@@ -1079,7 +1281,7 @@ jobs:
         id: accessibility
         if: steps.publish.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 7
+        timeout-minutes: 12
         shell: pwsh
         env:
           TZ: Etc/UTC
@@ -1099,6 +1301,10 @@ jobs:
           LANG: en_US.UTF-8
         run: ./.github/scripts/Show-TrialWindowOnMac.ps1 -Part Measure -Program "$env:RUNNER_TEMP/board-trial/PaperRoute.Desktop" -Out "$env:OUT" -Library "$env:GITHUB_WORKSPACE/TestResults/v11-trial/large-500"
 
+      # On the Intel row the check leaves the file dialog out and says so
+      # (-SkipFileDialog, the matrix's skipFileDialog; macOS design MC2,
+      # #451), so its launcher and restart are reached; the Apple silicon row
+      # still opens the panel and cancels it.
       - name: Run the platform check
         id: platform
         if: steps.publish.outcome == 'success'
@@ -1108,13 +1314,13 @@ jobs:
         env:
           TZ: Etc/UTC
           LANG: en_US.UTF-8
-        run: ./.github/scripts/Show-TrialWindowOnMac.ps1 -Part PlatformCheck -Program "$env:RUNNER_TEMP/board-trial/PaperRoute.Desktop" -Out "$env:OUT"
+        run: ./.github/scripts/Show-TrialWindowOnMac.ps1 -Part PlatformCheck -Program "$env:RUNNER_TEMP/board-trial/PaperRoute.Desktop" -Out "$env:OUT" -SkipFileDialog:$${{ matrix.skipFileDialog }}
 
       # Build 22 / PK2: this Mac row of the new app, packed and started as a
       # release will pack it (release design 2.4 and 2.5.1). Pack-PaperRoute.ps1
       # publishes PaperRoute.Desktop for this runtime under the shipped name
       # PaperRouteTracker, checks the publish, makes the bundle's .icns from
-      # ManuscriptPipeline/Assets/PaperRoute.png with sips and iconutil, signs
+      # PaperRoute.Desktop/Assets/PaperRoute.png with sips and iconutil, signs
       # ad hoc every Mach-O file whose signature is not valid, fills
       # packaging/macos/Info.plist.template, and packs with vpk 1.2.161 under
       # the rehearsal identity (so it never meets a real install) as version
@@ -1132,7 +1338,9 @@ jobs:
       # in this step's log, and row-<rid>.json records each check. Like every
       # step here it only reports: a failed check fails this step (a warning)
       # and never the job. The Portable zip is kept 14 days as a download of
-      # its own (a test build, never a release), the rest beside it.
+      # its own (a test build, never a release), the rest beside it. On the
+      # Intel row the packed platform check leaves the file dialog out, as
+      # the step "Run the platform check" does (#451).
       - name: Pack the Mac row and start it in a window
         id: pack_mac
         if: steps.dotnet.outcome == 'success'
@@ -1144,7 +1352,7 @@ jobs:
           LANG: en_US.UTF-8
         run: |
           ./.github/scripts/Pack-PaperRoute.ps1 -Rid ${{ matrix.rid }} -Mode ci -Identity rehearsal -Track preview `
-              -Version "1.1.0-ci.$env:GITHUB_RUN_NUMBER" -OutputDirectory "$env:GITHUB_WORKSPACE/artifacts/packed-${{ matrix.rid }}"
+              -Version "1.1.0-ci.$env:GITHUB_RUN_NUMBER" -OutputDirectory "$env:GITHUB_WORKSPACE/artifacts/packed-${{ matrix.rid }}" -SkipFileDialog:$${{ matrix.skipFileDialog }}
 
       # The zip a person downloads, alone, so that a Mac can try this very
       # build. After a pass it must be there; after a failure it is kept when
@@ -1198,6 +1406,21 @@ jobs:
         shell: pwsh
         run: ./.github/scripts/Test-AppImageStart.ps1 -PackedRow "$env:GITHUB_WORKSPACE/artifacts/packed-${{ matrix.rid }}" -Out "$env:OUT/bundle-start"
 
+      # #421's last box on the Mac: the packed app makes and damages a library
+      # of its own in a test root, restores a backup in the recovery panel of
+      # its real main window and presses Open PaperRoute, which restarts it
+      # through open -n; the restarted copy must run on the restored library.
+      # Test-PackedRecovery.ps1 judges both records, each must say startedFrom
+      # "app bundle". The job's last step counts the outcome when the pack
+      # passed; the records are in $OUT/recovery.
+      - name: Restore a damaged library from the packed Mac row and restart
+        id: recovery_mac
+        if: steps.pack_mac.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 6
+        shell: pwsh
+        run: ./.github/scripts/Test-PackedRecovery.ps1 -PackedRow "$env:GITHUB_WORKSPACE/artifacts/packed-${{ matrix.rid }}" -Out "$env:OUT/recovery"
+
       # Until start-up G1's read is done: the end of Velopack's own log, which
       # every start above writes outside the results, printed here and copied
       # into the artifact.
@@ -1207,6 +1430,99 @@ jobs:
         timeout-minutes: 2
         shell: pwsh
         run: ./.github/scripts/Show-VelopackLog.ps1 -Out "$env:OUT/velopack"
+
+      # Build 22 / U1, report-only: the Mac row updates itself in place
+      # (release design 2.7, Line 3's update half). As in the Linux job, the
+      # packing script packs the publish above twice more, N-1 and N with
+      # N-1's full package as the delta base, into a feed folder in a test
+      # root, and Velopack's packages folder for the rehearsal id holds N-1's
+      # full package. N-1's zip is unpacked with ditto into the test root and
+      # opened with open -n and the update check's arguments. After the swap
+      # Test-UpdateRehearsal.ps1 records xattr -l on the bundle and its
+      # program and codesign --verify on each Mach-O file, and the restarted
+      # copy's record shows whether the updated bundle starts. Records in
+      # update/ of the results. It took under 3 minutes on both Macs on
+      # December 25, 2026 (run 51833408969).
+      - name: Update N-1 to N in place from a local feed
+        id: update_mac
+        if: steps.pack_mac.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 34
+        shell: pwsh
+        env:
+          TZ: Etc/UTC
+          LANG: en_US.UTF-8
+        run: |
+          $id = 'JUhalt.PaperRouteTracker.Rehearsal'
+          $channel = '${{ matrix.rid }}-preview'
+          $older = "1.1.0-ci.$env:GITHUB_RUN_NUMBER.1"
+          $newer = "1.1.0-ci.$env:GITHUB_RUN_NUMBER.2"
+          $publish = "$env:GITHUB_WORKSPACE/artifacts/packed-${{ matrix.rid }}/publish/${{ matrix.rid }}"
+          $work = "$env:GITHUB_WORKSPACE/artifacts/update-${{ matrix.rid }}"
+          $root = Join-Path ([IO.Path]::GetTempPath()) ('PaperRoute-Test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+          New-Item -ItemType Directory -Path $root, $work | Out-Null
+          "UPDATE_TEST_ROOT=$root" >> $env:GITHUB_ENV
+          ./.github/scripts/Pack-PaperRoute.ps1 -Rid ${{ matrix.rid }} -Mode ci -Identity rehearsal -Track preview `
+              -Version $older -OutputDirectory "$work/older" -PublishDirectory $publish -SkipFileDialog:$${{ matrix.skipFileDialog }}
+          $olderFull = "$work/older/releases/$id-$older-$channel-full.nupkg"
+          New-Item -ItemType Directory -Path "$root/newer/releases" | Out-Null
+          Copy-Item -LiteralPath $olderFull -Destination "$root/newer/releases/"
+          ./.github/scripts/Pack-PaperRoute.ps1 -Rid ${{ matrix.rid }} -Mode ci -Identity rehearsal -Track preview `
+              -Version $newer -OutputDirectory "$root/newer" -PublishDirectory $publish -SkipFileDialog:$${{ matrix.skipFileDialog }}
+          ditto -x -k "$work/older/releases/$id-$channel-Portable.zip" $root
+          $bundle = @(Get-ChildItem -LiteralPath $root -Directory -Filter '*.app')
+          if ($bundle.Count -ne 1) { throw "N-1's zip holds $($bundle.Count) bundles, not one." }
+          $packages = Join-Path $HOME 'Library' 'Caches' 'velopack' $id 'packages'
+          Remove-Item -LiteralPath $packages -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $packages | Out-Null
+          Copy-Item -LiteralPath $olderFull -Destination "$packages/"
+          ./.github/scripts/Test-UpdateRehearsal.ps1 -Program $bundle[0].FullName -Feed "$root/newer/releases" -TestRoot $root `
+              -Version $newer -Out "$env:OUT/update" -WaitSeconds 120
+          $code = $LASTEXITCODE
+          Copy-Item -LiteralPath (Join-Path $HOME 'Library' 'Logs' "velopack_$id.log") -Destination "$env:OUT/update/" -ErrorAction SilentlyContinue
+          exit $code
+
+      # The files a hands-on update on a Mac needs (release design, GM2): N-1's
+      # Portable.zip, and the feed folder (N's full and delta packages, N-1's
+      # full package and the feed file). Also after a failure, with whatever
+      # the step made. The records are in update/ of the macOS results.
+      - name: Keep the update rehearsal's files
+        if: always() && steps.update_mac.outcome != 'skipped'
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $keep = "$env:GITHUB_WORKSPACE/artifacts/update-${{ matrix.rid }}-download"
+          New-Item -ItemType Directory -Force -Path $keep | Out-Null
+          $zip = @(Get-ChildItem -Path "$env:GITHUB_WORKSPACE/artifacts/update-${{ matrix.rid }}/older/releases" -Filter '*-Portable.zip' -File -ErrorAction SilentlyContinue)
+          if ($zip.Count -eq 1) {
+              New-Item -ItemType Directory -Path "$keep/n-minus-1" | Out-Null
+              Copy-Item -LiteralPath $zip[0].FullName -Destination "$keep/n-minus-1/"
+          } else {
+              Write-Host "Not kept, because the step did not make it: N-1's Portable.zip ($($zip.Count) found)"
+          }
+          if ($env:UPDATE_TEST_ROOT -and (Test-Path -LiteralPath "$env:UPDATE_TEST_ROOT/newer/releases" -PathType Container)) {
+              Copy-Item -LiteralPath "$env:UPDATE_TEST_ROOT/newer/releases" -Destination $keep -Recurse
+          } else {
+              Write-Host 'Not kept, because the step did not make it: the feed folder'
+          }
+          $kept = @(Get-ChildItem -LiteralPath $keep -Recurse -File)
+          if ($kept.Count -eq 0) {
+              Write-Host '::warning title=Update rehearsal on macOS::The step made no files to keep.'
+              exit 0
+          }
+          $kept | ForEach-Object { Write-Host ('{0,12:N0}  {1}' -f $_.Length, [IO.Path]::GetRelativePath($keep, $_.FullName)) }
+
+      - name: Upload the update rehearsal's files
+        if: always() && steps.update_mac.outcome != 'skipped'
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PaperRoute-update-${{ matrix.rid }}
+          path: artifacts/update-${{ matrix.rid }}-download/
+          if-no-files-found: warn
+          retention-days: 14
 
       # summary.md: for each step above, whether it worked, then the test
       # counts. The details are in the other files of the artifact.
@@ -1233,6 +1549,7 @@ jobs:
             Example library in a real window|${{ steps.window.outcome }}
             Timed run in the window (times not judged)|${{ steps.measure.outcome }}
             Platform check|${{ steps.platform.outcome }}
+            Recovery check from the packed app|${{ steps.recovery_mac.outcome }}
         run: |
           $ErrorActionPreference = 'Continue'
           New-Item -ItemType Directory -Force -Path $env:OUT | Out-Null
@@ -1240,7 +1557,7 @@ jobs:
           $lines = [System.Collections.Generic.List[string]]::new()
           $lines.Add("## The Board trial on macOS: $env:MACHINE ($env:RUNNER_LABEL, $env:RID)")
           $lines.Add('')
-          $lines.Add('Report-only: no step here fails the job or a pull request.')
+          $lines.Add('The build, the core tests, the interface tests and the recovery check from the packed app are judged by the job''s last step; the other steps only report.')
           $lines.Add('')
           $lines.Add('| Step | Result |')
           $lines.Add('|---|---|')
@@ -1273,8 +1590,32 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # REPORT-ONLY until it has passed three runs in a row; then it is proposed
-  # to the maintainer as a required check (start-up design K2, build 6, #421).
+      # Last, so that everything above is kept whatever it says. A step that
+      # was skipped or cancelled did not succeed either; the recovery check
+      # has no line when the pack, which only reports, did not pass.
+      - name: Judge the build and the tests
+        if: always()
+        timeout-minutes: 2
+        shell: pwsh
+        env:
+          STEP_OUTCOMES: |
+            Build the trial's solution|${{ steps.build.outcome }}
+            Build the core tests|${{ steps.core_build.outcome }}
+            Core tests|${{ steps.core_tests.outcome }}
+            Interface tests|${{ steps.trial_tests.outcome }}
+            ${{ steps.pack_mac.outcome == 'success' && format('Recovery check from the packed app|{0}', steps.recovery_mac.outcome) || '' }}
+        run: |
+          $bad = @($env:STEP_OUTCOMES -split "`n" | Where-Object { $_.Trim() } | ForEach-Object {
+              $name, $outcome = $_.Trim() -split '\|', 2
+              if ($outcome -cne 'success') { "$name ($(if ($outcome) { $outcome } else { 'not reached' }))" }
+          })
+          if ($bad.Count -gt 0) {
+              Write-Host "::error title=${env:GITHUB_JOB}::Did not work: $($bad -join '; '). The summary above names the tests."
+              exit 1
+          }
+          Write-Host 'Everything this job judges worked.'
+
+  # The checks of start-up design K2 (build 6, #421), judged by the last step.
   # The Linux key store against a real Secret Service: libsecret's calls, the
   # availability probe's answers with no session bus and with a bus that has
   # no keyring, and a throwaway GNOME Keyring in which a secret is stored,
@@ -1286,12 +1627,12 @@ jobs:
   # the NuGet restore and the pinned actions, Ubuntu's own packages from the
   # runner image's archive are the only downloads.
   #
-  # It never fails a pull request, as the macOS jobs do not: every step has
-  # continue-on-error: true and its own time limit, a failure is written as a
-  # warning and as "did not work" in the summary, and the job ends green. No
-  # other job needs it, and it is not a required check.
+  # Every step has continue-on-error: true and its own time limit, and a
+  # failure is written as a warning and as "did not work" in the summary, so
+  # the results are kept whatever happens; the last step then judges. No other
+  # job needs it, and it is not a required check.
   keys-linux:
-    name: Keys on Linux (Secret Service, report-only)
+    name: Keys on Linux (Secret Service)
     runs-on: ubuntu-latest
     # More than the steps' limits added up (80 minutes), so a step that runs
     # out of time is recorded and the job goes on to its summary.
@@ -1388,7 +1729,7 @@ jobs:
           $lines = [System.Collections.Generic.List[string]]::new()
           $lines.Add('## Keys on Linux: the Secret Service')
           $lines.Add('')
-          $lines.Add('Report-only: no step here fails the job or a pull request.')
+          $lines.Add('The build and the three checks of the key store are judged by the job''s last step.')
           $lines.Add('')
           $lines.Add('| Step | Result |')
           $lines.Add('|---|---|')
@@ -1424,6 +1765,29 @@ jobs:
             !TestResults/keys-linux/keyring/
           if-no-files-found: ignore
           retention-days: 14
+
+      # Last, so that everything above is kept whatever it says. A step that
+      # was skipped or cancelled did not succeed either.
+      - name: Judge the key store
+        if: always()
+        timeout-minutes: 2
+        shell: pwsh
+        env:
+          STEP_OUTCOMES: |
+            Build Release|${{ steps.build.outcome }}
+            No session bus|${{ steps.no_bus.outcome }}
+            A session bus without a keyring|${{ steps.no_provider.outcome }}
+            A throwaway keyring|${{ steps.keyring.outcome }}
+        run: |
+          $bad = @($env:STEP_OUTCOMES -split "`n" | Where-Object { $_.Trim() } | ForEach-Object {
+              $name, $outcome = $_.Trim() -split '\|', 2
+              if ($outcome -cne 'success') { "$name ($(if ($outcome) { $outcome } else { 'not reached' }))" }
+          })
+          if ($bad.Count -gt 0) {
+              Write-Host "::error title=${env:GITHUB_JOB}::Did not work: $($bad -join '; '). The summary above names the tests."
+              exit 1
+          }
+          Write-Host 'Everything this job judges worked.'
 
   # The new app where only OpenSSL 4 is installed (#509). In the hands-on
   # pass of November 28, 2026, in a stock Ubuntu 26.10 guest, the trial and
