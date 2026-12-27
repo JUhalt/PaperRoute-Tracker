@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:board="using:PaperRoute.ViewModels.Board"
-             xmlns:services="using:ManuscriptPipeline.Services"
              xmlns:local="using:PaperRoute.Desktop"
              x:Class="PaperRoute.Desktop.CardView"
              x:DataType="board:CardViewModel"
@@ -90,26 +89,12 @@
 
         <!-- Row 4: the route footer (Form1.vb:3303-3346). -->
         <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto">
-          <ItemsControl x:Name="RouteDots" Margin="0,0,6,0" VerticalAlignment="Center"
-                        Focusable="False" IsTabStop="False"
-                        ItemsSource="{Binding RouteDots}"
-                        IsVisible="{Binding HasRouteDots}"
-                        AutomationProperties.ControlTypeOverride="None"
-                        AutomationProperties.AccessibilityView="Raw">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel Orientation="Horizontal" Spacing="4" />
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="services:RouteDotState">
-                <Ellipse Classes="route-dot"
-                         Classes.closed="{Binding Converter={x:Static local:BoardConverters.IsNamed}, ConverterParameter=Closed}"
-                         Classes.current="{Binding Converter={x:Static local:BoardConverters.IsNamed}, ConverterParameter=Current}"
-                         Classes.accepted="{Binding Converter={x:Static local:BoardConverters.IsNamed}, ConverterParameter=Accepted}" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+          <!-- The dots are kept and drawn again for the view's next card, never made anew (RouteDotsPanel; #634). -->
+          <local:RouteDotsPanel x:Name="RouteDots" Margin="0,0,6,0" VerticalAlignment="Center"
+                                Dots="{Binding RouteDots}"
+                                IsVisible="{Binding HasRouteDots}"
+                                AutomationProperties.ControlTypeOverride="None"
+                                AutomationProperties.AccessibilityView="Raw" />
           <TextBlock x:Name="RouteText" Grid.Column="1" Classes="meta" Margin="0,0,8,0" VerticalAlignment="Center"
                      TextTrimming="CharacterEllipsis" MaxLines="1"
                      Text="{Binding RouteText}" />
