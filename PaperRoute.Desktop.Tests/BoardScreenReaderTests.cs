@@ -253,7 +253,7 @@ public sealed class BoardScreenReaderTests : StorageCheckedTests
             foreach (CardView card in cards.Take(2))
             {
                 AutomationPeer strip = ControlAutomationPeer.CreatePeerForElement(card.GetVisualDescendants().OfType<TagStripPanel>().Single());
-                AutomationPeer dots = ControlAutomationPeer.CreatePeerForElement(card.GetVisualDescendants().OfType<ItemsControl>().Single(control => control.Name == "RouteDots"));
+                AutomationPeer dots = ControlAutomationPeer.CreatePeerForElement(card.GetVisualDescendants().OfType<RouteDotsPanel>().Single());
                 lines.Add($"tags {strip.GetAutomationControlType()} \"{strip.GetName()}\" element {strip.IsControlElement()} parts {strip.GetChildren().Count}; " +
                     $"dots {dots.GetAutomationControlType()} element {dots.IsControlElement()}");
             }

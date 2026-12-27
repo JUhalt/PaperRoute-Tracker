@@ -242,10 +242,6 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="1st journal · major revision" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Example: retrieval practice in an introductory statistics course" | help="" | id="Card[Example: retrieval practice in an introductory statistics course#0].Route" | tabstop=yes | tab=18
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -273,10 +269,6 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="1st journal" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Example: sleep and memory consolidation in older adults" | help="" | id="Card[Example: sleep and memory consolidation in older adults#0].Route" | tabstop=yes | tab=21
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -304,10 +296,6 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="1 journal · 1 rejection" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Example: measurement invariance of a short grit scale across four countries" | help="" | id="Card[Example: measurement invariance of a short grit scale across four countries#0].Route" | tabstop=yes | tab=24
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-

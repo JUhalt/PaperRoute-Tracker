@@ -1632,7 +1632,7 @@ public sealed class CardViewTests : StorageCheckedTests
         {
             TextBlock status = card.Part<TextBlock>("Status");
             TextBlock journal = card.Part<TextBlock>("Journal");
-            string dots = string.Join(" ", card.Part<ItemsControl>("RouteDots").GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>()
+            string dots = string.Join(" ", card.Part<RouteDotsPanel>("RouteDots").GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>().Where(dot => dot.IsVisible)
                 .Select(dot => dot.Classes.FirstOrDefault(name => name is "closed" or "current" or "accepted") ?? "?"));
             return new DrawnCard(
                 shelf,
@@ -1642,7 +1642,7 @@ public sealed class CardViewTests : StorageCheckedTests
                 $"{journal.Text} [{Tone(journal)}]",
                 string.Join(", ", card.Part<TagStripPanel>("TagStrip").ShownTexts),
                 card.Part<TextBlock>("RouteText").Text ?? string.Empty,
-                card.Part<ItemsControl>("RouteDots").IsVisible ? dots : string.Empty,
+                card.Part<RouteDotsPanel>("RouteDots").IsVisible ? dots : string.Empty,
                 card.Part<Button>("ViewRoute").Content as string ?? string.Empty,
                 card.Part<Border>("Card").Bounds.Height);
         }

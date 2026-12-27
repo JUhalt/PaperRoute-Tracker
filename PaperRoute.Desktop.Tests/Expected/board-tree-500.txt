@@ -242,10 +242,6 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="1st journal" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Synthetic 005: metacognitive judgments of learning, a survey" | help="" | id="Card[Synthetic 005: metacognitive judgments of learning, a survey#0].Route" | tabstop=yes | tab=18
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -273,10 +269,6 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="1st journal" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Synthetic 009: test anxiety and performance, a field experiment" | help="" | id="Card[Synthetic 009: test anxiety and performance, a field experiment#0].Route" | tabstop=yes | tab=21
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -304,10 +296,6 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="1 journal · 1 rejection" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Synthetic 010: self-control and course persistence, a multilevel analysis" | help="" | id="Card[Synthetic 010: self-control and course persistence, a multilevel analysis#0].Route" | tabstop=yes | tab=24
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -335,12 +323,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                      None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="2nd journal · 1 rejection" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Synthetic 012: feedback timing in classroom learning, a null result" | help="" | id="Card[Synthetic 012: feedback timing in classroom learning, a null result#0].Route" | tabstop=yes | tab=27
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -393,10 +376,6 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="1st journal" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Synthetic 014: attention lapses during long lectures, a multilevel analysis" | help="" | id="Card[Synthetic 014: attention lapses during long lectures, a multilevel analysis#0].Route" | tabstop=yes | tab=33
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -449,12 +428,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                      None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="2nd journal · minor revision" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Synthetic 021: attention lapses during long lectures, a null result" | help="" | id="Card[Synthetic 021: attention lapses during long lectures, a null result#0].Route" | tabstop=yes | tab=39
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -482,10 +456,6 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="1 journal · 1 rejection" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Synthetic 023: handwriting and note quality, a null result" | help="" | id="Card[Synthetic 023: handwriting and note quality, a null result#0].Route" | tabstop=yes | tab=42
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -513,10 +483,6 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="1st journal · minor revision" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Synthetic 026: spacing effects in vocabulary learning, a survey" | help="" | id="Card[Synthetic 026: spacing effects in vocabulary learning, a survey#0].Route" | tabstop=yes | tab=-
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -544,12 +510,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                      None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="2nd journal · 1 rejection" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Synthetic 029: handwriting and note quality, a preregistered replication" | help="" | id="Card[Synthetic 029: handwriting and note quality, a preregistered replication#0].Route" | tabstop=yes | tab=-
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -602,12 +563,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                      None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="2nd journal · 1 rejection" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Synthetic 035: retrieval practice in introductory statistics, a registered report" | help="" | id="Card[Synthetic 035: retrieval practice in introductory statistics, a registered report#0].Route" | tabstop=yes | tab=-
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -635,12 +591,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                      None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="2nd journal · major revision" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Synthetic 041: spacing effects in vocabulary learning, a survey" | help="" | id="Card[Synthetic 041: spacing effects in vocabulary learning, a survey#0].Route" | tabstop=yes | tab=-
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -668,12 +619,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                      None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="2nd journal · minor revision" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Synthetic 043: sleep and memory consolidation in older adults, a multilevel analysis" | help="" | id="Card[Synthetic 043: sleep and memory consolidation in older adults, a multilevel analysis#0].Route" | tabstop=yes | tab=-
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -701,10 +647,6 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="1st journal" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Synthetic 045: test anxiety and performance, a field experiment" | help="" | id="Card[Synthetic 045: test anxiety and performance, a field experiment#0].Route" | tabstop=yes | tab=-
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -732,12 +674,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                      None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="2nd journal · 1 rejection" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Synthetic 057: metacognitive judgments of learning, a preregistered replication" | help="" | id="Card[Synthetic 057: metacognitive judgments of learning, a preregistered replication#0].Route" | tabstop=yes | tab=-
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -765,12 +702,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                      None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="2nd journal · major revision" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Synthetic 058: feedback timing in classroom learning, a survey" | help="" | id="Card[Synthetic 058: feedback timing in classroom learning, a survey#0].Route" | tabstop=yes | tab=-
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -798,10 +730,6 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="1 journal · 1 rejection" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Synthetic 059: working memory training and transfer, a field experiment" | help="" | id="Card[Synthetic 059: working memory training and transfer, a field experiment#0].Route" | tabstop=yes | tab=-
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -829,10 +757,6 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="1st journal" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Synthetic 063: feedback timing in classroom learning, a null result" | help="" | id="Card[Synthetic 063: feedback timing in classroom learning, a null result#0].Route" | tabstop=yes | tab=-
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
@@ -860,12 +784,7 @@ Window | name="PaperRoute Tracker - Example Library" | help="" | id="" | tabstop
                                                   None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     None | name="" | help="" | id="RouteDots" | tabstop=no | tab=-
                                                       None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                        None | name="" | help="" | id="PART_ItemsPresenter" | tabstop=no | tab=-
-                                                          None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                            None | name="" | help="" | id="" | tabstop=no | tab=-
-                                                              None | name="" | help="" | id="" | tabstop=no | tab=-
+                                                      None | name="" | help="" | id="" | tabstop=no | tab=-
                                                     Text | name="2nd journal · major revision" | help="" | id="RouteText" | tabstop=no | tab=-
                                                     Hyperlink | name="View route for Synthetic 064: open materials in developmental science, a preregistered replication" | help="" | id="Card[Synthetic 064: open materials in developmental science, a preregistered replication#0].Route" | tabstop=yes | tab=-
                                                       None | name="" | help="" | id="PART_ContentPresenter" | tabstop=no | tab=-
