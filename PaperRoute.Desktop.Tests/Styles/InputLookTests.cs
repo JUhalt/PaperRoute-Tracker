@@ -312,6 +312,54 @@ public sealed class InputLookTests
         Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
     }
 
+    // The rows of an open drop-down list in every theme (#507): the text of
+    // the chosen row, plain and under the pointer, at 4.5:1 or more on its
+    // fill, and that fill clearly another than a plain row's.
+    [TestMethod]
+    public void TheChosenRowOfAnOpenListIsReadableAndStandsOut()
+    {
+        List<string> findings = InEveryTheme(themeCase =>
+        {
+            var found = new List<string>();
+            var list = new ComboBox { Width = 300, ItemsSource = new[] { "Fictional Letters", "Fictional Methods" }, SelectedIndex = 0 };
+            using var shown = new Shown(themeCase, list);
+            shown.Settle();
+            list.IsDropDownOpen = true;
+            shown.Settle();
+            var face = (Border)list.GetVisualDescendants().OfType<Popup>().Single().Child!;
+            Color ground = ((ISolidColorBrush)face.Background!).Color;
+            ComboBoxItem[] rows = [.. face.GetVisualDescendants().OfType<ComboBoxItem>()];
+            Color plain = Fill(rows[1], ground);
+            foreach (string state in new[] { string.Empty, ":pointerover" })
+            {
+                With(rows[0], state);
+                shown.Settle();
+                Color fill = Fill(rows[0], ground);
+                Color ink = ((ISolidColorBrush)Part<Avalonia.Controls.Presenters.ContentPresenter>(rows[0], "PART_ContentPresenter").Foreground!).Color;
+                double ratio = Contrast.ContrastRatio(ink, fill);
+                int step = Math.Max(Math.Abs(fill.R - plain.R), Math.Max(Math.Abs(fill.G - plain.G), Math.Abs(fill.B - plain.B)));
+                if (ratio < 4.5 || step < 20)
+                {
+                    found.Add(string.Create(CultureInfo.InvariantCulture, $"{themeCase} {state}: {ink} on {fill}, {ratio:0.00}:1, {step} from the plain row's {plain}."));
+                }
+            }
+
+            return found;
+        });
+        Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
+    }
+
+    // A row's fill as it is seen: laid over the list's ground.
+    private static Color Fill(ComboBoxItem row, Color ground)
+    {
+        if (Part<Avalonia.Controls.Presenters.ContentPresenter>(row, "PART_ContentPresenter").Background is not ISolidColorBrush brush)
+        {
+            return ground;
+        }
+
+        return ThemeTokens.Blend(ground, brush.Color, (float)(brush.Color.A / 255.0 * brush.Opacity));
+    }
+
     // One Headless.Run for each case, so no theme outlives it.
     private static List<string> InEveryTheme(Func<ThemeCase, List<string>> look) =>
         [.. ThemeCase.All.SelectMany(themeCase => Headless.Run(() => look(themeCase)))];
