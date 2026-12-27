@@ -34,7 +34,6 @@ public sealed class PreviewVersionTests
     {
         string version = Stated(DesktopProject, "Version");
         string numeric = Numeric(version);
-        Assert.IsTrue(version.Contains('-', StringComparison.Ordinal), $"{version} is not a Preview version (a version with a label).");
 
         foreach (string project in s_releasedProjects)
         {

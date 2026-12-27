@@ -16,18 +16,19 @@ PaperRoute Tracker helps researchers manage manuscripts from idea through submis
 
 ## Current status
 
-- **Stable:** [v1.0.1 — Certification Follow-ups](https://github.com/JUhalt/PaperRoute-Tracker/releases/tag/v1.0.1) is for Windows 11. It is a patch for v1.0.0 on the same app, with what 1.0's certification noted. It fixes six ways to lose people, affiliations or typed text on the manuscript page, or to have unsaved edits written early, each present since v0.9.2 or earlier. It keeps the Schema 9 library, so v1.0.0 can still open a library it has used. It builds on v1.0.0, which is 1.0, the release to trust with your real publication pipeline. It also builds on v0.9.2, which readied PaperRoute for 1.0: your files and your library are harder to lose and easier to recover, and PaperRoute can be worked from the keyboard and with a screen reader throughout. And it builds on v0.9, which helps you decide where a manuscript should go: a journal shortlist for each manuscript, a guide to choosing a journal, journal facts and metrics from open indexes, journals that publish work like yours, your own citations, a teaching example library, packet export with RO-Crate metadata, and optional AI help, all under one local-first rule with a **Work offline** switch. See the [v1.0.1 release notes](docs/releases/1.0.1.md), the [v1.0.0 release notes](docs/releases/1.0.0.md), the [v0.9.2 release notes](docs/releases/0.9.2.md), the [v0.9 release notes](docs/releases/0.9.0.md), and the [user guide](docs/USER_GUIDE.md).
-- **Next:** [v1.1 — macOS and Linux](https://github.com/JUhalt/PaperRoute-Tracker/milestone/15): PaperRoute on macOS and Linux as well as Windows, with everything 1.0 does. It is at its release candidate, [1.1.0-rc.1](https://github.com/JUhalt/PaperRoute-Tracker/releases/tag/v1.1.0-rc.1): everything planned for 1.1 is in it, and it is now checked on each system before the Stable 1.1.0. The newest build to try is on the [Releases page](https://github.com/JUhalt/PaperRoute-Tracker/releases), marked **Pre-release**. Until 1.1.0 is out, v1.0.1 stays the Stable version for Windows; the two work on the same library. See [Trying 1.1 before its release](#trying-11-before-its-release-windows-linux-and-macos) below.
+- **Stable:** [v1.1.0, macOS and Linux](https://github.com/JUhalt/PaperRoute-Tracker/releases/tag/v1.1.0), for Windows 11, for Ubuntu 24.04 or later, and for macOS 15 or later on Macs with Apple silicon or an Intel processor. It brings PaperRoute to Linux and macOS with everything 1.0 does, on the same Schema 9 library, so 1.0.x can still open a library it has used. See the [v1.1.0 release notes](docs/releases/1.1.0.md) and the [user guide](docs/guide-v11/index.md).
+- **Before it:** [v1.0.1](https://github.com/JUhalt/PaperRoute-Tracker/releases/tag/v1.0.1), for Windows 11 only, the last version of the earlier app. It gets fixes for serious faults on its own branch, `release/v1.0.x`.
+- **Next:** [v1.2, Open Science Studies](https://github.com/JUhalt/PaperRoute-Tracker/milestone/16): studies, preregistration, materials and data. Fixes to 1.1 come first, in [v1.1.x](https://github.com/JUhalt/PaperRoute-Tracker/milestone/20).
 
 v0.9 moves the library to Schema 9, which v0.8 cannot open, so keep a backup made with v0.8 before upgrading. The [upgrade notes](UPGRADE_NOTES.md) explain the save and compatibility boundaries.
 
-**New to PaperRoute?** Start with the [PaperRoute User Guide](https://github.com/JUhalt/PaperRoute-Tracker/blob/v1.0.1/docs/USER_GUIDE.md) for a Quick Start, feature tour, and task-oriented "How do I...?" reference. PaperRoute 1.1 has [its own guide](docs/guide-v11/index.md), which also opens inside the app with **F1**.
+**New to PaperRoute?** Start with the [User Guide](docs/guide-v11/index.md), which also opens inside PaperRoute with **F1**. The guide for 1.0.x is [here](https://github.com/JUhalt/PaperRoute-Tracker/blob/v1.0.1/docs/USER_GUIDE.md).
 
 <p align="center">
   <img src="docs/images/board.png" width="860" alt="The PaperRoute board: pipeline cards with stage, what needs attention, target journal, and each manuscript's route so far (fictional sample data)">
 </p>
 
-<p align="center"><em>The pictures on this page show the 1.1.0 release candidate with its example library of made-up manuscripts.</em></p>
+<p align="center"><em>The pictures on this page show PaperRoute 1.1 with its example library of made-up manuscripts.</em></p>
 
 ## What PaperRoute does
 
@@ -119,17 +120,15 @@ When legacy ManuscriptPipeline storage is migrated, PaperRoute retains the legac
 
 ## Installing PaperRoute
 
-**Stable, on Windows 11:** download the PaperRoute Setup executable from the [latest Stable release](https://github.com/JUhalt/PaperRoute-Tracker/releases/latest) and run it. Setup is not code-signed yet (see the [Code signing policy](CODE_SIGNING.md)), so your browser and Windows may warn before it runs; the User Guide's [Installing](docs/USER_GUIDE.md#installing) section explains the warnings, how to check the download against `SHA256SUMS.txt`, which Windows versions are supported, and what "Install Partially Succeeded" means. [Uninstalling](docs/USER_GUIDE.md#uninstalling) says what is removed and what stays.
+Open the [latest release](https://github.com/JUhalt/PaperRoute-Tracker/releases/latest) and download the file for your system:
 
-Fresh installations default to the **Stable** update channel. Users who want prereleases of 1.0.x can choose **Preview** under **Settings → Preferences... → Update channel**; that channel never offers 1.1. Use **Settings → Check for Updates...** to check immediately.
-
-### Trying 1.1 before its release (Windows, Linux and macOS)
-
-A Preview or a release candidate is not a Stable release. It saves to the same library as 1.0.x, so first make a backup in 1.0.x (**Settings → Backup Library...**) and keep it. On the [Releases page](https://github.com/JUhalt/PaperRoute-Tracker/releases), open the newest 1.1.0 release marked **Pre-release**, and download the file for your system:
-
-- **Windows 11 (x64):** the file ending in `-Setup.exe`. It installs beside 1.0.x as a separate app, **PaperRoute Tracker Preview**.
+- **Windows 11 (x64):** the file ending in `-Setup.exe`. It takes the place of 1.0.x.
 - **Linux (x64, Ubuntu 24.04 or later):** the file ending in `.AppImage`. Make it executable, then open it.
 - **macOS 15 or later:** the zip with `osx-arm64` in its name for Apple silicon, or `osx-x64` for Intel. Move the app to Applications before you open it.
+
+If you have used 1.0.x, make a backup in it first (**Settings → Backup Library...**). If you tried a 1.1 Preview or the release candidate, the [upgrade notes](UPGRADE_NOTES.md#coming-from-a-preview-or-the-release-candidate) say how to move to 1.1.0.
+
+A new installation looks for **Stable** versions. To get Previews, choose **Preview** under **Settings > General > Update channel**.
 
 The files are not signed by a paid certificate, so Windows and macOS ask you to confirm the first time. The [install guide](docs/guide-v11/installing.md) has every step, and the [upgrade notes](UPGRADE_NOTES.md#moving-from-v10x-to-v11) say how 1.1 and 1.0.x share a library and what changes for you.
 
@@ -139,7 +138,7 @@ Each run of the repository's **CI** workflow keeps what it packed for each syste
 
 ## Importing existing work
 
-Choose **Import & Export → Import Spreadsheet...**. It is in 1.0.x on Windows, and in 1.1 on all three systems from its release candidate 1.1.0-rc.1 on; Preview 1 and Preview 2 do not have it.
+Choose **Import & Export → Import Spreadsheet...**.
 
 PaperRoute uses three import paths automatically:
 
@@ -245,8 +244,8 @@ PaperRoute is an independent, open-source project. Its implementation, local-fir
 | **Released** | v0.9.2 — 1.0 Hardening | Recovery, speed, accessibility, display scaling, certification |
 | **Released** | v1.0 — Trusted Research Workflow | "I trust this application with my research workflow." |
 | **Released** | v1.0.1 — Certification Follow-ups | What 1.0's certification noted, fixed on the same app |
-| **Next** | [v1.1 — macOS and Linux](https://github.com/JUhalt/PaperRoute-Tracker/milestone/15) | PaperRoute on macOS and Linux as well as Windows, with everything 1.0 does; at its release candidate |
-| **Then** | [v1.2 — Open Science Studies](https://github.com/JUhalt/PaperRoute-Tracker/milestone/16) | Studies, preregistration, materials and data, shared on the open-science site you choose; also date precision and Start Fresh |
+| **Released** | [v1.1, macOS and Linux](https://github.com/JUhalt/PaperRoute-Tracker/milestone/15) | PaperRoute on macOS and Linux as well as Windows, with everything 1.0 does |
+| **Next** | [v1.2 — Open Science Studies](https://github.com/JUhalt/PaperRoute-Tracker/milestone/16) | Studies, preregistration, materials and data, shared on the open-science site you choose; also date precision and Start Fresh |
 | **Later** | [v1.3 — Publication Intelligence](https://github.com/JUhalt/PaperRoute-Tracker/milestone/18) | Proposed: what your own submission history shows, and File Drawer Revival |
 
 See [`ROADMAP.md`](ROADMAP.md) for the reasoning behind each release. GitHub milestones and issues are the live source of truth for active release work.

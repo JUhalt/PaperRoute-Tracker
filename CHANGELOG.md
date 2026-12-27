@@ -2,7 +2,9 @@
 
 All notable changes to PaperRoute Tracker will be documented here.
 
-## [Unreleased] — v1.1 macOS and Linux
+## [1.1.0] - 2026-12-26
+
+PaperRoute v1.1.0, **macOS and Linux**, brings PaperRoute to Linux and macOS, alongside Windows, with the same Schema 9 library on all three. It has the code of the v1.1.0-rc.1 release candidate ([PR #632](https://github.com/JUhalt/PaperRoute-Tracker/pull/632)) and one change after it, the logo in the side bar ([PR #633](https://github.com/JUhalt/PaperRoute-Tracker/pull/633)).
 
 ### Fixed since 1.1.0-rc.1
 

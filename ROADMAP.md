@@ -59,8 +59,8 @@ Targets are directional rather than promises. Data integrity, migrations, backup
 | **v0.9.2** | 1.0 Hardening ✅ | Is the entire workflow polished, resilient, and certifiable? |
 | **v1.0** | Trusted Research Workflow ✅ | Would I trust this with my real publication pipeline? |
 | **v1.0.1** | Certification Follow-ups ✅ | What did 1.0's certification note that should not wait for the new interface? |
-| **v1.1** | **macOS and Linux — next** | Can PaperRoute be the same calm, trustworthy app on every desktop? |
-| **v1.2** | Open Science Studies | What did I plan before I saw the data, and where can others check what I shared? |
+| **v1.1** | macOS and Linux ✅ | Can PaperRoute be the same calm, trustworthy app on every desktop? |
+| **v1.2** | **Open Science Studies — next** | What did I plan before I saw the data, and where can others check what I shared? |
 | **v1.3** | Publication Intelligence (proposed) | What does my own submission history show, and where should a manuscript go next, or back from the File Drawer? |
 
 On September 26, 2026, the train was re-sequenced so the interface can catch up with the depth of the data model: v0.6 became **Workspace UI**, Deadline Center moved to v0.7, Route Analytics & Reports moved to v0.8, and optional AI assistance became a proposal for after 1.0. Deadlines and Analytics arrive as pages in the new workspace rather than as additional dialogs.
@@ -503,9 +503,11 @@ Offering Stable releases on the Preview channel ([#158](https://github.com/JUhal
 
 ---
 
-# v1.1 macOS and Linux
+## COMPLETE — v1.1 macOS and Linux
 
 Milestone: **[v1.1 — macOS and Linux](https://github.com/JUhalt/PaperRoute-Tracker/milestone/15)**
+
+PaperRoute v1.1.0 was released on December 26, 2026 with the code of the v1.1.0-rc.1 release candidate and one change after it, the logo in the side bar ([PR #633](https://github.com/JUhalt/PaperRoute-Tracker/pull/633)). The maintainer chose a short certification for it: the checks that could lose someone's work ran before the release, and the rest of [the checklist](ManualCertification/v1.1-Certification-Checklist.md) runs after it, with what it finds mended in 1.1.1.
 
 PaperRoute on Linux and macOS, alongside Windows, with everything 1.0 does and the same library on each. To run on all three, the interface is rebuilt on Avalonia, with the models, services, storage, migrations, and tests carried over; the fewer, calmer surfaces pass goes with the rebuilt interface; and Velopack packages it on three platforms. The migration is decided and planned there, not before 1.0, and 1.0.x on WinForms stays the Stable line until the Avalonia build replaces it.
 
