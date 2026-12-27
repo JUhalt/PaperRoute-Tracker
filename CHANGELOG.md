@@ -14,6 +14,7 @@ Fixes after v1.1.0. They are published together with v1.2.
 - **Starting in dark, or switching between light and dark,** shows every button and the marked page in the new colors at once ([#553](https://github.com/JUhalt/PaperRoute-Tracker/issues/553)).
 - **Pressing a button in the side bar with the Space key** shows at once, instead of fading in and out ([#472](https://github.com/JUhalt/PaperRoute-Tracker/issues/472)).
 - **The logo in the side bar is whole in the dark themes** ([#507](https://github.com/JUhalt/PaperRoute-Tracker/issues/507)). Its navy parts, which vanished into the dark side bar, are light blue there. In light it is the logo you know.
+- **On Windows, the program file has PaperRoute's icon** in File Explorer and Task Manager, where it had Windows' plain one.
 - **On the Board, the Clear button** lines up with the stage and sort boxes beside it, and the buttons on **Settings** stand as far apart as everywhere else ([#334](https://github.com/JUhalt/PaperRoute-Tracker/issues/334)).
 - **On a Mac with Increase contrast on,** PaperRoute shows its high contrast colors, dark in Dark and light in Light ([#547](https://github.com/JUhalt/PaperRoute-Tracker/pull/547)). If you chose Light or Dark in Settings, your choice decides which.
 - **A search on the Board of a large library shows its cards sooner** ([#634](https://github.com/JUhalt/PaperRoute-Tracker/issues/634)). A card keeps the dots of its route and only changes their colors, where it made each of them again.
