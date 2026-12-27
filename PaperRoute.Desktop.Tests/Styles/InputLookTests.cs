@@ -261,6 +261,71 @@ public sealed class InputLookTests
         Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
     }
 
+    // In 1.0 a placeholder in a box that scrolls sat 2 px left of and 2 px
+    // below the text typed over it (issue 334). Here both start at one place.
+    [TestMethod]
+    public void APlaceholderStartsWhereTypedTextStarts()
+    {
+        List<string> findings = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            foreach (bool scrolls in new[] { true, false })
+            {
+                TextBox Make(string? text) => new()
+                {
+                    PlaceholderText = "Notes", Text = text, AcceptsReturn = scrolls, Height = scrolls ? 72 : double.NaN,
+                    TextWrapping = scrolls ? TextWrapping.Wrap : TextWrapping.NoWrap,
+                };
+                TextBox empty = Make(null);
+                TextBox typed = Make(scrolls ? string.Join("\n", Enumerable.Repeat("Notes", 12)) : "Notes");
+                using var shown = new Shown(ThemeCase.Light, new StackPanel { Width = 300, Children = { empty, typed } });
+                shown.Settle();
+                TextBlock hint = Part<TextBlock>(empty, "PART_Placeholder");
+                Assert.IsTrue(hint.IsEffectivelyVisible, "An empty box shows its placeholder.");
+                Visual text = typed.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().Single();
+                Point off = hint.TranslatePoint(default, empty)!.Value - text.TranslatePoint(default, typed)!.Value;
+                if (Math.Abs(off.X) > 0.5 || Math.Abs(off.Y) > 0.5)
+                {
+                    found.Add(string.Create(CultureInfo.InvariantCulture, $"scrolls {scrolls}: the placeholder is {off.X:0.##}, {off.Y:0.##} from where typed text starts."));
+                }
+            }
+
+            return found;
+        });
+        Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
+    }
+
+    // Every row of buttons under a page, a panel or an editor has one gap, 8
+    // (issue 334; 1.0's footers had 6 in some windows and 8 in others). A
+    // journal row's own small buttons are inside the row, and closer.
+    [TestMethod]
+    public void RowsOfButtonsShareOneGap()
+    {
+        var found = new List<string>();
+        int rows = 0;
+        foreach (string file in Directory.EnumerateFiles(TokenFile.AxamlRoot, "*.axaml", SearchOption.AllDirectories))
+        {
+            foreach (System.Text.RegularExpressions.Match style in System.Text.RegularExpressions.Regex.Matches(
+                File.ReadAllText(file), @"<Style Selector=""StackPanel\.(?<name>[\w-]+-(?:buttons|actions|footer))"">(?<body>.*?)</Style>", System.Text.RegularExpressions.RegexOptions.Singleline))
+            {
+                System.Text.RegularExpressions.Match gap = System.Text.RegularExpressions.Regex.Match(style.Groups["body"].Value, @"Property=""Spacing"" Value=""(?<gap>\d+)""");
+                if (!gap.Success || style.Groups["name"].Value == "journals-row-buttons")
+                {
+                    continue;
+                }
+
+                rows++;
+                if (gap.Groups["gap"].Value != "8")
+                {
+                    found.Add($"{System.IO.Path.GetFileName(file)}: {style.Groups["name"].Value} has a gap of {gap.Groups["gap"].Value}, not 8.");
+                }
+            }
+        }
+
+        Assert.IsGreaterThan(8, rows, "The rows of buttons were not found in the styles.");
+        Assert.IsEmpty(found, string.Join(Environment.NewLine, found));
+    }
+
     // A box's suggestions look as a drop-down's list does: the card's fill
     // and border, a row the height of a drop-down's, and no empty space after
     // the last one.
@@ -310,6 +375,54 @@ public sealed class InputLookTests
             return found;
         });
         Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
+    }
+
+    // The rows of an open drop-down list in every theme (#507): the text of
+    // the chosen row, plain and under the pointer, at 4.5:1 or more on its
+    // fill, and that fill clearly another than a plain row's.
+    [TestMethod]
+    public void TheChosenRowOfAnOpenListIsReadableAndStandsOut()
+    {
+        List<string> findings = InEveryTheme(themeCase =>
+        {
+            var found = new List<string>();
+            var list = new ComboBox { Width = 300, ItemsSource = new[] { "Fictional Letters", "Fictional Methods" }, SelectedIndex = 0 };
+            using var shown = new Shown(themeCase, list);
+            shown.Settle();
+            list.IsDropDownOpen = true;
+            shown.Settle();
+            var face = (Border)list.GetVisualDescendants().OfType<Popup>().Single().Child!;
+            Color ground = ((ISolidColorBrush)face.Background!).Color;
+            ComboBoxItem[] rows = [.. face.GetVisualDescendants().OfType<ComboBoxItem>()];
+            Color plain = Fill(rows[1], ground);
+            foreach (string state in new[] { string.Empty, ":pointerover" })
+            {
+                With(rows[0], state);
+                shown.Settle();
+                Color fill = Fill(rows[0], ground);
+                Color ink = ((ISolidColorBrush)Part<Avalonia.Controls.Presenters.ContentPresenter>(rows[0], "PART_ContentPresenter").Foreground!).Color;
+                double ratio = Contrast.ContrastRatio(ink, fill);
+                int step = Math.Max(Math.Abs(fill.R - plain.R), Math.Max(Math.Abs(fill.G - plain.G), Math.Abs(fill.B - plain.B)));
+                if (ratio < 4.5 || step < 20)
+                {
+                    found.Add(string.Create(CultureInfo.InvariantCulture, $"{themeCase} {state}: {ink} on {fill}, {ratio:0.00}:1, {step} from the plain row's {plain}."));
+                }
+            }
+
+            return found;
+        });
+        Assert.IsEmpty(findings, string.Join(Environment.NewLine, findings));
+    }
+
+    // A row's fill as it is seen: laid over the list's ground.
+    private static Color Fill(ComboBoxItem row, Color ground)
+    {
+        if (Part<Avalonia.Controls.Presenters.ContentPresenter>(row, "PART_ContentPresenter").Background is not ISolidColorBrush brush)
+        {
+            return ground;
+        }
+
+        return ThemeTokens.Blend(ground, brush.Color, (float)(brush.Color.A / 255.0 * brush.Opacity));
     }
 
     // One Headless.Run for each case, so no theme outlives it.

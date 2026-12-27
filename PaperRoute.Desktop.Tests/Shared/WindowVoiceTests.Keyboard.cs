@@ -18,6 +18,7 @@ using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels.Board.CardActions;
 using PaperRoute.ViewModels.Errors;
 using PaperRoute.ViewModels.ManuscriptPage;
+using PaperRoute.ViewModels.ManuscriptPage.Overview;
 using PaperRoute.ViewModels.Session;
 using PaperRoute.ViewModels.Shell;
 using PaperRoute.ViewModels.Startup;
@@ -154,6 +155,138 @@ public sealed partial class WindowVoiceTests
         Assert.AreEqual(string.Empty, atOnce, "Said with the control the keyboard moved to.");
         Assert.AreEqual($"Manuscript: {paper.Title}, Assertive", later);
         Assert.AreEqual("Library, Polite", stayed);
+    }
+
+    // An arrow key on the navigation bar moves the keyboard to a page's item,
+    // which says the name, and opens the page: the voice says it no second
+    // time, and the item's help is its key alone. With the keyboard already
+    // there, or on another item, the page that opens is said.
+    [TestMethod]
+    public void AnArrowStepOnTheNavigationBarSaysThePageOnce()
+    {
+        using DiskLibrarySession session = OpenExample();
+        string said = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            List<string> heard = Listen(Voice(board.Window));
+            var steps = new List<string>();
+            void Step(Action move)
+            {
+                heard.Clear();
+                string before = board.Shell.CurrentPage.Title;
+                move();
+                Assert.IsTrue(BoardWindow.WaitFor(() => board.Shell.CurrentPage.Title != before, s_limit), "No other page opened.");
+                Dispatcher.UIThread.RunJobs();
+                var item = (Control)board.Focused()!;
+                steps.Add($"{board.Shell.CurrentPage.Title}, on {ControlAutomationPeer.CreatePeerForElement(item).GetName()} \"{ControlAutomationPeer.CreatePeerForElement(item).GetHelpText()}\": {string.Join(" | ", heard)}");
+            }
+
+            Id<Control>(board.Window, "Rail.Board").Focus(NavigationMethod.Tab);
+            Step(() => board.Press(Key.Down));
+            Step(() => board.Press(Key.Down));
+            Step(() => Go(board, PageKey.Library));
+            Step(() => Go(board, PageKey.Journals));
+            Step(() => board.Press(Key.Up));
+            return string.Join(Environment.NewLine, steps);
+        });
+
+        Assert.AreEqual(
+            string.Join(
+                Environment.NewLine,
+                "Library, on Library \"Ctrl+2\": ",
+                "Journals, on Journals \"Ctrl+3\": ",
+                "Library, on Journals \"Ctrl+3\": Library",
+                "Journals, on Journals \"Ctrl+3\": Journals",
+                "Library, on Library \"Ctrl+2\": "),
+            said);
+    }
+
+    // An arrow step that opens no page (its page shows already, or the page
+    // left asks and stays) silences no later page: the next one is said.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void APageIsSaidAfterAnArrowStepThatOpenedNone(bool refused)
+    {
+        using DiskLibrarySession session = OpenExample();
+        Guid paper = Editable(session).Id;
+        (string on, int asked, string page, string[] said) = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            var answers = new LeaveAnswers();
+            if (refused)
+            {
+                Go(board, PageKey.Manuscript, paper);
+                ((ManuscriptEditorViewModel)board.Shell.CurrentPage).PageInteractions = answers;
+                Id<TextBox>(board.Window, "Manuscript.Title").Text = "A title not saved";
+                Id<Control>(board.Window, "Rail.Library").Focus(NavigationMethod.Tab);
+            }
+            else
+            {
+                Go(board, PageKey.Library);
+                Id<Control>(board.Window, "Rail.Board").Focus(NavigationMethod.Tab);
+            }
+
+            List<string> heard = Listen(Voice(board.Window));
+            string before = board.Shell.CurrentPage.Title;
+            board.Press(Key.Down);
+            Dispatcher.UIThread.RunJobs();
+            Assert.AreEqual(before, board.Shell.CurrentPage.Title, "The arrow step opened a page.");
+            string item = ControlAutomationPeer.CreatePeerForElement((Control)board.Focused()!).GetName();
+            int asked = answers.Asked;
+
+            answers.Answer = SaveChoice.No;
+            heard.Clear();
+            Go(board, PageKey.Deadlines);
+            return (item, asked, board.Shell.CurrentPage.Title, heard.ToArray());
+        });
+
+        Assert.AreEqual(refused ? "Journals" : "Library", on);
+        Assert.AreEqual(refused ? 1 : 0, asked, "questions on leaving");
+        CollectionAssert.AreEqual(new[] { page }, said);
+    }
+
+    // The question on leaving with unsaved changes, answered by the test.
+    private sealed class LeaveAnswers : IPageInteractions
+    {
+        public int Asked { get; private set; }
+
+        public SaveChoice Answer { get; set; } = SaveChoice.Cancel;
+
+        public Task<SaveChoice> AskToSaveAsync(string title, string hint)
+        {
+            Asked++;
+            return Task.FromResult(Answer);
+        }
+    }
+
+    // Opening a second manuscript said which journal it is linked to as well:
+    // the line changes while the page is out of sight, and is part of the page.
+    // A link cleared on the page is news, and its line says so itself.
+    [TestMethod]
+    public void ASecondManuscriptSaysItsNameAlone()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript[] papers = LinkedToTwoJournals(session);
+        (string[] said, string line, string[] cleared) = Headless.Run(() =>
+        {
+            using BoardWindow board = BoardWindow.Show(session);
+            Go(board, PageKey.Manuscript, papers[0].Id);
+            Go(board, PageKey.Library);
+            WindowVoice voice = Voice(board.Window);
+            List<string> heard = Listen(voice);
+            Go(board, PageKey.Manuscript, papers[1].Id);
+            (string[] opened, string shown) = (heard.ToArray(), LinkLineOf(board.Window));
+            heard.Clear();
+            List<string> changes = Listen(LinkLine(board.Window));
+            Id<Button>(board.Window, "Manuscript.ClearJournalLink").Command!.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            return (opened, shown, AutomationProperties.GetLiveSetting(LinkLine(board.Window)) == AutomationLiveSetting.Off ? heard.ToArray() : changes.ToArray());
+        });
+
+        Assert.AreEqual($"Linked to {papers[1].TargetJournal} in the Journal Library", line);
+        CollectionAssert.AreEqual(new[] { "Manuscript: " + papers[1].Title }, said, string.Join(" | ", said));
+        CollectionAssert.AreEqual(new[] { OverviewSection.NotLinked }, cleared, string.Join(" | ", cleared));
     }
 
     // An arrow key in a closed list says the new value once; a key that changes

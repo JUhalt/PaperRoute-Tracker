@@ -4,6 +4,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -448,6 +449,49 @@ public sealed class ReportViewTests : StorageCheckedTests
         Assert.AreEqual("Add a manuscript before making a pipeline report.", notice);
         Assert.IsFalse(hasReport);
         Assert.IsTrue(figures);
+    }
+
+    // 1.0's preview cut its last sentence at the right edge at 125% and 150%,
+    // with no scroll bar (issue 334). Here every text of it wraps inside it,
+    // the note at its foot included.
+    [TestMethod]
+    [DataRow(1.0, DisplayName = "NoLineOfThePreviewIsCutAt100Percent")]
+    [DataRow(1.25, DisplayName = "NoLineOfThePreviewIsCutAt125Percent")]
+    [DataRow(1.5, DisplayName = "NoLineOfThePreviewIsCutAt150Percent")]
+    public void NoLineOfThePreviewIsCutAtItsRightEdge(double scaling)
+    {
+        using DiskLibrarySession session = OpenExample();
+        string[] problems = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            using BoardWindow window = BoardWindow.Show(session, Avalonia.Styling.ThemeVariant.Light, 960, 680);
+            window.Window.SetRenderScaling(scaling);
+            InsightsView view = ShowInsights(window);
+            Find<Button>(view, "PipelineReport").Focus(NavigationMethod.Tab);
+            window.Press(Key.Enter);
+            Dispatcher.UIThread.RunJobs();
+            window.Window.UpdateLayout();
+            ScrollViewer preview = Find<ScrollViewer>(view, "ReportPreview");
+            List<TextBlock> texts = [.. preview.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible && TextOf(text).Length > 0)];
+            foreach (TextBlock text in texts)
+            {
+                double end = text.TranslatePoint(new Point(text.TextLayout.Width, 0), preview)?.X ?? double.PositiveInfinity;
+                if (end > preview.Viewport.Width + 0.5 || text.TextLayout.Width > text.Bounds.Width + 0.5)
+                {
+                    found.Add($"\"{TextOf(text)}\" ends at {end:0.#} of {preview.Viewport.Width:0.#}.");
+                }
+            }
+
+            TextBlock foot = texts.Last(text => text.Classes.Contains("note"));
+            if (foot.TextLayout.TextLines.Count < 2)
+            {
+                found.Add($"The note at the foot is on one line, so nothing shows that it wraps: \"{TextOf(foot)}\".");
+            }
+
+            return found.ToArray();
+        });
+
+        Assert.IsEmpty(problems, string.Join(" ", problems));
     }
 
     // What the preview draws, as one line: every text of its blocks in the

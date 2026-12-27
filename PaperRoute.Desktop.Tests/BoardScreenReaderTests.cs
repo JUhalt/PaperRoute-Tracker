@@ -115,11 +115,11 @@ public sealed class BoardScreenReaderTests : StorageCheckedTests
                     : real.GetType().Name);
             }
 
-            // A tab's place, which only Windows needs in words.
+            // A tab's place, which Windows and macOS need in words, and Linux does not.
             IPositionInSet[] places = [.. board.Tabs().Select(tab => (IPositionInSet)ControlAutomationPeer.CreatePeerForElement(tab))];
             lines.Add(string.Join(", ", places.Select(place => $"\"{ScreenReaderPosition.AddTo(place.Description, place, applies: true)}\" \"{ScreenReaderPosition.AddTo(place.Description, place, applies: false)}\"")));
             string said = string.Join(", ", places.Cast<AutomationPeer>().Select(peer => peer.GetHelpText()));
-            lines.Add(said == (ScreenReaderPosition.Applies ? "1 of 3, 2 of 3, 3 of 3" : ", , ") ? "said as this system wants it" : "said: " + said);
+            lines.Add(said == (ScreenReaderPosition.Applies || MacScreenReader.Applies ? "1 of 3, 2 of 3, 3 of 3" : ", , ") ? "said as this system wants it" : "said: " + said);
             return string.Join("\n", lines) + "\n" + string.Join(", ", kinds);
         });
 
@@ -163,13 +163,15 @@ public sealed class BoardScreenReaderTests : StorageCheckedTests
             string before = States();
             board.Board.SelectedShelfIndex = 2;
             Dispatcher.UIThread.RunJobs();
-            return before + "\n" + States() + "\n" + string.Join(", ", changes.Order(StringComparer.Ordinal));
+            string places = string.Join(", ", tabs.SelectMany(tab => new[] { true, false }.Select(onMac => "\"" + new ShelfTabAutomationPeer(tab, onMac, onWindows: false).GetHelpText() + "\"")));
+            return before + "\n" + States() + "\n" + string.Join(", ", changes.Order(StringComparer.Ordinal)) + "\n" + places;
         });
 
         Assert.AreEqual(
             "TabItem Pipeline (5) On selection item False, TabItem Published (1) Off selection item False, TabItem File Drawer (1) Off selection item False\n" +
             "TabItem Pipeline (5) Off selection item False, TabItem Published (1) Off selection item False, TabItem File Drawer (1) On selection item False\n" +
-            "File Drawer (1) Off->On, Pipeline (5) On->Off",
+            "File Drawer (1) Off->On, Pipeline (5) On->Off\n" +
+            "\"1 of 3\", \"\", \"2 of 3\", \"\", \"3 of 3\", \"\"",
             found,
             "On macOS a tab's selected state is its value, which Avalonia takes from a toggle only; a selection item would let VoiceOver's cursor choose the shelf.");
     }

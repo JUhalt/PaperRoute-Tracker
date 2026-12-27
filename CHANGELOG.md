@@ -2,6 +2,20 @@
 
 All notable changes to PaperRoute Tracker will be documented here.
 
+## [Unreleased]
+
+Fixes after v1.1.0. They are published together with v1.2.
+
+### Fixed
+
+- **A library from a newer PaperRoute says so** ([#637](https://github.com/JUhalt/PaperRoute-Tracker/issues/637)). When a newer PaperRoute wrote your library, the window at start says that in its heading and tells you to update PaperRoute. Before, only the technical details said it. Your files are left as they are.
+- **What a dictation or accessibility tool enters is no longer shown and then lost during a save** ([#636](https://github.com/JUhalt/PaperRoute-Tracker/issues/636)). While PaperRoute saves your library, its boxes refuse text, numbers, dates, choices and ticks from such a tool, as they already refused typing. After the save they take them as before.
+- **Starting in dark, or switching between light and dark,** shows every button and the marked page in the new colors at once ([#553](https://github.com/JUhalt/PaperRoute-Tracker/issues/553)).
+- **Pressing a button in the side bar with the Space key** shows at once, instead of fading in and out ([#472](https://github.com/JUhalt/PaperRoute-Tracker/issues/472)).
+- **The logo in the side bar is whole in the dark themes** ([#507](https://github.com/JUhalt/PaperRoute-Tracker/issues/507)). Its navy parts, which vanished into the dark side bar, are light blue there. In light it is the logo you know.
+- **On the Board, the Clear button** lines up with the stage and sort boxes beside it, and the buttons on **Settings** stand as far apart as everywhere else ([#334](https://github.com/JUhalt/PaperRoute-Tracker/issues/334)).
+- **A screen reader says less that you did not ask for** ([#629](https://github.com/JUhalt/PaperRoute-Tracker/issues/629)). Opening a manuscript says its name, no longer also the journal it is linked to. An arrow key in the side bar says a page once, followed by its key. On a Mac, VoiceOver is given the place of each tab, as in "2 of 3".
+
 ## [1.1.0] - 2026-12-27
 
 PaperRoute v1.1.0, **macOS and Linux**, brings PaperRoute to Linux and macOS, alongside Windows, with the same Schema 9 library on all three. It has the code of the v1.1.0-rc.1 release candidate ([PR #632](https://github.com/JUhalt/PaperRoute-Tracker/pull/632)) and two changes after it: where a hint shows ([#638](https://github.com/JUhalt/PaperRoute-Tracker/issues/638)) and the logo in the side bar ([PR #633](https://github.com/JUhalt/PaperRoute-Tracker/pull/633)).

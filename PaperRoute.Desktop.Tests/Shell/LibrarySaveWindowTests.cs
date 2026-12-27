@@ -4,6 +4,8 @@ using System.Globalization;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -15,6 +17,7 @@ using ManuscriptPipeline.Services;
 using PaperRoute.Desktop.Tests.Board;
 using PaperRoute.Desktop.Tests.Input;
 using PaperRoute.Desktop.Tests.Legibility;
+using PaperRoute.Desktop.Tests.ManuscriptPage;
 using PaperRoute.Desktop.Tests.Release;
 using PaperRoute.TestFixtures;
 using PaperRoute.ViewModels;
@@ -142,6 +145,76 @@ public sealed class LibrarySaveWindowTests : StorageCheckedTests
         StringAssert.StartsWith(second[2], "Saved locally - ");
     }
 
+    // Text that a dictation or accessibility tool sets through a box's
+    // automation peer waits as a typed letter does (#636): the box keeps its
+    // text, the caret and the keyboard stay, and the save's end leaves
+    // nothing unsaved. Before and after the save the tool's text is taken.
+    [TestMethod]
+    [DataRow("TitleBox")]
+    [DataRow("TagBox")]
+    public void TextSetByAToolDuringAPageSaveIsRefused(string boxName)
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = session.Manuscripts.First(manuscript => manuscript.Location == ManuscriptLocation.Pipeline);
+
+        (string[] facts, string saved) = Headless.Run(() =>
+        {
+            using PageWindow window = PageWindow.Show(session, paper.Id);
+            Control box = window.Part<Control>(boxName);
+            IValueProvider tool = ControlAutomationPeer.CreatePeerForElement(box).GetProvider<IValueProvider>()
+                ?? throw new AssertFailedException($"{boxName} has no value for a tool.");
+            var facts = new List<string>();
+            tool.SetValue("set before");
+            Dispatcher.UIThread.RunJobs();
+            facts.Add($"before: {tool.Value}");
+            if (box is AutoCompleteBox)
+            {
+                // A tag not yet added is no part of this.
+                tool.SetValue(string.Empty);
+            }
+
+            window.TypeInTitle(" (typed)");
+            string title = window.TitleBox.Text ?? string.Empty;
+            int caret = window.TitleBox.CaretIndex;
+
+            using (var held = new HeldWork(session))
+            {
+                window.Press(Key.S, RawInputModifiers.Control);
+                held.WaitUntilHeld();
+                Dispatcher.UIThread.RunJobs();
+                Assert.IsTrue(window.Board.Shell.IsWindowHeld, "The window is not held while the page saves.");
+                tool.SetValue("set during");
+                facts.Add($"during: {tool.Value != "set during"}");
+                Dispatcher.UIThread.RunJobs();
+                facts.Add($"drawn: {tool.Value != "set during"}, title kept {window.TitleBox.Text == title}, caret kept {window.TitleBox.CaretIndex == caret}, keyboard kept {window.TitleBox.IsFocused}");
+                held.Release();
+                window.WaitForSave();
+                window.Settle();
+            }
+
+            facts.Add($"after: title kept {window.TitleBox.Text == title}, unsaved {window.Page.HasUnsavedWork}");
+            tool.SetValue("set after");
+            Dispatcher.UIThread.RunJobs();
+            facts.Add($"then: {tool.Value}");
+            return (facts.ToArray(), title);
+        });
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "before: set before",
+                "during: True",
+                "drawn: True, title kept True, caret kept True, keyboard kept True",
+                "after: title kept True, unsaved False",
+                "then: set after",
+            },
+            facts,
+            string.Join(" | ", facts));
+        using var reread = new DiskLibrarySession(Path.Combine(_root, "data"), Path.Combine(_root, "library"), _root, LibraryKind.Example, LargeLibraryFixture.Today);
+        Assert.IsTrue(reread.LoadAsync(CancellationToken.None).GetAwaiter().GetResult(), "The load was refused.");
+        Assert.AreEqual(saved, reread.Manuscripts.Single(manuscript => manuscript.Id == paper.Id).Title, "The save did not write the typed title.");
+    }
+
     // Keys, clicks and the wheel wait while a save runs (design W-2): each
     // row acts during the held save and changes nothing the Board shows,
     // moves no keyboard, opens no page and no menu, scrolls nothing. The
@@ -176,6 +249,7 @@ public sealed class LibrarySaveWindowTests : StorageCheckedTests
             }
 
             Row("a letter typed in the search", () => Keyboard.Type(board.Window, "q"));
+            Row("text set in the search by a tool", () => ControlAutomationPeer.CreatePeerForElement(search).GetProvider<IValueProvider>()!.SetValue("q"));
             Row("Tab", () => board.Press(Key.Tab));
             Row("a click on a card's title", () => board.Click(card.Part<Button>("Title")));
             Row("a click on the card's More", () => board.Click(card.Part<Button>("More")));
@@ -208,7 +282,7 @@ public sealed class LibrarySaveWindowTests : StorageCheckedTests
             Assert.AreEqual(string.Empty, outcome, $"{row} acted while the library was saving.");
         }
 
-        Assert.HasCount(9, rows);
+        Assert.HasCount(10, rows);
         Assert.AreEqual(LibrarySaveReport.SavingText, busyLine, "The busy line was replaced by an input during the save.");
         Assert.AreEqual(string.Empty, searchAfter, "A letter typed during the save was replayed after it.");
         Assert.IsTrue(keyboardKept, "The keyboard did not stay in the search box across the save.");

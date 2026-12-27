@@ -76,6 +76,19 @@ public sealed class StartupFailure
         offersPreviousSave: true,
         offersRestore: true);
 
+    // The same storage failure, once the storage marker says that a newer
+    // PaperRoute wrote the library (#637): the heading and the text say so,
+    // and that updating is the answer. It is not damage, so nothing is
+    // offered. The 1.0 app said this only in the error's details.
+    public StartupFailure FromANewerPaperRoute() => new(
+        Kind,
+        "A newer PaperRoute wrote this library. Update PaperRoute to open it.",
+        "This version of PaperRoute does not know the library's storage format, so it closed without opening the library. Your files were not changed. Install the newest PaperRoute, then start it again.",
+        FilePath,
+        Cause,
+        offersPreviousSave: false,
+        offersRestore: false);
+
     public static StartupFailure ForManuscriptLibrary(Exception cause, string? dataFilePath) => new(
         StartupFailureKind.ManuscriptLibrary,
         "PaperRoute could not read your manuscript library.",

@@ -61,6 +61,55 @@ public sealed class WholeWindowThemeTests
         }
     }
 
+    // A change of theme shows at once, with nothing easing from the colours
+    // before it (#553): a desktop can report Dark after the window is built,
+    // and the first frame then drew the eased parts in Light. Every part's
+    // colour right after the change is the one it still has once all is steady.
+    [TestMethod]
+    public void AThemeChangeIsNotEased()
+    {
+        LargeLibraryFixture.WriteExample(_root);
+        using var session = new DiskLibrarySession(
+            Path.Combine(_root, "data"),
+            Path.Combine(_root, "library"),
+            _root,
+            LibraryKind.Example,
+            LargeLibraryFixture.Today);
+        session.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+        List<string> late = Headless.Run(() =>
+        {
+            var found = new List<string>();
+            AppTheme theme = AppTheme.Of(Application.Current!);
+            theme.Follow(new ContrastPreference(false, SystemContrastColors.Fallback));
+            theme.Appearance = Appearance.Light;
+            using BoardWindow board = BoardWindow.Show(session);
+            foreach (Appearance next in new[] { Appearance.Dark, Appearance.Light })
+            {
+                Easing.WaitUntilSteady(board.Window);
+                theme.Appearance = next;
+                Dictionary<Visual, string> first = PaintedColours(board.Window);
+                Easing.WaitUntilSteady(board.Window);
+                Dictionary<Visual, string> last = PaintedColours(board.Window);
+                Assert.IsGreaterThan(20, first.Keys.Count(last.ContainsKey), "The window's parts were read.");
+                found.AddRange(first.Where(part => last.TryGetValue(part.Key, out string? colours) && colours != part.Value)
+                    .Select(part => $"{next}: {Describe(part.Key)} in {part.Key.FindAncestorOfType<Button>()?.Name}: first {part.Value}, then {last[part.Key]}"));
+                Assert.DoesNotContain(AppTheme.ThemeChangingClass, board.Window.Classes, "Hovers ease again after the change.");
+            }
+
+            return found;
+        });
+        Assert.IsEmpty(late, string.Join(Environment.NewLine, late));
+    }
+
+    // The fill and frame of each border and content presenter of a window.
+    private static Dictionary<Visual, string> PaintedColours(Window window) =>
+        window.GetVisualDescendants().Where(part => part is Border or Avalonia.Controls.Presenters.ContentPresenter).ToDictionary(part => part, part => part switch
+        {
+            Border border => $"{border.Background} / {border.BorderBrush}",
+            Avalonia.Controls.Presenters.ContentPresenter face => $"{face.Background} / {face.BorderBrush}",
+            _ => string.Empty,
+        });
+
     // The shell over the example library (its rail, banner, notice strip and
     // Board) and the style gallery, both open, go Light, Dark, hc2, hcwhite,
     // hc1, Dark, Light through AppTheme. Each part must hold at least one

@@ -96,7 +96,7 @@
   <Style Selector="StackPanel.settings-buttons">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="HorizontalAlignment" Value="Right" />
-    <Setter Property="Spacing" Value="10" />
+    <Setter Property="Spacing" Value="8" />
     <Setter Property="Margin" Value="0,10,0,0" />
   </Style>
   <Style Selector="StackPanel.settings-buttons > Button">
@@ -146,7 +146,7 @@
   </Style>
   <Style Selector="StackPanel.about-actions">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="12" />
+    <Setter Property="Spacing" Value="8" />
     <Setter Property="Margin" Value="0,4,0,0" />
   </Style>
   <!-- What the last Copy, Save or Open Data Folder did (today's message boxes). -->
@@ -166,7 +166,7 @@
   <Style Selector="StackPanel.diagnostics-buttons">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="HorizontalAlignment" Value="Right" />
-    <Setter Property="Spacing" Value="10" />
+    <Setter Property="Spacing" Value="8" />
     <Setter Property="Margin" Value="0,4,0,0" />
   </Style>
 
@@ -263,7 +263,7 @@
   </Style>
   <Style Selector="StackPanel.key-buttons">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="10" />
+    <Setter Property="Spacing" Value="8" />
     <Setter Property="Margin" Value="0,4,0,0" />
   </Style>
 
@@ -295,7 +295,7 @@
   </Style>
   <Style Selector="StackPanel.assistant-actions">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="10" />
+    <Setter Property="Spacing" Value="8" />
     <Setter Property="Margin" Value="0,14,0,0" />
   </Style>
   <!-- What Test Connection found (:1108-1120), in the warning ink when it is one, as the address's problem is (:1273-1278). -->

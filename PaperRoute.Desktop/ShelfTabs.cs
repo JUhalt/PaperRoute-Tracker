@@ -26,7 +26,8 @@ namespace PaperRoute.Desktop;
 // "selected" only on a selection item (automation.mm:490-498, :519-522).
 //
 // A tab also says its place, "2 of 3", where the system does not count the
-// tabs itself (ScreenReaderPosition).
+// tabs itself (ScreenReaderPosition). VoiceOver does not count these radio
+// buttons, so on macOS the place is said in words too (#629).
 public sealed class ShelfTabStrip : TabStrip
 {
     protected override Type StyleKeyOverride => typeof(TabStrip);
@@ -50,11 +51,13 @@ public sealed class ShelfTabItem : TabStripItem
 public sealed class ShelfTabAutomationPeer : ListItemAutomationPeer, IToggleProvider, IPositionInSet
 {
     private readonly bool _selectedAsValue;
+    private readonly bool _saysPlace;
 
-    public ShelfTabAutomationPeer(ContentControl owner, bool selectedAsValue)
+    public ShelfTabAutomationPeer(ContentControl owner, bool selectedAsValue, bool? onWindows = null)
         : base(owner)
     {
         _selectedAsValue = selectedAsValue;
+        _saysPlace = selectedAsValue || (onWindows ?? ScreenReaderPosition.Applies);
         if (selectedAsValue)
         {
             owner.PropertyChanged += OnOwnerPropertyChanged;
@@ -72,7 +75,7 @@ public sealed class ShelfTabAutomationPeer : ListItemAutomationPeer, IToggleProv
 
     public string Description => base.GetHelpTextCore() ?? string.Empty;
 
-    protected override string? GetHelpTextCore() => ScreenReaderPosition.AddTo(Description, this, ScreenReaderPosition.Applies);
+    protected override string? GetHelpTextCore() => ScreenReaderPosition.AddTo(Description, this, _saysPlace);
 
     protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.TabItem;
 
