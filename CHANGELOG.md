@@ -9,6 +9,7 @@ Fixes after v1.1.0. They are published together with v1.2.
 ### Fixed
 
 - **A library from a newer PaperRoute says so** ([#637](https://github.com/JUhalt/PaperRoute-Tracker/issues/637)). When a newer PaperRoute wrote your library, the window at start says that in its heading and tells you to update PaperRoute. Before, only the technical details said it. Your files are left as they are.
+- **The start, the first search on the Board and the first look at Published** are quicker ([#476](https://github.com/JUhalt/PaperRoute-Tracker/issues/476)). .NET no longer runs the busiest code in a slower, counting form first.
 - **What a dictation or accessibility tool enters is no longer shown and then lost during a save** ([#636](https://github.com/JUhalt/PaperRoute-Tracker/issues/636)). While PaperRoute saves your library, its boxes refuse text, numbers, dates, choices and ticks from such a tool, as they already refused typing. After the save they take them as before.
 - **Starting in dark, or switching between light and dark,** shows every button and the marked page in the new colors at once ([#553](https://github.com/JUhalt/PaperRoute-Tracker/issues/553)).
 - **Pressing a button in the side bar with the Space key** shows at once, instead of fading in and out ([#472](https://github.com/JUhalt/PaperRoute-Tracker/issues/472)).
