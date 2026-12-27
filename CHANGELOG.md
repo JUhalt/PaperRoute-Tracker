@@ -2,12 +2,13 @@
 
 All notable changes to PaperRoute Tracker will be documented here.
 
-## [1.1.0] - 2026-12-26
+## [1.1.0] - 2026-12-27
 
-PaperRoute v1.1.0, **macOS and Linux**, brings PaperRoute to Linux and macOS, alongside Windows, with the same Schema 9 library on all three. It has the code of the v1.1.0-rc.1 release candidate ([PR #632](https://github.com/JUhalt/PaperRoute-Tracker/pull/632)) and one change after it, the logo in the side bar ([PR #633](https://github.com/JUhalt/PaperRoute-Tracker/pull/633)).
+PaperRoute v1.1.0, **macOS and Linux**, brings PaperRoute to Linux and macOS, alongside Windows, with the same Schema 9 library on all three. It has the code of the v1.1.0-rc.1 release candidate ([PR #632](https://github.com/JUhalt/PaperRoute-Tracker/pull/632)) and two changes after it: where a hint shows ([#638](https://github.com/JUhalt/PaperRoute-Tracker/issues/638)) and the logo in the side bar ([PR #633](https://github.com/JUhalt/PaperRoute-Tracker/pull/633)).
 
 ### Fixed since 1.1.0-rc.1
 
+- **A hint no longer covers the pointer** ([#638](https://github.com/JUhalt/PaperRoute-Tracker/issues/638)). With no room below it, a hint lay on the pointer and took the next click: in a maximized window, resting the mouse on **Help** and then clicking did not open it. A hint now stands below the pointer or, with no room there, above it.
 - **The logo in the side bar** is drawn smoothly. It was shrunk without smoothing and looked ragged ([PR #633](https://github.com/JUhalt/PaperRoute-Tracker/pull/633)).
 
 ### Added since Preview 2
