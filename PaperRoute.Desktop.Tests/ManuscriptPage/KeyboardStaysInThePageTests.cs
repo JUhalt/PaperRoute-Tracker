@@ -365,6 +365,34 @@ public sealed class KeyboardStaysInThePageTests : StorageCheckedTests
         return $"{page}, {first}, then {window.FocusedId}";
     }
 
+    // From one choice to the next the move is the person's own, right after a
+    // Space too: put back, the next Space would change the first one again.
+    [TestMethod]
+    public void AMoveFromOneChoiceToTheNextStays()
+    {
+        using DiskLibrarySession session = OpenExample();
+        Manuscript paper = session.Manuscripts.First(manuscript => manuscript.Location == ManuscriptLocation.Pipeline);
+
+        (string After, bool OnTheNext) = Headless.Run(() =>
+        {
+            using PageWindow window = PageWindow.Show(session, paper.Id);
+            ReaderKeyboard.Of(window.Window).Within = TimeSpan.FromMinutes(1);
+            window.ClickTab("Versions");
+            PressButton(window, "AddVersion");
+            var first = window.Part<RadioButton>("LinkedChoice");
+            RadioButton next = window.View.GetVisualDescendants().OfType<RadioButton>()
+                .First(choice => choice != first && choice.GroupName == first.GroupName && choice.IsEffectivelyVisible && choice.IsEffectivelyEnabled);
+            first.Focus(NavigationMethod.Tab);
+            window.Press(Key.Space);
+            string after = Place(window);
+            ReaderMovesTo(next);
+            return (after, next.IsFocused);
+        });
+
+        Assert.AreEqual("Manuscript.Versions.Linked, bar True", After);
+        Assert.IsTrue(OnTheNext, "The keyboard went back to the choice it had left.");
+    }
+
     private static void ReaderMovesTo(Control control)
     {
         ControlAutomationPeer.CreatePeerForElement(control).SetFocus();
