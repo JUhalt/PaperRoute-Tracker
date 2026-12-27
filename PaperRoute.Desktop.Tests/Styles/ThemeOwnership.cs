@@ -29,8 +29,12 @@ internal static partial class ThemeOwnership
         // The reader of those values that AppTheme follows (declared in ContrastPreference.cs).
         new("makes a contrast preference from the platform", FromPlatformPattern(), ["Styles/AppTheme.cs", "Styles/ContrastPreference.cs"]),
 
-        // Windows' own system colours and contrast flag.
+        // Windows' own system colours and contrast flag, and ReadFor, which
+        // reads them on Windows and gives a fixed set elsewhere.
         new("reads Windows' contrast colours", WindowsContrastPattern(), ["Styles/SystemContrastColors.cs", "Styles/ContrastPreference.cs"]),
+
+        // A Mac's own answer about Increase contrast, and its one reader.
+        new("reads a Mac's Increase contrast", MacContrastPattern(), ["Styles/MacIncreaseContrast.cs", "Styles/ContrastPreference.cs"]),
     ];
 
     public static string SourceRoot => Path.Combine(AppContext.BaseDirectory, "Source");
@@ -110,8 +114,11 @@ internal static partial class ThemeOwnership
     [GeneratedRegex(@"\bFromPlatform\s*\(")]
     private static partial Regex FromPlatformPattern();
 
-    [GeneratedRegex(@"\bSystemContrastColors\.Read\s*\(|\bGetSysColor\b|\bSPI_GETHIGHCONTRAST\b")]
+    [GeneratedRegex(@"\bSystemContrastColors\.Read(For)?\s*\(|\bGetSysColor\b|\bSPI_GETHIGHCONTRAST\b")]
     private static partial Regex WindowsContrastPattern();
+
+    [GeneratedRegex(@"\bMacIncreaseContrast\.Read\b|\baccessibilityDisplayShouldIncreaseContrast\b")]
+    private static partial Regex MacContrastPattern();
 
     [GeneratedRegex(@"<!--.*?-->", RegexOptions.Singleline)]
     private static partial Regex XmlCommentPattern();

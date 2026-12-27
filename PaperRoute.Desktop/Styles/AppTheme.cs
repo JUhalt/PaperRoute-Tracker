@@ -28,7 +28,9 @@ public enum Appearance
 // otherwise ThemeVariant.Default, which keeps Avalonia's own following of the
 // system. A change of appearance while a contrast theme is on changes only
 // the appearance kept underneath, so the contrast theme going off lands on
-// the newest choice. Every change moves RequestedThemeVariant, and every
+// the newest choice; on a Mac, whose Increase contrast has no colours of its
+// own, a chosen Light or Dark also picks which contrast set shows
+// (ContrastPreference.ColorsFor). Every change moves RequestedThemeVariant, and every
 // DynamicResource follows: no restart.
 //
 // ContrastTheme keeps the contrast dictionaries and their colours; this
@@ -78,8 +80,8 @@ public sealed class AppTheme
         Apply();
     }
 
-    // The appearance chosen; setting it repaints at once, or, while a contrast
-    // theme is on, only changes the variant the contrast theme gives back.
+    // The appearance chosen; setting it repaints at once, or, while a Windows
+    // contrast theme is on, only changes the variant that theme gives back.
     public Appearance Appearance
     {
         get => _appearance;
@@ -133,7 +135,7 @@ public sealed class AppTheme
     {
         if (contrast is { IsHigh: true })
         {
-            return ContrastTheme.VariantFor(contrast.Colors);
+            return ContrastTheme.VariantFor(contrast.ColorsFor(appearance));
         }
 
         return appearance switch
@@ -172,7 +174,7 @@ public sealed class AppTheme
     {
         if (_contrast is { IsHigh: true } contrast)
         {
-            ContrastTheme.Fill(_application.Resources, contrast.Colors);
+            ContrastTheme.Fill(_application.Resources, contrast.ColorsFor(_appearance));
         }
 
         _application.RequestedThemeVariant = Variant;
