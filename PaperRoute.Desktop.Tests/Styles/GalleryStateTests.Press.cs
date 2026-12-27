@@ -16,9 +16,9 @@ using PaperRoute.Desktop.Tests.Legibility;
 
 namespace PaperRoute.Desktop.Tests.Styles;
 
-// A press shows at once (#472): Button.axaml and Chip.axaml say a face takes
-// its pressed look with no transition, and the release too. Each button
-// class of the two families is pressed for real, through the headless input:
+// A press shows at once (#472): Button.axaml, Chip.axaml and Rail.axaml say a
+// face takes its pressed look with no transition, and the release too. Each
+// button class of these families is pressed for real, through the headless input:
 // with the mouse (moved over it first, its hover's easing let finish), with
 // Space (focused from the keyboard), and with Enter (which clicks without a
 // pressed look, Button.OnKeyDown at 12.1.6), in all six theme cases.
@@ -35,10 +35,11 @@ public sealed partial class GalleryStateTests
 
     private static readonly TimeSpan s_settleLimit = TimeSpan.FromSeconds(10);
 
-    // Every button class of the two families, with the token its face holds
-    // hovered and pressed (Button.axaml, Chip.axaml; under a contrast theme a
-    // pressed chip takes the selection pair, Contrast.axaml). The link is
-    // the Board's (Board.axaml) and shows its press in its text.
+    // Every button class of these families, with the token its face holds
+    // hovered and pressed (Button.axaml, Chip.axaml, Rail.axaml; under a
+    // contrast theme a pressed chip takes the selection pair, Contrast.axaml).
+    // The link is the Board's (Board.axaml) and shows its press in its text.
+    // A rail page has no pressed look; the checked one must keep its face.
     private static readonly PressSpecimen[] s_pressable =
     [
         new("Secondary", [], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush"),
@@ -59,6 +60,10 @@ public sealed partial class GalleryStateTests
         new("ToggleChipChecked", ["chip"], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush", Toggle: true, Checked: true, CheckedHovered: ThemeTokens.AccentChipHoverBrush, CheckedPressed: ThemeTokens.AccentChipHoverBrush, ContrastPressed: "AccentBrush"),
         new("ChipCompact", ["chip", "compact"], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush", ContrastPressed: "AccentBrush"),
         new("TagChip", ["chip", "tag"], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush", Toggle: true, CheckedHovered: ThemeTokens.AccentChipHoverBrush, CheckedPressed: ThemeTokens.AccentChipHoverBrush, ContrastPressed: "AccentBrush"),
+        new("RailCommand", ["rail"], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush"),
+        new("RailCurrent", ["rail", "current"], ContentPresenter.BackgroundProperty, "AccentMutedBackgroundBrush", "AccentMutedBackgroundBrush"),
+        new("RailOffline", ["rail", "info"], ContentPresenter.BackgroundProperty, "InfoMutedBackgroundBrush", "InfoMutedBackgroundBrush"),
+        new("RailPageChecked", ["rail"], ContentPresenter.BackgroundProperty, "HoverBackgroundBrush", "HoverBackgroundBrush", Checked: true, CheckedHovered: "AccentMutedBackgroundBrush", CheckedPressed: "AccentMutedBackgroundBrush", Page: true),
     ];
 
     // The guard of #472. Before the fix, in Light and Dark, the primary and
@@ -196,7 +201,9 @@ public sealed partial class GalleryStateTests
 
         foreach (PressSpecimen specimen in specimens)
         {
-            Button button = specimen.Toggle ? new ToggleButton { IsChecked = specimen.Checked } : new Button();
+            Button button = specimen.Page ? new RadioButton { IsChecked = specimen.Checked }
+                : specimen.Toggle ? new ToggleButton { IsChecked = specimen.Checked }
+                : new Button();
             button.Name = specimen.Name;
             button.Content = specimen.Name;
             button.Margin = new Thickness(0, 0, 12, 12);
@@ -388,7 +395,7 @@ public sealed partial class GalleryStateTests
     private static bool IsChecked(Button button) => button is ToggleButton { IsChecked: true };
 
     // One button class to press: its name and classes, whether it is a
-    // toggle (and checked at first), the face's property that shows the
+    // toggle or a rail page (and checked at first), the face's property that shows the
     // press, and the token that property holds hovered and pressed, checked
     // (for a toggle) and under a contrast theme where those differ.
     private sealed record PressSpecimen(
@@ -401,7 +408,8 @@ public sealed partial class GalleryStateTests
         bool Checked = false,
         string? CheckedHovered = null,
         string? CheckedPressed = null,
-        string? ContrastPressed = null)
+        string? ContrastPressed = null,
+        bool Page = false)
     {
         public string HoveredKey(Button button) => IsChecked(button) ? CheckedHovered ?? Hovered : Hovered;
 

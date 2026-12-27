@@ -10,7 +10,8 @@
     rail (item)    a RadioButton (page) or Button (command), 34 px tall,
                    radius 7, glyph 16 px at 10 px in, label 10 px after it:
                      rest      no fill; glyph SecondaryText, label PrimaryText
-                     hovered   HoverBackground
+                     hovered   HoverBackground, easing over 100 ms
+                     held      (a command) HoverBackground, at once
                      checked   AccentMutedBackground; glyph and label Accent,
                                the label bold; a command drawn current
                                (Settings while its page shows, class
@@ -108,14 +109,21 @@
     </Setter>
   </Style>
 
-  <Style Selector="RadioButton.rail /template/ ContentPresenter#PART_ContentPresenter, Button.rail /template/ ContentPresenter#PART_ContentPresenter">
+  <!-- A page's hover easing. A command takes the one every button shares (Button.axaml): a rule of its own here would ease its release too. -->
+  <Style Selector="RadioButton.rail /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Transitions">
       <Transitions>
         <BrushTransition Property="Background" Duration="{DynamicResource HoverDuration}" />
       </Transitions>
     </Setter>
   </Style>
-  <Style Selector="RadioButton.rail:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.rail:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.rail:pressed /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="RadioButton.rail:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.rail:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <!-- A press shows at once: the transition goes first, then the face is set (Button.axaml's head says why). -->
+  <Style Selector="Button.rail:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Transitions" Value="{x:Null}" />
     <Setter Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
     <Setter Property="BorderBrush" Value="Transparent" />
   </Style>
