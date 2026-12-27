@@ -257,6 +257,13 @@ public sealed partial class GalleryStateTests
         }
         else
         {
+            // The hover still eases, but under a contrast theme.
+            bool eases = face.Transitions?.OfType<TransitionBase>().Any(transition => transition.Property == ContentPresenter.BackgroundProperty) == true;
+            if (eases == contrast)
+            {
+                faults.Add($"{who}: hovered, the face {(eases ? "has" : "has lost")} its background's transition.");
+            }
+
             using (var watch = new EasingWatch([specimen.Name], Visual.RenderTransformProperty))
             {
                 window.MouseDown(centre, MouseButton.Left, RawInputModifiers.None);
