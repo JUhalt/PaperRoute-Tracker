@@ -247,6 +247,11 @@ public class TypedDateBox : CalendarDatePicker
         }
     }
 
+    // What the text field is to say when a text set in it is refused
+    // (MainWindow, while the library saves): what was typed, or the date; and
+    // what it says already while the box itself is writing it.
+    internal string? KeptText => _writing || _toRewrite ? _field?.Text : _typed?.Text ?? Shown();
+
     // The date the box holds, as the toolkit writes it.
     private string Shown() =>
         SelectedDate is DateTime date ? DateRule.Write(date, SelectedDateFormat == CalendarDatePickerFormat.Long) : string.Empty;
