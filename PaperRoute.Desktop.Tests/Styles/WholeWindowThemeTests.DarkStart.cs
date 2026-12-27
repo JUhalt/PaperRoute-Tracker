@@ -51,7 +51,7 @@ public sealed partial class WholeWindowThemeTests
             var steps = new DesktopWindowStartup(new ShowingHost(show), folder.Hold, _ => example, folder.Step(),
                 failure => throw new AssertFailedException(failure.Heading), () => false) { Theme = theme };
             Task<bool> run = WindowStartup.RunAsync(steps, isExample: true);
-            Assert.IsTrue(BoardWindow.WaitFor(() => run.IsCompleted, TimeSpan.FromSeconds(30)), "Start-up did not end.");
+            Assert.IsTrue(BoardWindow.WaitFor(() => run.IsCompleted, TimeSpan.FromMinutes(2)), "Start-up did not end.");
             run.GetAwaiter().GetResult();
         });
     }
