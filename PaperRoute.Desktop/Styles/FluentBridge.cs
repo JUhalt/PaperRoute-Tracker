@@ -181,6 +181,13 @@ public static class FluentBridge
         Brush("RadioButtonOuterEllipseStrokePointerOver", "SecondaryTextBrush", "PrimaryTextBrush"),
         Brush("RadioButtonOuterEllipseStrokePressed", "SecondaryTextBrush", "PrimaryTextBrush"),
 
+        // The pointed row of an open drop-down list, as a menu's; under
+        // contrast the selection pair, as the rules of Contrast.axaml have it.
+        Brush("ComboBoxItemBackgroundPointerOver", "HoverBackgroundBrush", "AccentBrush"),
+        Brush("ComboBoxItemBackgroundPressed", "HoverBackgroundBrush", "AccentBrush"),
+        Brush("ComboBoxItemForegroundPointerOver", "PrimaryTextBrush", "OnAccentTextBrush"),
+        Brush("ComboBoxItemForegroundPressed", "PrimaryTextBrush", "OnAccentTextBrush"),
+
         // The chosen item of an open drop-down list, as a chosen row; under
         // contrast the selection pair, as the rules of Contrast.axaml have it.
         Brush("ComboBoxItemBackgroundSelected", "AccentMutedBackgroundBrush", "AccentBrush"),

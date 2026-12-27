@@ -81,6 +81,7 @@ internal sealed class StyleGallery : UserControl
         AddBoardText(right);
         AddPillClasses(right);
         AddTabItems(right);
+        AddOpenLists(right);
 
         var root = new Border
         {
@@ -585,6 +586,57 @@ internal sealed class StyleGallery : UserControl
         bar.Children.Add(new Border { Name = "TabItemsHairline", Classes = { "hairline" } });
         bar.Children.Add(tabs);
         host.Children.Add(bar);
+    }
+
+    // The rows of an open drop-down list (#507): chosen, pointed, at rest,
+    // and the chosen row pointed. The rows stand here without their popup: an
+    // open popup is a layer of its own over the page, closes when the page's
+    // focus moves, and only one is open at a time. The border has the popup's
+    // own colours (Fluent's keys, as FluentBridge gives them), and the rows
+    // are the list's own item control, so every style of an open list's rows
+    // holds here too; InputLookTests judges a list that is really open. The
+    // rows are walked with the arrow keys, so, as the menu's items above,
+    // they are no tab stops. At the foot of the right column, so nothing the
+    // gallery showed before moves.
+    private static void AddOpenLists(StackPanel host)
+    {
+        host.Children.Add(Caption("CaptionOpenLists", "OPEN LIST (CHOSEN, HOVERED, REST; CHOSEN AND HOVERED)"));
+        var lists = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        lists.Children.Add(OpenList(
+            "OpenList",
+            ListRow("ListRowChosen", "All stages (7)", chosen: true),
+            With(ListRow("ListRowHovered", "Hovered row"), ":pointerover"),
+            ListRow("ListRowAtRest", "Draft (2)")));
+        lists.Children.Add(OpenList(
+            "OpenListPointedAtItsChoice",
+            With(ListRow("ListRowChosenHovered", "Chosen, hovered", chosen: true), ":pointerover"),
+            ListRow("ListRowBeside", "Draft (2)")));
+        host.Children.Add(lists);
+    }
+
+    private static Border OpenList(string name, params ComboBoxItem[] rows)
+    {
+        var stack = new StackPanel { Name = name + "Rows" };
+        stack.Children.AddRange(rows);
+        var border = new Border
+        {
+            Name = name,
+            Width = 190,
+            Padding = new Thickness(0, 4),
+            BorderThickness = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = stack,
+        };
+        border.Bind(Border.BackgroundProperty, border.GetResourceObservable("ComboBoxDropDownBackground"));
+        border.Bind(Border.BorderBrushProperty, border.GetResourceObservable("ComboBoxDropDownBorderBrush"));
+        return border;
+    }
+
+    private static ComboBoxItem ListRow(string name, string text, bool chosen = false)
+    {
+        var row = new ComboBoxItem { Name = name, Content = text, IsSelected = chosen };
+        KeyboardNavigation.SetIsTabStop(row, false);
+        return row;
     }
 
     private static TextBlock Caption(string name, string text) =>
