@@ -19,8 +19,8 @@
   <ItemGroup>
     <!-- The version PaperRoute.Core.Tests pins: move both suites together. -->
     <PackageReference Include="MSTest" Version="4.5.3" />
-    <PackageReference Include="Avalonia.Headless" Version="12.1.6" />
-    <PackageReference Include="Avalonia.Skia" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Skia" Version="12.2.2" />
   </ItemGroup>
 
   <ItemGroup>
